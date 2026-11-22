@@ -25,8 +25,7 @@ export interface NodeServerBootOptions
 	// ... or its place as a URL, which the bundle finds beside itself, so it
 	// runs from any working directory.
 	staticDir?: URL | null;
-	// Tasks run, in order, with the server's env, before the services start and
-	// the port opens (the bundle's: db applies its migrations).
+	// The boot tasks: docs/architecture/plugins/node.md, "Boot tasks".
 	boot?: Array<(env: NodeJS.ProcessEnv) => void | Promise<void>>;
 }
 
@@ -63,7 +62,7 @@ export async function startNodeServer(
 		...rest
 	} = options;
 	try {
-		for (const task of boot ?? []) await task(rest.env);
+		if (!isDev(rest.env)) for (const task of boot ?? []) await task(rest.env);
 		if (procedureModule && !modules) {
 			const href = procedureModule.href;
 			registerHooks({

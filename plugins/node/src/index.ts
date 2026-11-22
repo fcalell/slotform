@@ -1,5 +1,5 @@
 import { rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { api } from "@slotform/api";
 import { isLocalOrigin } from "@slotform/api/local-origin";
 import type { ContributionCtx, Slot } from "@slotform/cli";
@@ -11,10 +11,10 @@ import { FIXTURE_PREFIX } from "@slotform/screens/serve";
 import { vite } from "@slotform/vite";
 import { generateServiceBarrel, hasServiceFiles } from "./node/barrel.ts";
 import { bundleServer } from "./node/bundle.ts";
-import { aggregateServer } from "./node/codegen.ts";
+import { aggregateServer, bundleDir } from "./node/codegen.ts";
 import { READY_LINE } from "./server/log.ts";
 import {
-	type BundleEntry,
+	type BootEntry,
 	type CodegenServerPayload,
 	type NodeListenerOptions,
 	type NodeOptions,
@@ -85,11 +85,11 @@ const serverBounds = slot.value<
 	seed: (ctx) => ctx.options.bounds,
 });
 
-// What other plugins add to the production bundle: a boot task and files to
-// copy beside it (db's migrations).
-const bundleEntries = slot.list<BundleEntry>({
+// Other plugins' boot tasks (db's migrations): docs/architecture/plugins/node.md,
+// "Boot tasks".
+const bootEntries = slot.list<BootEntry>({
 	source: SOURCE,
-	name: "bundleEntries",
+	name: "bootEntries",
 	sortBy: (a, b) => a.name.localeCompare(b.name),
 	uniqueBy: (e) => e.name,
 });
@@ -108,6 +108,7 @@ const serverInputs = {
 	origins: api.slots.cors,
 	staticRoot: vite.slots.outDir,
 	clientHeaders: vite.slots.clientHeaders,
+	boot: bootEntries,
 };
 
 // What both entries render; null when there is nothing to serve or run: no
@@ -120,6 +121,7 @@ function serverPayload(
 			? T
 			: never;
 	},
+	bundle: boolean,
 ): CodegenServerPayload | null {
 	const hasWorker = inp.worker !== null;
 	const hasConsumerServices = inp.consumer !== null;
@@ -138,6 +140,8 @@ function serverPayload(
 		clientHeaders: inp.clientHeaders,
 		hasConsumerServices,
 		services: inp.entries,
+		boot: inp.boot,
+		bundle,
 	};
 }
 
@@ -145,17 +149,10 @@ function serverPayload(
 const serverBundleSource = slot.derived({
 	source: SOURCE,
 	name: "serverBundleSource",
-	inputs: { ...serverInputs, bundle: bundleEntries },
+	inputs: serverInputs,
 	compute: (inp): string | null => {
-		const payload = serverPayload(inp);
-		if (payload === null) return null;
-		return aggregateServer({
-			...payload,
-			bundle: {
-				imports: inp.bundle.flatMap((entry) => entry.imports ?? []),
-				boot: inp.bundle.flatMap((entry) => (entry.boot ? [entry.boot] : [])),
-			},
-		});
+		const payload = serverPayload(inp, true);
+		return payload === null ? null : aggregateServer(payload);
 	},
 });
 
@@ -177,7 +174,7 @@ const serverSource = slot.derived({
 				);
 			}
 		}
-		const payload = serverPayload(inp);
+		const payload = serverPayload(inp, false);
 		return payload === null ? null : aggregateServer(payload);
 	},
 });
@@ -243,7 +240,7 @@ export const node = plugin("node", {
 		serverBounds,
 		services,
 		consumerServices,
-		bundleEntries,
+		bootEntries,
 		serviceBarrelSource,
 		serverSource,
 		serverBundleSource,
@@ -261,23 +258,21 @@ export const node = plugin("node", {
 			const source = await ctx.resolve(self.slots.serverBundleSource);
 			if (source === null) return undefined;
 			const staticRoot = await ctx.resolve(vite.slots.outDir);
-			const entries = await ctx.resolve(self.slots.bundleEntries);
+			const copies = (await ctx.resolve(self.slots.bootEntries)).flatMap(
+				(entry) => entry.copy ?? [],
+			);
 			return {
 				name: "node-bundle",
 				phase: "post" as const,
 				async run() {
 					const entry = join(ctx.cwd, GENERATED_DIR, "server.bundle.ts");
 					writeFileSync(entry, source);
-					const outDir = join(
-						ctx.cwd,
-						staticRoot === null ? "dist" : dirname(staticRoot),
-						"server",
-					);
+					const outDir = join(ctx.cwd, bundleDir(staticRoot));
 					const { native, bins } = await bundleServer({
 						cwd: ctx.cwd,
 						entry,
 						outDir,
-						entries,
+						copies,
 					});
 					const kept = Object.keys(native);
 					ctx.log.success(
@@ -299,6 +294,7 @@ export const node = plugin("node", {
 			const bounds = await ctx.resolve(self.slots.serverBounds);
 			const headers = await ctx.resolve(vite.slots.clientHeaders);
 			const declared = await ctx.resolve(api.slots.env);
+			const boot = await ctx.resolve(self.slots.bootEntries);
 			return {
 				name: "node",
 				async start(serve) {
@@ -347,6 +343,8 @@ export const node = plugin("node", {
 								},
 							],
 							workerFile: `./${worker}`,
+							boot,
+							bundle: false,
 						}),
 					);
 					const stop = await startServer(

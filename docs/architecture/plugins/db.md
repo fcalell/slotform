@@ -19,7 +19,7 @@ Built with `plugin` from `@slotform/cli`; `requires: ["api"]`. It owns one slot,
 | --- | --- |
 | `cloudflare.slots.bindings` | The D1 binding with its `migrationsDir`, for the d1 dialect and only when `databaseId` is set. `migrationsDir` is required: without it `wrangler d1 migrations apply` does nothing at deploy time and reports no error |
 | `api.slots.env` | `{ name: fileVar, devDefault: path }` (sqlite only) |
-| `node.slots.bundleEntries` | sqlite only: `db-migrate`, whose boot task `migrateSqlite` applies the committed migrations before the bundled server listens, with the `.sql` files and `meta/_journal.json` copied into `migrations/` beside the bundle, so the box needs no CLI |
+| `node.slots.bootEntries` | sqlite only: `db-migrate`, whose [boot task](node.md#boot-tasks) `migrateSqlite` applies the committed migrations from `migrations`, with the `.sql` files and `meta/_journal.json` copied into `migrations/` beside the bundle, so the box needs no CLI |
 | `api.slots.pluginRuntimes` | `dbRuntime({ binding, schema })` from `./runtime` (d1), `dbRuntime({ fileVar, schema })` from `./runtime/sqlite` (sqlite) |
 | `api.slots.workerImports` | The schema namespace import ([Schema import](#schema-import)), gated on `src/schema` existing, as the runtime's `schema` option is |
 | `api.slots.entities` | The schema's value-export names ([Entity vocabulary](#entity-vocabulary)) |
@@ -139,8 +139,8 @@ imports the types its declarations spell from `@slotform/db` for the same reason
 Local dev is push-based for both dialects: `drizzle-kit` pushes the schema straight into the local
 database, sqlite's file or the miniflare D1 `wrangler dev` reads
 ([cloudflare's local state](cloudflare.md#local-state)), so a schema save is live without a
-migration or a restart. Migrations are the remote deploy path; `slotform db apply` applies committed
-ones locally for journal parity when wanted.
+migration or a restart. Migrations are the production path (d1's deploy, [node's boot tasks](node.md#boot-tasks));
+`slotform db apply` applies committed ones locally for journal parity when wanted.
 
 The setup task and the schema watcher push through one coalescing latch per cwd: at most one push
 in flight and one queued, a call while one is queued joining it, and the queued push starting once

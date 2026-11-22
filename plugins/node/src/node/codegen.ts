@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { GENERATED_DIR } from "@slotform/cli";
 import {
 	dedupeImports,
 	renderTsSourceFile,
@@ -6,7 +7,23 @@ import {
 	type TsImportSpec,
 	type TsSourceFile,
 } from "@slotform/cli/ast";
-import type { CodegenServerPayload } from "../types.ts";
+import type { BootEntry, CodegenServerPayload } from "../types.ts";
+
+const SERVICES_BARREL = "src/server/services/index.ts";
+
+// A project path as the generated entries, in GENERATED_DIR, reach it.
+function fromEntry(path: string): string {
+	return posix.relative(GENERATED_DIR, path);
+}
+
+// The production bundle's directory, relative to the project root: `server/`
+// beside the web client's build (`dist/client`), or under `dist/` without one.
+export function bundleDir(staticRoot: string | null): string {
+	return posix.join(
+		staticRoot === null ? "dist" : posix.dirname(staticRoot),
+		"server",
+	);
+}
 
 function moduleUrl(relativePath: string): TsExpression {
 	return {
@@ -23,21 +40,38 @@ function moduleUrl(relativePath: string): TsExpression {
 	};
 }
 
+// Where an entry's boot task finds a file it copies: the bundle's copy beside
+// it, or the source the copy is taken from.
+function copiedUrl(
+	entry: BootEntry,
+	bundle: boolean,
+): (to: string) => TsExpression {
+	return (to) => {
+		const copy = entry.copy?.find((c) => c.to === to);
+		if (!copy) {
+			throw new Error(
+				`node: boot entry "${entry.name}" boots with "${to}", which it does not copy`,
+			);
+		}
+		return moduleUrl(bundle ? `./${to}` : fromEntry(copy.from));
+	};
+}
+
 // The generated server entry is a thin call into the runtime: docs/architecture/plugins/node.md, "Generated server entry".
 export function aggregateServer(payload: CodegenServerPayload): string {
-	const { bundle } = payload;
+	const { bundle, boot } = payload;
 	const imports: TsImportSpec[] = [
 		{ source: "@slotform/node/server", named: ["startNodeServer"] },
 	];
+	for (const entry of boot) imports.push(...(entry.imports ?? []));
 	// The bundle imports what the source entry loads by URL, so a bundler
 	// follows it; "virtual:slotform-procedure" is the bundler's alias.
-	if (bundle) imports.push(...bundle.imports);
 	if (bundle && payload.hasWorker) {
 		imports.push({ source: "./worker.ts", default: "worker" });
 	}
 	if (bundle && payload.hasConsumerServices) {
 		imports.push({
-			source: "../src/server/services/index.ts",
+			source: fromEntry(SERVICES_BARREL),
 			namespace: "consumerServices",
 		});
 	}
@@ -173,7 +207,9 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 			payload.staticRoot === null
 				? { kind: "null" }
 				: bundle
-					? moduleUrl(`../${posix.basename(payload.staticRoot)}`)
+					? moduleUrl(
+							posix.relative(bundleDir(payload.staticRoot), payload.staticRoot),
+						)
 					: { kind: "string", value: payload.staticRoot },
 	});
 	const headers = Object.entries(payload.clientHeaders).sort(([a], [b]) =>
@@ -195,14 +231,15 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 		properties.push({
 			key: "servicesModule",
 			value: payload.hasConsumerServices
-				? moduleUrl("../src/server/services/index.ts")
+				? moduleUrl(fromEntry(SERVICES_BARREL))
 				: { kind: "null" },
 		});
-	} else if (bundle.boot.length > 0) {
-		properties.push({
-			key: "boot",
-			value: { kind: "array", items: bundle.boot },
-		});
+	}
+	const tasks = boot.flatMap((entry) =>
+		entry.boot ? [entry.boot(copiedUrl(entry, bundle))] : [],
+	);
+	if (tasks.length > 0) {
+		properties.push({ key: "boot", value: { kind: "array", items: tasks } });
 	}
 	if (payload.services.length > 0) {
 		properties.push({

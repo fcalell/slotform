@@ -93,6 +93,25 @@ The production bundle's form of the same entry hands over the modules themselves
 bundler has already followed the imports and aliased `virtual:slotform-procedure`
 ([Build and bundle](#build-and-bundle)).
 
+## Boot tasks
+
+Both entries run the boot tasks of `node.slots.bootEntries`, in the slot's order (by name), with
+the server's env, before any service starts and the port opens; a task that throws fails the boot
+([Runtime](#runtime)). A `bootEntries` entry adds imports, a boot task (an expression evaluating to
+`(env) => void | Promise<void>`) and the files the bundle copies beside itself for the task to read
+at run time (`copy`, [Build and bundle](#build-and-bundle)). The task names such a file by its copy's
+`to` (`copied(to)`), and each entry renders that as its own URL: the source entry, in `.slotform/`,
+reaches the copy's `from` under the project root (`../src/migrations`), the bundle the copy beside
+itself (`./migrations`). One declaration serves both entries, and a name the entry does not copy
+fails the render. db applies its committed migrations
+([db's contributions](db.md#slots-and-contributions)), so a source-run server on a fresh database
+file starts with its tables.
+
+Under `SLOTFORM_DEV` (`isDev`, `server/listeners.ts`) `startNodeServer` runs none: `slotform dev`
+runs the source entry and db pushes the schema once it listens
+([db's local dev push](db.md#local-dev-push)). A `slotform screens serve` run is also under
+`SLOTFORM_DEV`, and db's serve step migrates its scratch database ([db's seed](db.md#seed)).
+
 ## Hosts and listeners
 
 Every request meets its listener's Host rule first: the static files, the worker's paths, the `/ws`
@@ -175,11 +194,9 @@ may return a stop handle. The consumer's half is the guide's
   and calls no procedure over HTTP. It builds afresh on each call, as a job's does per batch: a
   runtime keeps what is costly itself (db's client per file, auth's instance per env object), and
   the env is the main listener's object, so a service gets the Better Auth instance the main
-  listener's requests do. The env checks have passed before any `start` ([Runtime](#runtime)); in
-  the bundle the migrations are applied before that (`boot`, [Build and bundle](#build-and-bundle)),
-  while under `slotform dev` db's push runs once the server listens
-  ([db's local dev push](db.md#local-dev-push)), so a write on a database never pushed finds no
-  tables. It is `null` when the app has no worker. Its type is the app's `JobContext`, which
+  listener's requests do. The env checks have passed before any `start` ([Runtime](#runtime)).
+  A write before the database has its tables finds none; when it gets them is in
+  [Boot tasks](#boot-tasks). It is `null` when the app has no worker. Its type is the app's `JobContext`, which
   `.slotform/procedure.ts` registers in `@slotform/api/procedure`'s `Register`, and that type is
   non-null, since only an app with a worker has `.slotform/procedure.ts` to register one. A plugin's
   own service, whose module must not import `virtual:slotform-procedure`, receives the same function,
@@ -291,13 +308,9 @@ comes once every port answers; a further listener's line does not match it.
 after the client is built) writes `.slotform/server.bundle.ts` (`node.slots.serverBundleSource`, written
 by the step, not by `generate`): the same server as `serverSource`, with the worker and the services
 barrel imported for esbuild to follow (`virtual:slotform-procedure` is its alias for
-`.slotform/procedure.ts`), the client's directory found beside the bundle (`staticDir`), and the `boot`
-tasks of `node.slots.bundleEntries` run before it listens. It is null where `serverSource` is. A
-`bundleEntries` entry adds imports, a boot task (an expression evaluating to
-`(env) => void | Promise<void>`, called with the server's env) and files copied beside the bundle
-for it to read at run time (a source that does not exist copies nothing): db
-applies its committed migrations ([db's contributions](db.md#slots-and-contributions)). Dev runs
-neither, since it runs the sources and db pushes the schema.
+`.slotform/procedure.ts`), the client's directory found beside the bundle (`staticDir`), and the
+[boot tasks](#boot-tasks) reading the files their entries copy beside it (a source that does not
+exist copies nothing). It is null where `serverSource` is.
 
 The output is `server/` beside the client's directory: the server, the app's sources and every
 dependency written into one file, `server.mjs`, plus what a file cannot hold:
@@ -346,7 +359,7 @@ browser loads. Without `screens` in the config the slot resolves to nothing.
 ## In the code
 
 - `plugins/node/src/index.ts`: the plugin, its slots and contributions, the dev process, the build step, the serve target.
-- `plugins/node/src/types.ts`: the options, `ServiceEntry` and `BundleEntry`.
+- `plugins/node/src/types.ts`: the options, `ServiceEntry` and `BootEntry`.
 - `plugins/node/src/node/codegen.ts`: renders `.slotform/server.ts` and the bundle entry.
 - `plugins/node/src/node/barrel.ts`: the services directory layout and its barrel.
 - `plugins/node/src/node/bundle.ts`: the production bundle.

@@ -65,20 +65,27 @@ export interface ServiceEntry {
 	expression: TsExpression;
 }
 
-// What a plugin adds to the production bundle: docs/architecture/plugins/node.md, "Build and bundle".
-export interface BundleEntry {
+// A plugin's boot task and the files the bundle carries for it:
+// docs/architecture/plugins/node.md, "Boot tasks".
+export interface BootEntry {
 	name: string;
 	imports?: TsImportSpec[];
-	boot?: TsExpression;
-	copy?: Array<{
-		// A file or directory relative to the project root; one that does not
-		// exist copies nothing (db before its first migration).
-		from: string;
-		// Its place relative to the bundle's directory.
-		to: string;
-		// Which files under `from` are copied (a path relative to `from`); all by default.
-		only?: (path: string) => boolean;
-	}>;
+	// The task's expression; `copied(to)` is the URL of the `copy` entry whose
+	// `to` it names, as the entry being rendered reaches it: beside the bundle,
+	// or its `from` under the project root.
+	boot?: (copied: (to: string) => TsExpression) => TsExpression;
+	copy?: BootCopy[];
+}
+
+// A file the bundle carries beside itself for a boot task.
+export interface BootCopy {
+	// A file or directory relative to the project root; one that does not
+	// exist copies nothing (db before its first migration).
+	from: string;
+	// Its place relative to the bundle's directory.
+	to: string;
+	// Which files under `from` are copied (a path relative to `from`); all by default.
+	only?: (path: string) => boolean;
 }
 
 export interface CodegenServerPayload {
@@ -102,9 +109,8 @@ export interface CodegenServerPayload {
 	// The generated worker module the source entry loads: `./worker.ts` unless a
 	// `slotform screens serve` run loads its own wrapper.
 	workerFile?: string;
-	// Set for the production bundle's entry: docs/architecture/plugins/node.md, "Build and bundle".
-	bundle?: {
-		imports: TsImportSpec[];
-		boot: TsExpression[];
-	};
+	// The entries whose boot tasks the server runs: docs/architecture/plugins/node.md, "Boot tasks".
+	boot: BootEntry[];
+	// Whether this is the production bundle's entry: docs/architecture/plugins/node.md, "Build and bundle".
+	bundle: boolean;
 }

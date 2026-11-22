@@ -98,9 +98,10 @@ pnpm build                       # builds dist/client
 DB_FILE=/var/lib/my-app/app.sqlite AUTH_SECRET=… APP_URL=https://example.com node .slotform/server.ts
 ```
 
-Run `node .slotform/server.ts` from the app's root under your process manager. Node strips the types
-on load, so there is no compile step, but the box needs the project and its dependencies, a `link:`
-dependency's checkout included. `slotform deploy` has nothing to ship here. To ship a directory instead, [deploy a bundle](bundle.md).
+Run `node .slotform/server.ts` from the app's root under your process manager; it first applies the
+committed migrations to `DB_FILE`. Node strips the types, so there is no compile step, but
+the box needs the project and its dependencies, a `link:` dependency's checkout included.
+`slotform deploy` ships nothing here; to ship a directory, [bundle it](bundle.md).
 
 `SIGINT` and `SIGTERM` stop the services in reverse order, then the server.
 

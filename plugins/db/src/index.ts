@@ -371,10 +371,13 @@ export const db = plugin("db", {
 				return { name: self.options.fileVar, devDefault: self.options.path };
 			}),
 
-			// The node bundle (`slotform build`) carries the committed migrations beside
-			// it and applies them before it listens, so the box needs no CLI.
-			node.slots.bundleEntries.contribute(() => {
+			// The node server applies the committed migrations before it listens, from
+			// the source or from the copy the bundle (`slotform build`) carries, so the
+			// box needs no CLI.
+			node.slots.bootEntries.contribute(() => {
 				if (self.options.dialect !== "sqlite") return undefined;
+				// The migrations' place beside the bundle.
+				const bundled = "migrations";
 				return {
 					name: "db-migrate",
 					imports: [
@@ -383,7 +386,7 @@ export const db = plugin("db", {
 							named: ["migrateSqlite"],
 						},
 					],
-					boot: {
+					boot: (copied) => ({
 						kind: "call",
 						callee: { kind: "identifier", name: "migrateSqlite" },
 						args: [
@@ -396,27 +399,16 @@ export const db = plugin("db", {
 									},
 									{
 										key: "folder",
-										value: {
-											kind: "new",
-											callee: { kind: "identifier", name: "URL" },
-											args: [
-												{ kind: "string", value: "./migrations" },
-												{
-													kind: "member",
-													object: { kind: "identifier", name: "import.meta" },
-													property: "url",
-												},
-											],
-										},
+										value: copied(bundled),
 									},
 								],
 							},
 						],
-					},
+					}),
 					copy: [
 						{
 							from: self.options.migrations,
-							to: "migrations",
+							to: bundled,
 							// The journal and the statements; drizzle-kit's snapshots only
 							// diff the next generate.
 							only: (path) =>

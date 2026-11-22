@@ -288,6 +288,7 @@ These are not visible to the import check. Search for each.
 | Showcase scenes | `src/roster/frames/`, `Frame`, `ShowcaseFrame`, `FRAMES_DIR` | `src/roster/scenes/`, `Scene`, `ShowcaseScene`, `SCENES_DIR` |
 | `@slotform/screens` options | `ScreensMainOptions.floors` | `checks` |
 | CLI guide | `gap.md`, guide key `gap` | `shortfall.md`, guide key `shortfall` |
+| A plugin contributing a node boot task | `node.slots.bundleEntries`, type `BundleEntry`, `boot` an expression | `node.slots.bootEntries`, type `BootEntry`, `boot` a function of `copied(to)` returning the expression: a file the task reads is `copied(<its copy's to>)`, in place of a `new URL("./<to>", import.meta.url)`; the task now also runs from the source entry |
 | `Draft` (`@slotform/ui-core/react/acts`) | `ended` (`"failed" \| "missing" \| undefined`) | `ended` is a boolean; the reason is `endedBy` |
 | `splitFacts` (`@slotform/ui-core/list-state`) | `{ status, warnings, chips, marks, words }` | `{ facts, quiet }`: every fact in order, tagged by `kind`, every status kept |
 | `@slotform/ui-core/variants` | `summaryContentTone()`, `rowWarningContentTone()` | `toneOf(FORM_FIELD_SUMMARY_GLYPH)`, `toneOf(ROW_WARNING)` |

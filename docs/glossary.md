@@ -143,6 +143,9 @@ to fix, and a new term enters this page in the change that introduces it.
   of them or the bound address. [node plugin](architecture/plugins/node.md#hosts-and-listeners)
 - **further listener**: A named node listener beside the main one, admitting the Host of the origin
   its `originVar` env var holds. [node plugin](architecture/plugins/node.md#hosts-and-listeners)
+- **boot task**: Work a plugin gives the node server to finish before it starts its services and
+  opens its port, outside dev: db's applies the committed migrations. Avoid: bundle entry, startup
+  hook. [node plugin](architecture/plugins/node.md#boot-tasks)
 
 ## Design system
 

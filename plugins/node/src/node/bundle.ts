@@ -14,7 +14,7 @@ import { GENERATED_DIR } from "@slotform/cli";
 import type { Plugin } from "esbuild";
 import { z } from "zod";
 import { isListedModule } from "../listed.ts";
-import type { BundleEntry } from "../types.ts";
+import type { BootCopy } from "../types.ts";
 
 // What the production bundle is: docs/architecture/plugins/node.md, "Build and bundle".
 
@@ -24,7 +24,8 @@ interface BundleOptions {
 	entry: string;
 	// The bundle's directory (`dist/server`); emptied first.
 	outDir: string;
-	entries: readonly BundleEntry[];
+	// The files the boot tasks read, copied beside the bundle.
+	copies: readonly BootCopy[];
 }
 
 export interface Bundled {
@@ -281,19 +282,17 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 	const native: Record<string, string> = {};
 	for (const [name, dir] of natives) keepNative(name, dir, outDir, native);
 
-	for (const entryFiles of options.entries) {
-		for (const copy of entryFiles.copy ?? []) {
-			const from = join(cwd, copy.from);
-			const to = join(outDir, copy.to);
-			if (!existsSync(from)) continue;
-			cpSync(from, to, {
-				recursive: true,
-				filter: (path) =>
-					!copy.only ||
-					statSync(path).isDirectory() ||
-					copy.only(relative(from, path).split("\\").join("/")),
-			});
-		}
+	for (const copy of options.copies) {
+		const from = join(cwd, copy.from);
+		const to = join(outDir, copy.to);
+		if (!existsSync(from)) continue;
+		cpSync(from, to, {
+			recursive: true,
+			filter: (path) =>
+				!copy.only ||
+				statSync(path).isDirectory() ||
+				copy.only(relative(from, path).split("\\").join("/")),
+		});
 	}
 	return {
 		bins: bins.map((name) => name.replace(/\.m?ts$/, ".mjs")),

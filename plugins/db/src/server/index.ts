@@ -41,7 +41,7 @@ export default function dbRuntime<
 	};
 }
 
-/** The task the production bundle runs before it listens: applies the committed migrations (`folder`, copied beside the bundle) to the database file the env var `fileVar` names in the env the server boots with, the ones `slotform db apply` would, in the same journal, so a bundle needs no CLI on its box. Run twice it changes nothing. With the var unset it does nothing: the worker's env check names it. */
+/** The node server's boot task: applies the committed migrations (`folder`: the app's own from source, their copy beside the bundle) to the database file the env var `fileVar` names in the env the server boots with, the ones `slotform db apply` would, in the same journal, so the box needs no CLI. Run twice it changes nothing. With the var unset it does nothing: the worker's env check names it. */
 export function migrateSqlite(options: {
 	fileVar: string;
 	folder: URL;

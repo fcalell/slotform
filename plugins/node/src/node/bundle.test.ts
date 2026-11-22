@@ -69,7 +69,7 @@ test("the bundle holds its workers and its listed directories", async () => {
 			cwd,
 			entry: join(cwd, GENERATED_DIR, "entry.ts"),
 			outDir,
-			entries: [],
+			copies: [],
 		});
 		const run = spawnSync(process.execPath, [join(outDir, "server.mjs")], {
 			cwd: tmpdir(),
@@ -122,7 +122,7 @@ test("a module of src/bin is a tool bundled beside the server", async () => {
 			cwd,
 			entry: join(cwd, GENERATED_DIR, "entry.ts"),
 			outDir,
-			entries: [],
+			copies: [],
 		});
 		assert.deepEqual(bins, ["tool.mjs"]);
 		const run = spawnSync(
