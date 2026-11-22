@@ -22,30 +22,26 @@ import { publicPackages, ROOT } from "./public-packages.ts";
 interface Consumer {
 	name: string;
 	plugins: string;
-	// `slotform build` runs for these; every consumer runs `slotform generate`.
-	build: boolean;
-	// `tsc -b` runs for these.
-	typecheck: boolean;
+	// The command that bundles the consumer, after `slotform generate`: a phone app's bundle is
+	// Metro's, which resolves every import reachable from the entry, where `tsc` does not.
+	build: readonly string[];
 }
 
 const CONSUMERS: Consumer[] = [
 	{
 		name: "web",
 		plugins: "cloudflare,db,auth,api,query,vite,react,react-ui,screens",
-		build: true,
-		typecheck: true,
+		build: ["slotform", "build"],
 	},
 	{
 		name: "node",
 		plugins: "node,db,auth,api,query,vite,react,react-ui,screens",
-		build: true,
-		typecheck: true,
+		build: ["slotform", "build"],
 	},
 	{
 		name: "native",
 		plugins: "expo,native-ui,db,auth,api,query,cloudflare",
-		build: false,
-		typecheck: true,
+		build: ["expo", "export", "--platform", "android"],
 	},
 ];
 
@@ -259,10 +255,8 @@ for (const consumer of CONSUMERS) {
 	}
 	if (ok)
 		ok = run(`${name}-generate`, "pnpm", ["exec", "slotform", "generate"], dir);
-	if (ok && consumer.build)
-		ok = run(`${name}-build`, "pnpm", ["exec", "slotform", "build"], dir);
-	if (ok && consumer.typecheck)
-		ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
+	if (ok) ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
+	if (ok) ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
 	if (ok) {
 		const counts = copies(join(dir, "pnpm-lock.yaml"));
 		const installed = readdirSync(join(dir, "node_modules/@slotform")).sort();

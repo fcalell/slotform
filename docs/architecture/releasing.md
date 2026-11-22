@@ -147,8 +147,9 @@ it publishes nothing.
    `slotform init`, each installing **only** from the tarballs (`overrides` to `file:` tarballs in
    the consumer's `pnpm-workspace.yaml`, which is what the registry will serve), so no workspace
    link and no registry copy of a Slotform package stands in for a tarball.
-4. On each it runs `slotform generate`, `slotform build` and `tsc -b` where its entry says so, and counts
-   the copies of each Slotform package in the lockfile.
+4. On each it runs `slotform generate`, the consumer's build (`slotform build`, and for the native
+   one `expo export --platform android`) and `tsc -b`, and counts the copies of each Slotform
+   package in the lockfile.
 5. It ends with `pnpm -r publish --dry-run`.
 
 `node scripts/release-check.ts [--out <dir>] [--only web,node,native] [--keep] [--no-build]`:
@@ -157,10 +158,11 @@ temp directory by default, printed; a reused one has its tarballs emptied first)
 the consumers, and a name that is no consumer fails at once; `--keep` keeps each consumer's
 `node_modules`, which are otherwise removed after the consumer is checked, to spare the disk.
 
-Every consumer type-checks, the native one included: `@slotform/auth`'s `src/expo.tsx` ships as
-source, so an app's `tsc` reads it, and it names no type from `expo-apple-authentication` or
-`@react-native-google-signin/google-signin`, optional peers that an app signing in by the browser
-installs neither of. It declares the little it uses of each and casts the dynamic import to it.
+Every consumer type-checks and bundles, the native one included. The native consumer signs in by
+the browser and installs neither `expo-apple-authentication` nor
+`@react-native-google-signin/google-signin`, so its Metro bundle proves that `@slotform/auth/expo`
+reaches neither optional peer: Metro resolves every import reachable from the entry, which `tsc`
+does not check ([native client](./plugins/auth.md)).
 
 The check prints each consumer's `node_modules` size and package count: a build-time tool that slips
 into a runtime package's `dependencies` shows there first. The packages a server that only runs the
