@@ -31,7 +31,6 @@ export function schemaPlugin(): Plugin {
 	const path = resolve(`${GENERATED_DIR}/schema.ts`);
 	return {
 		name: "slotform:schema",
-		resolveId: (source) =>
-			source === "virtual:slotform-schema" ? path : null,
+		resolveId: (source) => (source === "virtual:slotform-schema" ? path : null),
 	};
 }

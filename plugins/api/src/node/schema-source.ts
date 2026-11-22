@@ -26,10 +26,7 @@ export async function schemaSource(
 	return render(hasWorker ? await routerOf(cwd, env) : {});
 }
 
-async function routerOf(
-	cwd: string,
-	env: NodeJS.ProcessEnv,
-): Promise<unknown> {
+async function routerOf(cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
 	try {
 		const { stdout } = await run(process.execPath, [CHILD, cwd], {
 			maxBuffer: 256 * 1024 * 1024,
