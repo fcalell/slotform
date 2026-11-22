@@ -22,6 +22,17 @@ repository, after Slotform, and Slotform never edits it.
   `node_modules/@slotform/*/package.json` (every `peerDependencies` entry not marked optional).
   The floors that rose: `zod` `^4.6.7`, `drizzle-orm` `^0.45.4`, `hono` `^4.13.19`, `@orpc/client`
   and `@orpc/server` `^1.16.2`, `react` and `react-dom` `^19.3.0`, `react-native` `^0.88.0`.
+- **The plugins' footprint.** Each plugin's `dependencies` and `devDependencies`
+  ([plugin authoring](../architecture/plugin-authoring.md)) are what `slotform add` writes, and the
+  generated files import them from the app. An existing app adds the ones it lacks by hand. The set
+  that moved is react's: `@babel/core`, `@rolldown/plugin-babel`, `@vitejs/plugin-react` `^6`,
+  `babel-plugin-react-compiler`, `@tanstack/router-generator` and `@tanstack/router-plugin`. Without
+  `@rolldown/plugin-babel`, `slotform build` fails with `ERR_MODULE_NOT_FOUND` from the generated
+  vite config.
+- **TypeScript 7 types.** TypeScript 7 keeps `types` at `[]`
+  ([conventions](../architecture/conventions.md)), so a tsconfig project whose files use Node
+  globals or `node:` modules names `"types": ["node"]`. An app project that reaches Node through a
+  seed or a shared package names it too.
 - **One copy of each Slotform package.** The lockfile holds one version of each `@slotform/*` package
   ([the count](../architecture/releasing.md#peers-one-copy-of-each-slotform-package)).
 - **The app's own vite.** `slotform dev` and `slotform build` fail with `VITE_NOT_INSTALLED` when the app
@@ -34,7 +45,8 @@ repository, after Slotform, and Slotform never edits it.
 - **Measure first.** Move [the app's names](#the-apps-names) and install the new release, then run
   the consumer's typecheck without changing another file. Every import that no longer resolves is
   a TypeScript error: TS2307 for a subpath that is gone, TS2305 or TS2724 for a name the target no longer exports. Group the errors by specifier
-  to get the count per row of the tables below:
+  to get the count per row of the tables below. An app whose root `tsconfig.json` only holds
+  `references` checks nothing under `--noEmit`; run `tsc -b --force` there instead.
 
   ```sh
   pnpm exec tsc --noEmit | grep -E "TS(2307|2305|2724)" | grep -oE "@slotform/[^\"']+" | sort | uniq -c | sort -rn
@@ -336,8 +348,9 @@ Each bullet is what the consumer does.
 - `rbac` takes a non-empty action list. Fix an empty one; the type rejects it.
 - A sort key outside `sorts` falls back to its table column, a cursor value is checked against its
   column type, and a bad cursor answers 400 instead of an empty page.
-- An app with the `organization` option fails generate or build unless it supplies
-  `sendInvitation`. Add the callback.
+- An app with the `organization` option needs `sendInvitation` in its callback file. Generate and
+  build pass without it, and the first request that builds Better Auth throws, naming the callback.
+  Add the callback.
 - Only `/api/auth` and `/api/auth/*` reach Better Auth. A consumer route under another `/api/auth…`
   prefix (`/api/authors`) is its own route now.
 - An organization name with no letters and no slug is refused with `ORGANIZATION_SLUG_REQUIRED`,
