@@ -27,6 +27,9 @@ of step 2 then carry `@fcalell/` and `github.com/fcalell/stack` in place of the 
    - `blockExoticSubdeps: false`;
    - The `allowBuilds` keys of the form `"@slotform/<name>@git+https://github.com/fcalell/slotform.git": true`;
    - `childConcurrency` and `networkConcurrency`, which only the git prepares needed.
+
+   Then add `minimumReleaseAgeExclude: ["@slotform/*"]` if it is not there
+   ([installing Slotform](../architecture/consumer-project.md#installing-slotform)).
 3. Run `pnpm install`.
 4. Check that the lockfile holds no `github.com/fcalell/slotform`, `github.com/fcalell/stack` or
    `link:` entry and one copy of each Slotform package ([the count](../architecture/releasing.md#peers-one-copy-of-each-slotform-package)).

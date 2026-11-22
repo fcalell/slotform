@@ -47,6 +47,19 @@ test("the workspace template keeps the entries the yaml has", () => {
 	]);
 	assert.match(yaml, /esbuild: false/);
 });
+
+test("the workspace template exempts Slotform from the release age, once", () => {
+	assert.match(
+		pnpmWorkspaceTemplate(null, ["@slotform/node"]),
+		/minimumReleaseAgeExclude:\n {2}- "@slotform\/\*"/,
+	);
+	const kept = pnpmWorkspaceTemplate(
+		'minimumReleaseAgeExclude:\n  - webpack\n  - "@slotform/*"\n',
+		["@slotform/node"],
+	);
+	assert.equal(kept.match(/@slotform\/\*/g)?.length, 1);
+	assert.match(kept, /- webpack/);
+});
 // The two tests below hold SLOTFORM_PACKAGES to the checkout's own manifests.
 const REPO = new URL("../../../../", import.meta.url);
 

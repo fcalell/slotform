@@ -339,13 +339,22 @@ test holds them to Lucide), so an install of auth or node, which reach it throug
 
 A published package ships its built `dist/`, and its `@slotform/*` dependencies are ordinary ranges
 npm resolves. No install runs a Slotform `prepare`, so the consumer's `pnpm-workspace.yaml` carries
-only the build-script verdicts of the third-party packages the install brings:
+the build-script verdicts of the third-party packages the install brings and Slotform's release-age
+exemption:
 
 ```yaml
 allowBuilds:
   esbuild: true
   workerd: true
+minimumReleaseAgeExclude:
+  - "@slotform/*"
 ```
+
+pnpm refuses a version younger than its `minimumReleaseAge`, and
+every Slotform package moves at once on a release ([the version rule](./releasing.md#the-version-rule)),
+so the yaml exempts the `@slotform/*` scope: a consumer moves to a release, or links a checkout
+whose lockfile names one, the day it is published. The exemption covers Slotform's scope only;
+every third-party package keeps the age.
 
 pnpm 11 refuses an install that meets a build script `allowBuilds` gives no verdict
 (`strictDepBuilds`). Each verdict is a Slotform package's own data, its `builds` in the CLI's table

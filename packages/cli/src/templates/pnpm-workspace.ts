@@ -1,9 +1,12 @@
-import { parseDocument } from "yaml";
+import { isScalar, isSeq, parseDocument } from "yaml";
 import {
 	SLOTFORM_PACKAGES,
 	type SlotformPackage,
 	slotformClosure,
 } from "../lib/slotform-packages.ts";
+
+const RELEASE_AGE_EXCLUDE = "minimumReleaseAgeExclude";
+const SLOTFORM_SCOPE = "@slotform/*";
 
 // Merges Slotform's install settings into `pnpm-workspace.yaml`: docs/architecture/consumer-project.md, "Installing Slotform".
 export function pnpmWorkspaceTemplate(
@@ -27,5 +30,17 @@ export function pnpmWorkspaceTemplate(
 		const path = ["allowBuilds", dep];
 		if (!doc.hasIn(path)) doc.setIn(path, allowed);
 	}
+	const excluded = doc.get(RELEASE_AGE_EXCLUDE, true);
+	if (excluded === undefined) doc.set(RELEASE_AGE_EXCLUDE, [SLOTFORM_SCOPE]);
+	else if (!isSeq(excluded))
+		throw new Error(
+			`pnpm-workspace.yaml: ${RELEASE_AGE_EXCLUDE} is not a list.`,
+		);
+	else if (
+		!excluded.items.some(
+			(item) => isScalar(item) && item.value === SLOTFORM_SCOPE,
+		)
+	)
+		excluded.add(SLOTFORM_SCOPE);
 	return String(doc);
 }
