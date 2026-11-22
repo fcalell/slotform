@@ -49,7 +49,7 @@ export function themeModePlugin(
 	loading: Loading = {},
 ): Plugin {
 	return {
-		name: "fcalell:theme-mode",
+		name: "slotform:theme-mode",
 		transformIndexHtml: {
 			order: "post",
 			handler: () => [

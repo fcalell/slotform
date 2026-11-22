@@ -164,7 +164,7 @@ export function themeFontsPlugin(fonts: FontEntry[]): Plugin {
 	let config: ResolvedConfig;
 
 	return {
-		name: "fcalell:theme-fonts",
+		name: "slotform:theme-fonts",
 
 		configResolved(c) {
 			config = c;

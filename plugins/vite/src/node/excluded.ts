@@ -152,7 +152,7 @@ export function excludedImports(
 // `optimizeDeps.include`, so the optimizer bundles them at start.
 export function excludedImportsPlugin(): Plugin {
 	return {
-		name: "fcalell:excluded-imports",
+		name: "slotform:excluded-imports",
 		config: (config) => {
 			const exclude = config.optimizeDeps?.exclude ?? [];
 			if (exclude.length === 0) return undefined;
