@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 import { z } from "zod";
 
@@ -85,65 +85,95 @@ function packageOf(specifier: string): string {
 		: (parts[0] ?? "");
 }
 
-// What the raw source of each excluded entry imports from outside it, for
-// `optimizeDeps.include`. An entry is a package (all its raw source exports
-// `./src/*`) or one of its subpaths (that export alone). A file's own package
-// is followed into where the entry is the whole package, and otherwise named
-// as it is (the optimizer bundles that subpath and what it imports); any other
-// package is `entry package > specifier`. A package that is not installed, an
-// import that does not resolve from the importer (an optional peer that is
-// absent) and the names in `skip` (the app's singletons, which its own scan
-// finds) are left out.
+// A real path under no `node_modules`: a workspace link.
+function isLinked(dir: string): boolean {
+	return !dir.split(sep).includes("node_modules");
+}
+
+// A package's subpath exports.
+function exportsOf(dir: string): Record<string, unknown> {
+	const manifest = manifestSchema.parse(
+		JSON.parse(read(join(dir, "package.json")) || "{}"),
+	);
+	return manifest.exports ?? {};
+}
+
+// The file a package's export names for `specifier`.
+function exportOf(dir: string, specifier: string): string | undefined {
+	const subpath = `.${specifier.slice(packageOf(specifier).length)}`;
+	const target = targetOf(exportsOf(dir)[subpath]);
+	return target ? join(dir, target) : undefined;
+}
+
+// The `optimizeDeps.include` entries the raw source of each excluded entry (a
+// package's `./src/*` exports, or one subpath) reaches. A package that is not
+// installed, an import that does not resolve from the importer (an optional
+// peer that is absent) and the names in `skip` (the app's singletons, which
+// its own scan finds) are left out.
 export function excludedImports(
 	excluded: readonly string[],
 	root: string,
 	skip: ReadonlySet<string> = new Set(),
 ): string[] {
 	const found = new Set<string>();
+	const isExcluded = (specifier: string): boolean =>
+		excluded.some((e) => specifier === e || specifier.startsWith(`${e}/`));
 	for (const entry of excluded) {
 		const name = packageOf(entry);
 		const dir = findPackage(name, root);
 		if (!dir) continue;
-		const manifest = manifestSchema.parse(
-			JSON.parse(read(join(dir, "package.json")) || "{}"),
-		);
-		const subpaths = manifest.exports ?? {};
 		const whole = entry === name;
-		const isExcluded = (specifier: string): boolean =>
-			excluded.some((e) => specifier === e || specifier.startsWith(`${e}/`));
-		const files = new Set<string>();
-		const visit = (file: string): void => {
-			if (files.has(file)) return;
-			files.add(file);
+		// Vite serves this package's files raw, so its imports are walked, not included.
+		const follows = (pkg: string, pkgDir: string): boolean =>
+			(whole && pkg === name) || isLinked(pkgDir);
+		const walked = new Set<string>();
+		// `chain` is the packages the walk passed through before `own`, the
+		// package of `file`, whose directory is `at`.
+		const visit = (
+			file: string,
+			chain: readonly string[],
+			own: string,
+			at: string,
+		): void => {
+			const key = [...chain, own, file].join("\0");
+			if (walked.has(key)) return;
+			walked.add(key);
 			for (const specifier of importsOf(read(file))) {
 				if (specifier.startsWith(".")) {
-					const own = localFile(file, specifier);
-					if (own) visit(own);
+					const local = localFile(file, specifier);
+					if (local) visit(local, chain, own, at);
 					continue;
 				}
 				if (specifier.startsWith("node:") || BUILTINS.has(specifier)) continue;
 				// A `virtual:` module is served by a Vite plugin: no file to read.
 				if (specifier.startsWith("virtual:")) continue;
 				const owner = packageOf(specifier);
-				if (owner === name) {
-					if (whole) {
-						const target = targetOf(
-							subpaths[`.${specifier.slice(name.length)}`],
-						);
-						if (target) visit(join(dir, target));
-					} else if (!isExcluded(specifier)) found.add(specifier);
+				if (owner !== own && (isExcluded(specifier) || skip.has(owner)))
 					continue;
+				const ownerDir = owner === own ? at : findPackage(owner, at);
+				if (!ownerDir) continue;
+				// A subpath of its own package is named from the same chain.
+				const next = owner === own ? chain : [...chain, own];
+				if (follows(owner, ownerDir)) {
+					const target = exportOf(ownerDir, specifier);
+					// A package already on the chain (a cycle) is walked from where
+					// it stands there, so the chain never grows past it.
+					const cycle = next.indexOf(owner);
+					const into = cycle === -1 ? next : next.slice(0, cycle);
+					if (target) visit(target, into, owner, ownerDir);
+				} else if (!isExcluded(specifier)) {
+					found.add([...next, specifier].join(" > "));
 				}
-				if (isExcluded(specifier) || skip.has(owner)) continue;
-				if (findPackage(owner, dir)) found.add(`${name} > ${specifier}`);
 			}
 		};
 		const seeds = whole
-			? Object.values(subpaths)
+			? Object.values(exportsOf(dir))
 					.map(targetOf)
-					.filter((target) => target && SOURCE.test(target))
-			: [targetOf(subpaths[`.${entry.slice(name.length)}`])];
-		for (const target of seeds) if (target) visit(join(dir, target));
+					.flatMap((target) =>
+						target && SOURCE.test(target) ? [join(dir, target)] : [],
+					)
+			: [exportOf(dir, entry)];
+		for (const seed of seeds) if (seed) visit(seed, [], name, dir);
 	}
 	return [...found].sort();
 }

@@ -177,7 +177,10 @@ command runs Vite from:
   run fails on "Vite unexpectedly reloaded a test"). `excludedImportsPlugin` adds those imports to
   `optimizeDeps.include` by reading the packages: from each one's raw source exports (`./src/*` JavaScript or TypeScript,
   the reason it is served raw), through the files they import, to the bare specifiers they reach, so
-  the list cannot go stale.
+  the list cannot go stale. A package whose real path lies under no `node_modules` (a workspace link,
+  as in Slotform's own apps) is followed into and never included: Vite serves a linked package raw to
+  the app's own imports, so including it bundles a second copy, and a context it creates splits in
+  two (the binding's `PortProvider` fills one, the route's read hook asks the other and throws).
 - **UI source.** Slotform's UI subpaths export `.tsx` source, and Vite's dev optimizer pre-bundles only
   `.js` and `.ts` entries: unbundled, their CJS dependencies (`use-sync-external-store/shim` under
   `@base-ui/react`) reach the browser raw and the page renders blank, so the rendered config sets
