@@ -151,7 +151,7 @@ my-app/
     procedure.ts             # virtual:slotform-procedure target from api.slots.procedureSource
     schema.ts                # virtual:slotform-schema target: each procedure's input as JSON Schema, its kind and its scope key,
                              # written by the `api` plugin's `postWrite` from the router loaded in a child node process;
-                             # a `Form` derives its fields from it and the client fills scope ids by it. Absent without routes
+                             # a `Form` derives its fields from it and the client fills scope ids by it. An empty record in an app with no worker
     types/                   # the worker project's declarations and build info, written by `tsc -b`
     wrangler.toml            # merged wrangler config from cloudflare.slots.wranglerToml
     .dev.vars                # generated mirror of the root .dev.vars (wrangler resolves it against the config dir)

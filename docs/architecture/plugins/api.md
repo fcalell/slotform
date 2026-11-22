@@ -43,7 +43,7 @@ process and no deploy step.
 | --- | --- |
 | `tsconfigPaths` | `virtual:slotform-procedure` to `./.slotform/procedure.ts`, read by `slotform init`'s tsconfig template |
 | `artifactFiles` | `.slotform/worker.ts` and `.slotform/procedure.ts` (when any runtime or route is present), the `src/worker/routes/index.ts` barrel, and in a client-only app `.slotform/schema.ts` and `.slotform/server.ts` |
-| `postWrite` | `.slotform/schema.ts` and `.slotform/server.json`, once the barrel and `.slotform/procedure.ts` are on disk ([Schema](#schema)) |
+| `postWrite` | `.slotform/schema.ts` and `.slotform/server.json`, except in a client-only app ([Schema](#schema)) |
 | `devWatchers` | `routes`: watches `src/worker/routes/**` and regenerates the barrel on add and unlink. `server-schema`: in a client-only app, copies the server's `.slotform/schema.ts` when it changes |
 | `removeFiles` | `src/worker/routes/` |
 
