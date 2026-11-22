@@ -20,7 +20,7 @@ bar on touch, and a column that holds the current place.
   sidebar as a rail of icon entries beside the docked column of the current place's group. The
   ungrouped places come first on the rail, named by their first place, a press going to the
   group's first place; the footer places and the dock act stand at the rail's foot. The column
-  holds the group's switcher and its places; the app's switcher leads the rail. A Shell with no
+  holds the group's switcher and its places; the app's switcher leads the rail. Each switcher stands in a `SWITCHER_REGION`, drawn only where it holds a switcher or the app's mark; while one side draws its region the other takes its height as padding (`SWITCHER_ROOM`), so the column's first place stands level with the rail's first entry and no element only reserves room. A Shell with no
   groups keeps the one sidebar.
 - A pointer resting on a rail entry, or a focus on it, shows that entry's group in the column.
   Folded to the rail, the sidebar opens over the page to its labels with that column beside it
@@ -473,7 +473,10 @@ whole never shrinks.
   touch (with a mark, `entry`, `steps` or `wrap`) or below the row's one-line width (`rowOneLine`, a
   container query of the row, never a measure of its content; [Overflow rules](#overflow-rules)). On touch a
   two-line row without a label, an entry or `steps` stands its end group on the title's line, the
-  facts line under both at the row's width.
+  facts line under both at the row's width. On the web it stands there where the title keeps the
+  reading floor beside it (the short measure, or the line's whole width where narrower); where it cannot (a tick and a full end
+  group at the phone's width), the end group stands under the title at the line's end, so the title
+  never breaks to a word a line and is cut only past `ROW_TITLE_LINES`.
 - In the two-line form a title wraps before it is cut, to `ROW_TITLE_LINES` lines
   ([Overflow rules](#overflow-rules)). A title that wraps keeps its longest word whole in every form: its text
   group is as wide as its minimum content (`break-words` makes the word, not a letter, the minimum),

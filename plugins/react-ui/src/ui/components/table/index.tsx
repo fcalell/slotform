@@ -23,6 +23,7 @@ import {
 	alongRows,
 	type Chooser,
 	type Cursor,
+	cellCharacters,
 	cellEdit,
 	cellLocked,
 	changeKind,
@@ -273,7 +274,7 @@ const WIDTH: Record<ColumnWidth, string> = {
 interface TableBase<T, Q> extends Closed {
 	/** The items the rows draw: constants, or a selection, which paints `PAINT_ROWS` rows until its read lands. A selection is the table's own frame: it holds its read and draws the failed, missing and empty shapes in its own box whatever stands above it. A window read (`orpc.x.list.window(input)`) under a scroller sizes the grid to its total and loads the pages the view covers; a paginated read whose procedure declares `sort` is sorted by the server through the header. */
 	items: Datum<readonly T[]> | Read<readonly T[], Q>;
-	/** The columns in order, the first the row's name, each reading its cell from the item. A header is never cut while it can wrap: it wraps between its words to a second line, and a column takes the room of its header's longest word where the short measure cannot hold it. A `chip` column with no `width` takes the room of its widest chip where the short measure cannot hold it, so a chip is never cut while a free text column has room. */
+	/** The columns in order, the first the row's name, each reading its cell from the item. A header is never cut while it can wrap: it wraps between its words to a second line, and a column takes the room of its header's longest word where the short measure cannot hold it. A `chip` column with no `width` takes the room of its widest chip where the short measure cannot hold it, so a chip is never cut while a free text column has room; a text or `source` column with no `width` whose loaded values each hold no more characters than the short measure (or that holds none) stands at the room its widest takes, never under the short measure, so a long name is never cut beside it. */
 	columns: readonly TableColumn<T>[];
 	/** The row's own regions, each read from the item: `editable` (false: its cells draw the plain value, no mark, no act, for a row that is simply not editable in place) and `locked` (the columns held read only, each drawing the lock, the hold of an open change set); `act` (the row's one icon act at its end, with its wiring) and `more` (its other acts), which draw an acts column at the grid's end and the keys on the active row (Shift+Enter runs the act, Enter too where the row opens nothing, the Context Menu key opens the menu); and `drop` (the row takes a drag, like a Shell place). */
 	row: RowRegions<T, Q>;
@@ -1034,21 +1035,18 @@ function Grid(props: {
 				: Math.min(fallback.column, Math.max(stops.length - 1, 0)),
 	};
 	const edits = props.onEdit !== undefined;
-	// The characters of each chip column's widest chip among the rows loaded,
-	// so the fixed grid gives the column the room its chips take.
-	const fits = useMemo(
-		() =>
-			columns.map((column) => {
-				if (column.kind !== "chip") return 0;
-				let widest = 0;
-				for (const row of rows) {
-					const chip = chipOf(column, row?.cells[column.key]);
-					if (chip) widest = Math.max(widest, chip.label.length);
-				}
-				return widest;
-			}),
-		[columns, rows],
-	);
+	// The characters of each column's widest value among the rows loaded, none
+	// before any lands, so the fixed grid gives a column the room its values
+	// take (`columnFloor`).
+	const fits = useMemo(() => {
+		const loaded = painted ? [] : rows.filter((row) => row !== undefined);
+		if (loaded.length === 0) return [];
+		return columns.map((column) =>
+			Math.max(
+				...loaded.map((row) => cellCharacters(column, row.cells[column.key])),
+			),
+		);
+	}, [columns, rows, painted]);
 
 	// A cell carries its row's id, not its place: a row landing above it
 	// would render every row below it with a new place.
@@ -1512,8 +1510,9 @@ function Cols(props: {
 	columns: readonly TableColumn[];
 	choosing: boolean;
 	acts: number;
-	// The characters of each chip column's widest chip, by column.
-	fits: readonly number[];
+	// The characters of each column's widest value among the rows loaded, by
+	// column; none before any lands.
+	fits: readonly (number | undefined)[];
 }) {
 	return (
 		<colgroup>
@@ -1545,7 +1544,7 @@ function MorePage(props: {
 	columns: readonly TableColumn[];
 	choosing: boolean;
 	acts: number;
-	fits: readonly number[];
+	fits: readonly (number | undefined)[];
 }) {
 	return (
 		<div

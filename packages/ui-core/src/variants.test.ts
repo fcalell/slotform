@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PAGE_TOP_BAR } from "./roster/pane.ts";
 import {
 	PLACE_TAB,
 	type PlaceTabState,
 	placeTab,
 	placeTabContentTone,
 	placeTabLabel,
+	SWITCHER_REGION,
+	SWITCHER_ROOM,
 } from "./roster/shell.ts";
 import { YIELDS_FIRST, YIELDS_LAST, YIELDS_LAST_EACH } from "./variants.ts";
 
@@ -33,4 +36,16 @@ test("a place tab's tone is the ink its box and its label draw in every state, n
 		assert.deepEqual(inks(placeTabLabel({ state })), [`text-${tone}`], state);
 	}
 	assert.notEqual(placeTabContentTone("idle"), placeTabContentTone("selected"));
+});
+
+// Tailwind reads a class as written, so the switcher region's floor, the room
+// that stands for it and the page bar's floor it shares one line with are each
+// spelt whole; they are one height.
+test("the switcher room is the switcher region's floor, the page bar's", () => {
+	const value = (classes: string, utility: string) =>
+		new RegExp(`(?:^|\\s)${utility}-\\[([^\\]]+)\\]`).exec(classes)?.[1];
+	const floor = value(SWITCHER_REGION, "min-h");
+	assert.ok(floor);
+	assert.equal(value(SWITCHER_ROOM, "pt"), floor);
+	assert.equal(value(PAGE_TOP_BAR, "min-h"), floor);
 });

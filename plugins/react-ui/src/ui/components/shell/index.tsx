@@ -47,6 +47,7 @@ import {
 	SHELL_SIDEBAR,
 	SHELL_SIDEBAR_REGION,
 	SWITCHER_REGION,
+	SWITCHER_ROOM,
 	text,
 	textStrong,
 } from "@slotform/ui-core/variants";
@@ -130,7 +131,7 @@ export interface ShellProps extends Closed {
 	children?: ReactNode;
 }
 
-/** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing. A route renders its `Pane`s and no place of its own. A `foot` stands under the place across the column. On the desktop the sidebar beside the column: the mark and the switcher on one bar, then the places, a group's switcher under its heading. A Shell that names groups draws the sidebar as a rail of icon entries (the ungrouped places first, named by their first place, then each group, a press going to the group's first place; the footer places and the act that folds or docks the column at the rail's foot) beside the column of the current place's group, the app's switcher leading the rail and the group's leading the column level with it (an empty region for a group with none), so the column's first place stands level with the rail's first entry. Docked (the default) the rail stands wide with each entry's label and the column beside it in the frame's flow, and a pointer resting on an entry or a focus on it shows that group in the column; folded to the rail (the viewer's choice, kept from one visit to the next), the rail is its icons, the app's switcher its mark, and the sidebar opens over the page instead, each entry's label uncovered and that column sliding out beside it. The sidebar opens and shuts as one body on `base`, by clip and transform (snapping under reduced motion), and as the viewer docks or folds it the page slides from where it stood, its edge on the sidebar's end. The footer places and the dock act show nothing on hover or focus. A pointer heading for the column keeps the group shown while it crosses other entries; the column goes back once the pointer and the focus have left the rail and the column a moment, on Escape or when the route changes, and a menu or a sheet the column opened holds it while it is open. On touch the column alone, the same places on a layer over the viewport that the menu act leading a Pane's bar opens (the groups first, a tap showing a group's places with a way back) and that closes on its close act, Escape or going to a place. */
+/** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing. A route renders its `Pane`s and no place of its own. A `foot` stands under the place across the column. On the desktop the sidebar beside the column: the mark and the switcher on one bar, then the places, a group's switcher under its heading. A Shell that names groups draws the sidebar as a rail of icon entries (the ungrouped places first, named by their first place, then each group, a press going to the group's first place; the footer places and the act that folds or docks the column at the rail's foot) beside the column of the current place's group, the app's switcher leading the rail and the group's leading the column level with it (a group with none, or a rail with no switcher and no mark, holding the region's height as padding), so the column's first place stands level with the rail's first entry. Docked (the default) the rail stands wide with each entry's label and the column beside it in the frame's flow, and a pointer resting on an entry or a focus on it shows that group in the column; folded to the rail (the viewer's choice, kept from one visit to the next), the rail is its icons, the app's switcher its mark, and the sidebar opens over the page instead, each entry's label uncovered and that column sliding out beside it. The sidebar opens and shuts as one body on `base`, by clip and transform (snapping under reduced motion), and as the viewer docks or folds it the page slides from where it stood, its edge on the sidebar's end. The footer places and the dock act show nothing on hover or focus. A pointer heading for the column keeps the group shown while it crosses other entries; the column goes back once the pointer and the focus have left the rail and the column a moment, on Escape or when the route changes, and a menu or a sheet the column opened holds it while it is open. On touch the column alone, the same places on a layer over the viewport that the menu act leading a Pane's bar opens (the groups first, a tap showing a group's places with a way back) and that closes on its close act, Escape or going to a place. */
 export function Shell({
 	places,
 	groups,
@@ -263,14 +264,16 @@ export function Shell({
 	// The rail's entries scroll above its footer places and the dock act; the
 	// column stands beside it, docked or over the page. The app's switcher
 	// leads the rail, and coming onto it shows the current place's group; the
-	// group's switcher leads the column, in a region of its own whether or not
-	// the group has one.
+	// group's switcher leads the column. Where either side draws its region, the
+	// side without one holds its height as padding (`SWITCHER_ROOM`); the
+	// rail's reads every group, so previewing a group never moves its entries.
 	const current = owner ?? entries[0]?.key;
 	const railLead = railed
 		? leadOf(switcher, lockup, (wait) => {
 				if (current !== undefined) preview.point(current, wait);
 			})
 		: null;
+	const led = railLead !== null || entries.some((one) => one.switcher);
 	// Footer entries carry their label as a tooltip while the rail draws none.
 	const named = expanded === undefined;
 	const railing = (
@@ -288,9 +291,12 @@ export function Shell({
 						SIDEBAR,
 						SHELL_RAIL_MOTION,
 						RAIL_HIT,
+						railLead === null && led && SWITCHER_ROOM,
 					)}
 				>
-					<div className={cn(SWITCHER_REGION, REGION)}>{railLead}</div>
+					{railLead === null ? null : (
+						<div className={cn(SWITCHER_REGION, REGION)}>{railLead}</div>
+					)}
 					<div className={RAIL_ENTRIES}>
 						{entries.map((one) => (
 							<RailEntry
@@ -345,12 +351,15 @@ export function Shell({
 							COLUMN_BODY,
 							SHELL_COLUMN_MOTION,
 							!docked && SHELL_COLUMN_FLOAT,
+							!held.switcher && led && SWITCHER_ROOM,
 						)}
 						onPointerEnter={preview.column.onPointerEnter}
 					>
-						<div className={cn(SWITCHER_REGION, REGION)}>
-							{held.switcher ? <SwitcherPick switcher={held.switcher} /> : null}
-						</div>
+						{held.switcher ? (
+							<div className={cn(SWITCHER_REGION, REGION)}>
+								<SwitcherPick switcher={held.switcher} />
+							</div>
+						) : null}
 						<Groups
 							ref={preview.column.places}
 							rows={held.groups}

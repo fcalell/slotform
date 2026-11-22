@@ -893,6 +893,112 @@ const VERDICT: TableColumn<Fact> = {
 	cell: (fact) => fact.verdict ?? null,
 };
 
+// An inbox of tracks: a long title (its mix in parentheses) beside a Why
+// column that is empty but for one short reason, an artist and a quality of
+// short values, so those columns stand at their widest value and the title
+// takes the room they leave, never cut beside them on the desktop. On touch
+// each row is a tick, the title over the artist, and an end group of the
+// added age, the play act and the menu: the title never breaks to a word a
+// line beside them, the end group stepping under it instead.
+interface Arrival {
+	id: string;
+	title: string;
+	artist: string;
+	state: StatusMark;
+	why: string | null;
+	quality: string;
+	time: number;
+	target: string;
+	added: string;
+}
+const ARRIVALS: Arrival[] = [
+	{
+		id: "echo",
+		title: "Midnight Echo (Extended Mix)",
+		artist: "Lumen Drift",
+		state: { tone: "done", label: "Ready" },
+		why: null,
+		quality: "FLAC 1411 kbps",
+		time: 412,
+		target: "Electronic/Lumen Drift/Midnight Echo",
+		added: ago(12),
+	},
+	{
+		id: "tides",
+		title: "Tides of Autumn (Original Mix)",
+		artist: "Harbour Lights",
+		state: { tone: "waiting", label: "Doubt" },
+		why: "Tags disagree",
+		quality: "MP3 320 kbps",
+		time: 389,
+		target: "House/Harbour Lights/Tides of Autumn",
+		added: ago(60 * 3),
+	},
+	{
+		id: "glass",
+		title: "Glass",
+		artist: "Ora",
+		state: { tone: "done", label: "Ready" },
+		why: null,
+		quality: "FLAC 1411 kbps",
+		time: 201,
+		target: "Ambient/Ora/Glass",
+		added: ago(60 * 26),
+	},
+];
+const ARRIVAL_COLUMNS: TableColumn<Arrival>[] = [
+	{ key: "title", label: "Title", cell: (row) => row.title },
+	{ key: "artist", label: "Artist", cell: (row) => row.artist },
+	{ key: "state", label: "State", kind: "status", cell: (row) => row.state },
+	{ key: "why", label: "Why", wrap: true, cell: (row) => row.why },
+	{ key: "quality", label: "Quality", cell: (row) => row.quality },
+	{ key: "time", label: "Time", kind: "number", cell: (row) => row.time },
+	{
+		key: "target",
+		label: "Goes to",
+		kind: "source",
+		cell: (row) => row.target,
+	},
+	{ key: "added", label: "Added", kind: "age", cell: (row) => row.added },
+];
+const ARRIVAL_ROW = {
+	id: (row: Arrival) => row.id,
+	act: (row: Arrival) => ({
+		icon: "Play" as const,
+		label: `Play ${row.title}`,
+		onAct: act,
+	}),
+	more: (row: Arrival) => [{ label: `Copy ${row.title}`, onAct: act }],
+};
+// The grid's leading names after the tick column, cut while the Why column
+// (the fifth, its values short or none) stands as wide as the name's and the
+// grid has room to give (it does not scroll), and the touch rows' titles past
+// their clamp.
+function cutTitles(host: Element): string[] {
+	const roomy = [...host.querySelectorAll(".overflow-x-auto")].every(
+		(scroller) => scroller.scrollWidth <= scroller.clientWidth,
+	);
+	const names = [...host.querySelectorAll("tbody tr")].flatMap((row) => {
+		const name = row.querySelector<HTMLElement>("td:nth-child(2) .truncate");
+		const lead = row.querySelector("td:nth-child(2)")?.getBoundingClientRect();
+		const why = row.querySelector("td:nth-child(5)")?.getBoundingClientRect();
+		return name &&
+			lead &&
+			why &&
+			roomy &&
+			name.scrollWidth > name.clientWidth &&
+			why.width >= lead.width - 0.5
+			? [name]
+			: [];
+	});
+	const titles = [
+		...host.querySelectorAll<HTMLElement>('[class*="line-clamp-3"]'),
+	].filter((title) => title.scrollHeight > title.clientHeight + 1);
+	return [...names, ...titles].map(
+		(title) => `the title "${title.textContent}" is cut`,
+	);
+}
+
 // The comparisons judge their touch rows and log an error where one breaks: a
 // value too long for a fact is the row's line, said whole, so no badge stands cut
 // with an ellipsis where touch cannot read the rest.
@@ -929,8 +1035,10 @@ function Comparisons(props: { id: string; state: ShowcaseScene["state"] }) {
 	const edits = at("edits", EDITS);
 	const logged = at("logged", LOGGED);
 	const reworded = at("reworded", REWORDED);
+	const arrivals = at("arrivals", ARRIVALS);
 	const kinds = useRef<HTMLDivElement>(null);
 	const changes = useRef<HTMLDivElement>(null);
+	const tracks = useRef<HTMLDivElement>(null);
 	const host = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (props.state !== "rest") return;
@@ -947,6 +1055,9 @@ function Comparisons(props: { id: string; state: ShowcaseScene["state"] }) {
 					console.error(`Comparisons: ${fault}`);
 			if (kinds.current)
 				for (const fault of cutChips(kinds.current))
+					console.error(`Comparisons: ${fault}`);
+			if (tracks.current)
+				for (const fault of cutTitles(tracks.current))
 					console.error(`Comparisons: ${fault}`);
 		});
 	}, [props.state]);
@@ -1010,6 +1121,16 @@ function Comparisons(props: { id: string; state: ShowcaseScene["state"] }) {
 								items={reworded}
 								row={{ id: (entry: Reworded) => entry.id }}
 								choose={{ chosen: ["stale"], onChange: act }}
+							/>
+						</div>
+					</Section>
+					<Section title="Inbox" read={arrivals}>
+						<div ref={tracks} className="min-w-0">
+							<Table
+								columns={ARRIVAL_COLUMNS}
+								items={arrivals}
+								row={ARRIVAL_ROW}
+								choose={{ chosen: [], onChange: act }}
 							/>
 						</div>
 					</Section>

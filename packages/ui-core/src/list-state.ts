@@ -38,6 +38,7 @@ import { partText } from "./runs.ts";
 import {
 	MEASURE_CHARACTERS,
 	METER_NEAR,
+	MONO_ADVANCE,
 	type Tone,
 	type Words,
 } from "./tokens.ts";
@@ -647,17 +648,18 @@ export function chooseReason(row: TableRecord): string | undefined {
 	return row.blocked ?? row.moved;
 }
 
+// The kind a column's value says by: a status, or words.
+function groupOf(kind: string | undefined): "status" | "words" | undefined {
+	if (kind === "status") return "status";
+	return kind === undefined || kind === "text" || kind === "source"
+		? "words"
+		: undefined;
+}
+
 // The columns a touch row names with their label: docs/architecture/ui-core/layout.md, "Touch rows".
 export function touchNamed(
 	columns: readonly { key: string; kind?: string }[],
 ): ReadonlySet<string> {
-	// The kind a column's value says by: a status, or words.
-	const groupOf = (kind: string | undefined) =>
-		kind === "status"
-			? "status"
-			: kind === undefined || kind === "text" || kind === "source"
-				? "words"
-				: undefined;
 	const alike = (column: { kind?: string }) =>
 		columns.filter((other) => groupOf(other.kind) === groupOf(column.kind))
 			.length;
@@ -786,20 +788,58 @@ function figureWidth(
 	return FIGURE_KINDS.includes(column.kind) ? FIGURE_WIDTH : undefined;
 }
 
-// A chip column with no `width` of its own stands at the short measure, or, where
-// its widest chip (`fit`, in characters) has more than that, at the room the
-// chip takes: its word, the chip's own inset on both sides (`CHIP`'s padding and
-// its two hairlines), its dot and the gap between the dot and the word
-// (`CHIP_DOT`, `gap`), and the cell's inset, so a chip is never cut while
-// another column has room. The grid is fixed, so the column is given the width
-// it will need.
-function chipWidth(
+// The room `fit` characters take in a cell, as a CSS length: the sans words
+// at the grid's `ch`, a `source` value at the mono's advance of the code size
+// it is set in.
+const characters = (fit: number, kind: string | undefined) =>
+	kind === "source"
+		? `${fit} * ${MONO_ADVANCE} * var(--text-code)`
+		: `${fit}ch`;
+
+// The room `length` takes in a cell with `inset` of its own besides the
+// cell's, never under the short measure.
+const fitted = (length: string, inset: string) =>
+	`max(${SHORT}, calc(${length} + ${inset}${CELL_INSET}))`;
+
+// The width a column with no `width` of its own takes from its widest value
+// among the rows loaded (`fit`, in characters; `undefined` before they land).
+// The grid is fixed, so the column is given the width it will need:
+// - A chip column stands at the room its widest chip takes, where that is more
+//   than the short measure: its word, the chip's own inset on both sides
+//   (`CHIP`'s padding and its two hairlines), its dot and the gap between the
+//   dot and the word (`CHIP_DOT`, `gap`), and the cell's inset, so a chip is
+//   never cut while another column has room.
+// - A column of words (text or source) whose widest value holds no more characters than
+//   the short measure (none at all included) stands at the room that value
+//   takes, never under the short measure, so it leaves the room it does not
+//   use to the columns that share, and a long name is never cut beside an
+//   empty column. A column with a longer value shares.
+function fitWidth(
 	column: Partial<Pick<TableColumn, "width" | "kind">>,
-	fit: number,
-): string {
-	if (column.kind !== "chip" || column.width !== undefined || fit <= 0)
-		return SHORT;
-	return `max(${SHORT}, calc(${fit}ch + ${CHIP_INSET} + var(--spacing-dot) + var(--spacing-gap) + ${CELL_INSET}))`;
+	fit: number | undefined,
+): string | undefined {
+	if (column.width !== undefined || fit === undefined) return undefined;
+	if (column.kind === "chip")
+		return fit > 0
+			? fitted(
+					characters(fit, column.kind),
+					`${CHIP_INSET} + var(--spacing-dot) + var(--spacing-gap) + `,
+				)
+			: undefined;
+	return groupOf(column.kind) === "words" &&
+		fit <= MEASURE_CHARACTERS["measure-short"]
+		? fitted(characters(fit, column.kind), "")
+		: undefined;
+}
+
+/** The characters of a cell's value as the grid draws it, for a column's fit: a chip column's chip label, else a string cell's length (words, a code), and 0 for any other value (a number, a status, a change, an empty cell). */
+export function cellCharacters(
+	column: TableColumn,
+	cell: TableCell | undefined,
+): number {
+	if (column.kind === "chip") return chipOf(column, cell)?.label.length ?? 0;
+	if (typeof cell === "string") return cell.length;
+	return 0;
 }
 
 /** The width a column asks of the grid: its own, or the short measure for a column of one word (a chip, a status); none shares what the others leave. */
@@ -820,14 +860,14 @@ export function columnFloor(
 	column: Pick<TableColumn, "label"> &
 		Partial<Pick<TableColumn, "width" | "kind">>,
 	age: number,
-	fit = 0,
+	fit?: number,
 ): string {
 	const figure = figureWidth(column, age);
 	const fits = !figure
 		? WORD_FITS
 		: (column.kind === "age" ? age : MEASURE_CHARACTERS["measure-short"] / 2) -
 			HEAD_SPACE;
-	const base = figure ?? chipWidth(column, fit);
+	const base = figure ?? fitWidth(column, fit) ?? SHORT;
 	const word = Math.max(
 		0,
 		...column.label.split(/\s+/).map((part) => part.length),
@@ -842,7 +882,7 @@ export function columnAsked(
 	column: Pick<TableColumn, "label"> &
 		Partial<Pick<TableColumn, "width" | "kind">>,
 	age: number,
-	fit = 0,
+	fit?: number,
 ): string | undefined {
 	if (column.width !== undefined && FRACTION[column.width] !== undefined)
 		return undefined;
@@ -865,7 +905,7 @@ export function gridFloor(
 	choosing: boolean,
 	acts: number,
 	age: number,
-	fits: readonly number[] = [],
+	fits: readonly (number | undefined)[] = [],
 ): string {
 	const parts = choosing ? ["var(--spacing-target)"] : [];
 	// The acts column at the end: a target for each icon it holds.

@@ -34,6 +34,7 @@ export const shellEntry: RosterEntry = {
 		"SHELL_COLUMN",
 		"SHELL_BANNER",
 		"SWITCHER_REGION",
+		"SWITCHER_ROOM",
 		"SWITCHER",
 		"SHELL_PLACES",
 		"SHELL_GROUP_LABEL",
@@ -220,13 +221,20 @@ export const SHELL_COLUMN = "bg-canvas";
 // edge meets the Pane title's and the page gap stands under it, above the
 // header.
 export const SHELL_BANNER = "p-page";
-// The switcher region: the strip height as a Pane's bar (a control's row, an
-// acts gap over and under it), empty or not, the places starting at its foot.
-// It holds the app's lockup in the row's glyph region and the switcher's trigger
-// after it; the rail and its column each lead with one, so the column's
-// switcher stands level with the app's and its first place with the rail's
-// first entry.
-export const SWITCHER_REGION = "box-content min-h-control py-gap";
+// The switcher region: the strip height as a Pane's bar (`PAGE_TOP_BAR`: a
+// control's row, an acts gap over and under it, the floor spelt as that sum),
+// the places starting at its foot. It holds the app's lockup in the row's glyph
+// region and the switcher's trigger after it, both a control high at most, and
+// stands only where it holds one of them.
+export const SWITCHER_REGION =
+	"py-gap min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
+// The switcher region's floor as the top padding of the rail or the column
+// that draws none while the other draws one, so the column's switcher stands
+// level with the app's and its first place with the rail's first entry, and no
+// element only reserves room. Tailwind reads a class as written, so the floor
+// is spelt again here and `variants.test.ts` holds the two equal.
+export const SWITCHER_ROOM =
+	"pt-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
 // The app's lockup in a place row's glyph region: the icon size, its image fit
 // inside.
 export const SHELL_LOCKUP = "size-icon object-contain";

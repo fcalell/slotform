@@ -4,7 +4,7 @@ How the `Shell`'s sidebar draws: the rail of groups and the places' tree. What t
 
 ## The rail of groups
 
-The rail and the column each lead with a switcher region at a Pane bar's height, the app's switcher in the rail's and the group's in the column's (empty for a group with none), so the column's switcher stands level with the app's and its first place level with the rail's first entry. A group whose places landed empty keeps its switcher, so its act can make the first, and the switcher draws its `placeholder` while it has nothing to switch to.
+The rail leads with the app's switcher (or its mark) and the column with the group's, each at a Pane bar's height, so the column's switcher stands level with the app's and its first place level with the rail's first entry, whichever side has none. A group whose places landed empty keeps its switcher, so its act can make the first, and the switcher draws its `placeholder` while it has nothing to switch to.
 
 The rail's first entry is the ungrouped places, named and drawn by their first place; the others follow in `groups`' order. A press on an entry goes to its group's first place. Docked (the default), the rail stands with its labels and the column of the current place's group beside it, until the viewer folds it to the icons with the act at the rail's foot; the choice holds from one visit to the next, and the same act docks it again. As it docks or folds, the page takes its new space at once and slides from where it stood, its edge on the sidebar's end.
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	cellCharacters,
 	chooseAllToggled,
 	columnAsked,
 	columnFloor,
@@ -24,6 +25,7 @@ import {
 	touchNamed,
 } from "./list-state.ts";
 import type { TableColumn } from "./roster/table.ts";
+import { MEASURE_CHARACTERS, MONO_ADVANCE } from "./tokens.ts";
 
 test("a touch row names the columns of a kind that stands more than once", () => {
 	// Staging and Production are both statuses: each says its column.
@@ -251,6 +253,41 @@ test("a chip column with no width stands at its widest chip where the short meas
 		short,
 	);
 	assert.ok(gridFloor([chip], false, 0, age, [17]).includes(wide));
+});
+
+test("a column of words of short values or none stands at its widest, one with a longer value shares", () => {
+	const short = "var(--container-measure-short)";
+	const why = { label: "Why" };
+	// Before its rows land a text column shares.
+	assert.equal(columnAsked(why, age), undefined);
+	const empty = columnAsked(why, age, 0);
+	assert.ok(empty?.startsWith(`max(${short}, calc(0ch`));
+	const fits = MEASURE_CHARACTERS["measure-short"];
+	assert.ok(
+		columnAsked({ ...why, kind: "text" }, age, fits)?.includes(`${fits}ch`),
+	);
+	assert.equal(columnAsked(why, age, fits + 1), undefined);
+	// A source value is in the mono: its characters are its advance at the
+	// code size, never the sans `ch`; a width of its own stands.
+	const label = columnAsked({ ...why, kind: "source" }, age, 7);
+	assert.ok(label?.includes(`7 * ${MONO_ADVANCE} * var(--text-code)`));
+	assert.ok(!label?.includes("7ch"));
+	assert.equal(columnAsked({ ...why, width: "1/4" }, age, 0), undefined);
+	assert.ok(gridFloor([why], false, 0, age, [0]).includes("calc(0ch"));
+});
+
+test("a cell's characters are its chip's label or its words", () => {
+	const chip: TableColumn = {
+		key: "kind",
+		label: "Kind",
+		kind: "chip",
+		family: "neutral",
+		cell: () => null,
+	};
+	const words: TableColumn = { key: "why", label: "Why", cell: () => null };
+	assert.equal(cellCharacters(chip, "Tagged"), 6);
+	assert.equal(cellCharacters(words, "Duplicate"), 9);
+	assert.equal(cellCharacters(words, null), 0);
 });
 
 test("a column sorts from A or largest first, turns over, then is off", () => {

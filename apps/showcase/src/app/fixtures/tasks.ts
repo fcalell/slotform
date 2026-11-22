@@ -58,9 +58,11 @@ export const TASKS: readonly Task[] = [
 		points: 2,
 		label: "docs",
 	},
+	// A long title: on the phone its row's act and menu step under it, so it
+	// never breaks to a word a line beside the tick and them.
 	{
 		id: "t7",
-		title: "Speed up search",
+		title: "Speed up search across every archived workspace",
 		owner: "Ana Ruiz",
 		points: 13,
 		label: "feature",

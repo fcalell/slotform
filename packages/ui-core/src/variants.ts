@@ -413,6 +413,7 @@ export {
 	SHELL_TAB_BAR,
 	SWITCHER,
 	SWITCHER_REGION,
+	SWITCHER_ROOM,
 	TOASTS,
 } from "./roster/shell.ts";
 export {

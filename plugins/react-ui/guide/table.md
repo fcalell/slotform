@@ -38,7 +38,7 @@ const COLUMNS: TableColumn<Task>[] = [
 | `cell` | reads the cell's value from the item: a string, a number, a `StatusMark`, a change, `null` for empty; a `chip` cell returns the label (on the column's `family`) or `{ label, family }` for a hue of its own |
 | `family` | a `chip` column's chip family |
 | `sortable` | its head sorts: words from A, figures and ages largest first, then turned over, then off; over a paginated read whose procedure declares `sort` the server sorts |
-| `width` | `measure-short` or `1/4`; with none, a `number` column stands at half the short measure, an `age` column at its longest relative word ("59 seconds ago"), a `chip` or `status` column at the short measure, and a text column shares what is left, never under the short measure |
+| `width` | `measure-short` or `1/4`; with none, a `number` column stands at half the short measure, an `age` column at its longest relative word ("59 seconds ago"), a `chip` or `status` column at the short measure, a text or `source` column whose values are all short (a short measure of characters or fewer, or none) at its widest value, and any other text or `source` column shares what is left, never under the short measure |
 | `wrap` | its cells wrap and hyphenate instead of truncating; on touch the cell is the row's `line` |
 | `edit` | `"input"`: its cells edit in place (`text`, `source`, `number`) |
 | `locked` | read only in this table: its cells never edit and its head draws a lock |

@@ -15,7 +15,11 @@ import {
 	ROWS,
 	ROWS_HOST,
 	ROWS_MEASURED,
+	SHELL_INSET,
+	SHELL_RAIL,
+	SHELL_SIDEBAR,
 	SUBGRID,
+	SWITCHER_ROOM,
 } from "@slotform/ui-core/variants";
 import {
 	BAR_CHART_BODY,
@@ -106,4 +110,21 @@ test("the grid exceptions' tokens survive what a component merges over them", ()
 		(e) => e.classes,
 	);
 	assert.deepEqual(grids, [ROWS_HOST, SUBGRID]);
+});
+
+test("the switcher room's inset exception names the room on the rail or column that carries it", () => {
+	const room = EXCEPTIONS.find(
+		(e) => e.rule === "inset" && e.classes === SWITCHER_ROOM,
+	);
+	assert.ok(room?.self);
+	// The rail and the column the Shell pads, as it merges the room over them.
+	for (const classes of [
+		cn(SHELL_RAIL, SHELL_INSET, SWITCHER_ROOM),
+		cn(SHELL_SIDEBAR, SHELL_INSET, SWITCHER_ROOM),
+	]) {
+		for (const token of tokens(SWITCHER_ROOM)) {
+			assert.ok(tokens(classes).includes(token), `${token} in ${classes}`);
+			assert.ok(room.selector.includes(`[class~="${token}"]`), token);
+		}
+	}
 });

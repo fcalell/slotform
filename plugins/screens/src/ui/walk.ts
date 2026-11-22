@@ -9,6 +9,7 @@ import {
 	CHIPS_TRIGGER,
 	ROWS_HOST,
 	SUBGRID,
+	SWITCHER_ROOM,
 	TOOLBAR_SEARCH,
 } from "@slotform/ui-core/variants";
 import { ariaName, squash } from "./name.ts";
@@ -121,6 +122,13 @@ const SPECS: Spec[] = [
 		self: true,
 		reason:
 			"a group's head slides along its frame to stay in view, and at a narrow view or pane it keeps clear of the zoom stack: its start and end padding are the pad plus a distance the view decides at run time (`headShift`, `headEnd`), a coordinate of the flow, not an inset of content",
+	},
+	{
+		rule: "inset",
+		classes: SWITCHER_ROOM,
+		self: true,
+		reason:
+			"the Shell's rail or column that has no switcher to lead it, beside one that does, starts its entries the floor of `SWITCHER_REGION` down, so the column's first place stands level with the rail's first entry: the room an alignment holds is padding, never an empty element (structure rule 21)",
 	},
 	{
 		rule: "row-height",

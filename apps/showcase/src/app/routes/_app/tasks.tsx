@@ -13,11 +13,12 @@ export const Route = createFileRoute("/_app/tasks")({
 	component: Tasks,
 });
 
+// The title shares the room with the retitled changes; the owner and the
+// label, short values, stand at their widest, so a long title takes the rest.
 const COLUMNS: TableColumn<Task>[] = [
 	{
 		key: "title",
 		label: "Title",
-		width: "1/4",
 		sortable: true,
 		cell: (task) => task.title,
 	},

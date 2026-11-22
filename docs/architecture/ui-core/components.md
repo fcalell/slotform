@@ -81,7 +81,13 @@ lists the states, not their weight, so the weight is its own table (`STATUS_SEVE
 - A column's `wrap` lets its text and `source` cells wrap and hyphenate, the row growing to the
   tallest cell, where the others truncate; on touch its cell is the row's `line`.
 - A column of figures (`number`) with no `width` stands at half the short measure, an `age` column
-  at its longest relative word, and a `chip` or `status` column at the short measure.
+  at its longest relative word, and a `chip` or `status` column at the short measure. On the web a text or
+  `source` column with no `width` whose loaded values each hold at most the short measure's
+  characters (or that holds none) stands at the room its widest value takes (a `source` value
+  counted at the mono's advance), never under the short measure; one with a longer value, and one
+  before its rows land, shares what the others leave. So a long name is never cut
+  beside a column of short values or an empty one. The phone's grid stands every column at the short
+  measure ([native-ui](../plugins/native-ui.md#table)).
 - A column's `hidden` starts it out of the grid. A table of eight or more columns, or with a hidden
   one, draws a columns menu (a check row per column after the leading one) in a bar over the grid at
   its end, and keeps the viewer's choice per table in the browser. The menu's last row, Reset,

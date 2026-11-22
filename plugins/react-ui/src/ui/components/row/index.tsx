@@ -254,9 +254,11 @@ const END_WHOLE = "shrink-0";
 // than the line overflows it centred, into the row's gap.
 const HEAD = "flex flex-wrap items-start min-w-0";
 const HEAD_END = "self-start";
-// The title's group in that line keeps its floor as its basis, so the end group
-// stands under it when the two do not fit side by side, never squeezing the
-// title. A title that wraps keeps its longest word whole (`min-w-min`, over the
+// The title's group in that line keeps the reading floor as its basis
+// (`TEXT_READS`), so the end group stands under it, at the line's end, when the
+// two do not fit side by side, never squeezing the title to a word a line
+// (where `ROW_TITLE_LINES` would cut it beside a tick and a full end group).
+// A title that wraps keeps its longest word whole (`min-w-min`, over the
 // body's `overflow-wrap: anywhere`, which would make a letter its floor), capped
 // at the line, where a word wider than the row breaks as the last resort.
 const HEAD_TEXT = "flex flex-col grow max-w-full";
@@ -1147,7 +1149,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 					<span
 						className={cn(
 							HEAD_TEXT,
-							ROW_TEXT_FLOOR,
+							TEXT_READS,
 							roomy ? HEAD_ROOMY : HEAD_WORDS,
 						)}
 					>
