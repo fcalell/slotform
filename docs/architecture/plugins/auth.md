@@ -395,13 +395,14 @@ The signed session cache is off for native: it sets a second `session_data` cook
   ([native auth client](./native-ui.md#native-auth-client)).
 - The browser helpers open the system browser for the OAuth redirect and work in Expo Go. The two
   native ID-token helpers skip the browser: they drive the OS account sheet through the platform SDK
-  and hand the ID token to the worker, which verifies it. They need build-time native modules, absent
-  from Expo Go, so the modules are dynamically imported and importing the file (a Node test, a web
-  consumer) never loads them. They are optional peers, which an app on the browser flow does not
-  install. Because the app's `tsc` reads the source, the file names no type from them: it declares
-  what it uses of each module and casts the import to it, and the ignore directive above each import
-  silences only "cannot find module" where the app has not installed the package (Metro still bundles
-  the literal specifier).
+  and hand the ID token to the worker, which verifies it. Each lives on its own subpath, which imports
+  its SDK statically: `@slotform/auth/expo/google` (`expo-google.tsx`, `signInWithGoogleNative`,
+  `@react-native-google-signin/google-signin`) and `@slotform/auth/expo/apple` (`expo-apple.tsx`,
+  `signInWithAppleNative`, `expo-apple-authentication`). Metro bundles every import reachable from
+  the entry, a dynamic one included, so a helper in `expo.tsx` would make every phone app install
+  both SDKs. An app on the browser flow imports neither subpath and bundles without them; an app that
+  imports one installs that SDK, an optional peer, and lists it in `expo({ configPlugins })`. Only an
+  app with the SDK reaches the file, so the helpers use the SDK's own types.
 - The Google client id is the "Web application" OAuth client id. Google issues the native ID token to
   that audience, so it must equal the worker's `GOOGLE_CLIENT_ID` for the server to verify it.
 

@@ -51,6 +51,8 @@
 			"default": "./dist/schema/devices.js"
 		},
 		"./expo": "./src/expo.tsx",
+		"./expo/apple": "./src/expo-apple.tsx",
+		"./expo/google": "./src/expo-google.tsx",
 		"./client": {
 			"types": "./dist/client.d.ts",
 			"default": "./dist/client.js"

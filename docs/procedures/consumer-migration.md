@@ -207,6 +207,13 @@ field. `options` (TanStack's query options) appears on `Read` only in a program 
 | `@slotform/react-ui/components/thread` | `MessageSlots` | same | `MessageRegions` |
 | `@slotform/react-ui/components/bar-chart` | `BarSlots` | same | `BarRegions` |
 
+### From `@slotform/auth`
+
+| Old specifier | Old name | New specifier | New name |
+| --- | --- | --- | --- |
+| `@slotform/auth/expo` | `signInWithGoogleNative`, `NativeGoogleSignInConfig` | `@slotform/auth/expo/google` | same |
+| `@slotform/auth/expo` | `signInWithAppleNative`, `NativeAppleSignInOptions` | `@slotform/auth/expo/apple` | same; `requestedScopes` is `AppleAuthenticationScope[]` |
+
 ### From `@slotform/native-ui`
 
 | Old specifier | Old name | New specifier | New name |

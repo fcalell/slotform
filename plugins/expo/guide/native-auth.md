@@ -40,10 +40,13 @@ await signInWithEmailOtp(client, { email, otp });
 | --- | --- |
 | `sendEmailOtp(client, email)`, `signInWithEmailOtp(client, { email, otp, name? })` | Emails a code, then signs in with it; `name` is used only when the address registers. Needs the server's `emailOtp` (on by default) and a `sendOTP` callback in `src/worker/plugins/auth.ts`. Needs no scheme and no native module. |
 | `signInWithGoogle(client, { callbackURL? })`, `signInWithApple(client, { callbackURL? })` | Opens the system browser for the provider, returning to `callbackURL` in the app. |
-| `signInWithGoogleNative(client, { webClientId, iosClientId?, scopes?, offlineAccess? })` | The OS account sheet through `@react-native-google-signin/google-signin`, then the ID token to the worker. `webClientId` is the worker's `GOOGLE_CLIENT_ID`. |
-| `signInWithAppleNative(client, { nonce?, requestedScopes? })` | The iOS Apple sheet through `expo-apple-authentication`, forwarding the name and email Apple sends only on the first sign-in; on Android it opens the browser flow. |
+| `signInWithGoogleNative(client, { webClientId, iosClientId?, scopes?, offlineAccess? })`, from `@slotform/auth/expo/google` | The OS account sheet through `@react-native-google-signin/google-signin`, then the ID token to the worker. `webClientId` is the worker's `GOOGLE_CLIENT_ID`. |
+| `signInWithAppleNative(client, { nonce?, requestedScopes? })`, from `@slotform/auth/expo/apple` | The iOS Apple sheet through `expo-apple-authentication`, forwarding the name and email Apple sends only on the first sign-in; on Android it opens the browser flow. |
 
-The two native helpers need their module installed and listed in `expo({ configPlugins })`, and
-so a development build ([builds](./builds.md)). Which providers the worker accepts is the
-server's `socialProviders`. The code step draws with code `Input` in the step's field, and its
-look is the voice page's (ui-core's `guide/voice.md`).
+The other helpers come from `@slotform/auth/expo`. A native helper's subpath imports its module, so
+an app imports it only with that module installed and listed in `expo({ configPlugins })`, and so a
+development build ([builds](./builds.md)); an app on the browser flow imports neither and installs
+neither.
+
+Which providers the worker accepts is the server's `socialProviders`. The code step draws with code
+`Input` in the step's field, and its look is the voice page's (ui-core's `guide/voice.md`).
