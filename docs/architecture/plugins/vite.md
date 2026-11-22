@@ -156,8 +156,8 @@ command runs Vite from:
   Preact).
 - `schemaPlugin()` resolves `virtual:slotform-schema` to the generated `.slotform/schema.ts`: each
   procedure's input as JSON Schema, written by `slotform generate`, which a `Form` derives its fields
-  from ([Schema](./api.md#schema)). Before the first generate, or without the `api` plugin, it is an empty
-  record.
+  from ([Schema](./api.md#schema)). The `api` plugin, which every reader of the module requires,
+  always writes it, so it has no stub.
 - `excludedImportsPlugin()` ([Singletons and the optimizer](#singletons-and-the-optimizer)).
 
 ## Singletons and the optimizer

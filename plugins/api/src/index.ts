@@ -724,12 +724,15 @@ export const api = plugin("api", {
 		emitArtifact(PROCEDURE_FILE, self.slots.procedureSource),
 
 		// `.slotform/schema.ts` and `.slotform/server.json`: docs/architecture/plugins/api.md, "Schema".
+		// A client app's are the server's copies, below.
 		cliSlots.postWrite.contribute(async (ctx) => {
+			if (self.options.server !== undefined) return undefined;
 			const auth = await ctx.resolve(self.slots.serverAuth);
 			return async () => {
-				const source = await schemaSource(ctx.cwd, ctx.env);
-				if (source === null) return;
-				await writeArtifact(join(ctx.cwd, SERVER_SCHEMA), source);
+				await writeArtifact(
+					join(ctx.cwd, SERVER_SCHEMA),
+					await schemaSource(ctx.cwd, ctx.env),
+				);
 				await writeArtifact(
 					join(ctx.cwd, SERVER_MANIFEST),
 					`${JSON.stringify({ auth })}\n`,

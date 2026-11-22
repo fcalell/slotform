@@ -461,8 +461,10 @@ query plugin's peer, which the client entry must not import, so the query plugin
 A `cliSlots.postWrite` contribution writes `.slotform/schema.ts` (the target of `virtual:slotform-schema`):
 every procedure of `AppRouter` (the `.slotform/worker.ts` default export's `_router`: the runtime plugins'
 routes, `auth.*` among them, and `src/worker/routes`) with its input as JSON Schema, its `kind` and its
-`scope` key (`null` when none). It reads the router, so it is written once the barrel and
-`.slotform/procedure.ts` are on disk; without routes it writes nothing. `.slotform/server.json` beside it
+`scope` key (`null` when none). It reads the router, so it is written once `.slotform/worker.ts` and
+`.slotform/procedure.ts` are on disk; an app with no worker (no runtime and no route) gets an empty
+record, so the module always exists for its readers on both platforms. A client app skips the hook:
+its schema is the server's copy. `.slotform/server.json` beside it
 tells a client app of this server what the schema does not ([Client-only apps](#client-only-apps)).
 The `vite` plugin serves the module to the web and the `expo` plugin's Metro config to the phone; the client reads
 it for scope ids and a `Form` for its fields.
@@ -481,7 +483,7 @@ from its own root (`"../server"`). Everything it needs of that app is a file its
 writes under `.slotform/`: `.slotform/schema.ts` is the server's, verbatim (a copy, not a re-export, because
 Metro bundles only what sits under the app's root), and `.slotform/server.ts` is its `AppRouter` type. The
 server's address stays the app's to give its client. In an app that owns its worker, the copy source is
-null and the `postWrite` hook writes the schema after the barrel.
+null and the `postWrite` hook writes the schema ([Schema](#schema)).
 
 `.slotform/server.json` is what the server app tells its clients beyond its procedures. `auth` is whether
 the server has `auth()`, which decides whether a client app stands the sign-in provider. auth
