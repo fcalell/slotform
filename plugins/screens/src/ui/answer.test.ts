@@ -8,7 +8,9 @@ import {
 	emptyOf,
 	heldReads,
 	holdCalls,
+	jsonWire,
 	release,
+	rpcWire,
 	type ScreenState,
 	unansweredCalls,
 } from "./answer.ts";
@@ -75,6 +77,7 @@ const call = async (path: string, state: ScreenState, tree: unknown = app) => {
 	const response = await answer(
 		new Request(`http://x/rpc/${path}`),
 		"/rpc",
+		rpcWire,
 		tree,
 		[plugin],
 		{ state, params: {} },
@@ -95,6 +98,7 @@ test("a loading query is held and counted until release, a call answered at once
 		answer(
 			new Request("http://x/rpc/projects/list", { method: "POST" }),
 			"/rpc",
+			rpcWire,
 			app,
 			[plugin],
 			{ state: "loading", params: {} },
@@ -181,6 +185,7 @@ test("a record's date survives the empty answer on the wire, as a Date and as an
 	const response = await answer(
 		new Request("http://x/rpc/org/get"),
 		"/rpc",
+		rpcWire,
 		{ org: { get: () => org } },
 		[],
 		{ state: "empty", params: {} },
@@ -339,6 +344,7 @@ const post = async (path: string, state: ScreenState) => {
 	const response = await answer(
 		new Request(`http://x/rpc/${path}`, { method: "POST" }),
 		"/rpc",
+		rpcWire,
 		{ projects: { list: () => [1], create: () => ({ id: 1 }) } },
 		[],
 		{ state, params: {} },
@@ -379,6 +385,7 @@ const getProject = (state: ScreenState, params: Record<string, string> = {}) =>
 			`http://x/rpc/projects/get?data=${encodeURIComponent(JSON.stringify({ json: { id: "p9" } }))}`,
 		),
 		"/rpc",
+		rpcWire,
 		missing,
 		[],
 		{ state, params },
@@ -408,6 +415,7 @@ const getRefused = (state: ScreenState, params: Record<string, string> = {}) =>
 			`http://x/rpc/projects/get?data=${encodeURIComponent(JSON.stringify({ json: { id: "p9" } }))}`,
 		),
 		"/rpc",
+		rpcWire,
 		refused,
 		[],
 		{ state, params },
@@ -438,4 +446,80 @@ test("a not found read without a route param's value in its input is no unanswer
 	holdCalls();
 	assert.equal((await getProject("data", { id: "p1" })).status, 404);
 	assert.deepEqual(unansweredCalls(), []);
+});
+
+// An app's own Better Auth endpoint under `/api/auth`, answered as its client reads it.
+const ownPlugin = {
+	enrolment: {
+		redeem: ({ token }: { token: string }) => {
+			if (token === "spent")
+				throw new ORPCError("UNAUTHORIZED", { message: "this link is spent" });
+			return { device: token };
+		},
+		status: ({ token }: { token: string }) => ({ spent: token === "spent" }),
+	},
+};
+const authCall = (path: string, init: RequestInit, state: ScreenState) =>
+	answer(
+		new Request(`http://x/api/auth/${path}`, init),
+		"/api/auth",
+		jsonWire,
+		ownPlugin,
+		[],
+		{ state, params: {} },
+	);
+const jsonBody = (body: unknown): RequestInit => ({
+	method: "POST",
+	headers: { "content-type": "application/json" },
+	body: JSON.stringify(body),
+});
+
+test("an auth endpoint's fixture takes the JSON body and answers its value as JSON", async () => {
+	const response = await authCall(
+		"enrolment/redeem",
+		jsonBody({ token: "t1" }),
+		"data",
+	);
+	assert.equal(response.status, 200);
+	assert.deepEqual(await response.json(), { device: "t1" });
+});
+
+test("an auth endpoint's refusal answers its code and message at its status", async () => {
+	const response = await authCall(
+		"enrolment/redeem",
+		jsonBody({ token: "spent" }),
+		"data",
+	);
+	assert.equal(response.status, 401);
+	assert.deepEqual(await response.json(), {
+		code: "UNAUTHORIZED",
+		message: "this link is spent",
+	});
+});
+
+test("an auth endpoint's POST answers its fixture in every forced state, its GET follows the state", async () => {
+	for (const state of ["loading", "error", "notFound", "empty"] as const)
+		assert.equal(
+			(await authCall("enrolment/redeem", jsonBody({ token: "t" }), state))
+				.status,
+			200,
+			state,
+		);
+	const read = await authCall("enrolment/status?token=spent", {}, "data");
+	assert.deepEqual(await read.json(), { spent: true });
+	assert.equal(
+		(await authCall("enrolment/status?token=t", {}, "error")).status,
+		500,
+	);
+});
+
+test("an auth endpoint with no fixture is an unanswered call", async () => {
+	holdCalls();
+	const response = await authCall(
+		"enrolment/expire",
+		jsonBody({ token: "t" }),
+		"data",
+	);
+	assert.equal(response.status, 501);
+	assert.deepEqual(unansweredCalls(), ["no fixture for enrolment.expire"]);
 });

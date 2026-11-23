@@ -6,6 +6,7 @@ import {
 	pluginFixtures,
 	prefixes,
 	routeTree,
+	rpcPrefix,
 } from "virtual:slotform-screens";
 import { useQueryClient } from "@slotform/query/tanstack-query";
 import type { StoryObj } from "@storybook/react-vite";
@@ -91,6 +92,7 @@ export function screenStory(
 					...handlers,
 					...fixtureHandlers(
 						prefixes,
+						rpcPrefix,
 						fixtures?.procedures,
 						pluginFixtures,
 						story,

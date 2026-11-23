@@ -18,16 +18,45 @@ export type ScreenState = (typeof SCREEN_STATES)[number]["state"];
 
 type Fixture = (input: unknown) => unknown;
 
+// How the calls under one of the worker's prefixes are read and answered:
+// docs/architecture/plugins/screens.md, "Wires".
+interface Wire {
+	decode(request: Request): Promise<unknown>;
+	reply(output: unknown): Response;
+	replyError(error: ORPCError<string, unknown>): Response;
+}
+
 // oRPC's own server codec, the one `RPCHandler` builds, so the envelope, the
 // status and the headers are exactly what the client decodes in production.
 const serializer = new StandardRPCSerializer(new StandardRPCJsonSerializer());
 const codec = new StandardRPCCodec(serializer);
 
-// `encode` takes the procedure it never reads.
-const reply = (output: unknown) =>
-	toFetchResponse(codec.encode(output, undefined as never));
-const replyError = (error: ORPCError<string, unknown>) =>
-	toFetchResponse(codec.encodeError(error));
+// The oRPC endpoint's wire. `decode` takes the params and the procedure it
+// never reads, `encode` the procedure.
+export const rpcWire: Wire = {
+	decode: (request) =>
+		codec.decode(toStandardLazyRequest(request), undefined, undefined as never),
+	reply: (output) => toFetchResponse(codec.encode(output, undefined as never)),
+	replyError: (error) => toFetchResponse(codec.encodeError(error)),
+};
+
+// Every other prefix's wire, Better Auth's `/api/auth` among them. The input
+// mirrors Better Auth's client, as `AuthEndpoints` types it: the JSON body
+// when one is sent, else the query (docs/architecture/plugins/screens.md, "Wires").
+export const jsonWire: Wire = {
+	async decode(request) {
+		const text = await request.text();
+		if (text !== "") return JSON.parse(text);
+		return Object.fromEntries(new URL(request.url).searchParams);
+	},
+	// `Response.json` refuses `undefined`, a fixture that returns nothing.
+	reply: (output) => Response.json(output ?? null),
+	replyError: (error) =>
+		Response.json(
+			{ code: error.code, message: error.message },
+			{ status: error.status },
+		),
+};
 
 // An error a fixture threw as oRPC's own, from any copy of `@orpc/client`; null for any other value.
 // Told by its fields: docs/architecture/plugins/screens.md, "Unanswered calls".
@@ -219,6 +248,7 @@ type ProcedureKinds = Readonly<
 export async function answer(
 	request: Request,
 	prefix: string,
+	wire: Wire,
 	app: unknown,
 	plugins: readonly unknown[],
 	// The screen on screen: its state and the route params its fixtures were written for.
@@ -249,29 +279,24 @@ export async function answer(
 		state = "data";
 	}
 	if (state === "error")
-		return replyError(new ORPCError("INTERNAL_SERVER_ERROR"));
-	if (state === "notFound") return replyError(new ORPCError("NOT_FOUND"));
+		return wire.replyError(new ORPCError("INTERNAL_SERVER_ERROR"));
+	if (state === "notFound") return wire.replyError(new ORPCError("NOT_FOUND"));
 	if (!found) {
 		const message = `no fixture for ${path.join(".")}`;
 		unanswered.add(message);
-		return replyError(new ORPCError("NOT_IMPLEMENTED", { message }));
+		return wire.replyError(new ORPCError("NOT_IMPLEMENTED", { message }));
 	}
 	let input: unknown;
 	try {
-		// `decode` takes the params and the procedure it never reads.
-		input = await codec.decode(
-			toStandardLazyRequest(request),
-			undefined,
-			undefined as never,
-		);
+		input = await wire.decode(request);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		unanswered.add(`the input of ${path.join(".")} is malformed: ${message}`);
-		return replyError(new ORPCError("BAD_REQUEST", { message }));
+		return wire.replyError(new ORPCError("BAD_REQUEST", { message }));
 	}
 	try {
 		const output = found.fixture(input);
-		return reply(state === "empty" ? emptyOf(output) : output);
+		return wire.reply(state === "empty" ? emptyOf(output) : output);
 	} catch (error) {
 		// A fixture may throw the procedure's own error (`ApiError("NOT_FOUND")`).
 		const thrown = asORPCError(error);
@@ -281,26 +306,28 @@ export async function answer(
 					? failedInData(path, input, story.params, thrown.code)
 					: undefined;
 			if (lost) unanswered.add(lost);
-			return replyError(thrown);
+			return wire.replyError(thrown);
 		}
 		const message = error instanceof Error ? error.message : String(error);
 		unanswered.add(`the fixture for ${path.join(".")} threw: ${message}`);
-		return replyError(new ORPCError("INTERNAL_SERVER_ERROR", { message }));
+		return wire.replyError(new ORPCError("INTERNAL_SERVER_ERROR", { message }));
 	}
 }
 
 export function fixtureHandlers(
 	prefixes: readonly string[],
+	rpcPrefix: string,
 	app: unknown,
 	plugins: readonly unknown[],
 	story: { state: ScreenState; params: Readonly<Record<string, string>> },
 	kinds: ProcedureKinds,
 ) {
-	return prefixes.map((prefix) =>
-		http.all(`*${prefix}/*`, ({ request }) =>
-			answer(request, prefix, app, plugins, story, kinds),
-		),
-	);
+	return prefixes.map((prefix) => {
+		const wire = prefix === rpcPrefix ? rpcWire : jsonWire;
+		return http.all(`*${prefix}/*`, ({ request }) =>
+			answer(request, prefix, wire, app, plugins, story, kinds),
+		);
+	});
 }
 
 // A request no handler answered that must not reach the network: another

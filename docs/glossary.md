@@ -422,8 +422,8 @@ to fix, and a new term enters this page in the change that introduces it.
   [showcase](architecture/ui-core/showcase.md#the-roster-in-storybook)
 - **screens workbench**: The Storybook host the `screens` plugin runs that serves every route of an app in
   each state its queries can take, from fixtures, with no backend. [showcase](architecture/ui-core/showcase.md#the-screens-workbench)
-- **fixture**: A typed answer the workbench gives a procedure, plus the example route params and
-  search a screen is drawn at. [screens plugin](architecture/plugins/screens.md#how-a-screen-is-served)
+- **fixture**: A typed answer the workbench gives a procedure or another worker endpoint (an app's own
+  Better Auth plugin's), plus the example route params and search a screen is drawn at. [screens plugin](architecture/plugins/screens.md#how-a-screen-is-served)
 - **state**: One of the forms the workbench forces a screen's reads into: data, loading, error, not
   found or empty. [screens plugin](architecture/plugins/screens.md#states)
 - **container route**: A route the api and auth plugins serve for the app's container (the scope lookup, the

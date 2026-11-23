@@ -16,6 +16,8 @@ export interface ScreensModuleOptions {
 	routerBindings: Array<{ source: string; name: string }>;
 	// The URL prefixes the worker owns: each is answered from the fixtures.
 	prefixes: string[];
+	// The oRPC endpoint's prefix, one of `prefixes`; the others answer as JSON.
+	rpcPrefix: string;
 	// Modules whose default export is the handlers of endpoints a plugin owns.
 	handlerModules: string[];
 	// Modules whose default export is a fixtures tree for the procedures a
@@ -67,6 +69,7 @@ function screensModule(options: ScreensModuleOptions): string {
 		"",
 		"export { fixtures, routeTree };",
 		`export const prefixes = ${JSON.stringify(options.prefixes)};`,
+		`export const rpcPrefix = ${JSON.stringify(options.rpcPrefix)};`,
 		`export const previewGlobals = ${JSON.stringify(options.previewGlobals)};`,
 		`export const pluginFixtures = [${options.fixtureModules.map((_, index) => `tree${index}`).join(", ")}];`,
 		`export const handlers = [${options.handlerModules.map((_, index) => `...handlers${index}`).join(", ")}];`,

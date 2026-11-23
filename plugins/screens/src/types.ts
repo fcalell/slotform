@@ -38,6 +38,8 @@ export interface ScreensConfigValues extends ViteConfigValues {
 	routerBindings: TsImportSpec[];
 	// The URL prefixes the worker owns.
 	prefixes: string[];
+	// The oRPC endpoint's prefix, one of `prefixes`; the others answer as JSON.
+	rpcPrefix: string;
 	// Modules whose default export is the MSW handlers of endpoints a plugin
 	// owns, answered beside the app's procedures.
 	handlerModules: string[];

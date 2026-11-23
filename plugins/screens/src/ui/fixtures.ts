@@ -1,14 +1,18 @@
 import type { Procedure } from "@slotform/api/types";
 import type { RegisteredRouter } from "@tanstack/react-router";
 
-// The answers of an app's procedures, by the router's own shape.
+// The answers of an app's procedures, by the router's own shape, and of any
+// other endpoint the worker serves, given as its fixture's own signature
+// (`@slotform/auth/screens-fixtures`' `AuthEndpoints`).
 // Fixtures: plugins/screens/guide/fixtures.md.
 export type Fixtures<TRouter> = {
 	[K in keyof TRouter]?: TRouter[K] extends Procedure<infer I, infer O>
 		? (input: I) => O
-		: TRouter[K] extends Record<string, unknown>
-			? Fixtures<TRouter[K]>
-			: never;
+		: TRouter[K] extends (input: never) => unknown
+			? TRouter[K]
+			: TRouter[K] extends Record<string, unknown>
+				? Fixtures<TRouter[K]>
+				: never;
 };
 
 type ParamValues = Record<string, string>;

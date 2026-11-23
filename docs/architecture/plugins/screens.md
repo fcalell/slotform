@@ -148,7 +148,10 @@ one throws ([fixtures](../../../plugins/screens/guide/fixtures.md)), so the fail
 
 The fixtures are the default export of the app's `src/app/fixtures.ts`,
 `defineFixtures<AppRouter>(procedures, params, channels, search)` from `./fixtures`: `procedures` is
-`Fixtures<AppRouter>` (each procedure optional, `(input) => output` by its `Procedure<I, O>` type),
+`Fixtures<AppRouter>` (each procedure optional, `(input) => output` by its `Procedure<I, O>` type; a
+leaf that is already a function is the fixture's own signature, which is how
+`AppRouter & AuthEndpoints<typeof callbacks>` adds the app's Better Auth plugin endpoints, typed in
+the [auth plugin](auth.md#screens)),
 `params` the example values by param name or route id, typed from the route tree, `channels` the
 channel fixtures ([Channels](#channels)), and `search` an example query string every screen is
 drawn at. Writing them, and how a route id's values reach the routes under it, is the guide's
@@ -156,9 +159,30 @@ drawn at. Writing them, and how a route id's values reach the routes under it, i
 
 ## Answers
 
-MSW answers every call under the worker's route prefixes in oRPC's wire format from the fixtures.
-Its `onUnhandledFrame` fails a request or socket that reaches for another origin or a worker path
-no handler answers ([fixtures](../../../plugins/screens/guide/fixtures.md)).
+MSW answers every call under the worker's route prefixes from the fixtures, looking a call up by
+its path under the prefix (`/api/auth/enrolment/redeem` is `enrolment.redeem`). Its
+`onUnhandledFrame` fails a request or socket that reaches for another origin or a worker path no
+handler answers ([fixtures](../../../plugins/screens/guide/fixtures.md)).
+
+### Wires
+
+Each prefix is read and answered in the wire its client speaks. The oRPC endpoint's prefix
+(`api.slots.rpcPrefix`, `rpcPrefix` in the virtual module) uses oRPC's own server codec, the one
+`RPCHandler` builds, so the envelope, the status and the headers are what the client decodes in
+production. Every other prefix, Better Auth's `/api/auth` among them, is plain JSON (`jsonWire`): the
+input is the JSON body when one is sent, else the query, as Better Auth's client sends it (its
+`InferCtx`: an endpoint's body when it takes one, else its query), which is also what
+`AuthEndpoints` types a fixture's input as; the output is the value as JSON, and an error is
+`{ code, message }` at its status, the shape Better Auth's client reads as `error`. A fixture
+refuses in either wire by throwing an `ORPCError`. A call on this wire has no kind in the
+generated schema, so its method decides the state, as for any path the schema lacks
+([what a state applies to](#what-a-state-applies-to)): a GET follows the story's state, and a POST,
+the usual Better Auth endpoint, answers its fixture in every state.
+
+**Scope.** A call is looked up by its literal segments, so an endpoint whose path has a `:param`
+segment gets no fixture key that matches a call: `AuthEndpoints` keys it `":param"`, and the call
+carries the value. Matching would take a template lookup per segment in the answerer and a param
+type in `AuthEndpoints`, a cost not paid.
 
 ### States
 
@@ -505,7 +529,7 @@ writes are what both run from (`/fixtures` is the workbench's own file, which st
 - `plugins/screens/src/ui/client.tsx`: the query client of the story on screen.
 - `plugins/screens/src/ui/fixtures.ts`: the fixtures and the example values.
 - `plugins/screens/src/ui/route.ts`: the URL a route is drawn at.
-- `plugins/screens/src/ui/answer.ts`: the answerer, states, unanswered calls.
+- `plugins/screens/src/ui/answer.ts`: the answerer, its wires, states, unanswered calls.
 - `plugins/screens/src/ui/channels.ts`: the channel answer and the story on screen, which a plugin's handler module imports.
 - `plugins/screens/src/ui/msw.ts`: the one MSW copy.
 - `plugins/screens/src/ui/checks.ts`: the test run's checks and their order, screenshot paths.

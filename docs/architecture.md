@@ -36,7 +36,7 @@ runtime export ([plugin authoring](./architecture/plugin-authoring.md)).
 | [`@slotform/react`](../plugins/react) | React on the web: Vite + React Compiler, TanStack Router file routes, the app entry, providers, and the HTML shell with its `<head>` metadata | `react()` |
 | [`@slotform/react-ui`](../plugins/react-ui) | The design system on the web: `.slotform/app.css` from the ui-core contract on Tailwind v4, fonts, the mode script, words, and the roster components over Base UI | `reactUi()` |
 | [`@slotform/expo`](../plugins/expo) | Expo and React Native: Metro, the app config, the expo-router entry, the React Compiler in `babel.config.cjs` (the filter is `@slotform/cli/compiled-source`, shared with the `react` plugin), EAS commands | `expo()` |
-| [`@slotform/screens`](../plugins/screens) | The screens workbench: Storybook on the app's own Vite config serves every route in each query state from typed fixtures, answered by MSW in oRPC's wire format, with no backend | `screens()` |
+| [`@slotform/screens`](../plugins/screens) | The screens workbench: Storybook on the app's own Vite config serves every route in each query state from typed fixtures, answered by MSW in each prefix's wire (oRPC's, else JSON), with no backend | `screens()` |
 | [`@slotform/native-ui`](../plugins/native-ui) | The design system on the phone: the ui-core roster in React Native + Expo + uniwind, the phone layout at every width, fonts, words, native providers | `nativeUi()` |
 
 Each plugin's README holds its config options, commands and runtime exports; its architecture page

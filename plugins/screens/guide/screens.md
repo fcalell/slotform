@@ -48,6 +48,8 @@ A forced state applies to every query the route makes, a direct client call in a
 container's scope and org-rules reads, which answer data in every state whoever supplies the
 fixture. A mutation and a plugin-owned procedure always answer from their fixture, whatever the
 state; the app's own fixture for a procedure a plugin owns follows the state like any app read.
+An endpoint of the app's own auth plugin ([fixtures](./fixtures.md#an-auth-plugin-of-your-own))
+goes by its method: a GET follows the state, and a POST answers its fixture in every state.
 
 | State | What the screen's queries get |
 | --- | --- |

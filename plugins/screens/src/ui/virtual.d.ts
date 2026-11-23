@@ -12,6 +12,8 @@ declare module "virtual:slotform-screens" {
 	export const pluginFixtures: unknown[];
 	// The URL prefixes the worker owns.
 	export const prefixes: string[];
+	// The oRPC endpoint's prefix, one of `prefixes`.
+	export const rpcPrefix: string;
 	// The toolbar globals the app's plugins contribute.
 	export const previewGlobals: PreviewGlobal[];
 	// The handlers of the endpoints the app's plugins own.

@@ -57,11 +57,15 @@ and list on `plugins`. It registers after auth's own, under `/api/auth`. A table
 in `src/schema/index.ts`, exported under the plugin's model name.
 
 ```ts
-const callbacks: AuthCallbacks<Env> = {
+const callbacks = {
   sendOTP({ email, code }) { /* ... */ },
   plugins: [enrolmentLink()],
-};
+} satisfies AuthCallbacks<Env>;
 ```
+
+Check the callbacks and each plugin with `satisfies` (`AuthCallbacks<Env>`, `BetterAuthPlugin`)
+rather than annotating them: an annotation erases the plugin's endpoints, which the screens
+workbench types their fixtures from ([fixtures](../../screens/guide/fixtures.md#an-auth-plugin-of-your-own)).
 
 A plugin needs Better Auth's own helpers, and the app holds no `better-auth` dependency of its
 own: pinning a second copy beside Slotform's would split `APIError` in two, and the router would no
@@ -75,7 +79,7 @@ import {
   type BetterAuthPlugin, APIError, createAuthMiddleware, getSessionFromCtx,
 } from "@slotform/auth/runtime";
 
-export const gate = (): BetterAuthPlugin => ({
+export const gate = () => ({
   id: "gate",
   hooks: {
     before: [{
@@ -87,7 +91,7 @@ export const gate = (): BetterAuthPlugin => ({
       }),
     }],
   },
-});
+}) satisfies BetterAuthPlugin;
 ```
 
 Before writing one, check [sign-in](./sign-in.md): a flow every app needs is a shortfall in Slotform

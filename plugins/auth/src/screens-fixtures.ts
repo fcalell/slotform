@@ -1,4 +1,5 @@
 import type { Fixtures } from "@slotform/screens/fixtures";
+import type { UnionToIntersection } from "better-auth";
 import { session, user } from "./screens-session.ts";
 import {
 	DEVICE_KEY_LENGTH,
@@ -14,6 +15,53 @@ import type {
 	organizationProcedures,
 	sessionProcedures,
 } from "./worker/procedures.ts";
+
+// A fixture at an endpoint's path under the auth prefix, one key per segment:
+// `/enrolment/redeem` is `{ enrolment: { redeem } }`, as the workbench looks the call up.
+// Better Auth's `PathToObject` camelCases a segment (`sign-in` is `signIn`), and
+// the workbench looks a call up by the raw segment.
+type AtPath<
+	Path extends string,
+	Leaf,
+> = Path extends `/${infer Head}/${infer Rest}`
+	? { [K in Head]: AtPath<`/${Rest}`, Leaf> }
+	: Path extends `/${infer Last}`
+		? { [K in Last]: Leaf }
+		: never;
+
+// What Better Auth's client sends an endpoint, mirrored from its `InferCtx` as
+// the workbench's JSON wire decodes it: its body when it takes one, else its
+// query (docs/architecture/plugins/screens.md, "Wires").
+type EndpointInput<C> = C extends { body: infer B }
+	? B
+	: C extends { query?: infer Q }
+		? Q
+		: undefined;
+
+// An endpoint's fixture, typed from its context and its result; an endpoint
+// whose path is no literal (a plugin typed `BetterAuthPlugin`) has none.
+type EndpointFixture<E> = E extends {
+	path: infer Path extends string;
+	(context?: infer C): Promise<infer R>;
+}
+	? string extends Path
+		? never
+		: AtPath<Path, (input: EndpointInput<NonNullable<C>>) => Awaited<R>>
+	: never;
+
+type PluginEndpoints<P> = P extends { endpoints?: infer E }
+	? { [K in keyof E]: EndpointFixture<E[K]> }[keyof E]
+	: never;
+
+// The endpoints the app's own Better Auth plugins serve (its callbacks file's
+// `plugins`), as the fixture tree takes them:
+// `defineFixtures<AppRouter & AuthEndpoints<typeof callbacks>>`.
+// Fixtures: plugins/screens/guide/fixtures.md, "A plugin's fixtures".
+export type AuthEndpoints<TCallbacks> = TCallbacks extends {
+	plugins?: readonly (infer P)[];
+}
+	? UnionToIntersection<PluginEndpoints<P>>
+	: unknown;
 
 // The MCP clients a member's list shows: one with a name and an address, one
 // known by its client id alone.

@@ -79,6 +79,7 @@ export function renderScreensConfig(values: ScreensConfigValues): string {
 				: [],
 		),
 		prefixes: values.prefixes,
+		rpcPrefix: values.rpcPrefix,
 		handlerModules: values.handlerModules,
 		fixtureModules: values.fixtureModules,
 		previewGlobals: values.previewGlobals,

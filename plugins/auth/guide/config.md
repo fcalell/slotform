@@ -13,6 +13,16 @@ auth({
 }),
 ```
 
+## In the screens workbench
+
+With `screens()` in the config, auth answers its own calls in every story: `auth.session` and
+Better Auth's `get-session` with a signed-in user, the sign-in steps, `signOut`, `user.update`,
+and with `organization` the organization list, `create`, `delete`, `setActive` and
+`invitations.create`. With `devices: true` it adds `auth.devices.list` (three keys), `create` and
+`revoke`; with `mcp: true` the connect pages' `oauth.client`, `oauth.consent` and the grants
+(`oauth.grants.list`, `revoke`). The app's own fixture of any of them wins
+([fixtures](../../screens/guide/fixtures.md#a-plugins-fixtures)).
+
 ## Options
 
 | Option | Default | Effect |

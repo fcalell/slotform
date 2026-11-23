@@ -426,6 +426,15 @@ nothing ([screens plugin](./screens.md)).
   overrides any of them in `src/app/fixtures.ts`, starting from this answer when it only adds to it.
   The tree keeps its own type (`satisfies`, not an annotation), so `fixtures.auth.session()` is the
   signed-in `{ session, user }` itself, with no optional or null in the way.
+- `@slotform/auth/screens-fixtures` also types the endpoints of the app's own plugins
+  (`callbacks.plugins`), which the workbench answers from the app's tree at their path under the
+  auth prefix in plain JSON ([wires](./screens.md#wires)): `AuthEndpoints<typeof callbacks>` is a
+  tree keyed by path segment (`/enrolment/redeem` is `enrolment.redeem`) whose leaves are
+  `(input) => result`, read off each endpoint's Better Auth type: the input as
+  [wires](./screens.md#wires) states it, and the result what its handler returns. It lives on this subpath because the
+  app's fixtures file already imports it and it holds no worker code. A plugin or a callbacks file
+  annotated with `BetterAuthPlugin` or `AuthCallbacks` has lost its endpoints' paths, so it adds no
+  key; the guide asks for `satisfies`.
 - `@slotform/auth/serve` is the served app's `/fixture/link` for `slotform screens serve`
   ([screens command](../commands.md#screens)). The app is served at the run's origin, which the app
   URL names. With email codes, `serveEnv` gives the run a fixture address and a fixed code
