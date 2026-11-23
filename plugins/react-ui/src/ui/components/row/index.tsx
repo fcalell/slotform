@@ -109,7 +109,7 @@ import {
 	RowAct,
 	RowMore,
 } from "./acts.tsx";
-import { CopyAct, IdValue } from "./fact.tsx";
+import { CopyAct, IdValue, WHOLE } from "./fact.tsx";
 import { RowProgress } from "./progress.tsx";
 import { RowStatusDot, RowStatusWord, StatusValue } from "./status.tsx";
 import { TITLE_ADAPTS, TITLE_COMPACT } from "./title.ts";
@@ -299,7 +299,7 @@ const INLINE_TITLE = "shrink-0 max-w-full";
 // or a URL at its parts (`Soft`) and a word wider than the line anywhere
 // (`wrap-anywhere`, so it adds no width to the row); a badge's
 // gap stands between it and the badges above.
-const LINE_TEXT = "min-w-0 wrap-anywhere";
+const LINE_TEXT = WHOLE;
 const LINE_BELOW = "mt-badge";
 // A step is one body line's box tall (the step lists' 19 of the references,
 // at the type scale's rung), its label truncating before its mark does.

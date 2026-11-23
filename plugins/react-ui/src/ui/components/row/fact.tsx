@@ -12,7 +12,8 @@ import { Button } from "../button/index.tsx";
 // fingerprint or a key has no spaces.
 const ID = "flex min-w-0 text-ink-body";
 const STEM = "min-w-0 truncate";
-const WHOLE = "min-w-0 wrap-anywhere";
+// Text that wraps whole: a word wider than its box breaks anywhere, so it adds no width.
+export const WHOLE = "min-w-0 wrap-anywhere";
 const TAIL = "shrink-0";
 
 /** A copyable id bare in the mono, cut as the row cuts it, or `whole` (the row's `wrap`) on as many lines as it takes, its `stem` the whole value: its stem is one region across the waiting shape and the loaded one, so it decodes if it waited. Outside the package's exports. */

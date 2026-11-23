@@ -458,7 +458,8 @@ pure strings, so a test reads them.
   meets the line's end, so an address or a URL in a row's line never overflows, but breaks inside a
   part where the web's breaks between parts (`Soft`, [text](react-ui.md#text)).
   Breaking at its parts would need `lib/bind` to mark an address's parts and every text that wraps
-  to pass it, which the web does through `RunText` `wraps`; that cost is not paid.
+  to pass it, which the web does through `RunText` `wraps`, and a mark inserted into a row's title or
+  line is copied with it when the text is selected ([text breaks](#text-breaks)); that cost is not paid.
 - The tablet Table grid draws its rows whole: its frozen leading column and its sideways cells are two
   columns, which would need two lists kept in step. That cost is not paid.
 - A `Gallery` draws whole: its wrapping tiles would need `numColumns` and aspect sizing, which are
