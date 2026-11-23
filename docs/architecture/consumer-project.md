@@ -399,9 +399,10 @@ a library both sides import (drizzle-orm) is two copies and its classes' private
 type-check across them (TS2345). An injected `file:` package is copied into the app's
 `node_modules` and resolves its peers from the app, so the app holds one copy. The overrides are
 what resolve a `file:` package's own `workspace:^` ranges on Slotform packages: without them pnpm
-fails with "no package named @slotform/cli is present in the workspace". pnpm copies an injected
-package at install, so a rebuilt checkout reaches the app by running `slotform link` again, which
-reinstalls in about two seconds; pnpm's `syncInjectedDepsAfterScripts` does not cross into another
+fails with "no package named @slotform/cli is present in the workspace". pnpm hard-links an injected
+package's files at install, so a rebuilt checkout reaches the app by running `slotform link` again, which
+reinstalls in about two seconds, and a tool that replaces a checkout file (a `git checkout`, an editor
+writing a new file) leaves the app on the old copy until it runs; pnpm's `syncInjectedDepsAfterScripts` does not cross into another
 workspace.
 
 The optimizer's cache key is the lockfile, the config and `NODE_ENV`, and a `file:` package's lockfile

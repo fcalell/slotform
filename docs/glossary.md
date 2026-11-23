@@ -395,6 +395,8 @@ to fix, and a new term enters this page in the change that introduces it.
   deeper the pointer stands. [drag](architecture/ui-core/drag.md#web-drag)
 - **edge pan**: A canvas's view panning toward the edge band a drag stands in.
   [react-ui plugin](architecture/plugins/react-ui.md)
+- **place wins**: A canvas opening on a chosen node keeps the node's place where no pan also leaves every
+  other node whole at the pane's start and clear of the zoom stack. [react-ui plugin](architecture/plugins/react-ui.md)
 - **track**: A record that plays, given as a descriptor. [sound](architecture/ui-core/sound.md#track)
 - **dock**: The player's bar an app mounts in the Shell's foot. [sound](architecture/ui-core/sound.md#dock)
 

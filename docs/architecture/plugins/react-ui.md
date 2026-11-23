@@ -468,7 +468,8 @@ and a reader draws again.
   start and clear of the zoom stack, `standIn` keeps the node's place and says so, and the viewport
   marks the region `data-place-wins` until anything sets the view again or takes the pointer. The
   screens walk's `canvas-open` passes over a canvas so marked
-  ([render walk](../../../plugins/screens/guide/test-run.md#the-render-walk)).
+  ([render walk](../../../plugins/screens/guide/test-run.md#the-render-walk)). The node wins because it
+  is what the reader chose: a step's record or sheet docked beside the canvas leaves it in sight.
 - **Zoom stack.** The buttons stack at the bottom left: zoom in, zoom out, fit, then arrange when the
   canvas can move nodes. A press there starts no pan. A zoom is unavailable at its end of the scale
   (`atMax`, `atMin`), and the button keeps focus, as a disabled icon act does. A waiting canvas draws
