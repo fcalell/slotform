@@ -245,26 +245,73 @@ export function standsIn(
 	);
 }
 
-// The transform at scale `k` that stands the box where the canvas's own chrome
-// leaves room: its centre on the middle of the room a fit fills (`room`), then
-// clear of the zoom stack's corner, so a node brought into view is never one the
-// controls cover.
+// Whether, at the transform, every card stands from the pane's start on and
+// clear of the zoom stack's corner, or wholly before the start (the viewer's to
+// pan to): none is cut at the start or covered by the controls.
+function cleanAtStart(
+	cards: readonly Box[],
+	transform: Transform,
+	pane: Size,
+	clear: Clearance,
+): boolean {
+	const { k } = transform;
+	return cards.every((card) => {
+		const left = card.x * k + transform.x;
+		const top = card.y * k + transform.y;
+		if (left + card.width * k <= 0.5) return true;
+		return (
+			left >= -0.5 &&
+			!(
+				left < clear.left &&
+				inStackRows(top, top + card.height * k, pane, clear.stack)
+			)
+		);
+	});
+}
+
+// The view, panned at its scale, that stands the box where the canvas's own
+// chrome leaves room, every other card (`cards`, as drawn at that scale) whole
+// at the pane's start and clear of the zoom stack, or wholly before the start.
+// A box out of view is first centred on the middle of the room a fit fills
+// (`space`), then moved clear of the stack's corner, so the controls never
+// cover it. Where a card is then cut at the start or stands under the stack,
+// the view moves across as little as it takes to clear them all with the box
+// still standing: a card's start on the pane's inset or past the stack's
+// column, or its end on the pane's start; where no such move holds the box, the
+// box's place wins. It returns `from` itself where nothing moves.
 export function standIn(
 	box: Box,
-	k: number,
+	from: Transform,
 	pane: Size,
 	inset: number,
 	clear: Clearance,
+	cards: readonly Box[],
 ): Transform {
+	const { k } = from;
 	const area = space(pane, inset, clear);
 	const centre = centredTransform(box, k, area);
-	return clearOfStack(
-		box,
-		{ k, x: centre.x + area.x, y: centre.y + area.y },
-		pane,
-		inset,
-		clear,
-	);
+	const at = standsIn(box, from, pane, inset, clear)
+		? from
+		: clearOfStack(
+				box,
+				{ k, x: centre.x + area.x, y: centre.y + area.y },
+				pane,
+				inset,
+				clear,
+			);
+	if (cleanAtStart(cards, at, pane, clear)) return at;
+	const moves = cards
+		.flatMap((card) =>
+			[inset, clear.left, -card.width * k].map((to) => to - card.x * k),
+		)
+		.map((x) => clearOfStack(box, { ...at, x }, pane, inset, clear))
+		.filter(
+			(view) =>
+				standsIn(box, view, pane, inset, clear) &&
+				cleanAtStart(cards, view, pane, clear),
+		)
+		.sort((a, b) => Math.abs(a.x - at.x) - Math.abs(b.x - at.x));
+	return moves[0] ?? at;
 }
 
 // The part of the pane a fit may fill: inset on every side, and past the

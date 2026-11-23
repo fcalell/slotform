@@ -23,7 +23,6 @@ import {
 	paneOf,
 	shiftInto,
 	standIn,
-	standsIn,
 	type Transform,
 	wheelPan,
 	whole,
@@ -67,10 +66,11 @@ export interface Viewport {
 	go(transform: Transform): void;
 	// What the canvas's own chrome takes from the pane, which a fit and the opening view stay clear of.
 	clearance(): Clearance;
-	// Pans only, at the zoom it has, and nothing when the box already stands in
-	// view and clear of the zoom stack. The box is centred in the room the chrome
-	// leaves (`standIn`). It travels.
-	centreOn(box: Box): void;
+	// Pans only, at the zoom it has, as far as `standIn` moves it: the box in
+	// view and clear of the zoom stack (centred in the room the chrome leaves
+	// where it was out), no other card (`cards`, as drawn at that zoom) cut at
+	// the pane's start or under the stack. It travels.
+	centreOn(box: Box, cards: readonly Box[]): void;
 	// Raises the lowest scale, and a scale already under it to it.
 	limit(lowest: number): void;
 	// Whether the viewer has panned or zoomed since the canvas last set the view
@@ -316,12 +316,13 @@ function make(region: RefObject<HTMLElement | null>) {
 			moved = false;
 		},
 		size: pane,
-		centreOn(box) {
+		centreOn(box, cards) {
 			const size = pane();
 			const inset = spacing("page");
 			const clear = clearanceOf(region.current);
-			if (standsIn(box, base(), size, inset, clear)) return;
-			viewport.go(standIn(box, base().k, size, inset, clear));
+			const from = base();
+			const to = standIn(box, from, size, inset, clear, cards);
+			if (to !== from) viewport.go(to);
 		},
 		limit(lowest) {
 			behaviour.scaleExtent([lowest, EXTENT[1]]);

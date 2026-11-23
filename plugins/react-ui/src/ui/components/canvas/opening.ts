@@ -13,7 +13,7 @@ import { minZoomFor } from "./floor.ts";
 import type { Box, Size } from "./geometry.ts";
 import type { GraphRun, Laid } from "./layout.ts";
 import { fitView, type Opening, openingView } from "./open.ts";
-import { standIn, standsIn } from "./view.ts";
+import { standIn } from "./view.ts";
 import type { Viewport } from "./viewport.ts";
 
 interface OpeningArgs {
@@ -52,6 +52,7 @@ export function useOpeningView(
 ): OpeningView {
 	const {
 		boxes,
+		drawn,
 		standing,
 		tierAt,
 		routeTier,
@@ -150,13 +151,15 @@ export function useOpeningView(
 		const size = viewport.size();
 		const clear = viewport.clearance();
 		const inset = spacing("page");
-		if (box && !standsIn(box, view, size, inset, clear)) {
-			viewport.set(standIn(box, view.k, size, inset, clear));
+		const next =
+			box && standIn(box, view, size, inset, clear, [...drawn.values()]);
+		if (next && next !== view) {
+			viewport.set(next);
 			viewport.settle();
 		}
 		opened.current = set;
 		setReady(true);
-	}, [ready, placed, region, open, set, selected, standing, viewport]);
+	}, [ready, placed, region, open, set, selected, standing, drawn, viewport]);
 	// The opening view stands for the room it was set in. When the pane's size
 	// changes (a Pane beside it opens or closes, the window resizes) the graph
 	// opens again in the new room, at once; with a node chosen the view keeps
@@ -164,14 +167,15 @@ export function useOpeningView(
 	// room (`centreOn`), so a sheet docked beside it leaves it in sight. The view
 	// is a transform the script sets, so CSS cannot follow the room: the
 	// region's size is read here.
-	const chosen = useRef<Box | undefined>(undefined);
+	const chosen = useRef<{ box: Box; cards: Box[] } | undefined>(undefined);
 	useLayoutEffect(() => {
-		chosen.current = standing(selected);
-	}, [selected, standing]);
+		const box = standing(selected);
+		chosen.current = box && { box, cards: [...drawn.values()] };
+	}, [selected, standing, drawn]);
 	// The view opens again in the room it now has, or pans to the chosen box.
 	const refit = useCallback(() => {
-		const box = chosen.current;
-		if (box) viewport.centreOn(box);
+		const at = chosen.current;
+		if (at) viewport.centreOn(at.box, at.cards);
 		else latest.current();
 	}, [viewport]);
 	useEffect(() => {

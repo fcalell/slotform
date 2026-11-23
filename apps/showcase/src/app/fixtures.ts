@@ -286,6 +286,20 @@ export default defineFixtures<AppRouter>(
 						status: "waiting",
 					},
 					{
+						id: "canary",
+						role: "end",
+						title: "Canary",
+						line: "A tenth of traffic",
+						status: "waiting",
+					},
+					{
+						id: "preview",
+						role: "end",
+						title: "Preview",
+						line: "A branch address",
+						status: "waiting",
+					},
+					{
 						id: "hold",
 						role: "end",
 						title: "Hold",
@@ -293,11 +307,25 @@ export default defineFixtures<AppRouter>(
 						status: "waiting",
 					},
 				],
-				// The build has two ways out, side by side: wider than a phone's pane
-				// at the text floor, so the test run at 320 opens the overview.
+				// The build has four ways out, side by side: wider than the canvas's
+				// Pane with the step's Pane open beside it at 1920 px, so the step
+				// screen draws a chosen node the view pans to, and wider than a
+				// phone's pane, so the test run at 320 opens the overview.
 				links: [
 					{ id: "start-build", from: "start", to: "build" },
 					{ id: "build-ship", from: "build", to: "ship", label: "when green" },
+					{
+						id: "build-canary",
+						from: "build",
+						to: "canary",
+						label: "when staged",
+					},
+					{
+						id: "build-preview",
+						from: "build",
+						to: "preview",
+						label: "on a branch",
+					},
 					{ id: "build-hold", from: "build", to: "hold", label: "when red" },
 				],
 			}),
@@ -493,5 +521,7 @@ export default defineFixtures<AppRouter>(
 		stepId: "install",
 		// A step screen is drawn on another deploy than the rest.
 		"/_app/deploys/$deployId/steps/$stepId": { deployId: "d3" },
+		// The flow's step screen opens the step the canvas stands furthest from.
+		"/_app/flow/$stepId": { stepId: "hold" },
 	},
 );

@@ -31,17 +31,18 @@ corner; the reader pans for the rest, and the last name in view may run past the
 
 ## Opening again
 
-Arrange lands on the same view, and so does a change of the canvas's size (a `Pane` beside it
-opening or closing, a resize), unless a node is `selected`: then the view keeps its scale
-and pans only as far as that node needs, so a step's sheet docked beside the canvas leaves its step
-in sight. A node `selected` as the canvas mounts is set in view at once where the opening leaves
-it out. A node brought into view is centred in the space the zoom stack and the `act` leave, and where that space is too
-narrow, moved past the stack or above it: it never stands under the controls.
+Arrange lands on the same view, as does a resize (a `Pane` opening or closing beside it),
+unless a node is `selected`: then the view keeps its scale and pans only as far as that node needs,
+so a step's sheet docked beside it leaves the step in sight. A node `selected` at mount is set in
+view at once where the opening leaves it out. A node brought into view is centred in the space the
+zoom stack and the `act` leave, or past or above the stack where that is too narrow. A
+pan to a node leaves every other node whole at the pane's start and clear of the stack, or out of
+view, by the least move across; the far side may cut one.
 
-A change of the node set (an id added or removed) opens the view again on
-the new graph once it is laid out, or, with a node `selected`, pans to that node as a resize does,
-unless the viewer has panned or zoomed since the view was last the canvas's own (by any gesture or zoom
-step; Fit, Arrange and a resize make it the canvas's again): then the
-view stays where the viewer left it. A graph whose nodes carry positions is not laid out and never
-opens again; a node added to it lands where the viewer looks ([editing](./canvas-editing.md)).
+A change of the node set (an id added or removed) opens the view again on the new graph once it is
+laid out, or, with a node `selected`, pans to that node as a resize does, unless the viewer has
+panned or zoomed since the view was last the canvas's own (Fit, Arrange and a resize make it so
+again): then it stays where the viewer left it. A graph whose nodes carry positions
+never opens again; a node added to it lands where the viewer looks
+([editing](./canvas-editing.md)).
 The canvas needs no `key` for a new set.

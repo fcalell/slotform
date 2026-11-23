@@ -231,10 +231,13 @@ test("a framed view lifts its anchor into the room when it stands below the pane
 	assert.ok(running.y * view.k + view.y >= inset);
 });
 
+// A view the boxes below stand out of.
+const AWAY = { x: -5000, y: -5000, k: 1 };
+
 test("a node brought into view stands centred in the room the stack leaves, and never under it", () => {
 	const wide = { width: 800, height: 600 };
 	const space = { x: stack.left, width: wide.width - inset - stack.left };
-	const view = standIn(low, 1, wide, inset, stack);
+	const view = standIn(low, AWAY, wide, inset, stack, [low]);
 	assert.ok(standsIn(low, view, wide, inset, stack));
 	assert.ok(
 		Math.abs(view.x + low.x + low.width / 2 - (space.x + space.width / 2)) < 1,
@@ -242,7 +245,7 @@ test("a node brought into view stands centred in the room the stack leaves, and 
 	);
 	// A phone's room is narrower than the node, which would stand over the stack's
 	// column: it moves up out of the stack's rows instead.
-	const narrow = standIn(low, 1, phone, inset, stack);
+	const narrow = standIn(low, AWAY, phone, inset, stack, [low]);
 	assert.ok(
 		(low.y + low.height) * narrow.k + narrow.y <= phone.height - stack.stack,
 		"above the stack's rows",
@@ -254,6 +257,36 @@ test("a node brought into view stands centred in the room the stack leaves, and 
 		standsIn(start, { x: 100, y: 100, k: 1 }, wide, inset, stack),
 		true,
 	);
+});
+
+test("a node brought into view cuts no other card at the pane's start and stands none under the stack", () => {
+	const wide = { width: 800, height: 600 };
+	const card = (x: number, y = 0): Box => ({ x, y, width: 240, height: 64 });
+	const chosen = card(1040);
+	const row = [card(0), card(260), card(520), card(780), chosen];
+	// Centred, the card at 520 would end 27 px into the pane: the view moves
+	// across just enough to take it out.
+	const view = standIn(chosen, AWAY, wide, inset, stack, row);
+	assert.equal(view.x, -760);
+	assert.ok(standsIn(chosen, view, wide, inset, stack));
+	// A card low in the stack's column there: the view moves on until none is.
+	const low = [...row, card(780, 252)];
+	const clear = standIn(chosen, AWAY, wide, inset, stack, low);
+	assert.equal(clear.x, -504);
+	assert.ok(standsIn(chosen, clear, wide, inset, stack));
+	// Already in view, as a resized pane left it, with a card cut at the start:
+	// the view pans only as far as that card needs.
+	const kept = standIn(
+		chosen,
+		{ x: -750, y: 268, k: 1 },
+		wide,
+		inset,
+		stack,
+		row,
+	);
+	assert.equal(kept.x, -760);
+	// Nothing to move: the view it was given.
+	assert.equal(standIn(chosen, view, wide, inset, stack, row), view);
 });
 
 test("an overview stands the boxes the canvas draws past the zoom stack, not only its glyphs", () => {

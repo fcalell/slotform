@@ -277,8 +277,9 @@ function drawn(node: HTMLElement): DOMRect {
 }
 
 // The faults of a canvas's opening view: plugins/react-ui/guide/canvas-opening.md.
-// A node wholly out of the pane is the viewer's to pan to.
-function openingFaults(region: Element): string[] {
+// A node wholly out of the pane is the viewer's to pan to. A view panned to a
+// chosen node (`far: false`) may cut one at the pane's far side.
+function openingFaults(region: Element, far = true): string[] {
 	const pane = region.getBoundingClientRect();
 	const stack = region
 		.querySelector('[data-clear="left"]')
@@ -288,7 +289,7 @@ function openingFaults(region: Element): string[] {
 		const box = drawn(node);
 		if (box.width === 0) continue;
 		const id = node.dataset.focus ?? "a node";
-		const edges = [pane.left, pane.right];
+		const edges = far ? [pane.left, pane.right] : [pane.left];
 		if (edges.some((edge) => box.left < edge - 1 && box.right > edge + 1))
 			faults.push(`${id} is cut at the pane's side`);
 		if (stack && meets(box, stack))
@@ -517,22 +518,26 @@ function chosenFaults(region: Element, id: string, centred: boolean): string[] {
 	return faults;
 }
 
-// A graph longer than its pane with a node far from the fitted view chosen as
-// the canvas mounts: the view opens with that node in it, on the pane's middle.
-// Once it shows, the pane is resized (as a Pane beside it opens or closes), and
-// the chosen node stays in view.
+// A graph with a node chosen as the canvas mounts: the view opens with that
+// node in it, on the pane's middle where the opening view leaves it out
+// (`opensWhole`: the graph opens whole, the chosen node with it). Once it
+// shows, the pane is resized (as a Pane beside it opens or closes): the chosen
+// node stays in view at the scale the view had, and no other node is cut at the
+// pane's start or stands under the zoom stack.
 function Chosen({
 	label,
 	graph,
 	stage,
 	narrower,
 	id,
+	opensWhole = false,
 }: {
 	label: string;
 	graph: Graph;
 	stage: string;
 	narrower: string;
 	id: string;
+	opensWhole?: boolean;
 }) {
 	const host = useRef<HTMLDivElement>(null);
 	const [resized, setResized] = useState(false);
@@ -540,18 +545,23 @@ function Chosen({
 		const aside = (done: (region: Element) => void) =>
 			onceOpen(host.current, done);
 		let stop = aside((region) => {
-			for (const fault of chosenFaults(region, id, true))
-				console.error(`${label} opens with ${fault}`);
+			const opened = opensWhole
+				? [...openingFaults(region), ...chosenFaults(region, id, false)]
+				: chosenFaults(region, id, true);
+			for (const fault of opened) console.error(`${label} opens with ${fault}`);
 			setResized(true);
 			stop = aside((again) => {
-				for (const fault of chosenFaults(again, id, false))
+				for (const fault of [
+					...chosenFaults(again, id, false),
+					...openingFaults(again, false),
+				])
 					console.error(`${label}, resized: ${fault}`);
 			});
 		});
 		return () => {
 			stop();
 		};
-	}, [label, id]);
+	}, [label, id, opensWhole]);
 	return (
 		<div ref={host}>
 			<div className={resized ? narrower : stage}>
@@ -931,6 +941,15 @@ export function drawCanvas(scene: ShowcaseScene) {
 					stage={NARROW_STAGE}
 					narrower={NARROWER_STAGE}
 					id="step-8"
+				/>
+				{/* A wide graph open at its words with its last hand-off chosen, then a Pane opens beside it: the view keeps its words and pans to the hand-off, cutting no node at the pane's start and standing none under the zoom stack. */}
+				<Chosen
+					label="Chosen across"
+					graph={ENTRY}
+					stage={STAGE}
+					narrower={HALF_STAGE}
+					id="billing"
+					opensWhole
 				/>
 				{/* A canvas that moves its nodes: an arrow moves a focused node, and a node held at the pane's edge pans the view. It judges both. */}
 				<Moved />

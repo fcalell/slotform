@@ -34,7 +34,9 @@ rules for app screens run).
   `/deploys/$deployId/steps/$stepId` (one place whose layout route holds the list Pane and the
   router's `Outlet`: a deploy opens as the Panes after the list, a step as the Pane after them;
   `?file=` names the changed file whose diff is open), `/projects`, `/usage`, `/domains`,
-  `/domains/verify` (a covering Pane pushed over Domains), `/logs`, `/requests`, `/tasks`, `/flow`,
+  `/domains/verify` (a covering Pane pushed over Domains), `/logs`, `/requests`, `/tasks`, `/flow`
+  and `/flow/$stepId` (one place: a step chosen on the canvas opens as the Pane after it, and the
+  canvas, its graph wider than its Pane at 1920 px, pans to the chosen step),
   `/assistant`, `/members`, `/settings` and `/home`.
 - One screen per read shape: `/keys` (a `Form` with a `secret` field and an `after` that draws a
   live preview read beside it), `/releases` (a `Pane` action and a `Toolbar` filter whose `blocked`
