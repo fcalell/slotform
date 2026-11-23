@@ -299,6 +299,64 @@ function LongQuoted() {
 	);
 }
 
+// Rows whose line is one token wider than any sheet (a URL, an address, a word
+// with no break in it): the URL and the address break at their parts, after a
+// separator, an `@` or a dot, and the word anywhere, so no line reaches past
+// its card. The scene judges its own edge and logs an error where it breaks.
+const LONG_URL =
+	"https://inspector.example/oauth/clients/registrations/2026/acme-storefront-production/client-metadata.json?version=4&format=full#redirects";
+const LONG_ADDRESS =
+	"deploy-notifications.storefront-production.eu-central@acme-workspace-hooks.example.com";
+const LONG_WORD = "Pneumonoultramicroscopicsilicovolcanoconiosis".repeat(3);
+
+function judgeTokens(host: HTMLElement) {
+	const edge = host.getBoundingClientRect().right;
+	for (const token of [LONG_URL, LONG_ADDRESS, LONG_WORD]) {
+		const line = [...host.querySelectorAll("span")].find(
+			(el) => el.textContent === token,
+		);
+		const named = `the line ${token.slice(0, 24)}…`;
+		if (!line) {
+			console.error(`${named} is not drawn`);
+			continue;
+		}
+		if (line.getBoundingClientRect().right > edge + 1)
+			console.error(`${named} reaches past the row`);
+		for (let box: Element | null = line; box && box !== host; ) {
+			if (box.scrollWidth > box.clientWidth + 1)
+				console.error(`${named} overflows its ${box.tagName.toLowerCase()}`);
+			box = box.parentElement;
+		}
+	}
+}
+
+function LongTokens() {
+	return (
+		<Judged settle={2} judge={judgeTokens}>
+			<Section
+				title="Connected apps"
+				items={[
+					{
+						key: "url",
+						leading: { icon: "Plug" },
+						title: "Inspector",
+						line: LONG_URL,
+						facts: ["Thu, Feb 12, 11:00"],
+						act: { icon: "Unplug", label: "Revoke Inspector", onAct: act },
+					},
+					{
+						key: "address",
+						leading: { icon: "Mail" },
+						title: "Deploy notifications",
+						line: LONG_ADDRESS,
+					},
+					{ key: "word", title: "One long word", line: LONG_WORD },
+				]}
+			/>
+		</Judged>
+	);
+}
+
 // A running row under a theme that scrambles its text: its leading is three
 // mono glyphs, a mark and not the row's label, so the title, the facts and the
 // end group's age beside a cost stand on the row's centre.
@@ -731,6 +789,7 @@ export function drawSection(scene: ShowcaseScene) {
 				<Progressing />
 				<Scrambling />
 				<LongQuoted />
+				<LongTokens />
 			</Wide>
 		);
 	}

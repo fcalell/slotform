@@ -448,6 +448,16 @@ export default defineFixtures<AppRouter>(
 			}),
 			save: () => undefined,
 		},
+		// A URL far wider than a phone's row: its line breaks at its separators.
+		webhooks: {
+			list: () => [
+				{
+					id: "w1",
+					name: "Deploy alerts",
+					url: "https://hooks.chat.example/services/T04ACME/B07DEPLOYS/deploy-events.json",
+				},
+			],
+		},
 		devices: {
 			list: () => ["Ana's Pixel 9"],
 			unpair: () => undefined,

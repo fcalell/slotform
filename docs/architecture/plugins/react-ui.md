@@ -401,6 +401,12 @@ breaking inside a segment only where that segment alone is wider than the line. 
 flows as text there; a boxed one is an atom (`ATOM`), so its box is one box, never drawn again on
 each line. The runs themselves are [text runs](../ui-core/words.md#text-runs).
 
+The words of a text that wraps (a row's title read whole and its line, a record's name and
+overline, a Section's title: `RunText` `wraps`) give an address or a URL (a word holding an `@` or
+`://`) a break after its `@`, each dot and each run of path or URL separators (`Soft`), so it wraps
+between its parts and never leaves a last letter alone. A row's line is `wrap-anywhere` besides, so
+a word with no such part breaks where it meets the line's end and adds no width to the row.
+
 ## A picked file's `src`
 
 A file attached to a message (`lib/picked`) that is an image also carries `src`, an object URL made

@@ -476,7 +476,9 @@ whole never shrinks.
   `lock` is its own prop. The marks among the facts fold, never cut. A boolean mark whose words are
   not drawn (`{ flag, label, words: false }`) is a glyph in the end group named by its label, no
   mark of the facts line. A sentence is no fact but the row's `line`, text under the title and the
-  badges that wraps whole.
+  badges that wraps whole: an address or a URL breaks at its parts, a word wider than the line
+  anywhere, so a line never reaches past its row ([text](../plugins/react-ui.md#text), [text
+  breaks](../plugins/native-ui.md#text-breaks)).
 - The facts' words follow the title on its line, cut at the end of the line, and stand under it on
   touch (with a mark, `entry`, `steps` or `wrap`) or below the row's one-line width (`rowOneLine`, a
   container query of the row, never a measure of its content; [Overflow rules](#overflow-rules)). On touch a

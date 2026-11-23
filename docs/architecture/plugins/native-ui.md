@@ -454,6 +454,11 @@ pure strings, so a test reads them.
 
 ## Scope
 
+- A string run gets no break of its own: the platform breaks a word wider than its line where it
+  meets the line's end, so an address or a URL in a row's line never overflows, but breaks inside a
+  part where the web's breaks between parts (`Soft`, [text](react-ui.md#text)).
+  Breaking at its parts would need `lib/bind` to mark an address's parts and every text that wraps
+  to pass it, which the web does through `RunText` `wraps`; that cost is not paid.
 - The tablet Table grid draws its rows whole: its frozen leading column and its sideways cells are two
   columns, which would need two lists kept in step. That cost is not paid.
 - A `Gallery` draws whole: its wrapping tiles would need `numColumns` and aspect sizing, which are

@@ -47,6 +47,15 @@ export const settings = {
 		.mutation(() => undefined),
 };
 
+// The endpoints the workspace posts deploy events to, each named by its owner.
+export const webhooks = {
+	list: procedure({ reads: ["webhooks"] })
+		.output(
+			z.array(z.object({ id: z.string(), name: z.string(), url: z.string() })),
+		)
+		.query(() => []),
+};
+
 export const devices = {
 	list: procedure({ reads: ["devices"] })
 		.output(z.array(z.string()))

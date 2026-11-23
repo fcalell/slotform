@@ -25,23 +25,25 @@ const SPAN_WHOLE = "wrap-anywhere box-decoration-clone";
 // short machine name in a sentence (`connection_timeout`) moves whole to the next
 // line, as a word does, and breaks inside only where it alone is wider than
 // the line.
-const SEPARATED = /(?<=[/?&=#])(?=[^/?&=#\s])/;
+const SEPARATORS = "/?&=#";
+const SEPARATED = new RegExp(`(?<=[${SEPARATORS}])(?=[^${SEPARATORS}\\s])`);
 // A hyphen that leads a word binds to the word after it: a flag (`--bg`) is one
 // unbreakable piece, no wider than that word, and a line still breaks before
 // it. A hyphen inside a word is the browser's own break, after the hyphen and
 // never before it (`boundPieces`).
 const PIECE = "whitespace-nowrap";
 
-// An address (a word holding an `@`) breaks after its `@` and after each of its
-// dots, so a name that wraps in a narrow row breaks between its parts
-// (`reader.one@` / `example.com`), never inside one where its last letter would
-// stand alone. A dot between digits or in a sentence's stop is no address's.
-const ADDRESS = /\S*@\S*/g;
-const PARTS = /(?<=[@.])(?=[^@.])/;
+// An address (a word holding an `@`, or a URL's `://`) breaks after its `@`,
+// after each of its dots and after each run of a URL's separators, so a name
+// that wraps in a narrow row breaks between its parts (`reader.one@` /
+// `example.com`, `https://hooks.` / `example/` / `deploy-events`), never inside
+// one where its last letter would stand alone. A dot between digits or in a
+// sentence's stop is no address's.
+const ADDRESS = /\S*(?:@|:\/\/)\S*/g;
+const PARTS = new RegExp(`(?<=[@.${SEPARATORS}])(?=[^@.${SEPARATORS}])`);
 
-/** Text whose addresses carry a break opportunity after each `@` and dot (`<wbr>`, which adds no character to a copy or a selection); text with no address is returned as it is. Outside the package's exports. */
+/** Text whose addresses and URLs carry a break opportunity after each `@`, dot and run of separators (`<wbr>`, which adds no character to a copy or a selection). Outside the package's exports. */
 export function Soft({ text }: { text: string }): ReactNode {
-	if (!text.includes("@")) return text;
 	const out: ReactNode[] = [];
 	let at = 0;
 	for (const found of text.matchAll(ADDRESS)) {

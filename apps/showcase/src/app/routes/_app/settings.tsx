@@ -1,5 +1,4 @@
 import { preload } from "@slotform/query/preload";
-import { read } from "@slotform/query/read";
 import { useMutation, useQueryClient } from "@slotform/query/tanstack-query";
 import { Banner } from "@slotform/react-ui/components/banner";
 import { Form } from "@slotform/react-ui/components/form";
@@ -18,6 +17,7 @@ export const Route = createFileRoute("/_app/settings")({
 			context.queryClient,
 			orpc.settings.general.read(),
 			orpc.devices.list.read(),
+			orpc.webhooks.list.read(),
 		),
 	component: Settings,
 });
@@ -38,13 +38,6 @@ const IMAGES = [
 	{ value: "go-1", label: "Go 1.25" },
 ] as const;
 
-// The endpoints the workspace posts deploy events to: none is set up yet.
-const endpoints = read({
-	queryKey: ["webhooks"],
-	queryFn: () => Promise.resolve<readonly string[]>([]),
-	staleTime: Number.POSITIVE_INFINITY,
-});
-
 // Every group is a `Form` that commits by field: a setting sends itself as it
 // is changed, and `settings.save` takes one key at a time.
 function Settings() {
@@ -59,6 +52,8 @@ function Settings() {
 	// scheme): its refusal stands under the field, between it and the act that
 	// wrapped under it, and not under the act.
 	const [fallback, setFallback] = useState("https://status.acme.app");
+	// Each endpoint's URL is its line, as wide as the owner wrote it.
+	const endpoints = orpc.webhooks.list.read();
 	const paired = orpc.devices.list.read();
 	const unpair = useMutation(
 		orpc.devices.unpair.mutationOptions({
@@ -85,8 +80,18 @@ function Settings() {
 			<Section
 				title="Webhooks"
 				description="Where Acme posts deploy events."
-				read={endpoints}
-				empty={{ act: { label: "Add endpoint", onAct: act } }}
+				items={endpoints.at((rows) =>
+					rows.map((each) => ({
+						key: each.id,
+						leading: { icon: "Webhook" as const },
+						title: each.name,
+						line: each.url,
+					})),
+				)}
+				empty={{
+					sentence: "No endpoint is set up. Add one to get deploy events.",
+					act: { label: "Add endpoint", onAct: act },
+				}}
 			/>
 			<Section
 				title="Status page"

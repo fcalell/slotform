@@ -295,9 +295,11 @@ const INLINE = "flex items-center min-w-0";
 const INLINE_ADAPTS =
 	"row-two-line:flex-col row-two-line:items-stretch row-two-line:gap-badge";
 const INLINE_TITLE = "shrink-0 max-w-full";
-// The line under the title and the badges is text that wraps whole; a badge's
+// The line under the title and the badges is text that wraps whole, an address
+// or a URL at its parts (`Soft`) and a word wider than the line anywhere
+// (`wrap-anywhere`, so it adds no width to the row); a badge's
 // gap stands between it and the badges above.
-const LINE_TEXT = "min-w-0 break-words";
+const LINE_TEXT = "min-w-0 wrap-anywhere";
 const LINE_BELOW = "mt-badge";
 // A step is one body line's box tall (the step lists' 19 of the references,
 // at the type scale's rung), its label truncating before its mark does.
