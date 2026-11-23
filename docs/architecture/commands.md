@@ -31,7 +31,7 @@ for an app, and its flags, is the consumer guide page
 | `slotform build` | refuse a linked app, naming `slotform unlink` → `generate` → `cliSlots.buildSteps`, sorted by `phase` (`pre`, `main`, `post`; equal phases keep contribution order) → run in sequence |
 | `slotform deploy` | `build` → `cliSlots.deployChecks` (each shown; confirmed when stdin is a terminal, run unasked otherwise; then each check's `action` runs) → `cliSlots.deploySteps`, sorted by `phase` → run in sequence |
 | `slotform remove` | the target plugin's `cliSlots.removeFiles`, `removeDeps`, `removeDevDeps` and the required peers no remaining package requires ([removing a plugin](#removing-a-plugin)) → patch the config → `generate` |
-| `slotform link`, `slotform unlink` | no slot: back up or restore the install files of every app of the install root at once, at the root → one `pnpm install` there ([consumer project](./consumer-project.md#a-linked-app)) |
+| `slotform link`, `slotform unlink` | no slot: back up or restore the install files of every app of the install root at once, at the root → one `pnpm install` there, then clear each app's dependency caches ([consumer project](./consumer-project.md#a-linked-app)) |
 | `slotform <plugin> <command>` | the plugin's own `commands[name].handler(ctx)` ([plugin subcommands](#plugin-subcommands)) |
 
 ### `slotform init` and `slotform add`

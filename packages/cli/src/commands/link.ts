@@ -36,7 +36,8 @@ import {
 // backup too.
 const ROOT_FILES = [WORKSPACE_YAML, LOCKFILE];
 
-// Storybook's cache under an app: its `node_modules/.cache/storybook`.
+// Storybook's own default cache under an app: no Slotform config sets it, so its path is
+// named here, where it is cleared.
 export const STORYBOOK_CACHE_DIR = "node_modules/.cache/storybook";
 
 // Removes the dependency-optimizer caches of each app. A `file:` package keeps
