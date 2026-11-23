@@ -2,7 +2,6 @@
 import {
 	cpSync,
 	existsSync,
-	mkdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -13,9 +12,10 @@ import { parseDocument } from "yaml";
 import { SlotformError } from "../lib/errors.ts";
 import {
 	installRoot,
-	LINK_DIR,
+	linkBackup,
 	namedSlotformPackages,
 	pnpmInstall,
+	slotformApps,
 	slotformWorkspaceRoot,
 	toPosix,
 	withSlotformSpecs,
@@ -28,15 +28,10 @@ import {
 	slotformClosure,
 } from "../lib/slotform-packages.ts";
 
-// Each file `slotform link` changes, by its name in `LINK_DIR`, at its place:
-// the app's manifest, and the workspace yaml and lockfile at the install root.
-function installFiles(cwd: string, root: string) {
-	return {
-		"package.json": join(cwd, "package.json"),
-		"pnpm-workspace.yaml": join(root, "pnpm-workspace.yaml"),
-		"pnpm-lock.yaml": join(root, "pnpm-lock.yaml"),
-	};
-}
+// The install root's own files `slotform link` changes beside each app's
+// manifest, by their path relative to the root, which is their path in the
+// backup too.
+const ROOT_FILES = ["pnpm-workspace.yaml", "pnpm-lock.yaml"];
 
 // The app's manifest with each Slotform package it names taken from the checkout
 // and injected, and the overrides that take every Slotform package those reach
@@ -110,36 +105,51 @@ export function link(
 			"LINK_FAILED",
 		);
 	}
+	// One install root holds one lockfile, so its apps are linked together.
 	const root = installRoot(cwd);
-	const pkg = readManifest(join(cwd, "package.json"));
-	const direct = namedSlotformPackages(pkg);
-	if (direct.length === 0) {
+	const apps = slotformApps(root).map((dir) => ({
+		dir,
+		manifestPath: join(dir, "package.json"),
+		pkg: readManifest(join(dir, "package.json")),
+	}));
+	if (apps.length === 0) {
 		throw new SlotformError(
-			"The app names no Slotform package.",
+			"No app of the install root names a Slotform package.",
 			"LINK_FAILED",
 		);
 	}
-	assertBuilt(checkout, slotformClosure(direct));
+	assertBuilt(
+		checkout,
+		slotformClosure(apps.flatMap(({ pkg }) => namedSlotformPackages(pkg))),
+	);
 
-	// A re-run keeps the first backup, which holds the files as committed.
-	const files = installFiles(cwd, root);
-	const backup = join(cwd, LINK_DIR);
-	if (!existsSync(backup)) {
-		mkdirSync(backup, { recursive: true });
-		for (const [name, path] of Object.entries(files)) {
-			if (existsSync(path)) cpSync(path, join(backup, name));
-		}
+	// A re-run keeps the first backup, which holds the files as committed, and
+	// adds only the manifest of an app it does not hold yet.
+	const backup = linkBackup(cwd);
+	const kept = [
+		...(existsSync(backup) ? [] : ROOT_FILES),
+		...apps.map(({ manifestPath }) => relative(root, manifestPath)),
+	];
+	for (const rel of kept) {
+		const path = join(root, rel);
+		const copy = join(backup, rel);
+		if (existsSync(path) && !existsSync(copy)) cpSync(path, copy);
 	}
 
-	const { manifest, overrides } = linkedInstall(pkg, {
-		fromApp: toPosix(relative(cwd, checkout)),
-		fromRoot: toPosix(relative(root, checkout)),
-	});
-	writeFileSync(
-		files["package.json"],
-		`${JSON.stringify(manifest, null, "\t")}\n`,
-	);
-	const yamlPath = files["pnpm-workspace.yaml"];
+	const fromRoot = toPosix(relative(root, checkout));
+	const overrides: Partial<Record<SlotformPackage, string>> = {};
+	for (const { dir, manifestPath, pkg } of apps) {
+		const linked = linkedInstall(pkg, {
+			fromApp: toPosix(relative(dir, checkout)),
+			fromRoot,
+		});
+		writeFileSync(
+			manifestPath,
+			`${JSON.stringify(linked.manifest, null, "\t")}\n`,
+		);
+		Object.assign(overrides, linked.overrides);
+	}
+	const yamlPath = join(root, "pnpm-workspace.yaml");
 	const doc = parseDocument(
 		existsSync(yamlPath) ? readFileSync(yamlPath, "utf8") : "",
 	);
@@ -149,21 +159,27 @@ export function link(
 	}
 	writeFileSync(yamlPath, String(doc));
 	pnpmInstall(root, [], env);
-	log.success(`Linked ${direct.length} Slotform packages from ${checkout}.`);
+	log.success(
+		`Linked ${apps.map(({ dir }) => relative(root, dir) || ".").join(", ")} to ${checkout}.`,
+	);
 }
 
 export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
-	const backup = join(cwd, LINK_DIR);
+	const backup = linkBackup(cwd);
 	if (!existsSync(backup)) {
 		throw new SlotformError("The app is not linked.", "NOT_LINKED");
 	}
 	const root = installRoot(cwd);
-	for (const [name, path] of Object.entries(installFiles(cwd, root))) {
-		const kept = join(backup, name);
-		if (existsSync(kept)) cpSync(kept, path);
-		else rmSync(path, { force: true });
+	// A root file the backup lacks was not there before the link.
+	for (const rel of ROOT_FILES) {
+		if (!existsSync(join(backup, rel)))
+			rmSync(join(root, rel), { force: true });
 	}
+	// The backup holds each file at its path relative to the root.
+	cpSync(backup, root, { recursive: true });
 	rmSync(backup, { recursive: true });
 	pnpmInstall(root, ["--frozen-lockfile"], env);
-	log.success("Unlinked; the app installs from its lockfile.");
+	log.success(
+		"Unlinked; every app of the install root installs from its lockfile.",
+	);
 }

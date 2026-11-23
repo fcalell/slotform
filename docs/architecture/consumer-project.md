@@ -268,11 +268,12 @@ augmentation in. It is empty when no plugin contributes one (`expo()` without `n
 An app commits each Slotform package as a caret range of one release, and its lockfile is the pin
 ([the version rule](releasing.md#the-version-rule)). Every build and every CI run installs from it.
 While developing against a Slotform checkout, `slotform link <checkout>` installs every Slotform package of
-the app from that checkout: each is `file:` and `injected`, so each copy resolves its peers from
-the app, and the app holds one copy of each library whose types cross into it. The command keeps
-the app's `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` as they were in
-`.slotform/link/`. Running it again after a Slotform rebuild picks up the new `dist/`. `slotform unlink` puts
-the three files back and installs from the lockfile ([a linked app](#a-linked-app)). An app inside Slotform's own workspace keeps `workspace:*`.
+each app of the install root from that checkout: each is `file:` and `injected`, so each copy
+resolves its peers from the app, and the app holds one copy of each library whose types cross into
+it. The command keeps each app's `package.json` and the root's `pnpm-workspace.yaml` and
+`pnpm-lock.yaml` as they were in the root's `.slotform/link/`. Running it again after a Slotform
+rebuild picks up the new `dist/`. `slotform unlink` puts the files back and installs from the
+lockfile ([a linked app](#a-linked-app)). An app inside Slotform's own workspace keeps `workspace:*`.
 
 `slotform init` and `slotform add` write each named plugin's own package as a dependency, every
 contribution to `cliSlots.initDeps` (including those a plugin's options derive, as expo's config
@@ -372,19 +373,24 @@ A **linked app** is one `slotform link <checkout>` has installed from a Slotform
 holds a version only once the [publish](../procedures/publishing.md) has run, so a fix that is not
 released reaches an app this way, and a review round runs on a linked app.
 
-The command takes every Slotform package the app's `dependencies` and `devDependencies` name, with
-each Slotform package those reach through the table's `dependencies`, from the checkout. Each package
-of the checkout that ships `dist/` has one, or the command fails naming `pnpm turbo run build` in
-the checkout. Then it:
+An install root holds one lockfile, so its apps are linked together: run in any app, the command
+links every app of the app's install root whose `package.json` names a Slotform package: the root
+itself and each project its `pnpm-workspace.yaml` `packages` globs take in (`node_modules` aside).
+A single-app project is its own install root and its only such app. The command takes every
+Slotform package those apps' `dependencies` and `devDependencies` name, with each Slotform package
+those reach through the table's `dependencies`, from the checkout. Each package of the checkout that
+ships `dist/` has one, or the command fails naming `pnpm turbo run build` in the checkout. Then it:
 
-1. copies the three files to `.slotform/link/` under the app, unless a backup is already there: a
-   re-run keeps the first one, which holds the files as committed;
-2. rewrites each named package's spec in the app's `package.json` to `file:` and its directory in
-   the checkout, relative to the app (`file:../slotform/plugins/db`), and marks it
+1. copies the root's `pnpm-workspace.yaml` and `pnpm-lock.yaml` and each of those apps'
+   `package.json` to `.slotform/link/` under the install root, each at its path relative to the
+   root (`apps/hub/package.json`), unless a backup is already there: a re-run keeps the first one,
+   which holds the files as committed, and adds only the manifest of an app it lacks;
+2. rewrites each named package's spec in each of those apps' `package.json` to `file:` and its
+   directory in the checkout, relative to that app (`file:../slotform/plugins/db`), and marks it
    `dependenciesMeta: { "<name>": { injected: true } }`;
 3. sets an `overrides` entry in `pnpm-workspace.yaml` for every package it links, the reached ones
    included, relative to the yaml's directory;
-4. runs `pnpm install` where the app's install runs.
+4. runs `pnpm install` once, at the install root.
 
 A plain `link:` resolves a linked package's own dependencies from the checkout's `node_modules`, so
 a library both sides import (drizzle-orm) is two copies and its classes' private members fail to
@@ -396,12 +402,18 @@ package at install, so a rebuilt checkout reaches the app by running `slotform l
 reinstalls in about two seconds; pnpm's `syncInjectedDepsAfterScripts` does not cross into another
 workspace.
 
-In a consumer monorepo the yaml and the lockfile are the workspace root's and `package.json` is the
-app's own. `slotform unlink` copies the three files back from `.slotform/link/`, removes the backup and
-runs `pnpm install --frozen-lockfile`; on an app with no backup it fails saying the app is not
-linked. Every install (`slotform init`, `slotform add`) and `slotform build`, and so `slotform deploy`, fail on
-a linked app naming `slotform unlink`: the backup is the committed state, `slotform unlink` copies it over
-any later change, and a build installs from the lockfile. `slotform link` fails inside Slotform's own
+Linking one app at a time fails: the root's lockfile records every project's manifest, so a frozen
+install with one app restored and another still linked fails with "importer dependencies meta …
+doesn't match package manifest dependencies meta". `slotform unlink`, run in any app of the root,
+copies every file of the backup back to its place under the root (removing the root's yaml or
+lockfile when the backup lacks it), removes the backup and runs `pnpm install --frozen-lockfile`
+once; with no backup at the root it fails saying the app is not linked. The backup's presence makes
+every app of the root linked, a project that names no Slotform package included, since it installs
+from the same lockfile. Every install (`slotform init`, `slotform add`) and `slotform build`, and so
+`slotform deploy`, fail on a linked app naming `slotform unlink`: the backup is the committed state,
+`slotform unlink` copies it over any later change, and a build installs from the lockfile. In a
+consumer monorepo the backup sits at the workspace root's `.slotform/link/`, where the CLI writes no
+`.gitignore`, so git lists it until the root's `.gitignore` names `.slotform/`. `slotform link` fails inside Slotform's own
 workspace, whose apps take the checkout as `workspace:*`.
 
 ### Inside Slotform's workspace

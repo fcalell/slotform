@@ -15,8 +15,8 @@ takes `--config <path>` (default `slotform.config.ts`), a plugin's own commands 
 | `slotform screens dev [--port 6006]` | Designing or changing a web screen: it serves every route in each of its query states from `src/app/fixtures.ts`, with no backend (`node_modules/@slotform/screens/guide/screens.md`) |
 | `slotform build` | Building for production. It refuses a linked app: run `slotform unlink` first |
 | `slotform deploy` | Shipping: it builds, shows each pre-deploy check, asks to proceed when run in a terminal, runs each check's action (a migration), then deploys |
-| `slotform link <checkout>` | Trying a Slotform fix that is not released: it installs every Slotform package from the built Slotform checkout at `<checkout>` and keeps the committed `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` in `.slotform/link/`. Run it again after rebuilding the checkout. Commit none of the linked files |
-| `slotform unlink` | Done with the checkout: it puts the three files back and installs from the lockfile. `slotform add` and `slotform build` refuse a linked app, so unlink first |
+| `slotform link <checkout>` | Trying a Slotform fix that is not released: it installs every Slotform package from the built Slotform checkout at `<checkout>`, for every app of the workspace when the app is one of a monorepo, and keeps the committed `package.json` files, `pnpm-workspace.yaml` and `pnpm-lock.yaml` in `.slotform/link/` at the workspace root. Run it again after rebuilding the checkout. Commit none of the linked files |
+| `slotform unlink` | Done with the checkout: it puts the kept files back and installs from the lockfile, for every app the link took, from whichever app it runs in. `slotform add` and `slotform build` refuse a linked app, so unlink first |
 | `slotform <plugin> <command>` | A plugin's own command, such as `slotform db push` |
 
 The app's `package.json` scripts wrap them (`pnpm dev`, `pnpm build`, `pnpm run deploy`,

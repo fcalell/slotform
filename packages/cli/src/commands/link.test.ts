@@ -1,11 +1,129 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { SlotformError } from "../lib/errors.ts";
 import { assertUnlinked, LINK_DIR } from "../lib/install.ts";
-import { linkedInstall } from "./link.ts";
+import { link, linkedInstall, unlink } from "./link.ts";
+
+// A directory holding `files` (path to content), a built Slotform checkout
+// beside it, and an env whose `pnpm` rewrites the lockfile on every install
+// but a frozen one, as pnpm does.
+function sandbox(files: Record<string, string>) {
+	const dir = mkdtempSync(join(tmpdir(), "slotform-link-"));
+	const write = (path: string, content: string) => {
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, content);
+	};
+	for (const [path, content] of Object.entries(files)) {
+		write(join(dir, "root", path), content);
+	}
+	write(join(dir, "slotform/packages/cli/package.json"), "{}\n");
+	write(join(dir, "slotform/plugins/api/package.json"), "{}\n");
+	write(
+		join(dir, "bin/pnpm"),
+		'#!/bin/sh\ncase "$*" in *--frozen-lockfile*) ;; *) echo relocked >> pnpm-lock.yaml ;; esac\n',
+	);
+	chmodSync(join(dir, "bin/pnpm"), 0o755);
+	return {
+		root: join(dir, "root"),
+		checkout: join(dir, "slotform"),
+		env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` },
+		[Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }),
+	};
+}
+
+// Every file under `root` by its path relative to it.
+function snapshot(root: string): Record<string, string> {
+	return Object.fromEntries(
+		readdirSync(root, { recursive: true, withFileTypes: true })
+			.filter((entry) => entry.isFile())
+			.map((entry) => {
+				const path = join(entry.parentPath, entry.name);
+				return [relative(root, path), readFileSync(path, "utf8")];
+			}),
+	);
+}
+
+const monorepo = {
+	"package.json": '{ "name": "root" }\n',
+	"pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+	"pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+	"apps/hub/package.json":
+		'{ "name": "hub", "dependencies": { "@slotform/cli": "^0.1.0" } }\n',
+	"apps/phone/package.json":
+		'{ "name": "phone", "dependencies": { "@slotform/api": "^0.1.0" } }\n',
+	"apps/docs/package.json": '{ "name": "docs" }\n',
+};
+
+test("linking either app of a monorepo links both, and unlinking the other restores every file", () => {
+	for (const [from, back] of [
+		["hub", "phone"],
+		["phone", "hub"],
+	] as const) {
+		using box = sandbox(monorepo);
+		const before = snapshot(box.root);
+		link(join(box.root, "apps", from), box.checkout, box.env);
+		for (const app of ["hub", "phone"]) {
+			assert.match(
+				readFileSync(join(box.root, "apps", app, "package.json"), "utf8"),
+				/"file:\.\.\/\.\.\/\.\.\/slotform\//,
+			);
+		}
+		assert.equal(
+			readFileSync(join(box.root, "apps/docs/package.json"), "utf8"),
+			monorepo["apps/docs/package.json"],
+		);
+		assert.match(
+			readFileSync(join(box.root, "pnpm-workspace.yaml"), "utf8"),
+			/"@slotform\/api": file:\.\.\/slotform\/plugins\/api/,
+		);
+		// The root's lockfile is linked, so every project of it is.
+		for (const app of ["hub", "phone", "docs"]) {
+			assert.throws(() => assertUnlinked(join(box.root, "apps", app)));
+		}
+		unlink(join(box.root, "apps", back), box.env);
+		assert.deepEqual(snapshot(box.root), before);
+	}
+});
+
+test("a single-app project keeps its backup under the app", () => {
+	using box = sandbox({
+		"package.json":
+			'{ "name": "app", "dependencies": { "@slotform/api": "^0.1.0" } }\n',
+		"pnpm-workspace.yaml": "allowBuilds:\n  esbuild: true\n",
+		"pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+	});
+	const before = snapshot(box.root);
+	link(box.root, box.checkout, box.env);
+	assert.deepEqual(Object.keys(snapshot(join(box.root, LINK_DIR))).sort(), [
+		"package.json",
+		"pnpm-lock.yaml",
+		"pnpm-workspace.yaml",
+	]);
+	unlink(box.root, box.env);
+	assert.deepEqual(snapshot(box.root), before);
+});
+
+test("linking again keeps the first backup", () => {
+	using box = sandbox(monorepo);
+	const before = snapshot(box.root);
+	link(join(box.root, "apps/hub"), box.checkout, box.env);
+	const backup = snapshot(join(box.root, LINK_DIR));
+	link(join(box.root, "apps/phone"), box.checkout, box.env);
+	assert.deepEqual(snapshot(join(box.root, LINK_DIR)), backup);
+	unlink(join(box.root, "apps/hub"), box.env);
+	assert.deepEqual(snapshot(box.root), before);
+});
 
 test("linking takes each named Slotform package from the checkout, injected, and overrides the closure", () => {
 	const { manifest, overrides } = linkedInstall(

@@ -71,7 +71,7 @@ to fix, and a new term enters this page in the change that introduces it.
   `dependencies`, and `slotform remove` drops one no package left requires. Avoid: hard peer.
   [consumer project](architecture/consumer-project.md#installing-slotform)
 - **linked app**: A consumer whose Slotform packages `slotform link` installed from a Slotform checkout, with
-  its committed install files kept in `.slotform/link/` until `slotform unlink`. Avoid: linked consumer,
+  its committed install files kept in its install root's `.slotform/link/` until `slotform unlink`; every app of that root is linked together. Avoid: linked consumer,
   link mode. [consumer project](architecture/consumer-project.md#a-linked-app)
 - **release check**: `pnpm release:check`, which packs every public package and proves the tarballs
   install and build in fresh consumers, publishing nothing. [releasing](architecture/releasing.md#the-check)
