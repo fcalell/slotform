@@ -86,6 +86,18 @@ function Settings() {
 						leading: { icon: "Webhook" as const },
 						title: each.name,
 						line: each.url,
+						facts: [each.added],
+						act: {
+							icon: "Trash2" as const,
+							label: `Remove ${each.name}`,
+							destructive: true,
+							confirm: {
+								title: `Remove ${each.name}?`,
+								sentence: "Acme stops posting deploy events to it at once.",
+							},
+							onAct: act,
+							done: `${each.name} removed`,
+						},
 					})),
 				)}
 				empty={{

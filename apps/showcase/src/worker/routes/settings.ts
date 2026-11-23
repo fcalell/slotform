@@ -51,7 +51,14 @@ export const settings = {
 export const webhooks = {
 	list: procedure({ reads: ["webhooks"] })
 		.output(
-			z.array(z.object({ id: z.string(), name: z.string(), url: z.string() })),
+			z.array(
+				z.object({
+					id: z.string(),
+					name: z.string(),
+					url: z.string(),
+					added: z.string(),
+				}),
+			),
 		)
 		.query(() => []),
 };

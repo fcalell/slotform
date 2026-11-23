@@ -448,13 +448,21 @@ export default defineFixtures<AppRouter>(
 			}),
 			save: () => undefined,
 		},
-		// A URL far wider than a phone's row: its line breaks at its separators.
+		// Endpoints whose URL is the row's line beside a fact and an act: the URL
+		// breaks at its separators at a phone's width.
 		webhooks: {
 			list: () => [
 				{
 					id: "w1",
 					name: "Deploy alerts",
 					url: "https://hooks.chat.example/services/T04ACME/B07DEPLOYS/deploy-events.json",
+					added: "Thu, Feb 12, 11:00",
+				},
+				{
+					id: "w2",
+					name: "Inspector",
+					url: "https://inspector.example/client.json",
+					added: "Mon, Mar 2, 09:30",
 				},
 			],
 		},
