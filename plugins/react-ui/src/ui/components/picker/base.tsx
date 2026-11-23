@@ -461,7 +461,7 @@ export function PickerBase<V extends string | null = string>(
 	const acting = useAct("toast");
 	const words = useWords();
 	// What an empty box says: the hint, else the generic word in a row (its label
-	// is the accessible name, never the trigger's text), else what is picked (a field's own label
+	// leads the accessible name, never the trigger's text), else what is picked (a field's own label
 	// stands over it already).
 	const hint =
 		placeholder ?? (form ? undefined : fit === "row" ? words.choose : label);
@@ -510,19 +510,28 @@ export function PickerBase<V extends string | null = string>(
 		setOpen(false);
 		props.onChange(next);
 	};
-	// A filled trigger is named by its label and what it shows, "label, value"
-	// (WCAG 2.5.3: the name holds the visible text, the chip's word after the
-	// value's); an empty one by its label. The bar's pill is named by what it
-	// shows alone, which is also all it shows below `tablet`.
-	const shownName = current
-		? `${current.label}${current.chip ? ` ${current.chip.label}` : ""}`
-		: hint;
-	const named =
-		fit === "pill"
-			? (shownName ?? label)
-			: current
-				? `${label}, ${shownName}`
-				: label;
+	// A pick of several in a rule's row folds two or more values to one count.
+	const folded = fold === true && chosen.length > 1;
+	const count = `${chosen.length} ${nounOf(label)}`;
+	// The words the trigger shows: its value (the chip's word after the
+	// value's), else the hint an empty box says; a pick of several's, the
+	// folded count or the empty word, its chips standing outside the trigger.
+	const shownWords = () => {
+		if (!several)
+			return current
+				? `${current.label}${current.chip ? ` ${current.chip.label}` : ""}`
+				: hint;
+		if (chosen.length === 0) return hint ?? words.none;
+		return folded ? count : undefined;
+	};
+	const shown = shownWords();
+	// A trigger is named by its label and what it shows, "label, shown" (WCAG
+	// 2.5.3: the name holds the visible text, an empty box's hint as a value's),
+	// and by its label alone where it shows nothing else. The bar's pill is
+	// named by what it shows alone, which is also all it shows below `tablet`.
+	const labelled =
+		shown === undefined || shown === label ? label : `${label}, ${shown}`;
+	const named = fit === "pill" ? (shown ?? label) : labelled;
 	const leads = optionLeading(current);
 	const glyph = leads.icon ? (
 		<Icon
@@ -583,74 +592,64 @@ export function PickerBase<V extends string | null = string>(
 	// The chips of a pick of several, centred in the box a badge's room clear, each
 	// hold their own remove act, so the box is no button: the trigger that
 	// opens the list stands after them.
-	const severalBox = (handed: Handed, picks: Several<V>) => {
-		const folded = fold && chosen.length > 1;
-		return (
-			<div
-				ref={box}
-				className={cn(
-					fieldBox,
-					picker({}),
-					FIELD_GLYPH,
-					SEVERAL_BOX,
-					quiet && !open && FIELD_QUIET,
-					open && FIELD_OPEN,
-					open && !form?.invalid && OPEN_EDGE,
-					states,
-					painted && PAINT_CONTROL_HIDDEN,
-				)}
-				inert={painted || form?.disabled || undefined}
-				aria-disabled={ended || undefined}
+	const severalBox = (handed: Handed, picks: Several<V>) => (
+		<div
+			ref={box}
+			className={cn(
+				fieldBox,
+				picker({}),
+				FIELD_GLYPH,
+				SEVERAL_BOX,
+				quiet && !open && FIELD_QUIET,
+				open && FIELD_OPEN,
+				open && !form?.invalid && OPEN_EDGE,
+				states,
+				painted && PAINT_CONTROL_HIDDEN,
+			)}
+			inert={painted || form?.disabled || undefined}
+			aria-disabled={ended || undefined}
+		>
+			{chosen.length > 0 && !folded ? (
+				<div
+					ref={run}
+					className={cn(CHIPS_RUN, SEVERAL_RUN, !fold && cn(WRAPS, CHIP_LINES))}
+				>
+					{chosen.map((option, at) => (
+						<Chip
+							key={String(option.value)}
+							family="neutral"
+							label={option.label}
+							onRemove={() => removeChip(picks, option, at)}
+						/>
+					))}
+				</div>
+			) : null}
+			<button
+				{...handed}
+				type="button"
+				aria-label={named}
+				className={cn(CHIPS_TRIGGER, SEVERAL_TRIGGER)}
 			>
-				{chosen.length > 0 && !folded ? (
-					<div
-						ref={run}
+				{folded ? (
+					<span className={cn(FOLDED, CHIPS_RUN)}>
+						<Chip family="neutral" label={count} />
+					</span>
+				) : null}
+				{chosen.length === 0 ? (
+					<span
 						className={cn(
-							CHIPS_RUN,
-							SEVERAL_RUN,
-							!fold && cn(WRAPS, CHIP_LINES),
+							fieldValue({ kind: "text" }),
+							FIELD_PLACEHOLDER,
+							FIELD_VALUE,
 						)}
 					>
-						{chosen.map((option, at) => (
-							<Chip
-								key={String(option.value)}
-								family="neutral"
-								label={option.label}
-								onRemove={() => removeChip(picks, option, at)}
-							/>
-						))}
-					</div>
+						{shown}
+					</span>
 				) : null}
-				<button
-					{...handed}
-					type="button"
-					aria-label={named}
-					className={cn(CHIPS_TRIGGER, SEVERAL_TRIGGER)}
-				>
-					{folded ? (
-						<span className={cn(FOLDED, CHIPS_RUN)}>
-							<Chip
-								family="neutral"
-								label={`${chosen.length} ${nounOf(label)}`}
-							/>
-						</span>
-					) : null}
-					{chosen.length === 0 ? (
-						<span
-							className={cn(
-								fieldValue({ kind: "text" }),
-								FIELD_PLACEHOLDER,
-								FIELD_VALUE,
-							)}
-						>
-							{hint ?? words.none}
-						</span>
-					) : null}
-					<Turn name="ChevronDown" fit="control" turned={open} by="half" />
-				</button>
-			</div>
-		);
-	};
+				<Turn name="ChevronDown" fit="control" turned={open} by="half" />
+			</button>
+		</div>
+	);
 	const stateful = leads.tone;
 	// A head's pill stands at the badge's height, the meta line; a row's is a
 	// chip's, its caption line between its hairlines.

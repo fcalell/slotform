@@ -168,7 +168,9 @@ and its value ("Work type: Change"), so a value other filters could share is tol
 on its `null` option (the empty choice, "All kinds"), it reads its label alone in the placeholder's
 ink. Every other fit, and a rule's term, whose row names it, reads its value alone. The collapsed
 pick renders only what it shows: no part of it clips content (an ellipsis is the label's own cut),
-and its name starts with its visible text (WCAG 2.5.3).
+and its name holds its visible text (WCAG 2.5.3): "label, shown", what it shows being its value, an
+empty box's hint ("Choose" in a row) or a folded pick of several's count, and its label alone where it
+shows that or nothing but its chips; the bar's `pill` is named by what it shows alone.
 
 An option's `chip` draws after its label in the list and on the trigger. An option's `blocked`
 reason stands in place of its `line` in the disabled ink and the option takes no pick (its box or radio

@@ -151,6 +151,15 @@ export function PickerBase<V extends string | null = string>(
 		if (!toolbar) return option.label;
 		return option.value === null ? label : `${label}: ${option.label}`;
 	};
+	// The words the trigger shows, its accessibility value beside its label:
+	// the value as it reads here, else the hint an empty box says; a pick of
+	// several's empty word, its chips naming themselves.
+	const wordsShown = () => {
+		if (several) return chosen.length === 0 ? (hint ?? words.none) : undefined;
+		if (!current) return hint;
+		return row || status ? current.label : lead(current);
+	};
+	const shownWords = wordsShown();
 	let shown: ReactNode;
 	if (status)
 		shown = row ? status : <View className={FIELD_STATUS}>{status}</View>;
@@ -166,7 +175,7 @@ export function PickerBase<V extends string | null = string>(
 					painted && HIDDEN,
 				)}
 			>
-				{current?.label ?? hint}
+				{shownWords}
 			</RNText>
 		);
 	else
@@ -182,7 +191,7 @@ export function PickerBase<V extends string | null = string>(
 					painted && HIDDEN,
 				)}
 			>
-				{current ? lead(current) : hint}
+				{shownWords}
 			</RNText>
 		);
 	// The chips of a pick of several each hold their own remove act, so the
@@ -214,6 +223,9 @@ export function PickerBase<V extends string | null = string>(
 			<Pressable
 				accessibilityRole="button"
 				accessibilityLabel={label}
+				accessibilityValue={{
+					text: shownWords,
+				}}
 				accessibilityState={{ expanded: open, disabled: ended }}
 				onPress={opens}
 				className={cn(CHIPS_TRIGGER, SEVERAL_TRIGGER)}
@@ -229,7 +241,7 @@ export function PickerBase<V extends string | null = string>(
 							painted && HIDDEN,
 						)}
 					>
-						{hint ?? words.none}
+						{shownWords}
 					</RNText>
 				) : null}
 				<View className={painted ? HIDDEN : undefined}>
@@ -242,7 +254,7 @@ export function PickerBase<V extends string | null = string>(
 			painted={painted}
 			accessibilityRole="button"
 			accessibilityLabel={label}
-			accessibilityValue={{ text: current?.label }}
+			accessibilityValue={{ text: shownWords }}
 			accessibilityState={{ expanded: open, disabled: disabled || ended }}
 			disabled={disabled}
 			onPress={opens}

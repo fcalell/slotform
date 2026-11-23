@@ -1,5 +1,5 @@
-// The sprints tasks are filed under, the tasks in them and who each can be
-// assigned to.
+// The sprints tasks are filed under, the tasks in them (the first one nobody
+// owns yet) and who each can be assigned to.
 export const BANDS = [
 	{ key: "s1", label: "Sprint 1" },
 	{ key: "s2", label: "Sprint 2" },
@@ -13,7 +13,7 @@ export const OWNERS = [
 ];
 
 export const SPRINT_TASKS = [
-	["c1", "Write release notes", "Docs", "s1", "ana"],
+	["c1", "Write release notes", "Docs", "s1", null],
 	["c2", "Fix login redirect", "Auth", "s1", "ben"],
 	["c3", "Archive old logs", "Ops", "s1", "ana"],
 	["c4", "Add dark mode", "Web", "s2", "ema"],
@@ -26,5 +26,5 @@ export const SPRINT_TASKS = [
 	title: String(title),
 	area: String(area),
 	sprint: String(sprint),
-	owner: String(owner),
+	owner: owner ?? null,
 }));

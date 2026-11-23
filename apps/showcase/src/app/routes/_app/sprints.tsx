@@ -33,7 +33,7 @@ function Sprints() {
 						pick: {
 							label: `Owner of ${task.title}`,
 							options: owners.at((all) => all),
-							value: task.owner,
+							value: task.owner ?? undefined,
 							onChange: (owner: string) =>
 								assign.mutateAsync({ id: task.id, owner }),
 						},

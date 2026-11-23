@@ -11,7 +11,7 @@ export const sprints = {
 					title: z.string(),
 					area: z.string(),
 					sprint: z.string(),
-					owner: z.string(),
+					owner: z.string().nullable(),
 				}),
 			),
 		)

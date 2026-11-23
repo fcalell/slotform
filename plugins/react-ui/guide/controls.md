@@ -71,7 +71,7 @@ A pick among options.
 | --- | --- |
 | `options` | flat, or under group labels (`{ label, options }`). An option is `{ value, label, line?, leading?, chip?, recommended?, blocked? }`: its `leading` a status, an avatar or an icon, its `chip` after its label, its `line` under it, and `blocked` why it cannot be chosen while it is not in the value. An option whose value is `null` is the empty choice |
 | `value` | the chosen value; an array picks several |
-| `placeholder` | the hint while nothing is chosen. At `field` the label stands over the box; at `row` the hint is the generic word (`words.choose`) and the label stays the accessible name; at the other fits the label is the hint |
+| `placeholder` | the hint while nothing is chosen. At `field` the label stands over the box; at `row` the hint is the generic word (`words.choose`) and the label leads the accessible name; at the other fits the label is the hint |
 | `fit` | where it stands: `field` (the default), `bar`, `row` or `pill` open a popover (a sheet on touch); `list` stands the options in the page as rows; `segments` as one row |
 | `act` | the act that makes a new option, ending the list under a hairline: an icon act that runs, a sheet it opens, or a link to where it is made |
 | `headed` | at `list`, the body of a titled `Section`: it draws no field, the title naming it; it takes no `description`, `optional` or `error` of its own |
