@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { VITE_CACHE_DIR } from "@slotform/cli";
 import {
 	dedupeImports,
 	renderTsSourceFile,
@@ -48,6 +49,8 @@ export function renderViteConfig(values: ViteConfigValues): string {
 				],
 			},
 		},
+		// Named so `slotform link` clears it: docs/architecture/consumer-project.md, "A linked app".
+		{ key: "cacheDir", value: { kind: "string", value: VITE_CACHE_DIR } },
 		{ key: "publicDir", value: { kind: "string", value: "../public" } },
 		{
 			key: "build",

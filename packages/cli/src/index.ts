@@ -18,7 +18,7 @@ export type {
 	PluginFactory,
 } from "./lib/create-plugin.ts";
 export { callback, plugin } from "./lib/create-plugin.ts";
-export { GENERATED_DIR } from "./lib/generated-dir.ts";
+export { GENERATED_DIR, VITE_CACHE_DIR } from "./lib/generated-dir.ts";
 export { slotformSpec } from "./lib/slotform-packages.ts";
 export type {
 	Contribution,

@@ -10,6 +10,7 @@ import { join, posix, relative } from "node:path";
 import { log } from "@clack/prompts";
 import { parseDocument } from "yaml";
 import { SlotformError } from "../lib/errors.ts";
+import { GENERATED_DIR, VITE_CACHE_DIR } from "../lib/generated-dir.ts";
 import {
 	installRoot,
 	LOCKFILE,
@@ -34,6 +35,23 @@ import {
 // manifest, by their path relative to the root, which is their path in the
 // backup too.
 const ROOT_FILES = [WORKSPACE_YAML, LOCKFILE];
+
+// Storybook's cache under an app: its `node_modules/.cache/storybook`.
+export const STORYBOOK_CACHE_DIR = "node_modules/.cache/storybook";
+
+// Removes the dependency-optimizer caches of each app. A `file:` package keeps
+// its lockfile entry and version across links, so the optimizer's key does not
+// see a relinked package and would reuse the earlier link's pre-bundle.
+function clearOptimizerCaches(apps: readonly string[]): void {
+	for (const dir of apps) {
+		for (const cache of [
+			join(dir, GENERATED_DIR, VITE_CACHE_DIR),
+			join(dir, STORYBOOK_CACHE_DIR),
+		]) {
+			rmSync(cache, { recursive: true, force: true });
+		}
+	}
+}
 
 // The projects of the install `root`. Fails when one of them other than the
 // root holds a link backup of its own: `slotform unlink` restores only the
@@ -178,6 +196,7 @@ export function link(
 	}
 	writeFileSync(yamlPath, String(doc));
 	pnpmInstall(root, [], env);
+	clearOptimizerCaches(apps.map(({ dir }) => dir));
 	log.success(
 		`Linked ${apps.map(({ dir }) => relative(root, dir) || ".").join(", ")} to ${checkout}.`,
 	);
@@ -185,7 +204,7 @@ export function link(
 
 export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	const root = installRoot(cwd);
-	projectsOf(root, env);
+	const projects = projectsOf(root, env);
 	const backup = linkBackup(root);
 	if (!existsSync(backup)) {
 		throw new SlotformError("The app is not linked.", "NOT_LINKED");
@@ -199,6 +218,7 @@ export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	cpSync(backup, root, { recursive: true });
 	rmSync(backup, { recursive: true });
 	pnpmInstall(root, ["--frozen-lockfile"], env);
+	clearOptimizerCaches(projects);
 	log.success(
 		"Unlinked; every app of the install root installs from its lockfile.",
 	);

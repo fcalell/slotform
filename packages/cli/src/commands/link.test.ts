@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
 	chmodSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -13,8 +14,9 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { SlotformError } from "../lib/errors.ts";
+import { VITE_CACHE_DIR } from "../lib/generated-dir.ts";
 import { assertUnlinked, linkBackup } from "../lib/install.ts";
-import { link, linkedInstall, unlink } from "./link.ts";
+import { link, linkedInstall, STORYBOOK_CACHE_DIR, unlink } from "./link.ts";
 
 // A directory holding `files` (path to content), a built Slotform checkout
 // beside it, and an env whose `pnpm` lists each directory of `files` holding a
@@ -100,6 +102,26 @@ test("linking either app of a monorepo links both, and unlinking the other resto
 		}
 		unlink(join(box.root, "apps", back), box.env);
 		assert.deepEqual(snapshot(box.root), before);
+	}
+});
+
+test("link and unlink remove each app's optimizer caches", () => {
+	using box = sandbox(monorepo);
+	const caches = ["hub", "phone"].flatMap((app) =>
+		[`.slotform/${VITE_CACHE_DIR}`, STORYBOOK_CACHE_DIR].map((cache) =>
+			join(box.root, "apps", app, cache),
+		),
+	);
+	for (const run of [
+		() => link(join(box.root, "apps/hub"), box.checkout, box.env),
+		() => unlink(join(box.root, "apps/hub"), box.env),
+	]) {
+		for (const cache of caches) {
+			mkdirSync(cache, { recursive: true });
+			writeFileSync(join(cache, "deps.json"), "{}");
+		}
+		run();
+		for (const cache of caches) assert.equal(existsSync(cache), false);
 	}
 });
 

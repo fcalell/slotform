@@ -389,7 +389,10 @@ ships `dist/` has one, or the command fails naming `pnpm turbo run build` in the
    `dependenciesMeta: { "<name>": { injected: true } }`;
 3. sets an `overrides` entry in `pnpm-workspace.yaml` for every package it links, the reached ones
    included, relative to the yaml's directory;
-4. runs `pnpm install` once, at the install root.
+4. runs `pnpm install` once, at the install root;
+5. removes each of those apps' dependency-optimizer caches: Vite's (`cacheDir`, set to
+   `VITE_CACHE_DIR` in every generated Vite config, so `.slotform/node_modules/.vite`) and
+   Storybook's (`node_modules/.cache/storybook`).
 
 A plain `link:` resolves a linked package's own dependencies from the checkout's `node_modules`, so
 a library both sides import (drizzle-orm) is two copies and its classes' private members fail to
@@ -400,6 +403,11 @@ fails with "no package named @slotform/cli is present in the workspace". pnpm co
 package at install, so a rebuilt checkout reaches the app by running `slotform link` again, which
 reinstalls in about two seconds; pnpm's `syncInjectedDepsAfterScripts` does not cross into another
 workspace.
+
+The optimizer's cache key is the lockfile, the config and `NODE_ENV`, and a `file:` package's lockfile
+entry and version are the same in every link, so the optimizer does not see a relinked package and
+would draw the earlier link's pre-bundle of a component. `slotform link` and `slotform unlink` both
+remove the caches (both directions change what a pre-bundle holds), for every project of the root.
 
 Linking one app at a time fails: the root's lockfile records every project's manifest, so a frozen
 install with one app restored and another still linked fails with "importer dependencies meta …

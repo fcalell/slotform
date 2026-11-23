@@ -47,7 +47,9 @@ matter for the plugins contributed (the framework, Tailwind, the theme fonts, th
 `vite.slots.*`. `.slotform/vite.config.ts` is its output for the app's own slot values; a host that
 needs another variant (no `clientHeaders`, extra plugin calls) resolves the slots itself, adjusts the
 values and renders them there. The renderer imports what its own output uses (`defineConfig`,
-`fileURLToPath` for `root`, `searchForWorkspaceRoot` for `fsAllow`); a contribution declares every
+`fileURLToPath` for `root`, `searchForWorkspaceRoot` for `fsAllow`) and sets `cacheDir` to
+`VITE_CACHE_DIR` from `@slotform/cli`, the path `slotform link` and `slotform unlink` clear
+([a linked app](../consumer-project.md#a-linked-app)); a contribution declares every
 import its expression needs, and the renderer merges them by source
 ([Import merge](../codegen.md#import-merge)).
 
