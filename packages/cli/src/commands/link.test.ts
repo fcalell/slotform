@@ -5,37 +5,44 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { SlotformError } from "../lib/errors.ts";
-import { assertUnlinked, LINK_DIR } from "../lib/install.ts";
+import { assertUnlinked, linkBackup } from "../lib/install.ts";
 import { link, linkedInstall, unlink } from "./link.ts";
 
 // A directory holding `files` (path to content), a built Slotform checkout
-// beside it, and an env whose `pnpm` rewrites the lockfile on every install
-// but a frozen one, as pnpm does.
+// beside it, and an env whose `pnpm` lists each directory of `files` holding a
+// `package.json` as a project, and rewrites the lockfile on every install but a
+// frozen one, as pnpm does.
 function sandbox(files: Record<string, string>) {
-	const dir = mkdtempSync(join(tmpdir(), "slotform-link-"));
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "slotform-link-")));
+	const root = join(dir, "root");
 	const write = (path: string, content: string) => {
 		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, content);
 	};
 	for (const [path, content] of Object.entries(files)) {
-		write(join(dir, "root", path), content);
+		write(join(root, path), content);
 	}
 	write(join(dir, "slotform/packages/cli/package.json"), "{}\n");
 	write(join(dir, "slotform/plugins/api/package.json"), "{}\n");
+	const projects = Object.keys(files)
+		.filter((path) => basename(path) === "package.json")
+		.map((path) => ({ path: join(root, dirname(path)) }));
+	write(join(dir, "bin/projects.json"), JSON.stringify(projects));
 	write(
 		join(dir, "bin/pnpm"),
-		'#!/bin/sh\ncase "$*" in *--frozen-lockfile*) ;; *) echo relocked >> pnpm-lock.yaml ;; esac\n',
+		`#!/bin/sh\ncase "$*" in "ls --recursive --depth -1 --json") cat "${join(dir, "bin/projects.json")}" ;; *--frozen-lockfile*) ;; *) echo relocked >> pnpm-lock.yaml ;; esac\n`,
 	);
 	chmodSync(join(dir, "bin/pnpm"), 0o755);
 	return {
-		root: join(dir, "root"),
+		root,
 		checkout: join(dir, "slotform"),
 		env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` },
 		[Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }),
@@ -105,7 +112,7 @@ test("a single-app project keeps its backup under the app", () => {
 	});
 	const before = snapshot(box.root);
 	link(box.root, box.checkout, box.env);
-	assert.deepEqual(Object.keys(snapshot(join(box.root, LINK_DIR))).sort(), [
+	assert.deepEqual(Object.keys(snapshot(linkBackup(box.root))).sort(), [
 		"package.json",
 		"pnpm-lock.yaml",
 		"pnpm-workspace.yaml",
@@ -118,10 +125,28 @@ test("linking again keeps the first backup", () => {
 	using box = sandbox(monorepo);
 	const before = snapshot(box.root);
 	link(join(box.root, "apps/hub"), box.checkout, box.env);
-	const backup = snapshot(join(box.root, LINK_DIR));
+	const backup = snapshot(linkBackup(box.root));
 	link(join(box.root, "apps/phone"), box.checkout, box.env);
-	assert.deepEqual(snapshot(join(box.root, LINK_DIR)), backup);
+	assert.deepEqual(snapshot(linkBackup(box.root)), backup);
 	unlink(join(box.root, "apps/hub"), box.env);
+	assert.deepEqual(snapshot(box.root), before);
+});
+
+test("a backup an earlier link kept under an app stops link and unlink", () => {
+	using box = sandbox(monorepo);
+	const kept = linkBackup(join(box.root, "apps/phone"));
+	mkdirSync(kept, { recursive: true });
+	const before = snapshot(box.root);
+	for (const run of [
+		() => link(join(box.root, "apps/hub"), box.checkout, box.env),
+		() => unlink(join(box.root, "apps/hub"), box.env),
+	]) {
+		assert.throws(
+			run,
+			(error) =>
+				error instanceof SlotformError && error.message.startsWith(kept),
+		);
+	}
 	assert.deepEqual(snapshot(box.root), before);
 });
 
@@ -168,7 +193,7 @@ test("a build refuses a linked app", () => {
 	const dir = mkdtempSync(join(tmpdir(), "slotform-link-"));
 	try {
 		assertUnlinked(dir);
-		mkdirSync(join(dir, LINK_DIR), { recursive: true });
+		mkdirSync(linkBackup(dir), { recursive: true });
 		assert.throws(
 			() => assertUnlinked(dir),
 			(error) =>

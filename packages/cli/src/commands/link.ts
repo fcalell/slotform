@@ -12,13 +12,15 @@ import { parseDocument } from "yaml";
 import { SlotformError } from "../lib/errors.ts";
 import {
 	installRoot,
+	LOCKFILE,
 	linkBackup,
 	namedSlotformPackages,
 	pnpmInstall,
-	slotformApps,
 	slotformWorkspaceRoot,
 	toPosix,
+	WORKSPACE_YAML,
 	withSlotformSpecs,
+	workspaceProjects,
 } from "../lib/install.ts";
 import { isRecord } from "../lib/is-record.ts";
 import { type Manifest, readManifest } from "../lib/manifest.ts";
@@ -31,7 +33,23 @@ import {
 // The install root's own files `slotform link` changes beside each app's
 // manifest, by their path relative to the root, which is their path in the
 // backup too.
-const ROOT_FILES = ["pnpm-workspace.yaml", "pnpm-lock.yaml"];
+const ROOT_FILES = [WORKSPACE_YAML, LOCKFILE];
+
+// The projects of the install `root`. Fails when one of them other than the
+// root holds a link backup of its own: `slotform unlink` restores only the
+// root's, so that backup's files would be lost.
+function projectsOf(root: string, env: NodeJS.ProcessEnv): string[] {
+	const projects = workspaceProjects(root, env);
+	for (const dir of projects) {
+		if (dir !== root && existsSync(linkBackup(dir))) {
+			throw new SlotformError(
+				`${linkBackup(dir)} holds install files an earlier \`slotform link\` kept, which this one does not restore: copy its package.json back to ${dir} and its ${WORKSPACE_YAML} and ${LOCKFILE} to ${root}, then delete it.`,
+				"LINK_FAILED",
+			);
+		}
+	}
+	return projects;
+}
 
 // The app's manifest with each Slotform package it names taken from the checkout
 // and injected, and the overrides that take every Slotform package those reach
@@ -107,11 +125,12 @@ export function link(
 	}
 	// One install root holds one lockfile, so its apps are linked together.
 	const root = installRoot(cwd);
-	const apps = slotformApps(root).map((dir) => ({
-		dir,
-		manifestPath: join(dir, "package.json"),
-		pkg: readManifest(join(dir, "package.json")),
-	}));
+	const apps = projectsOf(root, env)
+		.map((dir) => {
+			const manifestPath = join(dir, "package.json");
+			return { dir, manifestPath, pkg: readManifest(manifestPath) };
+		})
+		.filter(({ pkg }) => namedSlotformPackages(pkg).length > 0);
 	if (apps.length === 0) {
 		throw new SlotformError(
 			"No app of the install root names a Slotform package.",
@@ -125,7 +144,7 @@ export function link(
 
 	// A re-run keeps the first backup, which holds the files as committed, and
 	// adds only the manifest of an app it does not hold yet.
-	const backup = linkBackup(cwd);
+	const backup = linkBackup(root);
 	const kept = [
 		...(existsSync(backup) ? [] : ROOT_FILES),
 		...apps.map(({ manifestPath }) => relative(root, manifestPath)),
@@ -149,7 +168,7 @@ export function link(
 		);
 		Object.assign(overrides, linked.overrides);
 	}
-	const yamlPath = join(root, "pnpm-workspace.yaml");
+	const yamlPath = join(root, WORKSPACE_YAML);
 	const doc = parseDocument(
 		existsSync(yamlPath) ? readFileSync(yamlPath, "utf8") : "",
 	);
@@ -165,11 +184,12 @@ export function link(
 }
 
 export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
-	const backup = linkBackup(cwd);
+	const root = installRoot(cwd);
+	projectsOf(root, env);
+	const backup = linkBackup(root);
 	if (!existsSync(backup)) {
 		throw new SlotformError("The app is not linked.", "NOT_LINKED");
 	}
-	const root = installRoot(cwd);
 	// A root file the backup lacks was not there before the link.
 	for (const rel of ROOT_FILES) {
 		if (!existsSync(join(backup, rel)))

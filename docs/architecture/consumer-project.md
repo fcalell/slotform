@@ -374,9 +374,8 @@ holds a version only once the [publish](../procedures/publishing.md) has run, so
 released reaches an app this way, and a review round runs on a linked app.
 
 An install root holds one lockfile, so its apps are linked together: run in any app, the command
-links every app of the app's install root whose `package.json` names a Slotform package: the root
-itself and each project its `pnpm-workspace.yaml` `packages` globs take in (`node_modules` aside).
-A single-app project is its own install root and its only such app. The command takes every
+links every app of the app's install root whose `package.json` names a Slotform package, out of
+the projects pnpm lists for the root (`pnpm ls --recursive --depth -1 --json`). A single-app project is its own install root and its only such app. The command takes every
 Slotform package those apps' `dependencies` and `devDependencies` name, with each Slotform package
 those reach through the table's `dependencies`, from the checkout. Each package of the checkout that
 ships `dist/` has one, or the command fails naming `pnpm turbo run build` in the checkout. Then it:
@@ -411,10 +410,12 @@ once; with no backup at the root it fails saying the app is not linked. The back
 every app of the root linked, a project that names no Slotform package included, since it installs
 from the same lockfile. Every install (`slotform init`, `slotform add`) and `slotform build`, and so
 `slotform deploy`, fail on a linked app naming `slotform unlink`: the backup is the committed state,
-`slotform unlink` copies it over any later change, and a build installs from the lockfile. In a
-consumer monorepo the backup sits at the workspace root's `.slotform/link/`, where the CLI writes no
-`.gitignore`, so git lists it until the root's `.gitignore` names `.slotform/`. `slotform link` fails inside Slotform's own
-workspace, whose apps take the checkout as `workspace:*`.
+`slotform unlink` copies it over any later change, and a build installs from the lockfile. A consumer
+monorepo's root `.gitignore` names `.slotform/`, since the backup sits there and the CLI writes no
+`.gitignore` at the root. Both commands fail while a project other than the root holds a
+`.slotform/link/` of its own, naming it and where its files go back: that backup is no file
+`slotform unlink` restores. `slotform link` fails inside Slotform's own workspace, whose apps take
+the checkout as `workspace:*`.
 
 ### Inside Slotform's workspace
 
