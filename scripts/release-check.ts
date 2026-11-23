@@ -11,7 +11,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
 	PLUGIN_NAMES,
@@ -124,11 +124,48 @@ function targets(value: unknown): string[] {
 	return [];
 }
 
+// The files of a tarball's `dist/` that the package's build no longer compiles: `tsc` never
+// removes an output, so a `dist/` built before a source left the program keeps it, and `pnpm pack`
+// takes it. The program is what `tsc` compiles (`--listFilesOnly`: the included sources and
+// everything they import, `exclude` applied); its files land from `rootDir` in `outDir`.
+function staleDist(packageDir: string, shipped: string[]): string[] {
+	const root = join(ROOT, packageDir);
+	const tsc = (flag: string): string => {
+		const result = spawnSync(
+			"pnpm",
+			["exec", "tsc", "-p", "tsconfig.build.json", flag],
+			{ cwd: root, encoding: "utf8" },
+		);
+		if (result.status !== 0)
+			throw new Error(`tsc ${flag} failed in ${packageDir}: ${result.stdout}`);
+		return result.stdout;
+	};
+	const { compilerOptions } = JSON.parse(tsc("--showConfig")) as {
+		compilerOptions: { rootDir: string; outDir: string };
+	};
+	const rootDir = resolve(root, compilerOptions.rootDir);
+	const outDir = relative(root, resolve(root, compilerOptions.outDir));
+	const built = new Set(
+		tsc("--listFilesOnly")
+			.split("\n")
+			.filter(
+				(file) => file.startsWith(`${rootDir}/`) && !file.endsWith(".d.ts"),
+			)
+			.map((file) =>
+				join(outDir, relative(rootDir, file).replace(/\.[cm]?tsx?$/, "")),
+			),
+	);
+	const output = /\.(d\.ts(\.map)?|js(\.map)?)$/;
+	return shipped.filter(
+		(file) => output.test(file) && !built.has(file.replace(output, "")),
+	);
+}
 // ---------------------------------------------------------------- build and pack
 
 if (!values["no-build"]) run("build", "pnpm", ["turbo", "run", "build"]);
 
-const publicDirs = publicPackages().flatMap(({ dir }) => ["--filter", dir]);
+const publicList = publicPackages();
+const publicDirs = publicList.flatMap(({ dir }) => ["--filter", dir]);
 
 const packed = run("pack", "pnpm", [
 	"-r",
@@ -140,6 +177,8 @@ const packed = run("pack", "pnpm", [
 
 // ---------------------------------------------------------------- the tarballs
 
+// A reused `--out` keeps no file of an earlier tarball.
+rmSync(join(out, "unpacked"), { recursive: true, force: true });
 const unpacked = join(out, "unpacked");
 const seen: Manifest[] = [];
 const rows: string[] = [];
@@ -168,6 +207,15 @@ for (const file of packed
 	if (/workspace:/.test(JSON.stringify(manifest)))
 		fail(`${label} keeps a workspace: range after pack`);
 	if (files.some((f) => /\.test\./.test(f))) fail(`${label} ships a test file`);
+	const packageDir = publicList.find((p) => p.name === label)?.dir;
+	const dist = files.filter((f) => f.startsWith("dist/"));
+	if (packageDir && dist.length > 0) {
+		const stale = staleDist(packageDir, dist);
+		if (stale.length > 0)
+			fail(
+				`${label} ships ${stale.length} file(s) under dist/ that no source builds (${stale.slice(0, 5).join(", ")}${stale.length > 5 ? ", ..." : ""}): delete ${packageDir}/dist and rebuild`,
+			);
+	}
 	for (const bin of Object.values(manifest.bin ?? {})) {
 		if (!files.includes(bin.replace(/^\.\//, "")))
 			fail(`${label} bin ${bin} is not in the tarball`);

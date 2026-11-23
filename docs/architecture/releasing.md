@@ -140,7 +140,9 @@ it publishes nothing.
 2. It packs every public package under `packages/` and `plugins/` (a `private` one is skipped) and
    checks each tarball: MIT, a LICENSE, a
    `repository.directory`, `publishConfig.access: public`, no `workspace:` range left, no test
-   file, every `exports` and `bin` target present. Across them: one version, and every plugin
+   file, every `exports` and `bin` target present, no file under `dist/` that the package's build
+   config (`tsconfig.build.json`, by `tsc --showConfig`) no longer compiles (`tsc` never removes
+   an output, so a stale `dist/` is packed as it stands; delete it and rebuild). Across them: one version, and every plugin
    installed by at least one consumer, since a plugin none installs is never generated or
    type-checked.
 3. It makes the consumers `CONSUMERS` in the script lists, each with its plugins, with
