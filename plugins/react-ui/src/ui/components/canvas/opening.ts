@@ -3,6 +3,7 @@ import {
 	type RefObject,
 	useCallback,
 	useEffect,
+	useEffectEvent,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -10,7 +11,7 @@ import {
 } from "react";
 import { spacing } from "../../lib/measure.ts";
 import { minZoomFor } from "./floor.ts";
-import type { Box, Size } from "./geometry.ts";
+import type { Size } from "./geometry.ts";
 import type { GraphRun, Laid } from "./layout.ts";
 import { fitView, type Opening, openingView } from "./open.ts";
 import { standIn } from "./view.ts";
@@ -167,17 +168,13 @@ export function useOpeningView(
 	// room (`centreOn`), so a sheet docked beside it leaves it in sight. The view
 	// is a transform the script sets, so CSS cannot follow the room: the
 	// region's size is read here.
-	const chosen = useRef<{ box: Box; cards: Box[] } | undefined>(undefined);
-	useLayoutEffect(() => {
+	// The view opens again in the room it now has, or pans to the chosen box,
+	// both read as drawn when it runs.
+	const refit = useEffectEvent(() => {
 		const box = standing(selected);
-		chosen.current = box && { box, cards: [...drawn.values()] };
-	}, [selected, standing, drawn]);
-	// The view opens again in the room it now has, or pans to the chosen box.
-	const refit = useCallback(() => {
-		const at = chosen.current;
-		if (at) viewport.centreOn(at.box, at.cards);
+		if (box) viewport.centreOn(box, [...drawn.values()]);
 		else latest.current();
-	}, [viewport]);
+	});
 	useEffect(() => {
 		const element = region.current;
 		if (!ready || !element) return;
@@ -190,7 +187,7 @@ export function useOpeningView(
 		});
 		watch.observe(element);
 		return () => watch.disconnect();
-	}, [ready, region, viewport, refit]);
+	}, [ready, region, viewport]);
 	// Parts wrapped again for a resized room stand elsewhere: the graph opens
 	// again on their boxes once they are drawn, or pans to the chosen node's new
 	// place. A new layout is not this: its first view is the opening one, or
@@ -203,7 +200,7 @@ export function useOpeningView(
 		const was = wrappedFor.current;
 		if (was && was.laid === laid && was.room !== room) refit();
 		wrappedFor.current = { laid, room };
-	}, [ready, laid, room, refit]);
+	}, [ready, laid, room]);
 
 	// A new set of nodes is a new graph: once the layout has placed it, the view
 	// opens on it again (or pans to the chosen node, as a resize does), unless the
@@ -220,7 +217,7 @@ export function useOpeningView(
 		opened.current = set;
 		if (viewport.moved()) return;
 		refit();
-	}, [ready, set, placing, measured, laid, viewport, refit]);
+	}, [ready, set, placing, measured, laid, viewport]);
 
 	// What the view was opened on: the layout and the nodes' sizes. A late font
 	// or a node that grows after the first view moves the boxes the view was set
@@ -238,7 +235,7 @@ export function useOpeningView(
 		if (laid?.arranged && was.laid !== laid) return;
 		if (!measured || viewport.moved()) return;
 		refit();
-	}, [ready, laid, sizes, measured, viewport, refit]);
+	}, [ready, laid, sizes, measured, viewport]);
 
 	return { minZoom, ready, fit };
 }

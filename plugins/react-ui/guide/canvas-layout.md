@@ -16,7 +16,8 @@ size changes, and the graph opens again on them. The places follow the nodes' me
 node that grows (a line that gains a second line after an edit) places the graph again, so each
 layer keeps the space its chips need. With `onMove` it tells you each node's absolute position once, after it has placed
 them: store those and pass them back as `position`. Give some nodes a position and you place
-all of them; a node without one among placed ones lands at the centre of the view ([editing](./canvas-editing.md)).
+all of them: the canvas lays none out, and a node without one among placed ones lands at the centre
+of the view ([editing](./canvas-editing.md)).
 
 
 ## In the page

@@ -107,15 +107,15 @@ test("a node zoomed to under the zoom stack moves past it, or over it where the 
 	const wide = { width: 800, height: 600 };
 	// The node's left edge at 40, its foot at 560: in the stack's corner.
 	const under = { x: 40, y: 496, k: 1 };
-	assert.deepEqual(clearOfStack(low, under, wide, inset, stack), {
+	assert.deepEqual(clearOfStack(start, under, wide, inset, stack), {
 		x: 70,
 		y: 496,
 		k: 1,
 	});
 	// A phone holds the node past the stack only to 310: it moves up over it.
-	assert.deepEqual(clearOfStack(low, under, phone, inset, stack), {
+	assert.deepEqual(clearOfStack(start, under, phone, inset, stack), {
 		x: 40,
-		y: 450 - 584,
+		y: 496 + 450 - 560,
 		k: 1,
 	});
 	// A node clear of the stack's rows stays.

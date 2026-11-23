@@ -11,11 +11,11 @@ import {
 	centreOf,
 	FIT_FLOOR,
 	fitTransform,
-	inStackRows,
 	overviewTransform,
 	solveScale,
 	space,
 	type Transform,
+	underStack,
 	withNames,
 } from "./view.ts";
 
@@ -144,13 +144,7 @@ export function openingView(o: Opening): Transform {
 	// The stack itself, without the `pair` of air the clearance keeps round it.
 	const stackTop = pane.height - clear.stack + pair;
 	const stacked = (box: Box, view: Transform) =>
-		box.x * view.k + view.x < clear.left - pair &&
-		inStackRows(
-			box.y * view.k + view.y,
-			(box.y + box.height) * view.k + view.y,
-			pane,
-			clear.stack - pair,
-		);
+		underStack(box, view, pane, clear, pair);
 	// A graph the pane holds from top to foot moves up out of the stack's rows
 	// where a node under the stack's column would stand in them.
 	const area = space(pane, inset, clear);

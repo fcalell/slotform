@@ -204,6 +204,33 @@ export const inStackRows = (
 	stack: number,
 ): boolean => bottom > pane.height - stack && top < pane.height;
 
+// Whether the box (a box of the flow) stands under the zoom stack's corner at
+// the transform: in the columns `clear.left` reaches across and the rows
+// `clear.stack` reaches up, each less `air`. The clearance keeps a `pair` of
+// air round the stack; a test of the stack itself takes that pair off.
+export function underStack(
+	box: Box,
+	transform: Transform,
+	pane: Size,
+	clear: Clearance,
+	air = 0,
+): boolean {
+	const { k } = transform;
+	const top = box.y * k + transform.y;
+	return (
+		box.x * k + transform.x < clear.left - air &&
+		inStackRows(top, top + box.height * k, pane, clear.stack - air)
+	);
+}
+
+// Whether the box (a box of the flow) is cut at the pane's start at the
+// transform: it reaches past the start by more than half a pixel and shows
+// more than half a pixel of itself.
+function cutAtStart(box: Box, transform: Transform): boolean {
+	const left = box.x * transform.k + transform.x;
+	return left < -0.5 && left + box.width * transform.k > 0.5;
+}
+
 // The transform moved, at its scale, so the box (a box of the flow) stands
 // clear of the zoom stack's corner (the columns `clear.left` reaches across,
 // the rows `clear.stack` reaches up): past the stack where the pane holds the
@@ -216,11 +243,11 @@ export function clearOfStack(
 	inset: number,
 	clear: Clearance,
 ): Transform {
+	if (!underStack(box, transform, pane, clear)) return transform;
 	const { k } = transform;
 	const left = box.x * k + transform.x;
 	const bottom = (box.y + box.height) * k + transform.y;
 	const top = pane.height - clear.stack;
-	if (left >= clear.left || bottom <= top) return transform;
 	if (clear.left + box.width * k <= pane.width - inset)
 		return { ...transform, x: transform.x + clear.left - left };
 	if (box.height * k <= top - inset)
@@ -254,17 +281,12 @@ function cleanAtStart(
 	pane: Size,
 	clear: Clearance,
 ): boolean {
-	const { k } = transform;
 	return cards.every((card) => {
-		const left = card.x * k + transform.x;
-		const top = card.y * k + transform.y;
-		if (left + card.width * k <= 0.5) return true;
+		const out = (card.x + card.width) * transform.k + transform.x <= 0.5;
 		return (
-			left >= -0.5 &&
-			!(
-				left < clear.left &&
-				inStackRows(top, top + card.height * k, pane, clear.stack)
-			)
+			out ||
+			(!cutAtStart(card, transform) &&
+				!underStack(card, transform, pane, clear))
 		);
 	});
 }
@@ -652,13 +674,9 @@ function pastStack(
 ): Transform {
 	const { k } = view;
 	let by = 0;
-	for (const box of nodes) {
-		const left = box.x * k + view.x;
-		const top = box.y * k + view.y;
-		const bottom = (box.y + box.height) * k + view.y;
-		if (left < clear.left && inStackRows(top, bottom, pane, clear.stack))
-			by = Math.max(by, clear.left - left);
-	}
+	for (const box of nodes)
+		if (underStack(box, view, pane, clear))
+			by = Math.max(by, clear.left - (box.x * k + view.x));
 	if (anchor)
 		by = Math.min(
 			by,
