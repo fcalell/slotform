@@ -68,9 +68,11 @@ function Record() {
 // bar stands the top place, the places between (whole where the Pane is
 // `trailWhole` wide, at 1920; below it one act folding them, whose menu lists
 // the page among them, never the folder) and, on a record's bar, the record's
-// place, a slash after each. On touch the place's bar and the
-// record's head stand the trail as an overline, cut at its start so the nearest
-// place shows, the record's own parts after it.
+// place, a slash after each; beside a record's Pane the place's bar draws its
+// title alone, so the page holds one trail landmark. On touch the place's bar
+// stands the trail as an overline, cut at its start so the nearest place shows,
+// and the record's head leads its overline with the trail's places, its own
+// parts after them and its age last, each part whole while it fits.
 function trailOf(here: string): PlaceSpec[] {
 	return [
 		{
@@ -97,20 +99,45 @@ function trailOf(here: string): PlaceSpec[] {
 }
 
 function Trailed(props: { record?: boolean }) {
+	const box = useRef<HTMLDivElement>(null);
+	// The page holds one trail landmark: a place's Pane beside a record's draws
+	// none, the record's bar holding the whole trail.
+	useEffect(
+		() =>
+			onceStanding(
+				() => box.current?.querySelector("nav[aria-label] a") ?? undefined,
+				SHIFT_WAIT,
+				SHIFT_SETTLE,
+				() => {
+					const names = [
+						...(box.current?.querySelectorAll("nav[aria-label]") ?? []),
+					]
+						.filter((nav) => nav.checkVisibility())
+						.map((nav) => nav.getAttribute("aria-label"));
+					if (new Set(names).size < names.length)
+						console.error(
+							`the page draws ${names.length} trail landmarks of one name`,
+						);
+				},
+			),
+		[],
+	);
 	return (
-		<Shell places={trailOf(location.pathname)}>
-			<Pane acts={ACTIONS}>
-				<StandInList />
-			</Pane>
-			{props.record ? (
-				<Pane
-					title="Release 2.4.1 of the storefront"
-					record={{ overline: ["main", "v2.4.1"] }}
-				>
+		<div ref={box} className="contents">
+			<Shell places={trailOf(location.pathname)}>
+				<Pane acts={ACTIONS}>
 					<StandInList />
 				</Pane>
-			) : null}
-		</Shell>
+				{props.record ? (
+					<Pane
+						title="Release 2.4.1 of the storefront"
+						record={{ overline: ["main", "v2.4.1", "35 min"] }}
+					>
+						<StandInList />
+					</Pane>
+				) : null}
+			</Shell>
+		</div>
 	);
 }
 
@@ -667,7 +694,7 @@ function HeadKinds() {
 }
 
 // A head at its edges: a place as long as a sentence, so at 320 the overline
-// stands on one line, cut at its end, and the outside-content
+// breaks only after a dot, each part whole, and the outside-content
 // mark as its glyph at the end of the name's first line, no line of the facts;
 // then a branch
 // among the facts and a command line in the description, each code run
@@ -675,8 +702,9 @@ function HeadKinds() {
 // ellipsis.
 const EDGE_WITHIN = "Work · Platform engineering and infrastructure";
 const EDGE_OVERLINE = ["Ready to deploy", "Web", "acme-web", "2 min"];
-// An address as long as the line: the overline stays one line, cut at its end,
-// never broken after its `@` or its dots.
+// An address wider than the line, its age last: the overline breaks after a
+// dot, "Support" and the age each whole on a line, and only the address wraps
+// inside itself, after its `@` and dots; no part is cut.
 const EDGE_ADDRESS = [
 	"Support",
 	'"Example Enterprise Accounts Payable Notifications" <billing-notifications@accounts.example-enterprise.com>',
@@ -697,14 +725,38 @@ function HeadEdges() {
 		let scene = 0;
 		let waited = 0;
 		const read = () => {
-			const line = edge.current?.querySelector("p");
+			const age = EDGE_ADDRESS.at(-1) ?? "";
+			const line = [...(edge.current?.querySelectorAll("p") ?? [])].find(
+				(one) => one.textContent?.endsWith(age),
+			);
 			if (!line) {
 				if (++waited < SHIFT_WAIT) scene = requestAnimationFrame(read);
 				return;
 			}
+			const box = line.getBoundingClientRect();
+			const cut = [...line.querySelectorAll("span")].some((part) => {
+				const at = part.getBoundingClientRect();
+				return at.right > box.right + 1 || at.left < box.left - 1;
+			});
+			if (cut || line.scrollWidth > line.clientWidth + 1)
+				console.error("the overline cuts a part: its age is not read whole");
+			// A part that fits the line stands on one line: its own width on one
+			// line, read by unsetting its wrap for the read, against the line's.
 			const meta = Number.parseFloat(getComputedStyle(line).lineHeight);
-			if (line.getBoundingClientRect().height > meta * 1.5)
-				console.error("the overline stands on more than one line");
+			const split = [...line.children].filter((part) => {
+				if (!(part instanceof HTMLElement)) return false;
+				const { whiteSpace, maxWidth } = part.style;
+				part.style.whiteSpace = "nowrap";
+				part.style.maxWidth = "none";
+				const fits = part.getBoundingClientRect().width <= line.clientWidth;
+				part.style.whiteSpace = whiteSpace;
+				part.style.maxWidth = maxWidth;
+				return fits && part.getBoundingClientRect().height > meta * 1.5;
+			});
+			for (const part of split)
+				console.error(
+					`the overline splits "${part.textContent}" across lines though it fits one`,
+				);
 		};
 		scene = requestAnimationFrame(() => {
 			scene = requestAnimationFrame(read);

@@ -205,9 +205,9 @@ export const MessageBase = memo(function MessageBase(
 		<Attachments attachments={attachments} end={author === "you"} />
 	) : null;
 	// The provenance (`from`) is a text line, never badges: a sentence is text.
-	// It leads the time, one text a middle dot apart that breaks only between a
-	// part's words, never at a dot (`flow`): a line set to its end marks no
-	// line's start for a dot to be clipped at.
+	// It leads the time, one text a middle dot apart that breaks after a dot or
+	// between a part's words, never before a dot (`META_TAIL`): a line set to
+	// its end starts on a word.
 	const line = from?.some(filled) ? (
 		<span
 			className={cn(

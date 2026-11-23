@@ -190,7 +190,7 @@ export type Message = {
 			name?: string;
 			// What came with it, one row over the bubble or the reply: an attachment with `src` a thumbnail that opens full size, one without a chip of its name.
 			attachments?: readonly Attachment[];
-			// Where it came from ("via email", "Front desk"), joined by a middle dot before the time (each a short phrase; the line breaks between a part's words, never at a dot; a dot inside a part is text).
+			// Where it came from ("via email", "Front desk"), joined by a middle dot before the time (each a short phrase; the line breaks after a dot or between a part's words, never before a dot; a dot inside a part is text).
 			from?: Runs;
 			// The reply is still arriving: a marker left open at its end (an emphasis, a strong run, a code span, a link, a fence) is drawn in its own form from its first character, and its closing marker changes nothing already drawn; unset or `false`, an unmatched marker is text. Yours is always whole.
 			streaming?: boolean;

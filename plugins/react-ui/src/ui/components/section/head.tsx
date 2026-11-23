@@ -15,7 +15,7 @@ import {
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, paints, shownText } from "@slotform/ui-core/read";
-import { META_TAIL, partRuns, partText } from "@slotform/ui-core/runs";
+import { partRuns, partText } from "@slotform/ui-core/runs";
 import {
 	PAGE_TITLE_FLOOR,
 	SECTION_ACTS,
@@ -78,18 +78,8 @@ const TOGGLE =
 // itself, the count after its last piece.
 const LAST = "whitespace-nowrap";
 const LAST_COUNT = "inline-flex ms-gap";
-// A dot inside a title is bound to the word before it, so a wrapped title
-// never starts a line on one.
-const BOUND_DOT = "\u00A0· ";
 // The act and the more stand a row's act gap apart (`SECTION_ACTS`, as a list row's).
 const ACTS = "relative flex items-center min-w-0 max-w-full";
-
-// A title's runs with each dot between words bound to the word before it.
-function bindDots(runs: Runs): Runs {
-	return runs.map((run) =>
-		typeof run === "string" ? run.replaceAll(META_TAIL, BOUND_DOT) : run,
-	);
-}
 
 // A title's runs split before its last character: a code run whole.
 function lastCharacter(runs: Runs): [Runs, Runs] {
@@ -187,9 +177,7 @@ export function SectionHead(props: {
 	const menu = moreMenu(words, shownMore);
 	const touch = useTouch();
 	const [lead, last] =
-		heading === undefined
-			? [[], []]
-			: lastCharacter(bindDots(partRuns(heading)));
+		heading === undefined ? [[], []] : lastCharacter(partRuns(heading));
 	const shown = (
 		<>
 			<span

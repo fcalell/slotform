@@ -46,15 +46,15 @@ export function filled(part: Run): boolean {
 	return partText(part) !== "";
 }
 
-/** The middle dot a sentence of parts joins with, bound to the word on each side by a no-break space so a line never breaks at it: a line that breaks between two parts shows no separator at either end. It joins the parts of a sentence that is text (`flowRuns`) and a row's trailing age to its `beside`; a row's facts are badges and take no separator. */
-export const META_TAIL = " · ";
+/** The middle dot a line of parts joins with, bound to the word before it by a no-break space and followed by a breaking space, so a line breaks after a dot, never before one: a line that breaks between two parts ends on the dot and the next starts on a word. It joins the parts of a sentence that is text (`flowRuns`) and a row's trailing age to its `beside`; a row's facts are badges and take no separator. */
+export const META_TAIL = "\u00a0\u00b7 ";
 
-/** A line's parts, each as the runs it draws: an empty part dropped and a `{ quoted }` run as its quoted text. One element is one part, a middle dot inside a string no more than its text: every separator on the line is the line's own, which no line break leaves at a line's end or start. */
+/** A line's parts, each as the runs it draws: an empty part dropped and a `{ quoted }` run as its quoted text. One element is one part, a middle dot inside a string no more than its text: every separator on the line is the line's own, which a line break leaves at a line's end at most, never at its start. */
 export function factParts(parts: Runs): Runs[] {
 	return parts.filter(filled).map((part) => partRuns(part));
 }
 
-/** Parts as the runs of one text a middle dot apart (`flow`), the dot bound to the words beside it (`META_TAIL`): the text breaks only between a part's words, never at a dot, for a text cut at its first or second line or set to its end, where a part that wraps whole would leave a line short. */
+/** Parts as the runs of one text a middle dot apart (`flow`), the dot bound to the word before it (`META_TAIL`): the text breaks after a dot or between a part's words, never before a dot. */
 export function flowRuns(parts: readonly Runs[]): Run[] {
 	return parts.flatMap((runs, at) => (at === 0 ? runs : [META_TAIL, ...runs]));
 }

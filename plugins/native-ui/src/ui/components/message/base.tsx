@@ -222,8 +222,8 @@ export const MessageBase = memo(function MessageBase(
 		<Attachments attachments={attachments} end={author === "you"} />
 	) : null;
 	// The provenance (`from`) is a sentence, so text and no badge: it leads the
-	// time, one text a middle dot apart that breaks only between a part's words,
-	// never at a dot (`flowRuns`).
+	// time, one text a middle dot apart that breaks after a dot or between a
+	// part's words, never before a dot (`flowRuns`).
 	const when = at && momentWords(at, new Date());
 	const line = from?.some(filled) ? (
 		<RNText

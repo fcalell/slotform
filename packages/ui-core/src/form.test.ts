@@ -365,5 +365,8 @@ test("a step's summary is each answer a middle dot apart, a field with none left
 	);
 	assert.equal(answerOf(of("on"), false, [], "Require two-factor"), undefined);
 	assert.equal(answerOf(of("note"), " two\nlines ", [], "Note"), "two lines");
-	assert.equal(summaryOf(["Beta", undefined, "two lines"]), "Beta · two lines");
+	assert.equal(
+		summaryOf(["Beta", undefined, "two lines"]),
+		"Beta\u00a0\u00b7 two lines",
+	);
 });

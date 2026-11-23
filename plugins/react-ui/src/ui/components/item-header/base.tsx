@@ -56,17 +56,15 @@ import { RunText } from "../../lib/code.tsx";
 import { useTouch } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
-import { PartsLine, TrailLine } from "../../lib/parts-line.tsx";
+import { PartsLine } from "../../lib/parts-line.tsx";
 import { Count } from "../count/index.tsx";
 import { PictureTile } from "../image/base.tsx";
 import { HeldPicker } from "../picker/base.tsx";
 
 const HEAD = "flex flex-col";
-// The overline is a text line: one line at every density, cut at its end with
-// an ellipsis, its parts a middle dot apart (`PartsLine`), on touch as
-// on the desktop, its figures tabular (`ITEM_OVERLINE`). On touch the trail
-// leads it, cut at its own start (`TrailLine`).
-const OVERLINE = "truncate";
+// An overline part is a box that stands whole while it fits the line and wraps
+// inside itself only where it alone is wider: the line breaks after a dot.
+const PART = "inline-block max-w-full";
 // The name draws whole: it wraps between its words.
 const NAME = "min-w-0";
 // A quiet fact (a mark with no words) stands at the end of the name's first
@@ -99,7 +97,7 @@ const PICK = "inline-flex min-w-0 max-w-full";
 
 /** What a record's head holds besides its name: the parts that place the record and its facts. */
 export interface ItemHeaderParts<V extends string | null = string> {
-	/** The parts that place the record (its project, key, cycle), a text line, not badges, joined by a middle dot (each a short phrase, a dot inside one no more than its text; one line, cut at its end with an ellipsis on touch as on the desktop). A part that is a selection paints, and the head is inert, until its read lands. */
+	/** The parts that place the record (its project, key, cycle), a text line, not badges, joined by a middle dot (each a short phrase, a dot inside one no more than its text; each part whole while it fits the line, the line breaking after a dot, never cut, on touch as on the desktop). A part that is a selection paints, and the head is inert, until its read lands. */
 	overline?: readonly Datum<Run>[];
 	/** The facts in a wrapping line of badges under the overline, each one fact (`RecordFact`: words, a status, a chip, what is wrong as `{ warning }`, a boolean mark, words that go to a route (a linked badge), words that open a sheet (an outlined pill with its chevron, since it acts), a status that moves as a pick whose options carry states (its own control pill), a count beside its word; a boolean mark with `words: false` is its glyph alone, named by the label and, on a pointer, its tooltip, standing at the end of the name's first line, so a quiet fact such as where the content came from takes no width and no line of the facts) (each string a short phrase; the facts line wraps between badges, none breaking inside, a fact too long for the line cut with an ellipsis inside its badge, a `{ quoted }` part whole, cut by its badge, a `{ code }` run in the mono). A status is a badge with its tone's mark inside, before its word. A fact that is a selection paints in its place (a status or a pick keeps its form, any other is a badge's filler), and the head is inert, until its read lands. */
 	facts?: readonly Datum<RecordFact<V>>[];
@@ -248,7 +246,7 @@ export function ItemHeaderBase<V extends string | null = string>({
 	description,
 	image,
 }: ItemHeaderParts<V> & {
-	/** The labels of the places the record lives in, the nearest last: on touch, where the bar holds the name alone, they lead the overline, so the trail stands once at every density. */
+	/** The labels of the places the record lives in, the nearest last: on touch, where the bar holds the name alone, they lead the overline's parts, so the trail stands once at every density. */
 	trail?: readonly string[];
 	/** The record's name: the Pane's title. */
 	name: Datum<Run>;
@@ -326,28 +324,24 @@ export function ItemHeaderBase<V extends string | null = string>({
 			)}
 		</h2>
 	) : null;
-	const parts =
-		placed.length > 0 ? (
-			<PartsLine
-				parts={placed.flatMap((part, at) =>
-					part.painted
-						? [<Painted key={at} role="word" at={at} />]
-						: // A part is one part, a dot inside its string text: every
-							// separator is the line's.
-							factParts([part.value as Run]).map((runs, within) => (
-								<RunText key={`${at}.${within}`} runs={runs} fit="name" />
-							)),
-				)}
-			/>
-		) : null;
+	// The overline is a text line read whole: its parts a middle dot apart, each
+	// whole (`PART`), never cut, so a figure in it (an age, a key) is never read
+	// as another; on touch the trail's places lead its parts. A part is one
+	// part, a dot inside its string text: every separator is the line's.
+	const parts = placed.flatMap((part, at) =>
+		part.painted
+			? [<Painted key={at} role="word" at={at} />]
+			: factParts([part.value as Run]).map((runs, within) => (
+					<RunText key={`${at}.${within}`} runs={runs} whole wraps fit="name" />
+				)),
+	);
+	const overline = led ? [...trail, ...parts] : parts;
 	const column = (
 		<div className={cn(ITEM_HEADER, HEAD, image && COLUMN)}>
-			{led ? (
-				<TrailLine trail={trail} className={ITEM_OVERLINE}>
-					{parts}
-				</TrailLine>
-			) : parts ? (
-				<p className={cn(ITEM_OVERLINE, OVERLINE)}>{parts}</p>
+			{overline.length > 0 ? (
+				<p className={ITEM_OVERLINE}>
+					<PartsLine parts={overline} className={PART} />
+				</p>
 			) : null}
 			{quiet.length > 0 ? (
 				<div className={NAME_ROW}>

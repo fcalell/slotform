@@ -147,9 +147,9 @@ export const ITEM_HEADER_PICTURE = "gap-stack";
 
 export const ITEM_FACT = "gap-gap";
 
-// A record head's overline: the meta role on one line (each platform draws the
-// one line: a truncating box on the web, `numberOfLines` on the phone), its
-// figures at one width so an age that changes moves nothing beside it.
+// A record head's overline: the meta role, never cut (each part whole while
+// it fits, on both platforms, so a figure in it is read whole), its figures
+// at one width so an age that changes moves nothing beside it.
 export const ITEM_OVERLINE = `${TEXT.variants.role.meta} ${FIGURES}`;
 
 // A record's name, or a Pane's title, that is code: the title role in the mono family.

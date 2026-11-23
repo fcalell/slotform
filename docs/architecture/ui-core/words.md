@@ -81,7 +81,7 @@ A **run** (`Run`) is a piece of a part's text:
 
 - plain words;
 - a quoted name (`quoted`): words given verbatim, in typographic quotes in the region's own role,
-  drawn whole. A badge, an overline or a line cuts it by its own width or line count, a title wraps
+  drawn whole. A badge or a line cuts it by its own width or line count, a title or an overline wraps
   it, and the text, the accessible name and the cut tooltip hold all of it;
 - a span of code (`code`): the inline code style. A row's whole title, or a fact list that is this one
   run alone, is one value that cuts in its middle keeping its start and end (`valueCut`); a later run

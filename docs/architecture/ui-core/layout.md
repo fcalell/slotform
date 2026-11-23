@@ -160,7 +160,7 @@ row that draws no bar, and each Pane a flex column.
   routes that carry the address's query, so the place's Pane returns as it stood. The Panes says which
   stand through custom properties on the Pane (`--pane-back`, `--pane-close`, `--pane-expand`, a
   `display` each), so the head reads no sibling. A Pane drawn outside a Panes is alone, so its Back
-  stands.
+  stands. The same way the Panes says which Pane holds the trail (`--pane-trail`, [Bar](#bar)).
 - **Distance.** The room set is the one density no query detects, so a room page states it
   (`Panes distance="room"`): the Panes draws the room set and the touch structure, its last Pane
   alone (so the head draws Back and neither of the others) and no menu act. The Shell draws the
@@ -212,6 +212,11 @@ what stands in it decides its form by (a Table its grid).
   it stood, its tab and filters kept), Back instead of Close where the record's Pane stands alone,
   then the acts and more. The title is the record's name (a `Run`, the generic word for the kind
   while it loads) and the acts and more are the record's acts.
+- The last Pane holds the page's one trail. A record's bar draws the whole trail, the places above
+  its place and that place, so a place's Pane with a record's after it draws its title alone: two
+  `nav` landmarks of one name fail a screen reader's list of landmarks (axe's `landmark-unique`).
+  The Panes sets `--pane-trail` (a `display`) to `none` on every Pane but its last, so a Pane reads
+  no sibling; a Pane alone, or outside a Panes, draws its trail.
 - The trail before the title is a `nav` landmark named by the `breadcrumb` word, in the meta ink,
   a slash in the mark ink after each place. The slash is drawn, never written: it is a mark at the
   non-text [floor](../../../packages/ui-core/guide/voice.md#floors), and a written slash would be text
@@ -231,10 +236,10 @@ what stands in it decides its form by (a Table its grid).
   title keeps its two fifths of the row.
 - The bar holds one part where it is narrow: on the web's touch density the back act and the name,
   the trail dropped so the name is never cut to a few letters (a record whose read ended keeps its
-  trail, having no name). The record head's overline leads with the trail there, and a place's Pane
+  trail, having no name). The record head's overline leads with the trail's places there, its own
+  parts after them ([Record head](#record-head)), and a place's Pane
   under other places stands its trail as an overline over its title: the trail's places a middle
-  dot apart, cut at its start with an ellipsis so the nearest place always shows, the head's own
-  parts after it cut at their end. On the phone every bar holds the trail as one text a middle dot apart:
+  dot apart, cut at its start with an ellipsis so the nearest place always shows. On the phone every bar holds the trail as one text a middle dot apart:
   a record's bar the places above the record's place and that place, in place of the name; a
   place's bar the places above it and its own name, the screen's header. Several places are cut at
   the start, so the nearest stands; one place, a name, is cut at its end. The tab bar is flat, so a
@@ -246,7 +251,10 @@ what stands in it decides its form by (a Table its grid).
 ### Record head
 
 - A record's `record` opens the body with the head, the Pane's own: the overline and the facts at
-  the body's top, the name between them, standing whole and wrapping as the Pane's heading.
+  the body's top, the name between them, standing whole and wrapping as the Pane's heading. The
+  overline is never cut, each part whole while it fits, on both platforms
+  ([facts](../../../packages/ui-core/guide/facts.md#a-record-heads-facts)); the showcase's Pane
+  scene logs an error where it cuts a part or splits one that fits a line.
 - A record's `image` stands beside them as the thumbnail tile (`ITEM_HEADER_PICTURE`) at the head's
   top: painted while its address is a read, a skeleton while the bytes come, an `ImageOff` glyph
   where it failed or the address is empty.

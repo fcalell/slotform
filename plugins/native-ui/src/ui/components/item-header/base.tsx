@@ -5,6 +5,7 @@ import type {
 	RecordFact,
 	RowMark,
 	Run,
+	Runs,
 } from "@slotform/ui-core/descriptors";
 import {
 	factKey,
@@ -268,14 +269,14 @@ export function ItemHeaderBase({
 	const column = (
 		<View {...inertProps(painted)} className={cn(ITEM_HEADER, image && COLUMN)}>
 			{placed.length > 0 ? (
-				// The overline is one text, a middle dot between its parts, cut with an
-				// ellipsis at its end: on touch as on the desktop. A part that waits
-				// is its filler, so the waiting shape is the loaded one painted.
+				// The overline is one text read whole, a middle dot after each part but
+				// the last, the line breaking after a dot and each part whole while it
+				// fits (`wholePart`), so a figure in it is never cut: on the phone as on
+				// the web. A part that waits is its filler, so the waiting shape is the
+				// loaded one painted.
 				<PaintText
 					fills="word"
 					painted={placed.some((part) => part.painted)}
-					numberOfLines={1}
-					{...clipWhen(painted)}
 					className={ITEM_OVERLINE}
 				>
 					{placed.map((part, at) => (
@@ -284,7 +285,10 @@ export function ItemHeaderBase({
 							{part.painted ? (
 								<Painted role="word" at={at} />
 							) : (
-								<RunText runs={partRuns(part.value as Run)} fit="name" />
+								<RunText
+									runs={wholePart(partRuns(part.value as Run))}
+									fit="name"
+								/>
 							)}
 						</Fragment>
 					))}
@@ -343,5 +347,18 @@ export function ItemHeaderBase({
 			/>
 			{column}
 		</View>
+	);
+}
+
+// A part's own spaces and hyphens take no break, so the line breaks only
+// after a dot (`META_TAIL`) while the part fits; a part wider than the line
+// breaks where the text engine must. React Native has no inline box to hold a
+// part whole, so its text carries the binding: a no-break space for each
+// space and a word joiner after each hyphen.
+function wholePart(runs: Runs): Runs {
+	return runs.map((run) =>
+		typeof run === "string"
+			? run.replaceAll(" ", " ").replaceAll("-", "-⁠")
+			: run,
 	);
 }

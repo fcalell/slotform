@@ -384,12 +384,14 @@ tab at the edge never stands cut with nothing to say so. It hugs its segments in
 ## Text
 
 A **parts line** (a record head's overline, a message's provenance, `lib/parts-line`) is one text of
-parts a middle dot apart that never breaks at a separator. The dot is bound to the word before it and
-the word after it by no-break spaces, so a line breaks only between the words of a part. A box beside
-a no-break space still takes a break, so the caller draws a part's code inline (`RunText` `whole`).
-Where the line is cut at its end (an overline, truncating) or set to its end, nothing marks a line's
-start for a dot to be clipped at. Facts are no such text: a row's, a head's and a node's status are
-badges (`BadgesLine`), which have no separator.
+parts a middle dot apart (`META_TAIL`). The dot is bound to the word before it by a no-break space and
+followed by a breaking space, so a line may end on a dot and never starts on one. The dot stands
+outside each part's box, and the caller styles that box: a record head's overline makes each part an
+inline box at most the line's width, so a part stands whole while it fits (its spaces and hyphens take
+no break) and wraps inside itself only where it alone is wider; a message's provenance flows its
+parts as text. A box beside a no-break space still takes a break, so the caller draws a part's code
+inline (`RunText` `whole`). A parts line is never cut, so a figure in it is read whole. Facts are no
+such text: a row's, a head's and a node's status are badges (`BadgesLine`), which have no separator.
 
 A code run in a line of text (`lib/code`) is one box, drawn or bare: it moves whole to the next line
 and is cut with an ellipsis only where it alone is wider than the line, never broken inside its word.

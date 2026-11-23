@@ -413,6 +413,8 @@ export function DeployRecord(props: {
 				overline: [
 					"acme-web",
 					deploy.at((each) => ENVIRONMENTS[each.environment]?.label),
+					// The age last, a figure the overline reads whole at every width.
+					deploy.at((each) => age(each.age)),
 				],
 				facts: [
 					deploy.at(
@@ -425,7 +427,6 @@ export function DeployRecord(props: {
 							},
 						}),
 					),
-					deploy.at((each) => age(each.age)),
 					// A money value in the head's facts draws as figures.
 					"$0.86",
 				],

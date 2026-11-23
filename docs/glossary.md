@@ -263,7 +263,7 @@ to fix, and a new term enters this page in the change that introduces it.
   the tab bar. [layout](architecture/ui-core/layout.md#places)
 - **branch**: A place with places under it, which opens and folds in the sidebar.
   [layout](architecture/ui-core/layout.md#places)
-- **trail**: The places from the top of the Shell's tree down to the current place, which a Pane's
+- **trail**: The places from the top of the Shell's tree down to the current place, which the last Pane's
   bar draws before its title and a sidebar draws as the current place's path. Avoid: breadcrumb,
   except as the word that names the trail's landmark; path, which is a route's pathname.
   [layout](architecture/ui-core/layout.md#bar)

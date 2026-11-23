@@ -18,6 +18,8 @@ const FOLD =
 // Only a record's head draws these acts: docs/architecture/ui-core/layout.md, "Panes".
 const ACTS =
 	"[&>[data-page]]:[--pane-back:none] [&>[data-page]]:[--pane-close:flex] [&>[data-page]]:[--pane-expand:none] [&>[data-page]:not(:first-of-type)]:[--pane-expand:flex] place-max-tablet:[&>[data-page]]:[--pane-back:flex] place-max-tablet:[&>[data-page]]:[--pane-close:none] place-max-tablet:[&>[data-page]:not(:first-of-type)]:[--pane-expand:none]";
+// Which Pane draws the trail: docs/architecture/ui-core/layout.md, "Bar".
+const TRAIL = "[&>[data-page]:not(:last-of-type)]:[--pane-trail:none]";
 // A place read from across a room is one column that never splits: only its
 // last Pane stands, alone, and its head draws the room's acts itself.
 const ROOM = "[&>[data-page]:not(:last-of-type)]:hidden";
@@ -45,7 +47,7 @@ export function Panes(props: {
 				<PanesContainer value={frame}>
 					<div
 						data-density={far ? "room" : undefined}
-						className={cn(PLACE, SHARE, CANVAS, FOLD, ACTS, far && ROOM)}
+						className={cn(PLACE, SHARE, CANVAS, FOLD, ACTS, TRAIL, far && ROOM)}
 					>
 						{props.title ? <h1 className={NAME}>{props.title}</h1> : null}
 						{props.children}

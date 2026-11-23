@@ -15,13 +15,13 @@ test("factParts drops an empty part", () => {
 	]);
 });
 
-test("flowRuns binds the dot to its words", () => {
+test("flowRuns binds the dot to the word before it", () => {
 	assert.deepEqual(flowRuns([["a"], ["b", { code: "c" }]]), [
 		"a",
 		META_TAIL,
 		"b",
 		{ code: "c" },
 	]);
-	// No-break spaces each side, so a line never breaks at the dot.
-	assert.equal(META_TAIL, "\u00a0\u00b7\u00a0");
+	// A no-break space before the dot and a breaking one after, so a line breaks after the dot, never before it.
+	assert.equal(META_TAIL, "\u00a0\u00b7 ");
 });

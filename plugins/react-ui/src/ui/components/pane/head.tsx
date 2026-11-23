@@ -78,7 +78,7 @@ const ACTS = "flex shrink-0 items-center gap-gap ms-auto touch:-me-icon-inset";
 const TITLE = "flex grow items-center gap-gap";
 const TITLE_UNDER = "touch:flex-col touch:items-stretch touch:gap-0";
 const HEADING = "flex min-w-0 grow items-center gap-gap";
-const OVERLINE = "hidden touch:flex";
+const OVERLINE = "hidden touch:[display:var(--pane-trail,flex)]";
 const NAME = "min-w-0 truncate";
 // A record's name under the bar on touch: docs/architecture/ui-core/layout.md, "Record head".
 const NAME_WAITS = "touch:record-name-waits";
@@ -91,7 +91,9 @@ const NAME_WAITS = "touch:record-name-waits";
 // never cut. On touch the bar holds the back act and the name alone, as
 // the phone's holds one part, so the name is never cut to a few letters; a
 // record whose name will not come (its read ended) keeps its trail there.
-const WITHIN = "flex shrink-0 items-center max-w-3/5";
+// Which Pane draws the trail (`--pane-trail`): docs/architecture/ui-core/layout.md, "Bar".
+const WITHIN =
+	"[display:var(--pane-trail,flex)] shrink-0 items-center max-w-3/5";
 const WITHIN_WIDE = "touch:hidden";
 const WITHIN_SEP = "shrink-0";
 const TRAIL_WHOLE = "hidden trail-whole:contents";
@@ -101,7 +103,7 @@ const CRUMB_LINK = "hover:text-ink-body active:text-ink-body";
 
 /** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. The bar is one line: the first act stands as its icon and the rest stand in the more menu, before its own items, at every width; the title keeps two fifths of the row, and the context pick's label truncates before the title is cut below it. It subscribes to the title and the acts itself, so a title or an act's read landing renders the bar and nothing under the Pane's body. A record's bar whose read failed or answered not found draws its trail at every density, then the record's kind after the slash (its `noun`, else "Failed" or "Not found"), and none of the acts; its back act stands where the Pane stands alone, and its close act only where the read failed, a missing record's way back being its Back. Outside the package's exports. */
 export function PaneHead(props: {
-	/** The places above the Pane's own, the top first: on the desktop each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text), the top standing and the rest standing where the Pane is `trailWhole` wide or more, below it folded into one act whose menu lists the pages among them; on touch a place's Pane draws them as an overline over its title, cut at its start. */
+	/** The places above the Pane's own, the top first: on the desktop each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text), the top standing and the rest standing where the Pane is `trailWhole` wide or more, below it folded into one act whose menu lists the pages among them; on touch a place's Pane draws them as an overline over its title, cut at its start; the Panes says which Pane draws it (`--pane-trail`). */
 	trail?: readonly TrailPart[];
 	/** Where a record lives, drawn after the trail and before its name, parted from it by a slash, on the desktop; on touch the bar holds the name alone, the trail and the place standing at the start of the head's overline, and in the bar only once the record's read ended. */
 	within?: TrailPart;

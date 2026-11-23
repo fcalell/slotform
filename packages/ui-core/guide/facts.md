@@ -67,5 +67,5 @@ facts line is one height whichever kinds of fact a head holds, waiting or loaded
 takes no place in the facts line; a head with no name keeps it in the facts line. A `{ code }` run in a
 head's fact is the mono inside its badge.
 
-The head's overline is a text line, never facts: one line, its parts a middle dot apart, cut with an
-ellipsis at its end.
+The head's overline is a text line, never facts: its parts a middle dot apart, each whole while it
+fits, the line breaking after a dot; never cut, so an age reads whole.

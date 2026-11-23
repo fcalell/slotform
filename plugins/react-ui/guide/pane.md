@@ -25,7 +25,7 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 
 ## The record's head
 
-The body opens with the record's name, whole and wrapping, between `overline` (the parts that place it, joined by a middle dot; never a place of the trail, which the bar holds) and `facts`, a `RecordFact` list (`node_modules/@slotform/ui-core/guide/facts.md#a-record-heads-facts`); the `description` stands as plain text under them, and the `image` (`{ src, alt }`: a person's photo, a product shot) is a square tile beside all of it at the top, painted while its `src` is a read, an `ImageOff` glyph where it failed or the address is empty. The overline is one text line cut with an ellipsis at its end; on touch the trail leads it, cut at its own start so the nearest place shows.
+The body opens with the record's name, whole and wrapping, between `overline` (the parts that place it, joined by a middle dot; never a place of the trail, which the bar holds) and `facts`, a `RecordFact` list (`node_modules/@slotform/ui-core/guide/facts.md#a-record-heads-facts`); the `description` stands as plain text under them, and the `image` (`{ src, alt }`: a person's photo, a product shot) is a square tile beside all of it at the top, painted while its `src` is a read, an `ImageOff` glyph where it failed or the address is empty. The overline is never cut, each part whole while it fits the line (`node_modules/@slotform/ui-core/guide/facts.md#a-record-heads-facts`); on touch the trail's places lead its parts.
 
 ## The body
 
