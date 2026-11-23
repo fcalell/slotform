@@ -28,6 +28,7 @@ import {
 import { glyphTier, routeSide } from "./floor.ts";
 import {
 	type Box,
+	hasRoom,
 	hollowRow,
 	leftPads,
 	type Routes,
@@ -102,12 +103,13 @@ const sameMeasures = (a: Measures, b: Measures) =>
 
 // Reads the probe's parts (one `data-head` per group, one `data-label` per
 // edge) and reads them again when any of them resizes. `null` until the first
-// read.
+// read. A probe not rendered (its Pane hidden) measures nothing, and is not read.
 function useMeasures(probe: HTMLElement | null): Measures | null {
 	const [measures, setMeasures] = useState<Measures | null>(null);
 	useLayoutEffect(() => {
 		if (!probe) return;
 		const read = () => {
+			if (!probe.checkVisibility()) return;
 			const labels = new Map<string, Size>();
 			for (const part of probe.querySelectorAll<HTMLElement>("[data-label]")) {
 				const { width, height } = part.getBoundingClientRect();
@@ -396,7 +398,8 @@ export function useGraphRun({
 	// The width the opening view has at the text floor: the pane less its inset
 	// and the zoom stack's clearance, as `fitTransform`'s room. The parts of a
 	// graph no edge links wrap to it (`wrapParts`), so it is read here and again
-	// as the pane resizes: CSS cannot place what ELK placed.
+	// as the pane resizes: CSS cannot place what ELK placed. A pane with no room
+	// keeps the last room's.
 	const [wrapSpace, setWrapSpace] = useState(Number.POSITIVE_INFINITY);
 	const [clearLeft, setClearLeft] = useState(0);
 	const [clearStack, setClearStack] = useState(0);
@@ -404,6 +407,7 @@ export function useGraphRun({
 		const element = region.current;
 		if (!element) return;
 		const read = () => {
+			if (!hasRoom(viewport.size())) return;
 			const inset = spacing("page");
 			const clear = clearanceOf(element);
 			setWrapSpace(viewport.size().width - inset - Math.max(inset, clear.left));

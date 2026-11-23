@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -46,14 +45,6 @@ function pageCode(cwd: string): Promise<string> {
 	return code;
 }
 
-function axeSource(cwd: string): string {
-	const a11y = createRequire(join(cwd, "package.json")).resolve(
-		"@storybook/addon-a11y/package.json",
-	);
-	const axe = createRequire(a11y).resolve("axe-core/axe.min.js");
-	return readFileSync(axe, "utf8");
-}
-
 // Puts the page code in the tab, now and in every page it navigates to.
 export async function prepare(tab: Tab, cwd: string): Promise<void> {
 	const source = await pageCode(cwd);
@@ -65,46 +56,27 @@ export async function prepare(tab: Tab, cwd: string): Promise<void> {
 
 // The page code is reached through a global of the page, the one link between
 // this process and what `prepare` injected.
-export const call = <T>(tab: Tab, expression: string): Promise<T> =>
-	tab.evaluate<T>(`globalThis.__slotformScreens.${expression}`);
+export const call = <T>(
+	tab: Tab,
+	expression: string,
+	timeout?: number,
+): Promise<T> =>
+	tab.evaluate<T>(`globalThis.__slotformScreens.${expression}`, timeout);
 
 export function settle(tab: Tab, cap: number) {
 	return call<string>(tab, "READ_BUSY").then((busy) => tab.settle(cap, busy));
 }
 
-interface Violation {
-	id: string;
-	help: string;
-	impact: string | null;
-	nodes: { target: unknown[] }[];
-}
-
 // The findings on the page in the tab at `width`: horizontal overflow, the
-// render walk, and axe with every rule (the document-level `region` and
-// `target-size` among them), one line each.
+// render walk and axe, one line each.
 export async function judge(
 	tab: Tab,
-	cwd: string,
 	width: number,
 	fonts: boolean,
 ): Promise<string[]> {
-	const lines = await call<string[]>(tab, `checksAt(${width}, ${fonts})`);
-	if ((await tab.evaluate<string>("typeof axe")) === "undefined")
-		await tab.evaluate(axeSource(cwd));
-	const violations = await tab.evaluate<Violation[]>(
-		`(async () => { axe.configure({ rules: [{ id: "region", enabled: true }, { id: "target-size", enabled: true }] }); return (await axe.run(document)).violations.map(({ id, help, impact, nodes }) => ({ id, help, impact, nodes: nodes.map(({ target }) => ({ target })) })); })()`,
-		60_000,
-	);
 	return [
-		...lines,
-		...violations.map(
-			(v) =>
-				`at ${width}px, axe ${v.id} (${v.impact}): ${v.help}: ${v.nodes
-					.slice(0, 3)
-					.map((n) => n.target.join(" "))
-					.join(
-						" | ",
-					)}${v.nodes.length > 3 ? ` and ${v.nodes.length - 3} more` : ""}`,
-		),
+		...(await call<string[]>(tab, `checksAt(${width}, ${fonts})`)),
+		// axe over a long page outlasts the reply's default wait.
+		...(await call<string[]>(tab, `axeAt(${width})`, 60_000)),
 	];
 }

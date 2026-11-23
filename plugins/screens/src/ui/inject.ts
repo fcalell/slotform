@@ -1,4 +1,5 @@
 import { aim, landed } from "./aim.ts";
+import { axeAt } from "./axe.ts";
 import { checksAt, hiddenHeight, READ_BUSY, settled } from "./page.ts";
 
 // The page code `slotform screens shoot` and `drive` inject once per tab (bundled
@@ -7,6 +8,7 @@ import { checksAt, hiddenHeight, READ_BUSY, settled } from "./page.ts";
 (globalThis as { __slotformScreens?: unknown }).__slotformScreens = {
 	READ_BUSY,
 	aim,
+	axeAt,
 	landed,
 	checksAt,
 	hiddenHeight,

@@ -29,6 +29,7 @@ import {
 	SCENARIO,
 	SECTIONS,
 	STATUSES,
+	SYSTEMS,
 	WARNING,
 	WELCOME_NOTE,
 	WORKFLOW,
@@ -58,6 +59,12 @@ const NARROW_STAGE =
 // The narrow pane after a Pane opens beside it, or the window narrows.
 const NARROWER_STAGE =
 	"flex flex-col h-[20rem] w-[22rem] max-w-full bg-surface p-page";
+
+// A pane beside a record at a laptop's width, and a round trip through the wide
+// stage back to it (the window widened and narrowed again).
+const BESIDE_STAGE =
+	"flex flex-col h-[50rem] w-[26rem] max-w-full bg-surface p-page";
+const ROUND_TRIP = [STAGE, BESIDE_STAGE];
 
 // The state scenes' stages. A canvas opens at scale 1 and shows a graph whole
 // only when its pane is as tall as the drawing, which the layout decides after
@@ -521,26 +528,30 @@ function chosenFaults(region: Element, id: string, centred: boolean): string[] {
 // A graph with a node chosen as the canvas mounts: the view opens with that
 // node in it, on the pane's middle where the opening view leaves it out
 // (`opensWhole`: the graph opens whole, the chosen node with it). Once it
-// shows, the pane is resized (as a Pane beside it opens or closes): the chosen
-// node stays in view at the scale the view had, and no other node is cut at the
-// pane's start or stands under the zoom stack.
+// shows, the pane is resized through `resizes` (as a Pane beside it opens or
+// closes): the chosen node stays in view at the scale the view had, and no
+// other node is cut at the pane's start or stands under the zoom stack, unless
+// no pan holds that and the chosen node's place wins, which the region says
+// (`data-place-wins`) where `wins`, and only there.
 function Chosen({
 	label,
 	graph,
 	stage,
-	narrower,
+	resizes,
 	id,
 	opensWhole = false,
+	wins = false,
 }: {
 	label: string;
 	graph: Graph;
 	stage: string;
-	narrower: string;
+	resizes: readonly string[];
 	id: string;
 	opensWhole?: boolean;
+	wins?: boolean;
 }) {
 	const host = useRef<HTMLDivElement>(null);
-	const [resized, setResized] = useState(false);
+	const [step, setStep] = useState(0);
 	useEffect(() => {
 		const aside = (done: (region: Element) => void) =>
 			onceOpen(host.current, done);
@@ -549,22 +560,34 @@ function Chosen({
 				? [...openingFaults(region), ...chosenFaults(region, id, false)]
 				: chosenFaults(region, id, true);
 			for (const fault of opened) console.error(`${label} opens with ${fault}`);
-			setResized(true);
-			stop = aside((again) => {
-				for (const fault of [
-					...chosenFaults(again, id, false),
-					...openingFaults(again, false),
-				])
-					console.error(`${label}, resized: ${fault}`);
-			});
+			const resize = (index: number) => {
+				setStep(index + 1);
+				stop = aside((again) => {
+					if (index + 1 < resizes.length) {
+						resize(index + 1);
+						return;
+					}
+					const won = again.hasAttribute("data-place-wins");
+					const faults = [
+						...chosenFaults(again, id, false),
+						...(won ? [] : openingFaults(again, false)),
+						...(won === wins
+							? []
+							: [won ? "its place won" : "its place did not win"]),
+					];
+					for (const fault of faults)
+						console.error(`${label}, resized: ${fault}`);
+				});
+			};
+			resize(0);
 		});
 		return () => {
 			stop();
 		};
-	}, [label, id, opensWhole]);
+	}, [label, id, opensWhole, wins, resizes]);
 	return (
 		<div ref={host}>
-			<div className={resized ? narrower : stage}>
+			<div className={resizes[step - 1] ?? stage}>
 				<Canvas
 					label={label}
 					nodes={graph.nodes}
@@ -576,6 +599,77 @@ function Chosen({
 				/>
 			</div>
 		</div>
+	);
+}
+
+// Frames a canvas stands hidden (no room) before it is drawn.
+const HIDDEN_WAIT = 60;
+
+// A canvas mounted in a pane that is not drawn (a Pane hidden at a phone's
+// width), its node chosen, then drawn in the wide stage: it opens nothing while
+// it has no room, and opens on its first room in the view a canvas opened
+// there at once draws, beside it.
+function Unhidden({
+	label,
+	graph,
+	id,
+}: {
+	label: string;
+	graph: Graph;
+	id: string;
+}) {
+	const twin = useRef<HTMLDivElement>(null);
+	const host = useRef<HTMLDivElement>(null);
+	const [shown, setShown] = useState(false);
+	useEffect(() => {
+		let frames = 0;
+		let frame = 0;
+		let stop = () => {};
+		const wait = () => {
+			if (++frames < HIDDEN_WAIT) {
+				frame = requestAnimationFrame(wait);
+				return;
+			}
+			setShown(true);
+			stop = onceOpen(host.current, (region) => {
+				const transform = (root: ParentNode | null) =>
+					root?.querySelector<HTMLElement>("[data-layer]")?.style.transform;
+				const direct = transform(twin.current);
+				const opened = transform(region);
+				const faults = chosenFaults(region, id, false);
+				if (opened !== direct)
+					faults.push(
+						`its view is ${opened}, where one opened in its room is ${direct}`,
+					);
+				for (const fault of faults) console.error(`${label}, drawn: ${fault}`);
+			});
+		};
+		frame = requestAnimationFrame(wait);
+		return () => {
+			cancelAnimationFrame(frame);
+			stop();
+		};
+	}, [label, id]);
+	const canvas = (name: string) => (
+		<Canvas
+			label={name}
+			nodes={graph.nodes}
+			edges={graph.edges}
+			groups={graph.groups}
+			path={graph.path}
+			selected={id}
+			onSelect={() => {}}
+		/>
+	);
+	return (
+		<>
+			<div ref={twin} className={STAGE}>
+				{canvas(`${label}, opened at once`)}
+			</div>
+			<div ref={host} className={shown ? STAGE : "hidden"}>
+				{canvas(label)}
+			</div>
+		</>
 	);
 }
 
@@ -939,7 +1033,7 @@ export function drawCanvas(scene: ShowcaseScene) {
 					label="Chosen far off"
 					graph={LONG}
 					stage={NARROW_STAGE}
-					narrower={NARROWER_STAGE}
+					resizes={[NARROWER_STAGE]}
 					id="step-8"
 				/>
 				{/* A wide graph open at its words with its last hand-off chosen, then a Pane opens beside it: the view keeps its words and pans to the hand-off, cutting no node at the pane's start and standing none under the zoom stack. */}
@@ -947,10 +1041,21 @@ export function drawCanvas(scene: ShowcaseScene) {
 					label="Chosen across"
 					graph={ENTRY}
 					stage={STAGE}
-					narrower={HALF_STAGE}
+					resizes={[HALF_STAGE]}
 					id="billing"
 					opensWhole
 				/>
+				{/* A map of systems in a pane beside a record, its CRM chosen, the pane widened and narrowed again: no pan holds the CRM with every other node whole at the pane's start and clear of the zoom stack, so the CRM's place wins and the region says so. */}
+				<Chosen
+					label="Chosen, place wins"
+					graph={SYSTEMS}
+					stage={BESIDE_STAGE}
+					resizes={ROUND_TRIP}
+					id="crm"
+					wins
+				/>
+				{/* The same map mounted in a pane that is not drawn, then drawn in the wide stage: it opens on its first room as a canvas opened there at once does. */}
+				<Unhidden label="Unhidden" graph={SYSTEMS} id="crm" />
 				{/* A canvas that moves its nodes: an arrow moves a focused node, and a node held at the pane's edge pans the view. It judges both. */}
 				<Moved />
 				<UnderSheet />

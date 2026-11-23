@@ -464,6 +464,11 @@ and a reader draws again.
 - **Chrome.** What the canvas's own chrome takes from the pane is a part marked `data-clear` with the
   edge it stands against, `left` or `bottom`, and a `pair` of air beyond it, so a fit stays clear of
   it.
+- **Place wins.** Where no pan stands a chosen node in view with every other card whole at the pane's
+  start and clear of the zoom stack, `standIn` keeps the node's place and says so, and the viewport
+  marks the region `data-place-wins` until anything sets the view again or takes the pointer. The
+  screens walk's `canvas-open` passes over a canvas so marked
+  ([render walk](../../../plugins/screens/guide/test-run.md#the-render-walk)).
 - **Zoom stack.** The buttons stack at the bottom left: zoom in, zoom out, fit, then arrange when the
   canvas can move nodes. A press there starts no pan. A zoom is unavailable at its end of the scale
   (`atMax`, `atMin`), and the button keeps focus, as a disabled icon act does. A waiting canvas draws

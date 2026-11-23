@@ -119,6 +119,7 @@ const phone = (
 	pane: rect(0, 0, 320, 600),
 	stack,
 	nodes,
+	placeWins: false,
 });
 
 test("a canvas whose nodes stand whole and clear of the zoom stack is held", () => {
@@ -151,6 +152,17 @@ test("a node cut at the pane's start, or under the zoom stack, is found", () => 
 	);
 	assert.match(found[0]?.measured ?? "", /cut by 30px at the pane's start/);
 	assert.match(found[1]?.measured ?? "", /under the zoom stack/);
+});
+
+test("a canvas whose chosen node's place won holds a node cut at the start or under the stack", () => {
+	const won = {
+		...phone([
+			{ name: "left", rect: rect(-30, 20, 240, 64) },
+			{ name: "low", rect: rect(40, 470, 240, 64) },
+		]),
+		placeWins: true,
+	};
+	assert.deepEqual(checkCanvases([won]), []);
 });
 
 const above = (over: Partial<Above> = {}): Above => ({

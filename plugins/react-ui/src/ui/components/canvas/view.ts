@@ -300,7 +300,8 @@ function cleanAtStart(
 // the view moves across as little as it takes to clear them all with the box
 // still standing: a card's start on the pane's inset or past the stack's
 // column, or its end on the pane's start; where no such move holds the box, the
-// box's place wins. It returns `from` itself where nothing moves.
+// box's place wins (`placeWins`). Its view is `from` itself where nothing
+// moves.
 export function standIn(
 	box: Box,
 	from: Transform,
@@ -308,7 +309,7 @@ export function standIn(
 	inset: number,
 	clear: Clearance,
 	cards: readonly Box[],
-): Transform {
+): { view: Transform; placeWins: boolean } {
 	const { k } = from;
 	const area = space(pane, inset, clear);
 	const centre = centredTransform(box, k, area);
@@ -321,7 +322,8 @@ export function standIn(
 				inset,
 				clear,
 			);
-	if (cleanAtStart(cards, at, pane, clear)) return at;
+	if (cleanAtStart(cards, at, pane, clear))
+		return { view: at, placeWins: false };
 	const moves = cards
 		.flatMap((card) =>
 			[inset, clear.left, -card.width * k].map((to) => to - card.x * k),
@@ -333,7 +335,10 @@ export function standIn(
 				cleanAtStart(cards, view, pane, clear),
 		)
 		.sort((a, b) => Math.abs(a.x - at.x) - Math.abs(b.x - at.x));
-	return moves[0] ?? at;
+	const [move] = moves;
+	return move
+		? { view: move, placeWins: false }
+		: { view: at, placeWins: true };
 }
 
 // The part of the pane a fit may fill: inset on every side, and past the

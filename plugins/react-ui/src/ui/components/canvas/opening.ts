@@ -11,10 +11,9 @@ import {
 } from "react";
 import { spacing } from "../../lib/measure.ts";
 import { minZoomFor } from "./floor.ts";
-import type { Size } from "./geometry.ts";
+import { hasRoom, type Size } from "./geometry.ts";
 import type { GraphRun, Laid } from "./layout.ts";
 import { fitView, type Opening, openingView } from "./open.ts";
-import { standIn } from "./view.ts";
 import type { Viewport } from "./viewport.ts";
 
 interface OpeningArgs {
@@ -137,30 +136,28 @@ export function useOpeningView(
 		if (laid?.arranged) requestAnimationFrame(() => latest.current());
 	}, [laid]);
 
+	// The graph opens as Fit shows it, whole in the room the pane leaves. A node
+	// or frame chosen is then where the view stands: the view is set, at once
+	// and at the scale it opened at, to stand the chosen box in the pane.
+	const openOn = useEffectEvent(() => {
+		open();
+		const box = standing(selected);
+		if (box) viewport.centreOn(box, [...drawn.values()], "set");
+	});
+
+	// Whether the pane has room (`hasRoom`): a canvas opens nothing in a pane
+	// with none, and opens on the first room it has.
+	const [roomy, setRoomy] = useState(false);
+
 	// The node set the view was last opened on.
 	const opened = useRef(set);
 	useLayoutEffect(() => {
 		const element = region.current;
-		if (ready || !element || !placed) return;
-		// The graph opens as Fit shows it: whole in the room the pane leaves.
-		open();
-		// A node or frame chosen as the canvas mounts is where the view stands:
-		// the opening view fits the graph, and the view is then set, at once and at
-		// the scale it opened at, to stand the chosen box in the pane.
-		const box = standing(selected);
-		const view = viewport.get();
-		const size = viewport.size();
-		const clear = viewport.clearance();
-		const inset = spacing("page");
-		const next =
-			box && standIn(box, view, size, inset, clear, [...drawn.values()]);
-		if (next && next !== view) {
-			viewport.set(next);
-			viewport.settle();
-		}
+		if (ready || !element || !placed || !roomy) return;
+		openOn();
 		opened.current = set;
 		setReady(true);
-	}, [ready, placed, region, open, set, selected, standing, drawn, viewport]);
+	}, [ready, placed, roomy, region, set]);
 	// The opening view stands for the room it was set in. When the pane's size
 	// changes (a Pane beside it opens or closes, the window resizes) the graph
 	// opens again in the new room, at once; with a node chosen the view keeps
@@ -171,23 +168,34 @@ export function useOpeningView(
 	// The view opens again in the room it now has, or pans to the chosen box,
 	// both read as drawn when it runs.
 	const refit = useEffectEvent(() => {
+		if (!hasRoom(viewport.size())) return;
 		const box = standing(selected);
-		if (box) viewport.centreOn(box, [...drawn.values()]);
+		if (box) viewport.centreOn(box, [...drawn.values()], "go");
 		else latest.current();
+	});
+	// A pane that had no room is a first room: the view opens on it as on a
+	// mount, so a canvas hidden and drawn again stands as one opened there.
+	const resized = useEffectEvent((was: Size) => {
+		if (!ready) return;
+		if (hasRoom(was)) refit();
+		else if (hasRoom(viewport.size())) openOn();
 	});
 	useEffect(() => {
 		const element = region.current;
-		if (!ready || !element) return;
+		if (!element) return;
 		let last = viewport.size();
+		setRoomy(hasRoom(last));
 		const watch = new ResizeObserver(() => {
 			const size = viewport.size();
 			if (size.width === last.width && size.height === last.height) return;
+			const was = last;
 			last = size;
-			refit();
+			setRoomy(hasRoom(size));
+			resized(was);
 		});
 		watch.observe(element);
 		return () => watch.disconnect();
-	}, [ready, region, viewport]);
+	}, [region, viewport]);
 	// Parts wrapped again for a resized room stand elsewhere: the graph opens
 	// again on their boxes once they are drawn, or pans to the chosen node's new
 	// place. A new layout is not this: its first view is the opening one, or

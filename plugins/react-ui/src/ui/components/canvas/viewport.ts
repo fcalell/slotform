@@ -69,8 +69,9 @@ export interface Viewport {
 	// Pans only, at the zoom it has, as far as `standIn` moves it: the box in
 	// view and clear of the zoom stack (centred in the room the chrome leaves
 	// where it was out), no other card (`cards`, as drawn at that zoom) cut at
-	// the pane's start or under the stack. It travels.
-	centreOn(box: Box, cards: readonly Box[]): void;
+	// the pane's start or under the stack, unless no pan holds the box so and its
+	// place wins. It lands at once (`set`) or travels (`go`).
+	centreOn(box: Box, cards: readonly Box[], how: "set" | "go"): void;
 	// Raises the lowest scale, and a scale already under it to it.
 	limit(lowest: number): void;
 	// Whether the viewer has panned or zoomed since the canvas last set the view
@@ -207,8 +208,16 @@ function make(region: RefObject<HTMLElement | null>) {
 		travelling();
 		travelling = () => {};
 		heading = null;
+		placeWins(false);
 	};
 	const base = (): Transform => heading ?? held.get();
+	// The region says while the view the canvas last set stands a chosen box
+	// where no pan also leaves every other card whole at the pane's start and
+	// clear of the zoom stack (`standIn`): the test run's walk reads it, since
+	// such a view may cut a card there on purpose. Whatever sets the view next
+	// or takes the pointer (`stop`) takes it off.
+	const placeWins = (wins: boolean) =>
+		region.current?.toggleAttribute("data-place-wins", wins);
 
 	// The scale moves to `target` about the centre of the box `about`, else the
 	// pane's centre, and that point stays where it stands; a box is then kept
@@ -316,13 +325,14 @@ function make(region: RefObject<HTMLElement | null>) {
 			moved = false;
 		},
 		size: pane,
-		centreOn(box, cards) {
+		centreOn(box, cards, how) {
 			const size = pane();
 			const inset = spacing("page");
 			const clear = clearanceOf(region.current);
 			const from = base();
 			const to = standIn(box, from, size, inset, clear, cards);
-			if (to !== from) viewport.go(to);
+			if (to.view !== from) viewport[how](to.view);
+			placeWins(to.placeWins);
 		},
 		limit(lowest) {
 			behaviour.scaleExtent([lowest, EXTENT[1]]);

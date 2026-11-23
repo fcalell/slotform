@@ -774,3 +774,40 @@ export const ENTRY_RUN: Graph = {
 		at: "route",
 	},
 };
+
+// A map of systems placed where a consumer's layout put them: a CRM chosen in
+// the middle, with a destination low in the zoom stack's column and another
+// beside it. In a pane beside a record no pan holds the CRM with every other
+// node whole at the pane's start and clear of the stack, so its place wins.
+const SYSTEM_PLACES: [string, string, number, number][] = [
+	["help", "Help center", 0, 0],
+	["storefront", "Storefront", 880, 340],
+	["trail", "Trail app", 0, 1130],
+	["cdp", "Customer data", 400, 960],
+	["fraud", "Fraud checks", 430, 116],
+	["crm", "CRM", 430, 328],
+	["tmp", "Storefront staging", 400, 616],
+	["google", "Google Ads", 74, 960],
+	["meta", "Meta Ads", 1030, 960],
+	["analytics", "Web analytics", 930, 616],
+	["warehouse", "Warehouse", 654, 616],
+];
+export const SYSTEMS: Graph = {
+	nodes: SYSTEM_PLACES.map(([id, title, x, y]) => ({
+		id,
+		icon: "Database",
+		title,
+		line: "Sends events",
+		position: { x, y },
+	})),
+	edges: [
+		{ id: "help-crm", from: "help", to: "crm" },
+		{ id: "fraud-crm", from: "fraud", to: "crm" },
+		{ id: "crm-cdp", from: "crm", to: "cdp" },
+		{ id: "crm-warehouse", from: "crm", to: "warehouse" },
+		{ id: "storefront-analytics", from: "storefront", to: "analytics" },
+		{ id: "cdp-google", from: "cdp", to: "google" },
+		{ id: "cdp-meta", from: "cdp", to: "meta" },
+		{ id: "tmp-trail", from: "tmp", to: "trail" },
+	],
+};

@@ -19,6 +19,12 @@ export interface Size {
 	height: number;
 }
 
+// Whether a pane has room to lay a graph out and open a view in. A pane that
+// is not drawn (a Pane hidden at a phone's width) measures no size, and what
+// is read from it (a wrap width, a scale, a view) is no view of any room.
+export const hasRoom = (size: Size): boolean =>
+	size.width > 0 && size.height > 0;
+
 interface GroupTree {
 	// Each group's members, in `holds` order: the nodes and the groups it owns.
 	nodes: Map<string, string[]>;

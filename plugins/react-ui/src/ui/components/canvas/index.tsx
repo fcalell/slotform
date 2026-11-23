@@ -328,7 +328,7 @@ function CanvasGraph({
 
 	const reveal = (id: string) => {
 		const box = standing(id);
-		if (box) viewport.centreOn(box, [...drawn.values()]);
+		if (box) viewport.centreOn(box, [...drawn.values()], "go");
 	};
 	// A selection from outside brings its node into view; one the pointer made
 	// is already in view.

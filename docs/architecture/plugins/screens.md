@@ -310,14 +310,12 @@ published app links nothing, so its list is empty.
 The checks are preview annotations the test run's Storybook config loads and the workbench never does.
 Each story runs:
 
-1. axe with every rule on. A screen is a page, so the document-level rules judge it: `region`, which
-   the a11y addon turns off for components, and `target-size`, which axe leaves off.
-2. At each rubric width (`page.viewport`, back at the starting size afterwards): the horizontal
-   overflow check, then the render walk once the width has settled. A loading story also has each
-   width's Sections measured, its held calls answered and the Sections measured again
+1. At each rubric width (`page.viewport`, back at the starting size afterwards): the horizontal
+   overflow check, then the render walk once the width has settled, then [axe](#axe). A loading
+   story also has each width's Sections measured, its held calls answered and the Sections measured again
    ([Loading shift comparison](#loading-shift-comparison)). The screenshot at a width is taken once the
    checks there ran, so a loading story's shows its waiting shape.
-3. The console check: `console.error`, `console.warn` and the window's `error` event.
+2. The console check: `console.error`, `console.warn` and the window's `error` event.
 
 The sidebar's Data story (Storybook's `dev` tag; its hidden `!dev` variants are the same reads in other modes and densities) also runs with one of its reads failed at a time. The reads are the procedures
 the story called (`called`); the run answers one with an error and every other with data, resets
@@ -325,6 +323,23 @@ those queries so they fetch again, waits for the page to settle, and applies the
 console capture. A failed read draws in its frame, and the dev error for a read no frame holds is a
 console line here. With fewer than two procedures this is the error story's case already (it fails
 them all), so it runs only when a read can fail while another holds data.
+
+### Axe
+
+The run's axe pass is its own (`axeAt`, `src/ui/axe.ts`), made at each width beside the walk, and
+each finding names its width. The a11y addon's own pass is off in the run (`a11y.test: "off"`): it
+runs once the story ends, at the starting viewport the widths return to, a width no other check
+reads. `shoot` and `drive` call the same function in the injected page code. axe runs with every
+rule on; a screen is a page, so the document-level rules judge it too: `region`, which the addon
+turns off for components, and `target-size`, which axe leaves off. axe-core is a dependency of this
+package, so both bundles take it from here.
+
+The named exceptions (`AXE_EXCEPTIONS`) are the one place the run lets an axe rule pass over a node:
+the rule, a test of the flagged element, and why. The one there is `target-size` over a target that
+the boxes clipping round it (overflow `hidden` or `clip`) hide entirely (`clippedAway` in
+`./walk`): WCAG 2.5.8 judges pointer targets, a target nothing of which is drawn cannot be pressed,
+and axe measures its unclipped box under whatever does draw there. A canvas node past the canvas's
+view is one, focusable so a focused node pans into view. A target only partly clipped is judged.
 
 ### Rubric widths
 
@@ -475,8 +490,7 @@ default and a passive listener cannot cancel the tap.
 
 `shoot` and `drive` judge a page with the test run's own page code (`src/ui/inject.ts`: the render
 walk, the overflow check, the control hit test), bundled once by the app's Vite and injected into each
-tab, never copied, and axe with
-the rules the test run turns on.
+tab, never copied, [axe](#axe) among it.
 
 ## Serve
 
@@ -535,6 +549,7 @@ writes are what both run from (`/fixtures` is the workbench's own file, which st
 - `plugins/screens/src/ui/checks.ts`: the test run's checks and their order, screenshot paths.
 - `plugins/screens/src/ui/press.ts`: a press and its tries.
 - `plugins/screens/src/ui/shift.ts`: the loading shift.
+- `plugins/screens/src/ui/axe.ts`: the run's axe pass and its exceptions.
 - `plugins/screens/src/ui/walk.ts`: the render walk and its exceptions.
 - `plugins/screens/src/ui/walk-checks.ts`: the walk's pure checks.
 - `plugins/screens/src/serve/controls.ts`: the `/fixture/*` controls.

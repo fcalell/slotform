@@ -959,8 +959,8 @@ function toolbars(): ToolbarMeasure[] {
 	);
 }
 
-// The canvases that show, each with the box every node draws: its card, or its
-// glyph under the text floor. A canvas still laying out or fading in (its
+// The canvases that show, each with the box every node draws: its card, or
+// under the text floor the card-wide box round its glyph. A canvas still laying out or fading in (its
 // ground or the nodes at no opacity) is not one yet, and a node cross-fading
 // out to its glyph is not drawn.
 function canvases(): CanvasMeasure[] {
@@ -986,6 +986,7 @@ function canvases(): CanvasMeasure[] {
 				pane: rectOf(region.getBoundingClientRect()),
 				stack: stack ? rectOf(stack.getBoundingClientRect()) : undefined,
 				nodes,
+				placeWins: region.hasAttribute("data-place-wins"),
 			},
 		];
 	});
@@ -1295,6 +1296,19 @@ function clipTo(box: Rect, clip: Rect | undefined): Rect | undefined {
 	return out.right - out.left > 0.5 && out.bottom - out.top > 0.5
 		? out
 		: undefined;
+}
+
+// Whether the boxes that clip round the element (overflow hidden or clip)
+// leave none of it to see. It reads every clipping ancestor, so a box that
+// escapes one (fixed, or absolute past it) reads as clipped by it.
+export function clippedAway(element: Element): boolean {
+	let box: Rect | undefined = rectOf(element.getBoundingClientRect());
+	for (let up = element.parentElement; up && box; up = up.parentElement) {
+		const { overflowX, overflowY } = getComputedStyle(up);
+		if (clips(overflowX) || clips(overflowY))
+			box = clipTo(box, rectOf(up.getBoundingClientRect()));
+	}
+	return box === undefined;
 }
 
 // The union of the rectangles a text node's lines take.

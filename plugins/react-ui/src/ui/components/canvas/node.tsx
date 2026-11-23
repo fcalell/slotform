@@ -104,7 +104,8 @@ const OFF_MARK = "absolute inset-0 flex items-center justify-center";
 // and scales with the glyph, so it keeps the floor size on screen at any zoom.
 const NAME = "absolute start-full top-1/2 -translate-y-1/2 ms-gap";
 // Reports the element's layout size: the border box, which the layer's scale
-// does not change. The callback only records it, so it cannot loop.
+// does not change. The callback only records it, so it cannot loop. A node not
+// rendered (its Pane hidden) measures nothing, and reports nothing.
 function useSize(
 	id: string,
 	report: (id: string, size: Size) => void,
@@ -114,7 +115,8 @@ function useSize(
 		if (!element) return;
 		const watch = new ResizeObserver(([entry]) => {
 			const box = entry?.borderBoxSize[0];
-			if (box) report(id, { width: box.inlineSize, height: box.blockSize });
+			if (box && element.checkVisibility())
+				report(id, { width: box.inlineSize, height: box.blockSize });
 		});
 		watch.observe(element);
 		return () => watch.disconnect();

@@ -14,6 +14,7 @@ import {
 	release as releaseHold,
 	unansweredCalls,
 } from "./answer.ts";
+import { axeAt } from "./axe.ts";
 import { fetchingReads } from "./busy.ts";
 import { storyClient } from "./client.tsx";
 import { repinGlobal, unpinGlobal } from "./globals.ts";
@@ -340,6 +341,7 @@ async function visit(
 			}
 			marks.set(width, densityMark());
 			failures.push(...checksAt(width, index === 0));
+			failures.push(...(await axeAt(width)));
 			const path = shot(width);
 			if (path) await shoot(pins, width, path);
 		}
@@ -432,16 +434,9 @@ async function perRead(): Promise<string[]> {
 
 const checks: Preview = {
 	parameters: {
-		a11y: {
-			test: "error",
-			// Document-level axe rules: docs/architecture/plugins/screens.md, "Test run order".
-			config: {
-				rules: [
-					{ id: "region", enabled: true },
-					{ id: "target-size", enabled: true },
-				],
-			},
-		},
+		// The run's own axe judges each width (`axeAt`); the addon's would judge
+		// the starting viewport the widths leave, which no other check reads.
+		a11y: { test: "off" },
 	},
 	beforeEach: () => {
 		holdCalls();
@@ -462,10 +457,7 @@ const checks: Preview = {
 			failures.push(...(await perRead()));
 		failures.push(...logged);
 		release();
-		// Soft: the test fails but the hooks after this one still run, so the a11y
-		// addon's axe result lands in the same run. Hooks run last-listed first and
-		// the addon throws, so the checks are listed after it and run before it.
-		expect.soft(failures, "checks").toEqual([]);
+		expect(failures, "checks").toEqual([]);
 	},
 };
 

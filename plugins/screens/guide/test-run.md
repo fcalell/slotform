@@ -6,7 +6,7 @@ screen, the state and the mode. The shots a run saves are [shots](shots.md#scree
 
 The run fails a screen on
 
-- an axe violation (every rule, the page-level ones and `target-size` included);
+- an axe violation at each width (every rule, the page-level ones and `target-size` included);
 - a horizontal overflow at 320, 1280 or 1920 px (320 draws the touch density, 1280 and 1920 the
   desktop one, as a phone and a laptop do);
 - a finding of the render walk, below;
@@ -16,8 +16,7 @@ The run fails a screen on
 - any of these with one read failed ([read checks](read-checks.md#each-read-failed)).
 
 A story that holds no calls (data, error, empty, not found) is judged and shot by the same rule, so
-an error story shows the failed shape: a failed query stays fetching through the client's one retry
-(about a second).
+an error story shows the failed shape: a failed query stays fetching through the client's one retry.
 
 A part that lays itself out after its first paint (the Canvas) marks itself `aria-busy` until it
 is drawn, and the run waits for it. The run plays the paused finite animations to their end before each shot: a part that
@@ -42,7 +41,7 @@ a finding as `rule: element measured X, expected Y; fix: how`.
 | `font-late`, `font-failed` | a font face still loading at the screen's first frame, or failed. A family's metric fallback face ("IBM Plex Sans Fallback", a `local()` system font the browser loads only for a glyph the family lacks, such as "→") is left out: a host without that system font fails it and the platform stack draws the glyph |
 | `tabular-digits` | a text that is only a number (digits with separators, a sign, a percent, a currency symbol or a unit of up to three letters) in a proportional face without `tabular-nums` |
 | `region-name` | a landmark region inside another of the same accessible name |
-| `canvas-open` | a canvas, once it shows, with a node (`data-node`: its card, or its glyph under the text floor) cut at the pane's start by more than a pixel, or standing under its zoom stack. The pane's far side may cut a node where the graph is wider than the overview's floor holds, so it is not read; a node wholly outside the pane is the viewer's to pan to |
+| `canvas-open` | a canvas, once it shows, with a node (`data-node`: its card's box, which under the text floor is the box round its glyph, as wide as the card) cut at the pane's start by more than a pixel, or standing under its zoom stack. The pane's far side may cut a node where the graph is wider than the overview's floor holds, so it is not read; a node wholly outside the pane is the viewer's to pan to. A canvas that marks its view `data-place-wins` is not read: no pan held its chosen node with every other node whole at the start and clear of the stack, and the chosen node's place won ([opening again](../../react-ui/guide/canvas-opening.md#opening-again)) |
 | `text-covered` | a visible text with a point on one of its lines under a box that is no relative of its element and draws there: a background, a picture, its own glyphs, or the edge of its border, outline or ring (a Banner's act standing over the last line of its sentence). The walk brings each text into view, samples points across its line boxes (`Range.getClientRects`, about every 12 px along and 3 px down) and reads them with `document.elementsFromPoint`, then puts the scroll back. Not covers: a box in a dialog, menu, listbox, tooltip or popover layer, a sticky box, a box that draws nothing at the point (a transparent overlay, a hit area), and a text that draws nothing itself (transparent ink or opacity 0, as a label held under a spinner). While a modal is open, the page behind it (and anything `inert`) is not read. A `pointer-events: none` layer is not in the hit test, so a decoration that lets the press through is not read |
 | `align-dead` | a box in the flow, wider and taller than half a pixel, that draws nothing: no text (white space counts where the box preserves it, as a code line's indent), background, border, shadow or outline, no picture or control, nothing inside that draws (the empty end square of a row). Out-of-flow boxes, a window's spacer (`data-spacer`), pictures, controls, table cells and fully transparent boxes are not found; a box an animation reveals (a fade, a record's name in a touch bar) draws what it holds, its descendants included, though hidden until the animation shows it |
 | `align-centre` | a row (a flex row with a row role, or the floor of a row token; a flex column that is one, a definition row, is measured on its first flex-row child, its label line, whose centre is the row's here) whose end items, the drawn leaves beside its label (a waiting row's label is its first filler, as the loaded row's is its first text; a spinner's glyphs are a mark, never the label), beyond its right edge and not in the text group below its first line, are more than 1 px off the vertical centre of the row's content box, inside its padding (a value on the label's line beside a chevron on the row's middle) |
@@ -54,8 +53,8 @@ a pixel wide or high, and what a pixel-wide clipping box holds. The headings it 
 `heading-order`) are the ones a reader gets: a heading under `display: none`, `aria-hidden` or `inert` is not
 one, except while a modal Sheet is open, which hides the page behind it and leaves the page's own `h1`
 the page's. It sees through `display: contents`.
-Its named exceptions are listed in one place, `EXCEPTIONS` in the `screens` plugin's `walk.ts`, each with
-its reason; a finding is fixed in the component or the screen, never baselined.
+The named exceptions are `EXCEPTIONS` in the `screens` plugin's `walk.ts` and axe's `AXE_EXCEPTIONS`
+in its `axe.ts`, each with its reason; a finding is fixed in the component or the screen, never baselined.
 
 ## Narrowing a run
 
@@ -87,14 +86,12 @@ exports serve, reruns every screen: it reaches no screen's module graph.
 | A new screen | all its states, the default look: `--screen <it> --mode dark --width 320,1920` |
 | ui-core's tokens or theme, the app's CSS, a layout component (Shell, Panes, Pane, Section) or a dependency bump | the screens you are working on, `--screen a,b`; never every screen as a gate |
 
-Combine the rows: a loading change on one screen's touch tree is
-`slotform screens test --screen deploys --state loading --width 320 --mode light`.
-
 ## Limits
 
 - `target-size` is axe's WCAG 2.2 rule, the rubric's target floor: a target under 24 px fails
   only when a 24 px circle on it meets another target, so a lone small control passes. The 44 px
-  primary act on touch is judged, since the run is at desktop density.
+  primary act on touch is judged, since the run is at desktop density. A target a clipping box hides
+  entirely (a canvas node past its view) is passed over, since it cannot be pressed.
 - An open non-modal popup (a Menu, a Picker, a Pane's more menu) is judged like the
   rest of the page: the roster takes `aria-hidden` off Base UI's focus guards, so axe's
   `aria-hidden-focus` has nothing to flag and nothing is excluded.

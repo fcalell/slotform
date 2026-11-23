@@ -235,12 +235,7 @@ export class Page {
 	// `--full` all the page holds. The fonts are judged once a screen: not again
 	// with a control open.
 	async shoot(name: string, opened?: string): Promise<void> {
-		const found = await judge(
-			this.tab,
-			this.target.cwd,
-			this.width,
-			opened === undefined,
-		);
+		const found = await judge(this.tab, this.width, opened === undefined);
 		for (const line of found)
 			this.report(opened ? `with "${opened}" open: ${line}` : line);
 		let height = HEIGHT;
