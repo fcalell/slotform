@@ -14,7 +14,7 @@ import {
 import { type KeyboardEvent, type ReactNode, use, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
-import type { MenuEntry } from "../../lib/act.ts";
+import type { Act, MenuEntry } from "../../lib/act.ts";
 import { useAct } from "../../lib/act.ts";
 import { expandedTrigger, rememberOpener } from "../../lib/focus.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
@@ -68,11 +68,14 @@ function groupsOf(items: readonly MenuEntry[]) {
 	].filter((group) => group.items.length > 0);
 }
 
+// What a row draws: an entry's, or the row of a pick standing in the menu.
+type Line = Pick<Act, "label" | "icon" | "blocked" | "destructive">;
+
 // An item's glyph, its label and, blocked, its reason under the label.
-function ItemLine(props: { item: MenuEntry }) {
+function ItemLine(props: { item: Line }) {
 	const { item } = props;
-	const blocked = blockedOf(item) !== undefined;
-	const kind = destructiveOf(item) ? "destructive" : "act";
+	const blocked = item.blocked !== undefined;
+	const kind = item.destructive === true ? "destructive" : "act";
 	return (
 		<>
 			{item.icon ? (
@@ -91,7 +94,7 @@ function ItemLine(props: { item: MenuEntry }) {
 					>
 						{item.label}
 					</span>
-					<span className={text({ role: "meta" })}>{blockedOf(item)}</span>
+					<span className={text({ role: "meta" })}>{item.blocked}</span>
 				</span>
 			) : (
 				<span
@@ -104,8 +107,7 @@ function ItemLine(props: { item: MenuEntry }) {
 	);
 }
 
-function rowOf(item: MenuEntry, highlighted: boolean): string {
-	const blocked = blockedOf(item) !== undefined;
+function rowOf(blocked: boolean, highlighted: boolean): string {
 	return cn(
 		row({ state: highlighted && !blocked ? "highlighted" : "rest" }),
 		OPTION_ROW,
@@ -140,29 +142,48 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 function Groups(props: {
 	items: readonly MenuEntry[];
 	item: (item: MenuEntry, at: number) => ReactNode;
+	// A group of its own ahead of the items' (the pick a Pane bar moved here).
+	lead?: ReactNode;
 }) {
-	return groupsOf(props.items).map((group, index) => (
-		<div
-			key={group.kind}
-			className={cn(
-				menuGroup({ place: index === 0 ? "first" : "after" }),
-				GROUP,
-			)}
-		>
-			{group.items.map(({ item, at }) => props.item(item, at))}
-		</div>
-	));
+	const { lead } = props;
+	return (
+		<>
+			{lead ? (
+				<div className={cn(menuGroup({ place: "first" }), GROUP)}>{lead}</div>
+			) : null}
+			{groupsOf(props.items).map((group, index) => (
+				<div
+					key={group.kind}
+					className={cn(
+						menuGroup({ place: index === 0 && !lead ? "first" : "after" }),
+						GROUP,
+					)}
+				>
+					{group.items.map(({ item, at }) => props.item(item, at))}
+				</div>
+			))}
+		</>
+	);
+}
+
+/** A pick standing in a menu: its row's words, why it cannot open (a blocked row with the reason under its label), and what opens it, handed the menu's trigger. Outside the package's exports. */
+export interface MenuOpens {
+	label: string;
+	blocked?: string;
+	onOpen: (from: HTMLElement | null) => void;
 }
 
 // The more act named `label` and its acts, the touch sheet titled `title`:
 // a row's menu is titled with the row's name. It holds its items' run, the
 // trigger drawn pending while one runs. `painted` is the trigger while
-// its data is not here: its box filled, inert, so nothing opens. Outside the
-// package's exports.
+// its data is not here: its box filled, inert, so nothing opens. `opens`
+// leads the items with a pick's row, which closes the menu and opens the pick
+// from its trigger. Outside the package's exports.
 export function MenuBase({
 	label,
 	title,
 	items,
+	opens,
 	painted,
 	tabIndex,
 }: {
@@ -170,6 +191,8 @@ export function MenuBase({
 	title: string;
 	items: readonly MenuEntry[];
 	painted?: boolean;
+	/** A pick standing in the menu, its row leading the items. */
+	opens?: MenuOpens;
 	/** `-1` where the trigger's host holds the tab stop (a tree's row); absent, the trigger keeps its own. */
 	tabIndex?: -1;
 }) {
@@ -180,6 +203,7 @@ export function MenuBase({
 	const pending = acting.pending !== undefined;
 	const [open, setOpen] = useState(false);
 	const [sheet] = useState(() => Dialog.createHandle<unknown>());
+	const pickBlocked = opens?.blocked !== undefined;
 	if (touch) {
 		return (
 			<>
@@ -210,6 +234,25 @@ export function MenuBase({
 					>
 						<Groups
 							items={items}
+							lead={
+								opens ? (
+									<button
+										type="button"
+										role="menuitem"
+										aria-disabled={pickBlocked || undefined}
+										onClick={() => {
+											if (pickBlocked) return;
+											const from = expandedTrigger();
+											rememberOpener(from);
+											setOpen(false);
+											opens.onOpen(from);
+										}}
+										className={cn(rowOf(pickBlocked, false), BUTTON)}
+									>
+										<ItemLine item={opens} />
+									</button>
+								) : undefined
+							}
 							item={(item, at) =>
 								"href" in item ? (
 									<a
@@ -221,7 +264,10 @@ export function MenuBase({
 											setOpen(false);
 											follow(event);
 										}}
-										className={cn(rowOf(item, false), BUTTON)}
+										className={cn(
+											rowOf(blockedOf(item) !== undefined, false),
+											BUTTON,
+										)}
 									>
 										<ItemLine item={item} />
 									</a>
@@ -237,7 +283,10 @@ export function MenuBase({
 											setOpen(false);
 											acting.attempt(at, item);
 										}}
-										className={cn(rowOf(item, false), BUTTON)}
+										className={cn(
+											rowOf(blockedOf(item) !== undefined, false),
+											BUTTON,
+										)}
 									>
 										<ItemLine item={item} />
 									</button>
@@ -278,6 +327,18 @@ export function MenuBase({
 					>
 						<Groups
 							items={items}
+							lead={
+								opens ? (
+									<Control.Item
+										label={opens.label}
+										onClick={() => opens.onOpen(expandedTrigger())}
+										disabled={pickBlocked}
+										className={(state) => rowOf(pickBlocked, state.highlighted)}
+									>
+										<ItemLine item={opens} />
+									</Control.Item>
+								) : undefined
+							}
 							item={(item, at) =>
 								"href" in item ? (
 									<Control.LinkItem
@@ -291,7 +352,9 @@ export function MenuBase({
 											rememberOpener(expandedTrigger());
 											follow(event);
 										}}
-										className={(state) => rowOf(item, state.highlighted)}
+										className={(state) =>
+											rowOf(blockedOf(item) !== undefined, state.highlighted)
+										}
 									>
 										<ItemLine item={item} />
 									</Control.LinkItem>
@@ -304,7 +367,9 @@ export function MenuBase({
 											acting.attempt(at, item);
 										}}
 										disabled={item.blocked !== undefined}
-										className={(state) => rowOf(item, state.highlighted)}
+										className={(state) =>
+											rowOf(blockedOf(item) !== undefined, state.highlighted)
+										}
 									>
 										<ItemLine item={item} />
 									</Control.Item>

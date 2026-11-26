@@ -211,7 +211,7 @@ type Handed = ComponentProps<"button">;
 // selection's, no longer a datum.
 type Drawn<V extends string | null> = Omit<
 	PickerMenuProps<V>,
-	"value" | "onChange"
+	"value" | "onChange" | "options"
 > &
 	(
 		| { value?: V; onChange: (value: V) => void }
@@ -392,6 +392,12 @@ interface Composed {
 	fold?: boolean;
 	/** The pill's dot: the tone of the context the Pane reads in, drawn before the label (a Pane's context pick). */
 	state?: Tone;
+	/** The list's open state, held by the composer that opens it from another control too (a Pane bar's More): `from` is that control, which the list then opens against and hands focus back to. */
+	opens?: {
+		open: boolean;
+		set: (open: boolean) => void;
+		from?: HTMLElement;
+	};
 	/** Set by a `FormField` around the pick: the box stands at the form's field height, `edge-error` when the field is in error and the disabled fill when it is disabled, and the field's label names the pick (so no `placeholder` falls back to it). */
 	form?: { invalid: boolean; disabled: boolean };
 }
@@ -419,23 +425,39 @@ function viewerPicked<V extends string | null>(
 }
 
 // `Array.isArray` narrows a readonly array to `any[]`; this keeps its items.
-const isSet = <V,>(
+export const isSet = <V,>(
 	value: V | readonly V[] | undefined,
 ): value is readonly V[] => Array.isArray(value);
 
-/** The trigger and list every Picker renders, on the `draft` its host holds: a field hosts the draft of its picker and draws a rejection in its own line. Waiting options paint the trigger, and ended ones say so in a line under it. Outside the package's exports. */
-export function PickerBase<V extends string | null = string>(
-	given: Omit<PickerMenuProps<V>, "value" | "onChange" | "fit"> & {
-		draft: Draft<V | readonly V[] | undefined>;
-		onChange: (next: V | V[]) => unknown;
-	} & Composed,
+/** What a pick's options read draws and its retry (`useOptions`), which a host holds. */
+export type Listed<V extends string | null> = ReturnType<
+	typeof useOptions<PickOptions<V>>
+>;
+
+type Hosted<V extends string | null> = Omit<
+	PickerMenuProps<V>,
+	"value" | "onChange" | "fit"
+> & {
+	draft: Draft<V | readonly V[] | undefined>;
+	onChange: (next: V | V[]) => unknown;
+} & Composed;
+
+/** The trigger and list every Picker renders, on the `draft` its host holds and the read of its `options`: a field hosts the draft of its picker and draws a rejection in its own line. Outside the package's exports. */
+export function PickerBase<V extends string | null = string>(given: Hosted<V>) {
+	const { options, ...rest } = given;
+	return <PickerView<V> {...rest} listed={useOptions(options)} />;
+}
+
+/** A Picker over options its host reads (`listed`). Waiting options paint the trigger, and ended ones say so in a line under it. Outside the package's exports. */
+export function PickerView<V extends string | null = string>(
+	given: Omit<Hosted<V>, "options"> & { listed: Listed<V> },
 ) {
 	// The value is the viewer's pick once made, else the selection's; a painted
 	// pick draws as a single one, as the stand-in is no array.
 	const { draft } = given;
 	// Waiting options paint the trigger as a waiting value does, and the list
 	// has no rows to open.
-	const { drawn: waiting, retry } = useOptions(given.options);
+	const { drawn: waiting, retry } = given.listed;
 	const options: PickOptions<V> = waiting.painted ? [] : waiting.value;
 	const groups = groupsOf(options);
 	const flat = groups.flatMap((group) => group.options);
@@ -483,7 +505,9 @@ export function PickerBase<V extends string | null = string>(
 	const touch = useTouch();
 	const box = useRef<HTMLDivElement>(null);
 	const run = useRef<HTMLDivElement>(null);
-	const [open, setOpenState] = useState(false);
+	const [opened, setOpened] = useState(false);
+	const open = given.opens?.open ?? opened;
+	const setOpenState = given.opens?.set ?? setOpened;
 	const setOpen = (next: boolean) => {
 		if (ended && next) {
 			draft.change(undefined);
@@ -564,10 +588,8 @@ export function PickerBase<V extends string | null = string>(
 	// Every other place reads the value alone, its label standing over it or
 	// beside it already, a rule's term too, whose row names it.
 	const toolbar = fit === "bar" && !given.term;
-	const lead = (option: Option<V>) => {
-		if (!toolbar) return option.label;
-		return option.value === null ? label : `${label}: ${option.label}`;
-	};
+	const lead = (option: Option<V>) =>
+		toolbar ? labelThenValue(label, option) : option.label;
 	const fieldShown = (
 		<span
 			className={cn(
@@ -768,6 +790,7 @@ export function PickerBase<V extends string | null = string>(
 			current={current}
 			several={several}
 			anchor={several ? box : undefined}
+			from={given.opens?.from}
 			chosen={chosen}
 			open={open}
 			setOpen={setOpen}
@@ -783,6 +806,7 @@ export function PickerBase<V extends string | null = string>(
 			value={value}
 			several={several}
 			anchor={several ? box : undefined}
+			from={given.opens?.from}
 			open={open}
 			setOpen={setOpen}
 			pick={pick}
@@ -815,6 +839,29 @@ export function PickerBase<V extends string | null = string>(
 	);
 }
 
+// A pick read by its label then its value ("Work type: Change"), the empty
+// choice (a `null` option, the way to clear) by its label alone. Outside the
+// package's exports.
+export function labelThenValue<V extends string | null>(
+	label: string,
+	option: Option<V>,
+): string {
+	return option.value === null ? label : `${label}: ${option.label}`;
+}
+
+/** A bare pick's own draft of its `value` and its `onChange`, in the one shape `PickerBase` takes for a pick of one or several. Outside the package's exports. */
+export function useHeldPick<V extends string | null>(
+	value: PickerMenuProps<V>["value"],
+	onChange: PickerMenuProps<V>["onChange"],
+) {
+	return {
+		draft: useHeldDraft<V | readonly V[] | undefined>(value),
+		// The overloads pair a set's value with a set's `onChange`; the
+		// implementation's one signature cannot.
+		onChange: onChange as (next: V | V[]) => unknown,
+	};
+}
+
 /** A Picker that holds its own draft, as a bare one and a row's pick do; a rejection toasts. Outside the package's exports. */
 export function HeldPicker<V extends string | null = string>(
 	props: Omit<PickOneProps<V>, "fit"> & Composed,
@@ -829,12 +876,11 @@ export function HeldPicker<V extends string | null = string>(
 	props: Omit<PickerMenuProps<V>, "fit"> & Composed,
 ) {
 	const { value, onChange, label, placeholder, options, fit, act } = props;
+	const held = useHeldPick<V>(value, onChange);
 	return (
 		<PickerBase<V>
-			draft={useHeldDraft<V | readonly V[] | undefined>(value)}
-			// The overloads pair a set's value with a set's `onChange`; the
-			// implementation's one signature cannot.
-			onChange={onChange as (next: V | V[]) => unknown}
+			draft={held.draft}
+			onChange={held.onChange}
 			label={label}
 			placeholder={placeholder}
 			options={options}
@@ -846,6 +892,7 @@ export function HeldPicker<V extends string | null = string>(
 			fold={props.fold}
 			term={props.term}
 			state={props.state}
+			opens={props.opens}
 		/>
 	);
 }
@@ -902,6 +949,8 @@ interface PickParts<V extends string | null> {
 	// The box the list opens against and takes its width from, where the trigger
 	// is only the part of it that opens the list (a pick of several's chevron).
 	anchor?: RefObject<HTMLElement | null>;
+	// The control the list opened from where it is not the trigger (`opens`).
+	from?: HTMLElement;
 }
 
 // The desktop list of six options or fewer: Base UI's select supplies the
@@ -932,12 +981,13 @@ function PickList<V extends string | null>(
 			<Select.Portal container={container}>
 				<Select.Positioner
 					className={POSITIONER}
-					anchor={props.anchor}
+					anchor={props.anchor ?? props.from}
 					align="start"
 					alignItemWithTrigger={false}
 					sideOffset={() => spacing("gap")}
 				>
 					<Select.Popup
+						finalFocus={props.from ? () => props.from : undefined}
 						onKeyDown={keyboard.popup.onKeyDown}
 						onPointerMove={keyboard.popup.onPointerMove}
 						className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
@@ -1186,11 +1236,12 @@ function PickSearch<V extends string | null>(
 			<Combobox.Portal container={container}>
 				<Combobox.Positioner
 					className={POSITIONER}
-					anchor={props.anchor}
+					anchor={props.anchor ?? props.from}
 					align="start"
 					sideOffset={() => spacing("gap")}
 				>
 					<Combobox.Popup
+						finalFocus={props.from ? () => props.from : undefined}
 						onKeyDown={keyboard.popup.onKeyDown}
 						onPointerMove={keyboard.popup.onPointerMove}
 						aria-label={props.label}

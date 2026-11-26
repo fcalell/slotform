@@ -49,3 +49,12 @@ export const meets = (a: DOMRect, b: DOMRect, slack = 0) =>
 	b.left < a.right - slack &&
 	a.top < b.bottom - slack &&
 	b.top < a.bottom - slack;
+
+// Runs scene steps one after another across every scene on the page: a step
+// that opens a layer to read it closes it before the next opens one, so each
+// Escape closes the layer its own step opened. `step` calls `done` once its
+// layer is closed.
+let turn: Promise<void> = Promise.resolve();
+export function inTurn(step: (done: () => void) => void): void {
+	turn = turn.then(() => new Promise<void>((done) => step(done)));
+}

@@ -128,7 +128,10 @@ page draws. A scene outside a stage has no root container, so its popups (a tool
 - **Self-judging scenes.** Some scenes judge their own edge and log an error where it breaks; the
   others are looked at. No event says a scene's parts have mounted and laid out, so a judging scene
   waits for its layout by counting animation frames (`judge.ts`), except the toolbar scene, which judges on a `ResizeObserver`; each wait returns its cancel, for
-  the effect that starts it to return.
+  the effect that starts it to return. A judging scene that opens a layer to read it (a Pane bar's
+  More) runs that step through `inTurn` (`judge.ts`), the roster's one serialiser: the steps of
+  every scene on the page run one after another, each closing its layer before the next opens one,
+  so each Escape closes the layer its own step opened.
 
 ### Story generation
 
@@ -243,7 +246,7 @@ what differs per platform.
 - `apps/showcase/src/roster/class-sets.ts`: `showcaseScenes()`
 - `apps/showcase/src/roster/scene.tsx`: `Scene`
 - `apps/showcase/src/roster/waiting.ts`: the reads a drawer hands its scenes, `readsAt`
-- `apps/showcase/src/roster/judge.ts`: a judging scene's wait for layout
+- `apps/showcase/src/roster/judge.ts`: a judging scene's wait for layout and `inTurn`
 - `apps/showcase/src/roster/scenes/overlay-stage.tsx`: the stage a root container stands in
 - `apps/showcase/.storybook/main.ts`: the story globs and the Vite config
 - `apps/showcase/.storybook/roster.ts`: the story generator

@@ -293,6 +293,7 @@ export {
 	PICKER_PILL,
 	PICKER_POPOVER,
 	PICKER_VALUE,
+	PILL_WIDTH,
 	type PickerFit,
 	picker,
 	SEGMENT_CHOSEN,

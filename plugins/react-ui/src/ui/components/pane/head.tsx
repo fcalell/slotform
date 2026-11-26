@@ -25,7 +25,6 @@ import { isCode, partRuns, partText } from "@slotform/ui-core/runs";
 import type { Tone } from "@slotform/ui-core/tokens";
 import {
 	ITEM_OVERLINE,
-	PAGE_CONTEXT,
 	PAGE_HEAD,
 	PAGE_TITLE_FLOOR,
 	PAGE_TOP_BAR,
@@ -48,8 +47,8 @@ import { IconActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
 import { drawsNoName } from "../item-header/base.tsx";
 import { MenuBase } from "../menu/base.tsx";
-import { HeldPicker } from "../picker/base.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
+import { ContextPick, type Folded } from "./context.tsx";
 
 // A record's Back, Close and Expand: docs/architecture/ui-core/layout.md, "Panes".
 const ALONE = "[display:var(--pane-back,flex)]";
@@ -64,11 +63,10 @@ const HEAD = "flex flex-col";
 // stands and the rest stand in the more menu (`actsSplit`).
 const ROW = "flex items-center";
 const START = "touch:-ms-icon-inset";
-// The title keeps its floor against the context pick, a pick or none: the pick
-// keeps its content up to three fifths of the row (`PAGE_CONTEXT`) and less where
-// the title's two fifths need the room, its label then truncating, the dot and the
-// chevron whole, at every width.
-const PILL = "flex min-w-0";
+// Which More stands, the plain one or the one the context pick leads, is the
+// pick's form (`ContextPick`).
+const MORE_WHOLE = "hidden context-whole:contents";
+const MORE_FOLDED = "contents context-whole:hidden";
 const ACTS = "flex shrink-0 items-center gap-gap ms-auto touch:-me-icon-inset";
 // The title's line: the trail, then the heading, the busy mark after the
 // title. The line's floor is `PAGE_TITLE_FLOOR`'s min-width: a `min-w-0` here
@@ -101,7 +99,7 @@ const TRAIL_FOLDED = "contents trail-whole:hidden";
 const CRUMB = "min-w-0 truncate";
 const CRUMB_LINK = "hover:text-ink-body active:text-ink-body";
 
-/** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. The bar is one line: the first act stands as its icon and the rest stand in the more menu, before its own items, at every width; the title keeps two fifths of the row, and the context pick's label truncates before the title is cut below it. It subscribes to the title and the acts itself, so a title or an act's read landing renders the bar and nothing under the Pane's body. A record's bar whose read failed or answered not found draws its trail at every density, then the record's kind after the slash (its `noun`, else "Failed" or "Not found"), and none of the acts; its back act stands where the Pane stands alone, and its close act only where the read failed, a missing record's way back being its Back. Outside the package's exports. */
+/** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. The bar is one line: the first act stands as its icon and the rest stand in the more menu, before its own items, at every width; the title keeps two fifths of the row, and the context pick's label truncates before the title is cut below it; below `contextWhole` of the Pane the context pick is the first row of More, which opens its list. It subscribes to the title and the acts itself, so a title or an act's read landing renders the bar and nothing under the Pane's body. A record's bar whose read failed or answered not found draws its trail at every density, then the record's kind after the slash (its `noun`, else "Failed" or "Not found"), and none of the acts; its back act stands where the Pane stands alone, and its close act only where the read failed, a missing record's way back being its Back. Outside the package's exports. */
 export function PaneHead(props: {
 	/** The places above the Pane's own, the top first: on the desktop each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text), the top standing and the rest standing where the Pane is `trailWhole` wide or more, below it folded into one act whose menu lists the pages among them; on touch a place's Pane draws them as an overline over its title, cut at its start; the Panes says which Pane draws it (`--pane-trail`). */
 	trail?: readonly TrailPart[];
@@ -243,11 +241,12 @@ export function PaneHead(props: {
 				/>
 			</span>
 		);
+	const sheetTitle = named === "" ? words.more : named;
 	const overflow =
 		!gone && (overflowAt.painted || items.length) ? (
 			<MenuBase
 				label={words.more}
-				title={named === "" ? words.more : named}
+				title={sheetTitle}
 				items={items}
 				painted={
 					overflowAt.painted &&
@@ -256,6 +255,31 @@ export function PaneHead(props: {
 				}
 			/>
 		) : null;
+	// The bar's end: below `contextWhole` More leads with the context pick's
+	// row, and stands for it where the bar has no More; a Pane whose read ended
+	// keeps the pick and none of its acts.
+	const end = (folded?: Folded) => (
+		<span className={ACTS}>
+			{gone ? null : standing}
+			{folded ? (
+				<>
+					<span className={MORE_WHOLE}>{overflow}</span>
+					<span className={MORE_FOLDED}>
+						<MenuBase
+							label={words.more}
+							title={sheetTitle}
+							items={[...folded.lead, ...(gone ? [] : items)]}
+							opens={folded.opens}
+						/>
+					</span>
+				</>
+			) : (
+				overflow
+			)}
+			{widen}
+			{close}
+		</span>
+	);
 	const nameless = drawsNoName(name);
 	// A Pane whose read answered not found has no name to draw, no back act (the
 	// missing shape's Back is its one way out) and no acts, and beside another its
@@ -359,16 +383,12 @@ export function PaneHead(props: {
 					</Title>
 				</div>
 				{context ? (
-					<span className={cn(PILL, PAGE_CONTEXT)}>
-						<HeldPicker {...context} fit="pill" state={state} />
-					</span>
-				) : null}
-				<span className={ACTS}>
-					{gone ? null : standing}
-					{overflow}
-					{widen}
-					{close}
-				</span>
+					<ContextPick context={context} state={state}>
+						{end}
+					</ContextPick>
+				) : (
+					end()
+				)}
 			</div>
 			<FrameLine frame={frame} />
 		</header>

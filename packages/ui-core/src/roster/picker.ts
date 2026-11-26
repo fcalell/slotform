@@ -1,3 +1,4 @@
+import type { PxWidth } from "../tokens.ts";
 import type { RosterEntry } from "./shared.ts";
 import { ANSWER, build, GIVE, matrix, PRESS, text } from "./shared.ts";
 
@@ -251,7 +252,9 @@ export const PICKER_POPOVER = "w-popover";
 // fit (the control height, the control radius, a hairline border on
 // the surface) under the hover wash in place of the hover edge, held to the
 // popover's width so a long label truncates.
-export const PICKER_PILL = "max-w-popover hover:bg-wash-hover";
+// The width the pill is held to, which a Pane bar's room for it reads (`contextWhole`).
+export const PILL_WIDTH: PxWidth = "popover";
+export const PICKER_PILL = `max-w-${PILL_WIDTH} hover:bg-wash-hover`;
 
 // A row's pick that is a pill keeps the target's hit box around the pill, the
 // caption line between its hairlines, pulled back by what the target has over

@@ -11,12 +11,13 @@ import type {
 	RecordFact,
 	Run,
 } from "@slotform/ui-core/descriptors";
+import { contextWhole } from "@slotform/ui-core/overflow";
 import type { Datum, Selection } from "@slotform/ui-core/read";
 import { TONES, type Tone } from "@slotform/ui-core/tokens";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ShowcaseScene } from "../class-sets.ts";
 import { WORKFLOW } from "../graphs.ts";
-import { meets, onceStanding } from "../judge.ts";
+import { afterFrames, inTurn, meets, onceStanding } from "../judge.ts";
 import {
 	type HeldState,
 	isHeld,
@@ -28,6 +29,7 @@ import {
 import { Judged } from "./judged.tsx";
 import { StandInList, StandInRows } from "./layout-context.tsx";
 import { TURN, TURNS } from "./message-fixtures.ts";
+import { key, press } from "./overlay-stage.tsx";
 import { isPaint } from "./painted.tsx";
 import { ACTIONS, Column, MORE } from "./place.tsx";
 import { act, OUTSIDE, SERVER } from "./section-rows.ts";
@@ -165,16 +167,28 @@ const contextOptions = (long?: boolean): Option[] => [
 	},
 ];
 
+const CONTEXT_LABEL = "Context";
+// The context pick's options whose read failed.
+const FAILED_OPTIONS = readsAt("pane/context").failing.at(() =>
+	contextOptions(),
+);
+
 // One Pane whose bar holds a title, the context pick and two acts: docs/architecture/ui-core/layout.md, "Bar".
 // Every form judges its own edge, the `long` one with a label that would take the row.
-function Context(props: { preview?: boolean; long?: boolean }) {
-	const first = props.preview || props.long ? "preview" : "production";
-	const [value, setValue] = useState<string | null>(first);
-	const options = contextOptions(props.long);
-	const chosen = options.find((one) => one.value === first)?.label;
-	const box = useRef<HTMLDivElement>(null);
+function Context(props: { form?: "preview" | "long" | "failed" }) {
 	// The scene judges its own edge in each form: docs/architecture/ui-core/layout.md, "Bar", and docs/architecture/ui-core/components.md, "Picker".
-	const form = props.long ? "long" : props.preview ? "preview" : "production";
+	const form = props.form ?? "production";
+	const first = form === "production" ? "production" : "preview";
+	const failed = form === "failed";
+	const [value, setValue] = useState<string | null>(first);
+	const options = contextOptions(form === "long");
+	// Options whose read failed show no choice: the pill reads its label.
+	const picked = failed
+		? undefined
+		: options.find((one) => one.value === first);
+	const chosen = failed ? CONTEXT_LABEL : picked?.label;
+	const word = picked?.chip?.label;
+	const box = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const read = () => {
 			const bar = box.current?.querySelector("header > div");
@@ -192,22 +206,36 @@ function Context(props: { preview?: boolean; long?: boolean }) {
 			acts,
 		}: NonNullable<ReturnType<typeof read>>) => {
 			const held = title.getBoundingClientRect().width;
-			const row = bar.getBoundingClientRect().width;
+			const rowBox = bar.getBoundingClientRect();
+			const row = rowBox.width;
+			const at = `${form} context, ${Math.round(row)} px row`;
 			if (held < (row * 2) / 5 - 1)
 				console.error(
 					`the bar's title is squeezed to ${Math.round(held)} px of a ${Math.round(row)} px row by the context pick (${form} context)`,
 				);
-			const chip = trigger.querySelector("span:has(> span)");
+			// The pick stands in the bar from `contextWhole` of the Pane, below it in More: docs/architecture/ui-core/layout.md, "Bar".
+			const pane = bar.closest("header")?.getBoundingClientRect().width ?? 0;
+			const room = pane >= contextWhole();
+			const standing = trigger.checkVisibility();
+			if (standing !== room)
+				console.error(
+					`the context pick ${standing ? "stands in" : "leaves"} a ${Math.round(pane)} px Pane's bar, whose room for it starts at ${contextWhole()} px (${at})`,
+				);
+			const shown = [...acts.querySelectorAll("button, a")].filter((one) =>
+				one.checkVisibility(),
+			);
 			const parts: [string, Element][] = [
 				["title", title],
-				["context pick", trigger],
-				...[...acts.children].map((one, at): [string, Element] => [
-					`act ${at + 1}`,
-					one,
-				]),
+				...(standing ? [["context pick", trigger] as [string, Element]] : []),
+				...shown.map((one, at): [string, Element] => [`act ${at + 1}`, one]),
 			];
-			for (const [at, [one, left]] of parts.entries())
-				for (const [two, right] of parts.slice(at + 1))
+			for (const [name, part] of parts) {
+				const edge = part.getBoundingClientRect();
+				if (edge.left < rowBox.left - 0.5 || edge.right > rowBox.right + 0.5)
+					console.error(`the bar's ${name} spills past its row (${at})`);
+			}
+			for (const [index, [one, left]] of parts.entries())
+				for (const [two, right] of parts.slice(index + 1))
 					if (
 						meets(
 							left.getBoundingClientRect(),
@@ -215,9 +243,16 @@ function Context(props: { preview?: boolean; long?: boolean }) {
 							0.5,
 						)
 					)
-						console.error(
-							`the bar's ${one} overlaps its ${two} (${form} context, ${Math.round(row)} px row)`,
-						);
+						console.error(`the bar's ${one} overlaps its ${two} (${at})`);
+			if (standing) judgePill(trigger, parts.slice(2), at);
+			else judgeMore(shown, at);
+		};
+		// The pill whole beside the title: what it shows, its name and its marks.
+		const judgePill = (
+			trigger: HTMLElement,
+			acts: readonly [string, Element][],
+			at: string,
+		) => {
 			// The collapsed pick renders only what it shows: docs/architecture/ui-core/components.md, "Picker".
 			for (const one of [trigger, ...trigger.querySelectorAll("*")]) {
 				const style = getComputedStyle(one);
@@ -227,17 +262,23 @@ function Context(props: { preview?: boolean; long?: boolean }) {
 					one.scrollWidth > one.clientWidth + 1
 				)
 					console.error(
-						`the context pick clips content in its ${one === trigger ? "trigger" : one.tagName.toLowerCase()} (${form} context, ${Math.round(row)} px row)`,
+						`the context pick clips content in its ${one === trigger ? "trigger" : one.tagName.toLowerCase()} (${at})`,
 					);
 			}
-			// The pill shows its label at every width, and is named by it: packages/ui-core/guide/face-container.md, "Context".
+			// The pill shows its label where it stands, and is named by it: packages/ui-core/guide/face-container.md, "Context".
 			const named = trigger.getAttribute("aria-label") ?? "";
 			if (chosen === undefined || !named.startsWith(chosen))
 				console.error(
-					`the context pick's name "${named}" is not its label "${chosen}" (${form} context, ${Math.round(row)} px row)`,
+					`the context pick's name "${named}" is not its label "${chosen}" (${at})`,
 				);
 			const frameBox = trigger.getBoundingClientRect();
-			const marks: [string, Element | null][] = [
+			// The chip is the outermost part that holds its word alone.
+			const chip = [...trigger.querySelectorAll("span")].find(
+				(one) => word !== undefined && one.textContent === word,
+			);
+			if (word !== undefined && !chip)
+				console.error(`the context pick shows no chip "${word}" (${at})`);
+			const marks: [string, Element | undefined][] = [
 				["chip", chip],
 				...[...trigger.querySelectorAll("svg, [data-tone]")].map(
 					(one): [string, Element] => ["mark", one],
@@ -245,23 +286,58 @@ function Context(props: { preview?: boolean; long?: boolean }) {
 			];
 			for (const [name, part] of marks) {
 				if (!part) continue;
-				const at = part.getBoundingClientRect();
+				const edge = part.getBoundingClientRect();
 				if (
-					at.width > 0 &&
-					(at.left < frameBox.left - 0.5 || at.right > frameBox.right + 0.5)
+					edge.width > 0 &&
+					(edge.left < frameBox.left - 0.5 || edge.right > frameBox.right + 0.5)
 				)
 					console.error(
-						`the context pick's ${name} spills past its scene (${form} context, ${Math.round(row)} px row)`,
+						`the context pick's ${name} spills past its scene (${at})`,
 					);
-				for (const [two, act] of parts.slice(2))
-					if (meets(at, act.getBoundingClientRect(), 0.5))
+				for (const [two, act] of acts)
+					if (meets(edge, act.getBoundingClientRect(), 0.5))
 						console.error(
-							`the context pick's ${name} overlaps the bar's ${two} (${form} context, ${Math.round(row)} px row)`,
+							`the context pick's ${name} overlaps the bar's ${two} (${at})`,
 						);
 			}
 		};
+		// Below the room the pick is More's first row, "label: chosen", which
+		// the scene opens More to read and then closes.
+		const judgeMore = (shown: readonly Element[], at: string) => {
+			const more = shown
+				.filter((one) => one.hasAttribute("aria-haspopup"))
+				.at(-1);
+			const row = failed ? CONTEXT_LABEL : `${CONTEXT_LABEL}: ${chosen}`;
+			if (!more) {
+				console.error(`the bar has no More to hold the context pick (${at})`);
+				return;
+			}
+			inTurn((done) => {
+				press(more);
+				afterFrames(SHIFT_SETTLE, () => {
+					const rows = [...document.querySelectorAll("[role=menuitem]")];
+					// A failed read's row is blocked, its reason under its label, and
+					// its Retry follows it.
+					const pick = rows.find((one) =>
+						failed
+							? one.textContent?.startsWith(row) &&
+								one.textContent !== row &&
+								one.getAttribute("aria-disabled") === "true"
+							: one.textContent === row,
+					);
+					if (!pick)
+						console.error(
+							`More holds no ${failed ? "blocked row with its reason" : "row"} "${row}" for the context pick (${at})`,
+						);
+					if (failed && !rows.some((one) => one.textContent === "Retry"))
+						console.error(`More holds no Retry for the failed options (${at})`);
+					key(document.activeElement, "Escape");
+					afterFrames(SHIFT_SETTLE, done);
+				});
+			});
+		};
 		return onceStanding(read, SHIFT_WAIT, SHIFT_SETTLE, judge);
-	}, [form, chosen]);
+	}, [form, failed, chosen, word]);
 	return (
 		<div ref={box}>
 			<Panes title="Core data layer">
@@ -269,12 +345,12 @@ function Context(props: { preview?: boolean; long?: boolean }) {
 					acts={ACTIONS}
 					more={MORE}
 					context={{
-						label: "Context",
+						label: CONTEXT_LABEL,
 						value,
 						onChange: setValue,
-						options,
+						options: failed ? FAILED_OPTIONS : options,
 					}}
-					state={props.preview || props.long ? "attention" : "active"}
+					state={first === "preview" ? "attention" : "active"}
 				>
 					<StandInList />
 				</Pane>
@@ -1145,10 +1221,13 @@ export function drawPane(scene: ShowcaseScene) {
 					<Context />
 				</Column>
 				<Column>
-					<Context preview />
+					<Context form="preview" />
 				</Column>
 				<Column>
-					<Context long />
+					<Context form="long" />
+				</Column>
+				<Column>
+					<Context form="failed" />
 				</Column>
 				<Column>
 					<Ready reads={reads} />

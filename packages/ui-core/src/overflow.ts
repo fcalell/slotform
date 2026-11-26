@@ -1,6 +1,12 @@
 import { sizeOf, sizePx, spacingOf, widthPx } from "./scales.ts";
-import { KNOB_DEFAULTS, MEASURE_CHARACTERS, SANS_ADVANCE } from "./tokens.ts";
-import { PAGE_TITLE_FLOOR, ROW_TEXT_FLOOR } from "./variants.ts";
+import {
+	DENSITIES,
+	type Density,
+	KNOB_DEFAULTS,
+	MEASURE_CHARACTERS,
+	SANS_ADVANCE,
+} from "./tokens.ts";
+import { PAGE_TITLE_FLOOR, PILL_WIDTH, ROW_TEXT_FLOOR } from "./variants.ts";
 
 // The one overflow rule for acts side by side: docs/architecture/ui-core/layout.md, "Overflow rules".
 const ACTS_STAND = 1;
@@ -68,6 +74,14 @@ const TITLE_FLOOR = shareOf("PAGE_TITLE_FLOOR", PAGE_TITLE_FLOOR, "min-w");
 // A bar's trail folds from three places: the top, those between, the current.
 const TRAIL_FOLDS = 3;
 
+// The Pane width whose bar holds `held` px in the share the title's floor
+// leaves, plus the page inset at both ends.
+function besideTitle(held: number, density: Density, size: number): number {
+	return Math.ceil(
+		held / (1 - TITLE_FLOOR) + 2 * spacingOf(density, "page", size),
+	);
+}
+
 // The trail above a bar's own place: the top stands, the places between fold
 // below `trailWhole`.
 export function trailSplit<T>(above: readonly T[]): {
@@ -81,8 +95,30 @@ export function trailWhole(size = KNOB_DEFAULTS.size): number {
 	const body = sizeOf("desktop", "body", size);
 	const slash = SANS_ADVANCE * body + 2 * spacingOf("desktop", "gap", size);
 	const trail = TRAIL_FOLDS * (CHARACTERS * body + slash);
-	return Math.ceil(
-		trail / (1 - TITLE_FLOOR) + 2 * spacingOf("desktop", "page", size),
+	return besideTitle(trail, "desktop", size);
+}
+
+// A Pane bar's context pick standing whole, a rule of its width: docs/architecture/ui-core/layout.md, "Bar".
+// The pill is held to `PILL_WIDTH`; its dot, a name of a few letters, its
+// chip at its measure, its chevron and its insets reach that cap, so the cap is
+// the pill whole.
+// The controls beside the title and the pill: the bar's way (Back, Close or
+// the shell's menu act), the standing act and More (`actsSplit`).
+const BAR_CONTROLS = 3;
+// The gaps between the way, the title, the pill and the acts, and the one
+// between the acts.
+const BAR_GAPS = 4;
+// A container query reads no density, so the pick stands from the widest
+// density's need.
+export function contextWhole(size = KNOB_DEFAULTS.size): number {
+	return Math.max(
+		...DENSITIES.map((density) => {
+			const held =
+				BAR_CONTROLS * sizePx(density, "control", size) +
+				widthPx(PILL_WIDTH, size) +
+				BAR_GAPS * spacingOf(density, "gap", size);
+			return besideTitle(held, density, size);
+		}),
 	);
 }
 

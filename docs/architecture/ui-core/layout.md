@@ -245,7 +245,18 @@ what stands in it decides its form by (a Table its grid).
   the start, so the nearest stands; one place, a name, is cut at its end. The tab bar is flat, so a
   trail there has more than one place only where places nest.
 - A bar with a title, a context pick and two acts keeps the title's two fifths of the row, and the
-  pick's label truncates before it, at every width.
+  pick's label truncates before it. The pick stands in the bar where the Pane is at least
+  `contextWhole` wide (`overflow.ts`, the `context-whole:` container variant); below it the pick is
+  the first row of More, "label: chosen", which opens the pick's own popover against More's trigger
+  (its sheet on touch), and More appears for it in a bar that has none. Where the options' read or the
+  value's read ended, the row stands blocked with the ended sentence under its label, and a failed
+  options read's Retry follows it in More. Both forms are drawn and the container query shows one;
+  one draft and one options read serve both (`ContextPick`). `contextWhole` is the row that holds the
+  title's floor beside the pill at its cap (`PILL_WIDTH`, the width `PICKER_PILL` is held to,
+  which a dot, a short name, a chip at its measure, the chevron and the insets already reach), three
+  controls (the bar's way, the standing act and More) and four gaps, plus the page inset at both
+  ends (`trailWhole` ends on the same step), at the density that needs the most, since a container
+  query reads no density.
 - The bar's acts carry the same wiring a Button's act does ([acts](acts.md)).
 
 ### Record head

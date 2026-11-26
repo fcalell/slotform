@@ -12,6 +12,7 @@ import {
 } from "@slotform/ui-core/emit";
 import {
 	actsStackedMax,
+	contextWhole,
 	definitionsOneRow,
 	rowOneLine,
 	rulesOneRow,
@@ -149,6 +150,11 @@ export function pageVariants(resolved: ResolvedTheme): CssBlock[] {
 		name: "trail-whole",
 		content: `@container page (width >= ${trailWhole(size)}px) {\n\t@slot;\n}`,
 	};
+	const context: CssBlock = {
+		kind: "variant",
+		name: "context-whole",
+		content: `@container page (width >= ${contextWhole(size)}px) {\n\t@slot;\n}`,
+	};
 	const time: CssBlock = {
 		kind: "variant",
 		name: "time-fits",
@@ -176,7 +182,7 @@ export function pageVariants(resolved: ResolvedTheme): CssBlock[] {
 			];
 		}),
 	);
-	return [...sized, row, rules, definitions, trail, time, acts];
+	return [...sized, row, rules, definitions, trail, context, time, acts];
 }
 
 // `pb-safe` keeps a bottom bar clear of the home indicator and `pt-safe` the
