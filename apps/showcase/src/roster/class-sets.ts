@@ -92,19 +92,26 @@ export function isFirstClassSet(scene: ShowcaseScene): boolean {
 // Every scene the showcase draws, in roster order: each component's class sets,
 // each in every drawn state its roster entry lists, every mode and density,
 // then its lone scenes, each in every density.
+// A scene's id, its `data-cell`: `<component>/<class set>/<story>/<mode>/<density>`.
+const sceneId = (scene: Omit<ShowcaseScene, "id">): string =>
+	[
+		scene.component,
+		scene.classSet.name,
+		scene.story,
+		scene.mode,
+		scene.density,
+	].join("/");
+
+// The parts of a scene's id the roster run names its shot by.
+export function sceneIdParts(id: string): { classSet: string; mode: string } {
+	const [, classSet = "", , mode = ""] = id.split("/");
+	return { classSet, mode };
+}
+
 export function showcaseScenes(): ShowcaseScene[] {
 	const scenes: ShowcaseScene[] = [];
 	const add = (scene: Omit<ShowcaseScene, "id">) =>
-		scenes.push({
-			...scene,
-			id: [
-				scene.component,
-				scene.classSet.name,
-				scene.story,
-				scene.mode,
-				scene.density,
-			].join("/"),
-		});
+		scenes.push({ ...scene, id: sceneId(scene) });
 	for (const [layer, component, entry] of rosterEntries()) {
 		const classSets = componentClassSets(entry);
 		for (const classSet of classSets) {

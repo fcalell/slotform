@@ -4,7 +4,7 @@ import { expect, inject } from "vitest";
 import { commands, page } from "vitest/browser";
 import { stateTag } from "../node/screens.ts";
 import { openedPart, slug } from "../slug.ts";
-import { HEIGHT, LAPTOP, PHONE, WIDTHS } from "../widths.ts";
+import { HEIGHT, LAPTOP, PHONE, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
 import { aim, landed } from "./aim.ts";
 import {
 	called,
@@ -18,9 +18,9 @@ import { axeAt } from "./axe.ts";
 import { fetchingReads } from "./busy.ts";
 import { storyClient } from "./client.tsx";
 import { repinGlobal, unpinGlobal } from "./globals.ts";
-import { checksAt, READ_BUSY } from "./page.ts";
+import { checksAt, hiddenHeight, READ_BUSY } from "./page.ts";
 import { press } from "./press.ts";
-import { finishPaused, frame, grow, STABLE_FRAMES, settle } from "./settle.ts";
+import { finishPaused, frame, STABLE_FRAMES, settle } from "./settle.ts";
 import { compare, measure, type SectionBox } from "./shift.ts";
 import { densityMark, watchFirstPaint } from "./walk.ts";
 
@@ -202,13 +202,24 @@ async function withUnpinned<T>(
 	}
 }
 
-// The shot at a width: the viewport, or with `--full` the whole screen.
+// The shot at a width: the viewport, or with `--full` the whole screen, the
+// viewport growing until no scroller hides anything (a taller viewport can
+// reflow what it holds, so it is measured again). The next resize puts the
+// height back.
 async function shoot(
 	pins: ReturnType<typeof unpin>,
 	width: number,
 	path: string,
 ): Promise<void> {
-	if (inject("screensFull")) await grow(width, pins.reread);
+	let height = HEIGHT;
+	let hidden = inject("screensFull") ? hiddenHeight() : 0;
+	while (hidden > 0 && height < SHOT_MAX_HEIGHT) {
+		height = Math.min(height + hidden, SHOT_MAX_HEIGHT);
+		await page.viewport(width, height);
+		pins.reread();
+		await settle(false);
+		hidden = hiddenHeight();
+	}
 	finishPaused();
 	await page.screenshot({ path });
 }

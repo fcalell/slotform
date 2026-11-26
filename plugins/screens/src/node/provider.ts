@@ -16,7 +16,7 @@ import type {
 } from "vitest/node";
 import { START_VIEWPORT } from "../widths.ts";
 import { type Lease, openLease, type Scope } from "./browser.ts";
-import type { Tab } from "./tab.ts";
+import type { Clip, Tab } from "./tab.ts";
 
 // Vitest's browser provider over the shared Chrome (`browser.ts`): one browser
 // context per session, a tab in it, reduced
@@ -38,12 +38,29 @@ const viewport: BrowserCommand<[{ width: number; height: number }]> = (
 interface ScreenshotOptions {
 	path?: string;
 	save?: boolean;
-	element?: unknown;
+	// What `page.screenshot({ element })` sends: the element as a CSS selector.
+	element?: { selector: string };
 	mask?: unknown;
 }
 
+// The part of an element's box the viewport shows: the tester iframe
+// (`data-vitest`, Vitest's own mark) holds the story, so the box is the
+// element's inside it moved by the iframe's.
+const boxOf = (selector: string) => `(() => {
+	const frame = document.querySelector("iframe[data-vitest]");
+	const element = frame?.contentDocument?.querySelector(${JSON.stringify(selector)});
+	if (!frame || !element) return null;
+	const at = frame.getBoundingClientRect();
+	const box = element.getBoundingClientRect();
+	const x = Math.max(0, at.x + box.x);
+	const y = Math.max(0, at.y + box.y);
+	const right = Math.min(innerWidth, at.x + box.right);
+	const bottom = Math.min(innerHeight, at.y + box.bottom);
+	return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
+})()`;
+
 // The page the run draws in: the tester iframe fills the viewport, so the shot
-// is the viewport.
+// is the viewport, or an element's box within it.
 const takeScreenshot: BrowserCommand<[string, ScreenshotOptions]> = async (
 	context,
 	name,
@@ -51,17 +68,20 @@ const takeScreenshot: BrowserCommand<[string, ScreenshotOptions]> = async (
 ) => {
 	if (!context.testPath)
 		throw new Error("Cannot take a screenshot without a test path");
-	if (options.element || options.mask)
-		throw new Error(
-			"the screens browser takes a screenshot of the page, not of an element or with a mask",
-		);
+	if (options.mask)
+		throw new Error("the screens browser takes no screenshot with a mask");
+	const clip = options.element
+		? await context.tab.evaluate<Clip | null>(boxOf(options.element.selector))
+		: undefined;
+	if (clip === null)
+		throw new Error(`no element ${options.element?.selector} to shoot`);
 	const path = resolveScreenshotPath(
 		context.testPath,
 		name,
 		context.project.config,
 		options.path,
 	);
-	const buffer = await context.tab.screenshot();
+	const buffer = await context.tab.screenshot(clip);
 	if (options.save) {
 		assertBrowserApiWrite(context.project, path);
 		assertBrowserFileAccess(context.project, path);

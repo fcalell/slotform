@@ -80,10 +80,12 @@ the filters match, `stories/Picker`) headlessly: Vitest with Storybook's test pl
 `browserProject(env)` from `@slotform/screens/browser`, the screens run's own.
 
 The run lifts the density pin, so a story draws the scenes of the density its viewport gives
-(`useTouch`). Each story is shot at 320 (touch) and 1920 (desktop), the whole story at each
-(`grow` from `@slotform/screens/settle`), to `<SHOTS>/<story id>-<width>.png`; `SHOTS` is relative to
-the app and defaults to `shots/stories`. A story draws light and dark side by side, so each shot holds
-both modes. A story fails on any `console.error` ([Storybook config](#storybook-config)), which is
+(`useTouch`). At 320 (touch) and at 1920 (desktop) each scene of the story is shot by its own box
+(`page.screenshot({ element })`), to `<SHOTS>/<story id>/<class set>-<mode>-<width>.png`; `SHOTS` is
+relative to the app and defaults to `shots/stories`. A scene taller than the viewport grows it, so
+the scene stands whole. A scene that holds a viewport-tall stage (`h-dvh`) grows with the viewport,
+which the run tells by measuring it at two heights, so it is shot at the run's height with its stage
+whole and its label cut. A story fails on any `console.error` ([Storybook config](#storybook-config)), which is
 how a self-judging scene's broken edge fails the run.
 
 The render walk and axe judge pages, and a story is no page: their page rules (one `h1`, `region`,

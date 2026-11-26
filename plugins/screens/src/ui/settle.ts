@@ -1,6 +1,4 @@
-import { page } from "vitest/browser";
-import { HEIGHT, SHOT_MAX_HEIGHT } from "../widths.ts";
-import { hiddenHeight, settled } from "./page.ts";
+import { settled } from "./page.ts";
 
 // A drawn page settling after a mount or a resize, shared by the screens run's
 // checks and any run that shoots stories: docs/architecture/plugins/screens.md, "Test run order".
@@ -52,23 +50,4 @@ export async function settle(animations: boolean): Promise<void> {
 	}
 	finishPaused();
 	if (animations) await settled();
-}
-
-// Grows the viewport at `width` until no scroller hides anything, up to the
-// shot's cap, for a shot of the whole page (a taller viewport can reflow what
-// it holds, so it is measured again). `resized` runs after each growth, before
-// the page settles. The next resize puts the height back.
-export async function grow(
-	width: number,
-	resized: () => void = () => {},
-): Promise<void> {
-	let height = HEIGHT;
-	let hidden = hiddenHeight();
-	while (hidden > 0 && height < SHOT_MAX_HEIGHT) {
-		height = Math.min(height + hidden, SHOT_MAX_HEIGHT);
-		await page.viewport(width, height);
-		resized();
-		await settle(false);
-		hidden = hiddenHeight();
-	}
 }

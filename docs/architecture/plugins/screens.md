@@ -36,7 +36,7 @@ browser.
 
 As source the host's Vite compiles: `./fixtures`, `./channels`, `./msw` (`HttpResponse`, `http` and
 `ws` from the app's MSW, for a plugin's handler module), `./preview`, `./checks` (the test run's
-checks), `./settle` (a page settling after a resize, and growing to all it holds for a shot), `./shift` (the loading shift), `./walk` (the render walk) and `./stories`.
+checks), `./settle` (a page settling after a mount or a resize), `./shift` (the loading shift), `./walk` (the render walk) and `./stories`.
 
 ## Dependencies
 
@@ -457,7 +457,9 @@ with that reason, and every call to it after, so a run says "the tab crashed" in
 done at the reply. The test run's provider (`src/node/provider.ts` over `browser.ts`) is a Vitest browser
 provider with one context per session, reduced motion, a device scale of 1, and the commands
 `__vitest_viewport`, `__vitest_takeScreenshot`, and `press`, `key` and `rest` (`inputCommands`, which
-the generated Vitest config registers).
+the generated Vitest config registers). A screenshot is the viewport, or with `element` the part of
+that element's box the viewport shows: Vitest sends the element as a CSS selector, resolved in the
+tester iframe (`data-vitest`). A screenshot with a `mask` throws.
 
 ### A press
 
@@ -550,7 +552,7 @@ writes are what both run from (`/fixtures` is the workbench's own file, which st
 - `plugins/screens/src/ui/msw.ts`: the one MSW copy.
 - `plugins/screens/src/ui/checks.ts`: the test run's checks and their order, screenshot paths.
 - `plugins/screens/src/ui/press.ts`: a press and its tries.
-- `plugins/screens/src/ui/settle.ts`: a page settling, and growing for a whole-page shot.
+- `plugins/screens/src/ui/settle.ts`: a page settling after a mount or a resize.
 - `plugins/screens/src/ui/shift.ts`: the loading shift.
 - `plugins/screens/src/ui/axe.ts`: the run's axe pass and its exceptions.
 - `plugins/screens/src/ui/walk.ts`: the render walk and its exceptions.

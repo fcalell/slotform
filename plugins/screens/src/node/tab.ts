@@ -31,6 +31,14 @@ interface EvaluateResult {
 	result: { value: unknown };
 }
 
+// A box of the page in CSS px, from its top-left.
+export interface Clip {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
 // A request the tab has sent and not seen end: its type, its response's type,
 // and when its headers came (0 while they have not).
 export interface OpenRequest {
@@ -255,11 +263,13 @@ export class Tab {
 		return `still busy after ${cap} ms (${busyRequests(this.open.values(), Date.now())} requests open)`;
 	}
 
-	async screenshot(): Promise<Buffer> {
+	// The viewport, or the box `clip` names in it.
+	async screenshot(clip?: Clip): Promise<Buffer> {
 		const { data } = await this.send<{ data: string }>(
 			"Page.captureScreenshot",
 			{
 				format: "png",
+				...(clip ? { clip: { ...clip, scale: 1 } } : {}),
 			},
 		);
 		return Buffer.from(data, "base64");
