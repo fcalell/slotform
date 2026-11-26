@@ -4,7 +4,7 @@ import { expect, inject } from "vitest";
 import { commands, page } from "vitest/browser";
 import { stateTag } from "../node/screens.ts";
 import { openedPart, slug } from "../slug.ts";
-import { HEIGHT, LAPTOP, PHONE, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
+import { HEIGHT, LAPTOP, PHONE, WIDTHS } from "../widths.ts";
 import { aim, landed } from "./aim.ts";
 import {
 	called,
@@ -18,8 +18,9 @@ import { axeAt } from "./axe.ts";
 import { fetchingReads } from "./busy.ts";
 import { storyClient } from "./client.tsx";
 import { repinGlobal, unpinGlobal } from "./globals.ts";
-import { checksAt, hiddenHeight, READ_BUSY, settled } from "./page.ts";
+import { checksAt, READ_BUSY } from "./page.ts";
 import { press } from "./press.ts";
+import { finishPaused, frame, grow, STABLE_FRAMES, settle } from "./settle.ts";
 import { compare, measure, type SectionBox } from "./shift.ts";
 import { densityMark, watchFirstPaint } from "./walk.ts";
 
@@ -65,55 +66,8 @@ function shotPath(
 	return `${dir}/${screen}/${slug(name)}-${width}${openedPart(opened)}.png`;
 }
 
-// A resize settles over frames: layout that reads the viewport in script
-// (a media query hook, a resize observer, a container query's restyle, a
-// tree swapped for the width) follows it a frame or several later. The page is
-// settled once its size and element count hold for a few frames running; the
-// first time, the animations the mount started have ended too.
-const STABLE_FRAMES = 3;
-const MAX_FRAMES = 90;
+// The most a screen's reads may take to land, in ms.
 const LOAD_TIMEOUT = 5000;
-
-const frame = () =>
-	new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-const shape = () =>
-	[
-		document.documentElement.scrollWidth,
-		document.documentElement.scrollHeight,
-		document.body.getElementsByTagName("*").length,
-		document.documentElement.dataset.density,
-	].join("|");
-
-// Storybook's test run pauses every animation once the story's play ends
-// (`pauseAnimations`, which holds the ones running at their end), so an
-// animation a part starts after that (a Canvas fading in once its layout has
-// run) stays paused at its first frame, and a shot of it draws the part
-// hidden. A finite paused animation is played forward to its end.
-function finishPaused(): void {
-	for (const animation of document.getAnimations()) {
-		const end = animation.effect?.getComputedTiming().endTime ?? 0;
-		// An endless one (a spinner, a shimmer) has no end to go to.
-		if (animation.playState !== "paused" || !Number.isFinite(end)) continue;
-		// The pause also reverses every animation, which would end it at its
-		// first frame.
-		animation.effect?.updateTiming({ direction: "normal" });
-		animation.finish();
-	}
-}
-
-async function settle(animations: boolean): Promise<void> {
-	let last = "";
-	let held = 0;
-	for (let frames = 0; frames < MAX_FRAMES && held < STABLE_FRAMES; frames++) {
-		await frame();
-		const now = shape();
-		held = now === last ? held + 1 : 0;
-		last = now;
-	}
-	finishPaused();
-	if (animations) await settled();
-}
 
 // Whether a read is still in flight or a region waits for one (a stream, which
 // stays fetching while subscribed, is no wait). A failed read
@@ -248,24 +202,13 @@ async function withUnpinned<T>(
 	}
 }
 
-// The shot at a width: the viewport, or with `--full` the whole screen, the
-// viewport growing until no scroller hides anything (a taller viewport can
-// reflow what it holds, so it is measured again). The next resize puts the
-// height back.
+// The shot at a width: the viewport, or with `--full` the whole screen.
 async function shoot(
 	pins: ReturnType<typeof unpin>,
 	width: number,
 	path: string,
 ): Promise<void> {
-	let height = HEIGHT;
-	let hidden = inject("screensFull") ? hiddenHeight() : 0;
-	while (hidden > 0 && height < SHOT_MAX_HEIGHT) {
-		height = Math.min(height + hidden, SHOT_MAX_HEIGHT);
-		await page.viewport(width, height);
-		pins.reread();
-		await settle(false);
-		hidden = hiddenHeight();
-	}
+	if (inject("screensFull")) await grow(width, pins.reread);
 	finishPaused();
 	await page.screenshot({ path });
 }

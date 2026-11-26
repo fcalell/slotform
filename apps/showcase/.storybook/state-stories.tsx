@@ -1,3 +1,4 @@
+import { useTouch } from "@slotform/react-ui/lib/media";
 import type { StoryObj } from "@storybook/react-vite";
 import {
 	type ShowcaseScene,
@@ -48,6 +49,27 @@ function StoryScenes(props: {
 	);
 }
 
+// The scenes of the pinned density, or with no pin (the roster run) of the
+// density the viewport gives.
+function DensityScenes(props: {
+	pinned: unknown;
+	scenes: ShowcaseScene[];
+	draw?: Draw;
+	only?: string;
+}) {
+	const viewport = useTouch() ? "touch" : "desktop";
+	const density = props.pinned ? String(props.pinned) : viewport;
+	return (
+		<div key={density} className="flex flex-col gap-inside">
+			<StoryScenes
+				scenes={props.scenes.filter((scene) => scene.density === density)}
+				draw={props.draw}
+				only={props.only}
+			/>
+		</div>
+	);
+}
+
 // A component's stories: docs/architecture/ui-core/showcase.md, "The roster in Storybook".
 export function stateStories(component: string, draw?: Draw) {
 	const own = SCENES.filter((scene) => scene.component === component);
@@ -62,18 +84,14 @@ export function stateStories(component: string, draw?: Draw) {
 						: { table: { disable: true } },
 			},
 			parameters: { layout: "padded" },
-			render: (args, context) => {
-				const density = String(context.globals.density);
-				return (
-					<div key={density} className="flex flex-col gap-inside">
-						<StoryScenes
-							scenes={inStory.filter((scene) => scene.density === density)}
-							draw={draw}
-							only={args.classSet === "all" ? undefined : args.classSet}
-						/>
-					</div>
-				);
-			},
+			render: (args, context) => (
+				<DensityScenes
+					pinned={context.globals.density}
+					scenes={inStory}
+					draw={draw}
+					only={args.classSet === "all" ? undefined : args.classSet}
+				/>
+			),
 		};
 	};
 }

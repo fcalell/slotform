@@ -31,12 +31,12 @@ browser.
 | `./vite` | the host's Vite plugins, `screensPlugin` and `storybookHost` |
 | `./storybook` | the Storybook config |
 | `./node` | `writeStorybookConfig` ([Storybook host](#storybook-host)), `startServer` (a deploy target's server under [serve](#serve)), `workspaceTriggers` ([changed runs](#changed-runs)) |
-| `./browser` | Vitest's browser provider over the shared Chrome, `chrome(env)`, and the input commands it runs, `inputCommands` |
+| `./browser` | Vitest's browser provider over the shared Chrome, `chrome(env)`, the input commands it runs, `inputCommands`, a run's browser half, `browserProject(env)`, and the phone and desktop widths, `PHONE` and `DESKTOP` |
 | `./serve` | `defineServeSeed`, `fixtureControls`: run in the served app's worker, web APIs only |
 
 As source the host's Vite compiles: `./fixtures`, `./channels`, `./msw` (`HttpResponse`, `http` and
 `ws` from the app's MSW, for a plugin's handler module), `./preview`, `./checks` (the test run's
-checks), `./shift` (the loading shift), `./walk` (the render walk) and `./stories`.
+checks), `./settle` (a page settling after a resize, and growing to all it holds for a shot), `./shift` (the loading shift), `./walk` (the render walk) and `./stories`.
 
 ## Dependencies
 
@@ -278,9 +278,11 @@ plugin on `.slotform/screens-test/`, whose `main.ts` adds `./checks`.
 ### Vitest config
 
 `vitestConfig` renders `.slotform/screens.vitest.config.ts`: the screens host's Vite config with the
-Storybook test plugin on the test run's config directory and one browser project,
-`chrome(process.env)` as its provider (the shared browser's state directory and `CHROME_PATH` come
-from that env), headless at 1280x800. Each parallel page is one renderer, so two open at most. The
+Storybook test plugin on the test run's config directory and one browser project, whose browser half
+is `browserProject(process.env)` from `./browser`: `chrome(process.env)` as its provider (the shared
+browser's state directory and `CHROME_PATH` come from that env), headless at 1280x800. Each parallel
+page is one renderer, so two open at most. The showcase's
+[roster run](../ui-core/showcase.md#the-roster-run) takes the same half. The
 CLI's narrowing reaches it in the environment: the tags to leave out go to the storybook plugin, and the
 widths and the screenshot directory to the checks, which read them with `inject` (`provide`).
 Without the environment (Vitest run by hand) every story and every width run, and no screenshot is
@@ -528,7 +530,7 @@ writes are what both run from (`/fixtures` is the workbench's own file, which st
 - `plugins/screens/src/node/browser.ts`: the shared Chrome.
 - `plugins/screens/src/node/chrome.ts`: the Chrome process and the CDP client.
 - `plugins/screens/src/node/tab.ts`: one tab over CDP: navigation, settling, input, screenshots.
-- `plugins/screens/src/node/provider.ts`: the test run's Vitest browser provider and its commands.
+- `plugins/screens/src/node/provider.ts`: the test run's Vitest browser provider, its commands and `browserProject`.
 - `plugins/screens/src/node/shoot.ts`: `shoot`, the `Page` that `drive` shares, the viewport flags.
 - `plugins/screens/src/node/drive.ts`: a plan, its steps and its run.
 - `plugins/screens/src/node/serve.ts`: `serve`'s run, its seed and its cleanup.
@@ -548,6 +550,7 @@ writes are what both run from (`/fixtures` is the workbench's own file, which st
 - `plugins/screens/src/ui/msw.ts`: the one MSW copy.
 - `plugins/screens/src/ui/checks.ts`: the test run's checks and their order, screenshot paths.
 - `plugins/screens/src/ui/press.ts`: a press and its tries.
+- `plugins/screens/src/ui/settle.ts`: a page settling, and growing for a whole-page shot.
 - `plugins/screens/src/ui/shift.ts`: the loading shift.
 - `plugins/screens/src/ui/axe.ts`: the run's axe pass and its exceptions.
 - `plugins/screens/src/ui/walk.ts`: the render walk and its exceptions.

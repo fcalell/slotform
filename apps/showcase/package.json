@@ -10,7 +10,8 @@
 		"check-types": "tsc -b",
 		"storybook": "storybook dev -p 6006 --no-open --ci",
 		"build-storybook": "storybook build",
-		"test-screens": "slotform screens test"
+		"test-screens": "slotform screens test",
+		"test-stories": "vitest run --config .storybook-test/vitest.config.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",

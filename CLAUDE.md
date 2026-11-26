@@ -27,7 +27,9 @@
 | Also | native by reading source, said so; light mode once per component in Storybook | a seeded server once per phase for server behaviour |
 
   The shoot command is `pnpm --filter showcase test-screens --screen <a,b> --mode dark --width 320,1920 --state data,empty --shots shots/<round>`;
-  `--open <control text>` draws an open layer. A critic that did not build the part reads the shots
+  `--open <control text>` draws an open layer. Every roster story, each form of a part in light and
+  dark, is shot by `SHOTS=shots/<round> pnpm --filter showcase test-stories [stories/<Name>]`
+  (320 touch and 1920 desktop, the whole story; `docs/architecture/ui-core/showcase.md`). A critic that did not build the part reads the shots
   (`packages/ui-core/guide/critique.md`).
 - Commit scope is the package name without its scope, like `auth` or `ui-core`.
 - Guide pages: this repo is no consumer, so open them by repo path (`packages/*/guide/`,

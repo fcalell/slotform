@@ -11,6 +11,7 @@ import type {
 	BrowserCommand,
 	BrowserProvider,
 	BrowserProviderOption,
+	InlineConfig,
 	TestProject,
 } from "vitest/node";
 import { START_VIEWPORT } from "../widths.ts";
@@ -141,4 +142,26 @@ export function chrome(env: NodeJS.ProcessEnv): BrowserProviderOption {
 		supportedBrowser: ["chromium"],
 		providerFactory: (project) => new ChromeProvider(project, env),
 	});
+}
+
+export { DESKTOP, PHONE } from "../widths.ts";
+
+// The browser half of a Vitest run over Storybook stories in the shared Chrome,
+// the screens run's and the showcase roster's: one renderer per parallel page,
+// so two open at most, with reduced motion, so every transition snaps and a
+// story is judged at rest.
+export function browserProject(
+	env: NodeJS.ProcessEnv,
+): Pick<InlineConfig, "testTimeout" | "maxWorkers" | "browser"> {
+	return {
+		testTimeout: 120_000,
+		maxWorkers: 2,
+		browser: {
+			enabled: true,
+			headless: true,
+			provider: chrome(env),
+			commands: inputCommands,
+			instances: [{ browser: "chromium", viewport: { ...START_VIEWPORT } }],
+		},
+	};
 }

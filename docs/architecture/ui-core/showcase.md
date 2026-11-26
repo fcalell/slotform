@@ -69,8 +69,25 @@ the real component in its story.
 The `Specimen` story is the face on one page (`packages/ui-core/guide/voice.md`, "How the face is held"): every roster component's `rest` story in roster order, each class set light and dark at the toolbar's density; a class set its drawer has no form for, and a component with no drawer, are left out. The lone scenes stand at its end, one frame each, each its own story in an iframe, so its queue stays in its own document.
 
 `pnpm stories`, from the repo root, builds the workspace chain and
-opens Storybook on `:6006`. Nothing runs the stories headlessly; `slotform screens test`, run on the
-screens a change works on, is the one machine run.
+opens Storybook on `:6006`. The stories run headlessly in [the roster run](#the-roster-run).
+
+### The roster run
+
+`pnpm --filter showcase test-stories [<file filter>…]` runs every roster story (or the story files
+the filters match, `stories/Picker`) headlessly: Vitest with Storybook's test plugin over
+`.storybook-test/`, whose `main.ts` is the roster's own config with one more preview annotation,
+`shots.ts`. Its Vite config is the one `writeStorybookConfig` writes, and its browser half is
+`browserProject(env)` from `@slotform/screens/browser`, the screens run's own.
+
+The run lifts the density pin, so a story draws the scenes of the density its viewport gives
+(`useTouch`). Each story is shot at 320 (touch) and 1920 (desktop), the whole story at each
+(`grow` from `@slotform/screens/settle`), to `<SHOTS>/<story id>-<width>.png`; `SHOTS` is relative to
+the app and defaults to `shots/stories`. A story draws light and dark side by side, so each shot holds
+both modes. A story fails on any `console.error` ([Storybook config](#storybook-config)), which is
+how a self-judging scene's broken edge fails the run.
+
+The render walk and axe judge pages, and a story is no page: their page rules (one `h1`, `region`,
+the landmarks) would fail every scene, so the run does not apply them.
 
 ### Roster scenes
 
@@ -130,10 +147,11 @@ the check type-checks the stories the roster names.
 
 The preview (`.storybook/preview.tsx`):
 
-- **Dev checks fail a story.** The `query` plugin's act checks (a mutation an act started without
-  returning its promise, a failure nothing drew) log to `console.error`, and a story that trips one
-  fails, so a route or a story that wires an act wrong cannot pass
-  ([dev checks](reads.md#dev-checks)).
+- **An error fails a story.** A story that logs to `console.error` fails: the `query` plugin's act
+  checks (a mutation an act started without returning its promise, a failure nothing drew,
+  [dev checks](reads.md#dev-checks)) and a self-judging scene whose edge broke both log there.
+- **The density pin.** The toolbar pins `desktop` or `touch`; with no pin (the roster run) the root's
+  own rules decide.
 - **The breath is still.** The painted fills' breath repaints every one of them each frame. The test
   browser paints in software, so a story that draws dozens of fills (a roster's loading states, a
   screen's waiting shape) spends its frames there and every wait on one runs several times slower. A
@@ -229,5 +247,6 @@ what differs per platform.
 - `apps/showcase/.storybook/roster.ts`: the story generator
 - `apps/showcase/.storybook/roster-plugin.ts`: `rosterPlugin`
 - `apps/showcase/.storybook/state-stories.tsx`: one story per component and state
-- `apps/showcase/.storybook/preview.tsx`: the dev-check failure and the still breath
+- `apps/showcase/.storybook/preview.tsx`: the error failure, the density pin and the still breath
+- `apps/showcase/.storybook-test/`: the roster run, its Storybook config and its shots
 - `packages/ui-core/src/voice.test.ts`: the voice page's length rule

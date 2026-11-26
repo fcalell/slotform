@@ -2,7 +2,6 @@ import { literalToProps, type TsExpression } from "@slotform/cli/ast";
 import { routerPluginFor } from "@slotform/react/codegen";
 import { renderViteConfig, type ViteConfigValues } from "@slotform/vite/node";
 import type { ScreensConfigValues } from "../types.ts";
-import { START_VIEWPORT } from "../widths.ts";
 import { TEST_STORYBOOK_DIR, VITE_CONFIG } from "./files.ts";
 import {
 	EXCLUDE_ENV,
@@ -157,7 +156,7 @@ export function renderVitestConfig(): string {
 	return `import { fileURLToPath } from "node:url";
 import { workspaceTriggers } from "@slotform/screens/node";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
-import { chrome, inputCommands } from "@slotform/screens/browser";
+import { browserProject } from "@slotform/screens/browser";
 import { configDefaults, defineConfig } from "vitest/config";
 import screens from "./${VITE_CONFIG}";
 
@@ -197,19 +196,7 @@ export default defineConfig({
 						screensFull: full,
 						screensOpen: open,
 					},
-					testTimeout: 120_000,
-					maxWorkers: 2,
-					browser: {
-						enabled: true,
-						headless: true,
-						// The shared Chrome, with reduced motion, so every transition
-						// snaps and a screen is judged at rest, as the run's walk expects.
-						provider: chrome(process.env),
-						commands: inputCommands,
-						instances: [
-							{ browser: "chromium", viewport: { width: ${START_VIEWPORT.width}, height: ${START_VIEWPORT.height} } },
-						],
-					},
+					...browserProject(process.env),
 				},
 			},
 		],

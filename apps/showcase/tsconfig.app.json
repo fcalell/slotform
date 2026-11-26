@@ -9,7 +9,13 @@
 		"disableSourceOfProjectReferenceRedirect": true,
 		"tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
 	},
-	"include": ["src", "stories", ".slotform/routes.d.ts", ".storybook"],
+	"include": [
+		"src",
+		"stories",
+		".slotform/routes.d.ts",
+		".storybook",
+		".storybook-test"
+	],
 	"exclude": ["src/worker"],
 	"references": [{ "path": "./tsconfig.worker.json" }]
 }

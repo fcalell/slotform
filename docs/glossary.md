@@ -191,6 +191,8 @@ to fix, and a new term enters this page in the change that introduces it.
 - **roster**: The list, as data, of every component both UI plugins ship, with the props, class sets,
   tokens, moves and states of each. [roster](architecture/ui-core/roster.md#the-roster)
 - **roster entry**: One component's line in the roster. [roster](architecture/ui-core/roster.md#roster-entries)
+- **roster run**: The headless run that shoots every roster story at a phone and a desktop width and
+  fails a story that logs an error. [showcase](architecture/ui-core/showcase.md#the-roster-run)
 - **component**: A piece of the roster a consumer writes into a screen tree: a container, a Section, a
   Table, a Form, a control, a figure, a picture or a text. [a component is public when a consumer places it](decisions/public-roster.md)
 - **atom**: A component of the roster's `atom` layer, which other components draw by composing it.

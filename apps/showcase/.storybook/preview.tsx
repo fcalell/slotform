@@ -14,8 +14,8 @@ const painted = () =>
 		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
 	);
 
-// A story that trips an act dev check of the `query` plugin fails: docs/architecture/ui-core/showcase.md, "Storybook config".
-const DEV_CHECK = /returned no promise|nothing drew its failure/;
+// A story that logs an error fails (an act dev check of the `query` plugin, a
+// self-judging scene whose edge broke): docs/architecture/ui-core/showcase.md, "Storybook config".
 const tripped: string[] = [];
 const logged = console.error;
 
@@ -23,8 +23,7 @@ const preview: Preview = {
 	beforeEach: () => {
 		tripped.length = 0;
 		console.error = (...args: unknown[]) => {
-			if (typeof args[0] === "string" && DEV_CHECK.test(args[0]))
-				tripped.push(args[0]);
+			tripped.push(args.map(String).join(" "));
 			logged(...args);
 		};
 	},
@@ -33,7 +32,7 @@ const preview: Preview = {
 		console.error = logged;
 		if (tripped.length) throw new Error(tripped.join("\n"));
 	},
-	// The test run is desktop density; touch is a toolbar toggle.
+	// Desktop density; touch is a toolbar toggle. The roster run lifts the pin.
 	initialGlobals: { density: "desktop" },
 	globalTypes: {
 		density: {
@@ -47,11 +46,11 @@ const preview: Preview = {
 	},
 	decorators: [
 		(Story, context) => {
-			// Pinned before the story's first paint; a component's scenes carry
-			// their own mode.
-			document.documentElement.dataset.density = String(
-				context.globals.density,
-			);
+			// Pinned before the story's first paint, unless the run lifted the
+			// pin; a component's scenes carry their own mode.
+			const { density } = context.globals;
+			if (density) document.documentElement.dataset.density = String(density);
+			else delete document.documentElement.dataset.density;
 			// The painted fills' breath is still: docs/architecture/ui-core/showcase.md, "Storybook config".
 			document.documentElement.style.setProperty("--pulse-name", "none");
 			return (

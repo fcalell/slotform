@@ -47,6 +47,7 @@
 		"./checks": "./src/ui/checks.ts",
 		"./msw": "./src/ui/msw.ts",
 		"./preview": "./src/ui/preview.tsx",
+		"./settle": "./src/ui/settle.ts",
 		"./shift": "./src/ui/shift.ts",
 		"./stories": "./src/ui/stories.tsx",
 		"./walk": "./src/ui/walk.ts"
