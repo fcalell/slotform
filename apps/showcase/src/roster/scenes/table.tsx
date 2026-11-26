@@ -850,17 +850,22 @@ function cutChanges(host: Element): string[] {
 		)
 		.map((words) => `the change "${words.textContent}" is cut`);
 }
-// The arrow between a wrapped before and after stands on the row's centre, not on the
-// first line of the value beside it.
-function offCentreArrows(host: Element): string[] {
-	return [...host.querySelectorAll<SVGElement>("tbody td svg")].flatMap(
-		(arrow) => {
-			const cell = arrow.closest("td")?.getBoundingClientRect();
+// The arrow between a wrapped before and after (the glyph after the before's
+// words) stands on the row's centre, not on the first line of the value beside
+// it, and so does a row's tick box.
+function offCentre(host: Element): string[] {
+	const parts: [string, string][] = [
+		["a change arrow", "tbody td span + svg"],
+		["a tick box", 'tbody td [role="checkbox"]'],
+	];
+	return parts.flatMap(([name, selector]) =>
+		[...host.querySelectorAll(selector)].flatMap((part) => {
+			const cell = part.closest("td")?.getBoundingClientRect();
 			if (!cell) return [];
-			const box = arrow.getBoundingClientRect();
+			const box = part.getBoundingClientRect();
 			const off = box.top + box.height / 2 - (cell.top + cell.height / 2);
-			return Math.abs(off) > 1 ? [`a change arrow is ${off}px off centre`] : [];
-		},
+			return Math.abs(off) > 1 ? [`${name} is ${off}px off centre`] : [];
+		}),
 	);
 }
 
@@ -1049,7 +1054,7 @@ function Comparisons(props: { id: string; state: ShowcaseScene["state"] }) {
 			if (changes.current)
 				for (const fault of [
 					...cutChanges(changes.current),
-					...offCentreArrows(changes.current),
+					...offCentre(changes.current),
 					...shortPins(changes.current),
 				])
 					console.error(`Comparisons: ${fault}`);

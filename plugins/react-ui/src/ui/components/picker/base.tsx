@@ -528,7 +528,7 @@ export function PickerBase<V extends string | null = string>(
 	// A trigger is named by its label and what it shows, "label, shown" (WCAG
 	// 2.5.3: the name holds the visible text, an empty box's hint as a value's),
 	// and by its label alone where it shows nothing else. The bar's pill is
-	// named by what it shows alone, which is also all it shows below `tablet`.
+	// named by what it shows alone.
 	const labelled =
 		shown === undefined || shown === label ? label : `${label}, ${shown}`;
 	const named = fit === "pill" ? (shown ?? label) : labelled;

@@ -70,9 +70,6 @@ const LINE = "flex grow min-w-0 items-start";
 // The box stands on its label's first line, a box one body line tall; the
 // row is its target.
 const BOX_LINE = "flex shrink-0 items-center h-lh";
-// The field wrapper that disables the box is a flex box itself, so the box
-// stays a flex item on the line.
-const FIELD = "flex";
 const LABEL = "min-w-0 grow";
 const TEXT = "flex flex-col min-w-0 grow";
 // The recommended mark is a badge on a line of its own under the label, and the
@@ -183,7 +180,7 @@ function OptionRowBase<V extends string>(props: OptionRowProps<V>) {
 								<Radio.Indicator className={OPTION_RADIO_DOT} />
 							</Radio.Root>
 						) : (
-							<Field.Root disabled={blocked !== undefined} className={FIELD}>
+							<Field.Root disabled={blocked !== undefined}>
 								<HeldCheckbox
 									target={target}
 									checked={chosen}

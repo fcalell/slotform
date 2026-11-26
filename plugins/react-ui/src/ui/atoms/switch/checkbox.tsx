@@ -22,11 +22,13 @@ interface CheckboxProps {
 
 // The checkbox element is the target-sized hit box, so a press anywhere in it
 // toggles; the box inside draws the states and the focus ring. In a row whose
-// label is its target the element is the box's size.
+// label is its target the element is the box's size. It is a block-level
+// flex box, never inline: the field wrapper that disables it is a block, and an
+// inline box there rides its line's baseline, off its host's centre.
 const HIT =
-	"group/toggle inline-flex shrink-0 items-center justify-center size-target outline-none";
+	"group/toggle flex shrink-0 items-center justify-center size-target outline-none";
 const IN_LABEL =
-	"group/toggle inline-flex shrink-0 items-center justify-center outline-none";
+	"group/toggle flex shrink-0 items-center justify-center outline-none";
 const RING =
 	"in-data-[modality=keyboard]:group-focus-visible/toggle:outline-2 group-focus-visible/toggle:outline-offset-2 group-focus-visible/toggle:outline-ring";
 const UNCHECKED =

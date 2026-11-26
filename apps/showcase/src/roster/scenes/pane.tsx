@@ -12,7 +12,7 @@ import type {
 	Run,
 } from "@slotform/ui-core/descriptors";
 import type { Datum, Selection } from "@slotform/ui-core/read";
-import { BREAKPOINT_PX, TONES, type Tone } from "@slotform/ui-core/tokens";
+import { TONES, type Tone } from "@slotform/ui-core/tokens";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ShowcaseScene } from "../class-sets.ts";
 import { WORKFLOW } from "../graphs.ts";
@@ -230,20 +230,12 @@ function Context(props: { preview?: boolean; long?: boolean }) {
 						`the context pick clips content in its ${one === trigger ? "trigger" : one.tagName.toLowerCase()} (${form} context, ${Math.round(row)} px row)`,
 					);
 			}
-			const pane = bar.closest("[data-page]")?.getBoundingClientRect().width;
-			if (pane !== undefined && pane < BREAKPOINT_PX.tablet) {
-				// biome-ignore lint/performance/useDomNodeTextContent: the text a viewer sees, which CSS and hidden elements change; textContent is not it
-				const shown = trigger.innerText.trim();
-				if (shown !== "")
-					console.error(
-						`the context pick draws "${shown}" in a Pane of ${Math.round(pane)} px, below tablet (${form} context)`,
-					);
-				const named = trigger.getAttribute("aria-label") ?? "";
-				if (chosen === undefined || !named.startsWith(chosen))
-					console.error(
-						`the context pick's name "${named}" is not its label "${chosen}" (${form} context, ${Math.round(pane)} px Pane)`,
-					);
-			}
+			// The pill shows its label at every width, and is named by it: packages/ui-core/guide/face-container.md, "Context".
+			const named = trigger.getAttribute("aria-label") ?? "";
+			if (chosen === undefined || !named.startsWith(chosen))
+				console.error(
+					`the context pick's name "${named}" is not its label "${chosen}" (${form} context, ${Math.round(row)} px row)`,
+				);
 			const frameBox = trigger.getBoundingClientRect();
 			const marks: [string, Element | null][] = [
 				["chip", chip],

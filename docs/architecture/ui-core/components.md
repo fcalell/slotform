@@ -102,9 +102,10 @@ verdict.
 
 `choose` (`TableChoice`, controlled: `chosen` ids, `onChange` hearing the set a tick makes, the
 consumer applying its rule) leads the grid with a tick column: a checkbox per row named by its
-leading cell, and a head checkbox named by `chooseAll`, unchecked, mixed or checked over the rows
-that can be ticked. Over a read's query (`picked`) the head is checked while every unticked id is a
-`blocked` row's, mixed once a row that can be ticked is unticked, and unchecked when none is chosen.
+leading cell and centred on it, and a head checkbox named by `chooseAll`, unchecked, mixed or
+checked over the rows that can be ticked. Over a read's query (`picked`) the head is checked while
+every unticked id is a `blocked` row's, mixed once a row that can be ticked is unticked, and
+unchecked when none is chosen.
 A `blocked` row's tick is disabled and a `moved` row says why, each reason a line under the leading
 cell, growing only that row to the two-line row. On touch the tick leads the row
 (a list row's check) and the reason leads its facts.
@@ -465,5 +466,5 @@ failed ink and log `qrTooLong` in dev.
 - `packages/ui-core/src/prose.ts`: `decodeHTML`
 - `apps/showcase/src/app/routes/_app/requests.tsx`: a windowed `Table` sorted by the server
 - `apps/showcase/src/app/routes/_app/assistant.tsx`: a streamed conversation
-- `apps/showcase/src/roster/scenes/table.tsx`: the comparison and wrapping column scenes
+- `apps/showcase/src/roster/scenes/table.tsx`: the comparison and wrapping column scenes, which judge a change's arrow and a row's tick box centred on their cells
 - `apps/showcase/src/roster/scenes/picker.tsx`, `picker-segments.tsx`, `pane.tsx`: the scenes that judge a pick's chips, its tracks and its collapsed name
