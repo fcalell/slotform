@@ -32,7 +32,6 @@ export type { GroupSpec, PlaceSpec } from "./roster/shell.ts";
 export type { Stage, StageEnd, StepState } from "./roster/stages.ts";
 export type { CountLink, MeterMark, StatSpec } from "./roster/stats.ts";
 export type {
-	CellValue,
 	ChangeCell,
 	ChoiceRegions,
 	ColumnWidth,

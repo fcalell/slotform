@@ -1,13 +1,10 @@
 import { preload } from "@slotform/query/preload";
-import {
-	useMutation,
-	useQueryClient,
-	useRead,
-} from "@slotform/query/tanstack-query";
+import { useMutation, useRead } from "@slotform/query/tanstack-query";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { Sheet } from "@slotform/react-ui/components/sheet";
-import { Table } from "@slotform/react-ui/components/table";
+import { type RowRegions, Table } from "@slotform/react-ui/components/table";
+import { sheetOf } from "@slotform/react-ui/lib/act";
 import { toast } from "@slotform/react-ui/lib/toast";
 import type { Option, TableColumn } from "@slotform/ui-core/descriptors";
 import { confirm } from "@slotform/ui-core/react/confirm";
@@ -72,7 +69,6 @@ const COLUMNS: TableColumn<Member>[] = [
 		key: "team",
 		label: "Team",
 		width: "measure-short",
-		edit: "input",
 		cell: (member) => member.team || null,
 	},
 	{
@@ -85,8 +81,23 @@ const COLUMNS: TableColumn<Member>[] = [
 	},
 ];
 
-const ROW = {
-	id: (member: Member) => member.id,
+const ROW: RowRegions<Member> = {
+	id: (member) => member.id,
+	act: (member) => ({
+		icon: "UsersRound",
+		label: `Change the team of ${member.name}`,
+		sheet: sheetOf({
+			title: "Change team",
+			description: member.name,
+			form: {
+				act: orpc.members.update,
+				given: { id: member.id },
+				values: { team: member.team },
+				fields: { team: { label: "Team" } },
+				submit: { label: "Save", done: `${member.name} saved` },
+			},
+		}),
+	}),
 };
 
 const PERMISSIONS = [
@@ -175,18 +186,8 @@ function Record(props: { member?: Member; onClose: () => void }) {
 }
 
 function MemberTable(props: { members: Read<readonly Member[]> }) {
-	const queryClient = useQueryClient();
 	const members = useRead(props.members) ?? [];
 	const [open, setOpen] = useState<string>();
-	const update = useMutation(
-		orpc.members.update.mutationOptions({
-			meta: { skipAutoInvalidation: true },
-			onSuccess: (next) =>
-				queryClient.setQueryData(orpc.members.list.queryKey(), (all) =>
-					all?.map((each) => (each.id === next.id ? next : each)),
-				),
-		}),
-	);
 	return (
 		<>
 			<Table
@@ -195,9 +196,6 @@ function MemberTable(props: { members: Read<readonly Member[]> }) {
 				row={ROW}
 				selected={open}
 				onOpen={setOpen}
-				onEdit={(id, _key, value) =>
-					update.mutateAsync({ id, team: String(value ?? "") })
-				}
 			/>
 			<Record
 				member={members.find((each) => each.id === open)}

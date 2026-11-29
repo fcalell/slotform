@@ -24,11 +24,6 @@ export const GroupName = createContext<{ labelledBy: string } | undefined>(
 	undefined,
 );
 
-export interface CellFit {
-	label: string;
-	starts: boolean;
-}
-
 export interface InlineFit {
 	label: string;
 	focus?: boolean;

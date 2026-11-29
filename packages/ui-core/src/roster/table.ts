@@ -18,29 +18,50 @@ export const tableEntry: RosterEntry = {
 	states: [...PRESS, "loading", "empty", "error", "selected", "more"],
 };
 
+/** A column's width: the short measure of a label or a quarter of the table's width. */
 export type ColumnWidth = "measure-short" | "1/4";
 
 interface ColumnBase {
+	/** The column's key, unique in the table. */
 	key: string;
+	/** The column's head, a short phrase that wraps to a second line before it cuts. */
 	label: string;
+	/** The column's width; without one it shares what the others leave, a column of figures standing at half the short measure. */
 	width?: ColumnWidth;
+	/** The head sorts the rows: words from A, figures and ages largest first, then turned over, then off. */
 	sortable?: boolean;
+	/** The cells wrap onto further lines and hyphenate instead of truncating; on touch the cell is the row's line. */
 	wrap?: boolean;
-	locked?: boolean;
+	/** The column starts out of the grid, shown again from the columns menu; the leading column is never hidden. */
 	hidden?: boolean;
 }
 
+/** A column by the kind of value its cells hold: `text`, `source` (mono), `number`, `chip` (on the column's `family`), `status`, `age` (an ISO moment) or `change` (a value before and after), its `cell` reading the value from an item. */
 export type TableColumn<T = never> = (
-	| (ColumnBase & { kind?: "text" | "source" | "number"; edit?: "input" })
-	| (ColumnBase & { kind: "chip"; family: ChipFamily; edit?: never })
-	| (ColumnBase & { kind: "status" | "age" | "change"; edit?: never })
-) & { cell: (item: T) => TableCell };
+	| (ColumnBase & {
+			/** The kind of value the cells hold. */
+			kind?: "text" | "source" | "number" | "status" | "age" | "change";
+	  })
+	| (ColumnBase & {
+			/** A column of chips. */
+			kind: "chip";
+			/** The chip family a string cell draws on. */
+			family: ChipFamily;
+	  })
+) & {
+	/** Reads the cell's value from the item. */
+	cell: (item: T) => TableCell;
+};
 
+/** A `change` cell's value: a null `before` is a value added, a null `after` a value removed. */
 export interface ChangeCell {
+	/** What the value was, a short phrase. */
 	before: string | null;
+	/** What the value is, a short phrase. */
 	after: string | null;
 }
 
+/** A cell's value by its column's kind: a string, a number, a status mark, a chip mark naming its own family, a change, or null for an empty cell. */
 export type TableCell =
 	| string
 	| number
@@ -49,36 +70,56 @@ export type TableCell =
 	| ChangeCell
 	| null;
 
+/** What a table says of a row beside its tick, each a short phrase under the row's leading cell. */
 export interface ChoiceRegions<T> {
+	/** Why the row cannot be ticked. */
 	blocked?: (item: T) => string | undefined;
+	/** Why a rule moved the row's tick. */
 	moved?: (item: T) => string | undefined;
 }
 
+/** The rows a table ticks, controlled. */
 export interface TableChoice<T> extends ChoiceRegions<T> {
+	/** The ticked ids. */
 	chosen: readonly string[];
+	/** Hears the set a tick makes; apply your rule and hand it back through `chosen`. */
 	onChange: (ids: string[]) => void;
 }
 
+/** The rows a table ticks over a paginated read, controlled. */
 export interface TablePick<T, Q = unknown> extends ChoiceRegions<T> {
+	/** The ids, or the query less the ids unticked, which a mutation takes whole. */
 	picked: Picked<Q>;
+	/** Hears the pick the viewer's tick makes. */
 	onPick: (picked: Picked<Q>) => void;
 }
 
-export type CellValue = string | number | null;
-
-export interface TableRowRegions<T, Q = unknown> {
+/** A table row's own regions, each read from the item; `A` and `M` are the act and menu entry a platform draws. */
+export interface TableRowRegions<
+	T,
+	Q = unknown,
+	A = IconAct | IconLinkAct,
+	M = MenuEntry,
+> {
+	/** The row's id, unique in the table. */
 	id: (item: T) => string;
+	/** The leading cell's link, so the row opens in a new tab. */
 	href?: (item: T) => Route | undefined;
-	editable?: (item: T) => boolean;
-	locked?: (item: T) => readonly string[] | undefined;
+	/** What is wrong with the row, a short phrase after its leading cell's name. */
 	warning?: (item: T) => string | undefined;
+	/** Where the row stands in a change set, its mark ahead of the name. */
 	change?: (item: T) => ChangeKind | undefined;
-	act?: (item: T) => IconAct | IconLinkAct | undefined;
-	more?: (item: T) => readonly MenuEntry[] | undefined;
+	/** The row's one act at its end, an icon act or a link carrying its own wiring. */
+	act?: (item: T) => A | undefined;
+	/** The row's other acts, in a menu after its act. */
+	more?: (item: T) => readonly M[] | undefined;
+	/** The drop this row is, as a `RowItem`'s `drop`. */
 	drop?: (item: T) => Drop<Q> | undefined;
 }
 
+/** A collection's rows as a drag's source. */
 export interface DragSource {
+	/** The kind of what a row carries. */
 	kind: string;
 }
 

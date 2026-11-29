@@ -10,14 +10,13 @@ import {
 	field,
 	fieldValue,
 } from "@slotform/ui-core/roster/input";
-import { FIGURES } from "@slotform/ui-core/roster/shared";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { useAct, useHeldDraft } from "../../lib/act.ts";
 import { caretAtEnd } from "../../lib/caret.ts";
 import { useCommit } from "../../lib/commit.ts";
-import type { CellFit, InlineFit } from "../../lib/field.ts";
+import type { InlineFit } from "../../lib/field.ts";
 import { BOX_FOCUS, useModality } from "../../lib/modality.ts";
 import { PAINT_CONTROL_HIDDEN } from "../../lib/paint.tsx";
 import type { InputKind, TextInputProps } from "./index.tsx";
@@ -32,7 +31,6 @@ const VALUE =
 const WRAPPED =
 	"block min-w-0 grow self-stretch -my-hairline resize-none field-sizing-content py-[calc((var(--spacing-control)-1lh)/2)] wrap-anywhere outline-none placeholder:text-ink-meta disabled:text-ink-disabled";
 const SEARCH_BOX = "grow";
-const CELL_NUMBER = "text-end";
 const UNIT = "shrink-0 truncate";
 const UNIT_DISABLED = "text-ink-disabled";
 
@@ -76,13 +74,11 @@ export function InputBase({
 	unit,
 	act,
 	autoFocus,
-	cell,
 	inline,
 	named,
 	painted: given,
 }: Omit<TextInputProps, "value"> & {
 	draft: Draft<string>;
-	cell?: CellFit;
 	inline?: InlineFit;
 	named?: string;
 	painted?: boolean;
@@ -93,7 +89,7 @@ export function InputBase({
 	const painted = given || (draft.painted && !ended);
 	const shown = painted || ended ? "" : (draft.value ?? "");
 	const which = kind ?? "text";
-	const wraps = which === "source" && !cell && !inline;
+	const wraps = which === "source" && !inline;
 	const edit = (next: string) => {
 		const one = wraps ? next.replace(/\r?\n/g, " ") : next;
 		draft.change(one);
@@ -130,14 +126,8 @@ export function InputBase({
 			autoCapitalize={which === "text" ? undefined : "off"}
 			spellCheck={which === "text" ? undefined : false}
 			placeholder={placeholder ?? (search ? words.search : undefined)}
-			aria-label={
-				cell?.label ??
-				inline?.label ??
-				named ??
-				(search ? words.search : undefined)
-			}
-			tabIndex={cell ? -1 : undefined}
-			autoFocus={autoFocus ?? (cell?.starts || inline?.focus)}
+			aria-label={inline?.label ?? named ?? (search ? words.search : undefined)}
+			autoFocus={autoFocus ?? inline?.focus}
 			ref={autoFocus ? caretAtEnd : undefined}
 			render={(control, state) => (
 				// biome-ignore lint/a11y/noStaticElementInteractions: a press forwards focus to the input, which the keyboard reaches itself
@@ -170,12 +160,7 @@ export function InputBase({
 					) : (
 						<input
 							{...control}
-							className={cn(
-								fieldValue({ kind: surface }),
-								cell && which === "number" && FIGURES,
-								VALUE,
-								cell && which === "number" && CELL_NUMBER,
-							)}
+							className={cn(fieldValue({ kind: surface }), VALUE)}
 						/>
 					)}
 					{which === "number" && unit ? (
@@ -204,12 +189,11 @@ export function InputBase({
 	);
 }
 
-/** An Input that holds its own draft, as a bare one, a cell and a rule's term do; a rejection toasts. Outside the package's exports. */
+/** An Input that holds its own draft, as a bare one and a rule's term do; a rejection toasts. Outside the package's exports. */
 export function HeldInput({
 	value,
 	...rest
 }: TextInputProps & {
-	cell?: CellFit;
 	inline?: InlineFit;
 	named?: string;
 	painted?: boolean;

@@ -301,6 +301,9 @@ These are not visible to the import check. Search for each.
 | `useReasonShown` result | none | `{ host, reason }` |
 | Guide pages | one `rules.md`, `containers.md`, `content.md`, `canvas.md`, `screens.md` per plugin; ui-core `voice.md` whole | split by topic, each under 600 words; `.slotform/guide.md` lists the new pages after `slotform generate`, and a consumer's own link to a moved section follows its page |
 | Scaffold import alias (a new `slotform init` project) | none | `"imports": { "#/*": "./src/*" }` in `package.json` |
+| `Table` (`@slotform/react-ui/components/table`) | `onEdit`, a column's `edit` and `locked`, the row regions `editable` and `locked`; `onOpen` required beside `onEdit` | removed: the edit moves to a sheet the row's act opens, `act: (item) => ({ icon, label, sheet: sheetOf({ title, form }) })` (`sheetOf` from `@slotform/react-ui/lib/act`); `onOpen` is optional |
+| `@slotform/ui-core/descriptors` | `CellValue` | removed with the Table's in-cell edit |
+| `@slotform/ui-core/list-state` | `tableRecords(items, …)`, `cellEdit`, `cellLocked`, `chooseHead`, `chooseRow`, `chooseAllToggled`, `turnedOver`, `columnFloor`, `TOUCH_FACT_FITS`, `ChangeCellKind`; `TableRecord`'s `editable` and `locked` | `tableRecord(item, …)` for one record; the rest removed |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's
 `#/*` means renaming every `#src/` import in the app.

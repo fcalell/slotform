@@ -1,6 +1,7 @@
 import { Table } from "@slotform/react-ui/components/table";
-import type { TableColumn } from "@slotform/ui-core/descriptors";
+import type { ChangeKind, TableColumn } from "@slotform/ui-core/descriptors";
 import type { Tone } from "@slotform/ui-core/tokens";
+import { useState } from "react";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
 
@@ -124,6 +125,128 @@ const MEMBER_ROW = { id: (m: Member) => m.id };
 const OWNER_KEPT = (m: Member) =>
 	m.role === "Owner" ? "The owner cannot be removed." : undefined;
 
+interface Setting {
+	id: string;
+	name: string;
+	before: string | null;
+	after: string | null;
+	plan: string;
+	state: Tone;
+	at: string;
+	key: string;
+	size: number;
+	note: string;
+	warning?: string;
+	change?: ChangeKind;
+}
+
+const SETTINGS: readonly Setting[] = [
+	{
+		id: "set_region",
+		name: "Primary region",
+		before: "Frankfurt",
+		after: "Dublin",
+		plan: "Team",
+		state: "running",
+		at: "2026-06-02T10:00:00Z",
+		key: "region.primary",
+		size: 3,
+		note: "Moves every new deploy to the Dublin edge once the change set publishes",
+		change: "changed",
+	},
+	{
+		id: "set_cache",
+		name: "Image cache",
+		before: null,
+		after: "30 days",
+		plan: "Pro",
+		state: "done",
+		at: "2026-03-14T08:30:00Z",
+		key: "cache.images",
+		size: 1280,
+		note: "Long-lived assets",
+		change: "added",
+		warning: "Purges on the next deploy",
+	},
+	{
+		id: "set_logs",
+		name: "Request logs",
+		before: "7 days",
+		after: null,
+		plan: "Team",
+		state: "failed",
+		at: "2025-12-01T16:45:00Z",
+		key: "logs.requests",
+		size: 42,
+		note: "Retention drops to the plan's floor",
+		change: "removed",
+	},
+];
+
+const SETTING_COLUMNS: TableColumn<Setting>[] = [
+	{ key: "name", label: "Setting", sortable: true, cell: (s) => s.name },
+	{
+		key: "value",
+		label: "Value",
+		kind: "change",
+		cell: (s) => ({ before: s.before, after: s.after }),
+	},
+	{
+		key: "plan",
+		label: "Plan",
+		kind: "chip",
+		family: "teal",
+		cell: (s) => s.plan,
+	},
+	{
+		key: "state",
+		label: "Rollout",
+		kind: "status",
+		cell: (s) => ({ tone: s.state }),
+	},
+	{ key: "at", label: "Changed", kind: "age", cell: (s) => s.at },
+	{ key: "key", label: "Key", kind: "source", cell: (s) => s.key },
+	{
+		key: "size",
+		label: "Size",
+		kind: "number",
+		sortable: true,
+		cell: (s) => s.size,
+	},
+	{ key: "note", label: "Note", wrap: true, cell: (s) => s.note },
+];
+
+const SETTING_ROW = {
+	id: (s: Setting) => s.id,
+	warning: (s: Setting) => s.warning,
+	change: (s: Setting) => s.change,
+	act: (s: Setting) => ({
+		icon: "Undo2" as const,
+		label: `Revert ${s.name}`,
+		onAct: () => {},
+	}),
+	more: (s: Setting) => [{ label: `Copy ${s.key}`, onAct: () => {} }],
+};
+
+function TickedMembers() {
+	const [chosen, setChosen] = useState<string[]>([]);
+	return (
+		<Table
+			columns={MEMBER_COLUMNS}
+			items={MEMBERS}
+			row={MEMBER_ROW}
+			choose={{ chosen, onChange: setChosen, blocked: OWNER_KEPT }}
+		/>
+	);
+}
+
+const intoGrid = async (tab: () => Promise<void>) => {
+	for (let step = 0; step < 8; step++) {
+		await tab();
+		if (document.activeElement instanceof HTMLTableCellElement) return;
+	}
+};
+
 const NO_DEPLOYS = {
 	sentence: "Nothing has been deployed yet.",
 	act: { label: "Open projects", href: "/projects" },
@@ -192,6 +315,69 @@ export const examples = {
 			play: async ({ canvas, userEvent }) => {
 				const columns = canvas.queryByRole("button", { name: "Columns" });
 				if (columns) await userEvent.click(columns);
+			},
+		},
+	},
+	settings: {
+		rest: () => (
+			<Table
+				columns={SETTING_COLUMNS}
+				items={SETTINGS}
+				row={SETTING_ROW}
+				current="set_logs"
+				onOpen={() => {}}
+			/>
+		),
+		selected: () => (
+			<Table
+				columns={SETTING_COLUMNS}
+				items={SETTINGS}
+				row={SETTING_ROW}
+				selected="set_cache"
+				onOpen={() => {}}
+			/>
+		),
+	},
+	deploysSorted: {
+		rest: {
+			render: () => (
+				<Table
+					columns={DEPLOY_COLUMNS}
+					items={DEPLOYS}
+					row={DEPLOY_ROW}
+					empty={NO_DEPLOYS}
+					onOpen={() => {}}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				const head = canvas.queryByRole("button", { name: "Started" });
+				if (head) await userEvent.click(head);
+			},
+		},
+	},
+	deploysCursor: {
+		focus: {
+			render: () => (
+				<Table
+					columns={DEPLOY_COLUMNS}
+					items={DEPLOYS}
+					row={DEPLOY_ROW}
+					empty={NO_DEPLOYS}
+					onOpen={() => {}}
+				/>
+			),
+			play: async ({ userEvent }) => {
+				await intoGrid(() => userEvent.tab());
+				await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+			},
+		},
+	},
+	membersRange: {
+		selected: {
+			render: () => <TickedMembers />,
+			play: async ({ userEvent }) => {
+				await intoGrid(() => userEvent.tab());
+				await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}");
 			},
 		},
 	},

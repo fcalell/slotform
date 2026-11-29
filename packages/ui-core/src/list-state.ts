@@ -5,10 +5,7 @@ import type {
 	ChoiceRegions,
 	ColumnWidth,
 	Drop,
-	IconAct,
-	IconLinkAct,
 	IconName,
-	MenuEntry,
 	Option,
 	OptionGroup,
 	OptionLeading,
@@ -341,75 +338,50 @@ export function filterChip(
 		: `${label}: ${value.length} ${nounOf(label)}`;
 }
 
-export interface TableRecord {
+export interface TableRecord<A = unknown, M = unknown> {
 	id: string;
 	href: Route | undefined;
-	editable: boolean;
-	locked: readonly string[] | undefined;
 	warning: string | undefined;
 	change: ChangeKind | undefined;
 	blocked: string | undefined;
 	moved: string | undefined;
-	act: IconAct | IconLinkAct | undefined;
-	more: readonly MenuEntry[] | undefined;
+	act: A | undefined;
+	more: readonly M[] | undefined;
 	drop: Drop | undefined;
 	cells: Readonly<Record<string, TableCell>>;
 }
 
-export function tableRecords<T>(
-	items: readonly T[],
+export function tableRecord<T, A, M>(
+	item: T,
 	columns: readonly TableColumn<T>[],
-	row: TableRowRegions<T>,
-	choose?: ChoiceRegions<T>,
-	painted = false,
-): TableRecord[] {
-	const region = <R>(fn: (item: T) => R, item: T): R =>
-		painted ? (painting(fn, item) as R) : fn(item);
-	return items.map((item) => ({
-		id: region(row.id, item),
-		href: row.href && region(row.href, item),
-		editable: row.editable ? region(row.editable, item) : true,
-		locked: row.locked && region(row.locked, item),
-		warning: row.warning && region(row.warning, item),
-		change: row.change && region(row.change, item),
-		blocked: choose?.blocked && region(choose.blocked, item),
-		moved: choose?.moved && region(choose.moved, item),
+	row: TableRowRegions<T, unknown, A, M>,
+	choose: ChoiceRegions<T> | undefined,
+	painted: boolean,
+): TableRecord<A, M> {
+	return {
+		id: painting(painted, row.id, item),
+		href: row.href && painting(painted, row.href, item),
+		warning: row.warning && painting(painted, row.warning, item),
+		change: row.change && painting(painted, row.change, item),
+		blocked: choose?.blocked && painting(painted, choose.blocked, item),
+		moved: choose?.moved && painting(painted, choose.moved, item),
 		act: painted ? undefined : row.act?.(item),
 		more: painted ? undefined : row.more?.(item),
 		drop: painted ? undefined : row.drop?.(item),
 		cells: Object.fromEntries(
-			columns.map((column) => [column.key, region(column.cell, item)]),
+			columns.map((column) => [
+				column.key,
+				painting(painted, column.cell, item),
+			]),
 		),
-	}));
-}
-
-export function cellEdit(
-	column: TableColumn,
-	leading: boolean,
-	edits: boolean,
-	row: TableRecord,
-): TableColumn["edit"] {
-	if (!edits || leading || column.locked || !row.editable) return undefined;
-	if (row.locked?.includes(column.key)) return undefined;
-	return column.edit;
-}
-
-export function cellLocked(
-	column: TableColumn,
-	leading: boolean,
-	edits: boolean,
-	row: TableRecord,
-): boolean {
-	if (!edits || column.locked) return false;
-	if (row.locked?.includes(column.key) !== true) return false;
-	return leading || column.edit !== undefined;
+	};
 }
 
 export function tickable(rows: readonly TableRecord[]): TableRecord[] {
 	return rows.filter((row) => row.blocked === undefined);
 }
 
-export function chooseHead(
+function chooseHead(
 	rows: readonly TableRecord[],
 	chosen: readonly string[],
 ): boolean | "mixed" {
@@ -418,28 +390,6 @@ export function chooseHead(
 	const ticked = reach.filter((row) => held.has(row.id)).length;
 	if (ticked === 0) return false;
 	return ticked === reach.length ? true : "mixed";
-}
-
-export function chooseRow(
-	chosen: readonly string[],
-	id: string,
-	on: boolean,
-): string[] {
-	const rest = chosen.filter((each) => each !== id);
-	return on ? [...rest, id] : rest;
-}
-
-export function chooseAllToggled(
-	rows: readonly TableRecord[],
-	chosen: readonly string[],
-): string[] {
-	const reach = tickable(rows).map((row) => row.id);
-	if (chooseHead(rows, chosen) === true) {
-		const reached = new Set(reach);
-		return chosen.filter((id) => !reached.has(id));
-	}
-	const held = new Set(chosen);
-	return [...chosen, ...reach.filter((id) => !held.has(id))];
 }
 
 export interface Chooser {
@@ -465,16 +415,25 @@ export function idsChooser(
 ): Chooser {
 	const reach = tickable(rows).map((row) => row.id);
 	const held = new Set(chosen);
+	const head = chooseHead(rows, chosen);
 	return {
 		ticked: (id) => held.has(id),
 		pick: { ids: [...chosen] },
-		head: chooseHead(rows, chosen),
-		tick: (id, on) => change(chooseRow(chosen, id, on)),
+		head,
+		tick: (id, on) => {
+			const rest = chosen.filter((each) => each !== id);
+			change(on ? [...rest, id] : rest);
+		},
 		tickSet: (on, off) => {
 			const moved = new Set([...on, ...off]);
 			change([...chosen.filter((id) => !moved.has(id)), ...on]);
 		},
-		toggleAll: () => change(chooseAllToggled(rows, chosen)),
+		toggleAll: () =>
+			change(
+				head === true
+					? chosen.filter((id) => !reach.includes(id))
+					: [...chosen, ...reach.filter((id) => !held.has(id))],
+			),
 		count: chosen.length,
 		of: reach.length,
 		onAll: (all) => change(all ? reach : []),
@@ -608,7 +567,7 @@ export function optionReads(rows: readonly PickingRow[]): Selection<unknown>[] {
 	});
 }
 
-export const TOUCH_FACT_FITS = MEASURE_CHARACTERS["measure-short"];
+const TOUCH_FACT_FITS = MEASURE_CHARACTERS["measure-short"];
 
 export function touchFacts(
 	values: readonly string[],
@@ -704,7 +663,7 @@ export function columnWidth(
 	return WORD_KINDS.includes(column.kind) ? "measure-short" : undefined;
 }
 
-export function columnFloor(
+function columnFloor(
 	column: Pick<TableColumn, "label"> &
 		Partial<Pick<TableColumn, "width" | "kind">>,
 	age: number,
@@ -950,11 +909,11 @@ const STATUS_SEVERITY: Record<Tone, number> = {
 	failed: 6,
 };
 
-export function sorted(
-	rows: readonly TableRecord[],
+export function sorted<R extends TableRecord>(
+	rows: readonly R[],
 	columns: readonly TableColumn[],
 	sort: Sort | undefined,
-): readonly TableRecord[] {
+): readonly R[] {
 	const column = columns.find((c) => c.key === sort?.key);
 	if (!sort || !column) return rows;
 	const sign = sort.direction === "ascending" ? 1 : -1;
@@ -976,7 +935,7 @@ export function sorted(
 	return keyed.map((each) => each.row);
 }
 
-export type ChangeCellKind = Exclude<ChangeKind, "unchanged" | "stale">;
+type ChangeCellKind = Exclude<ChangeKind, "unchanged" | "stale">;
 
 export function isChangeCell(cell: TableCell | undefined): cell is ChangeCell {
 	return typeof cell === "object" && cell !== null && "before" in cell;
@@ -1099,10 +1058,6 @@ export function firstDirection(
 	return FIGURE_KINDS.includes(column.kind) ? "descending" : "ascending";
 }
 
-/** The direction opposite to `direction`. */
-export const turnedOver = (direction: Sort["direction"]): Sort["direction"] =>
-	direction === "ascending" ? "descending" : "ascending";
-
 /** A header pressed again turns its sort over, then off; another column sorts in its first direction. */
 export function nextSort(
 	sort: Sort | undefined,
@@ -1112,7 +1067,7 @@ export function nextSort(
 	const first = firstDirection(column);
 	if (sort?.key !== key) return { key, direction: first };
 	return sort.direction === first
-		? { key, direction: turnedOver(first) }
+		? { key, direction: first === "ascending" ? "descending" : "ascending" }
 		: undefined;
 }
 

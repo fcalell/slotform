@@ -44,6 +44,7 @@ import {
 } from "@slotform/ui-core/roster/row";
 import {
 	BLOCK_IN,
+	CHOSEN_PRESS_WASH,
 	DROP_ON,
 	FIGURES,
 	FLOW_IN,
@@ -133,7 +134,6 @@ const TEXT_READS = "basis-[min(100%,var(--container-measure-short))]";
 const LINE_FIRST = "items-start self-stretch";
 const TEXT_FIRST = "min-h-line-body justify-center";
 const LABEL = "wrap-normal text-start";
-const CHOSEN_PRESS = "hover:bg-wash-selected-hover active:bg-wash-press";
 const HIT = "absolute inset-0 focus-visible:-outline-offset-2";
 const TREE_ITEM = "focus-visible:-outline-offset-2";
 const TREE_WASH =
@@ -984,7 +984,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 						)
 					: cn(
 							current && ROW_CURRENT_BAR,
-							live && (current ? CHOSEN_PRESS : PRESS_WASH),
+							live && (current ? CHOSEN_PRESS_WASH : PRESS_WASH),
 						),
 				tree && TREE_ITEM,
 				draggable && "touch:select-none",

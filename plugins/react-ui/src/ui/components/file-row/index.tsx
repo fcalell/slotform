@@ -16,7 +16,11 @@ import {
 	fileCount,
 	filePathPart,
 } from "@slotform/ui-core/roster/section";
-import { PRESS_WASH, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
+import {
+	CHOSEN_PRESS_WASH,
+	PRESS_WASH,
+	YIELDS_FIRST,
+} from "@slotform/ui-core/roster/shared";
 import { isCurrent } from "@slotform/ui-core/route";
 import { sameBy } from "@slotform/ui-core/same-by";
 import { memo } from "react";
@@ -28,7 +32,6 @@ import { Painted } from "../../lib/paint.tsx";
 import { Roll, Swap } from "../../lib/swap.tsx";
 
 const ROW = "relative flex items-center min-h-row";
-const CHOSEN_PRESS = "hover:bg-wash-selected-hover active:bg-wash-press";
 const HIT = "absolute inset-0 focus-visible:-outline-offset-2";
 const MARK = "flex shrink-0";
 const LEADING = "flex shrink-0 items-center justify-center text-ink-meta";
@@ -108,7 +111,7 @@ function FileRowBase({
 			className={cn(
 				row({ state: current ? "selected" : "rest" }),
 				ROW,
-				hit && (current ? CHOSEN_PRESS : PRESS_WASH),
+				hit && (current ? CHOSEN_PRESS_WASH : PRESS_WASH),
 			)}
 		>
 			{hit}

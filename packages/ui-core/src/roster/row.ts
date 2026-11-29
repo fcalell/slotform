@@ -108,8 +108,6 @@ export const DEFINITION_ABSENT = "text-ink-meta";
 
 export const ROW_RETRY = "size-control";
 
-export const LOCK_GLYPH = "shrink-0 text-ink-meta";
-
 export const TREE_RAIL = "w-stack border-r border-edge";
 
 export const TREE_BLEED = "-my-gap";

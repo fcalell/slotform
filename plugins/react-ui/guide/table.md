@@ -12,8 +12,7 @@ a `Table` takes, its columns and row regions, the rows a viewer ticks, its keys 
 | `empty` | what the table says in its own box when its `items` selection answers none, `{ sentence, act? }` (`act` an act that runs, or a `{ label, href }`): a constant from the parent, so a screen with a filter on gives the sentence for it; the `Toolbar` and the `Pane` above stand through it, and without it the generic sentence stands |
 | `selected` | the open record's id, washed as selected |
 | `current` | the id of the current row, apart from the open record (what is playing, the step a run is at): the current bar at the row's start and `aria-current`, never a fill; on touch the bar and the wash |
-| `onOpen` | opens a record: a press on its row, or Enter on any of its cells but an editable one |
-| `onEdit(id, key, value)` | hears each committed edit of a cell whose column has `edit: "input"`; return the save's promise and the cell holds the viewer's value while it pends, a refusal putting it back with its reason. A table that edits also takes `onOpen`, since a phone edits through the record it shows |
+| `onOpen` | opens a record: a press on its row, or Enter on any of its cells |
 | `choose` | the rows the viewer ticks ([choosing rows](#choosing-rows)) |
 | `drag`, `reorder` | rows dragged onto a drop, or moved within the grid while it is unsorted ([drag, drop and reorder](./drag.md)) |
 
@@ -34,14 +33,12 @@ const COLUMNS: TableColumn<Task>[] = [
 | --- | --- |
 | `key` | the column's key, unique in the table |
 | `label` | its head, a short phrase that wraps between its words to a second line before it cuts |
-| `kind` | `text` (the default), `source` (mono) and `number` edit; `chip`, `status`, `age` (an ISO moment) and `change` (`{ before, after }`) are read only |
+| `kind` | `text` (the default), `source` (mono), `number`, `chip`, `status`, `age` (an ISO moment) or `change` (`{ before, after }`) |
 | `cell` | reads the cell's value from the item: a string, a number, a `StatusMark`, a change, `null` for empty; a `chip` cell returns the label (on the column's `family`) or `{ label, family }` for a hue of its own |
 | `family` | a `chip` column's chip family |
 | `sortable` | its head sorts: words from A, figures and ages largest first, then turned over, then off; over a paginated read whose procedure declares `sort` the server sorts |
 | `width` | `measure-short` or `1/4`; with none, a `number` column stands at half the short measure, an `age` column at its longest relative word ("59 seconds ago"), a `chip` or `status` column at the short measure, a text or `source` column whose values are all short (a short measure of characters or fewer, or none) at its widest value, and any other text or `source` column shares what is left, never under the short measure |
 | `wrap` | its cells wrap and hyphenate instead of truncating; on touch the cell is the row's `line` |
-| `edit` | `"input"`: its cells edit in place (`text`, `source`, `number`) |
-| `locked` | read only in this table: its cells never edit and its head draws a lock |
 | `hidden` | starts out of the grid; the leading column is never hidden |
 
 When the columns outrun the page the grid scrolls sideways inside its card under the frozen leading column, never the page. A table with eight or more columns, or any hidden one, draws a columns menu at the end of a bar over the grid (a check row per column after the leading one, a Reset row at its end), and the browser keeps what the viewer chose per table, named by its `label` and its columns' keys, so it holds as a record opens beside it; where the device keeps nothing it holds for the visit. A windowed read's total stands over the grid, formatted.
@@ -52,8 +49,6 @@ When the columns outrun the page the grid scrolls sideways inside its card under
 | --- | --- |
 | `id` | the row's id, unique in the table |
 | `href` | the leading cell's link, so the row opens in a new tab |
-| `editable` | `false`: its cells draw the plain value, no mark, no act, for a row that is simply not editable in place |
-| `locked` | the column keys it draws read only with the lock, the hold of an open change set |
 | `warning` | what is wrong with the row, after its leading cell's name |
 | `change` | where the row stands in a change set, its mark ahead of the name |
 | `act` | the row's one act at its end, with its wiring: an `IconAct` or an `IconLinkAct` (`node_modules/@slotform/ui-core/guide/links.md#icon-acts`) |
@@ -68,6 +63,16 @@ row={{
   act: (t) => ({ icon: "Check", label: `Complete ${t.title}`, onAct: () => complete.mutateAsync(t.id) }),
   more: (t) => [{ label: "Copy title", onAct: () => copy(t.title) }],
 }}
+```
+
+A cell never edits. A row's values change in a sheet its act opens, the form's `act` the update procedure:
+
+```tsx
+act: (m) => ({
+  icon: "UsersRound",
+  label: `Change the team of ${m.name}`,
+  sheet: sheetOf({ title: "Change team", form: { act: orpc.members.update, given: { id: m.id }, values: { team: m.team }, fields: { team: { label: "Team" } } } }),
+}),
 ```
 
 ## Choosing rows
@@ -104,7 +109,7 @@ The grid is one Tab stop and its keyboard is a cell cursor: the arrows move by a
 
 | Key | Does |
 | --- | --- |
-| Enter | opens the active row from any cell (its `href` or `onOpen`); on an editable cell it starts the edit; where the row opens nothing it runs the row's `act` |
+| Enter | opens the active row from any cell (its `href` or `onOpen`); where the row opens nothing it runs the row's `act` |
 | Shift+Enter | runs the row's `act` from any cell |
 | Context Menu, Shift+F10 | opens the row's `more` |
 | Enter or Space on the acts cell | presses its act, else its menu |

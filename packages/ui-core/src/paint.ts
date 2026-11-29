@@ -106,7 +106,18 @@ export function paintShape(role: PaintRole, at = 0, locale?: string): string {
 	return role === "figure" ? groupZeros(text, locale) : text;
 }
 
-export function painting<T, R>(fn: (item: T) => R, item: T): R | T {
+/** Runs a region over an item; while `painted`, a region that throws on the stand-in answers the stand-in in its place. */
+export function painting<T, R>(
+	painted: boolean,
+	fn: (item: T) => R,
+	item: T,
+): R;
+export function painting(
+	painted: boolean,
+	fn: (item: unknown) => unknown,
+	item: unknown,
+): unknown {
+	if (!painted) return fn(item);
 	try {
 		return fn(item);
 	} catch {

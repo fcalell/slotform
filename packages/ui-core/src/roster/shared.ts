@@ -153,6 +153,8 @@ export const DROP_ON =
 export const YIELDS_FIRST = "shrink-10000000";
 
 export const PRESS_WASH = "hover:bg-wash-hover active:bg-wash-press";
+export const CHOSEN_PRESS_WASH =
+	"hover:bg-wash-selected-hover active:bg-wash-press";
 
 export const EMPTY_LINE = "flex flex-col items-center text-center gap-gap";
 
