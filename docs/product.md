@@ -32,8 +32,7 @@ tests and agents, and the rest is cost no product has asked for.
 `api.slots.workerSource`, `cloudflare.slots.wranglerToml`, `vite.slots.viteConfig`,
 `react.slots.entrySource` / `htmlSource` / `providersSource`, `expo.slots.entrySource`,
 `nativeUi.slots.appCssSource`. CLI-level lifecycle slots (`cliSlots.artifactFiles`,
-`cliSlots.devProcesses`, …) are the cross-cutting sinks every command consumes
-([slot catalog](./architecture/slot-catalog.md)). Plugins never import each other to coordinate;
+`cliSlots.devProcesses`, …) are the cross-cutting sinks every command consumes. Plugins never import each other to coordinate;
 they contribute typed values to one another's slots and read shared values through derived slots.
 Cross-plugin handoff happens through the slot graph, never through shared mutable state.
 
@@ -42,7 +41,7 @@ Cross-plugin handoff happens through the slot graph, never through shared mutabl
 A project can use just the UI, just the database, or the full stack. Plugins declare typed slot
 contributions; the framework resolves dataflow once per command. There is no plugin firing order to
 think about: data dependencies are the order, and the bug class of ordering surprises is
-structurally dead ([ordering by data](./architecture/slot-graph.md#ordering-by-data)).
+structurally dead.
 
 ## Features live in the plugin that owns the domain; core stays domain-agnostic
 
@@ -59,7 +58,6 @@ wrong place.
 ## Plugins share one contract
 
 Every plugin, first-party or third-party, is built with `plugin()`, declares typed `slots`,
-contributes typed payloads, and speaks the same AST-spec vocabulary
-([plugin authoring](./architecture/plugin-authoring.md)). A third-party plugin
+contributes typed payloads, and speaks the same AST-spec vocabulary. A third-party plugin
 (`@acme/slotform-plugin-widget`) composes with the official ones: same factory, same slot system, same
 dependency rules. Extending the framework extends that shared interface; it never ships a new one.

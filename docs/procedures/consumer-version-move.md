@@ -3,7 +3,7 @@
 How a consumer that pinned a Slotform commit (`github:fcalell/slotform#<sha>&path:/plugins/db`) or
 links a checkout (`link:../slotform/plugins/db`) moves to a published version once the registry
 holds it. The version rule it moves onto is in
-[releasing](../architecture/releasing.md#the-version-rule). A pin under the old names
+[publishing](publishing.md#the-version-rule). A pin under the old names
 (`"@fcalell/plugin-db": "github:fcalell/stack#<sha>&path:/plugins/db"`) moves its names first
 ([the app's names](consumer-migration.md#the-apps-names)); the `overrides` and `allowBuilds` entries
 of step 2 then carry `@fcalell/` and `github.com/fcalell/stack` in place of the names shown.
@@ -28,16 +28,14 @@ of step 2 then carry `@fcalell/` and `github.com/fcalell/stack` in place of the 
    - The `allowBuilds` keys of the form `"@slotform/<name>@git+https://github.com/fcalell/slotform.git": true`;
    - `childConcurrency` and `networkConcurrency`, which only the git prepares needed.
 
-   Then add `minimumReleaseAgeExclude: ["@slotform/*"]` if it is not there
-   ([installing Slotform](../architecture/consumer-project.md#installing-slotform)).
+   Then add `minimumReleaseAgeExclude: ["@slotform/*"]` if it is not there.
 3. Run `pnpm install`.
 4. Check that the lockfile holds no `github.com/fcalell/slotform`, `github.com/fcalell/stack` or
-   `link:` entry and one copy of each Slotform package ([the count](../architecture/releasing.md#peers-one-copy-of-each-slotform-package)).
+   `link:` entry and one copy of each Slotform package.
 5. Run `slotform generate`, then the consumer's `pnpm check`.
 
 ## After the move
 
 `pnpm update "@slotform/*"` moves every Slotform package together. A review round that fixes Slotform
-runs `slotform link <checkout>` and `slotform unlink` when it ends
-([a linked app](../architecture/consumer-project.md#a-linked-app)), and the pin moves to the next
+runs `slotform link <checkout>` and `slotform unlink` when it ends, and the pin moves to the next
 version.

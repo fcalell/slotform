@@ -6,8 +6,7 @@ layout, which registers those ids with the client. `slotform generate` writes ea
 key (`organizationId`, `projectId`, or none) beside its input schema, and the binding's query utils
 set the registered id as that key of every scoped call's input, so a screen writes no scope id and
 no hook. The id still arrives in the input, so the scope middleware and the query key are
-unchanged: two organizations' `projects.list` never share a cache entry. Which id wins and the
-throw on a missing one are under [scope](../architecture/plugins/api.md#scope).
+unchanged: two organizations' `projects.list` never share a cache entry.
 
 **Why.** A procedure's scope id arrives in its input (the config adds `<scope>Id` to the schema and
 the middleware resolves the chain before validation). Measured on one consumer: 43 procedures

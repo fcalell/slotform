@@ -7,7 +7,7 @@ A plugin-driven TypeScript full-stack framework: Hono on Cloudflare Workers or N
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 > [!WARNING]
-> **Alpha.** Slotform is under active development. Plugin slots, generated files and CLI commands may change between minor versions; install by [the version rule](docs/architecture/releasing.md#the-version-rule) and read each release's notes before upgrading. It runs two in-repo apps and one external consumer, and has no other users.
+> **Alpha.** Slotform is under active development. Plugin slots, generated files and CLI commands may change between minor versions; install by [the version rule](docs/procedures/publishing.md#the-version-rule) and read each release's notes before upgrading. It runs one in-repo app and three external consumers, and has no other users.
 
 A project is a `slotform.config.ts`, a `domain`, a `plugins` array, and its own business logic:
 
@@ -50,10 +50,8 @@ pnpm exec slotform init my-app
 - **Auth**: Better Auth integration, RBAC, access control (`@slotform/auth`).
 - **API**: Hono + oRPC behind a procedure builder with auth, rate limiting, and a typed client (`@slotform/api`).
 - **Web**: React on Vite with TanStack Router file routes, the React Compiler, and the HTML shell (`@slotform/react`).
-- **UI**: one design system, `@slotform/ui-core`. On the web its stylesheet, fonts, words and showcase over Tailwind v4 (`@slotform/react-ui`); on the phone its roster in React Native + uniwind (`@slotform/native-ui`).
+- **UI**: one design system, `@slotform/ui-core`. On the web its stylesheet, fonts, words and showcase over Tailwind v4 (`@slotform/react-ui`).
 - **Tooling**: one `slotform` CLI for init, dev, build, deploy. TypeScript and Biome presets included.
-
-Every package, plugin and command: [`docs/architecture.md`](docs/architecture.md).
 
 ## Status
 
@@ -62,7 +60,6 @@ Slotform is alpha. This table says what the two in-repo apps exercise and what n
 | Surface | State |
 |---------|-------|
 | Showcase app (web): `vite`, `react`, `react-ui`, `screens`, `api`, `cloudflare` target | Exercised by an in-repo app |
-| Phone app (React Native): `expo`, `native-ui`, `api`, `db`, `auth`, `cloudflare` target | Exercised by an in-repo app |
 | `node` target | Exercised by one consumer outside this repo (a long-running server); no in-repo app uses it |
 | Windows | Untested |
 | Third-party plugins | Less exercised: supported by design, no known plugin outside this repo |
@@ -70,10 +67,8 @@ Slotform is alpha. This table says what the two in-repo apps exercise and what n
 
 ## Documentation
 
-- [`docs/index.md`](docs/index.md): a reading list per kind of task, then every page.
 - [`docs/product.md`](docs/product.md): what the framework is for.
-- [`docs/architecture.md`](docs/architecture.md): the packages, plugins and dependency graph, linking every architecture page.
-- Each package's `README.md`: its install, guide pages and exports; [`docs/architecture.md`](docs/architecture.md#plugins) lists them.
+- Each package's `README.md`: its install, guide pages and exports.
 - The guide pages, how to build on Slotform, in `packages/*/guide/` and `plugins/*/guide/`.
 
 ## Contributing
@@ -81,13 +76,12 @@ Slotform is alpha. This table says what the two in-repo apps exercise and what n
 See [CONTRIBUTING.md](CONTRIBUTING.md). The repository's commands:
 
 ```bash
-pnpm check            # Type-check every package, run the tests, then lint (Biome)
+pnpm check            # Type-check every package, lint (Biome) and check comments
 pnpm build            # Compile every package's src/ to dist/ and build the apps
 pnpm showcase         # Build the showcase's dependencies and serve it on :3000
-pnpm stories          # Storybook for the roster, on :6006
 ```
 
-In this repo `pnpm install` builds every package through its `prepare`, and `pnpm turbo run build` rebuilds after a source change. Which entries ship compiled in `dist/`: [build and exports](docs/architecture/conventions.md#build-and-exports). Taking Slotform from npm or linking a checkout: [installing Slotform](docs/architecture/consumer-project.md#installing-slotform).
+In this repo `pnpm install` builds every package through its `prepare`, and `pnpm turbo run build` rebuilds after a source change.
 
 ## Security
 

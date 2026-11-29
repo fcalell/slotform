@@ -1,7 +1,10 @@
 # Publishing
 
-The owner's runbook for publishing a release of the public packages to npm. What is published, the
-version rule and the check it runs are in [releasing](../architecture/releasing.md).
+The owner's runbook for publishing a release of the public packages to npm.
+
+## The version rule
+
+Every public package carries one version, and a release publishes all of them or none. On `0.x` a breaking change bumps the minor and everything else the patch; from `1.0.0`, semver. The bump goes through changesets: `pnpm changeset` goes with each user-facing change.
 
 ## Once per machine
 
@@ -21,9 +24,8 @@ and running it again resumes.
    part-way). When npm holds it on every one, the run goes straight to Record, and it stops,
    nothing to release, once the tag `v<version>` is on origin too.
 4. **Prove**, when npm lacks the version. `pnpm turbo run build`, the one build `pnpm pack` and
-   `pnpm publish` ship (a package's `prepare` leaves a `dist/` that is there alone,
-   [releasing](../architecture/releasing.md#prepare-script)); `pnpm check`; then the
-   [release check](../architecture/releasing.md#the-check) with `--no-build`, which ends on the
+   `pnpm publish` ship (a package's `prepare` leaves a `dist/` that is there alone); `pnpm check`; then the
+   release check (`pnpm release:check`) with `--no-build`, which ends on the
    publish dry run.
 5. **Publish**, when npm lacks the version. `pnpm -r publish --access public`, which forwards npm's
    one-time-password prompt, goes in dependency order and skips a version npm already holds. A failure part-way (a dropped

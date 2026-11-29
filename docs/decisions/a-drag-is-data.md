@@ -18,13 +18,11 @@ test and the scroll, written once. The payload is the `Picked` of a selection be
 already takes it whole (`selector()`), so a drop is `mutate({ tasks: drag.picked })`.
 
 **No drag is the pointer's alone.** A drop's `label` is required, because the platform turns it into
-a menu entry, so what a drag does by pointer a menu does by keyboard
-([without a pointer](../architecture/ui-core/drag.md#without-a-pointer)). An optional label fails: a
+a menu entry, so what a drag does by pointer a menu does by keyboard. An optional label fails: a
 drop that is only its `onDrop` has no menu entry, so the keyboard cannot reach it, and a dev warning
 on the missing label is a floor nobody keeps.
 
 **Trade-off.** A move shows at once and the read's own order replaces it, so a consumer that
 updates nothing leaves the viewer's order in place until the data changes; a refusal puts it back
 and toasts. The order is the consumer's (`after` and `before` are what a fractional position needs,
-`index` what an integer one does). What a drag cannot do, on each platform, is in
-[ui-core's limits](../architecture/ui-core.md#limits).
+`index` what an integer one does).

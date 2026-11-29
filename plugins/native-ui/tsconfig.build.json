@@ -1,3 +1,0 @@
-{
-	"extends": ["./tsconfig.json", "@slotform/typescript-config/build.json"]
-}

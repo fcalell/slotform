@@ -5,7 +5,7 @@ that lists every import that no longer resolves, the app's names, the imports th
 renames, the behaviour that changes, and what to run after. It covers a consumer pinned to any
 Slotform commit before the split that made `@slotform/query`. Moving the pin to a published version is
 [consumer version move](consumer-version-move.md); the version rule is in
-[releasing](../architecture/releasing.md#the-version-rule). A consumer is migrated in its own
+[publishing](publishing.md#the-version-rule). A consumer is migrated in its own
 repository, after Slotform, and Slotform never edits it.
 
 ## Before you start
@@ -16,25 +16,22 @@ repository, after Slotform, and Slotform never edits it.
   Vite `^8`, MSW `^3` (`@slotform/screens`), TypeScript 7, and for a phone app
   Expo SDK 58, React Native 0.88, React 19.3. Babel stays on 7.
 - **Required peers.** The libraries whose types or instance cross into the app are peers of the
-  Slotform packages ([the rule](../architecture/releasing.md#peers-one-copy-of-each-slotform-package)),
+  Slotform packages,
   so the app lists each required one itself, at a version inside the peer range. `slotform init` and
   `slotform add` write them in a new app; an existing app adds them by hand from each installed
   `node_modules/@slotform/*/package.json` (every `peerDependencies` entry not marked optional).
   The floors that rose: `zod` `^4.6.7`, `drizzle-orm` `^0.45.4`, `hono` `^4.13.19`, `@orpc/client`
   and `@orpc/server` `^1.16.2`, `react` and `react-dom` `^19.3.0`, `react-native` `^0.88.0`.
-- **The plugins' footprint.** Each plugin's `dependencies` and `devDependencies`
-  ([plugin authoring](../architecture/plugin-authoring.md)) are what `slotform add` writes, and the
+- **The plugins' footprint.** Each plugin's `dependencies` and `devDependencies` are what `slotform add` writes, and the
   generated files import them from the app. An existing app adds the ones it lacks by hand. The set
   that moved is react's: `@babel/core`, `@rolldown/plugin-babel`, `@vitejs/plugin-react` `^6`,
   `babel-plugin-react-compiler`, `@tanstack/router-generator` and `@tanstack/router-plugin`. Without
   `@rolldown/plugin-babel`, `slotform build` fails with `ERR_MODULE_NOT_FOUND` from the generated
   vite config.
-- **TypeScript 7 types.** TypeScript 7 keeps `types` at `[]`
-  ([conventions](../architecture/conventions.md)), so a tsconfig project whose files use Node
+- **TypeScript 7 types.** TypeScript 7 keeps `types` at `[]`, so a tsconfig project whose files use Node
   globals or `node:` modules names `"types": ["node"]`. An app project that reaches Node through a
   seed or a shared package names it too.
-- **One copy of each Slotform package.** The lockfile holds one version of each `@slotform/*` package
-  ([the count](../architecture/releasing.md#peers-one-copy-of-each-slotform-package)).
+- **One copy of each Slotform package.** The lockfile holds one version of each `@slotform/*` package.
 - **The app's own vite.** `slotform dev` and `slotform build` fail with `VITE_NOT_INSTALLED` when the app
   does not list `vite` in its own dependencies.
 - **The binding.** The read and act hooks reach data through a port that the `query` plugin provides. Add
@@ -294,7 +291,7 @@ These are not visible to the import check. Search for each.
 | `@slotform/ui-core/variants` | `summaryContentTone()`, `rowWarningContentTone()` | `toneOf(FORM_FIELD_SUMMARY_GLYPH)`, `toneOf(ROW_WARNING)` |
 | `Leave` (`@slotform/ui-core/leave`) | `press()` then `settle(failed)` | `run(fn)` |
 | `useReasonShown` result | none | `{ host, reason }` |
-| Guide pages | one `rules.md`, `containers.md`, `content.md`, `canvas.md`, `screens.md` per plugin; ui-core `voice.md` and `critique.md` whole | split by topic, each under 600 words; `.slotform/guide.md` lists the new pages after `slotform generate`, and a consumer's own link to a moved section follows its page |
+| Guide pages | one `rules.md`, `containers.md`, `content.md`, `canvas.md`, `screens.md` per plugin; ui-core `voice.md` whole | split by topic, each under 600 words; `.slotform/guide.md` lists the new pages after `slotform generate`, and a consumer's own link to a moved section follows its page |
 | Scaffold import alias (a new `slotform init` project) | none | `"imports": { "#/*": "./src/*" }` in `package.json` |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's
@@ -380,7 +377,7 @@ Each bullet is what the consumer does.
   `include`, which `slotform init` writes, so `jobContext()` is typed where no route imports
   `virtual:slotform-procedure`.
 - A worker passed to `createNodeServer` or `startNodeServer` by hand, a test's fake worker among
-  them, has the shape `NodeWorker` ([worker contract](../architecture/plugins/node.md#worker-contract));
+  them, has the shape `NodeWorker`;
   `checkEnv` was optional and `jobContext` is new.
 - `http.session` resolves through `AsyncLocalStorage`, not request identity: a session read on a
   second listener after the request is rebuilt now finds it.
@@ -399,8 +396,7 @@ Each bullet is what the consumer does.
   else from `msw` itself.
 - The screens fixture answerer decodes a call's input through oRPC's codec and answers
   `BAD_REQUEST` for an input it cannot decode.
-- The environment is handed down from each process entry
-  ([conventions](../architecture/conventions.md#the-environment)). A server the consumer starts
+- The environment is handed down from each process entry. A server the consumer starts
   itself (a `slotform screens serve --entry` file, an embedding host) passes `env: process.env` to
   `startNodeServer` or `createNodeServer`, and a boot task reads its `env` argument. A Storybook
   `main.ts` passes `env: process.env` to `writeStorybookConfig`. A consumer's own plugin reads

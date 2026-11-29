@@ -17,11 +17,6 @@ pnpm check
 `pnpm check` (type-check, tests, Biome lint) must pass before a change is complete. `pnpm lint`
 applies Biome's fixes.
 
-## Where things are
-
-[`docs/architecture.md`](docs/architecture.md) maps the monorepo. Before a change, read the pages
-[`docs/index.md`](docs/index.md) lists for that kind of task.
-
 ## Commits and pull requests
 
 - The commit scope is the package name without its scope, like `auth`: `fix(auth): reject expired codes`.

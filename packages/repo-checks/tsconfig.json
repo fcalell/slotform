@@ -1,4 +1,0 @@
-{
-	"extends": "@slotform/typescript-config/node-tsx.json",
-	"include": ["src"]
-}
