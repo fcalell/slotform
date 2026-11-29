@@ -1,5 +1,3 @@
-// The owner's release, one command: docs/procedures/publishing.md, "Steps".
-
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +12,6 @@ function step(title: string): void {
 	console.log(`\n== ${title}`);
 }
 
-// Runs with the terminal attached, so npm's one-time-password prompt reaches the owner.
 function run(command: string, args: string[]): void {
 	console.log(`$ ${command} ${args.join(" ")}`);
 	const result = spawnSync(command, args, { cwd: ROOT, stdio: "inherit" });
@@ -31,7 +28,6 @@ function output(command: string, args: string[]): string | undefined {
 	return result.status === 0 ? result.stdout.trim() : undefined;
 }
 
-// Every public package is at one version (`fixed` in `.changeset/config.json`).
 function version(): string {
 	const versions = new Set(publicPackages().map((p) => p.version));
 	const [only] = versions;
@@ -40,8 +36,6 @@ function version(): string {
 	return only;
 }
 
-// `npm view` fails for a version or a package npm lacks, so a registry it cannot reach reads as
-// unpublished too, and the publish step then fails on it.
 function unpublished(): string[] {
 	return publicPackages()
 		.filter(
@@ -94,13 +88,10 @@ if (!published) {
 	run("node", ["scripts/release-check.ts", "--no-build"]);
 
 	step("Publish");
-	// The exit code is the proof: npm accepts a publish minutes before `npm view` serves the version,
-	// so a read here finds none of them.
 	run("pnpm", ["-r", "publish", "--access", "public"]);
 }
 
 step("Record");
-// `--follow-tags` pushes annotated tags only.
 if (
 	output("git", ["rev-parse", "-q", "--verify", `refs/tags/${tag}`]) ===
 	undefined

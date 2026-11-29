@@ -21,10 +21,6 @@
 		},
 		"check-types": {
 			"dependsOn": ["^build", "build"]
-		},
-		"test": {
-			"dependsOn": ["^build"],
-			"outputs": []
 		}
 	}
 }

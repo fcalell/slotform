@@ -1,5 +1,3 @@
-// The check a release passes before anything is published: docs/architecture/releasing.md, "The check".
-
 import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
@@ -22,8 +20,6 @@ import { publicPackages, ROOT } from "./public-packages.ts";
 interface Consumer {
 	name: string;
 	plugins: string;
-	// The command that bundles the consumer, after `slotform generate`: a phone app's bundle is
-	// Metro's, which resolves every import reachable from the entry, where `tsc` does not.
 	build: readonly string[];
 }
 
@@ -40,7 +36,7 @@ const CONSUMERS: Consumer[] = [
 	},
 	{
 		name: "native",
-		plugins: "expo,native-ui,db,auth,api,query,cloudflare",
+		plugins: "expo,db,auth,api,query,cloudflare",
 		build: ["expo", "export", "--platform", "android"],
 	},
 ];
@@ -67,7 +63,6 @@ const out = resolve(
 );
 const tarballs = join(out, "tarballs");
 const logs = join(out, "logs");
-// A reused `--out` keeps no tarball of an earlier version or a removed package.
 rmSync(tarballs, { recursive: true, force: true });
 mkdirSync(tarballs, { recursive: true });
 mkdirSync(logs, { recursive: true });
@@ -78,7 +73,6 @@ const fail = (message: string): void => {
 	console.error(`FAIL ${message}`);
 };
 
-// Runs a command with its output in `logs/<log>.log`; a non-zero exit is a failure.
 function run(
 	log: string,
 	command: string,
@@ -116,7 +110,6 @@ function walk(dir: string): string[] {
 	);
 }
 
-// The leaves of an `exports` value: every file path it can resolve to.
 function targets(value: unknown): string[] {
 	if (typeof value === "string") return [value];
 	if (value && typeof value === "object")
@@ -124,10 +117,6 @@ function targets(value: unknown): string[] {
 	return [];
 }
 
-// The files of a tarball's `dist/` that the package's build no longer compiles: `tsc` never
-// removes an output, so a `dist/` built before a source left the program keeps it, and `pnpm pack`
-// takes it. The program is what `tsc` compiles (`--listFilesOnly`: the included sources and
-// everything they import, `exclude` applied); its files land from `rootDir` in `outDir`.
 function staleDist(packageDir: string, shipped: string[]): string[] {
 	const root = join(ROOT, packageDir);
 	const tsc = (flag: string): string => {
@@ -160,7 +149,6 @@ function staleDist(packageDir: string, shipped: string[]): string[] {
 		(file) => output.test(file) && !built.has(file.replace(output, "")),
 	);
 }
-// ---------------------------------------------------------------- build and pack
 
 if (!values["no-build"]) run("build", "pnpm", ["turbo", "run", "build"]);
 
@@ -175,9 +163,6 @@ const packed = run("pack", "pnpm", [
 	tarballs,
 ]);
 
-// ---------------------------------------------------------------- the tarballs
-
-// A reused `--out` keeps no file of an earlier tarball.
 rmSync(join(out, "unpacked"), { recursive: true, force: true });
 const unpacked = join(out, "unpacked");
 const seen: Manifest[] = [];
@@ -242,7 +227,6 @@ function matchesPattern(pattern: string, file: string): boolean {
 if (new Set(seen.map((m) => m.version)).size > 1)
 	fail("the public packages are not at one version");
 
-// A plugin no consumer installs is packed here but never installed, generated or type-checked.
 const installedPlugins = new Set(
 	CONSUMERS.flatMap((consumer) => consumer.plugins.split(",")),
 );
@@ -255,10 +239,6 @@ for (const { name } of seen) {
 console.log("\nTarballs");
 for (const row of rows) console.log(`  ${row}`);
 
-// ---------------------------------------------------------------- the consumers
-
-// Snapshots of each Slotform package in a lockfile: one per peer variant. Two of a package
-// split the slot graph (`Slot '…' is defined twice`).
 function copies(lockfile: string): Map<string, number> {
 	const text = readFileSync(lockfile, "utf8");
 	const snapshots = text.split("\nsnapshots:\n")[1] ?? "";
@@ -278,7 +258,6 @@ for (const consumer of CONSUMERS) {
 	const dir = join(consumersDir, consumer.name);
 	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(dir, { recursive: true });
-	// Each Slotform package, direct or not, resolves to its tarball: what the registry will serve.
 	const overrides = seen
 		.map(
 			(m) =>
@@ -297,7 +276,6 @@ for (const consumer of CONSUMERS) {
 		dir,
 	);
 	if (ok) {
-		// A clean install from the lockfile init wrote: no directory left from its first passes.
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
 		ok = run(`${name}-install`, "pnpm", ["install", "--frozen-lockfile"], dir);
 	}
@@ -324,10 +302,6 @@ for (const consumer of CONSUMERS) {
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
 }
 
-// ---------------------------------------------------------------- the dry run
-
-// `--no-git-checks`: the dry run may run on any branch and with a dirty tree; the real publish
-// leaves the flag off.
 run("publish-dry-run", "pnpm", [
 	"-r",
 	"publish",

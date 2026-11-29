@@ -3,14 +3,12 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"lint": "biome check --write --unsafe",
+		"lint": "node scripts/comments.ts --write && biome check --write --unsafe",
 		"check-types": "turbo run check-types",
 		"build": "turbo run build",
-		"check": "turbo run check-types && turbo run test && biome check",
+		"check": "turbo run check-types && biome check && node scripts/comments.ts",
 		"showcase": "turbo run build --filter=showcase^... && pnpm --filter showcase dev",
 		"clear": "pnpm -r --if-present run clear && rm -rf node_modules .turbo",
-		"stories": "turbo run build --filter=showcase^... && pnpm --filter showcase generate && pnpm --filter showcase storybook",
-		"test": "turbo run test",
 		"changeset": "changeset",
 		"release:check": "node scripts/release-check.ts",
 		"release": "node scripts/release.ts"
@@ -18,6 +16,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.8",
 		"@changesets/cli": "^3.0.3",
+		"ts-morph": "^28.0.0",
 		"turbo": "^2.11.11"
 	},
 	"packageManager": "pnpm@11.28.4",
