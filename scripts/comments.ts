@@ -36,11 +36,34 @@ function isExported(node: ts.Node): boolean {
 	);
 }
 
-function isPublic(node: ts.Node): boolean {
+function builtInto(source: ts.SourceFile): Set<ts.Node> {
+	const types = new Map<string, ts.Node>();
+	for (const statement of source.statements)
+		if (
+			ts.isInterfaceDeclaration(statement) ||
+			ts.isTypeAliasDeclaration(statement)
+		)
+			types.set(statement.name.text, statement);
+	const reached = new Set<ts.Node>();
+	const visit = (node: ts.Node) => {
+		if (ts.isBlock(node)) return;
+		const named = ts.isIdentifier(node) ? types.get(node.text) : undefined;
+		if (named && !reached.has(named)) {
+			reached.add(named);
+			visit(named);
+		}
+		ts.forEachChild(node, visit);
+	};
+	for (const statement of source.statements)
+		if (isExported(statement)) visit(statement);
+	return reached;
+}
+
+function isPublic(node: ts.Node, built: Set<ts.Node>): boolean {
 	if (isExported(node)) return true;
 	if (!MEMBERS.has(node.kind)) return false;
 	for (let up = node.parent; up; up = up.parent) {
-		if (isExported(up)) return true;
+		if (isExported(up) || built.has(up)) return true;
 		if (ts.isBlock(up) || ts.isArrowFunction(up)) return false;
 	}
 	return false;
@@ -68,8 +91,9 @@ function comments(source: ts.SourceFile): Span[] {
 function jsDocs(source: ts.SourceFile): Set<number> {
 	const { text } = source;
 	const kept = new Set<number>();
+	const built = builtInto(source);
 	const visit = (node: ts.Node) => {
-		if (isPublic(node)) {
+		if (isPublic(node, built)) {
 			const last = ts
 				.getLeadingCommentRanges(text, node.getFullStart())
 				?.at(-1);
