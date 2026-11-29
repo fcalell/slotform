@@ -79,5 +79,6 @@ The UI is cut back to what a consumer uses and rebuilt on that. The baseline is 
 3. The roster sitting: each component kept, simplified, rebuilt or cut, with a size target; each decision page reconfirmed or deleted; the rule pages under `packages/ui-core/guide/` judged as usage guides.
 4. The rebuild, by layer: controls, rows, frames, content. Each component's props are confirmed first, then the web component, its examples and the three consumers (stead, martechthings, trackvault).
 5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor.
-6. `native-ui` and the phone app are rebuilt from the web model after step 4. Until then trackvault stays on the published 0.2.0, and the phone guides under `plugins/expo/guide/` still describe it.
-7. A design critique returns as a skill run on demand.
+6. Canvas, Thread (with Message and MessageInput) and the player family (Dock, Waveform, `player.ts`) are parked: 7,492 lines for 10 consumer call sites. They get no examples and no rebuild, and are judged again once the rest is right.
+7. `native-ui` and the phone app are rebuilt from the web model after step 4. Until then trackvault stays on the published 0.2.0, and the phone guides under `plugins/expo/guide/` still describe it.
+8. A design critique returns as a skill run on demand.
