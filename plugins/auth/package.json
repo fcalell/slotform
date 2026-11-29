@@ -1,6 +1,6 @@
 {
 	"name": "@slotform/auth",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"description": "Authentication for slotform: Better Auth with email codes, magic links, OAuth, passkeys, organizations, roles and record abilities.",
 	"license": "MIT",
 	"repository": {
