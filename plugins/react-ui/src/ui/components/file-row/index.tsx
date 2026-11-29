@@ -7,20 +7,18 @@ import {
 	pathCut,
 	split,
 } from "@slotform/ui-core/list-state";
-import { isCurrent } from "@slotform/ui-core/route";
-import { sameBy } from "@slotform/ui-core/same-by";
+import { DIFF_MARKS } from "@slotform/ui-core/roster/diff";
+import { ROW_LEADING, row } from "@slotform/ui-core/roster/row";
 import {
-	DIFF_MARKS,
 	FILE_COUNT_YIELD,
 	FILE_COUNTS,
 	FILE_PATH,
 	fileCount,
 	filePathPart,
-	PRESS_WASH,
-	ROW_LEADING,
-	row,
-	YIELDS_FIRST,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/section";
+import { PRESS_WASH, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
+import { isCurrent } from "@slotform/ui-core/route";
+import { sameBy } from "@slotform/ui-core/same-by";
 import { memo } from "react";
 import { ChipBase } from "../../atoms/chip/base.tsx";
 import { IconBase } from "../../atoms/icon/index.tsx";

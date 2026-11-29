@@ -3,12 +3,11 @@ import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { useSelections } from "@slotform/ui-core/react/read";
 import { type Datum, paints } from "@slotform/ui-core/read";
 import {
-	CARD,
 	PROSE_DIFF_BODY,
 	PROSE_DIFF_TEXT,
 	proseDiffRun,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/diff";
+import { CARD, text } from "@slotform/ui-core/roster/shared";
 import { diffWords } from "diff";
 import { Fragment, type ReactNode, useMemo } from "react";
 import { Painted } from "../../lib/paint.tsx";

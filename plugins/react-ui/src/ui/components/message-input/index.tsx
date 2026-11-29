@@ -6,10 +6,9 @@ import type {
 } from "@slotform/ui-core/descriptors";
 import { FieldDisabled } from "@slotform/ui-core/react/field";
 import { useWords } from "@slotform/ui-core/react/words";
+import { field, fieldValue } from "@slotform/ui-core/roster/input";
+import { FLOW_IN, text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
 import {
-	FLOW_IN,
-	field,
-	fieldValue,
 	MESSAGE_ATTACH_REGION,
 	MESSAGE_INPUT,
 	MESSAGE_INPUT_BOX,
@@ -23,9 +22,7 @@ import {
 	MESSAGE_NOTICE,
 	MESSAGE_NOTICE_TEXT,
 	THREAD_COLUMN,
-	text,
-	YIELDS_FIRST,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/thread";
 import {
 	type ChangeEvent,
 	type ClipboardEvent,

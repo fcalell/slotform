@@ -1,12 +1,12 @@
 import { cn } from "@slotform/ui-core/cn";
 import { useWords } from "@slotform/ui-core/react/words";
-import type { Tone } from "@slotform/ui-core/tokens";
 import {
 	STATE_CHIP_LABEL,
 	STATUS,
 	STATUS_LABEL,
 	stateChip,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/status";
+import type { Tone } from "@slotform/ui-core/tokens";
 import { Painted } from "../../lib/paint.tsx";
 import { StatusDot } from "./dot.tsx";
 

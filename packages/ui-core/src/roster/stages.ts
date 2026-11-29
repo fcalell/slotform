@@ -1,5 +1,6 @@
-import type { ContentTone, RosterEntry } from "./shared.ts";
-import { build, matrix, toneOf } from "./shared.ts";
+import { cva } from "class-variance-authority";
+import type { RosterEntry } from "./shared.ts";
+import { matrix } from "./shared.ts";
 
 export const stagesEntry: RosterEntry = {
 	states: ["rest", "loading"],
@@ -16,7 +17,7 @@ export interface StageEnd {
 	reason?: string;
 }
 
-export const STAGE = matrix({
+const STAGE = matrix({
 	base: "",
 	variants: {
 		state: {
@@ -27,8 +28,9 @@ export const STAGE = matrix({
 		},
 	},
 });
+export const stage = cva(STAGE.base, STAGE);
 
-export const STAGE_MARK = matrix({
+const STAGE_MARK = matrix({
 	base: "size-icon-meta rounded-full",
 	variants: {
 		state: {
@@ -39,6 +41,7 @@ export const STAGE_MARK = matrix({
 	},
 	defaultVariants: { state: "later" },
 });
+export const stageMark = cva(STAGE_MARK.base, STAGE_MARK);
 
 export const STAGE_RAIL = matrix({
 	base: "border-l",
@@ -50,17 +53,10 @@ export const STAGE_RAIL = matrix({
 	},
 	defaultVariants: { state: "ahead" },
 });
-
-export const stage = build(STAGE);
-export const stageMark = build(STAGE_MARK);
-export const stageRail = build(STAGE_RAIL);
+export const stageRail = cva(STAGE_RAIL.base, STAGE_RAIL);
 
 export const STAGE_ROW = "gap-gap py-gap";
 export const STAGE_WORDS =
 	"pb-gap min-h-[calc(var(--spacing-line-body)+var(--leading-meta)+var(--spacing-gap))]";
 export const STAGE_CHECK = "text-canvas";
 export const STAGE_CROSS = "text-danger";
-
-export function stageContentTone(glyph: "check" | "cross"): ContentTone {
-	return toneOf(glyph === "check" ? STAGE_CHECK : STAGE_CROSS);
-}

@@ -18,11 +18,7 @@ import { useDrawn } from "@slotform/ui-core/react/arrive";
 import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { isEnded } from "@slotform/ui-core/read";
-import { sameBy } from "@slotform/ui-core/same-by";
 import {
-	BLOCK_IN,
-	FLOW_IN,
-	lineBox,
 	OPTION_CHILDREN,
 	OPTION_INDENT,
 	OPTION_LINE,
@@ -30,10 +26,16 @@ import {
 	OPTION_RADIO_DOT,
 	OPTION_ROW,
 	optionRadio,
+} from "@slotform/ui-core/roster/picker";
+import { row } from "@slotform/ui-core/roster/row";
+import {
+	BLOCK_IN,
+	FLOW_IN,
 	PRESS_WASH,
-	row,
 	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shared";
+import { lineBox } from "@slotform/ui-core/roster/text";
+import { sameBy } from "@slotform/ui-core/same-by";
 import {
 	memo,
 	type ReactNode,

@@ -5,7 +5,7 @@ import {
 	type ButtonAct,
 	type ButtonFit,
 	link,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/button";
 import { use } from "react";
 import { IconButtonBase, IconButtonLink } from "../../atoms/button/glyph.tsx";
 import { ButtonLink, TEXT_PRESS } from "../../atoms/button/link.tsx";

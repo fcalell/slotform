@@ -7,16 +7,10 @@ import {
 	columnsChanged,
 } from "@slotform/ui-core/list-state";
 import { useWords } from "@slotform/ui-core/react/words";
-import {
-	LAYER_POPOVER,
-	menu,
-	menuGroup,
-	menuLabel,
-	OPTION_ROW,
-	POPOVER,
-	row,
-	text,
-} from "@slotform/ui-core/variants";
+import { menu, menuGroup, menuLabel } from "@slotform/ui-core/roster/menu";
+import { OPTION_ROW } from "@slotform/ui-core/roster/picker";
+import { row } from "@slotform/ui-core/roster/row";
+import { LAYER_POPOVER, POPOVER, text } from "@slotform/ui-core/roster/shared";
 import { use } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

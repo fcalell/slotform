@@ -6,8 +6,8 @@ import {
 	type ButtonAct,
 	type ButtonFit,
 	button,
-	buttonLabel,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/button";
+import { buttonLabel } from "@slotform/ui-core/roster/shared";
 import { use } from "react";
 import {
 	BLOCKED,

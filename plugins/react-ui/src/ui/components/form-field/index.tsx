@@ -12,7 +12,6 @@ import { type Draft, useFieldDraft } from "@slotform/ui-core/react/acts";
 import { FieldOwned } from "@slotform/ui-core/react/field";
 import { useWords } from "@slotform/ui-core/react/words";
 import type { Datum } from "@slotform/ui-core/read";
-import { partRuns, partText } from "@slotform/ui-core/runs";
 import {
 	DEFINITION_BOX,
 	DEFINITION_BOX_AREA,
@@ -38,11 +37,10 @@ import {
 	FIELD_SPLIT_FREE,
 	FIELD_SPLIT_TEXT,
 	FIELD_SPLIT_VALUE,
-	FLOW_IN,
-	ROW_END,
-	row,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/form-field";
+import { ROW_END, row } from "@slotform/ui-core/roster/row";
+import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
+import { partRuns, partText } from "@slotform/ui-core/runs";
 import {
 	type FocusEvent,
 	type ReactNode,

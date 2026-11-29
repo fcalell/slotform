@@ -1,11 +1,12 @@
+import { cva } from "class-variance-authority";
 import type { RosterEntry } from "./shared.ts";
-import { build, matrix } from "./shared.ts";
+import { matrix } from "./shared.ts";
 
 export const proseEntry: RosterEntry = {
 	states: ["rest", "loading"],
 };
 
-export const PROSE_MARKER = matrix({
+const PROSE_MARKER = matrix({
 	base: "min-w-icon text-body leading-body font-normal text-ink-meta",
 	variants: {
 		list: {
@@ -15,8 +16,7 @@ export const PROSE_MARKER = matrix({
 	},
 	defaultVariants: { list: "bullet" },
 });
-
-export const proseMarker = build(PROSE_MARKER);
+export const proseMarker = cva(PROSE_MARKER.base, PROSE_MARKER);
 
 export const PROSE = "gap-section max-w-measure text-body leading-body";
 export const PROSE_PART = "gap-gap";
@@ -28,3 +28,6 @@ export const PROSE_QUOTE = "gap-stack border-l border-edge-strong pl-pad";
 export const PROSE_RULE = "border-t border-edge";
 export const PROSE_EMPHASIS = "italic";
 export const PROSE_STRIKE = "line-through";
+
+export const PROSE_CODESPAN =
+	"rounded-chip bg-fill-neutral px-gap text-code leading-code font-normal font-mono";

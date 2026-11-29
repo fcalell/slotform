@@ -1,7 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import { tuned } from "@slotform/ui-core/paint";
 import { rollOf, rollShift } from "@slotform/ui-core/roll";
-import { SWAP_IN, SWAP_OUT } from "@slotform/ui-core/variants";
+import { SWAP_IN, SWAP_OUT } from "@slotform/ui-core/roster/shared";
 import {
 	type ReactNode,
 	useEffect,

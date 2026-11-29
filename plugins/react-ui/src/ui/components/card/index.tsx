@@ -1,5 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
-import { CARD_BODY, CARD_PART, ROWS } from "@slotform/ui-core/variants";
+import { CARD_BODY } from "@slotform/ui-core/roster/card";
+import { CARD_PART, ROWS } from "@slotform/ui-core/roster/shared";
 import type { ReactNode } from "react";
 import type { Closed } from "../../lib/closed.ts";
 

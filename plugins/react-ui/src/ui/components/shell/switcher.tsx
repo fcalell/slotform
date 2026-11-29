@@ -8,16 +8,15 @@ import type {
 import { optionLeading } from "@slotform/ui-core/list-state";
 import { useSelections } from "@slotform/ui-core/react/read";
 import { type Datum, paints } from "@slotform/ui-core/read";
+import { FIELD_PLACEHOLDER } from "@slotform/ui-core/roster/input";
+import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import {
-	FIELD_PLACEHOLDER,
-	PRESS_WASH,
 	placeRow,
 	placeRowGlyph,
 	SHELL_RAIL_ENTRY,
 	SHELL_RAIL_GLYPH,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shell";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import type { ReactNode } from "react";
 import { AvatarBase } from "../../atoms/avatar/base.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

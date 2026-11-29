@@ -1,6 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
 import { useWords } from "@slotform/ui-core/react/words";
-import { STREAM_LATEST, THREAD_LATEST } from "@slotform/ui-core/variants";
+import { STREAM_LATEST, THREAD_LATEST } from "@slotform/ui-core/roster/thread";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../button/index.tsx";
 

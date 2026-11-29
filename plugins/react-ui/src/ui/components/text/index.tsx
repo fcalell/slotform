@@ -1,7 +1,8 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { Run, Runs } from "@slotform/ui-core/descriptors";
+import { text } from "@slotform/ui-core/roster/shared";
+import type { TextRole } from "@slotform/ui-core/roster/text";
 import { isRun } from "@slotform/ui-core/runs";
-import { type TextRole, text } from "@slotform/ui-core/variants";
 import type { ReactNode } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";

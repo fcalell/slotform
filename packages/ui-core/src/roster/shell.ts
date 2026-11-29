@@ -1,15 +1,8 @@
+import { cva } from "class-variance-authority";
 import type { IconName } from "../icon-name.ts";
 import type { Drop, OptionPick, Route } from "./descriptors.ts";
-import type { ContentTone, RosterEntry } from "./shared.ts";
-import {
-	ANSWER,
-	build,
-	GIVE,
-	matrix,
-	NAME_GROUND,
-	PRESS,
-	toneOf,
-} from "./shared.ts";
+import type { RosterEntry } from "./shared.ts";
+import { ANSWER, matrix, NAME_GROUND, PRESS } from "./shared.ts";
 
 export const shellEntry: RosterEntry = {
 	states: [...PRESS, "selected"],
@@ -35,7 +28,7 @@ export interface GroupSpec {
 const CURRENT_BAR = "border-s-3 border-accent rounded-s-none";
 const CURRENT_SPACE = "border-s-3 border-transparent";
 
-export const PLACE_ROW = matrix({
+const PLACE_ROW = matrix({
 	base: `gap-gap min-h-control px-pad rounded-row ${CURRENT_SPACE} ${ANSWER}`,
 	variants: {
 		state: {
@@ -48,46 +41,16 @@ export const PLACE_ROW = matrix({
 	},
 	defaultVariants: { state: "rest" },
 });
+export const placeRow = cva(PLACE_ROW.base, PLACE_ROW);
 
-export const PLACE_ROW_GLYPH = matrix({
+const PLACE_ROW_GLYPH = matrix({
 	base: ANSWER,
 	variants: {
 		state: { rest: "text-ink-meta", selected: "text-ink-body" },
 	},
 	defaultVariants: { state: "rest" },
 });
-
-const PLACE_TAB_INK = {
-	idle: "text-ink-meta",
-	selected: "text-ink-body",
-} as const;
-
-export const PLACE_TAB = matrix({
-	base: `py-gap rounded-none border-t-3 ${ANSWER} ${GIVE}`,
-	variants: {
-		state: {
-			idle: `border-transparent ${PLACE_TAB_INK.idle}`,
-			selected: `border-accent ${PLACE_TAB_INK.selected}`,
-		},
-	},
-	defaultVariants: { state: "idle" },
-});
-
-export const PLACE_TAB_LABEL = matrix({
-	base: `text-caption leading-caption tracking-caption ${ANSWER}`,
-	variants: {
-		state: {
-			idle: `font-normal ${PLACE_TAB_INK.idle}`,
-			selected: `font-medium ${PLACE_TAB_INK.selected}`,
-		},
-	},
-	defaultVariants: { state: "idle" },
-});
-
-export const placeRow = build(PLACE_ROW);
-export const placeRowGlyph = build(PLACE_ROW_GLYPH);
-export const placeTab = build(PLACE_TAB);
-export const placeTabLabel = build(PLACE_TAB_LABEL);
+export const placeRowGlyph = cva(PLACE_ROW_GLYPH.base, PLACE_ROW_GLYPH);
 
 export const DRAG_GHOST = `${NAME_GROUND} max-w-measure-short truncate`;
 
@@ -127,16 +90,7 @@ export const SHELL_GROUP_LABEL =
 	"px-pad pb-gap text-caption leading-caption tracking-label font-medium uppercase text-ink-meta";
 export const PLACE_NEST =
 	"shrink-0 self-stretch w-[calc(var(--level)*var(--spacing-stack)-var(--spacing-gap))] bg-[image:repeating-linear-gradient(to_right,transparent_0,transparent_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2),transparent_calc(var(--spacing-icon)/2),transparent_var(--spacing-stack))]";
-export const SHELL_TAB_BAR =
-	"dark px-gap bg-surface border-t border-edge overflow-hidden";
 export const SHELL_LAYER = "dark bg-surface pt-safe pb-safe";
-
-export const SWITCHER =
-	"gap-gap px-[calc((var(--spacing-control)-var(--spacing-icon-control))/2)] min-h-target rounded-control";
 export const TOASTS = "p-page gap-gap";
-
-export type PlaceTabState = keyof (typeof PLACE_TAB)["variants"]["state"];
-
-export function placeTabContentTone(state: PlaceTabState): ContentTone {
-	return toneOf(PLACE_TAB_INK[state]);
-}
+export const DROP_LINE =
+	"h-[calc(2*var(--spacing-hairline))] rounded-full bg-accent";

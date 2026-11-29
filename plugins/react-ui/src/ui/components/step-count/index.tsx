@@ -1,13 +1,13 @@
 import { cn } from "@slotform/ui-core/cn";
 import { stepStateOf } from "@slotform/ui-core/list-state";
 import { useWords } from "@slotform/ui-core/react/words";
-import { filled } from "@slotform/ui-core/tokens";
 import {
 	STEP_COUNT,
 	STEP_COUNT_SEGMENTS,
 	stepCountSegment,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/gate";
+import { text } from "@slotform/ui-core/roster/shared";
+import { filled } from "@slotform/ui-core/tokens";
 import type { Closed } from "../../lib/closed.ts";
 
 const STACK = "flex flex-col min-w-0";

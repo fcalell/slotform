@@ -4,10 +4,10 @@ import {
 	type ButtonAct,
 	type ButtonFit,
 	button,
-	buttonLabel,
 	LINK_TARGET,
 	link,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/button";
+import { buttonLabel } from "@slotform/ui-core/roster/shared";
 import type { ReactNode } from "react";
 import { follow } from "../../lib/navigate.ts";
 import { Icon } from "../icon/index.tsx";

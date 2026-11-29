@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import { CANVAS_GROUND, canvasNode } from "@slotform/ui-core/variants";
+import { CANVAS_GROUND, canvasNode } from "@slotform/ui-core/roster/canvas";
 import { useId } from "react";
 import { IconBase } from "../../atoms/icon/index.tsx";
 import { Painted } from "../../lib/paint.tsx";

@@ -1,11 +1,8 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { Datum } from "@slotform/ui-core/read";
-import {
-	GALLERY,
-	GALLERY_TILE,
-	imageAspect,
-	text,
-} from "@slotform/ui-core/variants";
+import { GALLERY, GALLERY_TILE } from "@slotform/ui-core/roster/gallery";
+import { imageAspect } from "@slotform/ui-core/roster/image";
+import { text } from "@slotform/ui-core/roster/shared";
 import { useState } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { PictureTile, PictureView } from "../image/base.tsx";

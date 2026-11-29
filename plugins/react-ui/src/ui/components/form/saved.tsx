@@ -1,7 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import { useWords } from "@slotform/ui-core/react/words";
+import { text } from "@slotform/ui-core/roster/shared";
 import { filled } from "@slotform/ui-core/tokens";
-import { text } from "@slotform/ui-core/variants";
 import { Button } from "../button/index.tsx";
 
 const LINE = "flex min-w-0 grow items-center gap-gap";

@@ -8,16 +8,15 @@ import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import { useTouched } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import { pressStands } from "@slotform/ui-core/reason";
-import { filled } from "@slotform/ui-core/tokens";
 import {
 	ACTION_BAR,
 	ACTION_BAR_ACTS,
 	ACTION_BAR_ALL,
 	ACTION_BAR_CHOSEN,
 	ACTION_BAR_CHOSEN_COLUMN,
-	PRESS_WASH,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/action-bar";
+import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
+import { filled } from "@slotform/ui-core/tokens";
 import { useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { ButtonLink } from "../../atoms/button/link.tsx";

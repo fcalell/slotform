@@ -1,7 +1,8 @@
+import { cva } from "class-variance-authority";
 import type { IconName } from "../icon-name.ts";
 import type { Route, StatusMark } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, build, matrix } from "./shared.ts";
+import { ANSWER, matrix } from "./shared.ts";
 
 export const canvasEntry: RosterEntry = {
 	platforms: ["web"],
@@ -57,7 +58,7 @@ export interface CanvasPath {
 	at?: string;
 }
 
-export const LIFT =
+const LIFT =
 	"data-lifted:scale-(--scale-lift) after:absolute after:inset-0 after:rounded-card after:shadow-float after:opacity-0 after:pointer-events-none after:transition-opacity after:duration-fast after:ease-out data-lifted:after:opacity-100";
 export const PATH_TONE = "transition-colors duration-base ease-out";
 
@@ -107,7 +108,7 @@ const RADIUS = { card: "rounded-card", pill: "rounded-full" };
 const roleEdge = (role: CanvasRole) =>
 	role === "call" ? `${RADIUS.card} ${CALL_EDGE}` : RADIUS[ROLE_SHAPE[role]];
 
-export const CANVAS_NODE = matrix({
+const CANVAS_NODE = matrix({
 	base: `w-node min-h-control gap-gap px-pad py-gap border ${ANSWER} ${LIFT}`,
 	variants: {
 		state: NODE_STATE,
@@ -117,8 +118,9 @@ export const CANVAS_NODE = matrix({
 	compoundVariants: [...NODE_EDGES],
 	defaultVariants: { state: "rest", role: "step", tone: "plain" },
 });
+export const canvasNode = cva(CANVAS_NODE.base, CANVAS_NODE);
 
-export const CANVAS_NODE_INK = matrix({
+const CANVAS_NODE_INK = matrix({
 	base: "",
 	variants: {
 		tone: {
@@ -133,8 +135,9 @@ export const CANVAS_NODE_INK = matrix({
 	},
 	defaultVariants: { tone: "plain" },
 });
+export const canvasNodeInk = cva(CANVAS_NODE_INK.base, CANVAS_NODE_INK);
 
-export const CANVAS_NODE_TEXT = matrix({
+const CANVAS_NODE_TEXT = matrix({
 	base: PATH_TONE,
 	variants: {
 		part: {
@@ -156,8 +159,9 @@ export const CANVAS_NODE_TEXT = matrix({
 	],
 	defaultVariants: { part: "line", tone: "rest" },
 });
+export const canvasNodeText = cva(CANVAS_NODE_TEXT.base, CANVAS_NODE_TEXT);
 
-export const CANVAS_NODE_GLYPH = matrix({
+const CANVAS_NODE_GLYPH = matrix({
 	base: `absolute -z-10 border ${PATH_TONE}`,
 	variants: {
 		state: NODE_STATE,
@@ -171,9 +175,10 @@ export const CANVAS_NODE_GLYPH = matrix({
 	compoundVariants: [...NODE_EDGES],
 	defaultVariants: { state: "rest", role: "step", tone: "plain" },
 });
+export const canvasNodeGlyph = cva(CANVAS_NODE_GLYPH.base, CANVAS_NODE_GLYPH);
 
 const flush = (role: CanvasRole) => ROLE_SHAPE[role] === "card";
-export const CANVAS_NODE_MARK = matrix({
+const CANVAS_NODE_MARK = matrix({
 	base: "absolute flex",
 	variants: {
 		role: byRole((role) => (flush(role) ? "end-0" : "end-gap")),
@@ -193,8 +198,9 @@ export const CANVAS_NODE_MARK = matrix({
 	]),
 	defaultVariants: { role: "step", place: "status" },
 });
+export const canvasNodeMark = cva(CANVAS_NODE_MARK.base, CANVAS_NODE_MARK);
 
-export const CANVAS_NODE_NAME = matrix({
+const CANVAS_NODE_NAME = matrix({
 	base: `max-w-measure-short truncate whitespace-nowrap px-gap bg-canvas text-meta leading-meta font-medium ${PATH_TONE}`,
 	variants: {
 		tone: {
@@ -205,8 +211,9 @@ export const CANVAS_NODE_NAME = matrix({
 	},
 	defaultVariants: { tone: "rest" },
 });
+export const canvasNodeName = cva(CANVAS_NODE_NAME.base, CANVAS_NODE_NAME);
 
-export const CANVAS_GROUP = matrix({
+const CANVAS_GROUP = matrix({
 	base: "rounded-card border border-dashed",
 	variants: {
 		state: {
@@ -217,14 +224,7 @@ export const CANVAS_GROUP = matrix({
 	},
 	defaultVariants: { state: "rest" },
 });
-
-export const canvasGroup = build(CANVAS_GROUP);
-export const canvasNode = build(CANVAS_NODE);
-export const canvasNodeText = build(CANVAS_NODE_TEXT);
-export const canvasNodeGlyph = build(CANVAS_NODE_GLYPH);
-export const canvasNodeMark = build(CANVAS_NODE_MARK);
-export const canvasNodeInk = build(CANVAS_NODE_INK);
-export const canvasNodeName = build(CANVAS_NODE_NAME);
+export const canvasGroup = cva(CANVAS_GROUP.base, CANVAS_GROUP);
 
 export const CANVAS_GROUND = "bg-canvas";
 export const CANVAS_PORT = `size-[calc(2*var(--spacing-badge))] rounded-full border border-edge-strong bg-surface ${ANSWER}`;

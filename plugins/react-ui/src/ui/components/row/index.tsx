@@ -15,22 +15,16 @@ import { useClock } from "@slotform/ui-core/react/clock";
 import { useRow, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { endedSentence, paints } from "@slotform/ui-core/read";
-import { isCurrent } from "@slotform/ui-core/route";
-import { filled, isCode, META_TAIL, runsOf } from "@slotform/ui-core/runs";
-import { sameBy } from "@slotform/ui-core/same-by";
+import { CODE_NAME } from "@slotform/ui-core/roster/code";
 import {
-	BLOCK_IN,
-	CODE_NAME,
-	DEFINITION_ABSENT,
 	DEFINITION_BOX,
 	DEFINITION_LABEL,
 	DEFINITION_LINE,
 	DEFINITION_NAME,
-	DROP_ON,
 	FIELD_ERROR_LINE,
-	FIGURES,
-	FLOW_IN,
-	PRESS_WASH,
+} from "@slotform/ui-core/roster/form-field";
+import {
+	DEFINITION_ABSENT,
 	ROW_ACTS,
 	ROW_CURRENT_BAR,
 	ROW_END,
@@ -47,10 +41,20 @@ import {
 	rowStep,
 	rowTitle,
 	rowTitleLines,
-	STATUS,
+} from "@slotform/ui-core/roster/row";
+import {
+	BLOCK_IN,
+	DROP_ON,
+	FIGURES,
+	FLOW_IN,
+	PRESS_WASH,
 	text,
 	YIELDS_FIRST,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shared";
+import { STATUS } from "@slotform/ui-core/roster/status";
+import { isCurrent } from "@slotform/ui-core/route";
+import { filled, isCode, META_TAIL, runsOf } from "@slotform/ui-core/runs";
+import { sameBy } from "@slotform/ui-core/same-by";
 import {
 	type KeyboardEvent,
 	memo,

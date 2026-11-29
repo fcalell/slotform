@@ -10,9 +10,9 @@ import {
 	DOCK_TEXT,
 	DOCK_TIME,
 	DOCK_VOLUME,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/dock";
+import { text } from "@slotform/ui-core/roster/shared";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import { useEffect } from "react";
 import { useHeldDraft } from "../../lib/act.ts";
 import { useTouch } from "../../lib/media.ts";

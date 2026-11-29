@@ -1,13 +1,12 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { IconName } from "@slotform/ui-core/descriptors";
+import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import {
-	PRESS_WASH,
 	placeRow,
 	placeRowGlyph,
 	SHELL_RAIL_ENTRY,
 	SHELL_RAIL_GLYPH,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shell";
 import type { PointerEvent } from "react";
 import { Named } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

@@ -21,9 +21,9 @@ import {
 	PROSE_RULE,
 	PROSE_STRIKE,
 	proseMarker,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/prose";
+import { text } from "@slotform/ui-core/roster/shared";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import { lexer, type Token, type Tokens } from "marked";
 import { type ReactNode, use, useMemo } from "react";
 import { ButtonLink } from "../../atoms/button/link.tsx";

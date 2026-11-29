@@ -20,9 +20,6 @@ import {
 	isEnded,
 	paints,
 } from "@slotform/ui-core/read";
-import type { TrailPart } from "@slotform/ui-core/route";
-import { isCode, partRuns, partText } from "@slotform/ui-core/runs";
-import type { Tone } from "@slotform/ui-core/tokens";
 import {
 	ITEM_OVERLINE,
 	PAGE_HEAD,
@@ -31,8 +28,11 @@ import {
 	PAGE_WITHIN,
 	PAGE_WITHIN_SEP,
 	TITLE_CODE,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/pane";
+import { text } from "@slotform/ui-core/roster/shared";
+import type { TrailPart } from "@slotform/ui-core/route";
+import { isCode, partRuns, partText } from "@slotform/ui-core/runs";
+import type { Tone } from "@slotform/ui-core/tokens";
 import { Fragment, use } from "react";
 import { IconButtonBase, IconButtonLink } from "../../atoms/button/glyph.tsx";
 import { type IconAct, type MenuEntry, wiringOf } from "../../lib/act.ts";

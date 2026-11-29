@@ -1,10 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import { levelOf } from "@slotform/ui-core/list-state";
-import {
-	METER_TRACK,
-	meterFill,
-	ROW_PROGRESS,
-} from "@slotform/ui-core/variants";
+import { ROW_PROGRESS } from "@slotform/ui-core/roster/row";
+import { METER_TRACK, meterFill } from "@slotform/ui-core/roster/stats";
 import type { VarStyle } from "../../lib/style.ts";
 
 /** A row's progress: a running task's `value` of its `max` as the meter's bar along the row's foot, at the text column's start, a badge gap under the facts. */

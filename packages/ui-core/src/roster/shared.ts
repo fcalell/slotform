@@ -1,5 +1,4 @@
 import { cva } from "class-variance-authority";
-import type { ClassValue } from "clsx";
 import { COLOR_NAMES, type ColorName } from "../tokens.ts";
 
 const PLATFORMS = ["web", "native"] as const;
@@ -29,7 +28,7 @@ export interface RosterEntry {
 	platforms?: readonly Platform[];
 }
 
-export type Axes = Record<string, Record<string, string>>;
+type Axes = Record<string, Record<string, string>>;
 
 export interface Matrix<T extends Axes> {
 	base: string;
@@ -37,15 +36,6 @@ export interface Matrix<T extends Axes> {
 	compoundVariants?: Array<{ [K in keyof T]?: keyof T[K] } & { class: string }>;
 	defaultVariants?: { [K in keyof T]?: keyof T[K] };
 }
-
-type ClassProp =
-	| { class: ClassValue; className?: never }
-	| { class?: never; className: ClassValue }
-	| { class?: never; className?: never };
-export type VariantProps<T extends Axes> = {
-	[K in keyof T]?: keyof T[K] | null | undefined;
-} & ClassProp;
-export type Variant<T extends Axes> = (props?: VariantProps<T>) => string;
 
 export type ContentTone = ColorName;
 
@@ -90,6 +80,7 @@ export const TEXT = matrix({
 	},
 	defaultVariants: { role: "body" },
 });
+export const text = cva(TEXT.base, TEXT);
 
 export const BUTTON_LABEL = matrix({
 	base: `text-body leading-body font-medium ${ANSWER}`,
@@ -104,15 +95,7 @@ export const BUTTON_LABEL = matrix({
 	},
 	defaultVariants: { act: "primary" },
 });
-
-export function build<T extends Axes>(table: Matrix<T>): Variant<T> {
-	return cva<T>(
-		table.base,
-		table as unknown as Parameters<typeof cva<T>>[1],
-	) as Variant<T>;
-}
-
-export const text = build(TEXT);
+export const buttonLabel = cva(BUTTON_LABEL.base, BUTTON_LABEL);
 
 export const NAME_GROUND =
 	"w-max px-gap py-gap bg-raised border border-edge-raised rounded-control shadow-float text-meta leading-meta font-normal text-ink-body";
@@ -131,7 +114,7 @@ export const WIDE_SPANS =
 	"[&>[data-wide]]:col-span-full [&>:has([data-wide])]:col-span-full";
 export const ROWS = `${ROWS_HOST} grid-cols-[fit-content(var(--container-measure-short))_minmax(0,1fr)] [.rows-host>&]:grid-cols-subgrid col-span-2 *:col-span-2 ${WIDE_SPANS} gap-x-0`;
 
-export const COLOR_SET: ReadonlySet<string> = new Set(COLOR_NAMES);
+const COLOR_SET: ReadonlySet<string> = new Set(COLOR_NAMES);
 
 export function toneOf(classSet: string): ContentTone {
 	const tone = classSet
@@ -140,3 +123,57 @@ export function toneOf(classSet: string): ContentTone {
 		.find((name) => name !== undefined && COLOR_SET.has(name));
 	return (tone ?? "ink-body") as ContentTone;
 }
+
+export const CHEVRON = "transition-transform duration-fast ease-in-out";
+
+export const SWAP_IN =
+	"animate-[swap-in_var(--transition-duration-fast)_var(--ease-out)_both]";
+
+export const SWAP_OUT =
+	"swap-gone animate-[swap-out_var(--transition-duration-fast)_var(--ease-out)_both]";
+
+const PAINT = matrix({
+	base: "bg-skeleton",
+	variants: {
+		kind: {
+			glyphs: "text-transparent rounded-chip",
+			box: "",
+			control: "border-transparent",
+		},
+	},
+});
+export const paint = cva(PAINT.base, PAINT);
+
+export const POPOVER =
+	"gap-gap p-gap bg-raised border border-edge-raised rounded-popover shadow-float";
+
+export const DROP_ON =
+	"bg-wash-selected outline-2 -outline-offset-2 outline-ring";
+
+export const YIELDS_FIRST = "shrink-10000000";
+
+export const PRESS_WASH = "hover:bg-wash-hover active:bg-wash-press";
+
+export const EMPTY_LINE = "flex flex-col items-center text-center gap-gap";
+
+export const EMPTY_PART = "p-pad";
+
+export const EMPTY_SENTENCE = "text-ink-meta max-w-measure";
+
+export const PULSE =
+	"animate-[paint-in_var(--transition-duration-base)_var(--ease-out)_var(--wait-delay)_both,var(--pulse-name,pulse-fill)_var(--pulse)_var(--ease-in-out)_infinite]";
+
+export const SCRAMBLE =
+	"relative rounded-chip motion-safe:bg-transparent animate-[paint-in_var(--transition-duration-base)_var(--ease-out)_var(--wait-delay)_both]";
+
+export const LAYER_POPOVER =
+	"transition-[opacity,translate] duration-base ease-out data-starting-style:-translate-y-gap data-[side=top]:data-starting-style:translate-y-gap data-starting-style:opacity-0 data-ending-style:-translate-y-gap data-[side=top]:data-ending-style:translate-y-gap data-ending-style:opacity-0 data-ending-style:ease-in";
+
+export const LAYER_CARD =
+	"transition-[opacity,translate] duration-base ease-out data-starting-style:translate-y-gap data-starting-style:opacity-0 data-ending-style:translate-y-gap data-ending-style:opacity-0 data-ending-style:ease-in";
+
+export const FLOW_IN =
+	"animate-[paint-in_var(--transition-duration-fast)_var(--ease-out)_both]";
+
+export const BLOCK_IN =
+	"animate-[paint-in_var(--transition-duration-base)_var(--ease-out)_both]";

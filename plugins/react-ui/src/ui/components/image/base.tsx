@@ -5,13 +5,12 @@ import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, paints } from "@slotform/ui-core/read";
 import {
 	IMAGE_CLOSE,
-	IMAGE_FAILED_INK,
 	IMAGE_FULL,
 	type ImageFit,
 	image,
 	imagePicture,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/image";
+import { IMAGE_FAILED_INK, text } from "@slotform/ui-core/roster/shared";
 import { type CSSProperties, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

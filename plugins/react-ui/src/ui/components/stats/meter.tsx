@@ -12,6 +12,7 @@ import {
 	isEnded,
 	shownText,
 } from "@slotform/ui-core/read";
+import { text } from "@slotform/ui-core/roster/shared";
 import {
 	METER,
 	METER_MARK,
@@ -19,8 +20,7 @@ import {
 	meterFill,
 	STATS_FIGURE,
 	TRAVEL_X,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/stats";
 import type { Closed } from "../../lib/closed.ts";
 import { PAINT_BOX, Painted } from "../../lib/paint.tsx";
 import { FailedMark, RetryMark } from "../../lib/read.tsx";

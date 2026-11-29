@@ -8,6 +8,7 @@ import {
 	ticker,
 	tuned,
 } from "@slotform/ui-core/paint";
+import { paint, SCRAMBLE } from "@slotform/ui-core/roster/shared";
 import {
 	BUSY_STILL,
 	busy,
@@ -17,7 +18,6 @@ import {
 	seedOf,
 } from "@slotform/ui-core/scramble";
 import type { LoadingRegion } from "@slotform/ui-core/tokens";
-import { paint, SCRAMBLE } from "@slotform/ui-core/variants";
 import { useId, useLayoutEffect, useRef } from "react";
 import { pageLang } from "./lang.ts";
 import { reducedNow } from "./media.ts";

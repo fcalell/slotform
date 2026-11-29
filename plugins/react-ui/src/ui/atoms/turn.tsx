@@ -1,6 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { IconName } from "@slotform/ui-core/descriptors";
-import { CHEVRON, type IconFit } from "@slotform/ui-core/variants";
+import type { IconFit } from "@slotform/ui-core/roster/icon";
+import { CHEVRON } from "@slotform/ui-core/roster/shared";
 import { Icon } from "./icon/index.tsx";
 
 const BY = { quarter: "-rotate-90", half: "rotate-180" } as const;

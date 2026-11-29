@@ -1,6 +1,10 @@
 import { cn } from "@slotform/ui-core/cn";
 import { initials } from "@slotform/ui-core/format";
-import { avatar, avatarLabel, avatarStep } from "@slotform/ui-core/variants";
+import {
+	avatar,
+	avatarLabel,
+	avatarStep,
+} from "@slotform/ui-core/roster/avatar";
 import { useState } from "react";
 import { PAINT_BOX } from "../../lib/paint.tsx";
 

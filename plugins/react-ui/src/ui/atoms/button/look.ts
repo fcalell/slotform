@@ -1,4 +1,5 @@
-import { type ButtonAct, PRESS_WASH } from "@slotform/ui-core/variants";
+import type { ButtonAct } from "@slotform/ui-core/roster/button";
+import { PRESS_WASH } from "@slotform/ui-core/roster/shared";
 import type { ComponentProps } from "react";
 import type { Closed } from "../../lib/closed.ts";
 

@@ -3,12 +3,13 @@ import type { Stage, StageEnd, StepState } from "@slotform/ui-core/descriptors";
 import { stagesShown } from "@slotform/ui-core/list-state";
 import { useSelections } from "@slotform/ui-core/react/read";
 import { type Datum, paints } from "@slotform/ui-core/read";
-import { type RailState, railBelow, WAITING } from "@slotform/ui-core/stages";
 import {
 	BLOCK_IN,
 	FIGURES,
 	FLOW_IN,
-	lineBox,
+	text,
+} from "@slotform/ui-core/roster/shared";
+import {
 	STAGE_CHECK,
 	STAGE_CROSS,
 	STAGE_ROW,
@@ -16,8 +17,9 @@ import {
 	stage,
 	stageMark,
 	stageRail,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/stages";
+import { lineBox } from "@slotform/ui-core/roster/text";
+import { type RailState, railBelow, WAITING } from "@slotform/ui-core/stages";
 import type { ReactNode } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Closed } from "../../lib/closed.ts";

@@ -3,12 +3,12 @@ import { qrModules, qrTooLong } from "@slotform/ui-core/qr";
 import { useSelections } from "@slotform/ui-core/react/read";
 import { type Datum, dev, paints } from "@slotform/ui-core/read";
 import {
-	IMAGE_FAILED_INK,
 	QR_CODE,
 	QR_CODE_FAILED,
 	QR_CODE_FAILED_GLYPH,
 	QR_CODE_INK,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/qr-code";
+import { IMAGE_FAILED_INK } from "@slotform/ui-core/roster/shared";
 import { useEffect, useMemo } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { PAINT_BOX } from "../../lib/paint.tsx";

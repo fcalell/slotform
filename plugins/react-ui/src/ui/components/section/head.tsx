@@ -15,17 +15,17 @@ import {
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, paints, shownText } from "@slotform/ui-core/read";
-import { partRuns, partText } from "@slotform/ui-core/runs";
+import { PAGE_TITLE_FLOOR } from "@slotform/ui-core/roster/pane";
 import {
-	PAGE_TITLE_FLOOR,
 	SECTION_ACTS,
 	SECTION_HEAD,
 	SECTION_HEAD_ROW,
 	SECTION_LABEL,
 	SECTION_TITLE,
 	SECTION_TOGGLE,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/section";
+import { text } from "@slotform/ui-core/roster/shared";
+import { partRuns, partText } from "@slotform/ui-core/runs";
 import { type ReactNode, use } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { useReasonLine } from "../../atoms/button/reason.tsx";

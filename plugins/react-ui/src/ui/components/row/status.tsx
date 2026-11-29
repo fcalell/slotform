@@ -1,7 +1,8 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { StatusMark } from "@slotform/ui-core/descriptors";
 import { useWords } from "@slotform/ui-core/react/words";
-import { lineBox, STATUS, STATUS_LABEL } from "@slotform/ui-core/variants";
+import { STATUS, STATUS_LABEL } from "@slotform/ui-core/roster/status";
+import { lineBox } from "@slotform/ui-core/roster/text";
 import { StatusDot } from "../../atoms/status/dot.tsx";
 import { Painted } from "../../lib/paint.tsx";
 

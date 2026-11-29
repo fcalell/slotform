@@ -1,5 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
-import { FIELD_ERROR_LINE, FLOW_IN } from "@slotform/ui-core/variants";
+import { FIELD_ERROR_LINE } from "@slotform/ui-core/roster/form-field";
+import { FLOW_IN } from "@slotform/ui-core/roster/shared";
 import { type AriaAttributes, useId, useState } from "react";
 
 export function useRefusal() {

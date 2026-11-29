@@ -1,10 +1,11 @@
-import { ANSWER, build, matrix, type RosterEntry } from "./shared.ts";
+import { cva } from "class-variance-authority";
+import { ANSWER, matrix, type RosterEntry } from "./shared.ts";
 
 export const inputEntry: RosterEntry = {
 	states: ["rest", "hover", "focus", "disabled", "error", "empty", "pending"],
 };
 
-export const TEXT_AREA = matrix({
+const TEXT_AREA = matrix({
 	base: `rounded-control border px-pad py-gap bg-surface ${ANSWER}`,
 	variants: {
 		state: {
@@ -14,8 +15,9 @@ export const TEXT_AREA = matrix({
 	},
 	defaultVariants: { state: "rest" },
 });
+export const textArea = cva(TEXT_AREA.base, TEXT_AREA);
 
-export const TEXT_AREA_BUDGET = matrix({
+const TEXT_AREA_BUDGET = matrix({
 	base: "text-caption leading-caption tracking-caption font-normal tabular-nums",
 	variants: {
 		state: {
@@ -25,8 +27,9 @@ export const TEXT_AREA_BUDGET = matrix({
 	},
 	defaultVariants: { state: "rest" },
 });
+export const textAreaBudget = cva(TEXT_AREA_BUDGET.base, TEXT_AREA_BUDGET);
 
-export const OTP_BOX = matrix({
+const OTP_BOX = matrix({
 	base: `w-[calc(var(--spacing-line-body)+2*var(--spacing-pad))] min-w-0 shrink aspect-square rounded-control border bg-surface ${ANSWER}`,
 	variants: {
 		state: {
@@ -36,10 +39,7 @@ export const OTP_BOX = matrix({
 	},
 	defaultVariants: { state: "rest" },
 });
-
-export const textArea = build(TEXT_AREA);
-export const textAreaBudget = build(TEXT_AREA_BUDGET);
-export const otpBox = build(OTP_BOX);
+export const otpBox = cva(OTP_BOX.base, OTP_BOX);
 
 export const FIELD_UNIT =
 	"max-w-measure-short text-body leading-body font-normal text-ink-meta";
@@ -50,7 +50,7 @@ export const OTP = "gap-gap";
 export const OTP_DIGIT =
 	"text-heading leading-heading font-medium text-ink-body font-mono";
 
-export const FIELD_VALUE = matrix({
+const FIELD_VALUE = matrix({
 	base: "",
 	variants: {
 		kind: {
@@ -61,5 +61,26 @@ export const FIELD_VALUE = matrix({
 	},
 	defaultVariants: { kind: "text" },
 });
+export const fieldValue = cva(FIELD_VALUE.base, FIELD_VALUE);
 
 export type FieldKind = keyof (typeof FIELD_VALUE)["variants"]["kind"];
+
+const FIELD = matrix({
+	base: `min-h-control gap-gap rounded-control border bg-surface ${ANSWER}`,
+	variants: {
+		trailing: {
+			none: "px-pad",
+			act: "pl-pad pr-gap",
+		},
+		state: {
+			rest: "border-edge",
+			error: "border-edge-error",
+		},
+	},
+	defaultVariants: { trailing: "none", state: "rest" },
+});
+export const field = cva(FIELD.base, FIELD);
+
+export const FIELD_PLACEHOLDER = "text-ink-meta";
+
+export const FIELD_GLYPH = "text-ink-meta";

@@ -2,7 +2,7 @@ import { Toast as ToastControl } from "@base-ui/react/toast";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { cn } from "@slotform/ui-core/cn";
 import { useWords } from "@slotform/ui-core/react/words";
-import { TOASTS } from "@slotform/ui-core/variants";
+import { TOASTS } from "@slotform/ui-core/roster/shell";
 import { type ReactNode, use, useState } from "react";
 import { useModality } from "../../lib/modality.ts";
 import { PortalContainer, PortalRegion } from "../../lib/portal.ts";

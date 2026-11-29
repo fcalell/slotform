@@ -4,7 +4,7 @@ import {
 	SPINNER,
 	SPINNER_ARC,
 	SPINNER_TRACK,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/spinner";
 import { BusyGlyphs, busyScrambles } from "../../lib/scramble.tsx";
 
 const BOX = "relative shrink-0 animate-spinner-in";

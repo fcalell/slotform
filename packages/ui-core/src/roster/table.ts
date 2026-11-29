@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import type { ChipFamily } from "../tokens.ts";
 import type {
 	ChangeKind,
@@ -11,7 +12,7 @@ import type {
 	StatusMark,
 } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, build, matrix, PRESS, ROW_WASH } from "./shared.ts";
+import { ANSWER, matrix, PRESS, ROW_WASH } from "./shared.ts";
 
 export const tableEntry: RosterEntry = {
 	states: [...PRESS, "loading", "empty", "error", "selected", "more"],
@@ -81,15 +82,16 @@ export interface DragSource {
 	kind: string;
 }
 
-export const TABLE_ROW = matrix({
+const TABLE_ROW = matrix({
 	base: `border-b border-edge ${ANSWER}`,
 	variants: {
 		state: ROW_WASH,
 	},
 	defaultVariants: { state: "rest" },
 });
+export const tableRow = cva(TABLE_ROW.base, TABLE_ROW);
 
-export const TABLE_HEAD = matrix({
+const TABLE_HEAD = matrix({
 	base: `gap-gap py-gap border-x border-transparent px-pad ${ANSWER}`,
 	variants: {
 		state: {
@@ -100,8 +102,9 @@ export const TABLE_HEAD = matrix({
 	},
 	defaultVariants: { state: "rest" },
 });
+export const tableHead = cva(TABLE_HEAD.base, TABLE_HEAD);
 
-export const TABLE_HEAD_LABEL = matrix({
+const TABLE_HEAD_LABEL = matrix({
 	base: "text-meta leading-meta font-medium",
 	variants: {
 		sort: {
@@ -111,8 +114,9 @@ export const TABLE_HEAD_LABEL = matrix({
 	},
 	defaultVariants: { sort: "none" },
 });
+export const tableHeadLabel = cva(TABLE_HEAD_LABEL.base, TABLE_HEAD_LABEL);
 
-export const TABLE_FROZEN_CELL = matrix({
+const TABLE_FROZEN_CELL = matrix({
 	base: ANSWER,
 	variants: {
 		state: ROW_WASH,
@@ -124,8 +128,9 @@ export const TABLE_FROZEN_CELL = matrix({
 	},
 	defaultVariants: { state: "rest", edge: "none" },
 });
+export const tableFrozenCell = cva(TABLE_FROZEN_CELL.base, TABLE_FROZEN_CELL);
 
-export const TABLE_CHANGE_VALUE = matrix({
+const TABLE_CHANGE_VALUE = matrix({
 	base: "text-body leading-body font-normal",
 	variants: {
 		kind: {
@@ -137,17 +142,13 @@ export const TABLE_CHANGE_VALUE = matrix({
 	},
 	defaultVariants: { kind: "after" },
 });
-
-export const tableRow = build(TABLE_ROW);
-export const tableHead = build(TABLE_HEAD);
-export const tableHeadLabel = build(TABLE_HEAD_LABEL);
-export const tableFrozenCell = build(TABLE_FROZEN_CELL);
-export const tableChangeValue = build(TABLE_CHANGE_VALUE);
+export const tableChangeValue = cva(
+	TABLE_CHANGE_VALUE.base,
+	TABLE_CHANGE_VALUE,
+);
 
 export const TABLE = "text-body";
 export const TABLE_CELL = "py-gap border-x border-transparent px-pad";
 export const TABLE_FROZEN = "bg-surface";
 export const TABLE_CHANGE = "gap-gap text-ink-meta";
 export const TABLE_NAME = "gap-gap";
-
-export type TableRowState = keyof (typeof TABLE_ROW)["variants"]["state"];

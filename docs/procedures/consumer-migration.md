@@ -233,10 +233,9 @@ field. `options` (TanStack's query options) appears on `Read` only in a program 
 | `@slotform/ui-core/fold` | `actsSplit`, `rowOneLine`, `rulesOneRow`, `definitionsOneRow`, `actsStackedMax`, `ROW_TITLE_LINES` | `@slotform/ui-core/overflow` | same |
 | `@slotform/ui-core/read` | `FrameForm` | same | `FrameShape` |
 | `@slotform/ui-core/window` | `Slot` | same | `WindowEntry` |
-| `@slotform/ui-core/variants` | `matrixCells` (took an argument) | same | `matrixClasses` (takes none) |
-| `@slotform/ui-core/variants` | `FAMILIES`, `Family` | same | `MATRIX_GROUPS`, `MatrixGroup` |
-| `@slotform/ui-core/variants` | `PAGE_HEAD_ROOM`, `PAGE_BODY_TOAST_ROOM` | same | `PAGE_HEAD_SPACE`, `PAGE_BODY_TOAST_SPACE` |
-| `@slotform/ui-core/variants` | `LINE_IN` | same | `FLOW_IN` |
+| `@slotform/ui-core/variants` | every other name | `@slotform/ui-core/roster/<part>`, the file of the part it styles, or `@slotform/ui-core/roster/shared` for a set no one part owns | same |
+| `@slotform/ui-core/variants` | `PAGE_HEAD_ROOM` | `@slotform/ui-core/roster/pane` | `PAGE_HEAD_SPACE` |
+| `@slotform/ui-core/variants` | `LINE_IN` | `@slotform/ui-core/roster/shared` | `FLOW_IN` |
 | `@slotform/ui-core/chart` | `TIME_ROOM` | same | `TIME_SPACE` |
 | `@slotform/ui-core/drag` | `DRAG_HOLD` | same | `DRAG_DELAY` |
 | `@slotform/ui-core/paint` | `holdFor` | same | `paintWait` |
@@ -263,7 +262,16 @@ consumer that does has no named successor: it stops using them, or copies the fe
   `isStatusFact`), `SLOP`, `DRAG_SLOP`, `Pointer`, `SHELL_COLUMN_PHONE`, `SetChoice`, `chipWidth`,
   `toHeld`, `UNIT_WIDTHS`, `TAB_COUNT_MAX`, `PICKED_GLYPH`, `termSet`, `termLabel`, and the variant
   constants `LinkFit`, `ITEM_PILLS`, `TOGGLE_THUMB`, `CURRENT_BAR`, `FILL_Y`, `TRAVEL_Y`,
-  `FILL_FADE`, `RADIO_DOT`, `ITEM_FACTS`, `ClassProp`.
+  `FILL_FADE`, `RADIO_DOT`, `ITEM_FACTS`, `ClassProp`, `matrixCells`, `FAMILIES`, `Family`,
+  `PAGE_BODY_TOAST_ROOM`, the
+  `./variants` subpath, and these of its names: `Variant`, `VariantProps`, `ImageState`,
+  `TableRowState`, `PlaceTabState`, `CHECK_MARK`, `LIFT`, `IMAGE_TILE_NARROWEST`, `ROW_TEXT`,
+  `YIELDS_LAST`, `EMPTY_COLUMN`, `EMPTY_TEXT`, `EMPTY_MARK`, `CHART_CONTROLS`, `DOCK_PROGRESS`,
+  `ITEM_FACT`, `PAGE_TOP_BAR_START`, `PAGE_TOP_BAR_END`, `PAGE_BODY_TOAST_SPACE`, `SEGMENT_GROUND`,
+  `SHELL_TAB_BAR`, `SWITCHER`, `TOOLBAR`, `placeTab`, `placeTabLabel`, and the content-tone helpers
+  `bannerContentTone`, `buttonContentTone`, `changeContentTone`, `imageContentTone`,
+  `placeTabContentTone`, `ruleArrowContentTone`, `stageContentTone`, `statusContentTone` and
+  `toastContentTone`.
 - **`@slotform/auth`:** `getStatements`, `BakedPasskey`, `AbilitySubjects`, `AbilityFor`, `PackedRule`.
 - **`@slotform/cloudflare`, `@slotform/react`, `@slotform/db`, `@slotform/expo`, `@slotform/screens`, `@slotform/cli`:**
   `CloudflareOptions`, `CodegenWranglerPayload`, `WranglerRouteSpec`, `ReactOptions`, `AppIcon`,
@@ -288,7 +296,7 @@ These are not visible to the import check. Search for each.
 | A plugin contributing a node boot task | `node.slots.bundleEntries`, type `BundleEntry`, `boot` an expression | `node.slots.bootEntries`, type `BootEntry`, `boot` a function of `copied(to)` returning the expression: a file the task reads is `copied(<its copy's to>)`, in place of a `new URL("./<to>", import.meta.url)`; the task now also runs from the source entry |
 | `Draft` (`@slotform/ui-core/react/acts`) | `ended` (`"failed" \| "missing" \| undefined`) | `ended` is a boolean; the reason is `endedBy` |
 | `splitFacts` (`@slotform/ui-core/list-state`) | `{ status, warnings, chips, marks, words }` | `{ facts, quiet }`: every fact in order, tagged by `kind`, every status kept |
-| `@slotform/ui-core/variants` | `summaryContentTone()`, `rowWarningContentTone()` | `toneOf(FORM_FIELD_SUMMARY_GLYPH)`, `toneOf(ROW_WARNING)` |
+| `@slotform/ui-core/roster/form`, `@slotform/ui-core/roster/row` | `summaryContentTone()`, `rowWarningContentTone()` | `toneOf(FORM_FIELD_SUMMARY_GLYPH)`, `toneOf(ROW_WARNING)` (`toneOf` from `@slotform/ui-core/roster/shared`) |
 | `Leave` (`@slotform/ui-core/leave`) | `press()` then `settle(failed)` | `run(fn)` |
 | `useReasonShown` result | none | `{ host, reason }` |
 | Guide pages | one `rules.md`, `containers.md`, `content.md`, `canvas.md`, `screens.md` per plugin; ui-core `voice.md` whole | split by topic, each under 600 words; `.slotform/guide.md` lists the new pages after `slotform generate`, and a consumer's own link to a moved section follows its page |
@@ -405,7 +413,7 @@ Each bullet is what the consumer does.
 
 **Components**
 
-- `matrixClasses()` takes no argument, `planFrame`'s `enclosing` is required, and the cli css
+- `planFrame`'s `enclosing` is required, and the cli css
   helpers' `label` is required.
 - `Badge` takes `hit` in place of `underlined` plus `className`.
 - On the phone, the dock's full player seeks on a `Waveform` for a track with `peaks` and a known

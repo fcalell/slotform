@@ -1,7 +1,8 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { InputOf, ProcedureCall } from "@slotform/ui-core/form";
 import type { FormModelProps } from "@slotform/ui-core/react/form";
-import { CARD, FORM_FOOT, ROWS } from "@slotform/ui-core/variants";
+import { FORM_FOOT } from "@slotform/ui-core/roster/form";
+import { CARD, ROWS } from "@slotform/ui-core/roster/shared";
 import type { ReactNode } from "react";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";

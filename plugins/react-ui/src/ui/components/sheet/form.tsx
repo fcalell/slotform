@@ -3,7 +3,8 @@ import type { ProcedureCall } from "@slotform/ui-core/form";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { useFrame } from "@slotform/ui-core/react/read";
 import { useTouched } from "@slotform/ui-core/react/touched";
-import { FORM_FOOT, FORM_FOOT_STUCK, ROWS } from "@slotform/ui-core/variants";
+import { FORM_FOOT, FORM_FOOT_STUCK } from "@slotform/ui-core/roster/form";
+import { ROWS } from "@slotform/ui-core/roster/shared";
 import { type ReactNode, useState } from "react";
 import { useAct } from "../../lib/act.ts";
 import {

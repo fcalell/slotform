@@ -1,11 +1,12 @@
+import { cva } from "class-variance-authority";
 import type {
 	MultiPick,
 	Option,
 	OptionGroup,
 	OptionPick,
 } from "./descriptors.ts";
-import type { ContentTone, RosterEntry } from "./shared.ts";
-import { build, matrix, toneOf } from "./shared.ts";
+import type { RosterEntry } from "./shared.ts";
+import { matrix } from "./shared.ts";
 
 export const rulesEntry: RosterEntry = {
 	states: ["rest"],
@@ -43,7 +44,7 @@ export interface Rule<V extends string | null = string> {
 	onRemove?: () => void;
 }
 
-export const RULE_ARROW = matrix({
+const RULE_ARROW = matrix({
 	base: "",
 	variants: {
 		state: {
@@ -53,15 +54,8 @@ export const RULE_ARROW = matrix({
 	},
 	defaultVariants: { state: "set" },
 });
-
-export const ruleArrow = build(RULE_ARROW);
+export const ruleArrow = cva(RULE_ARROW.base, RULE_ARROW);
 
 export const RULES = "gap-y-gap";
 export const RULE_ROW = "gap-gap";
 export const RULE_CARD = "px-pad py-gap";
-
-export function ruleArrowContentTone(
-	state: keyof (typeof RULE_ARROW)["variants"]["state"],
-): ContentTone {
-	return toneOf(RULE_ARROW.variants.state[state]);
-}

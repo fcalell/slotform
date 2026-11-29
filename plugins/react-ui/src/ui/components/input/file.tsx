@@ -4,16 +4,14 @@ import { accepts, fileSize, kindsOf } from "@slotform/ui-core/file";
 import { pathCut } from "@slotform/ui-core/list-state";
 import { FieldDisabled } from "@slotform/ui-core/react/field";
 import { useWords } from "@slotform/ui-core/react/words";
-import { filled } from "@slotform/ui-core/tokens";
 import {
 	FIELD_GLYPH,
 	FIELD_PLACEHOLDER,
-	FIGURES,
 	field,
 	fieldValue,
-	text,
-	YIELDS_FIRST,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/input";
+import { FIGURES, text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
+import { filled } from "@slotform/ui-core/tokens";
 import { type ChangeEvent, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { BOX_FOCUS, useModality } from "../../lib/modality.ts";

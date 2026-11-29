@@ -1,8 +1,9 @@
 import { cn } from "@slotform/ui-core/cn";
 import { markedRuns } from "@slotform/ui-core/form";
 import { useReasonShown } from "@slotform/ui-core/react/reason";
+import { FIELD_ERROR_LINE } from "@slotform/ui-core/roster/form-field";
+import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
 import { partRuns } from "@slotform/ui-core/runs";
-import { FIELD_ERROR_LINE, FLOW_IN, text } from "@slotform/ui-core/variants";
 import { RunText } from "../../lib/code.tsx";
 
 const END = "text-end";

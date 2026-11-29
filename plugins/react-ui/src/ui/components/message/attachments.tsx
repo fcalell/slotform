@@ -2,14 +2,13 @@ import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import type { Attachment } from "@slotform/ui-core/descriptors";
 import { useWords } from "@slotform/ui-core/react/words";
+import { REMOVE_HIT } from "@slotform/ui-core/roster/chip";
+import { ANSWER, BLOCK_IN } from "@slotform/ui-core/roster/shared";
 import {
-	ANSWER,
-	BLOCK_IN,
 	IMAGE_REMOVE,
 	IMAGE_REMOVE_DISC,
 	MESSAGE_ATTACHMENTS,
-	REMOVE_HIT,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/thread";
 import type { ReactNode, RefObject } from "react";
 import { useRef } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";

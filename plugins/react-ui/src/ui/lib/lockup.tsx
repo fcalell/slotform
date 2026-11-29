@@ -1,10 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
-import {
-	GATE_LOCKUP,
-	GATE_LOGO,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+import { GATE_LOCKUP, GATE_LOGO } from "@slotform/ui-core/roster/gate";
+import { text } from "@slotform/ui-core/roster/shared";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import { createContext, type ReactNode, use, useState } from "react";
 
 /** The app's lockup: its icon, in the light mode and, when the app gave one, the dark, and its name; and, when the app drew one, its logo (symbol and name in one image). */

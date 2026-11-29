@@ -13,9 +13,8 @@ import {
 	PENDING_LEFT,
 	PENDING_ROW,
 	PENDING_TRACK,
-	text,
-	YIELDS_FIRST,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/banner";
+import { text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
 import { useState } from "react";
 import { useReasonLine } from "../../atoms/button/reason.tsx";
 import { Spinner } from "../../atoms/spinner/index.tsx";

@@ -1,0 +1,59 @@
+import { SUBGRID } from "./shared.ts";
+
+export const FIELD_ERROR_LINE =
+	"text-meta leading-meta font-normal text-ink-error";
+
+export const FIELD_OPTIONAL = "block text-ink-meta";
+
+export const FIELD_OPTIONAL_BOX = "items-start touch:items-stretch";
+
+export const FIELD_OPTIONAL_LINE = "min-h-control";
+
+export const FIELD_OPTIONAL_NAME = "items-start pt-gap touch:pt-0";
+
+export const FIELD_OPTIONAL_LABEL = "row-span-2";
+
+export const DEFINITION_BOX = `min-h-control ${SUBGRID} gap-x-stack items-center touch:flex touch:flex-col touch:items-stretch`;
+
+export const DEFINITION_LINE = "gap-gap";
+
+export const DEFINITION_LABEL = "flex";
+
+export const DEFINITION_UNDER = "col-start-2";
+
+export const DEFINITION_NAME =
+	"text-ink-meta flex items-center min-h-line-body tabular-nums";
+
+export const DEFINITION_BOX_AREA = "items-start";
+
+export const DEFINITION_NAME_AREA =
+	"mt-[calc(var(--spacing-gap)+var(--spacing-hairline))] touch:mt-0";
+
+export const DEFINITION_VALUE = "min-w-0 grow";
+
+export const FIELD_SPLIT =
+	"flex items-center justify-between gap-x-stack min-h-control touch:flex-col touch:items-stretch";
+
+export const FIELD_SPLIT_TEXT = "flex flex-col min-w-0 grow";
+
+export const FIELD_SPLIT_VALUE =
+	"flex min-w-0 shrink-0 items-center w-measure-short touch:w-auto *:min-w-0 *:grow";
+
+export const FIELD_SPLIT_FREE =
+	"flex min-w-0 max-w-1/2 shrink-0 items-center justify-end touch:max-w-full";
+
+export const FIELD_ALONE = "flex flex-col gap-gap min-w-0";
+
+export const FIELD_ALONE_LINE = "flex items-center gap-gap min-w-0";
+
+export const FIELD_ALONE_ROW =
+	"[.rows-host>&]:grid [.rows-host>&]:grid-cols-subgrid [.rows-host>&]:gap-x-stack [.rows-host>&]:items-center [.rows-host>&]:touch:flex [.rows-host>&]:touch:flex-col [.rows-host>&]:touch:items-stretch";
+
+export const FIELD_ALONE_ROW_AREA =
+	"[.rows-host>&]:items-start [.rows-host>&]:touch:items-stretch";
+
+export const FIELD_ALONE_LINE_AREA =
+	"[.rows-host>*>&]:mt-[calc(var(--spacing-gap)+var(--spacing-hairline))] [.rows-host>*>&]:touch:mt-0";
+
+export const FIELD_ALONE_UNDER =
+	"[.rows-host>*>&]:col-start-2 [.rows-host>*>&]:touch:col-start-1";

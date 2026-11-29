@@ -1,6 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { CanvasEdge } from "@slotform/ui-core/descriptors";
-import { PATH_TONE } from "@slotform/ui-core/variants";
+import { PATH_TONE } from "@slotform/ui-core/roster/canvas";
 import { useId } from "react";
 import {
 	ARROW,

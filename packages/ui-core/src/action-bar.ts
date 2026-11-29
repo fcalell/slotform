@@ -1,5 +1,6 @@
 import type { Act, ChosenCount } from "./descriptors.ts";
-import type { ActionBarFit, ButtonAct, ButtonFit } from "./variants.ts";
+import type { ActionBarFit } from "./roster/action-bar.ts";
+import type { ButtonAct, ButtonFit } from "./roster/button.ts";
 
 export const FIT: Record<ActionBarFit, ButtonFit> = {
 	end: "body",

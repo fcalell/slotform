@@ -1,5 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
-import { PROSE, PROSE_BLOCKS, text } from "@slotform/ui-core/variants";
+import { PROSE, PROSE_BLOCKS } from "@slotform/ui-core/roster/prose";
+import { text } from "@slotform/ui-core/roster/shared";
 import { Painted } from "../../lib/paint.tsx";
 
 const COLUMN = "flex flex-col min-w-0";

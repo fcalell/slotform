@@ -1,8 +1,8 @@
 import { Slider as Base } from "@base-ui/react/slider";
 import { cn } from "@slotform/ui-core/cn";
 import type { Draft } from "@slotform/ui-core/react/acts";
+import { ANSWER } from "@slotform/ui-core/roster/shared";
 import {
-	ANSWER,
 	SLIDER,
 	SLIDER_FILL,
 	SLIDER_HEAD,
@@ -11,7 +11,7 @@ import {
 	SLIDER_THUMB,
 	SLIDER_TRACK,
 	SLIDER_VALUE,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/slider";
 import { PAINT_CONTROL_HIDDEN } from "../../lib/paint.tsx";
 import type { VarStyle } from "../../lib/style.ts";
 import type { SliderProps } from "./index.tsx";

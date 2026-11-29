@@ -70,13 +70,14 @@ import {
 	sameQuery,
 	windowOf,
 } from "@slotform/ui-core/read";
-import { sameBy } from "@slotform/ui-core/same-by";
+import { ROW_ACTS, ROW_CURRENT_BAR } from "@slotform/ui-core/roster/row";
 import {
 	CARD,
 	FIGURES,
 	PRESS_WASH,
-	ROW_ACTS,
-	ROW_CURRENT_BAR,
+	text,
+} from "@slotform/ui-core/roster/shared";
+import {
 	TABLE,
 	TABLE_CELL,
 	TABLE_CHANGE,
@@ -87,9 +88,9 @@ import {
 	tableHead,
 	tableHeadLabel,
 	tableRow,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/table";
+import { textStrong } from "@slotform/ui-core/roster/text";
+import { sameBy } from "@slotform/ui-core/same-by";
 import { pagesCovering } from "@slotform/ui-core/window";
 import {
 	type FocusEvent,

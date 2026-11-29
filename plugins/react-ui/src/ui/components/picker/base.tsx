@@ -23,25 +23,26 @@ import type { Acting, Draft } from "@slotform/ui-core/react/acts";
 import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { isEnded } from "@slotform/ui-core/read";
-import { nounOf } from "@slotform/ui-core/rules";
-import type { Tone } from "@slotform/ui-core/tokens";
 import {
-	CHIPS_RUN,
-	CHIPS_TRIGGER,
 	FIELD_GLYPH,
 	FIELD_PLACEHOLDER,
-	FIELD_QUIET,
 	field,
 	fieldValue,
-	HAIRLINE,
+} from "@slotform/ui-core/roster/input";
+import {
 	ITEM_FACT_HIT,
 	ITEM_PILL,
 	ITEM_PILL_ACT,
 	ITEM_PILL_GLYPH,
+} from "@slotform/ui-core/roster/item-header";
+import {
+	CHIPS_RUN,
+	CHIPS_TRIGGER,
+	FIELD_QUIET,
+	HAIRLINE,
 	ITEM_PILL_HEAD,
 	ITEM_PILL_HIT,
 	ITEM_PILL_STATE_ACT,
-	LAYER_POPOVER,
 	OPTION_GROUP_LABEL,
 	OPTION_ROW,
 	PICKER_EMPTY,
@@ -49,17 +50,20 @@ import {
 	PICKER_POPOVER,
 	PICKER_VALUE,
 	type PickerFit,
+	picker,
+	WORD_ACT,
+} from "@slotform/ui-core/roster/picker";
+import { ROW_LEADING, row } from "@slotform/ui-core/roster/row";
+import {
+	LAYER_POPOVER,
 	POPOVER,
 	PRESS_WASH,
-	picker,
-	ROW_LEADING,
-	row,
-	STATE_CHIP_LABEL,
-	stateChip,
 	text,
-	textStrong,
-	WORD_ACT,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shared";
+import { STATE_CHIP_LABEL, stateChip } from "@slotform/ui-core/roster/status";
+import { textStrong } from "@slotform/ui-core/roster/text";
+import { nounOf } from "@slotform/ui-core/rules";
+import type { Tone } from "@slotform/ui-core/tokens";
 import { VIRTUAL_FROM } from "@slotform/ui-core/window";
 import {
 	type ComponentProps,

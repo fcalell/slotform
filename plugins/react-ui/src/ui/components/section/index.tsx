@@ -33,7 +33,8 @@ import {
 	type Selection,
 	sampleOf,
 } from "@slotform/ui-core/read";
-import { ROWS, SECTION, SECTION_BODY } from "@slotform/ui-core/variants";
+import { SECTION, SECTION_BODY } from "@slotform/ui-core/roster/section";
+import { ROWS } from "@slotform/ui-core/roster/shared";
 import { type ReactNode, use, useId, useMemo, useRef, useState } from "react";
 import { SheetCard } from "../../atoms/section/card.tsx";
 import type { Act, IconAct, MenuEntry, Sheeted } from "../../lib/act.ts";

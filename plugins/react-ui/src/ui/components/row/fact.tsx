@@ -1,6 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import { useWords } from "@slotform/ui-core/react/words";
-import { CODE_NAME, FIGURES } from "@slotform/ui-core/variants";
+import { CODE_NAME } from "@slotform/ui-core/roster/code";
+import { FIGURES } from "@slotform/ui-core/roster/shared";
 import { useCopy } from "../../lib/copy.ts";
 import { Decoded } from "../../lib/region.tsx";
 import { Button } from "../button/index.tsx";

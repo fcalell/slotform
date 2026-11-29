@@ -8,19 +8,18 @@ import type {
 import type { PaintRole } from "@slotform/ui-core/paint";
 import { paintText } from "@slotform/ui-core/paint";
 import { useWords } from "@slotform/ui-core/react/words";
-import { isCode, partRuns } from "@slotform/ui-core/runs";
+import { chipDot } from "@slotform/ui-core/roster/chip";
+import { ITEM_PILL_ACT } from "@slotform/ui-core/roster/item-header";
 import {
 	BADGE,
 	BADGE_LINE,
 	BADGE_RING,
 	BADGE_RING_CENTRE,
 	BADGE_WORDS,
-	chipDot,
-	FIGURES,
-	ITEM_PILL_ACT,
-	text,
 	YIELDS_LAST_EACH,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/row";
+import { FIGURES, text } from "@slotform/ui-core/roster/shared";
+import { isCode, partRuns } from "@slotform/ui-core/runs";
 import type { ReactNode } from "react";
 import { CodeCut, RunText } from "../../lib/code.tsx";
 import { follow } from "../../lib/navigate.ts";

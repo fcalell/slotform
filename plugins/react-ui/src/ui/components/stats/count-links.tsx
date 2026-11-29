@@ -1,12 +1,9 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { CountLink } from "@slotform/ui-core/descriptors";
 import { formatterFor } from "@slotform/ui-core/format";
-import {
-	COUNT_LINKS,
-	FIGURES,
-	LINK_TARGET,
-	text,
-} from "@slotform/ui-core/variants";
+import { LINK_TARGET } from "@slotform/ui-core/roster/button";
+import { FIGURES, text } from "@slotform/ui-core/roster/shared";
+import { COUNT_LINKS } from "@slotform/ui-core/roster/stats";
 import { ButtonLink } from "../../atoms/button/link.tsx";
 import { Painted } from "../../lib/paint.tsx";
 

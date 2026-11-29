@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import type {
 	Act,
 	ChangeKind,
@@ -19,7 +20,7 @@ import type {
 	StatusMark,
 } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, build, CARD, matrix, ROWS } from "./shared.ts";
+import { ANSWER, CARD, matrix, ROWS } from "./shared.ts";
 
 export const sectionEntry: RosterEntry = {
 	states: [
@@ -145,7 +146,7 @@ export interface FileItem {
 	onOpen?: () => void;
 }
 
-export const FILE_PATH_PART = matrix({
+const FILE_PATH_PART = matrix({
 	base: "",
 	variants: {
 		part: {
@@ -154,8 +155,9 @@ export const FILE_PATH_PART = matrix({
 		},
 	},
 });
+export const filePathPart = cva(FILE_PATH_PART.base, FILE_PATH_PART);
 
-export const FILE_COUNT = matrix({
+const FILE_COUNT = matrix({
 	base: "min-w-figures",
 	variants: {
 		kind: {
@@ -164,9 +166,7 @@ export const FILE_COUNT = matrix({
 		},
 	},
 });
-
-export const filePathPart = build(FILE_PATH_PART);
-export const fileCount = build(FILE_COUNT);
+export const fileCount = cva(FILE_COUNT.base, FILE_COUNT);
 
 export const FILE_PATH = "text-code leading-code font-mono";
 export const FILE_COUNTS =
@@ -185,3 +185,5 @@ export const SECTION_TITLE = "gap-gap";
 export const SECTION_TOGGLE = `gap-gap min-h-target px-gap rounded-row ${ANSWER}`;
 
 export const GROUP = `${CARD} ${ROWS}`;
+
+export const LIST_BAND = "py-gap px-pad gap-gap bg-band border-b border-edge";

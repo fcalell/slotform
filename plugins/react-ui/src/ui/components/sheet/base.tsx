@@ -14,7 +14,7 @@ import {
 	SHEET_FOOT,
 	SHEET_PARTS,
 	SHEET_PARTS_END,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/sheet";
 import type { ReactNode } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { Act } from "../../lib/act.ts";

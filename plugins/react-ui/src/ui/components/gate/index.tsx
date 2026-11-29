@@ -1,17 +1,14 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { LinkAct, Run, Runs } from "@slotform/ui-core/descriptors";
 import type { ProcedureCall } from "@slotform/ui-core/form";
-import { runsOf } from "@slotform/ui-core/runs";
 import {
-	BLOCK_IN,
-	CARD,
 	GATE,
 	GATE_COLUMN,
 	GATE_LOCKUP_ROW,
 	GATE_STEP,
-	ROWS,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/gate";
+import { BLOCK_IN, CARD, ROWS, text } from "@slotform/ui-core/roster/shared";
+import { runsOf } from "@slotform/ui-core/runs";
 import { Children, type ReactNode, use, useId, useState } from "react";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";

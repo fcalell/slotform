@@ -1,14 +1,14 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { cn } from "@slotform/ui-core/cn";
+import { LAYER_CARD } from "@slotform/ui-core/roster/shared";
 import {
-	LAYER_CARD,
 	LAYER_SCRIM,
 	LAYER_SHEET_BOTTOM,
 	SCRIM,
 	SHEET,
 	SHEET_CENTERED,
 	SHEET_DESKTOP,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/sheet";
 import {
 	createContext,
 	type ReactNode,

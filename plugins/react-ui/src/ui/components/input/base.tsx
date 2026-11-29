@@ -6,11 +6,11 @@ import { useWords } from "@slotform/ui-core/react/words";
 import {
 	FIELD_GLYPH,
 	FIELD_UNIT,
-	FIGURES,
 	type FieldKind,
 	field,
 	fieldValue,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/input";
+import { FIGURES } from "@slotform/ui-core/roster/shared";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

@@ -1,6 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
+import { STATUS_SPINNER, statusDot } from "@slotform/ui-core/roster/status";
 import type { Tone } from "@slotform/ui-core/tokens";
-import { STATUS_SPINNER, statusDot } from "@slotform/ui-core/variants";
 import { PAINT_BOX } from "../../lib/paint.tsx";
 import { Swap } from "../../lib/swap.tsx";
 import { Spinner } from "../spinner/index.tsx";

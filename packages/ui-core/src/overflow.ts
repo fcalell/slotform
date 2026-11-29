@@ -1,3 +1,6 @@
+import { PAGE_TITLE_FLOOR } from "./roster/pane.ts";
+import { PILL_WIDTH } from "./roster/picker.ts";
+import { ROW_TEXT_FLOOR } from "./roster/row.ts";
 import { sizeOf, sizePx, spacingOf, widthPx } from "./scales.ts";
 import {
 	DENSITIES,
@@ -6,7 +9,6 @@ import {
 	MEASURE_CHARACTERS,
 	SANS_ADVANCE,
 } from "./tokens.ts";
-import { PAGE_TITLE_FLOOR, PILL_WIDTH, ROW_TEXT_FLOOR } from "./variants.ts";
 
 const ACTS_STAND = 1;
 

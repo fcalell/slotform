@@ -5,19 +5,17 @@ import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, paints } from "@slotform/ui-core/read";
-import { partRuns, partText } from "@slotform/ui-core/runs";
-import { counted, named } from "@slotform/ui-core/tokens";
 import {
-	CARD,
 	CODE_ACT,
 	CODE_FOLD,
 	CODE_HEAD,
 	CODE_UNDER_HEAD,
 	codeText,
-	lineBox,
-	PRESS_WASH,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/code";
+import { CARD, PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
+import { lineBox } from "@slotform/ui-core/roster/text";
+import { partRuns, partText } from "@slotform/ui-core/runs";
+import { counted, named } from "@slotform/ui-core/tokens";
 import { Fragment, useId, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

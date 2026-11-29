@@ -1,6 +1,8 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { IconLinkAct } from "@slotform/ui-core/descriptors";
-import { LIST_BAND, text, textStrong } from "@slotform/ui-core/variants";
+import { LIST_BAND } from "@slotform/ui-core/roster/section";
+import { text } from "@slotform/ui-core/roster/shared";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import { CountBase } from "../../atoms/count/base.tsx";
 import type { IconAct } from "../../lib/act.ts";
 import { IconActFace } from "../button/face.tsx";

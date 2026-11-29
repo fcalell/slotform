@@ -21,26 +21,26 @@ import { useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, type Drawn, paints } from "@slotform/ui-core/read";
 import {
+	ITEM_FACT_HIT,
+	ITEM_PILL,
+	ITEM_PILL_ACT,
+	ITEM_PILL_GLYPH,
+} from "@slotform/ui-core/roster/item-header";
+import {
+	ITEM_HEADER,
+	ITEM_HEADER_PICTURE,
+	ITEM_OVERLINE,
+	TITLE_CODE,
+} from "@slotform/ui-core/roster/pane";
+import { BADGE_LINE } from "@slotform/ui-core/roster/row";
+import { BLOCK_IN, FIGURES, text } from "@slotform/ui-core/roster/shared";
+import {
 	factParts,
 	filled,
 	isCode,
 	partRuns,
 	partText,
 } from "@slotform/ui-core/runs";
-import {
-	BADGE_LINE,
-	BLOCK_IN,
-	FIGURES,
-	ITEM_FACT_HIT,
-	ITEM_HEADER,
-	ITEM_HEADER_PICTURE,
-	ITEM_OVERLINE,
-	ITEM_PILL,
-	ITEM_PILL_ACT,
-	ITEM_PILL_GLYPH,
-	TITLE_CODE,
-	text,
-} from "@slotform/ui-core/variants";
 import { useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import {

@@ -2,14 +2,14 @@ import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import { paintText } from "@slotform/ui-core/paint";
 import { useWords } from "@slotform/ui-core/react/words";
-import type { ChipFamily } from "@slotform/ui-core/tokens";
 import {
-	BLOCK_IN,
 	CHIP_LABEL,
 	chip,
 	chipDot,
 	REMOVE_HIT,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/chip";
+import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
+import type { ChipFamily } from "@slotform/ui-core/tokens";
 import { PAINT_BOX } from "../../lib/paint.tsx";
 import { Icon } from "../icon/index.tsx";
 

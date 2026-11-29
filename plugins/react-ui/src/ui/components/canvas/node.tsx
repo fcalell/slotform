@@ -1,9 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { CanvasNode, CanvasPoint } from "@slotform/ui-core/descriptors";
 import { useWords } from "@slotform/ui-core/react/words";
-import { named } from "@slotform/ui-core/tokens";
 import {
-	BLOCK_IN,
 	CANVAS_PORT,
 	CANVAS_PORT_HIT,
 	canvasNode,
@@ -12,9 +10,10 @@ import {
 	canvasNodeMark,
 	canvasNodeName,
 	canvasNodeText,
-	FLOW_IN,
 	PATH_TONE,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/canvas";
+import { BLOCK_IN, FLOW_IN } from "@slotform/ui-core/roster/shared";
+import { named } from "@slotform/ui-core/tokens";
 import {
 	type KeyboardEvent,
 	type MouseEvent,

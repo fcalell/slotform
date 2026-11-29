@@ -201,10 +201,8 @@ to fix, and a new term enters this page in the change that introduces it.
   entry and no public export of its own. [a component is public when a consumer places it](decisions/public-roster.md)
 - **matrix**: A component's table of class sets by axis, held as data both platforms read.
   roster
-- **axis**: One dimension of a matrix, what a component is given (act, matrix group, checked, error).
+- **axis**: One dimension of a matrix, what a component is given (act, fit, checked, error).
   roster
-- **matrix group**: The set of matrices one name registers (`MATRIX_GROUPS`), whose class sets a
-  roster entry draws by that name. roster
 - **class set**: One entry of a matrix, or a single named constant: the platform-invariant classes a part
   draws. Avoid: cell, which is a Table's field. roster
 - **variant**: A component's pick of one value per axis of its matrix.

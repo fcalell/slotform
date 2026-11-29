@@ -1,11 +1,14 @@
 import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import type { Message, MessageDetail } from "@slotform/ui-core/descriptors";
-import { factParts, filled } from "@slotform/ui-core/runs";
-import { closeOpenRuns } from "@slotform/ui-core/streaming";
 import {
 	CARD,
 	FIGURES,
+	PRESS_WASH,
+	text,
+} from "@slotform/ui-core/roster/shared";
+import { textStrong } from "@slotform/ui-core/roster/text";
+import {
 	MESSAGE_BUBBLE,
 	MESSAGE_CODE,
 	MESSAGE_ENTRY,
@@ -14,11 +17,10 @@ import {
 	MESSAGE_LINE,
 	MESSAGE_OPEN,
 	message,
-	PRESS_WASH,
 	STREAM_IN,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/thread";
+import { factParts, filled } from "@slotform/ui-core/runs";
+import { closeOpenRuns } from "@slotform/ui-core/streaming";
 import { memo, type ReactNode, useId, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { PaintedProse } from "../../atoms/prose/painted.tsx";

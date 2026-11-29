@@ -14,8 +14,6 @@ import {
 	NO_HOLDS,
 	type Selection,
 } from "@slotform/ui-core/read";
-import { type TrailPart, trailEnds } from "@slotform/ui-core/route";
-import type { Tone } from "@slotform/ui-core/tokens";
 import {
 	FOOT_DOCKED,
 	PAGE_BODY,
@@ -23,7 +21,9 @@ import {
 	PAGE_BODY_UNDER_TOAST,
 	PAGE_HEAD_SPACE,
 	ROWS_MEASURED,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/pane";
+import { type TrailPart, trailEnds } from "@slotform/ui-core/route";
+import type { Tone } from "@slotform/ui-core/tokens";
 import {
 	type ReactNode,
 	use,

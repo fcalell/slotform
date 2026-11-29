@@ -20,9 +20,8 @@ import {
 	isSelection,
 	paints,
 } from "@slotform/ui-core/read";
-import { flatPlaces, placeTrail, trailEnds } from "@slotform/ui-core/route";
+import { LAYER_CARD, text } from "@slotform/ui-core/roster/shared";
 import {
-	LAYER_CARD,
 	placeRow,
 	placeRowGlyph,
 	SHELL_BANNER,
@@ -48,9 +47,9 @@ import {
 	SHELL_SIDEBAR_REGION,
 	SWITCHER_REGION,
 	SWITCHER_ROOM,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shell";
+import { textStrong } from "@slotform/ui-core/roster/text";
+import { flatPlaces, placeTrail, trailEnds } from "@slotform/ui-core/route";
 import { type ReactNode, type Ref, useMemo, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Closed } from "../../lib/closed.ts";

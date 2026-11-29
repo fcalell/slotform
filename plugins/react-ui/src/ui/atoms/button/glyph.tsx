@@ -11,7 +11,7 @@ import {
 	LAYER_TOOLTIP,
 	TOOLTIP,
 	TOOLTIP_CUT,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/button";
 import { type ReactElement, type ReactNode, use, useContext } from "react";
 import { spacing } from "../../lib/measure.ts";
 import { useTouch } from "../../lib/media.ts";

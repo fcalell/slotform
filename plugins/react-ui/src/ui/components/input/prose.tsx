@@ -7,7 +7,7 @@ import {
 	TEXT_AREA_VALUE,
 	textArea,
 	textAreaBudget,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/input";
 import { useHeldDraft } from "../../lib/act.ts";
 import { caretAtEnd } from "../../lib/caret.ts";
 import { useCommit } from "../../lib/commit.ts";

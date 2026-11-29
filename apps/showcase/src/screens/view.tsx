@@ -1,15 +1,15 @@
 import { cn } from "@slotform/ui-core/cn";
 import {
+	SEGMENTED_CONTROL,
+	segment,
+	segmentLabel,
+} from "@slotform/ui-core/roster/picker";
+import {
 	MODES,
 	type Mode,
 	PIXEL_DENSITIES,
 	type PixelDensity,
 } from "@slotform/ui-core/tokens";
-import {
-	SEGMENTED_CONTROL,
-	segment,
-	segmentLabel,
-} from "@slotform/ui-core/variants";
 import { useLayoutEffect, useState } from "react";
 
 export interface View {

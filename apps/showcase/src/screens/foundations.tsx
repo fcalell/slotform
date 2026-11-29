@@ -2,6 +2,11 @@ import { Button } from "@slotform/react-ui/components/button";
 import { Form } from "@slotform/react-ui/components/form";
 import { cn } from "@slotform/ui-core/cn";
 import { deriveTheme } from "@slotform/ui-core/derive";
+import { button } from "@slotform/ui-core/roster/button";
+import { field } from "@slotform/ui-core/roster/input";
+import { buttonLabel, FIGURES, text } from "@slotform/ui-core/roster/shared";
+import { switchThumb } from "@slotform/ui-core/roster/switch";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import {
 	AVATAR_STEPS,
 	CHIP_FAMILIES,
@@ -19,15 +24,6 @@ import {
 	type TypeRole,
 	WIDTHS,
 } from "@slotform/ui-core/tokens";
-import {
-	button,
-	buttonLabel,
-	FIGURES,
-	field,
-	switchThumb,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
 import type { ReactNode } from "react";
 import { orpc } from "../app/lib/api.ts";
 import { hang, Pressed } from "./pending.tsx";

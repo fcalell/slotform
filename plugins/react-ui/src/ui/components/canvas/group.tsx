@@ -1,5 +1,8 @@
 import { cn } from "@slotform/ui-core/cn";
-import { CANVAS_GROUP_HEAD, canvasGroup } from "@slotform/ui-core/variants";
+import {
+	CANVAS_GROUP_HEAD,
+	canvasGroup,
+} from "@slotform/ui-core/roster/canvas";
 import { spacing } from "../../lib/measure.ts";
 import { GROUP_HEAD } from "../../lib/walk-classes.ts";
 import { UNZOOM, UNZOOM_VAR } from "./floor.ts";

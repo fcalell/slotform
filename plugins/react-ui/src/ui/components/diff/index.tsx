@@ -18,9 +18,7 @@ import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { useFrame, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, isSelection } from "@slotform/ui-core/read";
-import { counted } from "@slotform/ui-core/tokens";
 import {
-	CARD,
 	DIFF_CODE,
 	DIFF_GUTTER,
 	DIFF_HANG,
@@ -28,7 +26,9 @@ import {
 	DIFF_MARK,
 	DIFF_MARKS,
 	diffLine,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/diff";
+import { CARD } from "@slotform/ui-core/roster/shared";
+import { counted } from "@slotform/ui-core/tokens";
 import { Fragment, useMemo } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { useTouch } from "../../lib/media.ts";

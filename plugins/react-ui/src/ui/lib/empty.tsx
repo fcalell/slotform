@@ -7,7 +7,7 @@ import {
 	EMPTY_PART,
 	EMPTY_SENTENCE,
 	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shared";
 import { use } from "react";
 import { Icon } from "../atoms/icon/index.tsx";
 import { ActFace } from "../components/button/face.tsx";

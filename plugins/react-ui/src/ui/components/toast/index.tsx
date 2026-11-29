@@ -3,14 +3,9 @@ import { TOAST_GLYPHS } from "@slotform/ui-core/banner";
 import { cn } from "@slotform/ui-core/cn";
 import type { LinkAct } from "@slotform/ui-core/descriptors";
 import { useWords } from "@slotform/ui-core/react/words";
+import { text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
+import { LAYER_TOAST, TOAST, toastState } from "@slotform/ui-core/roster/toast";
 import type { Tone } from "@slotform/ui-core/tokens";
-import {
-	LAYER_TOAST,
-	TOAST,
-	text,
-	toastState,
-	YIELDS_FIRST,
-} from "@slotform/ui-core/variants";
 import { use, useRef } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

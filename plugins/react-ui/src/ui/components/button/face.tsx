@@ -3,7 +3,7 @@ import type {
 	IconName,
 	LinkAct,
 } from "@slotform/ui-core/descriptors";
-import type { ButtonAct, ButtonFit } from "@slotform/ui-core/variants";
+import type { ButtonAct, ButtonFit } from "@slotform/ui-core/roster/button";
 import { IconButtonLink } from "../../atoms/button/glyph.tsx";
 import { ButtonLink } from "../../atoms/button/link.tsx";
 import { type Act, type IconAct, wiringOf } from "../../lib/act.ts";

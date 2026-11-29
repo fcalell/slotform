@@ -13,7 +13,7 @@ import {
 	TOOLBAR_ROW,
 	TOOLBAR_SEARCH,
 	TOOLBAR_TABS,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/toolbar";
 import type { ReactNode } from "react";
 import { CHIP_LINES } from "../../lib/chip-lines.ts";
 import type { Closed } from "../../lib/closed.ts";

@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import { GROUP } from "@slotform/ui-core/variants";
+import { GROUP } from "@slotform/ui-core/roster/section";
 import type { ReactNode, RefObject } from "react";
 
 const BOX = "shrink-0 overflow-hidden";

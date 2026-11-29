@@ -23,8 +23,8 @@ import {
 	type Selection,
 	turnOf,
 } from "@slotform/ui-core/read";
+import { THREAD, THREAD_COLUMN } from "@slotform/ui-core/roster/thread";
 import { sameBy } from "@slotform/ui-core/same-by";
-import { THREAD, THREAD_COLUMN } from "@slotform/ui-core/variants";
 import {
 	memo,
 	type ReactElement,

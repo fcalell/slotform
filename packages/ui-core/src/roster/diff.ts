@@ -1,5 +1,6 @@
+import { cva } from "class-variance-authority";
 import type { RosterEntry } from "./shared.ts";
-import { build, matrix } from "./shared.ts";
+import { matrix } from "./shared.ts";
 
 export const diffEntry: RosterEntry = {
 	states: ["rest", "loading", "empty", "error"],
@@ -23,7 +24,7 @@ export interface Hunk {
 	lines: DiffLine[];
 }
 
-export const PROSE_DIFF_RUN = matrix({
+const PROSE_DIFF_RUN = matrix({
 	base: "",
 	variants: {
 		kind: {
@@ -32,8 +33,9 @@ export const PROSE_DIFF_RUN = matrix({
 		},
 	},
 });
+export const proseDiffRun = cva(PROSE_DIFF_RUN.base, PROSE_DIFF_RUN);
 
-export const DIFF_LINE = matrix({
+const DIFF_LINE = matrix({
 	base: "text-code leading-code font-normal font-mono",
 	variants: {
 		kind: {
@@ -45,9 +47,7 @@ export const DIFF_LINE = matrix({
 	},
 	defaultVariants: { kind: "context" },
 });
-
-export const proseDiffRun = build(PROSE_DIFF_RUN);
-export const diffLine = build(DIFF_LINE);
+export const diffLine = cva(DIFF_LINE.base, DIFF_LINE);
 
 export const DIFF_HUNK = "py-gap";
 export const DIFF_HANG = "pl-pad";

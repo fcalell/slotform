@@ -10,7 +10,7 @@ import {
 	SEGMENT_TRACK,
 	segment,
 	segmentLabel,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/picker";
 import { use, useLayoutEffect, useRef } from "react";
 import { useHeldDraft } from "../../lib/act.ts";
 import { GroupName } from "../../lib/field.ts";

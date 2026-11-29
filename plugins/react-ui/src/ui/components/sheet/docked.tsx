@@ -7,18 +7,17 @@ import {
 	useTouchState,
 } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
-import { dockedBodyMax } from "@slotform/ui-core/tokens";
+import { BLOCK_IN, text } from "@slotform/ui-core/roster/shared";
 import {
-	BLOCK_IN,
 	DOCKED_FLOOR_ROWS,
-	lineBox,
 	SHEET_DOCKED_BODY,
 	SHEET_DOCKED_FLOOR,
 	SHEET_DOCKED_FOOT,
 	SHEET_DOCKED_HEAD,
 	SHEET_HEAD_ROW,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/sheet";
+import { lineBox } from "@slotform/ui-core/roster/text";
+import { dockedBodyMax } from "@slotform/ui-core/tokens";
 import {
 	type ReactNode,
 	useEffect,

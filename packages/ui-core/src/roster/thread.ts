@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import type {
 	Act,
 	Fact,
@@ -8,7 +9,7 @@ import type {
 	Runs,
 } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, build, matrix } from "./shared.ts";
+import { ANSWER, matrix } from "./shared.ts";
 
 export const threadEntry: RosterEntry = {
 	states: [
@@ -75,7 +76,7 @@ export type Message = {
 	  }
 );
 
-export const MESSAGE = matrix({
+const MESSAGE = matrix({
 	base: "",
 	variants: {
 		author: {
@@ -85,8 +86,7 @@ export const MESSAGE = matrix({
 		},
 	},
 });
-
-export const message = build(MESSAGE);
+export const message = cva(MESSAGE.base, MESSAGE);
 
 export const MESSAGE_BUBBLE = "rounded-card bg-fill-neutral px-pad py-gap";
 export const MESSAGE_HEAD = "gap-gap";
@@ -124,3 +124,5 @@ export const STREAM_IN =
 	"animate-[stream-in_var(--transition-duration-base)_var(--ease-out)_both]";
 export const STREAM_LATEST =
 	"transition-[opacity,translate] duration-fast ease-out starting:opacity-0 starting:translate-y-gap data-[leaving]:ease-in data-[leaving]:opacity-0 data-[leaving]:translate-y-gap";
+
+export const THREAD_COLUMN = "w-full max-w-measure";

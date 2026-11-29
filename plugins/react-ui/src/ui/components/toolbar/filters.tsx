@@ -7,12 +7,11 @@ import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Fielded, paints } from "@slotform/ui-core/read";
 import type { OptionText } from "@slotform/ui-core/reason";
+import { LAYER_POPOVER, POPOVER } from "@slotform/ui-core/roster/shared";
 import {
-	LAYER_POPOVER,
-	POPOVER,
 	TOOLBAR_FILTERS,
 	TOOLBAR_FILTERS_POPOVER,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/toolbar";
 import { use, useRef, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { ChipBase } from "../../atoms/chip/base.tsx";

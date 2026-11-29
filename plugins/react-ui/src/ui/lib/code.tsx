@@ -1,11 +1,9 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { Runs } from "@slotform/ui-core/descriptors";
 import { valueCut } from "@slotform/ui-core/list-state";
-import {
-	CODE_NAME,
-	PROSE_CODESPAN,
-	textStrong,
-} from "@slotform/ui-core/variants";
+import { CODE_NAME } from "@slotform/ui-core/roster/code";
+import { PROSE_CODESPAN } from "@slotform/ui-core/roster/prose";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import { Fragment, type ReactNode } from "react";
 import { boundPieces } from "./bound.ts";
 

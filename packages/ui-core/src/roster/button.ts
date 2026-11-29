@@ -1,13 +1,11 @@
+import { cva } from "class-variance-authority";
 import {
 	ANSWER,
-	BUTTON_LABEL,
-	type ContentTone,
 	GIVE,
 	matrix,
 	NAME_GROUND,
 	PRESS,
 	type RosterEntry,
-	toneOf,
 } from "./shared.ts";
 
 export const buttonEntry: RosterEntry = {
@@ -17,7 +15,7 @@ export const buttonEntry: RosterEntry = {
 export const TOOLTIP = `${NAME_GROUND} max-w-measure-short`;
 export const TOOLTIP_CUT = `${NAME_GROUND} max-w-measure`;
 
-export const BUTTON = matrix({
+const BUTTON = matrix({
 	base: `gap-gap rounded-control px-pad ${ANSWER}`,
 	variants: {
 		act: {
@@ -34,8 +32,9 @@ export const BUTTON = matrix({
 	},
 	defaultVariants: { act: "primary", fit: "body" },
 });
+export const button = cva(BUTTON.base, BUTTON);
 
-export const ICON_BUTTON = matrix({
+const ICON_BUTTON = matrix({
 	base: `rounded-control text-ink-meta ${ANSWER} ${GIVE}`,
 	variants: {
 		fit: {
@@ -45,14 +44,28 @@ export const ICON_BUTTON = matrix({
 	},
 	defaultVariants: { fit: "body" },
 });
+export const iconButton = cva(ICON_BUTTON.base, ICON_BUTTON);
 
 export type ButtonAct = keyof (typeof BUTTON)["variants"]["act"];
 export type ButtonFit = keyof (typeof BUTTON)["variants"]["fit"];
 export type IconButtonFit = keyof (typeof ICON_BUTTON)["variants"]["fit"];
-
-export function buttonContentTone(act: ButtonAct): ContentTone {
-	return toneOf(BUTTON_LABEL.variants.act[act]);
-}
-
 export const LAYER_TOOLTIP =
 	"transition-opacity duration-fast ease-out data-starting-style:opacity-0 data-instant:transition-none";
+
+const LINK = matrix({
+	base: `font-medium text-accent-ink ${ANSWER}`,
+	variants: {
+		fit: {
+			inline: "underline",
+			standalone: "no-underline",
+		},
+	},
+	defaultVariants: { fit: "inline" },
+});
+export const link = cva(LINK.base, LINK);
+
+export const LINK_TARGET = "min-h-target";
+
+export const ICON_BUTTON_DESTRUCTIVE = "text-danger";
+
+export const ICON_BUTTON_PRIMARY = "bg-act-accent text-on-act-accent";

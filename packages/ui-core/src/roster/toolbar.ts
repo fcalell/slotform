@@ -15,7 +15,6 @@ export interface ToolbarChip extends ChipMark {
 	onRemove: () => void;
 }
 
-export const TOOLBAR = "gap-gap border-b border-edge";
 export const TOOLBAR_ROW = "gap-gap";
 export const TOOLBAR_LINE =
 	"py-gap min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";

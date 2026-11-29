@@ -11,16 +11,15 @@ import {
 	paints,
 	shownText,
 } from "@slotform/ui-core/read";
+import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import {
-	lineBox,
-	PRESS_WASH,
 	STATS,
 	STATS_CELL,
 	STATS_EDGE,
 	STATS_FIGURE,
 	STATS_OPENS,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/stats";
+import { lineBox } from "@slotform/ui-core/roster/text";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { follow } from "../../lib/navigate.ts";

@@ -1,5 +1,5 @@
 import type { Datum } from "@slotform/ui-core/read";
-import { IMAGE_CAP_LINES, imageAspect } from "@slotform/ui-core/variants";
+import { IMAGE_CAP_LINES, imageAspect } from "@slotform/ui-core/roster/image";
 import { useState } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { PictureTile, PictureView } from "./base.tsx";

@@ -1,6 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
 import { type PaintRole, paintText, scrambled } from "@slotform/ui-core/paint";
-import { PULSE, paint } from "@slotform/ui-core/variants";
+import { PULSE, paint } from "@slotform/ui-core/roster/shared";
 import { ScrambledGlyphs } from "./scramble.tsx";
 
 if (typeof document !== "undefined") {

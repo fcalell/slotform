@@ -1,5 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
-import { message, STREAM_IN, text } from "@slotform/ui-core/variants";
+import { text } from "@slotform/ui-core/roster/shared";
+import { message, STREAM_IN } from "@slotform/ui-core/roster/thread";
 import { Painted } from "../../lib/paint.tsx";
 
 const STACK = "flex flex-col";

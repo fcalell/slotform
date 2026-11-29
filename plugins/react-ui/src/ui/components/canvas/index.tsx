@@ -11,10 +11,10 @@ import type {
 import { useFrame, useSelections } from "@slotform/ui-core/react/read";
 import { type Datum, isEnded, isSelection } from "@slotform/ui-core/read";
 import {
-	BLOCK_IN,
 	CANVAS_GROUP_HEAD,
 	canvasGroup,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/canvas";
+import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
 import {
 	type FocusEvent,
 	type KeyboardEvent,

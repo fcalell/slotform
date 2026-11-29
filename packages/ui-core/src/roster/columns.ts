@@ -1,11 +1,12 @@
+import { cva } from "class-variance-authority";
 import type { RosterEntry } from "./shared.ts";
-import { build, matrix } from "./shared.ts";
+import { matrix } from "./shared.ts";
 
 export const columnsEntry: RosterEntry = {
 	states: ["rest"],
 };
 
-export const COLUMNS = matrix({
+const COLUMNS = matrix({
 	base: "",
 	variants: {
 		fit: {
@@ -15,7 +16,6 @@ export const COLUMNS = matrix({
 	},
 	defaultVariants: { fit: "board" },
 });
-
-export const columns = build(COLUMNS);
+export const columns = cva(COLUMNS.base, COLUMNS);
 
 export type ColumnsFit = keyof (typeof COLUMNS)["variants"]["fit"];

@@ -24,7 +24,6 @@ import { cn } from "@slotform/ui-core/cn";
 import { formatterFor } from "@slotform/ui-core/format";
 import { useCollection } from "@slotform/ui-core/react/read";
 import type { Datum } from "@slotform/ui-core/read";
-import { CHART_SERIES } from "@slotform/ui-core/tokens";
 import {
 	CHART,
 	CHART_BAR,
@@ -43,11 +42,10 @@ import {
 	CHART_TOTAL,
 	chartBand,
 	chartFill,
-	FIGURES,
-	lineBox,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/bar-chart";
+import { FIGURES, text } from "@slotform/ui-core/roster/shared";
+import { lineBox, textStrong } from "@slotform/ui-core/roster/text";
+import { CHART_SERIES } from "@slotform/ui-core/tokens";
 import { VIRTUAL_FROM } from "@slotform/ui-core/window";
 import {
 	memo,

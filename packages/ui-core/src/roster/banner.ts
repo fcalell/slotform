@@ -1,6 +1,6 @@
-import type { Tone } from "../tokens.ts";
-import type { ContentTone, RosterEntry } from "./shared.ts";
-import { build, FILL_X, matrix, toneOf } from "./shared.ts";
+import { cva } from "class-variance-authority";
+import type { RosterEntry } from "./shared.ts";
+import { FILL_X, matrix } from "./shared.ts";
 
 export const bannerEntry: RosterEntry = {
 	states: ["rest", "disabled", "pending"],
@@ -10,7 +10,7 @@ function aliased<T extends { active: string; waiting: string }>(own: T) {
 	return { ...own, running: own.active, idle: own.waiting };
 }
 
-export const BANNER = matrix({
+const BANNER = matrix({
 	base: "rounded-control px-pad py-gap gap-gap text-body leading-body text-ink-body",
 	variants: {
 		tone: aliased({
@@ -23,8 +23,9 @@ export const BANNER = matrix({
 	},
 	defaultVariants: { tone: "active" },
 });
+export const banner = cva(BANNER.base, BANNER);
 
-export const BANNER_GLYPH = matrix({
+const BANNER_GLYPH = matrix({
 	base: "",
 	variants: {
 		tone: aliased({
@@ -37,9 +38,7 @@ export const BANNER_GLYPH = matrix({
 	},
 	defaultVariants: { tone: "active" },
 });
-
-export const banner = build(BANNER);
-export const bannerGlyph = build(BANNER_GLYPH);
+export const bannerGlyph = cva(BANNER_GLYPH.base, BANNER_GLYPH);
 
 export const BANNER_ROW = "gap-gap";
 export const BANNER_MAIN = "gap-gap";
@@ -50,7 +49,4 @@ export const PENDING_TRACK =
 export const PENDING_FILL = `h-[calc(2*var(--spacing-hairline))] bg-ink-meta ${FILL_X}`;
 export const PENDING_LEFT =
 	"tabular-nums text-meta leading-meta font-normal text-ink-meta";
-
-export function bannerContentTone(tone: Tone): ContentTone {
-	return toneOf(BANNER_GLYPH.variants.tone[tone]);
-}
+export const PENDING_BAR = "gap-gap";

@@ -18,3 +18,7 @@ export const ACTION_BAR_CHOSEN_COLUMN =
 export const ACTION_BAR_ALL = `rounded-control px-gap min-h-target ${ANSWER}`;
 
 export type ActionBarFit = "end" | "full";
+
+export const ACTION_BAR = "gap-gap";
+
+export const ACTION_BAR_ACTS = "gap-gap";

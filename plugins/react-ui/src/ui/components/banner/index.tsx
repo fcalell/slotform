@@ -8,18 +8,16 @@ import { useDrawsFailure, useSelections } from "@slotform/ui-core/react/read";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, endedReason } from "@slotform/ui-core/read";
-import { partRuns } from "@slotform/ui-core/runs";
-import type { Tone } from "@slotform/ui-core/tokens";
 import {
 	BANNER_MAIN,
 	BANNER_ROW,
-	BLOCK_IN,
 	banner,
 	bannerGlyph,
 	PENDING_LEFT,
-	text,
-	YIELDS_FIRST,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/banner";
+import { BLOCK_IN, text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
+import { partRuns } from "@slotform/ui-core/runs";
+import type { Tone } from "@slotform/ui-core/tokens";
 import { useReasonLine } from "../../atoms/button/reason.tsx";
 import { Icon, IconBase } from "../../atoms/icon/index.tsx";
 import { Spinner } from "../../atoms/spinner/index.tsx";

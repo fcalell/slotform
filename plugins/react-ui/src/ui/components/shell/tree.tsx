@@ -3,15 +3,13 @@ import type { Drop, PlaceSpec } from "@slotform/ui-core/descriptors";
 import { accepts } from "@slotform/ui-core/drag";
 import { treeMove, treeRows, treeStop } from "@slotform/ui-core/list-state";
 import { useWords } from "@slotform/ui-core/react/words";
-import { placesFolded } from "@slotform/ui-core/route";
+import { DROP_ON, PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import {
-	DROP_ON,
 	PLACE_NEST,
-	PRESS_WASH,
 	placeRow,
 	placeRowGlyph,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/shell";
+import { placesFolded } from "@slotform/ui-core/route";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";

@@ -6,8 +6,8 @@ import {
 	ROW_RING,
 	ROW_RING_FILLED,
 	ROW_WARNING,
-	text,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/row";
+import { text } from "@slotform/ui-core/roster/shared";
 import { Painted } from "../../lib/paint.tsx";
 import { Named } from "../button/glyph.tsx";
 import { IconBase } from "../icon/index.tsx";

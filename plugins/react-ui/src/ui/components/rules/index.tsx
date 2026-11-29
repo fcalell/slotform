@@ -6,14 +6,14 @@ import type {
 } from "@slotform/ui-core/descriptors";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import { useWords } from "@slotform/ui-core/react/words";
-import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
 import {
-	BLOCK_IN,
 	RULE_CARD,
 	RULE_ROW,
 	RULES,
 	ruleArrow,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/rules";
+import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
+import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { SheetCard } from "../../atoms/section/card.tsx";

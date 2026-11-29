@@ -22,4 +22,3 @@ export const DOCK_TEXT = "gap-0";
 export const DOCK_TIME =
 	"min-w-figures tabular-nums text-code leading-code font-normal font-mono text-ink-meta";
 export const DOCK_VOLUME = "w-measure-short";
-export const DOCK_PROGRESS = "h-hairline bg-toggle-on";

@@ -1,6 +1,7 @@
+import { cva } from "class-variance-authority";
 import type { PxWidth } from "../tokens.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, build, GIVE, matrix, PRESS, text } from "./shared.ts";
+import { ANSWER, GIVE, matrix, PRESS, text } from "./shared.ts";
 
 export const pickerEntry: RosterEntry = {
 	states: [...PRESS, "loading", "selected", "disabled", "error"],
@@ -15,7 +16,7 @@ export interface ChoiceSegment<V extends string = string> {
 const RADIO_DOT =
 	"transition-[scale] duration-fast ease-out data-starting-style:scale-0 data-ending-style:scale-0 data-ending-style:duration-instant";
 
-export const OPTION_RADIO = matrix({
+const OPTION_RADIO = matrix({
 	base: `size-icon-control rounded-full border ${ANSWER}`,
 	variants: {
 		state: {
@@ -25,8 +26,9 @@ export const OPTION_RADIO = matrix({
 	},
 	defaultVariants: { state: "unchecked" },
 });
+export const optionRadio = cva(OPTION_RADIO.base, OPTION_RADIO);
 
-export const SEGMENT = matrix({
+const SEGMENT = matrix({
 	base: `rounded-control min-h-control px-pad ${ANSWER} ${GIVE}`,
 	variants: {
 		state: {
@@ -36,8 +38,9 @@ export const SEGMENT = matrix({
 	},
 	defaultVariants: { state: "idle" },
 });
+export const segment = cva(SEGMENT.base, SEGMENT);
 
-export const SEGMENT_LABEL = matrix({
+const SEGMENT_LABEL = matrix({
 	base: `text-body leading-body ${ANSWER}`,
 	variants: {
 		state: {
@@ -47,8 +50,9 @@ export const SEGMENT_LABEL = matrix({
 	},
 	defaultVariants: { state: "idle" },
 });
+export const segmentLabel = cva(SEGMENT_LABEL.base, SEGMENT_LABEL);
 
-export const PICKER = matrix({
+const PICKER = matrix({
 	base: "",
 	variants: {
 		fit: {
@@ -60,11 +64,7 @@ export const PICKER = matrix({
 	},
 	defaultVariants: { fit: "field" },
 });
-
-export const optionRadio = build(OPTION_RADIO);
-export const segment = build(SEGMENT);
-export const segmentLabel = build(SEGMENT_LABEL);
-export const picker = build(PICKER);
+export const picker = cva(PICKER.base, PICKER);
 
 export const FIELD_QUIET =
 	"border-transparent bg-transparent hover:bg-wash-hover";
@@ -98,6 +98,10 @@ export const SEGMENT_CHOSEN =
 	"rounded-b-none border-b-2 border-ink-body hover:bg-wash-hover active:bg-wash-press";
 export const SEGMENT_IDLE =
 	"rounded-b-none border-b-2 border-transparent hover:bg-wash-hover active:bg-wash-press";
-export const SEGMENT_GROUND = "rounded-control bg-wash-selected min-h-control";
-
 export type PickerFit = keyof (typeof PICKER)["variants"]["fit"];
+
+export const WORD_ACT = `rounded-control px-gap min-h-target ${ANSWER}`;
+
+export const OPTION_ROW = "px-pad min-h-row";
+
+export const HAIRLINE = "border-edge";

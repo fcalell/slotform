@@ -1,5 +1,6 @@
+import { cva } from "class-variance-authority";
 import type { RosterEntry } from "./shared.ts";
-import { build, CARD_PART, matrix } from "./shared.ts";
+import { CARD_PART, matrix } from "./shared.ts";
 
 export const barChartEntry: RosterEntry = {
 	states: ["rest", "loading", "empty", "error"],
@@ -11,7 +12,7 @@ const FILL_Y =
 const TRAVEL_Y =
 	"translate-y-(--travel) transition-[translate] duration-slow ease-in-out";
 
-export const CHART_BAND = matrix({
+const CHART_BAND = matrix({
 	base: "",
 	variants: {
 		kind: {
@@ -25,8 +26,9 @@ export const CHART_BAND = matrix({
 	},
 	defaultVariants: { kind: "grid", rule: "top" },
 });
+export const chartBand = cva(CHART_BAND.base, CHART_BAND);
 
-export const CHART_FILL = matrix({
+const CHART_FILL = matrix({
 	base: "",
 	variants: {
 		series: {
@@ -41,9 +43,7 @@ export const CHART_FILL = matrix({
 	},
 	defaultVariants: { series: "teal" },
 });
-
-export const chartBand = build(CHART_BAND);
-export const chartFill = build(CHART_FILL);
+export const chartFill = cva(CHART_FILL.base, CHART_FILL);
 
 export const CHART = `gap-stack ${CARD_PART}`;
 export const CHART_HEAD = "gap-gap";
@@ -52,7 +52,6 @@ export const CHART_KEYS = "gap-x-stack gap-y-gap";
 export const CHART_KEY = "gap-gap";
 export const CHART_KEY_DOT = "size-dot rounded-full";
 export const CHART_BODY = "gap-gap";
-export const CHART_CONTROLS = 4;
 export const CHART_GRID = "h-[calc(4*var(--spacing-control))]";
 export const CHART_MAIN = "gap-gap";
 export const CHART_TICK_LANE = "w-figures";

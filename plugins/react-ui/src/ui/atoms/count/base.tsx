@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import { COUNT, COUNT_LABEL } from "@slotform/ui-core/variants";
+import { COUNT, COUNT_LABEL } from "@slotform/ui-core/roster/count";
 import { Decoded } from "../../lib/region.tsx";
 
 const HOLD = "wrap-normal";

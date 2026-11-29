@@ -27,14 +27,15 @@ The subpaths:
   `nativeMeasureTokens`, `reducedMotionTokens`, `shadowUtilities`, `RAISED_GROUND_TOKENS` and
   `SOFT_GROUND_TOKENS`.
 - `@slotform/ui-core/cn`: `cn()`, the class merger, taught the contract's scales.
-- `@slotform/ui-core/variants`: the platform-invariant variant matrices, each a cva built from a
-  table, the single-class-set constants beside them, and `MATRIX_GROUPS`, every matrix by name with its axes,
-  which `matrixClasses` enumerates into class sets; the prop types a component shares across plugins
-  with them (`ContentTone`, a glyph's ink; `IconFit`, the `ICON` matrix's `meta`, `body` or
-  `control`, what an icon sits beside, which picks `icon-meta`, `icon` or `icon-control`;
-  `ButtonFit` and `IconButtonFit`, what an act sits in, read off each matrix's `fit`
-  axis; `ActionBarFit`, where a native action bar stands, `end` or `full`;
-  `TextRole`, the `body` and `meta` roles `Text` draws).
+- `@slotform/ui-core/roster/<part>`: one file per part a plugin draws, holding the part's
+  platform-invariant variant matrices, each a table with the cva built from it right after, and its
+  single-class-set constants; `roster/shared` holds the sets no one part owns. The prop types a
+  component shares across plugins sit with them: `ContentTone` (`roster/shared`), a glyph's ink;
+  `IconFit` (`roster/icon`), the `ICON` matrix's `meta`, `body` or `control`, what an icon sits
+  beside, which picks `icon-meta`, `icon` or `icon-control`; `ButtonFit` and `IconButtonFit`
+  (`roster/button`), what an act sits in, read off each matrix's `fit` axis; `ActionBarFit`
+  (`roster/action-bar`), where a native action bar stands, `end` or `full`; `TextRole`
+  (`roster/text`), the `body` and `meta` roles `Text` draws.
 - `@slotform/ui-core/descriptors`: `IconName`, `Act`, `LinkAct`, `IconAct`, `Run`, `Runs`, `StatusMark`, `ChipMark`, `RowMark`, `Fact`, `RecordFact`,
   `Option`, `OptionLeading`, `OptionGroup`, `OptionPick`, `MultiPick`, `Row` (`RowItem`, `FileItem`), `Band`, `PlaceSpec`, `Hunk`, `FieldBinding`, `Confirmation`, `Decision`,
   `RowEntry`, `Lock`, `TableColumn`, `TableRowRegions`, `Stage`,

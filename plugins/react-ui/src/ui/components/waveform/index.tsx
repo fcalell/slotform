@@ -1,7 +1,10 @@
 import { trackTime } from "@slotform/ui-core/clock";
 import { cn } from "@slotform/ui-core/cn";
 import type { Peaks } from "@slotform/ui-core/descriptors";
-import { WAVEFORM_BAR, WAVEFORM_RECORD } from "@slotform/ui-core/variants";
+import {
+	WAVEFORM_BAR,
+	WAVEFORM_RECORD,
+} from "@slotform/ui-core/roster/waveform";
 import {
 	COLUMN,
 	type Columns,

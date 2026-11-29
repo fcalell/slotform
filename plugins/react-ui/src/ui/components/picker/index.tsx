@@ -10,7 +10,7 @@ import { linked } from "@slotform/ui-core/pick";
 import { FieldOwned } from "@slotform/ui-core/react/field";
 import type { Datum, Fielded as WithText } from "@slotform/ui-core/read";
 import type { OptionText } from "@slotform/ui-core/reason";
-import type { PickerFit } from "@slotform/ui-core/variants";
+import type { PickerFit } from "@slotform/ui-core/roster/picker";
 import { type ReactElement, type ReactNode, use } from "react";
 import type { IconAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";

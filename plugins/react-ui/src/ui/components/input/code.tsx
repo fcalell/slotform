@@ -4,13 +4,8 @@ import { cn } from "@slotform/ui-core/cn";
 import { useAttempt } from "@slotform/ui-core/react/acts";
 import { usePort } from "@slotform/ui-core/react/port";
 import { useWords } from "@slotform/ui-core/react/words";
-import {
-	FLOW_IN,
-	OTP,
-	OTP_DIGIT,
-	otpBox,
-	text,
-} from "@slotform/ui-core/variants";
+import { OTP, OTP_DIGIT, otpBox } from "@slotform/ui-core/roster/input";
+import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
 import { Spinner } from "../../atoms/spinner/index.tsx";
 import { useModality } from "../../lib/modality.ts";
 import type { CodeInputProps } from "./index.tsx";

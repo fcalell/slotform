@@ -17,15 +17,14 @@ import {
 import { useWords } from "@slotform/ui-core/react/words";
 import type { Selection } from "@slotform/ui-core/read";
 import {
-	BLOCK_IN,
 	FORM_FIELD_SUMMARY_GLYPH,
 	FORM_GROUP,
-	LIST_BAND,
-	row,
-	SHEET_PARTS,
-	text,
-	textStrong,
-} from "@slotform/ui-core/variants";
+} from "@slotform/ui-core/roster/form";
+import { row } from "@slotform/ui-core/roster/row";
+import { LIST_BAND } from "@slotform/ui-core/roster/section";
+import { BLOCK_IN, text } from "@slotform/ui-core/roster/shared";
+import { SHEET_PARTS } from "@slotform/ui-core/roster/sheet";
+import { textStrong } from "@slotform/ui-core/roster/text";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";

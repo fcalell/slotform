@@ -37,3 +37,8 @@ export const SHEET_DOCKED_FLOOR = "min-h-[calc(3*var(--spacing-row))]";
 
 export const LAYER_SHEET_BOTTOM =
 	"transition-transform duration-base ease-out data-starting-style:translate-y-full data-ending-style:translate-y-full data-ending-style:ease-in";
+
+export const SCRIM = "bg-scrim";
+
+export const LAYER_SCRIM =
+	"transition-opacity duration-base ease-out data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:ease-in";
