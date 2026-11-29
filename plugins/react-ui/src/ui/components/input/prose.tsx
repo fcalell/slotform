@@ -13,13 +13,12 @@ import { caretAtEnd } from "../../lib/caret.ts";
 import { useCommit } from "../../lib/commit.ts";
 import { BOX_FOCUS, useModality } from "../../lib/modality.ts";
 import { PAINT_CONTROL_HIDDEN } from "../../lib/paint.tsx";
-import { BOX_HOVER } from "./base.tsx";
+import { BOX_HOVER, VALUE_INK } from "./base.tsx";
 import type { ProseProps } from "./index.tsx";
 
 const BOX = "flex flex-col";
-const BOX_DISABLED = "bg-fill-disabled";
-const VALUE =
-	"block w-full resize-none field-sizing-content outline-none placeholder:text-ink-meta disabled:text-ink-disabled";
+const FILL_DISABLED = "bg-fill-disabled";
+const VALUE = cn("block w-full resize-none field-sizing-content", VALUE_INK);
 const BUDGET_LINE = "flex justify-end";
 const BUDGET_DISABLED = "text-ink-disabled";
 
@@ -66,7 +65,7 @@ export function ProseBase({
 						textArea({ state: state.valid === false ? "error" : "rest" }),
 						BOX,
 						BOX_FOCUS,
-						state.disabled ? BOX_DISABLED : state.valid !== false && BOX_HOVER,
+						state.disabled ? FILL_DISABLED : state.valid !== false && BOX_HOVER,
 						painted && PAINT_CONTROL_HIDDEN,
 					)}
 				>

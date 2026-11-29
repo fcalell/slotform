@@ -144,6 +144,8 @@ const PAINT = matrix({
 });
 export const paint = cva(PAINT.base, PAINT);
 
+export const POPOVER_POSITIONER = "z-(--layer-popover)";
+
 export const POPOVER =
 	"gap-gap p-gap bg-raised border border-edge-raised rounded-popover shadow-float";
 

@@ -8,12 +8,14 @@ import { FieldBody } from "../form-field/index.tsx";
 import { SliderBase } from "./base.tsx";
 
 /** A number picked along a range, its label over the track. */
-export interface SliderProps extends Closed, Fielded {
-	/** The value, between `min` and `max`. A selection paints the track, inert, until its read lands and follows it until the viewer moves it. Once its read ended the control stands with no value and a change says why instead. */
+export interface SliderProps
+	extends Closed,
+		Pick<Fielded, "label" | "description"> {
+	/** The value, between `min` and `max`: a selection paints the track, inert, until its read lands. */
 	value: Datum<number>;
 	/** Hears each value the viewer moves it to. */
 	onChange: (value: number) => void;
-	/** Hears the value the viewer lets go of the thumb on (a key's step is one). Return the save's promise and the viewer's value holds while it pends; a refusal puts it back, with its reason. */
+	/** Hears the value the viewer lets go of the thumb on (a key's step is one); return the save's promise to hold the value while it pends. */
 	onCommit?: (value: number) => unknown;
 	/** The value at the track's start. */
 	min: number;
@@ -26,14 +28,7 @@ export interface SliderProps extends Closed, Fielded {
 }
 
 /** A slider's label and value over its track: the fill up to the thumb, the rest after it, the label naming the thumb (it truncates). */
-export function Slider({
-	label,
-	description,
-	optional,
-	error,
-	value,
-	...range
-}: SliderProps) {
+export function Slider({ label, description, value, ...range }: SliderProps) {
 	if (use(FieldOwned))
 		return <OwnedSlider label={label} value={value} {...range} />;
 	return (
@@ -41,16 +36,11 @@ export function Slider({
 			alone
 			label={label}
 			description={description}
-			optional={optional}
-			error={error}
 			slider={{ value, ...range }}
 		/>
 	);
 }
 
-function OwnedSlider({
-	value,
-	...rest
-}: Omit<SliderProps, "description" | "optional" | "error">) {
+function OwnedSlider({ value, ...rest }: Omit<SliderProps, "description">) {
 	return <SliderBase {...rest} draft={useHeldDraft(value)} />;
 }

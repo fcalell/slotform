@@ -313,6 +313,11 @@ These are not visible to the import check. Search for each.
 | `@slotform/ui-core/pick` | `linked`, `scrollEdges`, `paintedGroups` | `linked` and `scrollEdges` removed; `paintedOptions()` |
 | `@slotform/ui-core/list-state` | `choose`, `chosenOf`, `OneChoice`, `OptionChoice` | removed |
 | `@slotform/ui-core/roster/picker` | `picker` (its `fit` matrix), `PickerFit` | `PICKER_BAR` (the bar and row face), `PICKER_PILL_FACE` |
+| `Button` (`@slotform/react-ui/components/button`) | `wait` (seconds left of a delay) | removed: a delayed act is `blocked` with a sentence until it opens |
+| `Switch`, `Slider` | `optional`, `error` | removed: each takes the field's `label` and `description` |
+| `@slotform/ui-core/action-bar`, `@slotform/ui-core/roster/action-bar` | `FIT`, `ActionBarFit` | removed: an `ActionBar` has no fit |
+| `@slotform/ui-core/list-state` | `filterEmpty` | removed |
+| `@slotform/ui-core/descriptors` | `ToolbarFilter<V>` | `ToolbarFilter`, with no type parameter: a pick of one over `string \| null` or of several over `string` |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's
 `#/*` means renaming every `#src/` import in the app.

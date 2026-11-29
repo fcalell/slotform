@@ -6,9 +6,13 @@ export const actionBarEntry: RosterEntry = {
 };
 
 export interface ChosenCount {
+	/** The rows chosen. */
 	count: number;
+	/** The rows that can be chosen. */
 	of: number;
+	/** What the rows are called in the sentence (a plural word, "items"): "2 of 4 items chosen". */
 	noun?: string;
+	/** Adds the acts beside the count that choose every row (`true`) or clear them (`false`). */
 	onAll?: (all: boolean) => void;
 }
 
@@ -16,8 +20,6 @@ export const ACTION_BAR_CHOSEN = "gap-gap";
 export const ACTION_BAR_CHOSEN_COLUMN =
 	"w-full self-start max-w-[var(--foot-column,var(--container-reading))]";
 export const ACTION_BAR_ALL = `rounded-control px-gap min-h-target ${ANSWER}`;
-
-export type ActionBarFit = "end" | "full";
 
 export const ACTION_BAR = "gap-gap";
 

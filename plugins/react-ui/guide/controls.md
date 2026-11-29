@@ -4,7 +4,7 @@ A control is a field: it takes its `label`, plus the `description`, `optional` a
 
 ## The field's props
 
-Every `Input`, `Picker` at its field fit, `PickerList`, `PickerSegments`, `Switch` and `Slider` takes these; placed alone (in a `Card`, a `Sheet`'s body, a `Gate`) it draws them around the control.
+Every `Input` takes these, and `Picker` at its field fit, `PickerList`, `PickerSegments`, `Switch` and `Slider` the `label` and `description`; placed alone (in a `Card`, a `Sheet`'s body, a `Gate`) it draws them around the control.
 
 | Prop | Is |
 | --- | --- |
@@ -24,7 +24,6 @@ One act in three forms: labelled, `href` (a link) and `glyph` (the icon alone).
 | `fit` | what it sits in: `body` (the default), `field` (full width under a field, or a glyph at a field's end), or `inline`, inside a sentence after its caption ("Didn't get the code? Resend"): its words in the accent ink, underlined, in the sentence's type; a rejection raises a failed toast, and blocked it stands inert in the meta ink |
 | `icon` | leads the label, in the label's ink; the glyph in the `glyph` form |
 | `count` | follows the label, in the label's ink |
-| `wait` | the seconds left of a delay (a resend that opens in 30): inert while it is above zero, its count drawn and no reason under it; at zero the count's region stays hidden so the act keeps its width |
 | `blocked` | why the act cannot run, a sentence: it is inert and says so under itself once pressed. The link form takes none |
 | `onAct`, `confirm`, `done`, `to`, `sheet` | the act's wiring, run in that order (`node_modules/@slotform/ui-core/guide/acts.md#the-wiring-is-data`) |
 | `href` | makes it a link, an `<a href>`: a new tab, a copied link and a middle click work, a plain click opens the route through the router, and a rest preloads it |
@@ -92,7 +91,7 @@ A view switch over a few choices, one chosen: `options` `{ value, label }` in on
 
 ## Switch
 
-Every boolean: `checked` and `onChange`, with the field's props. Placed alone the switch stands at the end of its label's line, the `description` or `error` under them.
+Every boolean: `checked` and `onChange`, with the field's `label` and `description`. Placed alone the switch stands at the end of its label's line, the `description` under them.
 
 ## Slider
 

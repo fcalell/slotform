@@ -26,10 +26,13 @@ const FOCUS_EDGE = "has-focus-visible:border-accent";
 export const BOX_HOVER = `not-has-focus-visible:hover:border-edge-hover ${FOCUS_EDGE}`;
 export const BOX_HOVER_VALUE = `not-has-[button:hover]:not-has-focus-visible:hover:border-edge-hover ${FOCUS_EDGE}`;
 export const BOX_DISABLED = "bg-fill-disabled text-ink-disabled";
-const VALUE =
-	"min-w-0 grow self-stretch -my-hairline truncate outline-none placeholder:text-ink-meta disabled:text-ink-disabled";
-const WRAPPED =
-	"block min-w-0 grow self-stretch -my-hairline resize-none field-sizing-content py-[calc((var(--spacing-control)-1lh)/2)] wrap-anywhere outline-none placeholder:text-ink-meta disabled:text-ink-disabled";
+export const VALUE_INK =
+	"outline-none placeholder:text-ink-meta disabled:text-ink-disabled";
+const VALUE = cn("min-w-0 grow self-stretch -my-hairline truncate", VALUE_INK);
+const WRAPPED = cn(
+	"block min-w-0 grow self-stretch -my-hairline resize-none field-sizing-content py-[calc((var(--spacing-control)-1lh)/2)] wrap-anywhere",
+	VALUE_INK,
+);
 const SEARCH_BOX = "grow";
 const UNIT = "shrink-0 truncate";
 const UNIT_DISABLED = "text-ink-disabled";
@@ -44,24 +47,14 @@ function focusValue(event: MouseEvent<HTMLDivElement>) {
 	event.currentTarget.querySelector<HTMLElement>("input, textarea")?.focus();
 }
 
-const TYPES: Record<InputKind, string> = {
-	text: "text",
-	search: "text",
-	secret: "password",
-	source: "text",
-	number: "text",
-	email: "email",
-	date: "date",
-};
-
-const SURFACE: Record<InputKind, FieldKind> = {
-	text: "text",
-	search: "search",
-	secret: "text",
-	source: "code",
-	number: "text",
-	email: "text",
-	date: "text",
+const KINDS: Record<InputKind, { type: string; surface: FieldKind }> = {
+	text: { type: "text", surface: "text" },
+	search: { type: "text", surface: "search" },
+	secret: { type: "password", surface: "text" },
+	source: { type: "text", surface: "code" },
+	number: { type: "text", surface: "text" },
+	email: { type: "email", surface: "text" },
+	date: { type: "date", surface: "text" },
 };
 
 /** The field box every Input renders, on the `draft` its host holds: a field hosts the draft of its input and draws a rejection in its own line. */
@@ -98,7 +91,7 @@ export function InputBase({
 	const save =
 		onCommit && ((next: string) => draft.change(next, () => onCommit(next)));
 	const words = useWords();
-	const surface = SURFACE[which];
+	const { type, surface } = KINDS[which];
 	const search = which === "search";
 	const commit = useCommit(shown, edit, save, true);
 	const keys = (event: KeyboardEvent<HTMLElement>) => {
@@ -106,7 +99,7 @@ export function InputBase({
 		if (event.key !== "Enter") return;
 		if (wraps && !act) {
 			event.preventDefault();
-			(event.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
+			event.currentTarget.closest("form")?.requestSubmit();
 			return;
 		}
 		if (!act || which === "secret") return;
@@ -120,7 +113,7 @@ export function InputBase({
 			onFocus={commit.onFocus}
 			onBlur={commit.onBlur}
 			onKeyDown={keys}
-			type={wraps ? undefined : TYPES[which]}
+			type={wraps ? undefined : type}
 			inputMode={which === "number" ? "decimal" : undefined}
 			autoComplete={which === "email" ? "email" : undefined}
 			autoCapitalize={which === "text" ? undefined : "off"}

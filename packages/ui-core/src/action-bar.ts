@@ -1,11 +1,5 @@
 import type { Act, ChosenCount } from "./descriptors.ts";
-import type { ActionBarFit } from "./roster/action-bar.ts";
-import type { ButtonAct, ButtonFit } from "./roster/button.ts";
-
-export const FIT: Record<ActionBarFit, ButtonFit> = {
-	end: "body",
-	full: "field",
-};
+import type { ButtonAct } from "./roster/button.ts";
 
 /** A kept failure line's text while nothing failed: a no-break space holds the line's height. */
 export const NO_FAILURE = " ";

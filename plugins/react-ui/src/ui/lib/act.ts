@@ -1,6 +1,5 @@
 import type {
 	Act as ActData,
-	Decision,
 	IconName,
 	LinkAct,
 } from "@slotform/ui-core/descriptors";
@@ -20,8 +19,16 @@ export function sheetOf<P extends ProcedureCall>(
 }
 
 type Pressed<F> =
-	| { onAct: F; sheet?: never }
-	| { sheet: ActSheetProps; onAct?: never };
+	| {
+			/** Runs the act; a promise it returns holds the act pending until it settles. */
+			onAct: F;
+			sheet?: never;
+	  }
+	| {
+			/** The sheet a press opens, in place of running `onAct`. */
+			sheet: ActSheetProps;
+			onAct?: never;
+	  };
 
 /** An act as the platform draws it: the ui-core act with its `onAct` or the `sheet` it opens. */
 export type Act = Omit<ActData, "onAct"> & Pressed<ActData["onAct"]>;
@@ -36,12 +43,7 @@ export type IconAct = Act & { icon: IconName };
 /** What a menu holds: acts that run and links that go. */
 export type MenuEntry = Act | LinkAct;
 
-interface Wiring {
-	confirm?: Decision;
-	done?: string;
-	to?: string;
-	sheet?: ActSheetProps;
-}
+type Wiring = Pick<Act, "confirm" | "done" | "to" | "sheet">;
 
 /** An act's wiring, as a host hands it to the control that draws the act. */
 export function wiringOf(act: Wiring): Wiring {

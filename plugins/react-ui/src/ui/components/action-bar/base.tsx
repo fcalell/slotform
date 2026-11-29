@@ -19,7 +19,7 @@ import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import { filled } from "@slotform/ui-core/tokens";
 import { useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
-import { ButtonLink } from "../../atoms/button/link.tsx";
+import { ButtonLink, routeOf } from "../../atoms/button/link.tsx";
 import { Reason } from "../../atoms/button/reason.tsx";
 import type { Act } from "../../lib/act.ts";
 import { useAct } from "../../lib/act.ts";
@@ -111,11 +111,12 @@ export function ActionBarBase({
 	const words = useWords();
 	const own = useAct<number>("line");
 	const acting = given ?? own;
+	const lastAt = offered.length - 1;
 	const acts =
 		ended === undefined
 			? offered
 			: offered.map((act, at) =>
-					at === offered.length - 1 ? { ...act, blocked: ended } : act,
+					at === lastAt ? { ...act, blocked: ended } : act,
 				);
 	const { touched, leave } = useTouched();
 	const [pressedUnder, setPressedUnder] = useState<string>();
@@ -131,7 +132,6 @@ export function ActionBarBase({
 	const said = acting.line ?? standing ?? (pressed ? ended : undefined);
 	const failed =
 		acting.line !== undefined && acting.pending === undefined && !pressed;
-	const lastAt = acts.length - 1;
 	const ordered = acts.map((act, at) => [act, at] as const);
 	const press = (act: Act, at: number) => {
 		const { onAct } = act;
@@ -146,14 +146,15 @@ export function ActionBarBase({
 	) => {
 		const last = at === lastAt;
 		const running = acting.pending === at;
-		if ("href" in act && act.blocked === undefined)
+		const href = routeOf(act);
+		if (href !== undefined)
 			return (
 				<ButtonLink
 					key={act.label}
 					act={kindOf({ quiet: true }, last)}
 					icon={act.icon}
 					label={act.label}
-					href={act.href}
+					href={href}
 				/>
 			);
 		return (

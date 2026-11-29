@@ -10,11 +10,18 @@ const HIT =
 	"group/toggle inline-flex shrink-0 items-center justify-center min-h-target min-w-target outline-none";
 const RING =
 	"in-data-[modality=keyboard]:group-focus-visible/toggle:outline-2 group-focus-visible/toggle:outline-offset-2 group-focus-visible/toggle:outline-ring";
-const OFF =
-	"inline-flex shrink-0 items-center justify-start group-not-data-disabled/toggle:group-hover/toggle:bg-switch-off-hover group-not-data-disabled/toggle:group-active/toggle:bg-switch-off-hover group-data-disabled/toggle:bg-fill-disabled";
-const ON =
-	"inline-flex shrink-0 items-center justify-start group-not-data-disabled/toggle:group-hover/toggle:bg-toggle-on-hover group-not-data-disabled/toggle:group-active/toggle:bg-toggle-on-hover group-data-disabled/toggle:bg-fill-disabled";
+const TRACK =
+	"inline-flex shrink-0 items-center justify-start group-data-disabled/toggle:bg-fill-disabled";
+const HOVER = {
+	off: "group-not-data-disabled/toggle:group-hover/toggle:bg-switch-off-hover group-not-data-disabled/toggle:group-active/toggle:bg-switch-off-hover",
+	on: "group-not-data-disabled/toggle:group-hover/toggle:bg-toggle-on-hover group-not-data-disabled/toggle:group-active/toggle:bg-toggle-on-hover",
+};
 const THUMB = "data-disabled:bg-ink-disabled";
+
+interface Flags {
+	painted?: boolean;
+	disabled?: boolean;
+}
 
 /** The track and thumb every Switch renders, on the `draft` its host holds: a field hosts the draft of its switch and draws a rejection in its own line. */
 export function SwitchBase({
@@ -23,11 +30,10 @@ export function SwitchBase({
 	label,
 	painted: given,
 	disabled,
-}: Omit<SwitchProps, "checked"> & {
-	draft: Draft<boolean>;
-	painted?: boolean;
-	disabled?: boolean;
-}) {
+}: Omit<SwitchProps, "checked"> &
+	Flags & {
+		draft: Draft<boolean>;
+	}) {
 	const ended = draft.ended;
 	const painted = given || (draft.painted && !ended);
 	const absent = painted || ended;
@@ -50,7 +56,8 @@ export function SwitchBase({
 			<span
 				className={cn(
 					switchTrack({ state }),
-					on ? ON : OFF,
+					TRACK,
+					HOVER[state],
 					RING,
 					painted && PAINT_CONTROL,
 				)}
@@ -64,20 +71,6 @@ export function SwitchBase({
 }
 
 /** A Switch that holds its own draft, as a bare one and a row's toggle do; a rejection toasts. Outside the package's exports. */
-export function HeldSwitch({
-	checked,
-	onChange,
-	label,
-	painted,
-	disabled,
-}: SwitchProps & { painted?: boolean; disabled?: boolean }) {
-	return (
-		<SwitchBase
-			draft={useHeldDraft(checked)}
-			onChange={onChange}
-			label={label}
-			painted={painted}
-			disabled={disabled}
-		/>
-	);
+export function HeldSwitch({ checked, ...rest }: SwitchProps & Flags) {
+	return <SwitchBase {...rest} draft={useHeldDraft(checked)} />;
 }

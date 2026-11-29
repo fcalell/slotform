@@ -11,7 +11,7 @@ import { buttonLabel } from "@slotform/ui-core/roster/shared";
 import type { ReactNode } from "react";
 import { follow } from "../../lib/navigate.ts";
 import { Icon } from "../icon/index.tsx";
-import { BOX, LABEL, PRESS } from "./look.ts";
+import { BOX, LABEL, LOOK } from "./look.ts";
 
 const KEEPS = "w-fit";
 const GLYPH = "shrink-0";
@@ -23,6 +23,11 @@ export const TEXT_PRESS = {
 		"inline-flex items-center w-fit underline decoration-transparent hover:decoration-current active:decoration-current",
 	),
 };
+
+/** Where a link act goes: none when it is blocked, so its host draws it as an inert act. */
+export function routeOf(act: { href?: string; blocked?: string }) {
+	return act.blocked === undefined ? act.href : undefined;
+}
 
 /** An anchor to a route or an external URL. */
 export function ButtonLink(props: {
@@ -59,7 +64,7 @@ export function ButtonLink(props: {
 				KEEPS,
 				button({ act: kind, fit: props.fit === "inline" ? "body" : props.fit }),
 				BOX,
-				PRESS[kind],
+				LOOK[kind].press,
 			)}
 		>
 			{props.icon ? (

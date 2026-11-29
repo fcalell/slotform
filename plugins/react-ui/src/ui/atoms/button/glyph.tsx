@@ -12,6 +12,7 @@ import {
 	TOOLTIP,
 	TOOLTIP_CUT,
 } from "@slotform/ui-core/roster/button";
+import { POPOVER_POSITIONER } from "@slotform/ui-core/roster/shared";
 import { type ReactElement, type ReactNode, use, useContext } from "react";
 import { spacing } from "../../lib/measure.ts";
 import { useTouch } from "../../lib/media.ts";
@@ -23,7 +24,7 @@ import { Swap } from "../../lib/swap.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Spinner } from "../spinner/index.tsx";
 import { Turn } from "../turn.tsx";
-import { BLOCKED, FADE_IN, FADE_OUT, type Handed, PRESS } from "./look.ts";
+import { FADE_IN, FADE_OUT, type Handed, LOOK } from "./look.ts";
 
 const BOX = "relative inline-flex items-center justify-center shrink-0";
 const INSET = "focus-visible:-outline-offset-2";
@@ -36,8 +37,17 @@ const SPINNER_LAYER = cn(
 	FADE_IN,
 );
 const PAINT_GLYPH = cn(PAINT_BOX, "rounded-chip *:invisible");
-const POSITIONER = "z-(--layer-popover)";
 export const SHOW_AFTER = 500;
+
+function glyphLook(
+	kind: "primary" | "secondary",
+	muted: boolean | undefined,
+	rest: string,
+): string {
+	if (muted) return LOOK[kind].blocked;
+	if (kind === "primary") return LOOK.primary.press;
+	return rest;
+}
 
 /** The icon act every Button's icon form and every popup trigger renders. Outside the package's exports: a molecule hands it to a trigger's `render`. */
 export function IconButtonBase({
@@ -69,13 +79,7 @@ export function IconButtonBase({
 	const inset = framed || fit === "field";
 	const kind = primary ? "primary" : "secondary";
 	const rest = open === undefined ? GLYPH_PRESS : DISCLOSE;
-	const look = painted
-		? undefined
-		: disabled || blocked
-			? BLOCKED[kind]
-			: primary
-				? PRESS.primary
-				: rest;
+	const look = painted ? undefined : glyphLook(kind, disabled || blocked, rest);
 	return (
 		<Named label={label}>
 			<BaseButton
@@ -147,7 +151,7 @@ export function NamePopup(props: {
 		<Tooltip.Portal container={container}>
 			<Tooltip.Positioner
 				anchor={props.anchor}
-				className={POSITIONER}
+				className={POPOVER_POSITIONER}
 				sideOffset={() => spacing("gap")}
 			>
 				<Tooltip.Popup

@@ -44,16 +44,6 @@ export const examples = {
 				onAct={() => {}}
 			/>
 		),
-		disabled: () => (
-			<Button
-				act="secondary"
-				icon="Download"
-				label="Export"
-				count={128}
-				wait={30}
-				onAct={() => {}}
-			/>
-		),
 	},
 	revoke: {
 		rest: {

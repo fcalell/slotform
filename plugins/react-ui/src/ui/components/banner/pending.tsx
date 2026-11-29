@@ -58,7 +58,7 @@ export interface PendingBarProps extends Closed {
 /** One line on the group ground: the spinner, or a meta-ink line along the track's foot filling toward `until` with the time left beside the sentence, which alone is the live region; the act beside it on the desktop, under it on touch. */
 export function PendingBar({ sentence, until, act }: PendingBarProps) {
 	const { end, attempt, now } = usePending(until);
-	const blocked = act && "blocked" in act ? act.blocked : undefined;
+	const blocked = act?.blocked;
 	const { host, line } = useReasonLine(blocked);
 	return (
 		<div className={cn(PENDING_BAR, BAR)}>

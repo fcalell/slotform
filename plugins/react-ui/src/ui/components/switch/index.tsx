@@ -7,22 +7,17 @@ import { FieldBody } from "../form-field/index.tsx";
 import { HeldSwitch } from "./base.tsx";
 
 /** A setting that takes effect at once, on or off. */
-export interface SwitchProps extends Closed, Fielded {
-	/** Whether it is on. A selection paints the track, inert, until its read lands and follows it until the viewer flips it. Once its read ended the control stands with no value and a change says why instead. */
+export interface SwitchProps
+	extends Closed,
+		Pick<Fielded, "label" | "description"> {
+	/** Whether it is on: a selection paints the track, inert, until its read lands. */
 	checked: Datum<boolean>;
-	/** Hears the next value when the viewer flips it. Return the save's promise and the viewer's value holds while it pends; a refusal puts it back, with its reason. */
+	/** Hears the next value when the viewer flips it; return the save's promise to hold the value while it pends. */
 	onChange: (checked: boolean) => unknown;
 }
 
 /** A track and its thumb, drawn inside a target-sized hit box. Placed alone it is its field: the label on its line with the switch at the line's end, the description or the error under it. */
-export function Switch({
-	checked,
-	onChange,
-	label,
-	description,
-	optional,
-	error,
-}: SwitchProps) {
+export function Switch({ checked, onChange, label, description }: SwitchProps) {
 	if (use(FieldOwned))
 		return <HeldSwitch checked={checked} onChange={onChange} label={label} />;
 	return (
@@ -30,8 +25,6 @@ export function Switch({
 			alone
 			label={label}
 			description={description}
-			optional={optional}
-			error={error}
 			switch={{ checked, onChange }}
 		/>
 	);

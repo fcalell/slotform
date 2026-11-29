@@ -6,12 +6,16 @@ export const toolbarEntry: RosterEntry = {
 };
 
 export interface ToolbarSearch {
+	/** The typed text. */
 	value: string;
+	/** Hears every keystroke's value. */
 	onChange: (value: string) => void;
+	/** The hint drawn while the value is empty (a short phrase; truncates). */
 	placeholder?: string;
 }
 
 export interface ToolbarChip extends ChipMark {
+	/** Removes the applied filter. */
 	onRemove: () => void;
 }
 

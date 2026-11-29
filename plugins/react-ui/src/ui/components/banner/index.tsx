@@ -32,24 +32,29 @@ const BOX = "flex flex-col justify-center";
 const PENDING = "relative overflow-hidden";
 const MAIN = "relative flex flex-wrap items-center";
 const MAIN_RUN = "items-start touch:flex-col touch:items-stretch";
-const LINE = `items-start flex grow ${YIELDS_FIRST} basis-0 min-w-2/3`;
-const LINE_RUN = "py-[calc((var(--spacing-control)-1lh)/2)] touch:py-0";
+const YIELDS = `grow ${YIELDS_FIRST} basis-0 min-w-2/3`;
+const LINE = `items-start flex ${YIELDS}`;
+const CONTROL_AIR = "py-[calc((var(--spacing-control)-1lh)/2)] touch:py-0";
 const GLYPH_BOX = "flex shrink-0 items-center h-lh";
 const TIME = "shrink-0";
 const SENTENCE = "min-w-0 grow";
 const FLOW =
 	"flex flex-wrap items-center gap-x-gap grow min-w-0 touch:flex-col touch:items-start touch:gap-y-gap";
-const FLOW_SENTENCE = `grow ${YIELDS_FIRST} basis-0 min-w-2/3 touch:grow-0 touch:shrink touch:basis-auto touch:min-w-0`;
+const FLOW_SENTENCE = `${YIELDS} touch:grow-0 touch:shrink touch:basis-auto touch:min-w-0`;
 const FLOW_ACTED = "items-start";
-const FLOW_SENTENCE_ACTED =
-	"py-[calc((var(--spacing-control)-1lh)/2)] touch:py-0";
 const GLYPH_ACTED = "h-control touch:h-lh";
 const END = "flex items-center gap-gap min-w-0 max-w-full";
 const ACT_REGION = "flex min-w-0 max-w-full";
 
+function Glyph(props: { painted: boolean; tone: Tone }) {
+	if (props.painted) return <IconBase name="Info" stroke="line" painted />;
+	if (props.tone === "running") return <Spinner />;
+	return <Icon name={GLYPHS[props.tone]} />;
+}
+
 /** A sentence about the state of the page, the app or a Section, in the flow. */
 export interface BannerProps extends Closed {
-	/** What it tells: news (`active`, the default), a caution (`attention`), or a failure (`failed`, announced at once). A selection paints the glyph, in the news tint, until its read lands. */
+	/** What it tells: news (`active`, the default), a caution (`attention`), or a failure (`failed`, announced at once); a selection paints the glyph until its read lands. */
 	tone?: Datum<Tone | undefined>;
 	/** The text beside the glyph (a sentence; wraps): words, or runs, whose `{ code }` stands boxed in the mono and wraps whole inside its box (a refused path). */
 	sentence: Datum<Run | Runs | undefined>;
@@ -70,8 +75,7 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 	const ended = offer.painted ? endedReason(words, offer.phase) : undefined;
 	const waits = picked.painted || (offer.painted && ended === undefined);
 	const given = offer.painted ? undefined : offer.value;
-	const blocked =
-		ended ?? (given && "blocked" in given ? given.blocked : undefined);
+	const blocked = ended ?? given?.blocked;
 	const reason = useReasonLine(blocked, "desktop");
 	const running = end !== undefined && (offer.painted || given !== undefined);
 	if (said.painted || said.value === undefined) return null;
@@ -81,7 +85,7 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 			className={cn(
 				text({ role: "body" }),
 				running ? SENTENCE : FLOW_SENTENCE,
-				beside && FLOW_SENTENCE_ACTED,
+				beside && CONTROL_AIR,
 			)}
 		>
 			{typeof said.value === "string" ? (
@@ -91,6 +95,21 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 			)}
 		</p>
 	);
+	const waitsAct =
+		ended === undefined ? (
+			<ButtonBase act="secondary" label="" painted />
+		) : (
+			<ReasonHostContext value={reason.host}>
+				<ButtonBase act="secondary" label={ended} blocked={ended} />
+			</ReasonHostContext>
+		);
+	const actNode = offer.painted
+		? waitsAct
+		: given && (
+				<ReasonHostContext value={reason.host}>
+					<ActFace act={given} kind="secondary" blocked={blocked} />
+				</ReasonHostContext>
+			);
 	const ending =
 		end === undefined && !offer.painted && !given ? null : (
 			<div className={END}>
@@ -99,23 +118,7 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 						{timeLeft(end, now)}
 					</span>
 				)}
-				{offer.painted ? (
-					<span className={ACT_REGION}>
-						{ended === undefined ? (
-							<ButtonBase act="secondary" label="" painted />
-						) : (
-							<ReasonHostContext value={reason.host}>
-								<ButtonBase act="secondary" label={ended} blocked={ended} />
-							</ReasonHostContext>
-						)}
-					</span>
-				) : given ? (
-					<span className={ACT_REGION}>
-						<ReasonHostContext value={reason.host}>
-							<ActFace act={given} kind="secondary" blocked={blocked} />
-						</ReasonHostContext>
-					</span>
-				) : null}
+				{actNode ? <span className={ACT_REGION}>{actNode}</span> : null}
 			</div>
 		);
 	return (
@@ -137,7 +140,7 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 				/>
 			)}
 			<div className={cn(BANNER_MAIN, MAIN, running && MAIN_RUN)}>
-				<div className={cn(BANNER_ROW, LINE, running && LINE_RUN)}>
+				<div className={cn(BANNER_ROW, LINE, running && CONTROL_AIR)}>
 					<span
 						className={cn(
 							GLYPH_BOX,
@@ -145,13 +148,7 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 							beside && GLYPH_ACTED,
 						)}
 					>
-						{picked.painted ? (
-							<IconBase name="Info" stroke="line" painted />
-						) : drawn === "running" ? (
-							<Spinner />
-						) : (
-							<Icon name={GLYPHS[drawn]} />
-						)}
+						<Glyph painted={picked.painted} tone={drawn} />
 					</span>
 					{running ? (
 						line

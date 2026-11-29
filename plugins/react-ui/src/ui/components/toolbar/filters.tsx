@@ -1,13 +1,17 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 import { cn } from "@slotform/ui-core/cn";
-import type { MultiPick, OptionPick } from "@slotform/ui-core/descriptors";
-import { filterChip, filterEmpty } from "@slotform/ui-core/list-state";
+import type { ToolbarFilter } from "@slotform/ui-core/descriptors";
+import { filterChip } from "@slotform/ui-core/list-state";
 import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Fielded, paints } from "@slotform/ui-core/read";
 import type { OptionText } from "@slotform/ui-core/reason";
-import { LAYER_POPOVER, POPOVER } from "@slotform/ui-core/roster/shared";
+import {
+	LAYER_POPOVER,
+	POPOVER,
+	POPOVER_POSITIONER,
+} from "@slotform/ui-core/roster/shared";
 import {
 	TOOLBAR_FILTERS,
 	TOOLBAR_FILTERS_POPOVER,
@@ -27,19 +31,14 @@ import { SheetBase } from "../sheet/base.tsx";
 type Readable<F> = F extends { options: infer O }
 	? Omit<F, "options"> & { options: Fielded<O, OptionText> }
 	: never;
-export type FilterProp =
-	| Readable<OptionPick<string | null>>
-	| Readable<MultiPick<string> & { several: true }>;
+export type FilterProp = Readable<ToolbarFilter>;
 
 const POPUP = "flex flex-col min-w-0 max-h-(--available-height)";
-const POSITIONER = "z-(--layer-popover)";
 const PANEL = "flex flex-col min-h-0 overflow-y-auto overscroll-contain";
 const CLEAR = "flex items-start";
 
 function clear(filter: FilterProp) {
-	return (filter.onChange as (value: null | []) => unknown)(
-		filterEmpty(filter),
-	);
+	return filter.several ? filter.onChange([]) : filter.onChange(null);
 }
 
 /** One set filter's removable chip, "Work type: Change", over its options as they stand: painted while the read waits, and its value as given when the read ended, so nothing set is hidden. */
@@ -65,9 +64,21 @@ function Fields(props: { filters: readonly FilterProp[]; set: number }) {
 	};
 	return (
 		<div ref={panel} className={cn(TOOLBAR_FILTERS, PANEL)}>
-			{props.filters.map(({ label, ...picker }) => (
-				<FormField key={label} label={label} picker={picker as never} />
-			))}
+			{props.filters.map(({ label, ...picker }) =>
+				picker.several ? (
+					<FormField<unknown, string>
+						key={label}
+						label={label}
+						picker={picker}
+					/>
+				) : (
+					<FormField<unknown, string | null>
+						key={label}
+						label={label}
+						picker={picker}
+					/>
+				),
+			)}
 			{props.set > 0 ? (
 				<div className={CLEAR}>
 					<ButtonBase act="quiet" label={words.clearFilters} onAct={clearAll} />
@@ -120,7 +131,7 @@ export function FiltersAct(props: {
 			<Popover.Trigger render={act} />
 			<Popover.Portal container={container}>
 				<Popover.Positioner
-					className={POSITIONER}
+					className={POPOVER_POSITIONER}
 					align="start"
 					sideOffset={() => spacing("gap")}
 				>

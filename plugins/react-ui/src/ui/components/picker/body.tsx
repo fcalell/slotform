@@ -39,6 +39,7 @@ import { ROW_LEADING, row } from "@slotform/ui-core/roster/row";
 import {
 	LAYER_POPOVER,
 	POPOVER,
+	POPOVER_POSITIONER,
 	PRESS_WASH,
 	text,
 } from "@slotform/ui-core/roster/shared";
@@ -77,7 +78,6 @@ import { SheetHead } from "../sheet/head.tsx";
 import { SheetLayer } from "../sheet/layer.tsx";
 
 const POPUP = "flex flex-col max-h-(--available-height) min-w-(--anchor-width)";
-const POSITIONER = "z-(--layer-popover)";
 const LIST = "flex flex-col gap-gap min-h-0 overflow-y-auto overscroll-contain";
 const PRESS = "active:bg-wash-press";
 const OPTION_NO_FOCUS = "outline-none";
@@ -492,7 +492,7 @@ function PickList<V extends string | null>(
 			<Select.Trigger render={(handed) => keyboard.trigger(handed)} />
 			<Select.Portal container={container}>
 				<Select.Positioner
-					className={POSITIONER}
+					className={POPOVER_POSITIONER}
 					anchor={props.anchor ?? props.from}
 					align="start"
 					alignItemWithTrigger={false}
@@ -723,7 +723,7 @@ function PickSearch<V extends string | null>(
 			<Combobox.Trigger render={(handed) => keyboard.trigger(handed)} />
 			<Combobox.Portal container={container}>
 				<Combobox.Positioner
-					className={POSITIONER}
+					className={POPOVER_POSITIONER}
 					anchor={props.anchor ?? props.from}
 					align="start"
 					sideOffset={() => spacing("gap")}

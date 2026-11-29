@@ -34,13 +34,13 @@ const CHIPS = "pb-gap";
 export interface ToolbarProps extends Closed {
 	/** The views of the list, each a label and the `href` it opens, drawn first in the row, before the filters and acts, as link segments (pill tabs at the `control` height on no track ground): the one the location selects is marked, and a press opens its href in place. */
 	tabs?: readonly LinkSegment[];
-	/** The search box: its value, what it hears and its hint. Absent, the strip has none. */
+	/** The search box: its value, what it hears and its hint; absent, the strip has none. */
 	search?: ToolbarSearch;
 	/** The filters, each a `Picker`'s own props (its `label`, which names it and no other filter, `options` as a list or a read, `value` and `onChange`; a `value` that is an array picks several). */
 	filters?: readonly FilterProp[];
 	/** The applied filters of the app's own, each a removable `Chip`, in a row under the search and the acts, after the filters' chips. */
 	chips?: readonly ToolbarChip[];
-	/** The acts at the bar fit (a filter's `Button` with its count, an icon `Button`, a `Picker` at `bar`). Never a filled act: the create act is the page's. */
+	/** The acts at the bar fit (a filter's `Button` with its count, an icon `Button`, a `Picker` at `bar`), never a filled act. */
 	children?: ReactNode;
 }
 

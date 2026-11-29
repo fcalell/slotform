@@ -10,7 +10,12 @@ import { useWords } from "@slotform/ui-core/react/words";
 import { menu, menuGroup, menuLabel } from "@slotform/ui-core/roster/menu";
 import { OPTION_ROW } from "@slotform/ui-core/roster/picker";
 import { row } from "@slotform/ui-core/roster/row";
-import { LAYER_POPOVER, POPOVER, text } from "@slotform/ui-core/roster/shared";
+import {
+	LAYER_POPOVER,
+	POPOVER,
+	POPOVER_POSITIONER,
+	text,
+} from "@slotform/ui-core/roster/shared";
 import { use } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
@@ -19,7 +24,6 @@ import { spacing } from "../../lib/measure.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 
 const POPUP = "flex flex-col max-h-(--available-height) overflow-y-auto";
-const POSITIONER = "z-(--layer-popover)";
 const GROUP = "flex flex-col";
 const ITEM = "flex items-center focus-visible:-outline-offset-2";
 const PRESS = "active:bg-wash-press";
@@ -45,7 +49,7 @@ export function ColumnsMenu(props: {
 			/>
 			<Menu.Portal container={container}>
 				<Menu.Positioner
-					className={POSITIONER}
+					className={POPOVER_POSITIONER}
 					align="end"
 					sideOffset={() => spacing("gap")}
 				>

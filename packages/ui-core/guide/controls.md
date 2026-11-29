@@ -28,7 +28,7 @@ Every control takes its `label`; no screen draws a control's name itself. Placed
 a `Sheet`'s body, a `Gate`) an `Input`, a `Picker` at its field fit, a `PickerList`, a `PickerSegments`,
 a `Switch` and a `Slider` draw their field: the label over the control (a switch at the end of its
 label's line), the word `optional` under the label with `optional`, and `description` or `error`
-under the control (a picker takes `description` alone), where a refused save's reason also stands until the next change. `error` is a
+under the control (a picker, a switch and a slider take `description` alone), where a refused save's reason also stands until the next change. `error` is a
 sentence, words or runs (`["No project at ", { code: "apps/billing" }, "."]`), so a machine name in
 it stands boxed in the mono ([type](./face-type.md#type)).
 

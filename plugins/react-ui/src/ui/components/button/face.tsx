@@ -1,11 +1,7 @@
-import type {
-	IconLinkAct,
-	IconName,
-	LinkAct,
-} from "@slotform/ui-core/descriptors";
+import type { IconLinkAct, LinkAct } from "@slotform/ui-core/descriptors";
 import type { ButtonAct, ButtonFit } from "@slotform/ui-core/roster/button";
 import { IconButtonLink } from "../../atoms/button/glyph.tsx";
-import { ButtonLink } from "../../atoms/button/link.tsx";
+import { ButtonLink, routeOf } from "../../atoms/button/link.tsx";
 import { type Act, type IconAct, wiringOf } from "../../lib/act.ts";
 import { ButtonBase } from "./base.tsx";
 import { AttemptGlyph } from "./index.tsx";
@@ -15,37 +11,21 @@ export function ActFace(props: {
 	act: Act | LinkAct;
 	kind: ButtonAct;
 	fit?: ButtonFit;
-	icon?: IconName;
 	blocked?: string;
-	tabIndex?: -1;
 }) {
-	const { act, kind, fit, icon, blocked, tabIndex } = props;
+	const { act, kind, fit, blocked } = props;
+	const href = routeOf(act);
+	if (href !== undefined)
+		return <ButtonLink act={kind} fit={fit} label={act.label} href={href} />;
 	const own = "href" in act ? undefined : act;
-	if ("href" in act && act.blocked === undefined)
-		return (
-			<ButtonLink
-				act={kind}
-				fit={fit}
-				icon={icon}
-				label={act.label}
-				href={act.href}
-				tabIndex={tabIndex}
-			/>
-		);
 	return (
 		<ButtonBase
-			act={
-				kind === "secondary" && "destructive" in act && act.destructive
-					? "destructive"
-					: kind
-			}
+			act={kind === "secondary" && own?.destructive ? "destructive" : kind}
 			fit={fit}
-			icon={icon}
 			label={act.label}
 			onAct={own?.onAct}
 			{...(own ? wiringOf(own) : {})}
 			blocked={own ? (blocked ?? own.blocked) : act.blocked}
-			tabIndex={tabIndex}
 		/>
 	);
 }
@@ -56,16 +36,16 @@ export function IconActFace(props: {
 	tabIndex?: -1;
 }) {
 	const { act, tabIndex } = props;
-	if ("href" in act && act.blocked === undefined) {
+	const href = routeOf(act);
+	if (href !== undefined)
 		return (
 			<IconButtonLink
 				icon={act.icon}
 				label={act.label}
-				href={act.href}
+				href={href}
 				tabIndex={tabIndex}
 			/>
 		);
-	}
 	const own = "href" in act ? undefined : act;
 	return (
 		<AttemptGlyph
