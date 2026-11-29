@@ -24,6 +24,26 @@ export const examples = {
 			/>
 		),
 	},
+	refused: {
+		error: {
+			render: () => (
+				<ActionBar
+					acts={[
+						{ label: "Discard", onAct: () => {} },
+						{
+							label: "Save changes",
+							onAct: () => Promise.reject(new Error("The save was refused.")),
+						},
+					]}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Save changes" }),
+				);
+			},
+		},
+	},
 	chosen: {
 		rest: () => (
 			<ActionBar

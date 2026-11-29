@@ -33,6 +33,37 @@ export const examples = {
 			/>
 		),
 	},
+	testAddress: {
+		rest: () => (
+			<Input
+				kind="email"
+				label="Alert address"
+				value="ana@northwind.dev"
+				act={{ icon: "Send", label: "Send a test alert", onAct: () => {} }}
+				onChange={() => {}}
+			/>
+		),
+		pending: {
+			render: () => (
+				<Input
+					kind="email"
+					label="Alert address"
+					value="ana@northwind.dev"
+					act={{
+						icon: "Send",
+						label: "Send a test alert",
+						onAct: () => new Promise<never>(() => {}),
+					}}
+					onChange={() => {}}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Send a test alert" }),
+				);
+			},
+		},
+	},
 	search: {
 		rest: () => (
 			<Input

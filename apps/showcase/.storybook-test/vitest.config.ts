@@ -37,7 +37,7 @@ export default mergeConfig(
 					test: {
 						name: "roster",
 						provide: {
-							storyWidths: parseList(process.env[WIDTHS_ENV]).map(Number),
+							storyWidth: Number(process.env[WIDTHS_ENV]),
 							storyShots: process.env[SHOTS_ENV] ?? "",
 						},
 						...browserProject(process.env),

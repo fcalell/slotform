@@ -1,9 +1,11 @@
+import { Button } from "@slotform/react-ui/components/button";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { type Row, Section } from "@slotform/react-ui/components/section";
 import { Sheet } from "@slotform/react-ui/components/sheet";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import type { Option, PlaceSpec } from "@slotform/ui-core/descriptors";
 import type { State } from "@slotform/ui-core/roster";
+import { screen } from "storybook/test";
 import { orpc } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
@@ -98,7 +100,7 @@ const invite = (email?: string) => (
 	</Shell>
 );
 
-const removePreviews = (state: State) => {
+const removePreviews = (state: State, onAct: () => unknown = () => {}) => {
 	const read = readIn("sheet/previews", state, PREVIEWS, []);
 	return (
 		<Shell places={PLACES}>
@@ -115,7 +117,7 @@ const removePreviews = (state: State) => {
 						submit={{
 							label: "Remove 3 previews",
 							destructive: true,
-							onAct: () => {},
+							onAct,
 						}}
 					>
 						<Section items={read} />
@@ -139,6 +141,48 @@ export const examples = {
 		busy: () => removePreviews("busy"),
 		stale: () => removePreviews("stale"),
 		paused: () => removePreviews("paused"),
+		pending: {
+			render: () => removePreviews("rest", () => new Promise<never>(() => {})),
+			play: async ({ userEvent }) => {
+				await userEvent.click(
+					await screen.findByRole("button", { name: "Remove 3 previews" }),
+				);
+			},
+		},
+	},
+	pruneOpen: {
+		rest: {
+			render: () => (
+				<Shell places={PLACES}>
+					<Panes title="Deploys">
+						<Pane>
+							<Section title="Previews" items={PREVIEWS} />
+							<Button
+								act="secondary"
+								label="Remove old previews"
+								sheet={{
+									title: "Remove old previews",
+									description:
+										"Previews older than three days stop serving at once.",
+									submit: {
+										label: "Remove 3 previews",
+										destructive: true,
+										onAct: () => {},
+									},
+									children: <Section items={PREVIEWS} />,
+								}}
+							/>
+						</Pane>
+					</Panes>
+				</Shell>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(
+					await canvas.findByRole("button", { name: "Remove old previews" }),
+				);
+				await screen.findByRole("dialog", { name: "Remove old previews" });
+			},
+		},
 	},
 	recoveryCodes: {
 		rest: () => (

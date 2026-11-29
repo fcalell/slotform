@@ -7,7 +7,7 @@ import { previewGlobals } from "../stories/globals.ts";
 
 declare module "vitest" {
 	interface ProvidedContext {
-		storyWidths: number[];
+		storyWidth: number;
 		storyShots: string;
 	}
 }
@@ -21,7 +21,8 @@ const logged: string[] = [];
 const error = console.error;
 
 const preview: Preview = {
-	beforeEach: () => {
+	beforeEach: async () => {
+		await page.viewport(inject("storyWidth"), window.innerHeight);
 		for (const pin of byViewport) {
 			unpinGlobal(pin.name);
 			document.documentElement.removeAttribute(pin.attribute);
@@ -37,20 +38,16 @@ const preview: Preview = {
 		const shots = inject("storyShots");
 		try {
 			await settle(true);
-			for (const width of inject("storyWidths")) {
-				await page.viewport(width, innerHeight);
+			const height = Math.ceil(canvasElement.getBoundingClientRect().height);
+			if (height > innerHeight) {
+				await page.viewport(innerWidth, height);
 				await settle(false);
-				const height = Math.ceil(canvasElement.getBoundingClientRect().height);
-				if (height > innerHeight) {
-					await page.viewport(width, height);
-					await settle(false);
-				}
-				if (shots)
-					await page.screenshot({
-						...(parameters.page ? {} : { element: canvasElement }),
-						path: `${shots}/${String(parameters.shot)}-${width}.png`,
-					});
 			}
+			if (shots)
+				await page.screenshot({
+					...(parameters.page ? {} : { element: canvasElement }),
+					path: `${shots}/${String(parameters.shot)}-${inject("storyWidth")}.png`,
+				});
 		} finally {
 			console.error = error;
 			await page.viewport(innerWidth, innerHeight);

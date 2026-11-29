@@ -1,5 +1,6 @@
 import { type Row, Section } from "@slotform/react-ui/components/section";
 import type { State } from "@slotform/ui-core/roster";
+import { screen } from "storybook/test";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
 
@@ -154,6 +155,17 @@ export const examples = {
 		busy: () => members("busy"),
 		stale: () => members("stale"),
 		paused: () => members("paused"),
+	},
+	membersMore: {
+		rest: {
+			render: () => members("rest"),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(
+					await canvas.findByRole("button", { name: "More Mei Tanaka" }),
+				);
+				await screen.findByRole("menu", { name: "More Mei Tanaka" });
+			},
+		},
 	},
 	deploySummary: {
 		rest: () => <Section title="Summary" items={SUMMARY} />,

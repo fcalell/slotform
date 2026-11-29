@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
@@ -49,31 +49,38 @@ const states = STATES.filter((state) =>
 	),
 );
 const shots = parseShots(values.shots, APP);
-const env = selectionEnv({
-	widths: parseWidths(values.width),
-	exclude: [
-		...globalExcludes(previewGlobals, MODE, values.mode),
-		...stateExcludes(values.state, states),
-	],
-	shots,
-	full: false,
-	open: null,
-	search: null,
-});
+const exclude = [
+	...globalExcludes(previewGlobals, MODE, values.mode),
+	...stateExcludes(values.state, states),
+];
 
 const started = Date.now();
-const child = spawn(
-	"vitest",
-	[
-		"run",
-		"--config",
-		".storybook-test/vitest.config.ts",
-		"--passWithNoTests",
-		...files,
-	],
-	{ cwd: APP, stdio: "inherit", env: { ...process.env, ...env } },
-);
-child.on("close", (code) => {
-	if (shots) console.log(shotsSince(shots, started).join("\n"));
-	process.exitCode = code ?? 1;
-});
+for (const width of parseWidths(values.width)) {
+	const { status } = spawnSync(
+		"vitest",
+		[
+			"run",
+			"--config",
+			".storybook-test/vitest.config.ts",
+			"--passWithNoTests",
+			...files,
+		],
+		{
+			cwd: APP,
+			stdio: "inherit",
+			env: {
+				...process.env,
+				...selectionEnv({
+					widths: [width],
+					exclude,
+					shots,
+					full: false,
+					open: null,
+					search: null,
+				}),
+			},
+		},
+	);
+	if (status !== 0) process.exitCode = status ?? 1;
+}
+if (shots) console.log(shotsSince(shots, started).join("\n"));

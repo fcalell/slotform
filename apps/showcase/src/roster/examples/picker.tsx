@@ -106,6 +106,22 @@ export const examples = {
 			/>
 		),
 	},
+	ownerOpen: {
+		rest: {
+			render: () => (
+				<Picker
+					label="Owner"
+					placeholder="Choose an owner"
+					options={OWNERS}
+					value="lucas"
+					onChange={() => {}}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(canvas.getByLabelText(/^Owner/));
+			},
+		},
+	},
 	environment: {
 		rest: () => (
 			<Picker
@@ -145,6 +161,22 @@ export const examples = {
 				onChange={() => {}}
 			/>
 		),
+	},
+	tagsOpen: {
+		rest: {
+			render: () => (
+				<Picker
+					label="Tags"
+					placeholder="Add tags"
+					options={TAGS}
+					value={["billing", "security"]}
+					onChange={() => {}}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(canvas.getByLabelText(/^Tags/));
+			},
+		},
 	},
 	plan: {
 		rest: () => (

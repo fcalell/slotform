@@ -71,6 +71,17 @@ const DEPLOY_COLUMNS: TableColumn<Deploy>[] = [
 
 const DEPLOY_ROW = { id: (d: Deploy) => d.id };
 
+const DEPLOY_COLUMNS_WITH_ID: TableColumn<Deploy>[] = [
+	...DEPLOY_COLUMNS,
+	{
+		key: "id",
+		label: "Deploy ID",
+		kind: "source",
+		hidden: true,
+		cell: (d) => d.id,
+	},
+];
+
 const MEMBERS: readonly Member[] = [
 	{
 		id: "mem_1",
@@ -166,6 +177,23 @@ export const examples = {
 				onOpen={() => {}}
 			/>
 		),
+	},
+	deploysColumns: {
+		rest: {
+			render: () => (
+				<Table
+					columns={DEPLOY_COLUMNS_WITH_ID}
+					items={DEPLOYS}
+					row={DEPLOY_ROW}
+					empty={NO_DEPLOYS}
+					onOpen={() => {}}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				const columns = canvas.queryByRole("button", { name: "Columns" });
+				if (columns) await userEvent.click(columns);
+			},
+		},
 	},
 	members: {
 		rest: () => (
