@@ -1,19 +1,13 @@
-// What the `node` plugin's handler module imports: docs/architecture/plugins/screens.md, "Single copies for plugin modules".
 import {
 	emptyOf,
 	isPlain,
+	loadingHold,
 	noteUnanswered,
 	type ScreenState,
-	whenReleased,
 } from "./answer.ts";
 
-// A channel's fixture, by the channel's name: it takes the route params of the
-// fixtures, since the `sub` frame carries none.
 type ChannelFixture = (params: Record<string, string>) => unknown;
 
-// The frame the `node` plugin's server sends and its client decodes (`ServerFrame`,
-// `serverFrameSchema`). A channel has no frame of its own for its opening: it
-// is one of its server messages, "snapshot" by the `channelRead` convention.
 interface ChannelFrame {
 	t: "msg";
 	ch: string;
@@ -21,8 +15,6 @@ interface ChannelFrame {
 	payload: unknown;
 }
 
-// A fixture names the opening message with `{ type, payload }` (exactly those
-// two keys, a string type); any other value is the payload of "snapshot".
 function opening(value: unknown): { type: string; payload: unknown } {
 	if (isPlain(value)) {
 		const keys = Object.keys(value);
@@ -37,11 +29,8 @@ function opening(value: unknown): { type: string; payload: unknown } {
 	return { type: "snapshot", payload: value };
 }
 
-// What the socket does on a subscribe: docs/architecture/plugins/screens.md, "Channels".
 type ChannelAnswer = { send: ChannelFrame } | { send?: undefined };
 
-// One subscribe, answered for the story's state. Loading holds the frame until
-// `release`, as it holds a query.
 export async function channelAnswer(
 	channel: string,
 	channels: Record<string, ChannelFixture> | undefined,
@@ -50,7 +39,7 @@ export async function channelAnswer(
 ): Promise<ChannelAnswer> {
 	const fixture = channels?.[channel];
 	if (!fixture) return leaveUnanswered(`no fixture for channel ${channel}`);
-	if (state === "loading") await whenReleased();
+	if (state === "loading") return loadingHold;
 	try {
 		const { type, payload } = opening(fixture(params));
 		return {
@@ -69,15 +58,11 @@ export async function channelAnswer(
 	}
 }
 
-// A subscribe left unanswered: one unanswered call, one console error.
 function leaveUnanswered(message: string): ChannelAnswer {
 	noteUnanswered(message);
 	return {};
 }
 
-// The story on screen, for the socket's one handler: a handler module is
-// static and a socket belongs to the story that opened it. A story sets it as
-// it renders.
 interface Story {
 	channels: Record<string, ChannelFixture> | undefined;
 	params: Record<string, string>;

@@ -22,8 +22,6 @@ export function initialGlobals(
 	return Object.fromEntries(globals.map((g) => [g.name, g.default]));
 }
 
-// The globals the test run has taken the pin off while it visits a width: a
-// story that renders again pins the rest, never these.
 const unpinned = new Set<string>();
 
 export const unpinGlobal = (name: string): void => {

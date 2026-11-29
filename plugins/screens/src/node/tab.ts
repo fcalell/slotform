@@ -2,11 +2,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import type { Cdp } from "./chrome.ts";
 
-// One tab, driven over CDP: navigation, evaluation, the viewport, real input
-// and screenshots. Every call carries its own timeout (`Cdp.send`).
-
-// Widths under this draw as a phone: touch input, a coarse pointer. The
-// contract's first breakpoint, where the touch set gives way to the desktop one.
 const TOUCH_BELOW = BREAKPOINT_PX.tablet;
 
 const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
@@ -31,7 +26,6 @@ interface EvaluateResult {
 	result: { value: unknown };
 }
 
-// A box of the page in CSS px, from its top-left.
 export interface Clip {
 	x: number;
 	y: number;
@@ -39,26 +33,15 @@ export interface Clip {
 	height: number;
 }
 
-// A request the tab has sent and not seen end: its type, its response's type,
-// and when its headers came (0 while they have not).
-export interface OpenRequest {
+interface OpenRequest {
 	type: string;
 	mime: string;
 	headersAt: number;
 }
 
-// How long a response with its headers in may keep its body open before it
-// counts as held by design (a stream, a long poll) and not as loading.
-export const HELD_MS = 1500;
+const HELD_MS = 1500;
 
-// The requests that keep a page busy: not an event stream or an EventSource,
-// and not a response whose headers came HELD_MS ago and whose body is still
-// open. A request still awaiting its headers counts; only the cap ends the
-// wait on it.
-export function busyRequests(
-	requests: Iterable<OpenRequest>,
-	now: number,
-): number {
+function busyRequests(requests: Iterable<OpenRequest>, now: number): number {
 	let busy = 0;
 	for (const request of requests) {
 		if (request.type === "EventSource" || request.mime === "text/event-stream")
@@ -73,9 +56,7 @@ export class Tab {
 	touch = false;
 	private open = new Map<string, OpenRequest>();
 	private lastNet = 0;
-	// The documents (loader ids) whose load event fired since the last goto.
 	private loaded = new Set<string>();
-	// Removes each of the tab's handlers from the shared connection.
 	private unlisten: (() => void)[] = [];
 
 	readonly cdp: Cdp;
@@ -105,7 +86,6 @@ export class Tab {
 		});
 	}
 
-	// The caller states the event's type: CDP's are not typed here.
 	private listen<P>(method: string, handler: (params: P) => void): void {
 		this.unlisten.push(
 			this.cdp.on(method, (params: unknown, sessionId) => {
@@ -148,8 +128,6 @@ export class Tab {
 				if (p.name === "load") this.loaded.add(p.loaderId);
 			},
 		);
-		// A page that guards its edits asks before it unloads: a goto leaves it. The
-		// dialog may be gone by the time the answer arrives.
 		this.listen("Page.javascriptDialogOpening", () => {
 			void this.send("Page.handleJavaScriptDialog", { accept: true }).catch(
 				() => {},
@@ -163,8 +141,6 @@ export class Tab {
 		await this.media();
 	}
 
-	// Reduced motion always, so a page is judged at rest; the colour scheme when
-	// asked for.
 	media(mode?: string): Promise<unknown> {
 		return this.send("Emulation.setEmulatedMedia", {
 			features: [
@@ -174,7 +150,6 @@ export class Tab {
 		});
 	}
 
-	// The viewport at scale 1.
 	async viewport(width: number, height: number): Promise<void> {
 		await this.send("Emulation.setDeviceMetricsOverride", {
 			width,
@@ -184,12 +159,9 @@ export class Tab {
 		});
 	}
 
-	// The viewport as a device of that width: touch input on under `TOUCH_BELOW`.
 	async device(width: number, height: number): Promise<void> {
 		await this.viewport(width, height);
 		const touch = width < TOUCH_BELOW;
-		// Only a change is sent: switching touch emulation off, even when it was
-		// never on, drops the launch flag's fine pointer.
 		if (touch === this.touch) return;
 		this.touch = touch;
 		await this.send("Emulation.setTouchEmulationEnabled", {
@@ -198,9 +170,6 @@ export class Tab {
 		});
 	}
 
-	// Opens `url` and waits for the load of the document it made. A
-	// same-document navigation (a fragment, on the page it names) makes none
-	// (`loaderId` is absent), so it is done when the reply comes.
 	async goto(url: string, timeout = 30_000): Promise<void> {
 		const end = Date.now() + timeout;
 		this.loaded.clear();
@@ -231,14 +200,9 @@ export class Tab {
 			throw new Error(
 				`page script failed: ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`,
 			);
-		// The caller states the result's type: the page's answer is not typed here.
 		return result.result.value as T;
 	}
 
-	// Waits until the page is quiet: loaded, no busy request (`busyRequests`)
-	// in flight or ended in the last 400 ms, and nothing `aria-busy`; or `cap`
-	// ms. The page that never goes quiet ends at the cap, and returns what it
-	// was still waiting for. No event says a page is quiet, so it is polled.
 	async settle(cap: number, busy: string): Promise<string | undefined> {
 		const end = Date.now() + cap;
 		this.lastNet = Date.now();
@@ -248,8 +212,6 @@ export class Tab {
 				busyRequests(this.open.values(), Date.now()) === 0 &&
 				Date.now() - this.lastNet >= 400
 			) {
-				// A page mid-navigation has no context to evaluate in: not idle yet.
-				// A tab that ended never will be.
 				const idle = await this.evaluate<boolean>(
 					`document.readyState==="complete"&&document.querySelector(${JSON.stringify(busy)})===null`,
 				).catch((error: unknown) => {
@@ -263,7 +225,6 @@ export class Tab {
 		return `still busy after ${cap} ms (${busyRequests(this.open.values(), Date.now())} requests open)`;
 	}
 
-	// The viewport, or the box `clip` names in it.
 	async screenshot(clip?: Clip): Promise<Buffer> {
 		const { data } = await this.send<{ data: string }>(
 			"Page.captureScreenshot",
@@ -299,8 +260,6 @@ export class Tab {
 		});
 	}
 
-	// The pointer off the page, so nothing stays hovered (and no tooltip open
-	// for it) from a press made before. A touch tab has no pointer to move.
 	async rest(): Promise<void> {
 		if (this.touch) return;
 		await this.send("Input.dispatchMouseEvent", {
@@ -359,8 +318,6 @@ export class Tab {
 
 	async close(): Promise<void> {
 		for (const remove of this.unlisten) remove();
-		// The target is gone already when its context or browser closed first,
-		// which detached its session.
 		await this.cdp
 			.send("Target.closeTarget", { targetId: this.targetId })
 			.catch((error: unknown) => {

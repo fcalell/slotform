@@ -6,7 +6,7 @@ procedures, for [`shoot` and `drive`](shots.md#driving-a-live-app) to open.
 
 | Source | Use it for |
 | --- | --- |
-| Fixtures (`src/app/fixtures.ts`: `dev`, `test`) | The check and the five states: every route in loading, error, empty, not found and data, each judged with nothing running |
+| Fixtures (`src/app/fixtures.ts`: `dev`, `test`) | The check and the five states: every route in loading, error, empty, not found and data, each drawn with nothing running |
 | The seeded server (`serve`, then `shoot --url`, `drive --url`) | What the server makes of a state (a list the real query sorted, a count it computed, a row it refused) and acts (a mutation that writes and the screen that reads it back) |
 
 ```bash

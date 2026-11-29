@@ -22,27 +22,18 @@ import { paramsFor, routeUrl, withSearch } from "./route.ts";
 
 type Story = { state: ScreenState; params: Record<string, string> };
 
-// The story's client is made inside its providers, so the router is built
-// with a stand-in and `Screen` hands it the real one as its context.
 const standIn = { queryClient: undefined as never };
 
-// `slotform screens test --search`: the search every screen is drawn at, in
-// place of the fixtures' example (an empty one draws none).
-// `import.meta.env` is Vite's: this package's tsconfig loads no `vite/client`.
 const searchOverride = (
 	import.meta as { env?: Record<string, string | undefined> }
 ).env?.SLOTFORM_SCREENS_SEARCH;
 
-// The app's real router at a route's URL, in a memory history: the URL is the
-// route's full path with its params filled from the fixtures, then their example search. A first router
-// reads the full path, which only a built route knows.
 function routerAt(routeId: string) {
 	const probe = createRouter({
 		routeTree,
 		history: createMemoryHistory(),
 		context: standIn,
 	});
-	// `routeTree` is an `AnyRoute`: its routes are untyped.
 	const route = (
 		probe.routesById as Record<string, { fullPath: string } | undefined>
 	)[routeId];
@@ -61,7 +52,6 @@ function routerAt(routeId: string) {
 }
 
 function Screen({ routeId, story }: { routeId: string; story: Story }) {
-	// Set before the router mounts, so the socket it opens finds its story.
 	const [router] = useState(() => {
 		setStory({ channels: fixtures?.channels, ...story });
 		return routerAt(routeId);
@@ -70,10 +60,6 @@ function Screen({ routeId, story }: { routeId: string; story: Story }) {
 	return <RouterProvider router={router} context={{ queryClient }} />;
 }
 
-// One screen of a route in one state: the app's router at the route's URL,
-// while the worker answers every call to the app's procedures from the
-// fixtures for that state. `globals` pins toolbar globals for the story, which
-// a story file does for the combinations a test run checks.
 export function screenStory(
 	routeId: string,
 	state: ScreenState,

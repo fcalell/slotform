@@ -4,8 +4,6 @@ import type { PreviewGlobal } from "../types.ts";
 import { WIDTHS } from "../widths.ts";
 import { globalTag, SCREEN_STATES, screenTitle, stateTag } from "./screens.ts";
 
-// What a run is narrowed by: docs/architecture/plugins/screens.md, "Narrowing a run".
-
 export function parseList(value: unknown): string[] {
 	if (typeof value !== "string") return [];
 	return value
@@ -14,8 +12,6 @@ export function parseList(value: unknown): string[] {
 		.filter(Boolean);
 }
 
-// The items of `value` that `allowed` names, each once; an item it does not
-// name is an error that lists the ones it does.
 function pick(flag: string, value: unknown, allowed: readonly string[]) {
 	const items = parseList(value);
 	const unknown = items.filter((item) => !allowed.includes(item));
@@ -27,14 +23,10 @@ function pick(flag: string, value: unknown, allowed: readonly string[]) {
 	return allowed.filter((item) => items.length === 0 || items.includes(item));
 }
 
-// The widths a run visits, in the order the walk visits them.
 export function parseWidths(value: unknown): number[] {
 	return pick("width", value, WIDTHS.map(String)).map(Number);
 }
 
-// The tags to leave out for `--mode` (or any global's flag): every checked
-// value of the global but the ones asked for. A global the app does not
-// contribute, or a value it does not check, is an error.
 export function globalExcludes(
 	globals: PreviewGlobal[],
 	name: string,
@@ -59,9 +51,6 @@ export function stateExcludes(value: unknown): string[] {
 	return states.filter((s) => !kept.includes(s)).map(stateTag);
 }
 
-// The route ids that `--screen` names, each a route id (`/_app/deploys`) or a
-// screen's title (`deploys`, `Screens/deploys`); one that names no screen is
-// an error that lists the titles.
 export function selectScreens(routeIds: string[], value: unknown): string[] {
 	const wanted = parseList(value);
 	const chosen = new Set<string>();
@@ -85,23 +74,15 @@ export function selectScreens(routeIds: string[], value: unknown): string[] {
 	return [...chosen];
 }
 
-// What a run narrows by, as the environment the generated Vitest config reads.
 export interface RunSelection {
 	widths: number[];
-	// Tags the storybook plugin leaves out.
 	exclude: string[];
-	// The absolute directory the checks save each width's PNG into; null takes
-	// none.
 	shots: string | null;
-	// `--full`: a shot grows the page to all it holds.
 	full: boolean;
-	// `--open`: the text of a control pressed once a screen has drawn.
 	open: string | null;
-	// `--search`: the search every screen is drawn at, in place of the fixtures'.
 	search: string | null;
 }
 
-// The `--shots` directory: docs/architecture/plugins/screens.md, "Screenshots".
 export function parseShots(value: unknown, cwd: string): string | null {
 	if (value === undefined) return null;
 	if (typeof value !== "string" || value.trim() === "") {
@@ -117,8 +98,6 @@ export function parseShots(value: unknown, cwd: string): string | null {
 	return dir;
 }
 
-// The PNGs under `dir` written at or after `since` (epoch ms): the shots one
-// run took, which the run lists for whoever opens them next.
 export function shotsSince(dir: string, since: number): string[] {
 	if (!existsSync(dir)) return [];
 	return readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -133,8 +112,6 @@ export const EXCLUDE_ENV = "SLOTFORM_SCREENS_EXCLUDE";
 export const SHOTS_ENV = "SLOTFORM_SCREENS_SHOTS";
 export const FULL_ENV = "SLOTFORM_SCREENS_FULL";
 export const OPEN_ENV = "SLOTFORM_SCREENS_OPEN";
-// Read by the story in the browser through Vite's `import.meta.env`
-// (`envPrefix` in the Vitest config), so it is also the name the story reads.
 const SEARCH_ENV = "SLOTFORM_SCREENS_SEARCH";
 
 export function selectionEnv(selection: RunSelection): Record<string, string> {

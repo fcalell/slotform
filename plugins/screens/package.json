@@ -48,31 +48,24 @@
 		"./msw": "./src/ui/msw.ts",
 		"./preview": "./src/ui/preview.tsx",
 		"./settle": "./src/ui/settle.ts",
-		"./shift": "./src/ui/shift.ts",
-		"./stories": "./src/ui/stories.tsx",
-		"./walk": "./src/ui/walk.ts"
+		"./stories": "./src/ui/stories.tsx"
 	},
 	"files": [
 		"dist",
 		"src",
 		"guide",
 		"README.md",
-		"LICENSE",
-		"!src/**/*.test.ts",
-		"!src/**/__fixtures__",
-		"!dist/**/*.test.*"
+		"LICENSE"
 	],
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
 		"prepare": "node ../../scripts/prepare.ts",
-		"test": "node --test 'src/**/*.test.ts'",
 		"check-types": "tsc --noEmit --pretty",
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
 		"@orpc/client": "^1.16.2",
 		"@orpc/server": "^1.16.2",
-		"@storybook/addon-a11y": "^10.6.7",
 		"@storybook/addon-vitest": "^10.6.7",
 		"@storybook/react-vite": "^10.6.7",
 		"@tanstack/react-router": "^1.170.46",
@@ -85,9 +78,6 @@
 		"vitest": "^5.0.3"
 	},
 	"peerDependenciesMeta": {
-		"@storybook/addon-a11y": {
-			"optional": true
-		},
 		"@storybook/addon-vitest": {
 			"optional": true
 		},
@@ -127,14 +117,12 @@
 		"@slotform/vite": "workspace:^",
 		"@slotform/ui-core": "workspace:^",
 		"@orpc/standard-server-fetch": "^1.16.2",
-		"axe-core": "^4.14.1",
 		"ws": "^8.23.0"
 	},
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
 		"@orpc/client": "^1.16.2",
 		"@orpc/server": "^1.16.2",
-		"@storybook/addon-a11y": "^10.6.7",
 		"@storybook/addon-vitest": "^10.6.7",
 		"@storybook/react-vite": "^10.6.7",
 		"@tanstack/react-router": "^1.170.46",

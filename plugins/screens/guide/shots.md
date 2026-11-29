@@ -1,12 +1,12 @@
 # Shots and live apps
 
 A shot is a PNG of a screen for a critic to look at. [The test run](test-run.md) saves one of each
-story it visits; `shoot` and `drive` take them from a running app, judged by the same checks.
+story it visits; `shoot` and `drive` take them from a running app.
 
 ## Screenshots
 
-`--shots <dir>` saves a PNG of every story the run visits, at each width, once the checks at that
-width ran: `<dir>/<screen>/<story>-<width>.png`, for example `shots/projects/$id/data-dark-1920.png`.
+`--shots <dir>` saves a PNG of every story the run visits, at each width, once the page at that
+width has settled: `<dir>/<screen>/<story>-<width>.png`, for example `shots/projects/$id/data-dark-1920.png`.
 The directory is resolved from the app's root and must lie inside it (gitignore it); the default
 mode's story has no mode in its name (`data-1920.png`). The narrowing flags choose the images: one screen after an edit is
 `slotform screens test --screen deploys --state data --mode dark --width 320,1920 --shots shots`. The run ends by listing the absolute path of every shot it
@@ -17,15 +17,15 @@ wrote.
 - A loading story's shot is its waiting shape.
 - A run writes over the files it takes and leaves the others; empty the directory first for a set
   from one run alone.
-- The shots are taken whether or not the screen passes its checks.
+- The shots are taken whether or not the story fails.
 
 ## Opening a popup, a search for a filter
 
 - `--open <control text>` presses, once a story has drawn, the control whose visible text or
   accessible name is that text (real mouse input after a hit test, tried up to three times; a
-  control still covered fails, naming what covers it), waits for what it opens to settle, then runs
-  the checks and takes the shot with it open, named `<story>-<width>-open-<slug>.png`. A Menu, a
-  Picker, a Dialog or a Sheet is then judged and seen. A screen that draws no such control fails,
+  control still covered fails, naming what covers it), waits for what it opens to settle, then takes
+  the shot with it open, named `<story>-<width>-open-<slug>.png`, so a Menu, a Picker, a Dialog or
+  a Sheet is seen. A screen that draws no such control fails,
   naming it: narrow the run with `--state` to the states that draw it.
 - `--search <query>` draws every screen at this search in place of the fixtures' example, so a
   filter-on empty shape is drawn: `--screen deploys --state empty --search "?q=x"`. An empty value
@@ -35,9 +35,9 @@ wrote.
 
 `shoot` and `drive` open a running app (any URL: `slotform dev`, a built bundle, a deploy, or a
 [seeded server](seeded-server.md)) in the shared browser, with reduced motion and a device scale of
-1, at each width and mode, with touch input and a coarse pointer under 768 px. They judge what the
-test run judges on the live page (horizontal overflow, the render walk and axe), print the findings
-like the test run and exit non-zero on any.
+1, at each width and mode, with touch input and a coarse pointer under 768 px, and shoot it. They
+print the shots they wrote and exit non-zero on a route that does not load, a control that is not
+found or a press that does not land.
 
 ```bash
 slotform screens shoot --url http://localhost:3000 --route /,/deploys --width 320,1920 --mode dark \
@@ -69,7 +69,7 @@ widths and modes `shoot` takes):
 | `key` | one key: `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Space`, an arrow, `Home`, `End`, `PageUp`, `PageDown`, or one character |
 | `type` | types text into the focused element |
 | `fx` | GETs a path of the app from the page; its text answer is `{{fx}}` in later steps |
-| `shot` | judges the page and writes `<name>-<width>-<mode>.png` |
+| `shot` | writes `<name>-<width>-<mode>.png` |
 | `offline` | `true` or `false`: the network off or on |
 | `scroll` | sets `scrollTop` of the page, or of the element `in` names (a CSS selector) |
 

@@ -8,7 +8,6 @@ import { renderComponentHostConfig } from "./config.ts";
 
 const STORYBOOK_VITE_CONFIG = `${GENERATED_DIR}/storybook.vite.config.ts`;
 
-// The Vite config of a Storybook that draws components: docs/architecture/plugins/screens.md, "A Storybook that draws components".
 export async function writeStorybookConfig(options: {
 	config: SlotformConfig;
 	cwd: string;
@@ -36,8 +35,6 @@ export async function writeStorybookConfig(options: {
 	});
 	const path = join(options.cwd, STORYBOOK_VITE_CONFIG);
 	await mkdir(join(options.cwd, GENERATED_DIR), { recursive: true });
-	// Storybook's main.ts and Vitest's config each write it as they load, and a
-	// load can overlap a write: a rename hands a reader the whole file or the old one.
 	const temp = `${path}.${randomUUID()}.tmp`;
 	await writeFile(temp, source);
 	await rename(temp, path);

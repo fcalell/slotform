@@ -15,22 +15,17 @@ import { FIXTURE_PREFIX } from "../serve/controls.ts";
 import type { ServeEnv, ServeRun, ServeStep, ServeTarget } from "../types.ts";
 import { startServer } from "./serve-process.ts";
 
-// `slotform screens serve`: the app's real server on throwaway state, seeded.
-
 const SEED_FILE = "src/app/seed.ts";
 
 interface ServeInputs {
 	cwd: string;
-	// The CLI's env, which the client build and an `--entry` server start from.
 	env: NodeJS.ProcessEnv;
 	flags: Record<string, unknown>;
 	steps: ServeStep[];
 	envs: ServeEnv[];
 	controls: string[];
 	targets: ServeTarget[];
-	// The oRPC prefix the seed's client calls.
 	rpc: string | null;
-	// The vite binary that builds the web client; null without a web client.
 	vite: string | null;
 }
 
@@ -62,7 +57,6 @@ function buildClient(
 			"--config",
 			`${GENERATED_DIR}/vite.config.ts`,
 			"--outDir",
-			// `client` is set whenever there is a web client to build.
 			serve.client as string,
 			"--emptyOutDir",
 		],
@@ -74,9 +68,6 @@ function buildClient(
 		);
 }
 
-// The seed's `client`: the app's API client with the cookie the `link` control
-// sets, a redirect; with no plugin answering it (an app without auth), a 404,
-// the client is unsigned.
 async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
 	const link = `${FIXTURE_PREFIX}/link`;
 	const answer = await fetch(`${serve.url}${link}`, { redirect: "manual" });
@@ -108,7 +99,6 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 	const state = join(dir, "state");
 	mkdirSync(state);
 	let stop: (() => Promise<void>) | null = null;
-	// One cleanup, which a second signal or the run's own end waits on.
 	let cleaning: Promise<void> | undefined;
 	const cleanup = () =>
 		(cleaning ??= (async () => {
@@ -155,7 +145,6 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 				inputs.env,
 			);
 		} else {
-			// A deploy target is one only: the first contribution starts.
 			const target = targets[0];
 			if (!target) throw new Error("no deploy target in the config to serve");
 			stop = await target.start(run);
@@ -178,7 +167,6 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 			JSON.stringify({ url, pid: process.pid }),
 		);
 		console.log(`slotform screens serve: ${url}`);
-		// The signal handlers end the run; the server's process keeps this one alive.
 		await new Promise<void>(() => {});
 	} finally {
 		await cleanup();

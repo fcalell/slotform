@@ -18,12 +18,6 @@ import { START_VIEWPORT } from "../widths.ts";
 import { type Lease, openLease, type Scope } from "./browser.ts";
 import type { Clip, Tab } from "./tab.ts";
 
-// Vitest's browser provider over the shared Chrome (`browser.ts`): one browser
-// context per session, a tab in it, reduced
-// motion and a device scale of 1. The run draws and judges the page itself, so
-// the commands it needs are the viewport, a screenshot, and the inputs the
-// checks send (`inputCommands`).
-
 declare module "vitest/node" {
 	interface BrowserCommandContext {
 		tab: Tab;
@@ -38,14 +32,10 @@ const viewport: BrowserCommand<[{ width: number; height: number }]> = (
 interface ScreenshotOptions {
 	path?: string;
 	save?: boolean;
-	// What `page.screenshot({ element })` sends: the element as a CSS selector.
 	element?: { selector: string };
 	mask?: unknown;
 }
 
-// The part of an element's box the viewport shows: the tester iframe
-// (`data-vitest`, Vitest's own mark) holds the story, so the box is the
-// element's inside it moved by the iframe's.
 const boxOf = (selector: string) => `(() => {
 	const frame = document.querySelector("iframe[data-vitest]");
 	const element = frame?.contentDocument?.querySelector(${JSON.stringify(selector)});
@@ -59,8 +49,6 @@ const boxOf = (selector: string) => `(() => {
 	return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
 })()`;
 
-// The page the run draws in: the tester iframe fills the viewport, so the shot
-// is the viewport, or an element's box within it.
 const takeScreenshot: BrowserCommand<[string, ScreenshotOptions]> = async (
 	context,
 	name,
@@ -91,15 +79,12 @@ const takeScreenshot: BrowserCommand<[string, ScreenshotOptions]> = async (
 	return { buffer, path };
 };
 
-// The inputs the checks send. They name the config's `browser.commands`: the
-// page's `commands` module lists a command only if it is registered before the
-// first page opens, which the provider, built lazily, is not.
 const press: BrowserCommand<[number, number]> = ({ tab }, x, y) =>
 	tab.click(x, y);
 const key: BrowserCommand<[string]> = ({ tab }, name) => tab.key(name);
 const rest: BrowserCommand<[]> = ({ tab }) => tab.rest();
 
-export const inputCommands = { press, key, rest };
+const inputCommands = { press, key, rest };
 
 const commands = {
 	__vitest_viewport: viewport,
@@ -117,14 +102,11 @@ class ChromeProvider implements BrowserProvider {
 
 	constructor(project: TestProject, env: NodeJS.ProcessEnv) {
 		this.env = env;
-		// Vitest's internal `__vitest_*` commands are not in its public
-		// `BrowserCommands` type, and `Object.entries` widens the union.
 		for (const [name, command] of Object.entries(commands))
 			project.browser?.registerCommand(
 				name as keyof BrowserCommands,
 				command as BrowserCommand<unknown[]>,
 			);
-		// A terminated run leaves the shared browser without its contexts.
 		const release = () => void this.close();
 		process.once("SIGINT", release);
 		process.once("SIGTERM", release);
@@ -155,7 +137,6 @@ class ChromeProvider implements BrowserProvider {
 	}
 }
 
-// The provider the generated Vitest config names: `provider: chrome(process.env)`.
 export function chrome(env: NodeJS.ProcessEnv): BrowserProviderOption {
 	return defineBrowserProvider({
 		name: "chrome",
@@ -164,12 +145,6 @@ export function chrome(env: NodeJS.ProcessEnv): BrowserProviderOption {
 	});
 }
 
-export { DESKTOP, PHONE } from "../widths.ts";
-
-// The browser half of a Vitest run over Storybook stories in the shared Chrome,
-// the screens run's and the showcase roster's: one renderer per parallel page,
-// so two open at most, with reduced motion, so every transition snaps and a
-// story is judged at rest.
 export function browserProject(
 	env: NodeJS.ProcessEnv,
 ): Pick<InlineConfig, "testTimeout" | "maxWorkers" | "browser"> {

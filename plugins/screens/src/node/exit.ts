@@ -1,4 +1,3 @@
-// Why a child process failed: docs/architecture/plugins/screens.md, "Test run exit".
 export function exitFailure(
 	label: string,
 	code: number | null,

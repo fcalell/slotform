@@ -5,9 +5,6 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ServeRun } from "../types.ts";
 
-// A server a `slotform screens serve` run starts: its output goes to `<dir>/<name>.log`,
-// the run's own stdout holds one line.
-
 const READY_MS = 120_000;
 const STOP_MS = 3000;
 
@@ -22,10 +19,6 @@ function listening(port: number): Promise<boolean> {
 	});
 }
 
-// Runs a command in `serve.cwd` with the run's environment on top of `env`,
-// and resolves once the command's server accepts connections on
-// `serve.port`. A command that exits before that fails with its log's tail.
-// Resolves to what stops it: the command's whole process group, then its files.
 export async function startServer(
 	serve: ServeRun,
 	name: string,
@@ -59,9 +52,7 @@ export async function startServer(
 		const group = (signal: NodeJS.Signals) => {
 			try {
 				process.kill(-pid, signal);
-			} catch {
-				// ESRCH: the group has exited already.
-			}
+			} catch {}
 		};
 		group("SIGTERM");
 		const timer = setTimeout(() => group("SIGKILL"), STOP_MS);
@@ -69,7 +60,6 @@ export async function startServer(
 		clearTimeout(timer);
 	};
 
-	// The server announces it is ready only by accepting connections.
 	const deadline = Date.now() + READY_MS;
 	while (!(await listening(serve.port))) {
 		if (exited || Date.now() > deadline) {

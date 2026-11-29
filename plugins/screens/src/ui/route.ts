@@ -1,14 +1,9 @@
-// A route's `$param`s: `$id`, `{$id}` between literal text, `{-$id}` optional,
-// and a bare `$` for the splat (named `_splat`, as TanStack names it).
 const PARAM = /\{(-?)\$(\w*)\}|\$(\w*)/g;
 
-// The example values the fixtures give: plugins/screens/guide/fixtures.md, "Params and search".
 type Given = Readonly<
 	Record<string, string | Readonly<Record<string, string>>>
 >;
 
-// The route ids whose entry applies to a route: its own and each ancestor's,
-// least specific first.
 function scopesOf(routeId: string, params: Given): string[] {
 	return Object.keys(params)
 		.filter(
@@ -20,8 +15,6 @@ function scopesOf(routeId: string, params: Given): string[] {
 		.sort((a, b) => a.length - b.length);
 }
 
-// The values a route is drawn with: the plain ones, then each scope's over
-// them, the most specific last so it wins.
 export function paramsFor(
 	routeId: string,
 	params: Given,
@@ -36,7 +29,6 @@ export function paramsFor(
 	return out;
 }
 
-// The URL a route is drawn at: docs/architecture/plugins/screens.md, "How a screen is served".
 export function routeUrl(
 	routeId: string,
 	fullPath: string,
@@ -62,10 +54,6 @@ export function routeUrl(
 	return url.replace(/\/{2,}/g, "/") || "/";
 }
 
-// The URL a screen is drawn at: the route's URL and the fixtures' example
-// search, which a route that reads its search (the router's `location.searchStr`)
-// finds in the story's memory history. The search may come with or without its
-// `?`; an empty one adds nothing.
 export function withSearch(url: string, search = ""): string {
 	const bare = search.replace(/^\?/, "");
 	return bare === "" ? url : `${url}?${bare}`;

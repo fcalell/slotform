@@ -7,8 +7,6 @@ import { mustBeMocked } from "./answer.ts";
 import { RememberClient } from "./client.tsx";
 import { applyGlobals, globalTypes, initialGlobals } from "./globals.ts";
 
-// The URL an unanswered frame reaches for: a request's, or a socket's. MSW
-// frames are those two kinds, so any other is unanswered wherever it goes.
 function frameUrl(frame: unknown): string | null {
 	if (frame instanceof HttpNetworkFrame) return frame.data.request.url;
 	if (frame instanceof WebSocketNetworkFrame)
@@ -16,8 +14,6 @@ function frameUrl(frame: unknown): string | null {
 	return null;
 }
 
-// The worker answers the app's procedures; a request or socket outside it that
-// reaches for the network is an error, not a silent call.
 async function startWorker() {
 	const { setupWorker } = await import("msw/browser");
 	const worker = setupWorker();
@@ -27,7 +23,6 @@ async function startWorker() {
 		async onUnhandledFrame({ frame, defaults }) {
 			const url = frameUrl(frame);
 			if (url !== null && !mustBeMocked(url, location.origin, prefixes)) return;
-			// MSW 3's `defaults.error()` only prints; a rejection errors the frame.
 			await defaults.error();
 			throw new Error(`Unanswered call: ${url ?? frame.protocol}`);
 		},
@@ -41,11 +36,7 @@ const preview: Preview = {
 	loaders: [mswLoader(startWorker)],
 	decorators: [
 		(Story, context) => {
-			// What the plugins contribute (the design system's mode and density),
-			// pinned on the root before the story's first paint.
 			applyGlobals(document.documentElement, previewGlobals, context.globals);
-			// Providers hold the query cache: a new one per story keeps one story's
-			// answers from drawing the next.
 			return (
 				<Providers key={context.id}>
 					<RememberClient />

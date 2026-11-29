@@ -4,16 +4,13 @@ The screens workbench for `slotform`'s web apps: one command serves every route 
 each state its queries can take, from typed fixtures, with no backend and no story, harness or
 Storybook config in the consumer's repo.
 
-How it is built: [docs/architecture/plugins/screens.md](../../docs/architecture/plugins/screens.md).
-
 ## Install
 
 ```bash
 slotform add screens
 ```
 
-`slotform add screens` installs the workbench's packages into the app
-([dependencies](../../docs/architecture/plugins/screens.md#dependencies)). It requires `react` (the
+`slotform add screens` installs the workbench's packages into the app. It requires `react` (the
 routes) and `api` (the procedures).
 
 ## Guide

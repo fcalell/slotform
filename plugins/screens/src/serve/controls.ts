@@ -1,22 +1,14 @@
-// The controls of a served app, under `/fixture/*`, as a wrapper over its
-// worker. This module runs inside the worker (Node or workerd): web APIs only.
-
 export interface ServeWorker {
 	fetch(request: Request, env: never, ctx: never): Response | Promise<Response>;
 }
 
-// The path every control lives under.
 export const FIXTURE_PREFIX = "/fixture";
 
-// A plugin's or an app's own controls for `/fixture/*`.
-// Order and fall-through: docs/architecture/plugins/screens.md, "Serve".
 export type ExtraControls = (
 	request: Request,
 	context: {
 		env: unknown;
 		ctx: unknown;
-		// Asks the app's own worker, past the controls: how a control makes the
-		// requests of a real flow.
 		app(request: Request): Promise<Response>;
 	},
 ) => Response | undefined | Promise<Response | undefined>;
@@ -35,8 +27,6 @@ function matcher(pattern: string): RegExp {
 	return new RegExp(source);
 }
 
-// Answers a worker's requests as the app does, and the `/fixture/*` paths.
-// The paths and their patterns: docs/architecture/plugins/screens.md, "Serve".
 export function fixtureControls<W extends ServeWorker>(
 	worker: W,
 	...extra: ExtraControls[]
@@ -75,7 +65,6 @@ export function fixtureControls<W extends ServeWorker>(
 		return new Response(`fixture: no control ${name}`, { status: 404 });
 	}
 
-	// `W` may hold members beyond `fetch`, which the spread keeps.
 	return {
 		...worker,
 		async fetch(request: Request, env: never, ctx: never) {

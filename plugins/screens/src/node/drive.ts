@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { WIDTHS } from "../widths.ts";
 import { withLease } from "./browser.ts";
 import {
 	closeAfter,
 	DEFAULT_MODE,
-	DEFAULT_WIDTHS,
 	messageOf,
 	Page,
 	parseMode,
@@ -14,13 +14,8 @@ import {
 	target,
 } from "./shoot.ts";
 
-// `slotform screens drive <plan.json> --url <app>`: a plan is a list of steps run
-// in a tab of the app, once for each viewport of `each`.
-
-// A key, typing or a scroll has no event that says the page has reacted.
 const REACT_MS = 150;
 
-// Each step kind and the type of its value.
 const KINDS = {
 	goto: "string",
 	open: "string",
@@ -40,7 +35,6 @@ interface Values {
 	number: number;
 }
 
-// One kind and its value; a scroll may name the element it scrolls (`in`).
 type Step = {
 	[K in Kind]: { [P in K]: Values[(typeof KINDS)[K]] } & (K extends "scroll"
 		? { in?: string }
@@ -57,10 +51,7 @@ const isKind = (key: string): key is Kind => key in KINDS;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-// Parses a plan. A step of a kind this list does not name, with a value of
-// the wrong type, or with two kinds in one object, fails the whole plan before
-// anything runs.
-export function parsePlan(text: string): Plan {
+function parsePlan(text: string): Plan {
 	const plan: unknown = JSON.parse(text);
 	const items = isRecord(plan) ? plan.steps : undefined;
 	if (!Array.isArray(items) || items.length === 0)
@@ -80,13 +71,12 @@ export function parsePlan(text: string): Plan {
 			throw new Error(`${at}: ${kind} takes a ${KINDS[kind]}`);
 		if ("in" in raw && typeof raw.in !== "string")
 			throw new Error(`${at}: in takes a CSS selector`);
-		// Its one kind and that kind's value type are checked above.
 		return raw as Step;
 	});
 	const given = isRecord(plan) ? plan.each : undefined;
 	if (given !== undefined && !Array.isArray(given))
 		throw new Error('each: expected a list of { "width": <px>, "mode": ... }');
-	const each = (given ?? DEFAULT_WIDTHS.map((width) => ({ width }))).map(
+	const each = (given ?? WIDTHS.map((width) => ({ width }))).map(
 		(entry: unknown) => {
 			if (!isRecord(entry))
 				throw new Error(`each: ${JSON.stringify(entry)} is not an object`);
@@ -100,9 +90,7 @@ export function parsePlan(text: string): Plan {
 	return { each, steps };
 }
 
-// `{{fx}}` in a step's text is the last `fx` step's answer, taken as it is: a
-// `$` in it is no replacement pattern.
-export const fill = (text: string, fx: string): string =>
+const fill = (text: string, fx: string): string =>
 	text.replaceAll("{{fx}}", () => fx);
 
 async function run(page: Page, steps: Step[]): Promise<void> {

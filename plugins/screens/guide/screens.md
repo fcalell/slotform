@@ -4,21 +4,20 @@ The workbench draws every route of the web app, one screen per route, in each st
 can take, from fixtures and with no backend running. Open it while designing or changing any
 screen, and again before calling the screen done: a screen is done when all five states look
 right. A default look is `--mode dark --width 320,1920`, the two widths and the mode a screen is
-looked at in; the run's other widths and mode are the machine's. The app writes no story, harness or workbench config; a new route is a new screen on its own.
+looked at in; the run's other mode is the machine's. The app writes no story, harness or workbench config; a new route is a new screen on its own.
 
 ```bash
 slotform add screens   # once: installs the workbench and its packages into the app
 slotform screens dev   # serves the workbench (--port 6006)
-slotform screens test  # checks the screens a changed file reaches (test-run.md); --shots <dir> saves a PNG of each (shots.md)
-slotform screens shoot --url <app> --route /,/x   # opens routes of a live app, shoots and judges each (shots.md)
+slotform screens test  # draws the screens a changed file reaches (test-run.md); --shots <dir> saves a PNG of each (shots.md)
+slotform screens shoot --url <app> --route /,/x   # opens routes of a live app, shoots each (shots.md)
 slotform screens drive <plan.json> --url <app>    # runs a plan of steps in a live app (shots.md)
 slotform screens serve [--port <n>] [--entry <file>] [--keep]   # runs the real server on a scratch database, seeded (seeded-server.md)
 slotform screens browser [stop]                   # starts or ends the shared Chrome (The shared browser, below)
 ```
 
-The workbench's other pages are [fixtures](fixtures.md), [the test run](test-run.md), its
-[read checks](read-checks.md), [shots and live apps](shots.md) and
-[the seeded server](seeded-server.md).
+The workbench's other pages are [fixtures](fixtures.md), [the test run](test-run.md),
+[shots and live apps](shots.md) and [the seeded server](seeded-server.md).
 
 Requirements, day one: the commands that draw need a Chrome or Chromium: `CHROME_PATH` naming
 one, else `chromium`, `google-chrome` or `google-chrome-stable` on PATH; without one they fail
@@ -54,7 +53,7 @@ goes by its method: a GET follows the state, and a POST answers its fixture in e
 | State | What the screen's queries get |
 | --- | --- |
 | data | The fixture's value |
-| loading | No answer until the test run releases it, then the fixture's value (the workbench never releases it, so the story stays waiting) |
+| loading | No answer, so the story stays waiting |
 | error | A server error |
 | empty | The fixture's value with no items: an array becomes `[]`, a `{ data, nextCursor }` page keeps its envelope with no rows, a `{ data, total, offset }` page has `data: []` and `total: 0`, and any other object (a record) is walked with every array in it emptied to `[]`, the rest kept; a JSON Schema object schema (`type: "object"` and an object `properties`) also has its `properties` emptied to `{}`, so a stored schema's fields list is empty |
 | not found | A `NOT_FOUND` error, which `isNotFound(error)` from `@slotform/api/client` tests |

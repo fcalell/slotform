@@ -3,18 +3,14 @@ import { accessSync, constants, readFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-// The Chrome process and the CDP client: docs/architecture/plugins/screens.md, "Shared browser".
-
 const LAUNCH_TIMEOUT = 20_000;
 const CONNECT_TIMEOUT = 10_000;
 
 const NAMES = ["chromium", "google-chrome", "google-chrome-stable"];
 
-export const NO_CHROME =
+const NO_CHROME =
 	"no Chrome found: install chromium or google-chrome, or set CHROME_PATH to a Chrome executable";
 
-// The Chrome to launch: `CHROME_PATH`, else the first of the usual names on
-// PATH. One actionable line when there is none.
 export function findChrome(
 	env: NodeJS.ProcessEnv,
 	executable: (path: string) => boolean = isExecutable,
@@ -51,16 +47,12 @@ const CHROME_ARGS = [
 	"--hide-scrollbars",
 	"--font-render-hinting=none",
 	"--no-first-run",
-	// A hovering fine pointer: headless Chrome reports no hover without it, so
-	// hover-gated styles would never draw.
 	"--blink-settings=primaryHoverType=2,primaryPointerType=4",
 ];
 
 export const hasCode = (error: unknown, code: string): boolean =>
 	error instanceof Error && "code" in error && error.code === code;
 
-// Starts Chrome detached on a free debugging port with its own profile, and
-// resolves with the port it chose, which it writes to `DevToolsActivePort`.
 export async function launchChrome(
 	executable: string,
 	userDataDir: string,
@@ -90,7 +82,6 @@ export async function launchChrome(
 		const end = Date.now() + LAUNCH_TIMEOUT;
 		while (Date.now() < end) {
 			if (exited) throw new Error(`${executable} ${exited} before it listened`);
-			// Chrome announces its port only by writing this file.
 			try {
 				const port = Number(readFileSync(portFile, "utf8").split("\n")[0]);
 				if (port > 0) return port;
@@ -115,8 +106,6 @@ export async function launchChrome(
 	}
 }
 
-// `Handler` and `Pending` take `never` so a caller's own type for an event or a
-// reply fits; the JSON's `any` meets them through a cast.
 type Handler = (params: never, sessionId: string | undefined) => void;
 
 interface Pending {
@@ -129,14 +118,10 @@ interface Pending {
 
 const CALL_TIMEOUT = 30_000;
 
-// One connection to Chrome's browser endpoint. A call to a tab names its
-// `sessionId` (flat sessions); `Tab` binds it. A tab that crashes or detaches
-// fails its pending calls at once, and every call to it after.
 export class Cdp {
 	private id = 0;
 	private pending = new Map<number, Pending>();
 	private handlers = new Set<{ method: string; handler: Handler }>();
-	// Why each ended session ended.
 	private ends = new Map<string, string>();
 	closed = false;
 
@@ -167,7 +152,6 @@ export class Cdp {
 		this.on("Target.detachedFromTarget", (params: { sessionId: string }) =>
 			this.end(params.sessionId, "the tab closed"),
 		);
-		// A tab's own event: flat sessions always name it.
 		this.on("Inspector.targetCrashed", (_, sessionId) => {
 			if (sessionId) this.end(sessionId, "the tab crashed");
 		});
@@ -200,7 +184,6 @@ export class Cdp {
 		this.reject(() => true, reason);
 	}
 
-	// A crash, then the detach that follows it, keeps the first reason.
 	private end(sessionId: string, reason: string): void {
 		if (this.ends.has(sessionId)) return;
 		this.ends.set(sessionId, reason);
@@ -216,7 +199,6 @@ export class Cdp {
 		}
 	}
 
-	// Why the tab on `sessionId` ended, or undefined while it lives.
 	ended(sessionId: string): string | undefined {
 		return this.ends.get(sessionId);
 	}
@@ -264,8 +246,6 @@ export class Cdp {
 	}
 }
 
-// The browser endpoint of a Chrome on `port`, or undefined when nothing
-// answers there within `timeout`.
 export async function browserUrl(
 	port: number,
 	timeout = 2000,

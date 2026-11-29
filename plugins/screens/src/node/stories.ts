@@ -17,42 +17,27 @@ import {
 	stateTag,
 } from "./screens.ts";
 
-// The folder at the app root holding one story file per screen. It is no dot
-// directory: Storybook's watcher ignores those.
 export const STORIES_DIR = "slotform-screens";
 
 const STORY_FILE = ".stories.ts";
 const ROUTE_FILE = /\.(tsx|ts|jsx|js)$/;
-// TanStack's root route file is named `__root`.
 const ROOT_ROUTE = /^__root\./;
 
 const FILE_ROUTE = /\bcreateFileRoute\(\s*(["'`])([^"'`]+)\1/;
 const LAZY_ROUTE = /\bcreateLazyFileRoute\(\s*(["'`])([^"'`]+)\1/;
 
-// The route id a route file declares, `createFileRoute("/projects/$id")`: the
-// string TanStack's generator writes and checks against the file's place, so
-// it is the file's id without redoing the generator's naming rules. Null for
-// a file that declares none (the root route, a file the router ignores).
 function fileRouteId(source: string): string | null {
 	return FILE_ROUTE.exec(source)?.[2] ?? null;
 }
 
-// The id a lazy route file completes, `createLazyFileRoute("/projects")`: the
-// id of the route that imports it.
 function lazyRouteId(source: string): string | null {
 	return LAZY_ROUTE.exec(source)?.[2] ?? null;
 }
 
-// Whether a route is a screen: a pathless layout (`/_app`) or a group's layout
-// (`/(auth)`) has no URL of its own and draws only around the routes it holds,
-// which are screens.
 function isScreen(routeId: string): boolean {
 	return !isPathless(routeId.slice(routeId.lastIndexOf("/") + 1));
 }
 
-// The ids of the routes a route draws inside: its path's prefixes, each a
-// layout where a file declares it (`/_app/deploys/$id/` is inside
-// `/_app/deploys/$id`, `/_app/deploys` and `/_app`).
 function ancestorIds(routeId: string): string[] {
 	const segments = routeId.split("/");
 	return segments
@@ -60,12 +45,8 @@ function ancestorIds(routeId: string): string[] {
 		.map((_, index) => segments.slice(0, index + 2).join("/"));
 }
 
-// One extra story per screen state: a combination of the globals' checked
-// values other than the one every story opens with (the dev story covers it).
 interface CheckVariant {
-	// Every global's value in the combination.
 	globals: Record<string, string>;
-	// The values that differ from the defaults, which name the story.
 	label: string[];
 }
 
@@ -91,15 +72,11 @@ function checkVariants(globals: PreviewGlobal[]): CheckVariant[] {
 const posix = (path: string): string => path.split(sep).join("/");
 
 interface RouteFiles {
-	// The root route's files.
 	root: string[];
-	// The files of each route id: the route's own, and its lazy sibling's.
 	byId: Map<string, string[]>;
-	// The ids of the routes that are screens.
 	screens: string[];
 }
 
-// Reads the routes directory: which file declares which route.
 async function scanRoutes(routes: string): Promise<RouteFiles> {
 	const found: RouteFiles = { root: [], byId: new Map(), screens: [] };
 	if (!existsSync(routes)) return found;
@@ -120,8 +97,6 @@ async function scanRoutes(routes: string): Promise<RouteFiles> {
 	return found;
 }
 
-// A route id's story file, mirroring the id: `/projects/$id` is
-// `projects/$id.stories.ts`, an index route (`/projects/`) `projects/index`.
 export function storyPath(routeId: string): string {
 	const path = routeId.slice(1);
 	return `${path === "" || path.endsWith("/") ? `${path}index` : path}${STORY_FILE}`;
@@ -137,7 +112,6 @@ export async function listScreens(routes: string): Promise<string[]> {
 	return (await scanRoutes(routes)).screens;
 }
 
-// One route's CSF file: docs/architecture/plugins/screens.md, "Story generation".
 function renderStoryFile(
 	routeId: string,
 	imports: string[],
@@ -174,17 +148,12 @@ function renderStoryFile(
 }
 
 interface SyncOptions {
-	// The app root, where the stories folder lives.
 	root: string;
-	// The routes directory, absolute.
 	routes: string;
-	// The app's fixtures module, absolute; imported once it exists.
 	fixtures: string;
-	// The toolbar globals the plugins contribute.
 	previewGlobals: PreviewGlobal[];
 }
 
-// The stories folder's upkeep: docs/architecture/plugins/screens.md, "Story generation".
 export async function syncStories(options: SyncOptions): Promise<void> {
 	const dir = join(options.root, STORIES_DIR);
 	const found = await scanRoutes(options.routes);
@@ -215,7 +184,6 @@ export async function syncStories(options: SyncOptions): Promise<void> {
 	}
 	for (const file of present.filter((file) => !wanted.has(file))) {
 		await rm(join(dir, file));
-		// The folders a route's removal left empty go with it.
 		for (let parent = dirname(join(dir, file)); parent !== dir; ) {
 			if ((await readdir(parent)).length > 0) break;
 			await rmdir(parent);

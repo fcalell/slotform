@@ -6,20 +6,16 @@ import { VITE_CONFIG } from "./files.ts";
 import { STORIES_DIR } from "./stories.ts";
 
 interface ScreensMainOptions {
-	// Also load the test run's checks, which add to every screen.
 	checks: boolean;
-	// The project root, where `.slotform/` lives.
 	root: string;
 }
 
-// The Storybook config of the screens and test hosts: docs/architecture/plugins/screens.md, "Storybook host".
 export function screensMain({
 	checks,
 	root,
 }: ScreensMainOptions): StorybookConfig {
 	return {
 		stories: [`../../${STORIES_DIR}/**/*.stories.ts`],
-		addons: ["@storybook/addon-a11y"],
 		framework: {
 			name: "@storybook/react-vite",
 			options: {

@@ -12,44 +12,32 @@ import { ORG_RULES_PATH, SCOPE_ROUTES_PATH } from "@slotform/api/wire";
 import { http } from "msw/http";
 import type { SCREEN_STATES } from "../node/screens.ts";
 
-// What a screen's queries answer: the fixture's value, nothing yet, a failure,
-// the collection with no items, or that the thing does not exist.
 export type ScreenState = (typeof SCREEN_STATES)[number]["state"];
 
 type Fixture = (input: unknown) => unknown;
 
-// How the calls under one of the worker's prefixes are read and answered:
-// docs/architecture/plugins/screens.md, "Wires".
 interface Wire {
 	decode(request: Request): Promise<unknown>;
 	reply(output: unknown): Response;
 	replyError(error: ORPCError<string, unknown>): Response;
 }
 
-// oRPC's own server codec, the one `RPCHandler` builds, so the envelope, the
-// status and the headers are exactly what the client decodes in production.
 const serializer = new StandardRPCSerializer(new StandardRPCJsonSerializer());
 const codec = new StandardRPCCodec(serializer);
 
-// The oRPC endpoint's wire. `decode` takes the params and the procedure it
-// never reads, `encode` the procedure.
-export const rpcWire: Wire = {
+const rpcWire: Wire = {
 	decode: (request) =>
 		codec.decode(toStandardLazyRequest(request), undefined, undefined as never),
 	reply: (output) => toFetchResponse(codec.encode(output, undefined as never)),
 	replyError: (error) => toFetchResponse(codec.encodeError(error)),
 };
 
-// Every other prefix's wire, Better Auth's `/api/auth` among them. The input
-// mirrors Better Auth's client, as `AuthEndpoints` types it: the JSON body
-// when one is sent, else the query (docs/architecture/plugins/screens.md, "Wires").
-export const jsonWire: Wire = {
+const jsonWire: Wire = {
 	async decode(request) {
 		const text = await request.text();
 		if (text !== "") return JSON.parse(text);
 		return Object.fromEntries(new URL(request.url).searchParams);
 	},
-	// `Response.json` refuses `undefined`, a fixture that returns nothing.
 	reply: (output) => Response.json(output ?? null),
 	replyError: (error) =>
 		Response.json(
@@ -58,9 +46,7 @@ export const jsonWire: Wire = {
 		),
 };
 
-// An error a fixture threw as oRPC's own, from any copy of `@orpc/client`; null for any other value.
-// Told by its fields: docs/architecture/plugins/screens.md, "Unanswered calls".
-export function asORPCError(error: unknown): ORPCError<string, unknown> | null {
+function asORPCError(error: unknown): ORPCError<string, unknown> | null {
 	if (error instanceof ORPCError) return error;
 	if (
 		!(error instanceof Error) ||
@@ -81,14 +67,12 @@ export function asORPCError(error: unknown): ORPCError<string, unknown> | null {
 	});
 }
 
-// Container routes: docs/architecture/plugins/screens.md, "What a state applies to".
 function isContainerRoute(path: readonly string[]): boolean {
 	const under = (route: readonly string[]) =>
 		route.every((key, at) => path[at] === key);
 	return under(SCOPE_ROUTES_PATH) || under(ORG_RULES_PATH);
 }
 
-// The session read: docs/architecture/plugins/screens.md, "What a state applies to".
 const SESSION_PATH = ["auth", "session"] as const;
 
 function isSessionRead(path: readonly string[]): boolean {
@@ -102,7 +86,6 @@ function isFixture(value: unknown): value is Fixture {
 	return typeof value === "function";
 }
 
-// Fixture lookup order: docs/architecture/slot-catalog.md, "`screens.slots.*` (the `screens` plugin)".
 function findFixture(
 	app: unknown,
 	plugins: readonly unknown[],
@@ -123,7 +106,6 @@ function findFixture(
 	return undefined;
 }
 
-// The empty answer: docs/architecture/plugins/screens.md, "States".
 export const isPlain = (value: unknown): value is Record<string, unknown> => {
 	if (typeof value !== "object" || value === null) return false;
 	const prototype = Object.getPrototypeOf(value);
@@ -156,30 +138,12 @@ function procedurePath(url: string, prefix: string): string[] {
 		.map(decodeURIComponent);
 }
 
-// Procedures a story's queries call: docs/architecture/plugins/screens.md, "Unanswered calls".
-const seen = new Map<string, readonly string[]>();
-
-export function called(): readonly (readonly string[])[] {
-	return [...seen.values()];
-}
-
-// The one procedure whose queries fail in a "data" story, every other still
-// answering its fixture: the run's way to draw a screen with a single read
-// failed. `holdCalls` takes it off.
-let failed: string | undefined;
-
-export function failing(path: readonly string[] | undefined): void {
-	failed = path?.join(".");
-}
-
-// What the fixtures could not answer: docs/architecture/plugins/screens.md, "Unanswered calls".
 const unanswered = new Set<string>();
 
 export function unansweredCalls(): readonly string[] {
 	return [...unanswered];
 }
 
-// A read that errors in the data state: docs/architecture/plugins/screens.md, "Unanswered calls".
 function failedInData(
 	path: readonly string[],
 	input: unknown,
@@ -197,86 +161,48 @@ function failedInData(
 	return `${path.join(".")} answered ${code} in the data state for the param ${named.join(", ")}: give the route an example value the procedure accepts, under its id in the params of src/app/fixtures.ts`;
 }
 
-// The loading hold: docs/architecture/plugins/screens.md, "States".
-let hold = Promise.resolve();
-let open = () => {};
+/** What a call of a loading story waits on: it never answers. */
+export const loadingHold = new Promise<never>(() => {});
 
-// The calls waiting on the hold now, which the run itself keeps in flight. A
-// new hold starts a set of its own: the last story's calls wait on a promise
-// nothing releases.
-let held = new Set<symbol>();
+let held = 0;
 
 export function heldReads(): number {
-	return held.size;
+	return held;
 }
 
-export function holdCalls(): void {
-	hold = new Promise<void>((resolve) => {
-		open = resolve;
-	});
-	held = new Set();
-	seen.clear();
+export function startStory(): void {
+	held = 0;
 	unanswered.clear();
-	failed = undefined;
 }
 
-holdCalls();
-
-export function release(): void {
-	open();
-}
-
-// Resolves when the loading hold opens.
-export function whenReleased(): Promise<void> {
-	return hold;
-}
-
-// One unanswered call, one console error (the checks fail the story on either).
 export function noteUnanswered(message: string): void {
 	if (unanswered.has(message)) return;
 	unanswered.add(message);
 	console.error(message);
 }
 
-// The kind of each procedure by dotted path, from the generated schema
-// (`virtual:slotform-schema`).
 type ProcedureKinds = Readonly<
 	Record<string, { readonly kind: "query" | "mutation" } | undefined>
 >;
 
-// One call answered for the story's state: docs/architecture/plugins/screens.md, "What a state applies to".
-export async function answer(
+async function answer(
 	request: Request,
 	prefix: string,
 	wire: Wire,
 	app: unknown,
 	plugins: readonly unknown[],
-	// The screen on screen: its state and the route params its fixtures were written for.
 	story: { state: ScreenState; params: Readonly<Record<string, string>> },
-	// The generated schema is a virtual module the node tests cannot import.
-	kinds: ProcedureKinds = {},
+	kinds: ProcedureKinds,
 ): Promise<Response> {
 	const path = procedurePath(request.url, prefix);
 	const kind = kinds[path.join(".")]?.kind;
 	const query = kind ? kind === "query" : request.method === "GET";
 	const found = findFixture(app, plugins, path);
 	const owned = found?.plugin || isContainerRoute(path) || isSessionRead(path);
-	let state: ScreenState = query && !owned ? story.state : "data";
-	if (query) {
-		seen.set(path.join("."), path);
-		if (state === "data" && !owned && failed === path.join("."))
-			state = "error";
-	}
+	const state: ScreenState = query && !owned ? story.state : "data";
 	if (state === "loading") {
-		const calls = held;
-		const call = Symbol(path.join("."));
-		calls.add(call);
-		try {
-			await hold;
-		} finally {
-			calls.delete(call);
-		}
-		state = "data";
+		held += 1;
+		return loadingHold;
 	}
 	if (state === "error")
 		return wire.replyError(new ORPCError("INTERNAL_SERVER_ERROR"));
@@ -298,7 +224,6 @@ export async function answer(
 		const output = found.fixture(input);
 		return wire.reply(state === "empty" ? emptyOf(output) : output);
 	} catch (error) {
-		// A fixture may throw the procedure's own error (`ApiError("NOT_FOUND")`).
 		const thrown = asORPCError(error);
 		if (thrown) {
 			const lost =
@@ -330,9 +255,6 @@ export function fixtureHandlers(
 	});
 }
 
-// A request no handler answered that must not reach the network: another
-// origin's, or one under a prefix the worker owns. Anything else on the dev
-// server's own origin is the host serving its modules.
 export function mustBeMocked(
 	url: string,
 	origin: string,

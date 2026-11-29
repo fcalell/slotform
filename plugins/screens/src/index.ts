@@ -35,7 +35,7 @@ import {
 	stateExcludes,
 } from "./node/select.ts";
 import { serve } from "./node/serve.ts";
-import { DEFAULT_WIDTHS, shoot } from "./node/shoot.ts";
+import { shoot } from "./node/shoot.ts";
 import {
 	listScreens,
 	STORIES_DIR,
@@ -52,28 +52,24 @@ import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "./widths.ts";
 
 const SOURCE = "screens";
 
-// Handler modules: docs/architecture/slot-catalog.md, "`screens.slots.*` (the `screens` plugin)".
 const handlerModules = slot.list<string>({
 	source: SOURCE,
 	name: "handlerModules",
 	sortBy: (a, b) => a.localeCompare(b),
 });
 
-// Fixture modules: docs/architecture/slot-catalog.md, "`screens.slots.*` (the `screens` plugin)".
 const fixtureModules = slot.list<string>({
 	source: SOURCE,
 	name: "fixtureModules",
 	sortBy: (a, b) => a.localeCompare(b),
 });
 
-// Toolbar globals: docs/architecture/slot-catalog.md, "`screens.slots.*` (the `screens` plugin)".
 const previewGlobals = slot.list<PreviewGlobal>({
 	source: SOURCE,
 	name: "previewGlobals",
 	sortBy: (a, b) => a.name.localeCompare(b.name),
 });
 
-// What `slotform screens serve` runs on: docs/architecture/slot-catalog.md, "`screens.slots.*` (the `screens` plugin)".
 const serveSteps = slot.list<ServeStep>({
 	source: SOURCE,
 	name: "serveSteps",
@@ -86,7 +82,6 @@ const serveEnv = slot.list<ServeEnv>({
 	name: "serveEnv",
 });
 
-// Serve controls: docs/architecture/slot-catalog.md, "`screens.slots.*` (the `screens` plugin)".
 const serveControls = slot.list<string>({
 	source: SOURCE,
 	name: "serveControls",
@@ -139,8 +134,6 @@ const storybookMain = slot.derived({
 		inp.routesDir === null ? null : renderStorybookMain({ checks: false }),
 });
 
-// `.slotform/screens-test/main.ts`: the same Storybook config with the checks,
-// which only the test run loads.
 const testMain = slot.derived({
 	source: SOURCE,
 	name: "testMain",
@@ -149,8 +142,6 @@ const testMain = slot.derived({
 		inp.routesDir === null ? null : renderStorybookMain({ checks: true }),
 });
 
-// `.slotform/screens.vitest.config.ts`: the test run's config, which extends
-// `viteConfig`'s file, so the host is the one the workbench serves.
 const vitestConfig = slot.derived({
 	source: SOURCE,
 	name: "vitestConfig",
@@ -159,13 +150,10 @@ const vitestConfig = slot.derived({
 		inp.viteConfig === null ? null : renderVitestConfig(),
 });
 
-// A package's bin, from the app's own copy of the package: the one its
-// generated config and Storybook config resolve their plugins beside.
 function binOf(cwd: string, name: string): string {
 	const manifest = createRequire(join(cwd, "package.json")).resolve(
 		`${name}/package.json`,
 	);
-	// The manifest is the package's own: only `bin` is read.
 	const { bin } = JSON.parse(readFileSync(manifest, "utf8")) as {
 		bin?: Record<string, string>;
 	};
@@ -174,8 +162,6 @@ function binOf(cwd: string, name: string): string {
 	return join(dirname(manifest), file);
 }
 
-// Runs a Node script in the app and resolves when it exits cleanly. A signal
-// the CLI receives goes on to the script, which closes its browser contexts.
 async function run(
 	cwd: string,
 	label: string,
@@ -225,12 +211,7 @@ export const screens = plugin("screens", {
 		{
 			page: "test-run",
 			trigger:
-				"Running `slotform screens test`, choosing its flags, or fixing a finding of the render walk",
-		},
-		{
-			page: "read-checks",
-			trigger:
-				"A Loading story fails on a shift, or a test-run finding starts `with <procedure> failed:`",
+				"Running `slotform screens test`, choosing its flags, or fixing a story it fails",
 		},
 		{
 			page: "shots",
@@ -244,9 +225,7 @@ export const screens = plugin("screens", {
 		},
 	],
 
-	// The host's optional peers: docs/architecture/plugins/screens.md, "Dependencies".
 	devDependencies: {
-		"@storybook/addon-a11y": "^10.6.7",
 		"@storybook/addon-vitest": "^10.6.7",
 		"@storybook/react-vite": "^10.6.7",
 		"@vitest/browser": "^5.0.3",
@@ -310,8 +289,6 @@ export const screens = plugin("screens", {
 				},
 			},
 			handler: async (ctx, flags) => {
-				// Storybook reads the generated config, the route tree and the story
-				// files, so they are written first, as `slotform dev` writes them.
 				await ctx.generate();
 				await run(
 					ctx.cwd,
@@ -354,7 +331,7 @@ export const screens = plugin("screens", {
 		},
 		shoot: {
 			description:
-				"Open routes of a live app at each width and mode, shoot them, and judge each: overflow, the render walk, axe",
+				"Open routes of a live app at each width and mode and shoot them",
 			options: {
 				url: { type: "string" as const, description: "The app's address" },
 				route: {
@@ -363,7 +340,7 @@ export const screens = plugin("screens", {
 				},
 				width: {
 					type: "string" as const,
-					description: `A comma list of widths in px (default: ${DEFAULT_WIDTHS.join(",")})`,
+					description: `A comma list of widths in px (default: ${WIDTHS.join(",")})`,
 				},
 				mode: {
 					type: "string" as const,
@@ -381,7 +358,7 @@ export const screens = plugin("screens", {
 				open: {
 					type: "string" as const,
 					description:
-						"After each route, press the control with this text, then judge and shoot it open",
+						"After each route, press the control with this text, then shoot it open",
 				},
 				settle: {
 					type: "number" as const,
@@ -401,7 +378,7 @@ export const screens = plugin("screens", {
 		},
 		drive: {
 			description:
-				"Run a plan (slotform screens drive <plan.json> --url <app>) of steps in a live app, judging at each shot",
+				"Run a plan (slotform screens drive <plan.json> --url <app>) of steps in a live app, shooting at each shot step",
 			options: {
 				url: { type: "string" as const, description: "The app's address" },
 				shots: {
@@ -473,7 +450,7 @@ export const screens = plugin("screens", {
 		},
 		test: {
 			description:
-				"Check every screen in a headless browser: axe, no horizontal overflow, the render walk, no console output",
+				"Draw every screen in a headless browser and fail any that throws or logs an error or a warning",
 			options: {
 				all: {
 					type: "boolean" as const,
@@ -493,16 +470,16 @@ export const screens = plugin("screens", {
 				},
 				width: {
 					type: "string" as const,
-					description: `Check at these widths only (a comma list of ${WIDTHS.join(", ")}; default: all)`,
+					description: `Draw at these widths only (a comma list of ${WIDTHS.join(", ")}; default: all)`,
 				},
 				mode: {
 					type: "string" as const,
 					description:
-						"Check in these modes only (a comma list of the app's modes, light and dark; default: all)",
+						"Draw in these modes only (a comma list of the app's modes, light and dark; default: all)",
 				},
 				state: {
 					type: "string" as const,
-					description: `Check these states only (a comma list of ${SCREEN_STATES.map(({ state }) => state).join(", ")}; default: all)`,
+					description: `Draw these states only (a comma list of ${SCREEN_STATES.map(({ state }) => state).join(", ")}; default: all)`,
 				},
 				shots: {
 					type: "string" as const,
@@ -516,7 +493,7 @@ export const screens = plugin("screens", {
 				open: {
 					type: "string" as const,
 					description:
-						"After a screen draws, press the control with this text or accessible name, then judge and shoot it open",
+						"After a screen draws, press the control with this text or accessible name, then shoot it open",
 				},
 				search: {
 					type: "string" as const,
@@ -527,8 +504,6 @@ export const screens = plugin("screens", {
 			handler: async (ctx, flags) => {
 				const routesDir = await ctx.resolve(react.slots.routesDir);
 				const globals = await ctx.resolve(previewGlobals);
-				// `--mode` narrows the design system's global of that name.
-				// Bad flags fail before anything is generated or started.
 				const selection: RunSelection = {
 					widths: parseWidths(flags.width),
 					exclude: [
@@ -580,11 +555,8 @@ export const screens = plugin("screens", {
 							"run",
 							"--config",
 							`${GENERATED_DIR}/${VITEST_CONFIG}`,
-							// A clean tree has nothing to run, which is no failure.
 							"--passWithNoTests",
 							...files,
-							// `--screen` names the files; the changed selection stays only
-							// when asked for beside it.
 							...(flags.all || (requested && typeof flags.changed !== "string")
 								? []
 								: [
@@ -597,7 +569,6 @@ export const screens = plugin("screens", {
 						{ ...ctx.env, ...selectionEnv(selection) },
 					);
 				} finally {
-					// Listed whether or not the run passed: the shots are taken either way.
 					if (selection.shots) {
 						const taken = shotsSince(selection.shots, started);
 						console.log(

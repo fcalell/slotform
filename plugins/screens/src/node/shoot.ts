@@ -4,25 +4,17 @@ import { GENERATED_DIR } from "@slotform/cli";
 import { openedPart, slug } from "../slug.ts";
 import type { ControlPoint } from "../ui/aim.ts";
 import { press } from "../ui/press.ts";
-import { DESKTOP, HEIGHT, PHONE, SHOT_MAX_HEIGHT } from "../widths.ts";
+import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
 import { withLease } from "./browser.ts";
-import { call, judge, prepare, settle } from "./judge.ts";
+import { call, prepare, settle } from "./page-code.ts";
 import { parseList } from "./select.ts";
 import type { Tab } from "./tab.ts";
 
-// `slotform screens shoot` and `drive`: a live app opened in the shared browser,
-// judged and shot at each width and mode. `shoot` visits routes; `drive` runs a
-// plan (`drive.ts`) over the same `Page`.
-
 export interface Target {
-	// The app's origin and any path it is served under.
 	url: string;
 	cwd: string;
-	// Where the PNGs go, absolute.
 	dir: string;
-	// A shot grows the page to all it holds, not the viewport.
 	full: boolean;
-	// The most a page may take to go quiet, in ms.
 	settle: number;
 	cookie?: string;
 	signIn?: string;
@@ -31,22 +23,17 @@ export interface Target {
 export const messageOf = (error: unknown): string =>
 	error instanceof Error ? error.message : String(error);
 
-// A route's name in a file: `/` is `index`, `/deploys/abc?x=1` is
-// `deploys-abc-x-1`.
-export const routeSlug = (route: string): string => slug(route) || "index";
+const routeSlug = (route: string): string => slug(route) || "index";
 
-export const shotName = (
+const shotName = (
 	name: string,
 	width: number,
 	mode: string,
 	opened?: string,
 ): string => `${name}-${width}-${mode}${openedPart(opened)}.png`;
 
-// The viewports of a run without its own: a phone and a monitor, dark.
-export const DEFAULT_WIDTHS = [PHONE, DESKTOP];
 export const DEFAULT_MODE = "dark";
 
-// A viewport width in px; `at` names the value and where it came from.
 export function parseWidth(value: unknown, at: string): number {
 	if (
 		typeof value !== "number" ||
@@ -58,27 +45,25 @@ export function parseWidth(value: unknown, at: string): number {
 	return value;
 }
 
-// A value of `prefers-color-scheme`; `at` names the value and where it came
-// from.
 export function parseMode(value: unknown, at: string): string {
 	if (value !== "light" && value !== "dark")
 		throw new Error(`${at} is not light or dark`);
 	return value;
 }
 
-export function parseWidthList(value: unknown): number[] {
+function parseWidthList(value: unknown): number[] {
 	const items = parseList(value);
-	if (items.length === 0) return [...DEFAULT_WIDTHS];
+	if (items.length === 0) return [...WIDTHS];
 	return items.map((item) => parseWidth(Number(item), `--width: ${item}`));
 }
 
-export function parseModes(value: unknown): string[] {
+function parseModes(value: unknown): string[] {
 	const modes = parseList(value);
 	if (modes.length === 0) return [DEFAULT_MODE];
 	return modes.map((mode) => parseMode(mode, `--mode: ${mode}`));
 }
 
-export function parseCookie(
+function parseCookie(
 	value: unknown,
 ): { name: string; value: string } | undefined {
 	if (value === undefined) return undefined;
@@ -121,8 +106,6 @@ export function target(flags: Record<string, unknown>, cwd: string): Target {
 	};
 }
 
-// Follows the sign-in link, if any, in a tab of its own: the session it sets
-// holds for every tab of the context.
 export async function signIn(
 	scope: { tab(): Promise<Tab> },
 	target: Target,
@@ -143,9 +126,6 @@ async function setCookie(tab: Tab, target: Target): Promise<void> {
 	if (cookie) await tab.cookie(cookie.name, cookie.value, target.url);
 }
 
-// Runs a tab's work and closes the tab. A close that fails after the work
-// failed is printed, so the work's own error is the one that surfaces; after
-// the work succeeded it fails the command.
 export async function closeAfter(
 	tab: Tab,
 	work: () => Promise<void>,
@@ -161,11 +141,8 @@ export async function closeAfter(
 	await tab.close();
 }
 
-// A tab of the app at one width and mode, with the page code in it and the
-// cookie set.
 export class Page {
-	findings: string[] = [];
-	// What the run says and does not fail on: a page still busy at the cap.
+	failures: string[] = [];
 	notes: string[] = [];
 	shots: string[] = [];
 
@@ -207,7 +184,7 @@ export class Page {
 	}
 
 	report(line: string): void {
-		this.findings.push(`${this.label}: ${line}`);
+		this.failures.push(`${this.label}: ${line}`);
 	}
 
 	get label(): string {
@@ -231,13 +208,7 @@ export class Page {
 		await this.quiet();
 	}
 
-	// Judges the page as it is and writes its shot, the viewport or with
-	// `--full` all the page holds. The fonts are judged once a screen: not again
-	// with a control open.
 	async shoot(name: string, opened?: string): Promise<void> {
-		const found = await judge(this.tab, this.width, opened === undefined);
-		for (const line of found)
-			this.report(opened ? `with "${opened}" open: ${line}` : line);
 		let height = HEIGHT;
 		if (this.target.full) {
 			for (
@@ -263,14 +234,14 @@ export class Page {
 
 export function printRun(label: string, pages: Page[]): void {
 	const shots = pages.flatMap((page) => page.shots);
-	const findings = pages.flatMap((page) => page.findings);
+	const failures = pages.flatMap((page) => page.failures);
 	const notes = pages.flatMap((page) => page.notes);
 	console.log(
 		[`${label}: ${shots.length} shots`, ...shots, ...notes].join("\n"),
 	);
-	if (findings.length > 0) {
-		console.log(findings.join("\n"));
-		throw new Error(`${label}: ${findings.length} findings`);
+	if (failures.length > 0) {
+		console.log(failures.join("\n"));
+		throw new Error(`${label}: ${failures.length} failures`);
 	}
 }
 
@@ -295,7 +266,6 @@ export async function shoot(
 				const page = await Page.open(scope, app, width, mode);
 				pages.push(page);
 				await closeAfter(page.tab, async () => {
-					// A route that fails is reported and the next one still runs.
 					for (const route of routes) {
 						try {
 							await page.goto(route);

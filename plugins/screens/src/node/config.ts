@@ -11,12 +11,10 @@ import {
 	WIDTHS_ENV,
 } from "./select.ts";
 
-// The app's fixtures module, beside the routes by convention.
 export const FIXTURES = "src/app/fixtures.ts";
 
 const ident = (name: string): TsExpression => ({ kind: "identifier", name });
 
-// The directory the generated config sits in, `.slotform/`.
 const configDir: TsExpression = {
 	kind: "call",
 	callee: ident("fileURLToPath"),
@@ -32,8 +30,6 @@ const configDir: TsExpression = {
 	],
 };
 
-// This package's own location: Vite 403s a path outside its workspace root, and
-// a workspace-linked Slotform checkout serves the preview from beside the app's.
 const ownRoot: TsExpression = {
 	kind: "call",
 	callee: ident("searchForWorkspaceRoot"),
@@ -56,12 +52,10 @@ const ownRoot: TsExpression = {
 	],
 };
 
-// What every Storybook host changes: docs/architecture/plugins/screens.md, "Storybook host".
 function hosted(values: ViteConfigValues): ViteConfigValues {
 	return { ...values, serverProxy: [], clientHeaders: {}, devServerPort: 0 };
 }
 
-// The screens host's Vite config: docs/architecture/plugins/screens.md, "Screens Vite config".
 export function renderScreensConfig(values: ScreensConfigValues): string {
 	const props = literalToProps({
 		fixtures: `../${FIXTURES}`,
@@ -111,14 +105,11 @@ export function renderScreensConfig(values: ScreensConfigValues): string {
 			],
 			pluginCalls: [router.call, ...values.pluginCalls, plugin],
 			fsAllow: [...values.fsAllow, ownRoot],
-			// The stories import `virtual:slotform-screens` through this package,
-			// which `screensPlugin` serves.
 			optimizeExclude: [...values.optimizeExclude, "@slotform/screens"],
 		}),
 	);
 }
 
-// The Vite config of a Storybook that draws components: docs/architecture/plugins/screens.md, "A Storybook that draws components".
 export function renderComponentHostConfig(values: ViteConfigValues): string {
 	return renderViteConfig(
 		hosted({
@@ -135,8 +126,6 @@ export function renderComponentHostConfig(values: ViteConfigValues): string {
 	);
 }
 
-// `.slotform/screens/main.ts`: Storybook's config directory holds this one file.
-// The one for the test run (`.slotform/screens-test/main.ts`) adds the checks.
 export function renderStorybookMain(options: { checks: boolean }): string {
 	return [
 		'import { fileURLToPath } from "node:url";',
@@ -151,7 +140,6 @@ export function renderStorybookMain(options: { checks: boolean }): string {
 	].join("\n");
 }
 
-// `.slotform/screens.vitest.config.ts`: docs/architecture/plugins/screens.md, "Vitest config".
 export function renderVitestConfig(): string {
 	return `import { fileURLToPath } from "node:url";
 import { workspaceTriggers } from "@slotform/screens/node";
