@@ -44,7 +44,7 @@ a scroller, only the rows near the view and `OVERSCAN` past each edge are drawn,
 the space of the rest. No prop turns it on or off. The scrollers are a `Pane`'s body, a `Sheet`'s
 body (docked or not), a `Gate`'s page and a `Thread`'s log, the nearest one winning, so a `Section`'s
 sheet in a `Sheet` windows against the `Sheet`. A `Section`'s sheet (rows, labelled or not, flat
-or a tree), a `Table` at both widths, a `Thread`, trees, a `Picker`'s options (its `list` fit included),
+or a tree), a `Table` at both widths, a `Thread`, trees, a `Picker`'s options, a `PickerList`,
 and a `BarChart` (sideways, at a fixed bar width) window. A row is exactly one element. A collection that crosses the count
 (a Show more) keeps the rows it drew.
 

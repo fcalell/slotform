@@ -304,6 +304,15 @@ These are not visible to the import check. Search for each.
 | `Table` (`@slotform/react-ui/components/table`) | `onEdit`, a column's `edit` and `locked`, the row regions `editable` and `locked`; `onOpen` required beside `onEdit` | removed: the edit moves to a sheet the row's act opens, `act: (item) => ({ icon, label, sheet: sheetOf({ title, form }) })` (`sheetOf` from `@slotform/react-ui/lib/act`); `onOpen` is optional |
 | `@slotform/ui-core/descriptors` | `CellValue` | removed with the Table's in-cell edit |
 | `@slotform/ui-core/list-state` | `tableRecords(items, …)`, `cellEdit`, `cellLocked`, `chooseHead`, `chooseRow`, `chooseAllToggled`, `turnedOver`, `columnFloor`, `TOUCH_FACT_FITS`, `ChangeCellKind`; `TableRecord`'s `editable` and `locked` | `tableRecord(item, …)` for one record; the rest removed |
+| `Picker` (`@slotform/react-ui/components/picker`) | `<Picker fit="list">`, its types `PickerListProps`, `PickerListOneProps`, `PickerListSetProps`, `PickerListBody` | `<PickerList>` from `@slotform/react-ui/components/picker-list`, the same props without `fit`; the types keep their names there |
+| `Picker` | `<Picker fit="segments">` over choices, its type `PickerSegmentsProps` | `<PickerSegments>` from `@slotform/react-ui/components/picker-segments`, the same props without `fit` |
+| `Picker` | `<Picker fit="segments">` over links (`{ label, href }`), `PickerTabsProps` | removed: a place's tabs are a `Toolbar`'s `tabs` |
+| `Picker`, `PickerList`, `PickerSegments` | `optional`, `error`; `fit` `row` and `pill`; `PickerMenuProps`, `PickerProps` over every fit | removed; `PickerProps` is the menu pick of one (`PickOneProps`) or several (`PickSeveralProps`) |
+| `PickerList`'s `option` map (`OptionRegions`, `@slotform/ui-core/list-state`) | `blocked`, `group` | removed: `optionsOf` returns a flat list |
+| `FormField` | the `options` control (a list of rows) | `list` |
+| `@slotform/ui-core/pick` | `linked`, `scrollEdges`, `paintedGroups` | `linked` and `scrollEdges` removed; `paintedOptions()` |
+| `@slotform/ui-core/list-state` | `choose`, `chosenOf`, `OneChoice`, `OptionChoice` | removed |
+| `@slotform/ui-core/roster/picker` | `picker` (its `fit` matrix), `PickerFit` | `PICKER_BAR` (the bar and row face), `PICKER_PILL_FACE` |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's
 `#/*` means renaming every `#src/` import in the app.

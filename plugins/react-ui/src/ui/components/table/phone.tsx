@@ -24,7 +24,8 @@ import { useRef } from "react";
 import { SheetCard } from "../../atoms/section/card.tsx";
 import { MoreRow } from "../../lib/more.tsx";
 import type { Movable } from "../../lib/reorder.ts";
-import { HeldPicker } from "../picker/base.tsx";
+import { HeldPick } from "../picker/body.tsx";
+import { RowTrigger } from "../picker/row.tsx";
 import type { RowItem } from "../section/index.tsx";
 import { Rows } from "../section/rows.tsx";
 import { BAR, carried, type Entry, FORM } from "./cell.tsx";
@@ -181,7 +182,7 @@ export function Phone(props: {
 		<>
 			{sortable.length ? (
 				<div className={BAR}>
-					<HeldPicker<string>
+					<HeldPick<string>
 						label={words.sort}
 						options={sortable.map((column) => ({
 							value: column.key,
@@ -189,7 +190,7 @@ export function Phone(props: {
 							leading: column === sortedBy ? { icon: arrow } : undefined,
 						}))}
 						value={sortedBy?.key}
-						onChange={(key) => {
+						onChange={(key: string) => {
 							const column = sortable.find((each) => each.key === key);
 							if (column)
 								props.onSort(
@@ -199,7 +200,7 @@ export function Phone(props: {
 									},
 								);
 						}}
-						fit="row"
+						trigger={(face) => <RowTrigger face={face} label={words.sort} />}
 					/>
 				</div>
 			) : null}

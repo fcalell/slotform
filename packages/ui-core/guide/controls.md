@@ -25,26 +25,25 @@ never a control the screen places.
 ## Every control is a field
 
 Every control takes its `label`; no screen draws a control's name itself. Placed alone (in a `Card`,
-a `Sheet`'s body, a `Gate`) an `Input`, a `Picker` at its field fit, as a list or as choice segments,
+a `Sheet`'s body, a `Gate`) an `Input`, a `Picker` at its field fit, a `PickerList`, a `PickerSegments`,
 a `Switch` and a `Slider` draw their field: the label over the control (a switch at the end of its
 label's line), the word `optional` under the label with `optional`, and `description` or `error`
-under the control, where a refused save's reason also stands until the next change. `error` is a
+under the control (a picker takes `description` alone), where a refused save's reason also stands until the next change. `error` is a
 sentence, words or runs (`["No project at ", { code: "apps/billing" }, "."]`), so a machine name in
 it stands boxed in the mono ([type](./face-type.md#type)).
 
 A `Form` draws its own fields from their `label`s, and a `Toolbar` names its acts, so a control
-there draws nothing around itself. Nor does a `search`, or a `Picker` at the `bar`, `row` or `pill`
-fit: at `bar` and `pill` its label is the hint in its box, and at `row` the hint is the generic word
-(`words.choose`) while the label stays its accessible name. A label is never a `Text` over a bare control, and a
+there draws nothing around itself. Nor does a `search`, or a `Picker` at the `bar`
+fit: its label is the hint in its box. A label is never a `Text` over a bare control, and a
 `Section`'s title is the Section's, never its control's label.
 
 A list an answer picks from heads as every other Section does: the `Section` is titled and its body
-is one `Picker` with `fit="list"` and `headed`, which draws no field, the title naming it and the
+is one `PickerList` with `headed`, which draws no field, the title naming it and the
 Section's `description` describing it. `label` is the list's accessible name, the title's words, and
-a `headed` list takes no `description`, `optional` or `error` of its own.
+a `headed` list takes no `description` of its own.
 
 ```tsx
 <Section title="Reviews" description="Who signs off before a change ships.">
-  <Picker fit="list" headed label="Reviews" options={reviewers} value={chosen} onChange={choose} />
+  <PickerList headed label="Reviews" options={reviewers} value={chosen} onChange={choose} />
 </Section>
 ```

@@ -191,7 +191,7 @@ function controlOf(field: FieldModel) {
 		case "several":
 			if (spec.control === "list")
 				return {
-					options: {
+					list: {
 						options: listedOf(options),
 						value: value as Datum<readonly string[]>,
 						onChange: (next: string[]) => done(next),
@@ -230,7 +230,7 @@ function pickOf(field: FieldModel, value: Datum<string | null>) {
 	const onChange = (next: string | null) => done(next);
 	if (spec.control === "list")
 		return {
-			options: { options: listedOf(options), value, onChange },
+			list: { options: listedOf(options), value, onChange },
 		};
 	if (spec.control === "segments")
 		return {

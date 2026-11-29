@@ -4,12 +4,24 @@ import type { RosterEntry } from "./shared.ts";
 import { ANSWER, GIVE, matrix, PRESS, text } from "./shared.ts";
 
 export const pickerEntry: RosterEntry = {
-	states: [...PRESS, "loading", "selected", "disabled", "error"],
+	states: [...PRESS, "loading", "selected"],
 };
 
+export const pickerListEntry: RosterEntry = {
+	states: ["rest", "selected", "disabled"],
+};
+
+export const pickerSegmentsEntry: RosterEntry = {
+	states: [...PRESS, "loading"],
+};
+
+/** One segment of a view switch. */
 export interface ChoiceSegment<V extends string = string> {
+	/** What choosing it picks. */
 	value: V;
+	/** Its word, up to the short measure. */
 	label: string;
+	/** Never set: a segment over a link is a toolbar's tab. */
 	href?: never;
 }
 
@@ -52,19 +64,8 @@ const SEGMENT_LABEL = matrix({
 });
 export const segmentLabel = cva(SEGMENT_LABEL.base, SEGMENT_LABEL);
 
-const PICKER = matrix({
-	base: "",
-	variants: {
-		fit: {
-			field: "",
-			bar: "gap-gap text-ink-meta",
-			row: "gap-gap text-ink-meta",
-			pill: "gap-gap text-ink-mark",
-		},
-	},
-	defaultVariants: { fit: "field" },
-});
-export const picker = cva(PICKER.base, PICKER);
+export const PICKER_BAR = "gap-gap text-ink-meta";
+export const PICKER_PILL_FACE = "gap-gap text-ink-mark";
 
 export const FIELD_QUIET =
 	"border-transparent bg-transparent hover:bg-wash-hover";
@@ -98,10 +99,12 @@ export const SEGMENT_CHOSEN =
 	"rounded-b-none border-b-2 border-ink-body hover:bg-wash-hover active:bg-wash-press";
 export const SEGMENT_IDLE =
 	"rounded-b-none border-b-2 border-transparent hover:bg-wash-hover active:bg-wash-press";
-export type PickerFit = keyof (typeof PICKER)["variants"]["fit"];
 
 export const WORD_ACT = `rounded-control px-gap min-h-target ${ANSWER}`;
 
 export const OPTION_ROW = "px-pad min-h-row";
+export const OPTION_STACK = "flex flex-col";
+export const OPTION_LAYOUT = "flex items-center";
+export const OPTION_BLOCKED = "text-ink-disabled";
 
 export const HAIRLINE = "border-edge";

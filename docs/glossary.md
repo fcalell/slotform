@@ -283,7 +283,13 @@ to fix, and a new term enters this page in the change that introduces it.
 - **row list**: A Section's body when it is given rows: the rows on one card, a hairline between
   them. layout
 - **collection**: A component that takes rows as data and draws them: a Section's row list, a `Table`, a
-  `Picker` as a list. components
+  `PickerList`. components
+- **Picker**: The menu pick of one option or several: a trigger that opens the options in a popover,
+  a sheet on touch. Avoid: select, dropdown. components
+- **PickerList**: The options standing in the page as rows, a radio per option for one choice, a check
+  per option for several. components
+- **PickerSegments**: A view switch over a few choices in one row, one chosen. Not a place's tabs,
+  which a `Toolbar` draws from its `tabs`. components
 - **windowed collection**: A collection that mounts only the rows standing near the view. Not the
   `window` read kind, which is how a read loads its rows. Avoid: virtualized.
   components

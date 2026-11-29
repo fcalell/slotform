@@ -32,6 +32,7 @@ import {
 	ITEM_OVERLINE,
 	TITLE_CODE,
 } from "@slotform/ui-core/roster/pane";
+import { ITEM_PILL_HEAD } from "@slotform/ui-core/roster/picker";
 import { BADGE_LINE } from "@slotform/ui-core/roster/row";
 import { BLOCK_IN, FIGURES, text } from "@slotform/ui-core/roster/shared";
 import {
@@ -59,7 +60,8 @@ import { Painted } from "../../lib/paint.tsx";
 import { PartsLine } from "../../lib/parts-line.tsx";
 import { Count } from "../count/index.tsx";
 import { PictureTile } from "../image/base.tsx";
-import { HeldPicker } from "../picker/base.tsx";
+import { HeldPick } from "../picker/body.tsx";
+import { RowTrigger } from "../picker/row.tsx";
 
 const HEAD = "flex flex-col";
 const PART = "inline-block max-w-full";
@@ -124,9 +126,31 @@ function FactPart<V extends string | null>({
 	);
 }
 
+const FACT_PILL = { hit: ITEM_FACT_HIT, look: ITEM_PILL_HEAD };
+
+function FactPick<V extends string | null>(props: {
+	pick: OptionPick<V>;
+	painted?: boolean;
+}) {
+	const { pick } = props;
+	return (
+		<HeldPick<V>
+			{...pick}
+			trigger={(face) => (
+				<RowTrigger
+					face={{ ...face, painted: face.painted || props.painted === true }}
+					label={pick.label}
+					placeholder={pick.placeholder}
+					fact={FACT_PILL}
+				/>
+			)}
+		/>
+	);
+}
+
 function FactBadge<V extends string | null>({ fact }: { fact: RecordFact<V> }) {
 	if (typeof fact === "object" && "pick" in fact)
-		return <HeldPicker {...fact.pick} fit="fact" />;
+		return <FactPick pick={fact.pick} />;
 	if (isStatusFact(fact)) return <StatusBadge status={fact} />;
 	if (isWarningFact(fact)) return <WarningBadge warning={fact.warning} />;
 	if (isChipFact(fact)) return <ChipBadge chip={fact} />;
@@ -179,7 +203,7 @@ function PaintedFact({ fact, at }: { fact: unknown; at: number }) {
 	if (typeof fact === "object" && fact !== null && "pick" in fact)
 		return (
 			<span className={PICK}>
-				<HeldPicker {...(fact.pick as OptionPick)} fit="fact" painted />
+				<FactPick pick={fact.pick as OptionPick} painted />
 			</span>
 		);
 	return (

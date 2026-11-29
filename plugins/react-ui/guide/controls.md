@@ -4,11 +4,11 @@ A control is a field: it takes its `label`, plus the `description`, `optional` a
 
 ## The field's props
 
-Every `Input`, `Picker` at its field fit, as a list or as choice segments, `Switch` and `Slider` takes these; placed alone (in a `Card`, a `Sheet`'s body, a `Gate`) it draws them around the control.
+Every `Input`, `Picker` at its field fit, `PickerList`, `PickerSegments`, `Switch` and `Slider` takes these; placed alone (in a `Card`, a `Sheet`'s body, a `Gate`) it draws them around the control.
 
 | Prop | Is |
 | --- | --- |
-| `label` | the field's name, over the control (a switch at the end of its label's line); in a `Form` or a `Toolbar`, and on a `search` or a `Picker` at `bar`, `row` or `pill`, the accessible name alone |
+| `label` | the field's name, over the control (a switch at the end of its label's line); in a `Form` or a `Toolbar`, and on a `search` or a `Picker` at `bar`, the accessible name alone |
 | `description` | a sentence under the control |
 | `optional` | draws the word `optional` under the label |
 | `error` | the line in the description's place, a sentence, words or runs (`["No project at ", { code: "apps/billing" }, "."]`), so a machine name in it stands boxed in the mono; a refused save's reason stands there too until the next change |
@@ -65,20 +65,30 @@ A line of text scrolls inside its box and is cut with an ellipsis at rest.
 
 ## Picker
 
-A pick among options.
+The menu pick of one option or of several: a trigger that opens the options in a popover (a sheet on touch), a search leading them past six.
 
 | Prop | Is |
 | --- | --- |
-| `options` | flat, or under group labels (`{ label, options }`). An option is `{ value, label, line?, leading?, chip?, recommended?, blocked? }`: its `leading` a status, an avatar or an icon, its `chip` after its label, its `line` under it, and `blocked` why it cannot be chosen while it is not in the value. An option whose value is `null` is the empty choice |
-| `value` | the chosen value; an array picks several |
-| `placeholder` | the hint while nothing is chosen. At `field` the label stands over the box; at `row` the hint is the generic word (`words.choose`) and the label leads the accessible name; at the other fits the label is the hint |
-| `fit` | where it stands: `field` (the default), `bar`, `row` or `pill` open a popover (a sheet on touch); `list` stands the options in the page as rows; `segments` as one row |
+| `options` | flat, or under group labels (`{ label, options }`). An option is `{ value, label, line?, leading?, chip?, blocked? }`: its `leading` a status, an avatar or an icon, its `chip` after its label, its `line` under it, and `blocked` why it cannot be chosen while it is not in the value. An option whose value is `null` is the empty choice |
+| `value` | the chosen value; an array picks several, drawn as removable chips |
+| `placeholder` | the hint while nothing is chosen. At `field` the label stands over the box; at `bar` the label is the hint |
+| `fit` | `field` (the default): the field box under its label; `bar`: a quiet box that reads "label: value", for a toolbar |
 | `act` | the act that makes a new option, ending the list under a hairline: an icon act that runs, a sheet it opens, or a link to where it is made |
-| `headed` | at `list`, the body of a titled `Section`: it draws no field, the title naming it; it takes no `description`, `optional` or `error` of its own |
-| `items`, `option` | at `list`, rows drawn from a read, a function per row region |
-| `children` | at `list`, what stands under the first chosen option |
 
-At `segments`, options `{ label, href }` are the tabs of a place and hold no value: the option whose `href` is the location's path, or its nearest parent, is selected, and a plain press opens its `href` in the router like a `Link`. A `Toolbar` takes the same array as `tabs`.
+## PickerList
+
+The options standing in the page: radio rows for one choice (`value` a value or `null`), check rows for several (`value` an array). It takes the field's `label` and `description`.
+
+| Prop | Is |
+| --- | --- |
+| `options` | as a `Picker`'s; `recommended: true` marks an option with the recommended badge |
+| `items`, `option` | rows drawn from a read instead: a function per row region (`value`, `label`, `line`, `recommended`) |
+| `headed` | the body of a titled `Section`: it draws no field, the title naming it; it takes no `description` |
+| `children` | what stands under the first chosen option |
+
+## PickerSegments
+
+A view switch over a few choices, one chosen: `options` `{ value, label }` in one row that scrolls sideways where it does not fit. It takes the field's `label` and `description`. The tabs of a place are a `Toolbar`'s `tabs`, not segments.
 
 ## Switch
 

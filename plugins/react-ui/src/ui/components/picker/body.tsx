@@ -22,36 +22,18 @@ import {
 import type { Acting, Draft } from "@slotform/ui-core/react/acts";
 import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
-import { isEnded } from "@slotform/ui-core/read";
+import { type Datum, type Fielded, isEnded } from "@slotform/ui-core/read";
+import type { OptionText } from "@slotform/ui-core/reason";
+import { FIELD_GLYPH, field, fieldValue } from "@slotform/ui-core/roster/input";
 import {
-	FIELD_GLYPH,
-	FIELD_PLACEHOLDER,
-	field,
-	fieldValue,
-} from "@slotform/ui-core/roster/input";
-import {
-	ITEM_FACT_HIT,
-	ITEM_PILL,
-	ITEM_PILL_ACT,
-	ITEM_PILL_GLYPH,
-} from "@slotform/ui-core/roster/item-header";
-import {
-	CHIPS_RUN,
-	CHIPS_TRIGGER,
-	FIELD_QUIET,
 	HAIRLINE,
-	ITEM_PILL_HEAD,
-	ITEM_PILL_HIT,
-	ITEM_PILL_STATE_ACT,
+	OPTION_BLOCKED,
 	OPTION_GROUP_LABEL,
+	OPTION_LAYOUT,
 	OPTION_ROW,
+	OPTION_STACK,
 	PICKER_EMPTY,
-	PICKER_PILL,
 	PICKER_POPOVER,
-	PICKER_VALUE,
-	type PickerFit,
-	picker,
-	WORD_ACT,
 } from "@slotform/ui-core/roster/picker";
 import { ROW_LEADING, row } from "@slotform/ui-core/roster/row";
 import {
@@ -60,13 +42,12 @@ import {
 	PRESS_WASH,
 	text,
 } from "@slotform/ui-core/roster/shared";
-import { STATE_CHIP_LABEL, stateChip } from "@slotform/ui-core/roster/status";
 import { textStrong } from "@slotform/ui-core/roster/text";
-import { nounOf } from "@slotform/ui-core/rules";
-import type { Tone } from "@slotform/ui-core/tokens";
 import { VIRTUAL_FROM } from "@slotform/ui-core/window";
 import {
 	type ComponentProps,
+	type FocusEvent,
+	type KeyboardEvent,
 	memo,
 	type ReactElement,
 	type ReactNode,
@@ -77,65 +58,27 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { Named } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
-import { StatusBase } from "../../atoms/status/base.tsx";
 import { StatusDot } from "../../atoms/status/dot.tsx";
-import { Turn } from "../../atoms/turn.tsx";
 import type { IconAct } from "../../lib/act.ts";
 import { useAct, useHeldDraft } from "../../lib/act.ts";
-import { CHIP_LINES } from "../../lib/chip-lines.ts";
 import { expandedTrigger, rememberOpener } from "../../lib/focus.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
 import { useTouch } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
-import { PAINT_CONTROL_HIDDEN } from "../../lib/paint.tsx";
 import { PortalContainer } from "../../lib/portal.ts";
 import { OptionsLine } from "../../lib/read.tsx";
 import { Scroller, useScroller, Window } from "../../lib/window.tsx";
 import { Avatar } from "../avatar/index.tsx";
 import { Chip } from "../chip/index.tsx";
-import { BOX_DISABLED, BOX_HOVER } from "../input/base.tsx";
 import { Input } from "../input/index.tsx";
 import { SheetHead } from "../sheet/head.tsx";
 import { SheetLayer } from "../sheet/layer.tsx";
-import type {
-	PickerMenuProps,
-	PickOneProps,
-	PickSeveralProps,
-} from "./index.tsx";
 
-const FIELD_TRIGGER =
-	"flex min-w-0 max-w-full items-center text-start focus-visible:outline-offset-(--focus-ring-edge-offset)";
-const FIELD_OPEN =
-	"in-data-[modality=keyboard]:outline-2 outline-offset-(--focus-ring-edge-offset) outline-ring";
-const OPEN_EDGE = "border-accent";
-const FIELD_VALUE = "min-w-0 grow truncate";
-const SEVERAL_BOX = "flex items-stretch min-w-0";
-const SEVERAL_RUN = "flex items-center gap-gap min-w-0";
-const WRAPS = "flex-wrap";
-const FOLDED = "flex min-w-0 grow items-center";
-const SEVERAL_TRIGGER =
-	"flex grow shrink-0 items-center justify-end min-w-target max-w-full text-start";
-const ROW_TRIGGER = cn(
-	"relative inline-flex min-w-0 min-h-control max-w-[calc(100%+var(--spacing-gap))] self-center items-center -me-gap",
-	PRESS_WASH,
-);
-const ROW_OPEN = "bg-wash-press text-ink-body";
-const ROW_VALUE = "truncate";
-const PILL_HIT = "inline-flex items-center min-w-0 max-w-full";
-const PILL_BOX = "inline-flex items-center min-w-0 max-w-full";
-const PILL_VALUE = "truncate text-ink-body";
-const PILL_STATE_VALUE = "truncate";
-const PILL_CHEVRON = "flex shrink-0";
-const PILL_OPEN = "bg-wash-press";
-const PILL_STATE_OPEN = "border-current";
 const POPUP = "flex flex-col max-h-(--available-height) min-w-(--anchor-width)";
 const POSITIONER = "z-(--layer-popover)";
 const LIST = "flex flex-col gap-gap min-h-0 overflow-y-auto overscroll-contain";
-const GROUP = "flex flex-col";
-const OPTION = "flex items-center";
 const PRESS = "active:bg-wash-press";
 const OPTION_NO_FOCUS = "outline-none";
 const KEYBOARD_RING = "outline-2 -outline-offset-2 outline-ring";
@@ -143,10 +86,10 @@ const OPTION_BUTTON = "text-start focus-visible:-outline-offset-2";
 const OPTION_FOCUS_WASH = "focus-visible:bg-wash-hover";
 const OPTION_TEXT = "flex flex-col min-w-0 grow";
 const LINE = "truncate";
-const BLOCKED_INK = "text-ink-disabled";
 const TICK = "flex shrink-0 text-ink-body";
 const LEADING = "flex shrink-0 items-center justify-center";
-const CHIP_AFTER = "flex shrink-0 max-w-measure-short";
+/** The room a chip after a value or an option label takes. Outside the package's exports. */
+export const CHIP_AFTER = "flex shrink-0 max-w-measure-short";
 const SEARCH = "flex grow items-center";
 const SEARCH_VALUE =
 	"min-w-0 grow truncate outline-none placeholder:text-ink-meta";
@@ -160,25 +103,193 @@ const ACT_ROW = cn(
 	"focus-visible:-outline-offset-2",
 );
 const ACT_GLYPH = "flex shrink-0 text-ink-meta";
-
 const NO_MATCHES = "flex items-center";
 
 type Handed = ComponentProps<"button">;
 
-type Drawn<V extends string | null> = Omit<
-	PickerMenuProps<V>,
-	"value" | "onChange" | "options"
-> &
-	(
-		| { value?: V; onChange: (value: V) => void }
-		| { value: readonly V[]; onChange: (value: V[]) => void }
-	);
-
-function isSeveral<V extends string | null>(
-	props: Drawn<V>,
-): props is Drawn<V> & Several<V> {
-	return Array.isArray(props.value);
+/** What a host draws its trigger from: Base UI's props for the element, whether the list stands open, the chosen option (one) or options (several), and `pick`, which a chip's remove calls. */
+export interface Face<V extends string | null> {
+	handed: Handed;
+	open: boolean;
+	current: Option<V> | undefined;
+	chosen: readonly Option<V>[];
+	several: boolean;
+	empty: boolean;
+	painted: boolean;
+	ended: boolean;
+	box: RefObject<HTMLDivElement | null>;
+	pick: (value: V) => void;
 }
+
+/** The props of the button a trigger draws: Base UI's, held still while the pick waits or ended, named `name`. */
+export const pressOf = <V extends string | null>(
+	face: Face<V>,
+	name: string,
+) => ({
+	...face.handed,
+	inert: face.painted || undefined,
+	"aria-disabled": face.ended || undefined,
+	type: "button" as const,
+	"aria-label": name,
+});
+
+/** What a trigger reads for its name: the label, and the value it shows after a comma where that differs. */
+export const labelled = (label: string, shown: string | undefined) =>
+	shown === undefined || shown === label ? label : `${label}, ${shown}`;
+
+/** What a trigger of one shows: the chosen option's label and its chip's, or the hint. */
+export const shownOf = (
+	current: Option<string | null> | undefined,
+	hint: string | undefined,
+) =>
+	current
+		? `${current.label}${current.chip ? ` ${current.chip.label}` : ""}`
+		: hint;
+
+/** The name of an option after its pick's label, as a bar reads it; the empty choice reads as the label alone. */
+export function labelThenValue<V extends string | null>(
+	label: string,
+	option: Option<V>,
+): string {
+	return option.value === null ? label : `${label}: ${option.label}`;
+}
+
+/** The chosen value or values of a pick and what hears them, as a public pick takes them. */
+export interface Picked<V extends string | null> {
+	value?: Datum<V | readonly V[]>;
+	onChange: ((value: V) => unknown) | ((value: V[]) => unknown);
+}
+
+type Listed<V extends string | null> = ReturnType<
+	typeof useOptions<PickOptions<V>>
+>;
+
+type PickLine = "under" | "lone" | "mark";
+
+interface BodyProps<V extends string | null> {
+	label: string;
+	act?: IconAct | IconLinkAct;
+	draft: Draft<V | readonly V[] | undefined>;
+	onChange: Picked<V>["onChange"];
+	listed: Listed<V>;
+	trigger: (face: Face<V>) => ReactElement;
+	line?: PickLine;
+	opens?: {
+		open: boolean;
+		set: (open: boolean) => void;
+		from?: HTMLElement;
+	};
+}
+
+/** The pick of one option or several over the options its host reads: the host's trigger opens them in a popover on desktop and in a sheet on touch, a search leading a long list. */
+export function PickBody<V extends string | null>(props: BodyProps<V>) {
+	const { label, act, draft, listed, line } = props;
+	const { drawn: waiting, retry } = listed;
+	const groups = groupsOf<V>(waiting.painted ? [] : waiting.value);
+	const flat = groups.flatMap((group) => group.options);
+	const ended = draft.ended;
+	const held = draft.painted ? undefined : draft.value;
+	const save = props.onChange as (next: V | V[]) => unknown;
+	const change = (next: V | V[]) => draft.change(next, () => save(next));
+	const several: Several<V> | undefined = isSet(held)
+		? { value: held, onChange: change }
+		: undefined;
+	const value = isSet(held) ? undefined : held;
+	const acting = useAct("toast");
+	const touch = useTouch();
+	const box = useRef<HTMLDivElement>(null);
+	const [opened, setOpened] = useState(false);
+	const open = props.opens?.open ?? opened;
+	const setOpen = (next: boolean) => {
+		if (ended && next) {
+			draft.change(undefined);
+			return;
+		}
+		(props.opens?.set ?? setOpened)(next);
+	};
+	const current = pickCurrent(flat, value, several !== undefined);
+	const many = flat.length > SEARCH_PAST;
+	const [searching, setSearching] = useState(many);
+	if (!open && searching !== many) setSearching(many);
+	const chosen = (several?.value ?? []).flatMap(
+		(one) => flat.find((option) => option.value === one) ?? [],
+	);
+	const pick = (next: V) => {
+		if (several) {
+			several.onChange(toggled(several.value, next));
+			return;
+		}
+		setOpen(false);
+		change(next);
+	};
+	const trigger = (handed: Handed) =>
+		props.trigger({
+			handed,
+			open,
+			current,
+			chosen,
+			several: several !== undefined,
+			empty: several ? several.value.length === 0 : value == null,
+			painted: (draft.painted && !ended) || waiting.painted,
+			ended,
+			box,
+			pick,
+		});
+	const parts = {
+		label,
+		groups,
+		several,
+		open,
+		setOpen,
+		pick,
+		trigger,
+		act,
+		acting,
+		anchor: several ? box : undefined,
+		from: props.opens?.from,
+	};
+	let view = <PickList {...parts} value={value} />;
+	if (searching)
+		view = <PickSearch {...parts} current={current} chosen={chosen} />;
+	if (touch)
+		view = <PickSheet {...parts} value={value} searching={searching} />;
+	const lone = line === "lone" && waiting.painted && isEnded(waiting.phase);
+	return (
+		<>
+			{lone ? null : view}
+			{line ? (
+				<OptionsLine
+					drawn={waiting}
+					retry={retry}
+					compact={line === "mark"}
+					lone={lone}
+				/>
+			) : null}
+		</>
+	);
+}
+
+/** A pick holding its own draft and its own read of `options`; a rejection toasts. */
+export function HeldPick<V extends string | null>(
+	props: Omit<BodyProps<V>, "draft" | "listed"> & {
+		value?: Picked<V>["value"];
+		options: Fielded<PickOptions<V>, OptionText>;
+	},
+) {
+	const { value, options, ...body } = props;
+	return (
+		<PickBody<V>
+			{...body}
+			draft={useHeldDraft<V | readonly V[] | undefined>(value)}
+			listed={useOptions(options)}
+		/>
+	);
+}
+
+/** Whether a pick holds several values. */
+export const isSet = <V,>(
+	value: V | readonly V[] | undefined,
+): value is readonly V[] => Array.isArray(value);
 
 const inValue = <V extends string | null>(
 	several: Several<V> | undefined,
@@ -192,11 +303,11 @@ const optionLook = (blocked: string | undefined, highlighted = false) =>
 			state: highlighted && blocked === undefined ? "highlighted" : "rest",
 		}),
 		OPTION_ROW,
-		OPTION,
+		OPTION_LAYOUT,
 		blocked === undefined && PRESS,
 	);
 
-function OptionText(props: { option: Option<string | null>; chosen: boolean }) {
+function OptionFace(props: { option: Option<string | null>; chosen: boolean }) {
 	const { option } = props;
 	const blocked = optionBlocked(option, props.chosen);
 	const meta = optionMeta(option, props.chosen);
@@ -218,7 +329,7 @@ function OptionText(props: { option: Option<string | null>; chosen: boolean }) {
 						text({ role: "body" }),
 						option.value === null && PICKER_EMPTY,
 						LINE,
-						blocked !== undefined && BLOCKED_INK,
+						blocked !== undefined && OPTION_BLOCKED,
 					)}
 				>
 					{option.label}
@@ -228,7 +339,7 @@ function OptionText(props: { option: Option<string | null>; chosen: boolean }) {
 						className={cn(
 							text({ role: "meta" }),
 							LINE,
-							blocked !== undefined && BLOCKED_INK,
+							blocked !== undefined && OPTION_BLOCKED,
 						)}
 					>
 						{meta}
@@ -313,456 +424,6 @@ export const GROUP_LABEL = cn(
 function GroupLabel(props: ComponentProps<"div">) {
 	return <div {...props} className={GROUP_LABEL} />;
 }
-
-interface Composed {
-	fit?: PickerFit | "fact";
-	drawn?: (handed: Handed, open: boolean) => ReactElement;
-	tabIndex?: -1;
-	painted?: boolean;
-	term?: boolean;
-	fold?: boolean;
-	state?: Tone;
-	opens?: {
-		open: boolean;
-		set: (open: boolean) => void;
-		from?: HTMLElement;
-	};
-	form?: { invalid: boolean; disabled: boolean };
-}
-
-function viewerPicked<V extends string | null>(
-	flat: readonly Option<V>[],
-	held: V | readonly V[] | undefined,
-	next: V | readonly V[],
-): boolean {
-	const holds = (value: V) => flat.some((option) => option.value === value);
-	if (!isSet(next)) return holds(next);
-	const before = isSet(held) ? held : [];
-	const changed = [
-		...next.filter((value) => !before.includes(value)),
-		...before.filter((value) => !next.includes(value)),
-	];
-	const [only] = changed;
-	return changed.length === 1 && only !== undefined && holds(only);
-}
-
-export const isSet = <V,>(
-	value: V | readonly V[] | undefined,
-): value is readonly V[] => Array.isArray(value);
-
-/** What a pick's options read draws and its retry (`useOptions`), which a host holds. */
-export type Listed<V extends string | null> = ReturnType<
-	typeof useOptions<PickOptions<V>>
->;
-
-type Hosted<V extends string | null> = Omit<
-	PickerMenuProps<V>,
-	"value" | "onChange" | "fit"
-> & {
-	draft: Draft<V | readonly V[] | undefined>;
-	onChange: (next: V | V[]) => unknown;
-} & Composed;
-
-/** The trigger and list every Picker renders, on the `draft` its host holds and the read of its `options`: a field hosts the draft of its picker and draws a rejection in its own line. Outside the package's exports. */
-export function PickerBase<V extends string | null = string>(given: Hosted<V>) {
-	const { options, ...rest } = given;
-	return <PickerView<V> {...rest} listed={useOptions(options)} />;
-}
-
-/** A Picker over options its host reads (`listed`). Waiting options paint the trigger, and ended ones say so in a line under it. Outside the package's exports. */
-export function PickerView<V extends string | null = string>(
-	given: Omit<Hosted<V>, "options"> & { listed: Listed<V> },
-) {
-	const { draft } = given;
-	const { drawn: waiting, retry } = given.listed;
-	const options: PickOptions<V> = waiting.painted ? [] : waiting.value;
-	const groups = groupsOf(options);
-	const flat = groups.flatMap((group) => group.options);
-	const ended = draft.ended;
-	const painted = given.painted || (draft.painted && !ended) || waiting.painted;
-	const props = {
-		...given,
-		value: draft.painted ? undefined : draft.value,
-		onChange: (next: V | V[]) => {
-			if (!viewerPicked(flat, draft.value, next)) return;
-			draft.change(next, () => given.onChange(next));
-		},
-	} as Drawn<V>;
-	const { label, placeholder, fit: placed = "field", act, drawn, fold } = given;
-	const fact = placed === "fact";
-	const fit = fact ? "row" : placed;
-	const { form } = given;
-	const acting = useAct("toast");
-	const words = useWords();
-	const hint =
-		placeholder ?? (form ? undefined : fit === "row" ? words.choose : label);
-	const fieldBox = field({
-		state: form?.invalid ? "error" : "rest",
-	});
-	const states = form?.disabled ? BOX_DISABLED : !form?.invalid && BOX_HOVER;
-	const several = isSeveral(props) ? props : undefined;
-	const value = isSeveral(props) ? undefined : props.value;
-	const set = several?.value;
-	const quiet =
-		fit === "bar" &&
-		(several
-			? (set?.length ?? 0) === 0
-			: value === null || value === undefined);
-	const touch = useTouch();
-	const box = useRef<HTMLDivElement>(null);
-	const run = useRef<HTMLDivElement>(null);
-	const [opened, setOpened] = useState(false);
-	const open = given.opens?.open ?? opened;
-	const setOpenState = given.opens?.set ?? setOpened;
-	const setOpen = (next: boolean) => {
-		if (ended && next) {
-			draft.change(undefined);
-			return;
-		}
-		setOpenState(next);
-	};
-	const current = pickCurrent(flat, value, several !== undefined);
-	const many = flat.length > SEARCH_PAST;
-	const [searching, setSearching] = useState(many);
-	if (!open && searching !== many) setSearching(many);
-	const chosen = (set ?? []).flatMap(
-		(one) => flat.find((option) => option.value === one) ?? [],
-	);
-	const pick = (next: V) => {
-		if (isSeveral(props)) {
-			props.onChange(toggled(props.value, next));
-			return;
-		}
-		setOpen(false);
-		props.onChange(next);
-	};
-	const folded = fold === true && chosen.length > 1;
-	const count = `${chosen.length} ${nounOf(label)}`;
-	const shownWords = () => {
-		if (!several)
-			return current
-				? `${current.label}${current.chip ? ` ${current.chip.label}` : ""}`
-				: hint;
-		if (chosen.length === 0) return hint ?? words.none;
-		return folded ? count : undefined;
-	};
-	const shown = shownWords();
-	const labelled =
-		shown === undefined || shown === label ? label : `${label}, ${shown}`;
-	const named = fit === "pill" ? (shown ?? label) : labelled;
-	const leads = optionLeading(current);
-	const glyph = leads.icon ? (
-		<Icon
-			name={leads.icon}
-			fit={fit === "row" || fit === "pill" ? "meta" : "control"}
-		/>
-	) : null;
-	const status = leads.tone ? (
-		<StatusBase tone={leads.tone} label={current?.label} />
-	) : null;
-	const kind = current?.chip ? (
-		<span className={CHIP_AFTER}>
-			<Chip {...current.chip} />
-		</span>
-	) : null;
-	const unset = current === undefined;
-	const rowValue = (
-		<span className={cn(PICKER_VALUE, ROW_VALUE, unset && FIELD_PLACEHOLDER)}>
-			{current?.label ?? hint}
-		</span>
-	);
-	const toolbar = fit === "bar" && !given.term;
-	const lead = (option: Option<V>) =>
-		toolbar ? labelThenValue(label, option) : option.label;
-	const fieldShown = (
-		<span
-			className={cn(
-				fieldValue({ kind: "text" }),
-				current?.value === null && PICKER_EMPTY,
-				unset && FIELD_PLACEHOLDER,
-				FIELD_VALUE,
-			)}
-		>
-			{status ?? (current ? lead(current) : hint)}
-		</span>
-	);
-	const removeChip = (picks: Several<V>, option: Option<V>, at: number) => {
-		const chips = run.current?.children;
-		const near = chips?.[at + 1] ?? chips?.[at - 1];
-		const next = near?.querySelector("button") ?? box.current?.lastElementChild;
-		picks.onChange(toggled(picks.value, option.value));
-		if (next instanceof HTMLElement) next.focus();
-	};
-	const severalBox = (handed: Handed, picks: Several<V>) => (
-		<div
-			ref={box}
-			className={cn(
-				fieldBox,
-				picker({}),
-				FIELD_GLYPH,
-				SEVERAL_BOX,
-				quiet && !open && FIELD_QUIET,
-				open && FIELD_OPEN,
-				open && !form?.invalid && OPEN_EDGE,
-				states,
-				painted && PAINT_CONTROL_HIDDEN,
-			)}
-			inert={painted || form?.disabled || undefined}
-			aria-disabled={ended || undefined}
-		>
-			{chosen.length > 0 && !folded ? (
-				<div
-					ref={run}
-					className={cn(CHIPS_RUN, SEVERAL_RUN, !fold && cn(WRAPS, CHIP_LINES))}
-				>
-					{chosen.map((option, at) => (
-						<Chip
-							key={String(option.value)}
-							family="neutral"
-							label={option.label}
-							onRemove={() => removeChip(picks, option, at)}
-						/>
-					))}
-				</div>
-			) : null}
-			<button
-				{...handed}
-				type="button"
-				aria-label={named}
-				className={cn(CHIPS_TRIGGER, SEVERAL_TRIGGER)}
-			>
-				{folded ? (
-					<span className={cn(FOLDED, CHIPS_RUN)}>
-						<Chip family="neutral" label={count} />
-					</span>
-				) : null}
-				{chosen.length === 0 ? (
-					<span
-						className={cn(
-							fieldValue({ kind: "text" }),
-							FIELD_PLACEHOLDER,
-							FIELD_VALUE,
-						)}
-					>
-						{shown}
-					</span>
-				) : null}
-				<Turn name="ChevronDown" fit="control" turned={open} by="half" />
-			</button>
-		</div>
-	);
-	const stateful = leads.tone;
-	const compact = !fact;
-	const pill = (handed: Handed) => (
-		<button
-			{...handed}
-			type="button"
-			aria-label={named}
-			tabIndex={given.tabIndex ?? handed.tabIndex}
-			disabled={form?.disabled}
-			inert={painted || undefined}
-			aria-disabled={ended || undefined}
-			className={cn(compact ? ITEM_PILL_HIT : ITEM_FACT_HIT, PILL_HIT)}
-		>
-			<span
-				className={cn(
-					text({ role: "caption" }),
-					stateful
-						? cn(
-								stateChip({ tone: stateful }),
-								ITEM_PILL_STATE_ACT,
-								open && PILL_STATE_OPEN,
-							)
-						: cn(ITEM_PILL, ITEM_PILL_ACT, open && PILL_OPEN),
-					fact && ITEM_PILL_HEAD,
-					PILL_BOX,
-					painted && PAINT_CONTROL_HIDDEN,
-				)}
-			>
-				{stateful ? <StatusDot tone={stateful} /> : null}
-				{glyph}
-				<span
-					className={
-						stateful
-							? cn(STATE_CHIP_LABEL, PILL_STATE_VALUE)
-							: cn(PILL_VALUE, unset && FIELD_PLACEHOLDER)
-					}
-				>
-					{current?.label ?? hint}
-				</span>
-				<span className={stateful ? PILL_CHEVRON : ITEM_PILL_GLYPH}>
-					<Turn name="ChevronDown" fit="meta" turned={open} by="half" />
-				</span>
-			</span>
-		</button>
-	);
-	const button = (handed: Handed) => (
-		<button
-			{...handed}
-			type="button"
-			aria-label={named}
-			tabIndex={given.tabIndex ?? handed.tabIndex}
-			disabled={form?.disabled}
-			inert={painted || undefined}
-			aria-disabled={ended || undefined}
-			className={cn(
-				fit === "row"
-					? cn(WORD_ACT, picker({ fit }), ROW_TRIGGER, open && ROW_OPEN)
-					: cn(
-							fieldBox,
-							picker({ fit }),
-							fit !== "pill" && FIELD_GLYPH,
-							FIELD_TRIGGER,
-							quiet && !open && FIELD_QUIET,
-							open && FIELD_OPEN,
-							open && !form?.invalid && OPEN_EDGE,
-							fit === "pill" ? PICKER_PILL : states,
-						),
-				painted && PAINT_CONTROL_HIDDEN,
-			)}
-		>
-			{fit === "pill" && given.state ? <StatusDot tone={given.state} /> : null}
-			{glyph}
-			{fit === "row" ? rowValue : fieldShown}
-			{kind}
-			<Turn
-				name="ChevronDown"
-				fit={fit === "row" || fit === "pill" ? "meta" : "control"}
-				turned={open}
-				by="half"
-			/>
-		</button>
-	);
-	const own = (handed: Handed) =>
-		several ? (
-			severalBox(handed, several)
-		) : fit === "row" && (fact || stateful) ? (
-			pill(handed)
-		) : fit === "pill" ? (
-			<Named label={named}>{button(handed)}</Named>
-		) : (
-			button(handed)
-		);
-	const trigger = drawn ? (handed: Handed) => drawn(handed, open) : own;
-	const view = touch ? (
-		<PickSheet
-			label={label}
-			groups={groups}
-			value={value}
-			several={several}
-			searching={searching}
-			open={open}
-			setOpen={setOpen}
-			pick={pick}
-			trigger={trigger}
-			act={act}
-			acting={acting}
-		/>
-	) : searching ? (
-		<PickSearch
-			label={label}
-			groups={groups}
-			current={current}
-			several={several}
-			anchor={several ? box : undefined}
-			from={given.opens?.from}
-			chosen={chosen}
-			open={open}
-			setOpen={setOpen}
-			pick={pick}
-			trigger={trigger}
-			act={act}
-			acting={acting}
-		/>
-	) : (
-		<PickList
-			label={label}
-			groups={groups}
-			value={value}
-			several={several}
-			anchor={several ? box : undefined}
-			from={given.opens?.from}
-			open={open}
-			setOpen={setOpen}
-			pick={pick}
-			trigger={trigger}
-			act={act}
-			acting={acting}
-		/>
-	);
-	const lone =
-		fit === "field" &&
-		form !== undefined &&
-		waiting.painted &&
-		isEnded(waiting.phase);
-	return (
-		<>
-			{lone ? null : view}
-			{fit === "row" ? null : (
-				<OptionsLine
-					drawn={waiting}
-					retry={retry}
-					compact={fit === "pill"}
-					lone={lone}
-				/>
-			)}
-		</>
-	);
-}
-
-export function labelThenValue<V extends string | null>(
-	label: string,
-	option: Option<V>,
-): string {
-	return option.value === null ? label : `${label}: ${option.label}`;
-}
-
-/** A bare pick's own draft of its `value` and its `onChange`, in the one shape `PickerBase` takes for a pick of one or several. Outside the package's exports. */
-export function useHeldPick<V extends string | null>(
-	value: PickerMenuProps<V>["value"],
-	onChange: PickerMenuProps<V>["onChange"],
-) {
-	return {
-		draft: useHeldDraft<V | readonly V[] | undefined>(value),
-		onChange: onChange as (next: V | V[]) => unknown,
-	};
-}
-
-/** A Picker that holds its own draft, as a bare one and a row's pick do; a rejection toasts. Outside the package's exports. */
-export function HeldPicker<V extends string | null = string>(
-	props: Omit<PickOneProps<V>, "fit"> & Composed,
-): ReactElement;
-export function HeldPicker<V extends string | null = string>(
-	props: Omit<PickSeveralProps<V>, "fit"> & Composed,
-): ReactElement;
-export function HeldPicker<V extends string | null = string>(
-	props: Omit<PickerMenuProps<V>, "fit"> & Composed,
-): ReactElement;
-export function HeldPicker<V extends string | null = string>(
-	props: Omit<PickerMenuProps<V>, "fit"> & Composed,
-) {
-	const { value, onChange, label, placeholder, options, fit, act } = props;
-	const held = useHeldPick<V>(value, onChange);
-	return (
-		<PickerBase<V>
-			draft={held.draft}
-			onChange={held.onChange}
-			label={label}
-			placeholder={placeholder}
-			options={options}
-			fit={fit}
-			act={act}
-			tabIndex={props.tabIndex}
-			painted={props.painted}
-			drawn={props.drawn}
-			fold={props.fold}
-			term={props.term}
-			state={props.state}
-			opens={props.opens}
-		/>
-	);
-}
-
 function useKeyed(trigger: PickParts<string | null>["trigger"]) {
 	const [keyed, setKeyed] = useState(false);
 	const [landed, setLanded] = useState(false);
@@ -845,7 +506,7 @@ function PickList<V extends string | null>(
 					>
 						<Select.List aria-label={props.label} className={LIST}>
 							{props.groups.map((group, at) => (
-								<Select.Group key={group.label ?? at} className={GROUP}>
+								<Select.Group key={group.label ?? at} className={OPTION_STACK}>
 									{group.label ? (
 										<Select.GroupLabel
 											render={<GroupLabel>{group.label}</GroupLabel>}
@@ -871,7 +532,7 @@ function PickList<V extends string | null>(
 													)
 												}
 											>
-												<OptionText option={option} chosen={chosen} />
+												<OptionFace option={option} chosen={chosen} />
 												<Select.ItemIndicator className={TICK}>
 													<Icon name="Check" fit="body" />
 												</Select.ItemIndicator>
@@ -930,7 +591,7 @@ function SearchItemBase<V extends string | null>(props: SearchItemProps<V>) {
 				)
 			}
 		>
-			<OptionText option={option} chosen={chosen} />
+			<OptionFace option={option} chosen={chosen} />
 			<Combobox.ItemIndicator className={TICK}>
 				<Icon name="Check" fit="body" />
 			</Combobox.ItemIndicator>
@@ -970,7 +631,7 @@ function SearchRows<V extends string | null>(props: {
 			?.scrollIntoView({ block: "nearest" });
 	}, [highlight]);
 	return (
-		<div ref={box} className={GROUP}>
+		<div ref={box} className={OPTION_STACK}>
 			<Window
 				count={rows.length}
 				keyOf={(at) => {
@@ -1010,7 +671,7 @@ interface SearchGroup<V extends string | null> {
 function PickSearch<V extends string | null>(
 	props: PickParts<V> & {
 		current: Option<V> | undefined;
-		chosen: Option<V>[];
+		chosen: readonly Option<V>[];
 	},
 ) {
 	const container = use(PortalContainer);
@@ -1102,7 +763,7 @@ function PickSearch<V extends string | null>(
 									<Combobox.Group
 										key={group.label ?? ""}
 										items={group.items}
-										className={GROUP}
+										className={OPTION_STACK}
 									>
 										{group.label ? (
 											<Combobox.GroupLabel
@@ -1220,7 +881,7 @@ function PickOptionBase<V extends string | null>(props: PickOptionProps<V>) {
 				blocked === undefined && OPTION_FOCUS_WASH,
 			)}
 		>
-			<OptionText option={option} chosen={chosen} />
+			<OptionFace option={option} chosen={chosen} />
 			{chosen ? (
 				<span className={TICK}>
 					<Icon name="Check" fit="body" />
@@ -1247,9 +908,9 @@ function PickGroupBox<V extends string | null>(props: {
 	const kept = items.findIndex((option) => option.value === stop);
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a listbox's group of options
-		<div role="group" className={GROUP}>
+		<div role="group" className={OPTION_STACK}>
 			{group.label ? <GroupLabel>{group.label}</GroupLabel> : null}
-			<div ref={box} className={GROUP}>
+			<div ref={box} className={OPTION_STACK}>
 				<Window
 					count={items.length}
 					keyOf={(place) => String(items[place]?.value)}
@@ -1319,6 +980,51 @@ function PickRows<V extends string | null>(
 	}, [wanted]);
 	const indexOf = (target: HTMLElement) =>
 		Number(target.closest<HTMLElement>('[role="option"]')?.dataset.index);
+	const optionOf = (target: EventTarget) =>
+		target instanceof HTMLElement && target.getAttribute("role") === "option"
+			? target
+			: undefined;
+	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		const target = optionOf(event.target);
+		if (!target) return;
+		const at = indexOf(target);
+		const size = listed.length;
+		const steps: Record<string, number | undefined> = {
+			ArrowDown: (at + 1) % size,
+			ArrowUp: (at - 1 + size) % size,
+			Home: 0,
+			End: size - 1,
+		};
+		const next = steps[event.key];
+		if (next === undefined) return;
+		event.preventDefault();
+		setActive(listed[next]?.value);
+		setWanted({ index: next });
+	};
+	const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+		const target = optionOf(event.target);
+		if (target) setActive(listed[indexOf(target)]?.value);
+	};
+	let before = 0;
+	const boxes = shown.map((group, at) => {
+		const box = (
+			<PickGroupBox<V>
+				key={group.label ?? at}
+				group={group}
+				before={before}
+				stop={stop}
+				first={props.first}
+				several={props.several}
+				value={props.value}
+				pick={pick}
+			/>
+		);
+		before += group.options.length;
+		return box;
+	});
+	const none = props.groups.some((group) => group.options.length > 0)
+		? words.noMatches
+		: words.noOptions;
 	return (
 		<div className={SHEET_ROWS}>
 			{props.searching ? (
@@ -1336,59 +1042,13 @@ function PickRows<V extends string | null>(
 				role="listbox"
 				aria-multiselectable={props.several ? true : undefined}
 				aria-label={props.label}
-				onKeyDown={(event) => {
-					const { target } = event;
-					if (!(target instanceof HTMLElement)) return;
-					if (target.getAttribute("role") !== "option") return;
-					const at = indexOf(target);
-					const last = listed.length - 1;
-					const next =
-						event.key === "ArrowDown"
-							? (at + 1) % listed.length
-							: event.key === "ArrowUp"
-								? (at - 1 + listed.length) % listed.length
-								: event.key === "Home"
-									? 0
-									: event.key === "End"
-										? last
-										: undefined;
-					if (next === undefined) return;
-					event.preventDefault();
-					setActive(listed[next]?.value);
-					setWanted({ index: next });
-				}}
-				onFocus={(event) => {
-					const { target } = event;
-					if (!(target instanceof HTMLElement)) return;
-					if (target.getAttribute("role") !== "option") return;
-					setActive(listed[indexOf(target)]?.value);
-				}}
+				onKeyDown={onKeyDown}
+				onFocus={onFocus}
 				className={LISTBOX}
 			>
-				<Scroller value={scroll}>
-					{shown.map((group, at) => (
-						<PickGroupBox<V>
-							key={group.label ?? at}
-							group={group}
-							before={shown
-								.slice(0, at)
-								.reduce((sum, each) => sum + each.options.length, 0)}
-							stop={stop}
-							first={props.first}
-							several={props.several}
-							value={props.value}
-							pick={pick}
-						/>
-					))}
-				</Scroller>
+				<Scroller value={scroll}>{boxes}</Scroller>
 			</div>
-			{shown.length === 0 ? (
-				<NoMatches>
-					{props.groups.some((group) => group.options.length > 0)
-						? words.noMatches
-						: words.noOptions}
-				</NoMatches>
-			) : null}
+			{shown.length === 0 ? <NoMatches>{none}</NoMatches> : null}
 			{props.act ? (
 				<PickAct
 					act={props.act}

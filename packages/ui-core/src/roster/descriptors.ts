@@ -49,18 +49,29 @@ export type ToolbarFilter<V extends string | null = string> =
 	| OptionPick<V>
 	| (MultiPick<V> & { several: true });
 
+/** One option of a pick. */
 export interface Option<V extends string | null = string> {
+	/** What choosing it picks; `null` is the empty choice. */
 	value: V;
+	/** The option's text (a short phrase; truncates). */
 	label: string;
+	/** Under the label (a short phrase; truncates). */
 	line?: string;
+	/** Marks the option with the recommended badge in a list of rows. */
 	recommended?: boolean;
+	/** The option's start: a glyph, a status's mark or an avatar. */
 	leading?: OptionLeading;
+	/** A chip after the label. */
 	chip?: ChipMark;
+	/** Why the option cannot be chosen while it is not in the value (a short phrase; truncates). */
 	blocked?: string;
 }
 
+/** Options under a group label. */
 export interface OptionGroup<V extends string | null = string> {
+	/** The group's heading (a short phrase; truncates). */
 	label: string;
+	/** The options under it. */
 	options: Option<V>[];
 }
 

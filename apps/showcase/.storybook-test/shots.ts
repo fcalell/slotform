@@ -1,6 +1,7 @@
 import { unpinGlobal } from "@slotform/screens/globals";
 import { settle } from "@slotform/screens/settle";
 import type { Preview } from "@storybook/react-vite";
+import { userEvent } from "storybook/test";
 import { inject } from "vitest";
 import { page } from "vitest/browser";
 import { previewGlobals } from "../stories/globals.ts";
@@ -49,6 +50,8 @@ const preview: Preview = {
 					path: `${shots}/${String(parameters.shot)}-${inject("storyWidth")}.png`,
 				});
 		} finally {
+			await userEvent.keyboard("{Escape}");
+			await settle(false);
 			console.error = error;
 			await page.viewport(innerWidth, innerHeight);
 		}

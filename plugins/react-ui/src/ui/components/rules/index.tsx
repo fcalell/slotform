@@ -23,7 +23,9 @@ import { useTouch } from "../../lib/media.ts";
 import { ButtonBase } from "../button/base.tsx";
 import { Button } from "../button/index.tsx";
 import { HeldInput } from "../input/base.tsx";
-import { HeldPicker } from "../picker/base.tsx";
+import { HeldPick } from "../picker/body.tsx";
+import { FieldTrigger } from "../picker/field.tsx";
+import type { PickerProps } from "../picker/index.tsx";
 import { Text } from "../text/index.tsx";
 
 const LIST = "@container/rules flex flex-col";
@@ -54,6 +56,28 @@ export interface RulesProps<V extends string | null = string> extends Closed {
 	add?: Act;
 }
 
+function TermPick<V extends string | null>(
+	props: Omit<PickerProps<V>, "fit" | "description"> & { fold?: boolean },
+) {
+	const { fold, placeholder, label, ...pick } = props;
+	return (
+		<HeldPick<V>
+			{...pick}
+			label={label}
+			line="under"
+			trigger={(face) => (
+				<FieldTrigger
+					face={face}
+					label={label}
+					hint={placeholder ?? label}
+					fit="bar"
+					fold={fold}
+				/>
+			)}
+		/>
+	);
+}
+
 function Either<V extends string | null>(props: EitherPick<V>) {
 	const { label, options, value, onChange, placeholder } = props;
 	const words = useWords();
@@ -78,13 +102,11 @@ function Either<V extends string | null>(props: EitherPick<V>) {
 			/>
 		);
 	return (
-		<HeldPicker
-			term
+		<TermPick
 			label={label}
-			fit="bar"
 			options={marks}
 			value={value.picked}
-			onChange={(picked) => onChange({ picked })}
+			onChange={(picked: V) => onChange({ picked })}
 			act={{
 				icon: "TextCursorInput",
 				label: words.typeValue,
@@ -98,8 +120,8 @@ function Either<V extends string | null>(props: EitherPick<V>) {
 }
 
 function Term<V extends string | null>({ value }: { value: RuleValue<V> }) {
-	if (value.pick) return <HeldPicker term {...value.pick} fit="bar" />;
-	if (value.picks) return <HeldPicker term fold {...value.picks} fit="bar" />;
+	if (value.pick) return <TermPick {...value.pick} />;
+	if (value.picks) return <TermPick fold {...value.picks} />;
 	return <Either {...value.either} />;
 }
 
@@ -163,7 +185,7 @@ function RuleRow<V extends string | null>({
 				{terms.from ? (
 					<Term value={terms.from} />
 				) : (
-					<HeldPicker term {...terms.field} fit="bar" />
+					<TermPick {...terms.field} />
 				)}
 			</span>
 			{middle}

@@ -26,7 +26,6 @@ import type {
 } from "./descriptors.ts";
 import { formatterFor } from "./format.ts";
 import { painting } from "./paint.ts";
-import type { Several } from "./pick.ts";
 import { isSelection, type Selection } from "./read.ts";
 import { nounOf } from "./rules.ts";
 import { partText } from "./runs.ts";
@@ -197,13 +196,16 @@ export function valueCut(value: string): { stem: string; tail: string } {
 	};
 }
 
+/** How an item reads as an option, a function per region. */
 export interface OptionRegions<T, V extends string> {
+	/** The item's option value. */
 	value: (item: T) => V;
+	/** The item's option text. */
 	label: (item: T) => string;
+	/** The line under the label, or undefined for none. */
 	line?: (item: T) => string | undefined;
+	/** Whether the item's option carries the recommended badge. */
 	recommended?: (item: T) => boolean | undefined;
-	blocked?: (item: T) => string | undefined;
-	group?: (item: T) => string;
 }
 
 /** An option's leading by kind, the one reading of it a picker draws from: a glyph, a status's tone, an avatar's name and `src`; each is undefined unless the option leads with it. */
@@ -223,8 +225,8 @@ export function optionLeading(option: Pick<Option, "leading"> | undefined): {
 export function optionsOf<T, V extends string>(
 	items: readonly T[],
 	regions: OptionRegions<T, V>,
-): Option<V>[] | OptionGroup<V>[] {
-	const optionOf = (item: T): Option<V> => {
+): Option<V>[] {
+	return items.map((item) => {
 		const option: Option<V> = {
 			value: regions.value(item),
 			label: regions.label(item),
@@ -232,40 +234,8 @@ export function optionsOf<T, V extends string>(
 		const line = regions.line?.(item);
 		if (line !== undefined) option.line = line;
 		if (regions.recommended?.(item)) option.recommended = true;
-		const blocked = regions.blocked?.(item);
-		if (blocked !== undefined) option.blocked = blocked;
 		return option;
-	};
-	const { group } = regions;
-	if (group === undefined) return items.map(optionOf);
-	const groups = new Map<string, Option<V>[]>();
-	for (const item of items) {
-		const label = group(item);
-		const held = groups.get(label);
-		if (held) held.push(optionOf(item));
-		else groups.set(label, [optionOf(item)]);
-	}
-	return [...groups].map(([label, options]) => ({ label, options }));
-}
-
-export interface OneChoice<V extends string> {
-	value: V | null;
-	onChange: (value: V) => void;
-}
-
-export type OptionChoice<V extends string> = OneChoice<V> | Several<V>;
-
-function isOneChoice<V extends string>(
-	choice: OptionChoice<V>,
-): choice is OneChoice<V> {
-	return !Array.isArray(choice.value);
-}
-
-export function chosenOf<V extends string>(
-	choice: OptionChoice<V>,
-): readonly V[] {
-	if (!isOneChoice(choice)) return choice.value;
-	return choice.value === null ? [] : [choice.value];
+	});
 }
 
 export function toggled<V extends string | null>(
@@ -289,17 +259,6 @@ export function optionMeta(
 	chosen: boolean,
 ): string | undefined {
 	return optionBlocked(option, chosen) ?? option.line;
-}
-
-export function choose<V extends string>(
-	choice: OptionChoice<V>,
-	option: V,
-): void {
-	if (isOneChoice(choice)) {
-		if (choice.value !== option) choice.onChange(option);
-		return;
-	}
-	choice.onChange(toggled(choice.value, option));
 }
 
 export const FOLD_FILTERS_AT = 3;

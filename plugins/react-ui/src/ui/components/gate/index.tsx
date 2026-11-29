@@ -47,7 +47,7 @@ export interface GateProps<P extends ProcedureCall = ProcedureCall>
 	description?: Run | Runs;
 	/** Where an onboarding flow stands, a `StepCount` between the mark and the title. */
 	step?: { at: number; of: number };
-	/** The step's body, ahead of the `form`: a `Picker` in `fit: list`, `Section`s of rows, a first run's `Button`s, or the step's controls drawn directly when it holds only local state. */
+	/** The step's body, ahead of the `form`: a `PickerList`, `Section`s of rows, a first run's `Button`s, or the step's controls drawn directly when it holds only local state. */
 	children?: ReactNode;
 	/** The step's acts in reading order, the filled act last (a first run's "Connect", a consent's Decline then Allow, a Back then a Continue, a way home as a `LinkAct`), drawn as an `ActionBar` under the body, as a form's bar stands: across the column, the filled act on top, a blocked act's reason under them. */
 	acts?: (Act | LinkAct)[];

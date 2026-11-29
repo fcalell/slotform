@@ -103,7 +103,8 @@ import {
 import type { VarStyle } from "../../lib/style.ts";
 import { HeldInput } from "../input/base.tsx";
 import { MenuBase } from "../menu/base.tsx";
-import { HeldPicker } from "../picker/base.tsx";
+import { HeldPick } from "../picker/body.tsx";
+import { RowTrigger } from "../picker/row.tsx";
 import type { RowItem as RowItemData } from "../section/index.tsx";
 import { HeldSwitch } from "../switch/base.tsx";
 import {
@@ -771,7 +772,23 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			{control}
 			{pick ? (
 				<span className={cn(PICK, POINTED)}>
-					<HeldPicker {...pick} fit="row" painted={inert} tabIndex={rove} />
+					<HeldPick
+						{...pick}
+						trigger={(face) => (
+							<RowTrigger
+								face={{
+									...face,
+									painted: face.painted || inert,
+									handed: {
+										...face.handed,
+										tabIndex: rove ?? face.handed.tabIndex,
+									},
+								}}
+								label={pick.label}
+								placeholder={pick.placeholder}
+							/>
+						)}
+					/>
 				</span>
 			) : null}
 			{acting ? (

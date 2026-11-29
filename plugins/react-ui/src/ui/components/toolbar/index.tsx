@@ -20,9 +20,9 @@ import type { Closed } from "../../lib/closed.ts";
 import { useTouch } from "../../lib/media.ts";
 import { Chip } from "../chip/index.tsx";
 import { Input } from "../input/index.tsx";
-import { HeldPicker } from "../picker/base.tsx";
-import { Picker, type PickerMenuProps } from "../picker/index.tsx";
+import { Picker } from "../picker/index.tsx";
 import { FilterChip, type FilterProp, FiltersAct } from "./filters.tsx";
+import { LinkSegments } from "./tabs.tsx";
 
 const STRIP = "flex flex-col";
 const ROW = "flex flex-wrap items-center";
@@ -32,7 +32,7 @@ const CHIPS = "pb-gap";
 
 /** A strip of controls over a list. */
 export interface ToolbarProps extends Closed {
-	/** The views of the list, each a label and the `href` it opens, drawn first in the row, before the filters and acts, as a `Picker` in `fit: segments` draws links (pill tabs at the `control` height on no track ground): the one the location selects is marked, and a press opens its href in place. */
+	/** The views of the list, each a label and the `href` it opens, drawn first in the row, before the filters and acts, as link segments (pill tabs at the `control` height on no track ground): the one the location selects is marked, and a press opens its href in place. */
 	tabs?: readonly LinkSegment[];
 	/** The search box: its value, what it hears and its hint. Absent, the strip has none. */
 	search?: ToolbarSearch;
@@ -40,7 +40,7 @@ export interface ToolbarProps extends Closed {
 	filters?: readonly FilterProp[];
 	/** The applied filters of the app's own, each a removable `Chip`, in a row under the search and the acts, after the filters' chips. */
 	chips?: readonly ToolbarChip[];
-	/** The acts at the bar fit (a filter's `Button` with its count, an icon `Button`, a `Picker` at its default fit: `bar` fills its column and takes a line of its own here). Never a filled act: the create act is the page's. */
+	/** The acts at the bar fit (a filter's `Button` with its count, an icon `Button`, a `Picker` at `bar`). Never a filled act: the create act is the page's. */
 	children?: ReactNode;
 }
 
@@ -62,7 +62,7 @@ export function Toolbar({
 			<div className={cn(TOOLBAR_ROW, TOOLBAR_LINE, ROW)}>
 				{tabs ? (
 					<nav aria-label={words.tabs} className={cn(TOOLBAR_TABS, TABS)}>
-						<Picker fit="segments" options={tabs} />
+						<LinkSegments options={tabs} />
 					</nav>
 				) : null}
 				{search ? (
@@ -81,13 +81,17 @@ export function Toolbar({
 						{folded ? (
 							<FiltersAct filters={filters} set={set.length} />
 						) : (
-							filters.map((filter) => (
-								<HeldPicker
-									key={filter.label}
-									{...(filter as PickerMenuProps<string | null>)}
-									fit="bar"
-								/>
-							))
+							filters.map((filter) =>
+								filter.several ? (
+									<Picker<string> key={filter.label} {...filter} fit="bar" />
+								) : (
+									<Picker<string | null>
+										key={filter.label}
+										{...filter}
+										fit="bar"
+									/>
+								),
+							)
 						)}
 						<FieldOwned value>{children}</FieldOwned>
 					</div>

@@ -23,7 +23,7 @@ import { Icon } from "../../atoms/icon/index.tsx";
 import type { IconAct } from "../../lib/act.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { Avatar } from "../avatar/index.tsx";
-import { HeldPicker } from "../picker/base.tsx";
+import { HeldPick } from "../picker/body.tsx";
 import { GLYPH } from "./row.ts";
 
 const END = "flex shrink-0 text-ink-mark";
@@ -68,13 +68,14 @@ export function SwitcherPick(props: {
 	const hint = listed?.length === 0 ? switcher.placeholder : undefined;
 	const lead = optionLeading(current);
 	return (
-		<HeldPicker
+		<HeldPick
 			label={switcher.label}
 			options={switcher.options}
 			value={switcher.value}
 			onChange={switcher.onChange}
 			act={switcher.act}
-			drawn={(handed, open) => (
+			line="under"
+			trigger={({ handed, open }) => (
 				<button
 					{...handed}
 					onPointerEnter={(event) => {

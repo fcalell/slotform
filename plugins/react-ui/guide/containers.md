@@ -12,7 +12,7 @@ A page outside the shell: one centred step.
 | `description` | a meta line, runs allowed (`{ strong }` for an address) |
 | `step` | `{ at, of }`, the onboarding count between the mark and the title |
 | `banner` | a `Banner` under the title, at the column's width, so a verdict stands with the content it is about |
-| `children` | the body ahead of the form: a `Picker` at `list`, `Section`s of rows, controls |
+| `children` | the body ahead of the form: a `PickerList`, `Section`s of rows, controls |
 | `acts` | `Act`s and `LinkAct`s (a Back, a way home) in reading order, the filled act last, drawn as an `ActionBar` under the body at the auth width, across the column with the filled act on top |
 | `form` | a `Form`'s props ([forms](./forms.md)): its fields a card and its bar after the card |
 

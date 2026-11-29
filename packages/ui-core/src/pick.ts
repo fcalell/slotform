@@ -1,9 +1,4 @@
-import type {
-	ChoiceSegment,
-	LinkSegment,
-	Option,
-	OptionGroup,
-} from "./descriptors.ts";
+import type { LinkSegment, Option, OptionGroup } from "./descriptors.ts";
 import { PAINT_ROWS } from "./paint.ts";
 
 /** The option count past which a picker's search leads the list. */
@@ -53,25 +48,15 @@ export function pickCurrent<V extends string | null>(
 	);
 }
 
-/** The rows a waiting `items` paints: `PAINT_ROWS` options, in one group when the map declares `group`. */
-export function paintedGroups<V extends string | null>(
-	regions: { description?: unknown; group?: unknown } = {},
-): PickOptions<V> {
-	const options = Array.from({ length: PAINT_ROWS }, (_, at) => ({
+/** The rows a waiting `items` paints: `PAINT_ROWS` options with no label. */
+export function paintedOptions<V extends string | null>(): Option<V>[] {
+	return Array.from({ length: PAINT_ROWS }, (_, at) => ({
 		value: `painted-${at}` as V,
 		label: "",
-		description: regions.description === undefined ? undefined : "",
 	}));
-	return regions.group === undefined ? options : [{ label: "", options }];
 }
 
 const pathOf = (route: string) => route.replace(/[?#].*$/, "");
-
-/** Whether the segments are links: the tabs of a place. */
-export const linked = (
-	options: readonly (ChoiceSegment<string> | LinkSegment)[],
-): options is readonly LinkSegment[] =>
-	options.some((segment) => segment.href !== undefined);
 
 /** The link segment a location selects: the one whose href is the location's path or its nearest parent, the longest such href, so a section's own tab is selected below it and no tab is while the location is elsewhere. */
 export function linkAt(
@@ -90,16 +75,6 @@ export function linkAt(
 		}
 	}
 	return found;
-}
-
-/** Which ends of a track that scrolls sideways hold more than the view shows, from its scroll offset, its room and its content's width: the start once it has scrolled, the end until it has scrolled to the end. */
-export function scrollEdges(
-	offset: number,
-	space: number,
-	content: number,
-): { start: boolean; end: boolean } {
-	if (space <= 0 || content <= space + 1) return { start: false, end: false };
-	return { start: offset > 1, end: offset + space < content - 1 };
 }
 
 /** One row of a picker's long list: a group's label, or an option at its place among the options (`index`, from 0). */

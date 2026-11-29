@@ -58,6 +58,8 @@
 		"./components/input": "./src/ui/components/input/index.tsx",
 		"./components/pane": "./src/ui/components/pane/index.tsx",
 		"./components/picker": "./src/ui/components/picker/index.tsx",
+		"./components/picker-list": "./src/ui/components/picker-list/index.tsx",
+		"./components/picker-segments": "./src/ui/components/picker-segments/index.tsx",
 		"./components/prose": "./src/ui/components/prose/index.tsx",
 		"./components/qr-code": "./src/ui/components/qr-code/index.tsx",
 		"./components/rules": "./src/ui/components/rules/index.tsx",

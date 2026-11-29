@@ -6,14 +6,11 @@ import { endedReason } from "@slotform/ui-core/read";
 import { PAGE_CONTEXT } from "@slotform/ui-core/roster/pane";
 import type { Tone } from "@slotform/ui-core/tokens";
 import { type ReactNode, useState } from "react";
-import type { MenuEntry } from "../../lib/act.ts";
+import { StatusDot } from "../../atoms/status/dot.tsx";
+import { type MenuEntry, useHeldDraft } from "../../lib/act.ts";
 import type { MenuOpens } from "../menu/base.tsx";
-import {
-	isSet,
-	labelThenValue,
-	PickerView,
-	useHeldPick,
-} from "../picker/base.tsx";
+import { isSet, labelThenValue, PickBody } from "../picker/body.tsx";
+import { FieldTrigger } from "../picker/field.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
 
 const PILL = "hidden context-whole:flex min-w-0";
@@ -33,13 +30,12 @@ export function ContextPick(props: {
 	const { context, state } = props;
 	const words = useWords();
 	const listed = useOptions(context.options);
-	const held = useHeldPick<string | null>(context.value, context.onChange);
+	const draft = useHeldDraft<
+		string | null | readonly (string | null)[] | undefined
+	>(context.value);
 	const [picking, setPicking] = useState<{ from?: HTMLElement }>();
 	const { drawn } = listed;
-	const value =
-		held.draft.painted || isSet(held.draft.value)
-			? undefined
-			: held.draft.value;
+	const value = draft.painted || isSet(draft.value) ? undefined : draft.value;
 	const chosen = drawn.painted
 		? undefined
 		: pickCurrent(
@@ -49,7 +45,7 @@ export function ContextPick(props: {
 			);
 	const optionsEnded = drawn.painted ? drawn.phase : undefined;
 	const blocked =
-		endedReason(words, optionsEnded) ?? endedReason(words, held.draft.endedBy);
+		endedReason(words, optionsEnded) ?? endedReason(words, draft.endedBy);
 	const folded: Folded = {
 		opens: {
 			label: chosen ? labelThenValue(context.label, chosen) : context.label,
@@ -64,20 +60,27 @@ export function ContextPick(props: {
 	return (
 		<>
 			<span className={cn(PILL, PAGE_CONTEXT)}>
-				<PickerView<string | null>
-					draft={held.draft}
-					onChange={held.onChange}
+				<PickBody<string | null>
+					draft={draft}
+					onChange={context.onChange}
 					listed={listed}
 					label={context.label}
-					placeholder={context.placeholder}
 					act={context.act}
-					fit="pill"
-					state={state}
+					line="mark"
 					opens={{
 						open: picking !== undefined,
 						set: (open) => setPicking(open ? {} : undefined),
 						from: picking?.from,
 					}}
+					trigger={(face) => (
+						<FieldTrigger
+							face={face}
+							label={context.label}
+							hint={context.placeholder ?? context.label}
+							fit="pill"
+							lead={state ? <StatusDot tone={state} /> : null}
+						/>
+					)}
 				/>
 			</span>
 			{props.children(folded)}

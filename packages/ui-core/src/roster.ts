@@ -14,7 +14,11 @@ import { gateEntry } from "./roster/gate.ts";
 import { imageEntry } from "./roster/image.ts";
 import { inputEntry } from "./roster/input.ts";
 import { paneEntry } from "./roster/pane.ts";
-import { pickerEntry } from "./roster/picker.ts";
+import {
+	pickerEntry,
+	pickerListEntry,
+	pickerSegmentsEntry,
+} from "./roster/picker.ts";
 import { proseEntry } from "./roster/prose.ts";
 import { qrCodeEntry } from "./roster/qr-code.ts";
 import { rulesEntry } from "./roster/rules.ts";
@@ -65,6 +69,8 @@ const ROSTER: Record<Layer, Record<string, RosterEntry>> = {
 		Sheet: sheetEntry,
 		ActionBar: actionBarEntry,
 		Picker: pickerEntry,
+		PickerList: pickerListEntry,
+		PickerSegments: pickerSegmentsEntry,
 		Toast: toastEntry,
 		Banner: bannerEntry,
 	},

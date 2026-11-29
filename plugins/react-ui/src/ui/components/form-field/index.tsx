@@ -10,6 +10,7 @@ import type {
 import { markedRuns } from "@slotform/ui-core/form";
 import { type Draft, useFieldDraft } from "@slotform/ui-core/react/acts";
 import { FieldOwned } from "@slotform/ui-core/react/field";
+import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import type { Datum } from "@slotform/ui-core/read";
 import {
@@ -57,14 +58,14 @@ import { focusFirst } from "../../lib/focus.ts";
 import { InputBase } from "../input/base.tsx";
 import type { ProseProps, TextInputProps } from "../input/index.tsx";
 import { ProseBase } from "../input/prose.tsx";
-import { PickerBase } from "../picker/base.tsx";
-import type {
-	PickerListProps,
-	PickerMenuProps,
-	PickerSegmentsProps,
-} from "../picker/index.tsx";
-import { PickerListBase } from "../picker/list.tsx";
-import { SegmentsBase } from "../picker/segments.tsx";
+import { PickBody } from "../picker/body.tsx";
+import { FieldTrigger } from "../picker/field.tsx";
+import type { PickerProps } from "../picker/index.tsx";
+import { PickerListBase, type PickerListProps } from "../picker-list/index.tsx";
+import {
+	type PickerSegmentsProps,
+	SegmentsBase,
+} from "../picker-segments/index.tsx";
 import { ASIDE, ASIDE_LABEL, ASIDE_LINE, STACKED_BOX } from "../row/index.tsx";
 import { SliderBase } from "../slider/base.tsx";
 import type { SliderProps } from "../slider/index.tsx";
@@ -108,11 +109,11 @@ type PickerLess<P, K extends string = FieldedKey> = P extends unknown
 interface Controls<S extends string | null, O extends string, T> {
 	input: TextInputProps;
 	textArea: ProseProps;
-	picker: PickerLess<PickerMenuProps<S>>;
+	picker: PickerLess<PickerProps<S>, FieldedKey | "fit">;
 	switch: Omit<SwitchProps, FieldedKey>;
 	slider: Omit<SliderProps, FieldedKey>;
-	options: PickerLess<PickerListProps<O, T>, FieldedKey | "fit" | "headed">;
-	segments: PickerLess<PickerSegmentsProps, FieldedKey | "fit">;
+	list: PickerLess<PickerListProps<O, T>, FieldedKey | "headed">;
+	segments: PickerLess<PickerSegmentsProps, FieldedKey>;
 }
 type ControlKind = keyof Controls<string, string, unknown>;
 type Never<C> = { [K in keyof C]?: never };
@@ -163,6 +164,37 @@ interface Held {
 	error: string | undefined;
 }
 
+function FieldPick({
+	picker,
+	draft,
+	label,
+	disabled,
+	error,
+}: Held & { picker: NonNullable<Body["picker"]> }) {
+	return (
+		<PickBody<string | null>
+			label={label}
+			act={picker.act}
+			draft={
+				draft as Draft<string | null | readonly (string | null)[] | undefined>
+			}
+			onChange={picker.onChange}
+			listed={useOptions(picker.options)}
+			line="lone"
+			trigger={(face) => (
+				<FieldTrigger
+					face={face}
+					label={label}
+					fit="field"
+					hint={picker.placeholder}
+					invalid={Boolean(error)}
+					disabled={disabled === true}
+				/>
+			)}
+		/>
+	);
+}
+
 const CONTROLS: Record<
 	ControlKind,
 	{
@@ -185,24 +217,8 @@ const CONTROLS: Record<
 	},
 	picker: {
 		saved: ({ picker }) => picker?.value,
-		draw: ({ picker }, { draft, label, disabled, error }) =>
-			picker && (
-				<PickerBase<string | null>
-					{...picker}
-					label={label}
-					form={{ invalid: Boolean(error), disabled: disabled === true }}
-					draft={
-						draft as Draft<
-							string | null | readonly (string | null)[] | undefined
-						>
-					}
-					onChange={
-						picker.onChange as (
-							next: string | null | (string | null)[],
-						) => unknown
-					}
-				/>
-			),
+		draw: ({ picker }, held) =>
+			picker && <FieldPick picker={picker} {...held} />,
 		splits: true,
 	},
 	switch: {
@@ -225,15 +241,14 @@ const CONTROLS: Record<
 			),
 		splits: false,
 	},
-	options: {
-		saved: ({ options }) => options?.value,
-		draw: ({ options }, { draft, label }) =>
-			options && (
+	list: {
+		saved: ({ list }) => list?.value,
+		draw: ({ list }, { draft, label }) =>
+			list && (
 				<PickerListBase
-					{...options}
+					{...list}
 					label={label}
 					draft={draft as Draft<string | null | readonly string[]>}
-					onChange={options.onChange as (next: string | string[]) => unknown}
 				/>
 			),
 		splits: false,
@@ -257,7 +272,7 @@ const PRECEDENCE = [
 	"picker",
 	"switch",
 	"slider",
-	"options",
+	"list",
 	"segments",
 ] as const satisfies readonly ControlKind[];
 type Listed<L extends readonly ControlKind[]> = [
@@ -394,7 +409,7 @@ export function FieldBody(props: Body) {
 			</p>
 		) : null;
 	if (alone) {
-		const group = form === "options" || form === "segments";
+		const group = form === "list" || form === "segments";
 		const lined = !atEnd && !group && form !== "slider";
 		const head =
 			form === "slider" ? (
@@ -450,7 +465,7 @@ export function FieldBody(props: Body) {
 			</Field.Root>
 		);
 	}
-	if (form === "options" || form === "segments") {
+	if (form === "list" || form === "segments") {
 		const title = (
 			<p id={labelId} className={name}>
 				{labelled}

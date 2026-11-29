@@ -125,7 +125,7 @@ The subpaths:
 - `@slotform/ui-core/action-bar`: what an action bar derives from its acts: the button fit by bar fit (`FIT`), the failure line's held text (`NO_FAILURE`), `chosenAbsent` and `kindOf`.
 - `@slotform/ui-core/banner`: `GLYPHS` and `TOAST_GLYPHS`, the glyph each banner and toast tone draws.
 - `@slotform/ui-core/controls`: what a control derives from its value: `wordCount` for a text area and `STATES`, a checkbox's state names.
-- `@slotform/ui-core/pick`: what a picker derives from its options and value: the search threshold (`SEARCH_PAST`), the one-or-several split (`Several`), the option groups (`groupsOf`, `Grouped`, `paintedGroups`), the current pick (`pickCurrent`), link segments (`linked`, `linkAt`) and `scrollEdges`.
+- `@slotform/ui-core/pick`: what a picker derives from its options and value: the search threshold (`SEARCH_PAST`), the one-or-several split (`Several`), the option groups (`groupsOf`, `Grouped`), the rows a waiting list paints (`paintedOptions`), the current pick (`pickCurrent`) and the tab a location selects (`linkAt`).
 - `@slotform/ui-core/prose`: the reading of a markdown text: `parts` and `Part`, `keyed` (each token keyed by its source), `safeHref` (a link's target unless its scheme runs script) and `decodeHTML` (a text token's character references decoded).
 - `@slotform/ui-core/line-diff`: the line diff of two texts and the numbers a `Diff` draws: `lineHunks`, `held`, `indented`, `hunkKey`, `hunkContext`, `elidedBefore`, `tokenParts`, `lineKey`, `numbersAt` and `numbersOf`.
 - `@slotform/ui-core/stages`: the rail below a stage (`railBelow`, `RailState`) and the painted rail's stages (`WAITING`).
