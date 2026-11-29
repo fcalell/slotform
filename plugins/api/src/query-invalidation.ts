@@ -1,6 +1,5 @@
 import { SLOTFORM_READS_HEADER, SLOTFORM_WRITES_HEADER } from "./wire.ts";
 
-// biome-ignore lint/suspicious/noEmptyInterface: an interface so `.slotform/procedure.ts` can merge into it
 export interface Register {}
 
 export type EntityName = Register extends {

@@ -1,4 +1,3 @@
-// biome-ignore lint/suspicious/noControlCharactersInRegex: that is the point.
 const UNSAFE = /[\u0000-\u001f\u007f\\]/;
 
 function schemeOf(pattern: string): string | undefined {

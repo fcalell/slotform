@@ -19,7 +19,6 @@ export function cssUrl(value: string, label: string): string {
 	if (typeof value !== "string" || value.length === 0) {
 		throw new Error(`[${label}] cssUrl: empty URL`);
 	}
-	// biome-ignore lint/suspicious/noControlCharactersInRegex: validating against control chars is the point
 	if (/[\u0000-\u001f]/.test(value)) {
 		throw new Error(
 			`[${label}] cssUrl: URL contains control characters: ${JSON.stringify(value)}`,

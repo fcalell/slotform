@@ -818,5 +818,4 @@ export function createJobs<TContext>(): {
 	};
 }
 
-// biome-ignore lint/suspicious/noEmptyInterface: an interface so `.slotform/procedure.ts` can merge into it
 export interface Register {}

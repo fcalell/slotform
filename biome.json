@@ -1,4 +1,31 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-	"extends": ["./packages/biome-config/shared.json"]
+	"extends": ["./packages/biome-config/shared.json"],
+	"linter": {
+		"rules": {
+			"suspicious": { "noEmptyInterface": "off" }
+		}
+	},
+	"overrides": [
+		{
+			"includes": [
+				"packages/cli/src/css.ts",
+				"packages/cli/src/lib/dev-view.ts",
+				"plugins/auth/src/worker/callback-url.ts"
+			],
+			"linter": {
+				"rules": {
+					"suspicious": { "noControlCharactersInRegex": "off" }
+				}
+			}
+		},
+		{
+			"includes": ["plugins/react-ui/src/ui/globals.css"],
+			"linter": {
+				"rules": {
+					"complexity": { "noImportantStyles": "off" }
+				}
+			}
+		}
+	]
 }

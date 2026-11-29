@@ -60,13 +60,9 @@ export interface Pane {
 }
 
 const ESCAPE =
-	// biome-ignore lint/suspicious/noControlCharactersInRegex: it matches escape sequences
 	/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()*+].|[@-Z\\-_])/g;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: it matches escape sequences
 const SGR = /^\x1b\[[0-9;:]*m$/;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: it matches escape sequences
 const LONE_ESCAPE = /\x1b(?!\[[0-9;:]*m)/g;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: it matches control characters
 const CONTROL = /[\x00-\x08\x0b-\x1a\x1c-\x1f\x7f]/g;
 
 export function sanitizeLine(raw: string): string {

@@ -159,7 +159,6 @@ export interface Confirmation extends Decision {
 
 export type MenuEntry = Act | LinkAct;
 
-// biome-ignore lint/suspicious/noEmptyInterface: a platform merges its route type in
 export interface RouteRegistry {}
 export type Route = RouteRegistry extends { route: infer R extends string }
 	? R

@@ -234,11 +234,8 @@
 
 @utility record-name-waits {
 	@supports (animation-timeline: view()) {
-		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation: name-stands linear both !important;
-		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-timeline: --record-name !important;
-		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-range: exit 99% exit 100% !important;
 	}
 }
@@ -294,11 +291,8 @@
 		--fade-animation: fade-start linear both, fade-end linear both;
 		--fade-range:
 			0px var(--spacing-control), calc(100% - var(--spacing-control)) 100%;
-		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation: var(--fade-animation) !important;
-		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-timeline: scroll(self inline) !important;
-		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-range: var(--fade-range) !important;
 	}
 }
