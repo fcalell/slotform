@@ -9,7 +9,6 @@ const release = z.object({
 	name: z.string(),
 	stage,
 	state: status,
-	// The ISO moment it was cut.
 	age: z.string(),
 });
 
@@ -23,12 +22,10 @@ export const releases = {
 		.output(z.array(release))
 		.query(() => []),
 
-	// How many promotions the plan still allows this month, and the day it resets.
 	quota: procedure({ reads: ["releases"] })
 		.output(z.object({ left: z.number(), resets: z.string() }))
 		.query(() => ({ left: 0, resets: "" })),
 
-	// The stages a release moves through, each with how many stand in it.
 	stages: procedure({ reads: ["releases"] })
 		.output(
 			z.array(
@@ -41,7 +38,6 @@ export const releases = {
 		)
 		.query(() => []),
 
-	// Three counts of the week, each its own read so one failing leaves the rest.
 	shipped: procedure({ reads: ["releases"] })
 		.output(z.object({ count: z.number() }))
 		.query(() => ({ count: 0 })),

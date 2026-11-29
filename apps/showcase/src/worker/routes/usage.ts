@@ -1,7 +1,6 @@
 import { procedure } from "virtual:slotform-procedure";
 import { z } from "@slotform/api/schema";
 
-// A day's figure, its parts by project when the chart stacks.
 const day = z.object({
 	day: z.string(),
 	value: z.number(),
@@ -16,14 +15,12 @@ const meter = z.object({
 	meta: z.string(),
 });
 
-// What moving to another plan changes, a fact a row.
 const planFact = z.object({
 	label: z.string(),
 	values: z.tuple([z.string(), z.string()]),
 });
 
 export const usage = {
-	// The billing month: its meters and the day they reset.
 	month: procedure({ reads: ["usage"] })
 		.output(z.object({ resets: z.string(), meters: z.array(meter) }))
 		.query(() => ({ resets: "", meters: [] })),
@@ -40,7 +37,6 @@ export const usage = {
 		.output(z.array(day))
 		.query(() => []),
 
-	// What moving to Business changes; `billed` is the price now and after (with from when), the last row the screen draws.
 	plan: procedure({ reads: ["usage"] })
 		.output(z.object({ billed: planFact, facts: z.array(planFact) }))
 		.query(() => ({

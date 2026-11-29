@@ -13,7 +13,6 @@ type Deploys = AppRouter["deploys"];
 type OpenDeploy = Deploys["get"]["__output"];
 type ChangedFile = Deploys["files"]["__output"][number];
 
-// Why the review lists a file, or what its change is.
 const MARKS: Record<NonNullable<ChangedFile["mark"]>, ChipMark> = {
 	added: { family: "green", label: "Added" },
 	dependencies: { family: "amber", label: "Dependencies" },
@@ -30,7 +29,6 @@ const toRow = (file: ChangedFile, seen: boolean, href: string): FileItem => ({
 	href,
 });
 
-// The lines of one text the other does not hold, as a line count would.
 function lines(from: string, other: string): number {
 	const kept = new Set(other.split("\n"));
 	return from ? from.split("\n").filter((line) => !kept.has(line)).length : 0;
@@ -39,8 +37,6 @@ function lines(from: string, other: string): number {
 export const filesRead = (id: string) => orpc.deploys.files.read({ id });
 export const logRead = (id: string) => orpc.deploys.log.read({ id });
 
-// The files a deploy changed, as the Section's items: docs/architecture/ui-core/layout.md, "Row list".
-// The open file is `?file=` (the first without it), its row marked and the files before it seen; the app's own view of the read is its files once they land, for the open file's place.
 function useChangedFiles(id: string, named: string | undefined) {
 	const route = useRoute();
 	const files = filesRead(id);
@@ -58,7 +54,6 @@ function useChangedFiles(id: string, named: string | undefined) {
 			after={file.at((each) => each?.after ?? "")}
 		/>
 	);
-	// The open file's row is current at the page's own path.
 	const rows = files.at((each) =>
 		each.map((one, index) =>
 			toRow(
@@ -73,10 +68,6 @@ function useChangedFiles(id: string, named: string | undefined) {
 	return { rows, diff };
 }
 
-// A deploy's changes: the description's edit and the release notes it was
-// opened with, as selections of the deploy the Pane holds, then the files and
-// the build log from their own reads. A deploy that edited no description draws
-// the Section's empty shape.
 export function DeployChanges(props: {
 	deploy: Selection<OpenDeploy>;
 	deployId: string;

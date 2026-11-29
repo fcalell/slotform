@@ -1,5 +1,3 @@
-// The sprints tasks are filed under, the tasks in them (the first one nobody
-// owns yet) and who each can be assigned to.
 export const BANDS = [
 	{ key: "s1", label: "Sprint 1" },
 	{ key: "s2", label: "Sprint 2" },

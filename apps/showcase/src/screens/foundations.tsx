@@ -30,11 +30,9 @@ import {
 } from "@slotform/ui-core/variants";
 import type { ReactNode } from "react";
 import { orpc } from "../app/lib/api.ts";
-import { hang, Pressed } from "../roster/scenes/pending.tsx";
+import { hang, Pressed } from "./pending.tsx";
 import { useView, type View, ViewBar } from "./view.tsx";
 
-// Every class this page builds from a token's name (`bg-${name}`) is one
-// react-ui's sheet generates for every token, so no source has to spell it.
 const THEME = deriveTheme();
 
 const SAMPLE: Record<TypeRole, string> = {
@@ -48,18 +46,13 @@ const SAMPLE: Record<TypeRole, string> = {
 	code: "npx wrangler d1 migrations apply acme-prod --remote",
 };
 
-// The roles drawn with their emphasis: a field label, a table header.
 const STRONG: readonly TypeRole[] = ["body", "meta"];
 
 const RUNNING =
 	"The workspace owns every project, database and deployment you create here. Its name appears in invitations, in the browser tab and at the top of every email the product sends on your behalf. Renaming it is safe at any time. Changing its address is not: links already shared with clients, API keys scoped to the old address and webhooks pointed at it stop resolving until they are updated.";
 
-// The grounds the contract measures its two text inks on.
 const INK_GROUNDS: readonly ColorName[] = ["canvas", "surface", "group"];
 
-// Each ink over the ground it is measured on: the text inks on the page's
-// grounds, a fill's `on-` ink on it, a chip's ink on its soft, an avatar's
-// initial on its fill.
 const PAIRS: ReadonlyArray<readonly [ColorName, ColorName]> = [
 	...[...new Set(Object.values(TYPE_SCALE).map((spec) => spec.ink))].flatMap(
 		(ink) => INK_GROUNDS.map((ground) => [ink, ground] as const),
@@ -76,8 +69,6 @@ const PAIRS: ReadonlyArray<readonly [ColorName, ColorName]> = [
 	),
 ];
 
-// A group's colors in rows: the chips and the avatars one row per family or
-// step, every other group one row.
 function colorRows(group: string, names: readonly ColorName[]): ColorName[][] {
 	const by = (prefix: string) =>
 		names.filter((name) => name === prefix || name.startsWith(`${prefix}-`));
@@ -86,8 +77,6 @@ function colorRows(group: string, names: readonly ColorName[]): ColorName[][] {
 	return [[...names]];
 }
 
-// The act fills, each with the act it belongs to for its real pending and
-// disabled states.
 const ACT_FILLS = Object.entries({
 	"act-accent": "primary",
 	"act-danger": "danger",
@@ -97,17 +86,12 @@ const SWITCH_TRACKS = COLOR_GROUPS.switch.filter(
 	(name) => name !== "switch-thumb",
 );
 
-// A field's static states. FIELD carries rest and error; hover is drawn by its
-// overlay class, and disabled by a form's locked field.
 const FIELD_STATES: ReadonlyArray<readonly [string, string]> = [
 	["rest", field()],
 	["hover", cn(field(), "border-edge-hover")],
 	["error", field({ state: "error" })],
 ];
 
-// Every foundation of the contract on the real emitted sheet: type, colour,
-// space, sizes, radii, widths, elevation and states, light and dark side by
-// side, each column scoped to its own mode, at the URL's density.
 export function Foundations() {
 	const [view, change] = useView();
 	return (
@@ -170,7 +154,6 @@ function Panel(props: { mode?: Mode; children: ReactNode }) {
 	);
 }
 
-// The same foundations twice, each panel scoped to its own mode.
 function Modes(props: { children: ReactNode }) {
 	return (
 		<div className="flex flex-col tablet:flex-row gap-stack *:min-w-0 *:grow *:basis-0">
@@ -205,8 +188,6 @@ function Label(props: { name: string; value?: string }) {
 	);
 }
 
-// ── Type ────────────────────────────────────────────────────────────
-
 function Type(props: { view: View }) {
 	const scale = THEME.type[props.view.density];
 	const line = (role: TypeRole) =>
@@ -237,8 +218,6 @@ function Type(props: { view: View }) {
 		</>
 	);
 }
-
-// ── Colour ──────────────────────────────────────────────────────────
 
 function Colour() {
 	return (
@@ -295,8 +274,6 @@ function Swatch(props: { name: ColorName }) {
 	);
 }
 
-// ── Space, sizes, radii, widths ─────────────────────────────────────
-
 function Space(props: { view: View }) {
 	const { density } = props.view;
 	return (
@@ -351,8 +328,6 @@ function Space(props: { view: View }) {
 	);
 }
 
-// A layer's width is wider than half the page, so the widths draw once, at
-// the page's own mode.
 function Widths() {
 	return (
 		<Group title="widths">
@@ -368,8 +343,6 @@ function Widths() {
 		</Group>
 	);
 }
-
-// ── Elevation and states ────────────────────────────────────────────
 
 function States() {
 	return (

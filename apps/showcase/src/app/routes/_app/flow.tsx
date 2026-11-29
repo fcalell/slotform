@@ -16,14 +16,8 @@ export const Route = createFileRoute("/_app/flow")({
 
 const ICONS = { start: "Play", step: "Cog", end: "Flag" } as const;
 
-// The run stands at its build: the push and the build are its path, and the
-// ship the run has not reached is off it, drawn in a node's quiet ink, which the
-// test run's axe holds at the text floor.
 const RUN = { nodes: ["start", "build"], edges: ["start-build"], at: "build" };
 
-// The Flow place: the canvas is its Pane at every route, and a chosen step
-// opens as the record's Pane beside it (the child route), the canvas holding
-// the step chosen.
 function Flow() {
 	const graph = orpc.flow.graph.read();
 	const { stepId } = useParams({ strict: false });

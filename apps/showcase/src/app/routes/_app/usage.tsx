@@ -38,8 +38,6 @@ const BAR: BarRegions<Day> = {
 
 const METERS = [0, 1, 2];
 
-// Each section reads its own query and holds it as its frame, so a failure
-// stays in its section.
 function Usage() {
 	const month = orpc.usage.month.read();
 	const meters = month.at((each) => each.meters);
@@ -50,7 +48,6 @@ function Usage() {
 	const facts = plan.at((each) => [...each.facts, each.billed]);
 	const upgrade = useMutation(orpc.usage.upgrade.mutationOptions());
 	const today = useRead(minutes)?.at(-1)?.day;
-	// The projects a day's requests are split by, in the order their series stack.
 	const projects = useRead(requests)?.[0]?.parts;
 	return (
 		<Pane>

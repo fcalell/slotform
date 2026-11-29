@@ -5,9 +5,7 @@ const turn = z.object({
 	id: z.string(),
 	author: z.enum(["you", "other", "system"]),
 	body: z.string(),
-	// The ISO moment it was said.
 	at: z.string(),
-	// A system line that opens a deploy, by its id.
 	deploy: z.string().optional(),
 });
 

@@ -4,14 +4,11 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"generate": "slotform generate && node .storybook/roster.ts",
+		"generate": "slotform generate",
 		"dev": "slotform dev",
 		"build": "slotform build",
 		"check-types": "tsc -b",
-		"storybook": "storybook dev -p 6006 --no-open --ci",
-		"build-storybook": "storybook build",
-		"test-screens": "slotform screens test",
-		"test-stories": "vitest run --config .storybook-test/vitest.config.ts"
+		"test-screens": "slotform screens test"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
@@ -38,7 +35,6 @@
 		"@orpc/server": "1.16.2",
 		"@orpc/standard-server-fetch": "1.16.2",
 		"@rolldown/plugin-babel": "^0.3.1",
-		"@storybook/addon-a11y": "^10.6.7",
 		"@storybook/addon-vitest": "^10.6.7",
 		"@storybook/react-vite": "^10.6.7",
 		"@tailwindcss/vite": "^4.3.5",

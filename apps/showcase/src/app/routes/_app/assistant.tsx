@@ -22,7 +22,6 @@ type Turn = AppRouter["assistant"]["history"]["__output"][number];
 
 const ANSWER = `${PLAN_USED} Most come from \`acme-web\` itself; the rest from \`acme-api\`.`;
 
-// The answer arrives a word at a time, after a first wait.
 const WORDS = ANSWER.split(/(?<= )/);
 const FIRST = 900;
 const PACE = 90;
@@ -40,7 +39,6 @@ const pause = (ms: number, signal: AbortSignal) =>
 		);
 	});
 
-// The words of one answer, ending where the read is cancelled.
 async function* spoken(signal: AbortSignal) {
 	for (const [at, word] of WORDS.entries()) {
 		await pause(at === 0 ? FIRST : PACE, signal);
@@ -49,8 +47,6 @@ async function* spoken(signal: AbortSignal) {
 	}
 }
 
-// The composer's draft attachment and notice, drawn in every state: neither
-// is part of the query.
 const ATTACHED: Attachment[] = [{ id: "log", name: "build-0c5e4aa.log" }];
 
 const NOTICE: Notice = {
@@ -58,14 +54,10 @@ const NOTICE: Notice = {
 	act: { label: "See usage", href: "/usage" },
 };
 
-// While an answer comes, the notice says what becomes of a message sent then.
 const QUEUED: Notice = {
 	sentence: "A message sent now is read once this answer ends.",
 };
 
-// One answer as a stream read: the turn grows a word at a time in the read's
-// own data, so a word renders the Thread's reply turn and nothing else. When
-// the stream ends, `done` gets the whole turn, which the history then holds.
 function answerOf(id: string, done: (turn: Turn) => void): StreamRead<Turn> {
 	return streamRead<string, Turn>({
 		queryKey: ["assistant", "answer", id],
@@ -81,7 +73,6 @@ function answerOf(id: string, done: (turn: Turn) => void): StreamRead<Turn> {
 	});
 }
 
-// The conversation: docs/architecture/ui-core/components.md, "Thread".
 function Assistant() {
 	const queryClient = useQueryClient();
 	const history = orpc.assistant.history.read();
@@ -90,7 +81,6 @@ function Assistant() {
 	const [working, setWorking] = useState(false);
 	const [answer, setAnswer] = useState<StreamRead<Turn>>();
 	const asked = useRef(0);
-	// The messages sent while an answer came, each answered in turn.
 	const queued = useRef(0);
 	const record = (turn: Turn) =>
 		queryClient.setQueryData<readonly Turn[]>(
@@ -170,8 +160,6 @@ function Assistant() {
 						else reply();
 					},
 					onStop: async () => {
-						// The words so far stay in the conversation, then the line
-						// that says the answer was stopped.
 						const partial = await answer?.stop();
 						if (partial?.body) record(partial);
 						setAnswer(undefined);

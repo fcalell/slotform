@@ -1,9 +1,6 @@
 import { procedure } from "virtual:slotform-procedure";
 import { z } from "@slotform/api/schema";
 
-// `submit`: the input the Form scenes derive every control from, a line of
-// text, a mono line, a numeric line, a date, a switch, a pick of one, a pick of
-// several and a prose area, each required or optional.
 export const forms = {
 	submit: procedure({ writes: ["forms"] })
 		.input(
@@ -26,7 +23,6 @@ export const forms = {
 		)
 		.mutation(() => ({ id: "request-1" })),
 
-	// One required line of text: a name, a note, a rule, the source of a page.
 	rename: procedure({ writes: ["forms"] })
 		.input(z.object({ workspaceId: z.string(), name: z.string().min(1) }))
 		.mutation(() => ({ id: "workspace-1" })),

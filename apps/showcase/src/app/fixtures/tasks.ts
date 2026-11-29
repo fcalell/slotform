@@ -1,12 +1,9 @@
-// The work: the tasks, the queue in the order they are done, and the boards the
-// tasks are dropped on.
 export interface Task {
 	id: string;
 	title: string;
 	owner: string;
 	points: number;
 	label: string;
-	// What the task was called before, where it was renamed.
 	retitled?: { before: string; after: string };
 }
 
@@ -58,8 +55,6 @@ export const TASKS: readonly Task[] = [
 		points: 2,
 		label: "docs",
 	},
-	// A long title: on the phone its row's act and menu step under it, so it
-	// never breaks to a word a line beside the tick and them.
 	{
 		id: "t7",
 		title: "Speed up search across every archived workspace",
@@ -104,7 +99,6 @@ export const TASKS: readonly Task[] = [
 	},
 ];
 
-// The boards, in folders to any depth: a node with `folder` is a folder.
 export interface BoardNode {
 	id: string;
 	label: string;
@@ -131,5 +125,4 @@ export const BOARD_TREE: readonly BoardNode[] = [
 const leaves = (nodes: readonly BoardNode[]): BoardNode[] =>
 	nodes.flatMap((node) => (node.folder ? leaves(node.folder) : [node]));
 
-/** The boards a task can be added to: the tree's leaves. */
 export const BOARDS = leaves(BOARD_TREE);

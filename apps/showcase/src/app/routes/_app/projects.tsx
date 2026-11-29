@@ -18,7 +18,6 @@ const STAGES = [
 	{ stage: "production", title: "Production" },
 ] as const;
 
-// A stage's projects: the read the card draws and the route preloads.
 const projectsOf = (stage: (typeof STAGES)[number]["stage"]) =>
 	orpc.projects.list.read({ stage });
 

@@ -1,5 +1,5 @@
 import type { AppRouter } from "../../../.slotform/worker";
-import { ago } from "../../roster/ago.ts";
+import { ago } from "./ago.ts";
 
 type Deploys = AppRouter["deploys"];
 type Deploy = Deploys["list"]["__output"]["data"][number];
@@ -60,7 +60,6 @@ export const DEPLOYS: Deploy[] = [
 	},
 ];
 
-// Every deploy runs the same steps.
 export const STEPS: Step[] = [
 	{
 		id: "install",
@@ -90,8 +89,6 @@ export const STEPS: Step[] = [
 	},
 ];
 
-// What a deploy changed: its files, its description before and after, its
-// release notes and its build log.
 interface Changes {
 	files: ChangedFile[];
 	description?: { before: string; after: string };

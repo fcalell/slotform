@@ -39,7 +39,6 @@ const ROLES = [
 	{ value: "viewer", label: "Viewer", line: "Reads and comments" },
 ] as const;
 
-// The roles a member holds; the owner's moves only with ownership.
 const ROLE_OPTIONS: Option<Member["role"]>[] = [
 	{ value: "owner", label: "Owner", line: "Owns the workspace" },
 	...ROLES,
@@ -132,9 +131,7 @@ function Invite(props: { open: boolean; onClose: () => void }) {
 	);
 }
 
-// The open member: what a phone edits, since its rows edit nothing in place.
 function Record(props: { member?: Member; onClose: () => void }) {
-	// The form follows the member opened and stays through the sheet's exit.
 	const [shown, setShown] = useState(props.member);
 	if (props.member && props.member !== shown) setShown(props.member);
 	return (
@@ -177,8 +174,6 @@ function Record(props: { member?: Member; onClose: () => void }) {
 	);
 }
 
-// The members read, its answer updated in place by each edit: docs/architecture/plugins/query.md, "Cache invalidation".
-// The Section around the table holds the read; the open record's member is the app's own view of it.
 function MemberTable(props: { members: Read<readonly Member[]> }) {
 	const queryClient = useQueryClient();
 	const members = useRead(props.members) ?? [];
@@ -200,7 +195,6 @@ function MemberTable(props: { members: Read<readonly Member[]> }) {
 				row={ROW}
 				selected={open}
 				onOpen={setOpen}
-				// The team is the one column that edits in place.
 				onEdit={(id, _key, value) =>
 					update.mutateAsync({ id, team: String(value ?? "") })
 				}

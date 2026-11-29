@@ -14,20 +14,16 @@ const TODAY: readonly StatSpec[] = [
 	{ label: "Rolled back", value: 2 },
 ];
 
-// A board's own strips: the counts it names, which share the row's width
-// in proportion, so a strip of two or one stands as wide as the rows under it.
 const NEEDS: readonly StatSpec[] = [
 	{ label: "Awaiting review", value: 32 },
 	{ label: "In progress", value: 22 },
 ];
 const URGENT: readonly StatSpec[] = [{ label: "Urgent", value: 3 }];
 
-// A room screen is dark unless the URL asks `?mode=light`.
 function useDarkUnlessAsked() {
 	useLayoutEffect(() => applyMode(askedMode("dark")), []);
 }
 
-// A screen read from across a room: docs/architecture/ui-core/showcase.md, "The app".
 export function Tv() {
 	useDarkUnlessAsked();
 	return (
@@ -54,16 +50,6 @@ const WORK = [
 ] as const;
 const REPOS = ["web", "worker", "billing", "docs"] as const;
 
-// A long board's rows: a glyph, a name over its repo and who raised it, a
-// state and its age. Every third row waits and the rest run, so the list
-// holds each form of a status's word; every fifth carries a long word and a
-// long meta (the status stands whole and the meta takes the room left, cut
-// last), and every seventh a status with no words, a dot alone. A waiting row
-// carries the outside-content mark, a glyph named by its label that stands in
-// the end group, so it is one line as its neighbours are; the first row that
-// asks carries a path part among its meta, which wraps whole where the board
-// is narrow. The second row has no status, only the glyph: a room row with no
-// mark that takes a line is one line where the board is wide.
 const LONG_META = "raised from the nightly migration of the ledger tables";
 const PATH =
 	"apps/web/src/routes/settings/billing/invoices/refreshTokenRotation.ts";
@@ -101,9 +87,6 @@ const BOARD: Row[] = Array.from({ length: 30 }, (_, at): Row => {
 	};
 });
 
-// A board longer than the room: a strip over a list of thirty rows with a
-// status, at the room set. The room cannot scroll, so the page shows what
-// fits and the rows past it are the edge this draws.
 export function TvBoard() {
 	useDarkUnlessAsked();
 	return (
@@ -118,9 +101,6 @@ export function TvBoard() {
 	);
 }
 
-// The same screen with nothing to show, its server not answering: a Gate in
-// the room Panes, filling it at the room set, as a TV's signed-out and failed
-// pages draw.
 export function TvOffline() {
 	useDarkUnlessAsked();
 	return (

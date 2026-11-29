@@ -35,8 +35,6 @@ type OpenDeploy = Deploys["get"]["__output"];
 
 const PAGE = 5;
 
-// The reads of the Deploys place, built here so a route's loader and the
-// component that draws them name one key.
 export const deploysPage = () => orpc.deploys.list.pages({ limit: PAGE });
 export const deployRead = (id: string) => orpc.deploys.get.read({ id });
 
@@ -74,7 +72,6 @@ function moreOf(deploy: Deploy): Act[] {
 		icon: "Copy",
 		onAct: () => toast("URL copied"),
 	} as const;
-	// The act a waiting deploy waits on leads its menu.
 	return deploy.state === "waiting"
 		? [
 				{
@@ -88,8 +85,6 @@ function moreOf(deploy: Deploy): Act[] {
 		: [redeploy, copy];
 }
 
-// A deploy as a row. Every row leads with who started it; its state's word is a
-// fact, ahead of the commit that names the deploy (the branch cut first).
 const toDeployRow = (deploy: Deploy): Row => ({
 	key: deploy.id,
 	leading: { avatar: { name: deploy.author } },
@@ -99,8 +94,6 @@ const toDeployRow = (deploy: Deploy): Row => ({
 		deploy.progress === undefined
 			? undefined
 			: { value: deploy.progress * 100, max: 100 },
-	// A failed deploy says why in place of its state: a short warning is the first
-	// mark and the sentence is the row's line, which wraps whole.
 	line:
 		deploy.state === "failed"
 			? "Its pinned wrangler names a flag the lockfile no longer holds"
@@ -114,7 +107,6 @@ const toDeployRow = (deploy: Deploy): Row => ({
 		deploy.branch,
 	],
 	more: moreOf(deploy),
-	// The open record's row is current at its route and below it.
 	href: `/deploys/${deploy.id}`,
 });
 
@@ -122,10 +114,6 @@ function DeployRows(props: { deploys: Selection<readonly Deploy[]> }) {
 	return <Section items={props.deploys.at((rows) => rows.map(toDeployRow))} />;
 }
 
-// The open deploy's body: what it waits on, then its sections. What it waits
-// on stands only with the data, above the sections: the shift check reports
-// what its arrival moves. The status the viewer picks is the app's own edit
-// over the record's state.
 function Record(props: {
 	deploy: Selection<OpenDeploy>;
 	deployId: string;
@@ -135,7 +123,6 @@ function Record(props: {
 	const { deploy, picked } = props;
 	const [cancelled, setCancelled] = useState(false);
 	const [until] = useState(() => new Date(Date.now() + 90_000));
-	// What the conditional parts above the sections stand on, once it lands.
 	const open = useRead(deploy);
 	const redeploying = open?.state === "active" && !cancelled;
 	const stateOf = (each: OpenDeploy) => picked ?? each.state;
@@ -224,8 +211,6 @@ function Record(props: {
 	);
 }
 
-// A step the deploy opened, a section in the deploy's own Pane: docs/architecture/ui-core/layout.md, "Record head".
-// The step is a selection of the deploy's read, so a step that is gone draws the empty shape.
 export function DeployStep(props: { deployId: string; stepId: string }) {
 	const deploy = deployRead(props.deployId);
 	const stepOf = (each: OpenDeploy) =>
@@ -396,8 +381,6 @@ export function DeployList() {
 	);
 }
 
-// The deploy opened beside the list, read by its id: docs/architecture/ui-core/layout.md, "Record head".
-// The bar holds where the deploy lives and its Close returns to the list.
 export function DeployRecord(props: {
 	deployId: string;
 	file?: string;
@@ -413,7 +396,6 @@ export function DeployRecord(props: {
 				overline: [
 					"acme-web",
 					deploy.at((each) => ENVIRONMENTS[each.environment]?.label),
-					// The age last, a figure the overline reads whole at every width.
 					deploy.at((each) => age(each.age)),
 				],
 				facts: [
@@ -427,11 +409,8 @@ export function DeployRecord(props: {
 							},
 						}),
 					),
-					// A money value in the head's facts draws as figures.
 					"$0.86",
 				],
-				// The preview of what the deploy built: a failed deploy built none, so its
-				// address is empty and the tile draws its empty shape.
 				image: {
 					src: deploy.at((each) =>
 						each.state === "failed" ? "" : "/mark.svg",

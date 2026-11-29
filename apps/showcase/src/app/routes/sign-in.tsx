@@ -14,8 +14,6 @@ export const Route = createFileRoute("/sign-in")({
 const EXPIRED =
 	"This sign-in request has expired. Start again from your client.";
 
-// A page outside the shell, one `Gate`: the email step, and the code step its
-// Continue swaps in.
 function SignIn() {
 	const request = useQuery(orpc.account.request.queryOptions());
 	const sendOtp = useMutation(orpc.auth.signIn.sendOtp.mutationOptions());

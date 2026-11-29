@@ -4,8 +4,6 @@ import { createStore } from "@slotform/ui-core/store";
 import { useSyncExternalStore } from "react";
 import { TASKS } from "../fixtures/tasks.ts";
 
-// The work's state, held in the page: the queue in the order the tasks are done
-// and the ids each board holds, none for a board it does not name. A write answers after a beat, as a server's would.
 interface Work {
 	queue: readonly string[];
 	boards: Readonly<Record<string, readonly string[]>>;
@@ -22,7 +20,6 @@ export function useWork(): Work {
 	return useSyncExternalStore(work.subscribe, work.get);
 }
 
-/** Moves a task of the queue; the page shows the new order once this settles. */
 export async function moveInQueue(id: string, to: Moved): Promise<void> {
 	await later();
 	const now = work.get();
@@ -31,7 +28,6 @@ export async function moveInQueue(id: string, to: Moved): Promise<void> {
 	work.set({ ...now, queue: moveEntry(now.queue, from, to.index) });
 }
 
-/** Adds the tasks a drag carried to a board; a pick of every task takes them all. */
 export async function addToBoard(board: string, picked: Picked): Promise<void> {
 	await later();
 	const ids =

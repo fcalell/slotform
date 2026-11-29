@@ -4,7 +4,6 @@ import { z } from "@slotform/api/schema";
 const project = z.object({
 	name: z.string(),
 	meta: z.string(),
-	// The ISO moment of its last deploy.
 	age: z.string(),
 });
 

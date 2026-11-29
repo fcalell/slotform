@@ -4,7 +4,6 @@ import { z } from "@slotform/api/schema";
 import { region } from "../schemas.ts";
 
 export const settings = {
-	// The workspace's general settings as the server holds them.
 	general: procedure({ reads: ["settings"] })
 		.output(
 			z.object({
@@ -18,8 +17,6 @@ export const settings = {
 			throw new ApiError("NOT_FOUND");
 		}),
 
-	// One setting at a time: the settings page commits by field, so each key is
-	// optional and a call carries the one that changed.
 	save: procedure({ writes: ["settings"] })
 		.input(
 			z.object({
@@ -47,7 +44,6 @@ export const settings = {
 		.mutation(() => undefined),
 };
 
-// The endpoints the workspace posts deploy events to, each named by its owner.
 export const webhooks = {
 	list: procedure({ reads: ["webhooks"] })
 		.output(

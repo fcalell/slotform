@@ -9,9 +9,6 @@ export const Route = createFileRoute("/_app")({
 	component: App,
 });
 
-// Projects is a branch: its places stand one level in, and Logs holds Requests
-// a level deeper, so a screen of any of them draws the branch open on its path
-// (a count on a leaf, a long label that truncates, three levels deep).
 const PLACES: PlaceSpec[] = [
 	{ label: "Activity", icon: "Activity", count: 3, route: "#activity" },
 	{
@@ -69,7 +66,6 @@ const SWITCHER: OptionPick = {
 	act: { label: "New workspace", icon: "Plus", onAct: act },
 };
 
-// The boards are places in folders: docs/architecture/ui-core/layout.md, "Places".
 function App() {
 	const work = useWork();
 	const place = (node: BoardNode): PlaceSpec => {

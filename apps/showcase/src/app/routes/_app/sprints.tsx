@@ -9,11 +9,6 @@ export const Route = createFileRoute("/_app/sprints")({
 	component: Sprints,
 });
 
-// The sprints of a team. The Pane holds the tasks' read, so each Section holds
-// the one read of its own: the first its bands (`groups` a read, a sprint each,
-// over rows that wait for them), the second the owners its rows name (its
-// `items` the join of the tasks and the owners). The first's rows pick an owner
-// from the same read, which the sheet says once when it fails.
 function Sprints() {
 	const tasks = orpc.sprints.tasks.read();
 	const bands = orpc.sprints.bands.read();

@@ -28,17 +28,12 @@ type Draft = {
 	token?: string;
 };
 
-// A new API key, its `after` a read drawn from the fields' input: docs/architecture/ui-core/acts.md, "Forms".
 function Preview({ draft }: { draft: Draft }) {
-	// The preview asks for the token's length, never the token: a secret stays
-	// out of a read's address.
 	const preview = orpc.keys.preview.read({
 		name: draft.name,
 		scope: draft.scope,
 		tokenLength: draft.token?.length,
 	});
-	// A read that ended or answered nothing says so (it draws its own failure): the form's `after` is a
-	// block, and a block that draws nothing would only reserve room.
 	const [drawn] = useSelections([preview]);
 	useDrawsFailure([preview]);
 	const said = drawn.painted ? isEnded(drawn.phase) : drawn.value.length === 0;

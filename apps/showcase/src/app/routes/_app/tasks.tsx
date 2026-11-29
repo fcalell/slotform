@@ -13,8 +13,6 @@ export const Route = createFileRoute("/_app/tasks")({
 	component: Tasks,
 });
 
-// The title shares the room with the retitled changes; the owner and the
-// label, short values, stand at their widest, so a long title takes the rest.
 const COLUMNS: TableColumn<Task>[] = [
 	{
 		key: "title",
@@ -45,9 +43,6 @@ const COLUMNS: TableColumn<Task>[] = [
 	},
 ];
 
-// A task's one act is its completion: an icon at its end, the same act on
-// Shift+Enter, with the sentence toasted once it has run. The rest of its acts
-// are its menu, where each board that takes a dragged task is also an entry.
 const complete = (task: Task) => ({
 	icon: "Check" as const,
 	label: `Complete ${task.title}`,
@@ -74,10 +69,6 @@ const toRow = (task: Task): Row => ({
 	act: complete(task),
 });
 
-// The queue moves by a drag to the line between two rows (or Alt with an
-// arrow, or its menu), a task or the tasks ticked in the table drag onto a
-// board row here or in the sidebar, and a board is also an entry in each task's
-// menu.
 function Tasks() {
 	const work = useWork();
 	const [chosen, setChosen] = useState<string[]>([]);

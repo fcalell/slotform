@@ -1,9 +1,9 @@
 import { ApiError } from "@slotform/api/error";
 import { defineFixtures } from "@slotform/screens/fixtures";
 import type { AppRouter } from "../../.slotform/worker";
-import { ago } from "../roster/ago.ts";
-import { dayAfter } from "../roster/day.ts";
 import { HOURS, WEEKS } from "./fixtures/activity.ts";
+import { ago } from "./fixtures/ago.ts";
+import { dayAfter } from "./fixtures/day.ts";
 import { CHANGES, DEPLOYS, STEPS } from "./fixtures/deploys.ts";
 import { requests } from "./fixtures/requests.ts";
 import { BANDS, OWNERS, SPRINT_TASKS } from "./fixtures/sprints.ts";
@@ -12,18 +12,13 @@ type Day = AppRouter["usage"]["requests"]["__output"][number];
 type Member = AppRouter["members"]["list"]["__output"][number];
 type Turn = AppRouter["assistant"]["history"]["__output"][number];
 
-// The record a procedure answers for an id; one nothing holds answers not found.
 function found<T>(record: T | undefined): T {
 	if (record === undefined) throw new ApiError("NOT_FOUND");
 	return record;
 }
 
-// ── Requests: a window over fifty thousand ──────────────────────────
-
 type Sort = { column: "at" | "path" | "took"; direction: "asc" | "desc" };
 
-// The whole set in the order asked for, kept: the same order is asked for once
-// per page the view lands on.
 const ordered = new Map<string, ReturnType<typeof requests>>();
 function requestsBy(
 	{ column, direction }: Sort = { column: "at", direction: "desc" },
@@ -69,8 +64,6 @@ const RELEASES: AppRouter["releases"]["list"]["__output"] = [
 	},
 ];
 
-// ── Projects: a column per stage ────────────────────────────────────
-
 const STAGES = {
 	building: [
 		{ name: "acme-web", meta: "main · a41c9e2", age: ago(2) },
@@ -87,11 +80,8 @@ const STAGES = {
 	],
 };
 
-// The day the plan's month resets: the usage meters and the promotions
-// left both answer it.
 const RESETS = "Oct 31";
 
-// Build minutes a day, the last 30 days, each day timed.
 const MINUTES = [
 	140, 160, 170, 150, 120, 110, 150, 170, 180, 160, 170, 120, 110, 160, 190,
 	180, 170, 200, 130, 120, 170, 180, 210, 190, 180, 120, 110, 160, 170, 150,
@@ -101,7 +91,6 @@ const DAYS: Day[] = MINUTES.map((value, index) => {
 	return { day, value, at: day };
 });
 
-// Requests a day this week, by project.
 const PROJECTS = ["acme-web", "acme-api", "acme-docs"];
 const WEEK: Array<[string, number[]]> = [
 	["Mon", [52_000, 31_000, 9_000]],
@@ -169,7 +158,6 @@ const MEMBERS: Member[] = [
 	},
 ];
 
-// A moment today at a clock time, as the ISO string a Message formats.
 function today(time: string): string {
 	const [hours = 0, minutes = 0] = time.split(":").map(Number);
 	const at = new Date();
@@ -225,12 +213,9 @@ Node 18 leaves the build images on Oct 12, so the first keeps working longer.`,
 	},
 ];
 
-// The data of every procedure the app calls, and an example value for each
-// route `$param`: the screens workbench answers from these.
 export default defineFixtures<AppRouter>(
 	{
 		deploys: {
-			// The cursor is the index of a page's first deploy.
 			list: ({ cursor, limit }) => {
 				const from = Number(cursor ?? 0);
 				const to = from + (limit ?? DEPLOYS.length);
@@ -307,10 +292,6 @@ export default defineFixtures<AppRouter>(
 						status: "waiting",
 					},
 				],
-				// The build has four ways out, side by side: wider than the canvas's
-				// Pane with the step's Pane open beside it at 1920 px, so the step
-				// screen draws a chosen node the view pans to, and wider than a
-				// phone's pane, so the test run at 320 opens the overview.
 				links: [
 					{ id: "start-build", from: "start", to: "build" },
 					{ id: "build-ship", from: "build", to: "ship", label: "when green" },
@@ -332,7 +313,6 @@ export default defineFixtures<AppRouter>(
 		},
 		projects: { list: ({ stage }) => STAGES[stage] },
 		keys: {
-			// The request the draft would send; the token is only counted.
 			preview: ({ name, scope, tokenLength }) => [
 				{ label: "Endpoint", value: "POST /v1/keys" },
 				{ label: "Name", value: name || "Not set" },
@@ -392,7 +372,6 @@ export default defineFixtures<AppRouter>(
 			}),
 			requests: () => REQUESTS,
 			minutes: () => DAYS,
-			// None ran this week.
 			cron: () => [],
 			plan: () => ({
 				billed: {
@@ -476,8 +455,6 @@ export default defineFixtures<AppRouter>(
 			}),
 			save: () => undefined,
 		},
-		// Endpoints whose URL is the row's line beside a fact and an act: the URL
-		// breaks at its separators at a phone's width.
 		webhooks: {
 			list: () => [
 				{
@@ -519,9 +496,7 @@ export default defineFixtures<AppRouter>(
 	{
 		deployId: "d1",
 		stepId: "install",
-		// A step screen is drawn on another deploy than the rest.
 		"/_app/deploys/$deployId/steps/$stepId": { deployId: "d3" },
-		// The flow's step screen opens the step the canvas stands furthest from.
 		"/_app/flow/$stepId": { stepId: "hold" },
 	},
 );

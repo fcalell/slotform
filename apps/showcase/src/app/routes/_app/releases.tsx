@@ -16,10 +16,6 @@ type Stage = NonNullable<AppRouter["releases"]["list"]["__input"]["stage"]>;
 
 const STAGES: readonly Stage[] = ["review", "staging", "production"];
 
-// A Pane that holds no read: the Promote act is blocked by the quota's own
-// selection and a stage's description is the count its own read answers, each
-// painting, standing blocked or failing in place; the three counts above the
-// list are cells that frame their own reads.
 function Releases() {
 	const [stage, setStage] = useState<Stage | null>(null);
 	const [q, setQ] = useState("");

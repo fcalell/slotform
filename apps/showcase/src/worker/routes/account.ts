@@ -5,8 +5,6 @@ import { z } from "@slotform/api/schema";
 const email = z.object({ email: z.string() });
 
 export const account = {
-	// The sign-in or connection request the page was opened from; one that
-	// expired answers not found.
 	request: procedure({ reads: ["requests"] })
 		.output(email)
 		.query(() => {

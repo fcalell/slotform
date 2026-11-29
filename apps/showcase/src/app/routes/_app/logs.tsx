@@ -7,7 +7,6 @@ export const Route = createFileRoute("/_app/logs")({
 	component: Logs,
 });
 
-// The logs of every deploy: none has served a request yet.
 const logs = read({
 	queryKey: ["logs"],
 	queryFn: () => Promise.resolve<readonly string[]>([]),

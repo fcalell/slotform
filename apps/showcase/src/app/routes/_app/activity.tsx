@@ -15,8 +15,6 @@ export const Route = createFileRoute("/_app/activity")({
 type Week = AppRouter["activity"]["weeks"]["__output"][number];
 type Hour = AppRouter["activity"]["hours"]["__output"][number];
 
-// A bucket is named by its week: every bar carries its name when the names fit
-// under the plot and every second, third... one when they would touch.
 const WEEK: BarRegions<Week> = {
 	key: (week) => week.week,
 	value: (week) => week.count,
@@ -29,7 +27,6 @@ const HOUR: BarRegions<Hour> = {
 	label: (hour) => hour.hour,
 };
 
-// Categories, not a timeline: the tasks closed by week, and by hour of the day.
 function Activity() {
 	const weeks = orpc.activity.weeks.read();
 	const hours = orpc.activity.hours.read();

@@ -27,7 +27,6 @@ const LATEST = [
 	},
 ];
 
-// An assistant's home, its ask field docked at the Pane's foot on touch: docs/architecture/ui-core/layout.md, "Foot".
 function Home() {
 	const tasks = orpc.tasks.list.read();
 	const touch = useTouch();

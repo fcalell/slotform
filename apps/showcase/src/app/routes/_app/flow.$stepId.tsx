@@ -8,7 +8,6 @@ export const Route = createFileRoute("/_app/flow/$stepId")({
 	component: Step,
 });
 
-// The step chosen on the canvas, opened beside it.
 function Step() {
 	const { stepId } = Route.useParams();
 	const graph = orpc.flow.graph.read();

@@ -38,21 +38,11 @@ const IMAGES = [
 	{ value: "go-1", label: "Go 1.25" },
 ] as const;
 
-// Every group is a `Form` that commits by field: a setting sends itself as it
-// is changed, and `settings.save` takes one key at a time.
 function Settings() {
 	const queryClient = useQueryClient();
-	// The workspace's general settings as the server holds them: General's
-	// fields paint while they load, follow the read, and again on Refresh.
 	const workspace = orpc.settings.general.read();
-	// The status page's domain as typed: its act's label is long, so on a
-	// narrow line it stands under the field, whole.
 	const [domain, setDomain] = useState("");
-	// The fallback domain as typed, opened on an address the field refuses (a
-	// scheme): its refusal stands under the field, between it and the act that
-	// wrapped under it, and not under the act.
 	const [fallback, setFallback] = useState("https://status.acme.app");
-	// Each endpoint's URL is its line, as wide as the owner wrote it.
 	const endpoints = orpc.webhooks.list.read();
 	const paired = orpc.devices.list.read();
 	const unpair = useMutation(

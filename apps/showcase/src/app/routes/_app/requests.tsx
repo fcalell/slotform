@@ -17,7 +17,6 @@ export const Route = createFileRoute("/_app/requests")({
 type Request = AppRouter["requests"]["list"]["__output"]["data"][number];
 type Query = { q?: string | undefined };
 
-// The requests table's columns: docs/architecture/ui-core/components.md, "In the showcase".
 const COLUMNS: TableColumn<Request>[] = [
 	{
 		key: "path",
@@ -64,15 +63,12 @@ const COLUMNS: TableColumn<Request>[] = [
 
 const ROW = { id: (request: Request) => request.id };
 
-// Every request the deploys served, windowed: docs/architecture/ui-core/components.md, "In the showcase".
 function Requests() {
 	const [q, setQ] = useState("");
 	const [picked, setPicked] = useState<Picked<Query>>({ ids: [] });
 	const remove = useMutation(orpc.requests.remove.mutationOptions());
 	const query: Query = q ? { q } : {};
 	const requests = orpc.requests.list.window(query);
-	// The count the foot's chosen bar says: the ids ticked, or the query's
-	// rows less those unticked, out of every row the filter matches.
 	const total = useWindow(requests)?.total ?? 0;
 	const count =
 		"ids" in picked

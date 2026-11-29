@@ -11,15 +11,12 @@ export const Route = createFileRoute("/_app/deploys/$deployId")({
 			filesRead(params.deployId),
 			logRead(params.deployId),
 		),
-	// The open file's path: the first changed file without it.
 	validateSearch: (search: Record<string, unknown>) => ({
 		file: typeof search.file === "string" ? search.file : undefined,
 	}),
 	component: OpenDeploy,
 });
 
-// The deploy opened beside the list, the step it opened (the child route) a
-// part of its body: a Panes holds two Panes, the list and the deploy.
 function OpenDeploy() {
 	const { deployId } = Route.useParams();
 	const { file } = Route.useSearch();

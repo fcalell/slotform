@@ -11,7 +11,6 @@ const member = z.object({
 	role,
 	team: z.string(),
 	deploys: z.boolean(),
-	// The ISO moment of the last activity.
 	active: z.string(),
 });
 
@@ -20,7 +19,6 @@ export const members = {
 		.output(z.array(member))
 		.query(() => []),
 
-	// A member's edit: the fields that change, the member as it stands after.
 	update: procedure({ writes: ["members"] })
 		.input(
 			z.object({

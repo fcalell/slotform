@@ -7,8 +7,6 @@ export const Route = createFileRoute("/_app/deploys")({
 	component: DeploysPlace,
 });
 
-// The Deploys place: the list is its Pane at every route, and the deploy opens
-// as the record's Pane after it, its step a part of that Pane's body.
 function DeploysPlace() {
 	return (
 		<>

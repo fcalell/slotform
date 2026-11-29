@@ -16,7 +16,6 @@ export const Route = createFileRoute("/connect")({
 const EXPIRED =
 	"This connection request has expired. Start it again from your client.";
 
-// A page outside the shell, one `Gate`: the first of the two Connect steps.
 function Connect() {
 	const request = useQuery(orpc.account.request.queryOptions());
 	const workspaces = orpc.workspaces.list.read();

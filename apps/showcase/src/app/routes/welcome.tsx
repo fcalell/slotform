@@ -7,7 +7,6 @@ export const Route = createFileRoute("/welcome")({
 	component: Welcome,
 });
 
-// A first run outside the shell: a titled `Gate` whose body is its acts.
 function Welcome() {
 	return (
 		<Gate

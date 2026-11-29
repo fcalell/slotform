@@ -12,7 +12,6 @@ export const Route = createFileRoute("/_app/domains/")({
 	component: Domains,
 });
 
-// A list of the domains. A row opens nothing: no record route stands behind it.
 function Domains() {
 	const domains = orpc.domains.list.read();
 	return (
@@ -26,10 +25,8 @@ function Domains() {
 					rows.map((domain) => ({
 						key: domain.name,
 						title: domain.name,
-						// The state is said nowhere else, so it is a status fact.
 						facts: [{ tone: domain.state }, ...domain.meta.split(" · ")],
 						href: `#${domain.name}`,
-						// Only a domain still waiting has a record to verify.
 						more: [
 							...(domain.state === "waiting"
 								? [

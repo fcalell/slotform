@@ -1,16 +1,20 @@
 import { cn } from "@slotform/ui-core/cn";
-import { MODES, type Mode } from "@slotform/ui-core/tokens";
+import {
+	MODES,
+	type Mode,
+	PIXEL_DENSITIES,
+	type PixelDensity,
+} from "@slotform/ui-core/tokens";
 import {
 	SEGMENTED_CONTROL,
 	segment,
 	segmentLabel,
 } from "@slotform/ui-core/variants";
 import { useLayoutEffect, useState } from "react";
-import { DENSITIES, type ShowcaseDensity } from "../roster/class-sets.ts";
 
 export interface View {
 	mode: Mode;
-	density: ShowcaseDensity;
+	density: PixelDensity;
 }
 
 function pick<T extends string>(
@@ -21,19 +25,15 @@ function pick<T extends string>(
 	return options.find((option) => option === value) ?? fallback;
 }
 
-// The mode the URL's `?mode=` asks, `fallback` without one.
 export function askedMode(fallback: Mode): Mode {
 	const asked = new URLSearchParams(window.location.search).get("mode");
 	return pick(asked, MODES, fallback);
 }
 
-// The `dark` class exactly as the mode script sets it.
 export function applyMode(mode: Mode): void {
 	document.documentElement.classList.toggle("dark", mode === "dark");
 }
 
-// The URL decides; without a `mode` the page keeps what the mode script set,
-// and without a `density` it draws the desktop set.
 function readView(): View {
 	const params = new URLSearchParams(window.location.search);
 	const current = document.documentElement.classList.contains("dark")
@@ -41,18 +41,15 @@ function readView(): View {
 		: "light";
 	return {
 		mode: askedMode(current),
-		density: pick(params.get("density"), DENSITIES, "desktop"),
+		density: pick(params.get("density"), PIXEL_DENSITIES, "desktop"),
 	};
 }
 
-// The mode, and the density pinned on the root. Nothing is stored: the URL
-// holds the view.
 function applyView(view: View): void {
 	applyMode(view.mode);
 	document.documentElement.dataset.density = view.density;
 }
 
-// The page's own parameters stay.
 function writeView(view: View): void {
 	const url = new URL(window.location.href);
 	url.searchParams.set("mode", view.mode);
@@ -60,12 +57,9 @@ function writeView(view: View): void {
 	window.history.replaceState(window.history.state, "", url);
 }
 
-// The page's view, read from the URL, applied to the root before paint and
-// written back on every change.
 export function useView(): [View, (next: View) => void] {
 	const [view, setView] = useState(readView);
 	useLayoutEffect(() => applyView(view), [view]);
-	// A density switch loads the page afresh: docs/architecture/ui-core/showcase.md, "The app".
 	const change = (next: View) => {
 		writeView(next);
 		if (next.density === view.density) setView(next);
@@ -74,7 +68,6 @@ export function useView(): [View, (next: View) => void] {
 	return [view, change];
 }
 
-// A header's mode and density toggles.
 export function ViewBar(props: { view: View; onChange: (next: View) => void }) {
 	const { view, onChange } = props;
 	return (
@@ -87,7 +80,7 @@ export function ViewBar(props: { view: View; onChange: (next: View) => void }) {
 			/>
 			<Toggle
 				label="Density"
-				options={DENSITIES}
+				options={PIXEL_DENSITIES}
 				value={view.density}
 				onChange={(density) => onChange({ ...view, density })}
 			/>
