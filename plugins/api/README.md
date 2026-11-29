@@ -6,8 +6,6 @@ slot-driven worker codegen.
 
 **Stack:** Hono, oRPC and Zod, all internal: consumers import none of them.
 
-How it is built: [docs/architecture/plugins/api.md](../../docs/architecture/plugins/api.md).
-
 ## Install
 
 ```bash

@@ -1,4 +1,4 @@
-import { ORPCError } from "@orpc/server";
+import { type AnyRouter, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import {
 	RequestHeadersPlugin,
@@ -36,11 +36,8 @@ export interface WorkerExport<
 		env: unknown,
 		ctx: unknown,
 	) => Response | Promise<Response>;
-	// `checkEnv`: docs/architecture/plugins/api.md, "Env vars".
 	checkEnv: (env: unknown) => void;
-	// The job context, built afresh on each call: docs/architecture/runtime.md, "Background handlers".
 	jobContext: (env: unknown, ctx?: unknown) => Promise<Record<string, unknown>>;
-	// `queue` and `scheduled`: plugins/api/guide/background.md, "The context".
 	queue?: (batch: JobBatch, env: unknown, ctx: unknown) => Promise<void>;
 	scheduled?: (
 		controller: JobScheduledEvent,
@@ -51,8 +48,7 @@ export interface WorkerExport<
 }
 
 interface PluginEntry {
-	// biome-ignore lint/suspicious/noExplicitAny: plugins have varying types
-	plugin: RuntimePlugin<string, any, any, any>;
+	plugin: RuntimePlugin<string>;
 }
 
 interface FnEntry {
@@ -63,7 +59,6 @@ interface FnEntry {
 
 interface MiddlewareEntry {
 	middleware: MiddlewareHandler;
-	// `afterContext` mounts via `.useAfterContext()`: docs/architecture/runtime.md, "Middleware".
 	afterContext?: boolean;
 }
 
@@ -77,7 +72,6 @@ function isMiddlewareEntry(entry: UseEntry): entry is MiddlewareEntry {
 	return "middleware" in entry;
 }
 
-// Plugin entries sort by `dependsOn`: docs/architecture/runtime.md, "Runtime plugin protocol".
 function sortPluginEntries(entries: UseEntry[]): UseEntry[] {
 	const pluginPositions: number[] = [];
 	const pluginEntries: PluginEntry[] = [];
@@ -106,8 +100,6 @@ function sortPluginEntries(entries: UseEntry[]): UseEntry[] {
 		inStack.add(name);
 		for (const dep of entry.plugin.dependsOn ?? []) {
 			const depEntry = byName.get(dep);
-			// A dependsOn naming a plugin that isn't registered is ignored —
-			// presence is validated at config level by `requires`.
 			if (depEntry) visit(depEntry, [...stack, name]);
 		}
 		inStack.delete(name);
@@ -126,13 +118,10 @@ function sortPluginEntries(entries: UseEntry[]): UseEntry[] {
 	return result;
 }
 
-// Middleware dispatches on arity: docs/architecture/runtime.md, "Middleware".
 function isHonoMiddleware(fn: (...args: unknown[]) => unknown): boolean {
 	return fn.length >= 2;
 }
 
-// `TPluginRoutes` accumulates the routes each `.use(plugin)` registers, so
-// `handler()` types the router as the plugins' routes plus the consumer's.
 export interface AppBuilder<
 	TContext extends Record<string, unknown>,
 	TPluginRoutes extends Record<string, unknown> = Record<never, never>,
@@ -155,25 +144,19 @@ export interface AppBuilder<
 		middleware: MiddlewareHandler,
 	): AppBuilder<TContext, TPluginRoutes>;
 
-	// `mcp` mounts `POST /mcp` over the routes it names (the generated worker
-	// passes `src/worker/mcp.ts` and the app's name); `queue` and `scheduled`
-	// are the consumer's background handlers.
 	handler<TRoutes extends Record<string, unknown>>(
 		consumerRoutes?: TRoutes,
 		mount?: HandlerMount,
 	): WorkerExport<TPluginRoutes & TRoutes>;
 }
 
-// What the generated worker mounts beside the routes: the MCP definition with
-// the server's name (`name` comes with `mcp`), and the two job handlers.
 export type HandlerMount = {
 	queue?: JobQueueHandler;
 	scheduled?: JobScheduledHandler;
 } & ({ mcp: McpDefinition; name: string } | { mcp?: never; name?: never });
 
 type JobQueueHandler = (
-	// biome-ignore lint/suspicious/noExplicitAny: the consumer types its own body
-	batch: JobBatch<any>,
+	batch: JobBatch<never>,
 	context: never,
 ) => Promise<void>;
 
@@ -182,21 +165,15 @@ type JobScheduledHandler = (
 	context: never,
 ) => Promise<void>;
 
-// `TEnv` is the env type the deploy target names (`Env` on Cloudflare), baked
-// into the generated `createWorker<Env>(...)`; `unknown` without one.
 export type BaseContext<TEnv = unknown> = {
 	env: TEnv;
-	// The raw HTTP request, named so no scope's row shadows it.
 	httpRequest: Request;
 	reqHeaders: Headers;
 	resHeaders: Headers;
-	// Hono's and wrangler's `ExecutionContext` types disagree on optional
-	// members; `waitUntil` is the only part of the contract procedures need.
 	executionCtx: { waitUntil(promise: Promise<unknown>): void };
 	[key: string]: unknown;
 };
 
-// One env var the worker asserts before serving: docs/architecture/plugins/api.md, "Env vars".
 export interface EnvCheckSpec {
 	name: string;
 	minLength?: number;
@@ -206,8 +183,6 @@ export interface EnvCheckSpec {
 
 export interface ApiWorkerOptions {
 	cors?: string[];
-	// Localhost dev-server origins. Honoured only when the worker runs with
-	// SLOTFORM_DEV set, so a production deploy never accepts them.
 	devCors?: string[];
 	prefix?: `/${string}`;
 	envChecks?: EnvCheckSpec[];
@@ -216,16 +191,12 @@ export interface ApiWorkerOptions {
 type ResolvedApiOptions = Required<Pick<ApiWorkerOptions, "prefix">> &
 	Pick<ApiWorkerOptions, "cors" | "devCors" | "envChecks">;
 
-// The single dev predicate every gate reads: set by `slotform dev`, never by a
-// deploy. Also what `ctx._devMode` carries to procedures.
 function isDevMode(env: unknown): boolean {
 	return (
 		(env as Record<string, unknown> | null | undefined)?.SLOTFORM_DEV === "1"
 	);
 }
 
-// Asserts every baked env check against the live env. Throws the first
-// violation by var name; the caller runs this once per isolate.
 function assertEnvChecks(checks: EnvCheckSpec[], env: unknown): void {
 	const e = env as Record<string, unknown> | null | undefined;
 	const devMode = isDevMode(env);
@@ -245,7 +216,6 @@ function assertEnvChecks(checks: EnvCheckSpec[], env: unknown): void {
 			try {
 				parsed = new URL(value);
 			} catch {
-				// A `devLocalhost` check alone judges no value that is not a URL.
 				if (!check.url) continue;
 				throw new Error(`Env var ${check.name} must be a valid URL`);
 			}
@@ -258,8 +228,6 @@ function assertEnvChecks(checks: EnvCheckSpec[], env: unknown): void {
 	}
 }
 
-// The Workers execution context a job invocation received, narrowed to the
-// one member a handler needs; a no-op where the runtime supplied none.
 function workersContext(ctx: unknown): {
 	waitUntil(promise: Promise<unknown>): void;
 } {
@@ -309,8 +277,7 @@ function createAppBuilder<
 								) => Record<string, unknown> | Promise<Record<string, unknown>>,
 							},
 						];
-				// biome-ignore lint/suspicious/noExplicitAny: context type grows dynamically
-				return createAppBuilder<any>(newEntries, apiOptions);
+				return createAppBuilder<never>(newEntries, apiOptions);
 			}
 
 			const plugin = pluginOrFn as RuntimePlugin<string>;
@@ -328,8 +295,7 @@ function createAppBuilder<
 			}
 
 			const newEntries: UseEntry[] = [...entries, { plugin }];
-			// biome-ignore lint/suspicious/noExplicitAny: context type grows dynamically
-			return createAppBuilder<any>(newEntries, apiOptions);
+			return createAppBuilder<never>(newEntries, apiOptions);
 		},
 
 		useAfterContext(middleware: MiddlewareHandler) {
@@ -350,13 +316,8 @@ function createAppBuilder<
 				envChecks,
 			} = apiOptions;
 
-			// Once per isolate: the first request pays for value validation
-			// (length / URL-shape / dev-localhost refusal), every later request
-			// skips it. A failed run never sets the flag, so a misconfigured
-			// isolate keeps failing loudly instead of caching the miss.
 			let envChecked = false;
 
-			// The allow-list is resolved per request: docs/architecture/plugins/api.md, "At runtime".
 			const effectiveOrigins = (env: unknown): string[] => {
 				const origins =
 					devCorsOrigin?.length && isDevMode(env)
@@ -368,16 +329,12 @@ function createAppBuilder<
 					: [...origins, own];
 			};
 
-			// Sort once at construction time so both the context-building loop
-			// and the fetch/routes loops below see plugins in dependency order,
-			// regardless of `.use()` registration order.
 			const sortedEntries = sortPluginEntries(entries);
 			const pluginEntries = sortedEntries.filter(isPluginEntry);
 
 			const procedure = createProcedure<TContext>();
 
 			let pluginRoutes: Record<string, unknown> = {};
-			// Route-key collisions name the owning plugin: docs/architecture/plugins/api.md, "Routes barrel".
 			const routeOwners = new Map<string, string>();
 			for (const entry of pluginEntries) {
 				const routes = entry.plugin.routes?.(procedure);
@@ -402,14 +359,8 @@ function createAppBuilder<
 				}
 			}
 
-			// `.handler()` (no arg) and `.handler({})` are equivalent: the worker
-			// is a runnable shell that 404s every RPC call. Validating this at
-			// construction time is intentional — it lets a worker boot before
-			// any consumer routes have been authored.
 			const fullRouter = { ...pluginRoutes, ...(consumerRoutes ?? {}) };
 
-			// Resolved at construction, so a tool the endpoint cannot serve fails
-			// the boot, naming the tool.
 			const mcpRoute = mount?.mcp
 				? createMcpRoute(
 						createMcpEndpoint({
@@ -420,8 +371,7 @@ function createAppBuilder<
 					)
 				: null;
 
-			// biome-ignore lint/suspicious/noExplicitAny: oRPC RPCHandler expects internal router type
-			const rpcHandler = new RPCHandler(fullRouter as any, {
+			const rpcHandler = new RPCHandler(fullRouter as AnyRouter, {
 				plugins: [new RequestHeadersPlugin(), new ResponseHeadersPlugin()],
 			});
 
@@ -432,7 +382,6 @@ function createAppBuilder<
 				};
 			}>();
 
-			// CORS mounts first, and an empty list throws: docs/architecture/plugins/api.md, "At runtime".
 			if (corsOrigin !== undefined) {
 				if (corsOrigin.length === 0) {
 					throw new Error(
@@ -442,10 +391,6 @@ function createAppBuilder<
 				app.use(
 					"*",
 					cors({
-						// A function, not the array: the allow-list depends on
-						// env (dev origins), which Hono only hands over per
-						// request. Wildcard keeps the array form's meaning:
-						// `["*"]` answers every origin with `*`.
 						origin: (requestOrigin, c) => {
 							const allowed = effectiveOrigins(c.env);
 							if (allowed.includes("*")) return "*";
@@ -459,17 +404,14 @@ function createAppBuilder<
 			app.use("*", requestLogger());
 			app.use("*", secureHeaders());
 
-			// The liveness route precedes the context middleware: docs/architecture/runtime.md, "Request order".
 			app.get("/", (c) => c.json({ ok: true }));
 
-			// Consumer middleware before context injection: docs/architecture/runtime.md, "Request order".
 			for (const entry of sortedEntries) {
 				if (isMiddlewareEntry(entry) && !entry.afterContext) {
 					app.use("*", entry.middleware);
 				}
 			}
 
-			// The plugin context of one invocation: docs/architecture/runtime.md, "Request order".
 			const buildContext = async (
 				env: unknown,
 				base: Record<string, unknown>,
@@ -506,10 +448,6 @@ function createAppBuilder<
 				const env = c.env;
 				const request = c.req.raw;
 
-				// `c.executionCtx` throws when the runtime supplied none (Node
-				// tests, `.handler({})` invoked without a Workers ctx). A no-op
-				// waitUntil is behaviorally correct outside Workers: the promise
-				// still runs, waitUntil only extends the worker's lifetime.
 				let executionCtx: { waitUntil(promise: Promise<unknown>): void };
 				try {
 					executionCtx = c.executionCtx;
@@ -534,16 +472,13 @@ function createAppBuilder<
 				await next();
 			});
 
-			// Post-context middleware: docs/architecture/runtime.md, "Request order".
 			for (const entry of sortedEntries) {
 				if (isMiddlewareEntry(entry) && entry.afterContext) {
 					app.use("*", entry.middleware);
 				}
 			}
 
-			// Reads travel as GET: docs/architecture/plugins/api.md, "Reads travel as GET".
 			app.on(["GET", "POST"], `${rpcPrefix}/*`, async (c) => {
-				// A non-GET request must be `application/json`: docs/architecture/plugins/api.md, "Reads travel as GET".
 				const contentType = c.req.header("content-type")?.toLowerCase();
 				if (
 					c.req.method === "POST" &&
@@ -564,7 +499,6 @@ function createAppBuilder<
 				});
 
 				if (matched) {
-					// A read's not found travels as a 200: docs/architecture/plugins/api.md, "Not found".
 					if (response.status === 404 && c.req.method === "GET") {
 						const headers = new Headers(response.headers);
 						headers.set(SLOTFORM_NOT_FOUND_HEADER, "1");
@@ -577,8 +511,6 @@ function createAppBuilder<
 			});
 
 			if (mcpRoute) {
-				// The one MCP route: any other method is refused before anything
-				// else, and `POST` verifies its bearer token first.
 				app.post(MCP_PATH, (c) => mcpRoute(c, c.get("__slotformCtx")));
 				app.all(MCP_PATH, (c) => c.body(null, 405, { Allow: "POST" }));
 			}
@@ -629,13 +561,10 @@ function createAppBuilder<
 				}
 			};
 
-			// A job's context is a request's without the request: docs/architecture/runtime.md, "Background handlers".
 			const jobContext = (env: unknown, ctx?: unknown) =>
 				buildContext(env, {
 					executionCtx: workersContext(ctx),
 				});
-			// A mounted handler declares its own context type (`never` here, so any
-			// handler is assignable); the compiler cannot relate it to the built one.
 			const queueRun = mount?.queue;
 			const scheduledRun = mount?.scheduled;
 
@@ -646,7 +575,10 @@ function createAppBuilder<
 				...(queueRun
 					? {
 							queue: async (batch: JobBatch, env: unknown, ctx: unknown) =>
-								queueRun(batch, (await jobContext(env, ctx)) as never),
+								queueRun(
+									batch as JobBatch<never>,
+									(await jobContext(env, ctx)) as never,
+								),
 						}
 					: {}),
 				...(scheduledRun
@@ -665,9 +597,6 @@ function createAppBuilder<
 	} as AppBuilder<TContext>;
 }
 
-// The injected plugin context (`db`, `auth`, `env`, …), for post-context
-// middleware and raw Hono routes. Annotate the call with the generated
-// `WorkerContext` to get the same typed context a procedure handler sees.
 export function slotformContext<
 	TContext extends Record<string, unknown> = BaseContext,
 >(c: Context): TContext {

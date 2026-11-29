@@ -7,21 +7,13 @@ import {
 import { runtimeChain } from "./codegen.ts";
 import type { MiddlewareCall, PluginRuntimeEntry } from "./types.ts";
 
-// Renders `.slotform/procedure.ts`, the `virtual:slotform-procedure` target: docs/architecture/runtime.md, "The rebuilt chain".
 interface ProcedurePayload {
-	// Same `workerBase` (`createWorker({...})` call) the real worker uses.
 	base: TsExpression;
-	// Same `pluginRuntimes` the real worker uses, in the same (sorted) order.
 	runtimes: PluginRuntimeEntry[];
-	// `workerImports` without the consumer files that import this one back: docs/architecture/runtime.md, "The rebuilt chain".
 	imports: TsImportSpec[];
-	// Same `middlewareCalls` the real worker's chain mounts, in the same order.
 	middlewareChain: MiddlewareCall[];
-	// The imports the middleware calls name, without the same files as `imports`.
 	middlewareImports: TsImportSpec[];
-	// RBAC statements from `api.slots.rbacStatements`: docs/architecture/slot-catalog.md, "`api.slots.*` (the `api` plugin)".
 	statements: Record<string, readonly string[]> | null;
-	// The entity vocabulary from `api.slots.entities`: docs/architecture/plugins/api.md, "Entities".
 	entities: readonly string[];
 }
 
@@ -38,7 +30,6 @@ const CREATE_PROCEDURE_IMPORT: TsImportSpec = {
 
 const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-// The statements record as an inline type literal: docs/architecture/slot-catalog.md, "`api.slots.*` (the `api` plugin)".
 function renderStatementsType(
 	statements: Record<string, readonly string[]> | null,
 ): string {
@@ -52,9 +43,6 @@ function renderStatementsType(
 	return `{\n${entries.join("\n")}\n}`;
 }
 
-// The entity vocabulary (sorted and unique, as the slot holds it) as an inline
-// string-literal union, plain data like `renderStatementsType`; `string` when
-// the app names none.
 function renderEntityType(entities: readonly string[]): string {
 	if (entities.length === 0) return "string";
 	return entities.map((name) => JSON.stringify(name)).join(" | ");

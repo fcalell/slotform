@@ -1,7 +1,5 @@
 import type { MiddlewareHandler } from "hono";
 
-// Request log without query strings: docs/architecture/plugins/api.md, "Logging".
-
 function formatDuration(ms: number): string {
 	return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`;
 }
@@ -28,7 +26,6 @@ export function formatRequestLog(line: {
 	return `--> ${line.method} ${path} ${line.status} ${formatDuration(line.ms)}`;
 }
 
-// `print` is the test's seam: the worker prints through the console.
 export function requestLogger(
 	print: (line: string) => void = console.log,
 ): MiddlewareHandler {

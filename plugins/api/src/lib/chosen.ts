@@ -9,8 +9,6 @@ export interface ChosenOptions<Q> {
 	where: (query: Q) => SQL | undefined;
 }
 
-// A D1 statement binds at most 100 values, so a list of ids travels as one
-// JSON value that `json_each` expands.
 function idList(ids: readonly string[]): SQL {
 	return sql`(select value from json_each(${JSON.stringify(ids)}))`;
 }

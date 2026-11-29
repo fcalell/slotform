@@ -8,7 +8,6 @@ import {
 	SLOTFORM_WRITES_HEADER,
 } from "./wire.ts";
 
-// Re-exported wire constants: docs/architecture/plugins/api.md, "Wire contract".
 export {
 	ORG_RULES_PATH,
 	SCOPE_ROUTES_PATH,
@@ -16,8 +15,6 @@ export {
 	SLOTFORM_WRITES_HEADER,
 } from "./wire.ts";
 
-// A scope's name in plain words: camelCase and snake_case split at their words
-// and lower-cased (`lineItem` and `line_item` read "line item").
 function scopeWords(name: string): string {
 	return name
 		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -28,7 +25,7 @@ function scopeWords(name: string): string {
 		.toLowerCase();
 }
 
-/** The refusal a scoped call answers when the scope's row is missing or not visible: `NOT_FOUND`, "No such <scope>" with the scope's name in plain words (`lineItem` reads "No such line item"). Scoped procedures and the `auth` plugin's `bySlug` throw this one. */
+/** The refusal a scoped call answers when the scope's row is missing or not visible: `NOT_FOUND`, "No such <scope>" with the scope's name in plain words (`lineItem` reads "No such line item"). */
 export function noSuch(scope: {
 	name: string;
 }): ORPCError<"NOT_FOUND", unknown> {
@@ -57,27 +54,19 @@ type Rbac<TStatements extends DefaultStatements> = {
 	];
 }[keyof TStatements & string];
 
-// `can` is a tuple of exactly two strings, so no conditions element exists: docs/architecture/plugins/api.md, "Procedure factory".
 type Can<TStatements extends DefaultStatements> = {
 	[R in keyof TStatements & string]: readonly [TStatements[R][number], R];
 }[keyof TStatements & string];
 
 interface BaseOptions<TEntity extends string = string> {
 	rateLimit?: RateLimitKind | readonly RateLimitKind[];
-	// `paginated`: docs/architecture/plugins/api.md, "Procedure factory".
 	paginated?: boolean | "window";
-	// The most rows one call may ask for (`limit`); 100 unless named.
 	maxLimit?: number;
-	// The columns the caller may sort the page by: the input gains
-	// `sort?: { column, direction }`, typed to these. A Table over the read
-	// sends its header sort through it.
 	sort?: readonly [string, ...string[]];
-	// Entity headers: docs/architecture/plugins/api.md, "Entity headers".
 	reads?: readonly TEntity[];
 	writes?: readonly TEntity[];
 }
 
-// A tenancy tier, structurally: docs/architecture/plugins/api.md, "Scope".
 export interface ScopeLike<TName extends string = string, TContext = unknown> {
 	readonly name: TName;
 	readonly __context?: TContext;
@@ -104,10 +93,8 @@ interface ScopedOptions<
 	TEntity extends string = string,
 > extends BaseOptions<TEntity> {
 	auth: true;
-	// The scope the procedure acts inside: docs/architecture/plugins/auth.md, "Scopes".
 	scope: ScopeLike;
 	rbac?: Rbac<TStatements>;
-	// `can`, the preferred spelling over `rbac`: docs/architecture/plugins/api.md, "Procedure factory".
 	can?: Can<TStatements>;
 }
 
@@ -145,13 +132,6 @@ type ResolvedContext<O, TBase extends Record<string, unknown>> = TBase &
 	(O extends { auth: true } ? InferAuthContext<TBase> : unknown) &
 	(O extends { scope: ScopeLike<string, infer C> } ? C : unknown);
 
-// The two types one schema gives a procedure: what the caller sends and what
-// the handler holds once oRPC has parsed it. An output schema swaps them: the
-// handler returns what the schema accepts and the caller receives what it
-// produces.
-// `scope` is the input key the config adds for the procedure's scope
-// (`organizationId`), `never` for a procedure with none; it rides to
-// `Procedure`'s third parameter, where the client type reads it.
 interface Sides<TClient, THandler, TScope extends string = never> {
 	client: TClient;
 	handler: THandler;
@@ -168,8 +148,6 @@ type SortSide<O> = O extends { sort: readonly (infer C extends string)[] }
 	? { sort?: { column: C; direction: "asc" | "desc" } }
 	: unknown;
 
-// `pageShape` defaults `limit` (and a window's `offset`), so only the caller
-// may omit them.
 type PageInput<O> = O extends { paginated: "window" }
 	? Sides<
 			{ offset?: number; limit?: number } & SortSide<O>,
@@ -184,8 +162,6 @@ type PageInput<O> = O extends { paginated: "window" }
 
 type IsPaginated = { paginated: true } | { paginated: "window" };
 
-// Both sides are `undefined` when the config adds nothing, so a procedure
-// with no input is called with no argument (`ProcedureCall`).
 type InputAdditions<O> = O extends { scope: ScopeLike } | IsPaginated
 	? Sides<
 			ScopeInput<O> & PageInput<O>["client"],
@@ -194,8 +170,6 @@ type InputAdditions<O> = O extends { scope: ScopeLike } | IsPaginated
 		>
 	: Sides<undefined, undefined>;
 
-// zod types `z.object({})` as `Record<string, never>`, whose index signature
-// would refuse every key the config adds, so an empty schema adds nothing.
 type IsEmptyObject<T> = [T] extends [Record<string, never>]
 	? [Record<string, never>] extends [T]
 		? true
@@ -224,7 +198,6 @@ type OutputSides<TSchema extends z.ZodType> = Sides<
 
 type TerminalName = "handler" | "query" | "mutation";
 
-// The terminals of a procedure whose handler's return types its output.
 type Terminals<TContext, TInput extends AnySides> = Record<
 	TerminalName,
 	<TOutput>(
@@ -234,7 +207,6 @@ type Terminals<TContext, TInput extends AnySides> = Record<
 	) => Procedure<TInput["client"], TOutput, TInput["scope"]>
 >;
 
-// The terminals of a procedure whose output schema types its output.
 type OutputTerminals<
 	TContext,
 	TInput extends AnySides,
@@ -295,7 +267,6 @@ export type ProcedureFactory<
 	config?: O,
 ) => ProcedureBuilder<ResolvedContext<O, TBase>, InputAdditions<O>>;
 
-// A credential refusal, read structurally: docs/architecture/plugins/api.md, "Auth refusals".
 function credentialRefusal(error: unknown): ORPCError<string, unknown> | null {
 	if (typeof error !== "object" || error === null) return null;
 	const { statusCode, body } = error as {
@@ -322,8 +293,6 @@ function createAuthMiddleware() {
 	}: {
 		context: {
 			reqHeaders: Headers;
-			// Set only by the MCP endpoint, which has verified its bearer token:
-			// the caller it names stands in for the cookie session.
 			_caller?: { user: unknown; session: unknown };
 			auth: {
 				api: {
@@ -343,16 +312,12 @@ function createAuthMiddleware() {
 				},
 			});
 		}
-		// A session-store outage surfaces as a 500, never UNAUTHORIZED: docs/architecture/plugins/api.md, "Auth refusals".
 		let sessionData: { user: unknown; session: unknown } | null;
 		try {
 			sessionData = await context.auth.api.getSession({
 				headers: context.reqHeaders,
 			});
 		} catch (error) {
-			// A credential the auth layer refuses (a revoked, expired or
-			// rate-limited device key) answers as the refusal it is, with its
-			// status, not as a failure of the store.
 			throw credentialRefusal(error) ?? error;
 		}
 
@@ -371,8 +336,6 @@ function createAuthMiddleware() {
 	};
 }
 
-// The request context's tenancy capability, put there by the `auth` plugin's
-// runtime when organizations are on. Structural, so api never imports auth.
 type TenancyContext = {
 	tenancy: {
 		resolve(
@@ -388,7 +351,6 @@ function scopeInputKey(scope: ScopeLike): string {
 	return `${scope.name}Id`;
 }
 
-// Scope resolution answers NOT_FOUND for an absent row and a non-member alike: docs/architecture/plugins/auth.md, "Scopes".
 function createScopeMiddleware(scope: ScopeLike) {
 	const key = scopeInputKey(scope);
 	return async (
@@ -413,8 +375,6 @@ function createScopeMiddleware(scope: ScopeLike) {
 	};
 }
 
-// The caller's role in the scope's organization, checked locally against
-// the roles the auth config declares.
 function createPermissionMiddleware(resource: string, actions: string[]) {
 	return async ({
 		context,
@@ -437,8 +397,6 @@ type KeyExtractor = (
 	input: unknown,
 ) => string;
 
-// `X-Forwarded-For` may be a comma-separated list (client, proxy1, proxy2…).
-// The originating client is the first entry; trim per RFC 7239.
 export function extractIp(headers: Headers): string {
 	const cfIp = headers.get("CF-Connecting-IP");
 	if (cfIp) return cfIp;
@@ -513,11 +471,6 @@ function createRateLimitMiddleware(kind: RateLimitKind) {
 	};
 }
 
-// oRPC's RPCHandler flattens any non-ORPCError throw into an opaque
-// INTERNAL_SERVER_ERROR before it reaches Hono's onError, so a real bug (a
-// D1 error, a typo) leaves zero server-side trace. ORPCError throws are
-// intentional control flow (auth/rate-limit/validation failures) and must
-// stay silent.
 function createErrorLoggingMiddleware(): OrpcMiddlewareFn {
 	return async ({ next }, _input) => {
 		try {
@@ -531,7 +484,6 @@ function createErrorLoggingMiddleware(): OrpcMiddlewareFn {
 	};
 }
 
-// Entity names are validated at construction: docs/architecture/plugins/api.md, "Entities".
 function assertValidEntityNames(
 	kind: "reads" | "writes",
 	entities: readonly string[],
@@ -547,7 +499,6 @@ function assertValidEntityNames(
 	}
 }
 
-// Entity headers are stamped only on success: docs/architecture/plugins/api.md, "Entity headers".
 function createEntityHeadersMiddleware(
 	reads: readonly string[],
 	writes: readonly string[],
@@ -564,9 +515,6 @@ function createEntityHeadersMiddleware(
 	};
 }
 
-// The input a paginated procedure adds: the page (a cursor, or an offset) and
-// its size, and the sort when columns are declared. A `maxLimit` below the
-// default limit lowers the default with it.
 function pageShape(opts: BaseOptions): z.ZodRawShape {
 	const max = opts.maxLimit ?? MAX_LIMIT;
 	if (!Number.isInteger(max) || max < 1 || max > LIMIT_CEILING) {
@@ -623,25 +571,8 @@ function normalizeRateLimits(
 	return Array.isArray(rateLimit) ? rateLimit : [rateLimit as RateLimitKind];
 }
 
-// We call a small subset of methods on the oRPC Builder / ProcedureBuilder*.
-// Modeling the full oRPC generic chain here would force us to re-derive all
-// of oRPC's internal type machinery; instead we describe just the surface we
-// touch. Every oRPC builder object satisfies this shape structurally, and the
-// returned `OrpcChain` values are funneled through our strictly-typed public
-// `ProcedureBuilder` interface before they reach consumers.
-//
-// Middleware and handler types are intentionally permissive on `context`
-// (`Record<string, unknown>` or a narrower required subset) so that the
-// concrete middleware factories below — each of which requires specific
-// context keys like `auth` / `session` / `_rateLimiter` — are assignable
-// without casts. oRPC itself does the same: its runtime only peeks at
-// `context` to spread it, never constrains its shape at call time.
 type OrpcNext = (opts: { context: unknown }) => Promise<unknown>;
 
-// A middleware whose required context is `TCtx`. Because function parameters
-// are contravariant, an `OrpcMiddlewareFn<{ auth: X }>` is assignable to
-// `OrpcMiddlewareFn<Record<string, unknown> & { auth: X }>` — exactly the
-// structural relationship we want between our typed factories and the chain.
 type OrpcMiddlewareFn<
 	TCtx extends Record<string, unknown> = Record<string, unknown>,
 > = (
@@ -655,10 +586,6 @@ type OrpcHandlerFn = (opts: {
 }) => unknown;
 
 interface OrpcChain {
-	// `use` is parameterized so middleware factories with narrower required
-	// context (e.g. `{ auth: ..., reqHeaders: Headers }`) are accepted without
-	// casts. Method-parameter bivariance makes this assignment legal even
-	// under `strictFunctionTypes`.
 	use<TCtx extends Record<string, unknown>>(
 		middleware: OrpcMiddlewareFn<TCtx>,
 	): OrpcChain;
@@ -667,19 +594,14 @@ interface OrpcChain {
 	handler(fn: OrpcHandlerFn): OrpcTerminal;
 }
 
-// The oRPC `DecoratedProcedure` value our handler calls produce. Consumers
-// only read it as our opaque `Procedure<TInput, TOutput>` brand.
 interface OrpcTerminal {
 	readonly "~orpc": unknown;
 	meta(meta: Record<string, unknown>): OrpcTerminal;
 	route(route: { method: "GET" }): OrpcTerminal;
 }
 
-// What a procedure's terminal call says it is, as the oRPC meta the MCP
-// endpoint reads: a query is read-only, a mutation and a bare handler are not.
 type ProcedureKind = "query" | "mutation";
 
-// Only a query answers a GET: docs/architecture/plugins/api.md, "Reads travel as GET".
 function stamp(
 	terminal: OrpcTerminal,
 	kind: ProcedureKind,
@@ -692,12 +614,9 @@ function stamp(
 interface BuilderState {
 	chain: OrpcChain;
 	baseShape: z.ZodRawShape | null;
-	// The input key the procedure's `scope` adds (`organizationId`), stamped on
-	// its meta as `scope`; the client's types read it from `Procedure`'s third parameter.
 	scope: string | null;
 }
 
-// `safeExtend` keeps the unknown-key policy and refinements: docs/architecture/plugins/api.md, "Procedure factory".
 function mergeInput(
 	baseShape: z.ZodRawShape | null,
 	schema: z.ZodType,
@@ -724,14 +643,11 @@ function createBuilder<
 >(state: BuilderState): ProcedureBuilder<TContext, TBaseInput> {
 	const { chain, baseShape, scope } = state;
 
-	// The end of a chain no `.input()` was called on: the config's own keys,
-	// when it adds any, are the input.
 	function terminate(on: OrpcChain) {
 		return (fn: OrpcHandlerFn): OrpcTerminal =>
 			(baseShape === null ? on : on.input(z.object(baseShape))).handler(fn);
 	}
 
-	// `.handler()` is a mutation under another name.
 	function terminals(end: (fn: OrpcHandlerFn) => OrpcTerminal) {
 		return {
 			handler: (fn: OrpcHandlerFn) => stamp(end(fn), "mutation", scope),
@@ -764,9 +680,6 @@ function createBuilder<
 				},
 				...terminals(run),
 			};
-			// Boundary: our literal shares method names/arities with
-			// `ProcedureWithInput`, but its internal generics don't propagate
-			// into the object-literal type. One cast bridges the two.
 			return withInput as unknown as ProcedureWithInput<
 				TContext,
 				MergedInput<TBaseInput, z.ZodType>
@@ -785,7 +698,6 @@ function createBuilder<
 				},
 				...terminals(terminate(withOutputChain)),
 			};
-			// Same boundary as in `input()` above.
 			return withOutput as unknown as ProcedureWithOutput<
 				TContext,
 				TBaseInput,
@@ -796,10 +708,6 @@ function createBuilder<
 		...terminals(terminate(chain)),
 	};
 
-	// Final boundary: this literal satisfies every method required by
-	// `ProcedureBuilder<TContext, TBaseInput>`, but the generic linkage (ctx
-	// extensions from `use`, input additions from `org`/`paginated`) is only
-	// tracked at `procedure()`'s return type — not through this literal.
 	return builder as unknown as ProcedureBuilder<TContext, TBaseInput>;
 }
 
@@ -808,8 +716,6 @@ export function createProcedure<
 	TStatements extends DefaultStatements = Record<string, string[]>,
 	TEntity extends string = string,
 >(): ProcedureFactory<TContext, TStatements, TEntity> {
-	// oRPC's root `Builder` has 6 generics we don't surface; treat it as an
-	// `OrpcChain` from here on so the chain's structural type is stable.
 	const base = os.$context<TContext>() as unknown as OrpcChain;
 
 	function procedure(config?: ProcedureConfig<TStatements, TEntity>) {
@@ -817,12 +723,8 @@ export function createProcedure<
 			BaseOptions<TEntity>;
 		let chain: OrpcChain = base;
 
-		// Root middleware, ahead of rate-limit/auth/org/rbac: logs unexpected
-		// (non-ORPCError) throws before oRPC flattens them into an opaque 500.
 		chain = chain.use(createErrorLoggingMiddleware());
 
-		// Right after error logging, so the header-setting middleware
-		// still sees (and rethrows past) any error the inner chain produces.
 		const reads = opts.reads ?? [];
 		const writes = opts.writes ?? [];
 		assertValidEntityNames("reads", reads);
@@ -831,10 +733,6 @@ export function createProcedure<
 			chain = chain.use(createEntityHeadersMiddleware(reads, writes));
 		}
 
-		// Each middleware factory declares its own required `context` shape
-		// (e.g. `{ reqHeaders, auth }` for auth, `{ session }` for org). The
-		// generic `OrpcChain.use<TCtx>` infers TCtx from that shape, so no
-		// cast is needed — the structural match carries through.
 		for (const kind of normalizeRateLimits(opts.rateLimit)) {
 			chain = chain.use(createRateLimitMiddleware(kind));
 		}
@@ -854,8 +752,6 @@ export function createProcedure<
 			chain = chain.use(createPermissionMiddleware(resource, [...actions]));
 		}
 
-		// `can` is sugar over the same check, action-first. If both `rbac` and
-		// `can` are set, both run (independent checks).
 		if ("can" in opts && opts.can) {
 			const [action, resource] = opts.can;
 			chain = chain.use(createPermissionMiddleware(resource, [action]));
@@ -880,9 +776,6 @@ export function createProcedure<
 		});
 	}
 
-	// `procedure` takes a config and returns a builder, but `ProcedureFactory`'s
-	// return type is derived from the config's literal type, which one runtime
-	// signature cannot state.
 	return procedure as unknown as ProcedureFactory<
 		TContext,
 		TStatements,
@@ -890,8 +783,6 @@ export function createProcedure<
 	>;
 }
 
-// A queue batch as a handler sees it. Structural, so this package takes no
-// dependency on Cloudflare's types: a `MessageBatch` satisfies it.
 export interface JobMessage<Body = unknown> {
 	readonly id: string;
 	readonly body: Body;
@@ -908,13 +799,11 @@ export interface JobBatch<Body = unknown> {
 	retryAll(options?: { delaySeconds?: number }): void;
 }
 
-// The cron event a scheduled handler sees (`ScheduledController`'s members).
 export interface JobScheduledEvent {
 	readonly cron: string;
 	readonly scheduledTime: number;
 }
 
-// The convention files' factories: docs/architecture/runtime.md, "Background handlers".
 export function createJobs<TContext>(): {
 	defineQueue<Body = unknown>(
 		run: (batch: JobBatch<Body>, context: TContext) => Promise<void>,
@@ -929,7 +818,5 @@ export function createJobs<TContext>(): {
 	};
 }
 
-// The app's `JobContext`, which `.slotform/procedure.ts` registers for code that
-// cannot import it (a plugin's node service): docs/architecture/runtime.md, "Background handlers".
 // biome-ignore lint/suspicious/noEmptyInterface: an interface so `.slotform/procedure.ts` can merge into it
 export interface Register {}

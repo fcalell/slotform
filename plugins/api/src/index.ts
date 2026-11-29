@@ -63,9 +63,7 @@ const apiOptionsSchema = z.object({
 			error: "api: prefix must start with /",
 		})
 		.default("/rpc"),
-	// Consumer env vars: docs/architecture/plugins/api.md, "Env vars".
 	env: z.array(envSpecSchema).default([]),
-	// Entity names outside any plugin's tables: docs/architecture/plugins/api.md, "Entities".
 	entities: z
 		.array(
 			z.string().regex(ENTITY_NAME_RE, {
@@ -74,48 +72,34 @@ const apiOptionsSchema = z.object({
 			}),
 		)
 		.default([]),
-	// The server this app is a client of: docs/architecture/plugins/api.md, "Client-only apps".
 	server: z.string().min(1).optional(),
 });
 
 export type ApiOptions = z.input<typeof apiOptionsSchema>;
 
-// Every worker fragment is a slot: docs/architecture/plugins/api.md, "Overview".
-
 const SOURCE = "api";
 
 type ParsedOptions = z.output<typeof apiOptionsSchema>;
 
-// The consumer's MCP definition.
 const MCP_FILE = "src/worker/mcp.ts";
 
-// The background handlers' convention files: a queue consumer and a cron
-// handler, each answering with the plugin context a procedure gets.
 const QUEUE_FILE = "src/worker/queue.ts";
 const SCHEDULED_FILE = "src/worker/scheduled.ts";
 
-// The consumer middleware convention files: docs/architecture/runtime.md, "Middleware".
 const MIDDLEWARE_FILE = "src/worker/middleware.ts";
 const CONTEXT_MIDDLEWARE_FILE = "src/worker/middleware.context.ts";
 
-// The consumer files `.slotform/procedure.ts` leaves out: each imports it back,
-// the MCP definition to type itself against the routes and a job handler for
-// `defineQueue`, as the route barrel does.
 const WORKER_ONLY_IMPORTS = new Set([
 	ROUTES_BARREL_IMPORT_SOURCE,
 	...[MCP_FILE, QUEUE_FILE, SCHEDULED_FILE].map(importSource),
 ]);
 
-// Sort imports by source so the emitted worker file is independent of
-// `config.plugins` array order. dedupeImports preserves insertion order
-// within a group, so we sort the raw list first.
 const workerImports = slot.list<TsImportSpec>({
 	source: SOURCE,
 	name: "workerImports",
 	sortBy: (a, b) => a.source.localeCompare(b.source),
 });
 
-// Runtimes sort by plugin name: docs/architecture/runtime.md, "Chain order".
 const pluginRuntimes = slot.list<PluginRuntimeEntry>({
 	source: SOURCE,
 	name: "pluginRuntimes",
@@ -127,8 +111,6 @@ const middlewareEntries = slot.list<MiddlewareSpec>({
 	name: "middlewareEntries",
 });
 
-// Derived view of middleware: sorted calls, each carrying the builder method
-// that mounts it (`use` / `useAfterContext`).
 const middlewareCalls = slot.derived({
 	source: SOURCE,
 	name: "middlewareCalls",
@@ -143,14 +125,12 @@ const middlewareImports = slot.derived({
 	compute: (inp): TsImportSpec[] => middlewareImportsOf(inp.entries),
 });
 
-// The routes handler is gated on routable files, as the barrel is: docs/architecture/runtime.md, "Chain order".
 const routesHandler = slot.value<{ identifier: string } | null>({
 	source: SOURCE,
 	name: "routesHandler",
 	seed: (ctx) => (hasRoutableFiles(ctx.cwd) ? { identifier: "routes" } : null),
 });
 
-// MCP auth flag: docs/architecture/slot-catalog.md, "`api.slots.*` (the `api` plugin)".
 const mcpAuth = slot.value<boolean>({
 	source: SOURCE,
 	name: "mcpAuth",
@@ -158,7 +138,6 @@ const mcpAuth = slot.value<boolean>({
 	seed: () => false,
 });
 
-// Whether the server has `auth()`: docs/architecture/plugins/api.md, "Client-only apps".
 const serverAuth = slot.value<boolean, ParsedOptions>({
 	source: SOURCE,
 	name: "serverAuth",
@@ -168,7 +147,6 @@ const serverAuth = slot.value<boolean, ParsedOptions>({
 			: (await readServerManifest(ctx, ctx.options.server)).auth,
 });
 
-// A client app's `.slotform/schema.ts`: docs/architecture/plugins/api.md, "Client-only apps".
 const serverSchemaSource = slot.derived({
 	source: SOURCE,
 	name: "serverSchemaSource",
@@ -188,7 +166,6 @@ const serverSchemaSource = slot.derived({
 	},
 });
 
-// `.slotform/server.ts` of a client app: the server's `AppRouter` type.
 const serverTypesSource = slot.derived({
 	source: SOURCE,
 	name: "serverTypesSource",
@@ -198,8 +175,6 @@ const serverTypesSource = slot.derived({
 			: renderServerTypes(ctx.options.server),
 });
 
-// The MCP endpoint's mount: set when `src/worker/mcp.ts` exists, and then
-// refused unless every part it stands on is there. null without the file.
 const mcpMount = slot.derived({
 	source: SOURCE,
 	name: "mcpMount",
@@ -228,7 +203,6 @@ const mcpMount = slot.derived({
 	},
 });
 
-// A background handler's mount: docs/architecture/runtime.md, "Background handlers".
 function handlerMount<TIdentifier extends string>(
 	name: string,
 	file: string,
@@ -255,69 +229,58 @@ function handlerMount<TIdentifier extends string>(
 
 const queueHandler = handlerMount("queueHandler", QUEUE_FILE, "queue");
 
-// The cron handler's mount (`src/worker/scheduled.ts`).
 const scheduledHandler = handlerMount(
 	"scheduledHandler",
 	SCHEDULED_FILE,
 	"scheduled",
 );
 
-// Frontend-contributed CORS origins: docs/architecture/plugins/api.md, "The production list".
 const corsOrigins = slot.list<string>({
 	source: SOURCE,
 	name: "corsOrigins",
 });
 
-// Dev-only origins: docs/architecture/plugins/api.md, "Local and dev origins".
 const devCorsOrigins = slot.list<string>({
 	source: SOURCE,
 	name: "devCorsOrigins",
 	sortBy: (a, b) => a.localeCompare(b),
 });
 
-// Dev origins of the deploy targets: docs/architecture/plugins/api.md, "Local and dev origins".
 const devTargetOrigins = slot.list<string>({
 	source: SOURCE,
 	name: "devTargetOrigins",
 	sortBy: (a, b) => a.localeCompare(b),
 });
 
-// The native client's deep-link scheme: docs/architecture/plugins/api.md, "Local and dev origins".
 const nativeScheme = slot.value<string | null>({
 	source: SOURCE,
 	name: "nativeScheme",
 	seed: () => null,
 });
 
-// Where local origins belong: docs/architecture/plugins/api.md, "Local and dev origins".
 const localOrigins = slot.value<"dev" | "deployed">({
 	source: SOURCE,
 	name: "localOrigins",
 	seed: () => "dev",
 });
 
-// Worker-owned URL prefixes: docs/architecture/plugins/api.md, "Worker-owned URL prefixes".
 const routePrefixes = slot.list<string>({
 	source: SOURCE,
 	name: "routePrefixes",
 	sortBy: (a, b) => a.localeCompare(b),
 });
 
-// The oRPC endpoint's prefix (`api({ prefix })`, `/rpc` by default): the one
-// of `routePrefixes` a client's procedure calls go to.
 const rpcPrefix = slot.value<string, ParsedOptions>({
 	source: SOURCE,
 	name: "rpcPrefix",
 	seed: (ctx) => ctx.options.prefix,
 });
 
-// The final CORS list: docs/architecture/plugins/api.md, "The production list".
 const cors = slot.derived({
 	source: SOURCE,
 	name: "cors",
 	inputs: { extras: corsOrigins, local: localOrigins },
 	compute: (inp, ctx): string[] => {
-		// Local origins in an explicit list move to `devCorsOrigins`: docs/architecture/plugins/api.md, "Local and dev origins".
 		const result =
 			ctx.app.origins !== undefined
 				? ctx.app.origins.filter(
@@ -343,20 +306,17 @@ const cors = slot.derived({
 	},
 });
 
-// Callback files for a peer plugin's runtime: docs/architecture/plugins/api.md, "Callbacks".
 const callbacks = slot.map<CallbackSpec>({
 	source: SOURCE,
 	name: "callbacks",
 });
 
-// Env vars the worker reads: docs/architecture/plugins/api.md, "Env vars".
 const env = slot.list<EnvSpec>({
 	source: SOURCE,
 	name: "env",
 	uniqueBy: (e) => e.name,
 });
 
-// The worker's `env` type: docs/architecture/plugins/api.md, "Runtime".
 const envType = slot.value<TsTypeRef | null>({
 	source: SOURCE,
 	name: "envType",
@@ -364,8 +324,6 @@ const envType = slot.value<TsTypeRef | null>({
 	seed: () => null,
 });
 
-// The root builder call. Derived from cors + options so worker options
-// (prefix / cors) are baked in purely from dataflow.
 const workerBase = slot.derived({
 	source: SOURCE,
 	name: "workerBase",
@@ -383,7 +341,6 @@ const workerBase = slot.derived({
 				value: { kind: "string", value: ctx.options.prefix },
 			},
 		];
-		// `cors` is always emitted, an empty list included: docs/architecture/plugins/api.md, "The production list".
 		properties.push({
 			key: "cors",
 			value: {
@@ -391,7 +348,6 @@ const workerBase = slot.derived({
 				items: inp.cors.map((o) => ({ kind: "string", value: o })),
 			},
 		});
-		// `devCors` is omitted when empty: docs/architecture/plugins/api.md, "Local and dev origins".
 		const devCors = [...inp.devCors, ...inp.devTargets];
 		if (devCors.length > 0) {
 			properties.push({
@@ -402,7 +358,6 @@ const workerBase = slot.derived({
 				},
 			});
 		}
-		// Env value assertions: docs/architecture/plugins/api.md, "Env vars".
 		if (inp.env.length > 0) {
 			properties.push({
 				key: "envChecks",
@@ -444,7 +399,6 @@ const workerBase = slot.derived({
 	},
 });
 
-// RBAC statements for `rbac` and `can`: docs/architecture/slot-catalog.md, "`api.slots.*` (the `api` plugin)".
 const rbacStatements = slot.value<Record<string, readonly string[]> | null>({
 	source: SOURCE,
 	name: "rbacStatements",
@@ -452,7 +406,6 @@ const rbacStatements = slot.value<Record<string, readonly string[]> | null>({
 	seed: () => null,
 });
 
-// The entity vocabulary: docs/architecture/plugins/api.md, "Entities".
 const entities = slot.list<string>({
 	source: SOURCE,
 	name: "entities",
@@ -460,7 +413,6 @@ const entities = slot.list<string>({
 	uniqueBy: (e) => e,
 });
 
-// The routes barrel is null with nothing to barrel: docs/architecture/plugins/api.md, "Routes barrel".
 const routeBarrelSource = slot.derived({
 	source: SOURCE,
 	name: "routeBarrelSource",
@@ -470,7 +422,6 @@ const routeBarrelSource = slot.derived({
 	},
 });
 
-// The `.slotform/worker.ts` source: docs/architecture/plugins/api.md, "Generated files".
 const workerSource = slot.derived({
 	source: SOURCE,
 	name: "workerSource",
@@ -487,10 +438,6 @@ const workerSource = slot.derived({
 		callbacks,
 	},
 	compute: (inp): string | null => {
-		// No runtimes AND no routes — nothing would actually run. Return null
-		// so the file-emission contribution skips writing a hollow worker.
-		// Routes alone are a real worker (a routes-only consumer with no
-		// db/auth still serves its procedures).
 		if (inp.runtimes.length === 0 && inp.handler === null) return null;
 
 		const payload: WorkerPayload = {
@@ -508,8 +455,6 @@ const workerSource = slot.derived({
 	},
 });
 
-// The `.slotform/procedure.ts` source and its gate: docs/architecture/runtime.md, "`virtual:slotform-procedure`".
-// The chain it rebuilds: docs/architecture/runtime.md, "The rebuilt chain".
 const procedureSource = slot.derived({
 	source: SOURCE,
 	name: "procedureSource",
@@ -543,7 +488,6 @@ export const api = plugin("api", {
 	label: "API",
 
 	schema: apiOptionsSchema,
-	// A worker runs on exactly one server target, cloudflare by default; a client of another app's server (`server`) runs none.
 	requires: (options) =>
 		options.server === undefined ? [{ oneOf: ["cloudflare", "node"] }] : [],
 
@@ -622,22 +566,17 @@ export const api = plugin("api", {
 	},
 
 	contributes: (self) => [
-		// The oRPC prefix is a worker-owned URL space; deploy targets read
-		// routePrefixes to mount or forward it.
 		self.slots.routePrefixes.contribute(() => self.options.prefix),
-		// `/mcp` is the endpoint's own, when it is served.
 		self.slots.routePrefixes.contribute(async (ctx) =>
 			(await ctx.resolve(self.slots.mcpMount)) ? MCP_PATH : undefined,
 		),
 		self.slots.env.contribute(() => self.options.env),
 		self.slots.entities.contribute(() => self.options.entities),
-		// Local origins the consumer listed in `app.origins`: docs/architecture/plugins/api.md, "Local and dev origins".
 		self.slots.devCorsOrigins.contribute(async (ctx) =>
 			(await ctx.resolve(self.slots.localOrigins)) === "dev"
 				? ctx.app.origins?.filter(isLocalOrigin)
 				: undefined,
 		),
-		// Always import `createWorker` — the base call uses it verbatim.
 		self.slots.workerImports.contribute(
 			(): TsImportSpec => ({
 				source: "@slotform/api/runtime",
@@ -645,8 +584,6 @@ export const api = plugin("api", {
 			}),
 		),
 
-		// The routes import follows `routesHandler`, so the import and the
-		// `.handler(routes)` call never disagree.
 		self.slots.workerImports.contribute(async (ctx) => {
 			const handler = await ctx.resolve(self.slots.routesHandler);
 			if (!handler) return undefined;
@@ -656,7 +593,6 @@ export const api = plugin("api", {
 			};
 		}),
 
-		// The consumer's MCP definition: its default export, passed to `.handler`.
 		self.slots.workerImports.contribute(
 			async (ctx): Promise<TsImportSpec | undefined> => {
 				const mount = await ctx.resolve(self.slots.mcpMount);
@@ -665,8 +601,6 @@ export const api = plugin("api", {
 			},
 		),
 
-		// The consumer's background handlers: each default export, passed to
-		// `.handler`.
 		self.slots.workerImports.contribute(
 			async (ctx): Promise<TsImportSpec | undefined> => {
 				const mount = await ctx.resolve(self.slots.queueHandler);
@@ -685,7 +619,6 @@ export const api = plugin("api", {
 			},
 		),
 
-		// Consumer middleware convention files: docs/architecture/runtime.md, "Middleware".
 		self.slots.middlewareEntries.contribute(async (ctx) => {
 			if (!(await ctx.fileExists(MIDDLEWARE_FILE))) return undefined;
 			return {
@@ -698,7 +631,6 @@ export const api = plugin("api", {
 			} as MiddlewareSpec;
 		}),
 
-		// `middleware.context.ts` runs after context injection: docs/architecture/runtime.md, "Middleware".
 		self.slots.middlewareEntries.contribute(async (ctx) => {
 			if (!(await ctx.fileExists(CONTEXT_MIDDLEWARE_FILE))) return undefined;
 			return {
@@ -714,17 +646,13 @@ export const api = plugin("api", {
 			} as MiddlewareSpec;
 		}),
 
-		// The `virtual:slotform-procedure` alias: docs/architecture/runtime.md, "`virtual:slotform-procedure`".
 		cliSlots.tsconfigPaths.contribute(() => ({
 			"virtual:slotform-procedure": [`./${PROCEDURE_FILE}`],
 		})),
 
-		// Both are null, and so not written, with no runtime and no route.
 		emitArtifact(WORKER_FILE, self.slots.workerSource),
 		emitArtifact(PROCEDURE_FILE, self.slots.procedureSource),
 
-		// `.slotform/schema.ts` and `.slotform/server.json`: docs/architecture/plugins/api.md, "Schema".
-		// A client app's are the server's copies, below.
 		cliSlots.postWrite.contribute(async (ctx) => {
 			if (self.options.server !== undefined) return undefined;
 			const auth = await ctx.resolve(self.slots.serverAuth);
@@ -740,7 +668,6 @@ export const api = plugin("api", {
 			};
 		}),
 
-		// A client app's copies of the server's schema and router type.
 		emitArtifact(SERVER_SCHEMA, self.slots.serverSchemaSource),
 		emitArtifact(SERVER_TYPES, self.slots.serverTypesSource),
 		cliSlots.devWatchers.contribute((ctx) => {
@@ -760,11 +687,8 @@ export const api = plugin("api", {
 			};
 		}),
 
-		// The route barrel: docs/architecture/plugins/api.md, "Routes barrel".
 		emitArtifact(ROUTES_BARREL, self.slots.routeBarrelSource),
 
-		// In dev the barrel follows the directory, an emptied one included: the
-		// running worker imports it until the next generate.
 		cliSlots.devWatchers.contribute((ctx) => ({
 			name: "routes",
 			paths: `${ROUTES_DIR}/**`,
@@ -780,7 +704,6 @@ export const api = plugin("api", {
 			},
 		})),
 
-		// Remove: clean the routes directory on `slotform remove api`.
 		cliSlots.removeFiles.contribute(() => `${ROUTES_DIR}/`),
 	],
 });

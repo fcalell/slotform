@@ -1,8 +1,5 @@
 import { SLOTFORM_READS_HEADER, SLOTFORM_WRITES_HEADER } from "./wire.ts";
 
-// The client half of entity-based cache invalidation: docs/architecture/plugins/api.md, "Cache invalidation".
-
-// The app's entity names: docs/architecture/plugins/api.md, "Cache invalidation".
 // biome-ignore lint/suspicious/noEmptyInterface: an interface so `.slotform/procedure.ts` can merge into it
 export interface Register {}
 
@@ -17,8 +14,6 @@ interface EntityEntry {
 	writes: string[];
 }
 
-// Structural subset of `@tanstack/react-query`'s `QueryClient`, so `@slotform/api`
-// depends on no query library.
 export interface InvalidatableQueryClient {
 	invalidateQueries(filters: {
 		predicate: (query: {
@@ -28,7 +23,6 @@ export interface InvalidatableQueryClient {
 	}): unknown;
 }
 
-// Declared reads of a query outside the API: docs/architecture/plugins/api.md, "Cache invalidation".
 function declaredReads(
 	meta: Record<string, unknown> | undefined,
 ): readonly string[] | undefined {
@@ -46,8 +40,6 @@ function splitHeaderValue(value: string): string[] {
 		.filter((entity) => entity.length > 0);
 }
 
-// The "todos/list" pathKey sits at index 0 of the `[path, options]` tuple
-// `@orpc/tanstack-query` produces for both query and mutation keys.
 function pathKeyFromOperationKey(
 	key: readonly unknown[] | undefined,
 ): string | undefined {
@@ -59,7 +51,6 @@ function pathKeyFromOperationKey(
 	return (path as string[]).join("/");
 }
 
-// The registry the client and the query plugin's query client share: docs/architecture/plugins/api.md, "Client". It assumes one client and one user per isolate.
 const entries = new Map<string, EntityEntry>();
 
 /** Parses `x-slotform-reads` / `x-slotform-writes` off `headers` for `pathKey`. An absent header leaves that side untouched. */

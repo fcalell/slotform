@@ -3,14 +3,11 @@ import type { ContributionCtx } from "@slotform/cli";
 import { GENERATED_DIR } from "@slotform/cli";
 import { z } from "zod";
 
-// Client-only apps: docs/architecture/plugins/api.md, "Client-only apps".
 export const SERVER_SCHEMA = `${GENERATED_DIR}/schema.ts`;
 export const SERVER_MANIFEST = `${GENERATED_DIR}/server.json`;
 export const SERVER_TYPES = `${GENERATED_DIR}/server.ts`;
-// The router declaration the server's `tsc -b` emits for its `.slotform/worker.ts`.
 const SERVER_ROUTER_TYPES = `${GENERATED_DIR}/types/${GENERATED_DIR}/worker.d.ts`;
 
-// The server manifest: docs/architecture/plugins/api.md, "Client-only apps".
 const serverManifestSchema = z.object({ auth: z.boolean() });
 type ServerManifest = z.infer<typeof serverManifestSchema>;
 

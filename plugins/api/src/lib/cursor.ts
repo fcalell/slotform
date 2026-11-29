@@ -43,8 +43,6 @@ export type Sorts<K extends string = string, V = SQLiteColumn> = Record<K, V>;
 
 type CursorValue = string | number | boolean | Date | null;
 
-// A moment travels as `{ $date }`: the cursor is JSON, which has no date, and
-// the page that decodes it has no column type to say a number is one.
 function toWire(value: CursorValue): unknown {
 	return value instanceof Date ? { $date: value.getTime() } : value;
 }
@@ -64,7 +62,6 @@ function fromWire(value: unknown): CursorValue | undefined {
 		: undefined;
 }
 
-// Base64 of the JSON's UTF-8 bytes: a title is not Latin-1, which `btoa` takes.
 function toBase64(text: string): string {
 	let binary = "";
 	for (const byte of new TextEncoder().encode(text)) {
@@ -141,8 +138,6 @@ export interface PaginatedResult<T> {
 	nextCursor: string | null;
 }
 
-// An unknown sort column answers BAD_REQUEST (a procedure that declares `sort`
-// already refuses it at the schema).
 function orderOf(options: PageOptions<unknown, string>): Order[] {
 	const { sort, idColumn } = options;
 	if (sort) {
@@ -159,8 +154,6 @@ function orderOf(options: PageOptions<unknown, string>): Order[] {
 		: [options.orderBy as Order];
 }
 
-// What a sort key orders by: its entry in `sorts`, else the table's column of
-// that name. Own keys only, so `constructor` is not a column.
 export function sortOf(
 	key: string,
 	sorts: Readonly<Partial<Record<string, Orderable>>> | undefined,
@@ -188,9 +181,6 @@ function keysOf(orders: readonly Order[], idColumn: SQLiteColumn): string[] {
 	});
 }
 
-// What a cursor value of each column data type is: a value of another type
-// would reach the driver, which refuses to bind it. A type not listed here is
-// not judged.
 const FITS: Partial<Record<string, (value: CursorValue) => boolean>> = {
 	string: (value) => typeof value === "string",
 	number: (value) => typeof value === "number",
@@ -202,15 +192,6 @@ function fits(column: SQLiteColumn, value: CursorValue): boolean {
 	return value === null || (FITS[column.dataType]?.(value) ?? true);
 }
 
-// The rows strictly after the cursor's, in order, as keyset segments read one
-// after another. Within a segment, for columns c1..cn and id, (c1 > v1) or
-// (c1 = v1 and c2 > v2) or ... or (all equal and id > vid), each `>` a `<` in a
-// descending column; the id follows the first column's way. Nulls sort last,
-// so nothing is past a null value, which compares by `is null`. A nullable
-// column holding a value closes the segment: the rows of the same prefix with a
-// null there follow as a segment of their own, then the shallower branches.
-// One statement with an `or c is null` term loses the index order, and SQLite
-// sorts the scope.
 function segments(
 	orders: readonly Order[],
 	idColumn: SQLiteColumn,
@@ -234,8 +215,6 @@ function segments(
 			value: cursor.id,
 		},
 	];
-	// Each step's column is of some type the value must match; `SQLiteColumn`
-	// does not carry it, so the comparison takes the value as `never`.
 	const equal = steps.map((step) =>
 		step.value === null
 			? isNull(step.column)
@@ -243,10 +222,7 @@ function segments(
 	);
 	const found: SQL[] = [];
 	let branches: SQL[] = [];
-	// The segment's shallowest column bounded by its value, which every branch
-	// implies: SQLite takes no range from the `or` alone and walks the scope.
 	let bound: SQL | undefined;
-	// `and` and `or` answer `undefined` only for no conditions; each here has one.
 	for (const [at, step] of [...steps.entries()].reverse()) {
 		if (step.value === null) continue;
 		const [past, from] = step.direction === "desc" ? [lt, lte] : [gt, gte];
@@ -275,8 +251,6 @@ interface QueryBuilder<T, C> {
 	}): Promise<T[]>;
 }
 
-// Drizzle's `columns` with the order columns and the id put back, which the
-// cursor reads off the last row.
 function withKept<C>(
 	columns: C | undefined,
 	keys: readonly string[],
@@ -293,8 +267,6 @@ export function orderSql(
 ): SQL[] {
 	const direction = orders[0]?.direction ?? "asc";
 	const by = direction === "desc" ? desc : asc;
-	// The id, a primary key, is never null; `nulls last` on it as a later term
-	// makes SQLite 3.54 sort an ascending page in a temp B-tree.
 	return [
 		...orders.map(
 			(order) =>
@@ -317,7 +289,6 @@ export async function paginate<
 	const orders = orderOf(options as PageOptions<unknown, string>);
 	const keys = keysOf(orders, idColumn);
 
-	// The first page is one statement: the whole order, nulls last.
 	const reads = options.cursor
 		? segments(orders, idColumn, decodeCursor(options.cursor))
 		: [undefined];
@@ -345,7 +316,6 @@ export async function paginate<
 		nextCursor:
 			hasMore && lastItem
 				? encodeCursor(
-						// `withKept` keeps the order columns, which hold a cursor value.
 						keys.map((key) => lastItem[key] as CursorValue),
 						lastItem.id as string,
 					)

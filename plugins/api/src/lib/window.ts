@@ -36,11 +36,7 @@ export interface WindowOptions<C = object, K extends string = string> {
 	/** The page's first row, a procedure's `input.offset`. */
 	offset?: number;
 	/** The database: `context.db`. */
-	db: BaseSQLiteDatabase<
-		"sync" | "async",
-		unknown, // biome-ignore lint/suspicious/noExplicitAny: the schema is the consumer's
-		any
-	>;
+	db: BaseSQLiteDatabase<"sync" | "async", unknown, Record<string, unknown>>;
 	/** Joins the query selects the ids and the count from (it starts at `idColumn`'s table), so `where` and the order may name a joined table: `(query) => query.innerJoin(taskSearch, eq(taskSearch.rowid, tasks.seq))`. */
 	join?: (query: SQLiteSelect) => SQLiteSelect;
 }
@@ -82,11 +78,7 @@ function orders<K extends string>(
 		: [options.orderBy as WindowOrder];
 }
 
-/**
- * The answer of a `paginated: "window"` procedure: one page at `offset` and the filter's total, both from the one `where`, in the order `orderBy` (or the caller's `sort`) gives, then `id`.
- *
- * The order is decided on the ids alone (a sorter that holds a key and an id, not every column of a wide row), then the page's rows are read by id: the cost of a deep offset stays a narrow sort. The first page of a query with no `join` is read in one statement, since a top-N sort is cheap.
- */
+/** The answer of a `paginated: "window"` procedure: one page at `offset` and the filter's total, both from the one `where`, in the order `orderBy` (or the caller's `sort`) gives, then `id`. */
 export async function paginateWindow<
 	T extends { id: string },
 	const C extends ExcludedColumns<T> = object,
@@ -105,7 +97,6 @@ export async function paginateWindow<
 	);
 	const columns = options.columns ? { columns: options.columns } : {};
 
-	// A fresh query over the one source: the ids and the count must agree.
 	const source = (fields: Record<string, SQLiteColumn | SQL>) => {
 		const query = db.select(fields).from(table).$dynamic() as SQLiteSelect;
 		return (join ? join(query) : query).where(where);
@@ -134,7 +125,6 @@ export async function paginateWindow<
 		total(),
 	]);
 	if (ids.length === 0) return { data: [], total: n, offset };
-	// A D1 statement binds at most 100 values: a long page is read in batches.
 	const batches: string[][] = [];
 	for (let at = 0; at < ids.length; at += BATCH) {
 		batches.push(ids.slice(at, at + BATCH));

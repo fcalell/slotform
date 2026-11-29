@@ -13,9 +13,6 @@ import type {
 	WorkerPayload,
 } from "./types.ts";
 
-// `<base>.use(<rt1>(opts))...use(<mw1>)...`, the chain `.slotform/worker.ts` and
-// `.slotform/procedure.ts` both build, with each runtime's callback spliced into
-// its options: docs/architecture/runtime.md, "Chain order".
 export function runtimeChain(
 	base: TsExpression,
 	runtimes: readonly PluginRuntimeEntry[],
@@ -61,7 +58,6 @@ export function runtimeChain(
 	return { chain, imports: [...runtimeImports, ...callbackImports] };
 }
 
-// The `.slotform/worker.ts` source, the `workerSource` slot's: docs/architecture/plugins/api.md, "Generated files".
 export function aggregateWorker(payload: WorkerPayload): string {
 	const { chain, imports } = runtimeChain(
 		payload.base,
@@ -70,8 +66,6 @@ export function aggregateWorker(payload: WorkerPayload): string {
 		payload.callbacks,
 	);
 
-	// The mount object: `mcp` (with the server's name), `queue`, `scheduled`,
-	// each key only when its file is there.
 	const mount: Array<{ key: string; value: TsExpression }> = [];
 	if (payload.mcp) {
 		mount.push(
@@ -96,8 +90,6 @@ export function aggregateWorker(payload: WorkerPayload): string {
 	}
 	const args: TsExpression[] = [];
 	if (payload.handler || mount.length > 0) {
-		// A worker with plugins but no routes still takes a mount: the routes
-		// argument is then an empty object.
 		args.push(
 			payload.handler
 				? { kind: "identifier", name: payload.handler.identifier }
@@ -121,12 +113,8 @@ export function aggregateWorker(payload: WorkerPayload): string {
 			{
 				kind: "export-type",
 				name: "AppRouter",
-				// `typeof <expr>` isn't a first-class TsTypeRef kind; rendering as a
-				// bare `reference` pastes the text verbatim which is what we want.
 				type: { kind: "reference", name: "typeof worker._router" },
 			},
-			// Loads `procedure.ts`, and so its `Register` merge (see
-			// `./procedure-codegen.ts`), into any program that reads the router type.
 			{ kind: "export-type-ref", source: "./procedure.ts", names: ["Entity"] },
 			{
 				kind: "export-default",
@@ -145,8 +133,6 @@ const MIDDLEWARE_PHASE_ORDER: Record<MiddlewareSpec["phase"], number> = {
 	"after-context": 4,
 };
 
-// Mount order: phase, then `order`, then contribution order (the sort is
-// stable): docs/architecture/runtime.md, "Middleware".
 function mountOrder(entries: readonly MiddlewareSpec[]): MiddlewareSpec[] {
 	return [...entries].sort(
 		(a, b) =>
@@ -155,7 +141,6 @@ function mountOrder(entries: readonly MiddlewareSpec[]): MiddlewareSpec[] {
 	);
 }
 
-// The `middlewareCalls` slot: each call with the builder method that mounts it.
 export function middlewareCallsOf(
 	entries: readonly MiddlewareSpec[],
 ): MiddlewareCall[] {
@@ -165,7 +150,6 @@ export function middlewareCallsOf(
 	}));
 }
 
-// The `middlewareImports` slot: the imports the calls name.
 export function middlewareImportsOf(
 	entries: readonly MiddlewareSpec[],
 ): TsImportSpec[] {

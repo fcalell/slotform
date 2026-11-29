@@ -84,16 +84,12 @@
 		"src",
 		"guide",
 		"README.md",
-		"LICENSE",
-		"!src/**/*.test.ts",
-		"!src/**/__fixtures__",
-		"!dist/**/*.test.*"
+		"LICENSE"
 	],
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
 		"prepare": "node ../../scripts/prepare.ts",
 		"check-types": "tsc --noEmit --pretty",
-		"test": "node --test 'src/**/*.test.ts'",
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"dependencies": {
@@ -106,9 +102,7 @@
 		"@slotform/typescript-config": "workspace:^",
 		"@orpc/client": "^1.16.2",
 		"@orpc/server": "^1.16.2",
-		"@types/better-sqlite3": "^9.6.0",
 		"@types/node": "^26.6.6",
-		"better-sqlite3": "^13.2.0",
 		"drizzle-orm": "^0.45.4",
 		"hono": "^4.13.19",
 		"typescript": "^7.0.2",

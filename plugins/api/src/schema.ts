@@ -8,7 +8,7 @@ export type Selector<Q = unknown> =
 	| { ids: string[] }
 	| { query: Q; except: string[] };
 
-/** The schema of a `Selector` over a read's query: `selector(listQuery)`, the object schema the list procedure's input extends. A mutation takes it as a field (`.input(z.object({ tasks: selector(listQuery) }))`) and resolves it with `chosenWhere` from `@slotform/api/lib/chosen`. */
+/** The schema of a `Selector` over a read's query: `selector(listQuery)`, the object schema the list procedure's input extends. */
 export function selector<Q extends z.ZodType>(query: Q) {
 	return z.union([
 		z.object({ ids: z.array(z.string().min(1)) }).strict(),
@@ -28,9 +28,6 @@ export interface ProcedureSchema {
 	scope: string | null;
 }
 
-// The kinds of schema JSON Schema cannot hold, which `toJSONSchema` would
-// turn into `{}` under `unrepresentable: "any"`. A `z.date()` is the one
-// exception, a `date-time` string.
 const UNREPRESENTABLE = new Set([
 	"bigint",
 	"symbol",
@@ -61,7 +58,6 @@ function jsonSchema(schema: z.ZodType): JsonSchema {
 	}) as JsonSchema;
 }
 
-// An input of `undefined` or `void`, or none, is the empty object.
 function inputSchemaOf(schema: z.ZodType | undefined): JsonSchema {
 	if (schema === undefined) return { type: "object" };
 	const type = schema._zod.def.type;
@@ -79,7 +75,6 @@ export function inputJsonSchema(schema: z.ZodType | undefined): JsonSchema {
 	return json;
 }
 
-// Reading a built procedure by shape: docs/architecture/plugins/api.md, "Schema".
 interface Built {
 	"~orpc": { inputSchema?: unknown; meta?: unknown };
 }
@@ -93,7 +88,7 @@ function isProcedure(node: unknown): node is Built {
 	);
 }
 
-/** Every procedure of a router, by dotted path: what `slotform generate` writes to `.slotform/schema.ts`. An input of `undefined` or `void`, or none, is the empty object; an input that is not an object (a union) is `null`; a procedure that cannot be converted throws, naming its path. */
+/** Every procedure of a router, by dotted path: what `slotform generate` writes to `.slotform/schema.ts`. */
 export function routerSchema(routes: unknown): Record<string, ProcedureSchema> {
 	const out: Record<string, ProcedureSchema> = {};
 	const walk = (node: unknown, path: string[]) => {

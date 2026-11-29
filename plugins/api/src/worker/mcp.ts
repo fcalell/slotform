@@ -13,9 +13,6 @@ import { MCP_PATH } from "../mcp-path.ts";
 import { inputJsonSchema } from "../schema.ts";
 import { ipLimited, isForbiddenOrigin } from "./guards.ts";
 
-// The MCP endpoint: `POST /mcp` over the consumer's procedures. The SDK loads
-// on the first request, so a worker without `src/worker/mcp.ts` never reads it.
-
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const SERVER_VERSION = "1.0.0";
@@ -30,15 +27,12 @@ interface McpTool {
 	inputSchema: Tool["inputSchema"];
 	readOnly: boolean;
 	procedure: Parameters<typeof call>[0];
-	// Turns each string at a `z.date()` position into the `Date` it spells.
 	convert: (args: unknown) => unknown;
 }
 
 type Convert = (value: unknown) => unknown;
 
-// The schemas a walk of `def` reaches below the one holding it.
 function children(schema: z.ZodType): z.ZodType[] {
-	// zod's `def` is a union keyed by `type`; the walk reads each member's own fields by name.
 	const def = schema._zod.def as unknown as Record<string, unknown>;
 	const found: unknown[] = [];
 	switch (def.type) {
@@ -101,9 +95,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return prototype === Object.prototype || prototype === null;
 }
 
-// How to convert a value of `schema`, or undefined when no date lies below it.
-// A date under a container the walk cannot enter would reach the procedure as
-// the string it arrived as, so it is refused when the tool is built.
 function datePlan(schema: z.ZodType): Convert | undefined {
 	const type = schema._zod.def.type;
 	switch (type) {
@@ -176,9 +167,6 @@ function resolvePath(routes: unknown, path: string): unknown {
 	return node;
 }
 
-// Resolves every tool of `definition` against the consumer's routes, in the
-// definition's order. A tool the endpoint could not serve throws here, naming
-// the tool, so a worker never boots with it.
 export function buildMcpTools(
 	routes: Record<string, unknown> | undefined,
 	definition: McpDefinition,
@@ -225,8 +213,6 @@ export function buildMcpTools(
 }
 
 interface CallExtra {
-	// What the procedure runs with: the Slotform context, the pinned tenancy and
-	// the verified caller.
 	context: Record<string, unknown>;
 	organizationId: string;
 }
@@ -258,9 +244,7 @@ async function runTool(
 					{ code: error.code, message: error.message, data: error.data },
 					true,
 				);
-			} catch {
-				// Error data JSON cannot hold: masked like any other failure.
-			}
+			} catch {}
 		}
 		console.error(`[mcp] tool "${tool.name}" failed:`, error);
 		return toResult(INTERNAL, true);
@@ -274,7 +258,6 @@ interface McpEndpoint {
 		request: Request,
 		options: { parsedBody: unknown; authInfo: AuthInfo },
 	): Promise<Response>;
-	// Reads a request body up to the 4 MiB bound; null beyond it.
 	readBody(request: Request): Promise<string | null>;
 }
 
@@ -311,8 +294,6 @@ export function createMcpEndpoint(options: {
 		return handler;
 	};
 
-	// One handler per worker, one server per request: nothing is held between
-	// calls, so the 2025-era leg needs no session store.
 	async function build(): Promise<McpHttpHandler> {
 		const { createMcpHandler, Server, ProtocolError, ProtocolErrorCode } =
 			await loadSdk();
@@ -343,7 +324,6 @@ export function createMcpEndpoint(options: {
 		};
 		return createMcpHandler(factory, {
 			legacy: "stateless",
-			// No need names `subscriptions/listen`, which a Worker would hold open.
 			maxSubscriptions: 0,
 			onerror: (error) => console.error("[mcp] SDK error:", error),
 		});
@@ -396,9 +376,6 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 		const request = c.req.raw;
 		const verified = await oauth.verify(request);
 		if (verified instanceof Response) {
-			// A forged `kid` costs a key refetch, so a refused token draws the
-			// per-IP budget. An accepted token never does: hosted clients share
-			// egress, and `verify` limits per grant.
 			if (verified.status === 401 && (await ipLimited(c, ctx))) {
 				return c.json({ code: "TOO_MANY_REQUESTS" }, 429);
 			}
@@ -419,7 +396,6 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 				400,
 			);
 		}
-		// One POST is one call, so the grant's limit counts calls.
 		if (Array.isArray(parsedBody)) {
 			return jsonRpcError(
 				-32600,
@@ -448,8 +424,6 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 					tenancy: verified.tenancy,
 					_caller: { user: verified.user, session: verified.session },
 					reqHeaders,
-					// The request without its body or credentials, so a procedure that
-					// forwards headers to Better Auth finds no session.
 					httpRequest: new Request(request.url, {
 						method: request.method,
 						headers: reqHeaders,

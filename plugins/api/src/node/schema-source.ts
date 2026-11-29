@@ -7,8 +7,6 @@ import { PROCEDURE_FILE, WORKER_FILE } from "./types.ts";
 
 const run = promisify(execFile);
 
-// The child ships beside this module, as the same kind of file (`.js` from
-// `dist/`, `.ts` when the plugin runs from source).
 const CHILD = fileURLToPath(
 	new URL(
 		`./schema-child${import.meta.url.slice(import.meta.url.lastIndexOf("."))}`,
@@ -16,7 +14,7 @@ const CHILD = fileURLToPath(
 	),
 );
 
-/** The source of `.slotform/schema.ts`: every procedure of the app's router (the runtime plugins' routes too) with its input as JSON Schema, its kind and its scope key, which the client reads; an empty record for an app with no worker. The router loads in a child node process, so a long-lived `slotform dev` never writes a stale schema; a procedure that fails to load or convert fails `generate`, naming its path. */
+/** The source of `.slotform/schema.ts`: every procedure of the app's router (the runtime plugins' routes too) with its input as JSON Schema, its kind and its scope key, which the client reads; an empty record for an app with no worker. */
 export async function schemaSource(
 	cwd: string,
 	env: NodeJS.ProcessEnv,
