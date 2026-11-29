@@ -2,14 +2,6 @@ import type { Tone } from "../tokens.ts";
 import type { ContentTone, RosterEntry } from "./shared.ts";
 import { build, FILL_X, matrix, toneOf } from "./shared.ts";
 
-// A sentence about the state of the page in the flow: a tinted strip, the
-// tone's glyph beside the sentence and the one act at the line's end. A run in
-// progress with a deadline is a Banner with `until` (`tone="running"`): it
-// draws the time left after the sentence and a line along its foot filling
-// toward the deadline at a constant pace (pending), the act its cancel; the
-// clock stops at 0:00. The act is the outlined one, never words tinted in the
-// tone's colour; beside the sentence, its height holds the line, so the
-// glyph, the sentence's first line and the act share one centre.
 export const bannerEntry: RosterEntry = {
 	props: ["tone", "sentence", "act", "until"],
 	draws: [
@@ -51,14 +43,10 @@ export const bannerEntry: RosterEntry = {
 	},
 };
 
-// A banner tone's look: `running` wears `active`'s, `idle` wears `waiting`'s.
 function aliased<T extends { active: string; waiting: string }>(own: T) {
 	return { ...own, running: own.active, idle: own.waiting };
 }
 
-// A page's notice on its tone's soft ground, a pair inset around its content
-// (the act's height on a line with an act); the tone's colour is its glyph's
-// alone.
 export const BANNER = matrix({
 	base: "rounded-control px-pad py-gap gap-gap text-body leading-body text-ink-body",
 	variants: {
@@ -90,15 +78,9 @@ export const BANNER_GLYPH = matrix({
 export const banner = build(BANNER);
 export const bannerGlyph = build(BANNER_GLYPH);
 
-// A banner's line (its glyph beside the rest) and the rest (the sentence
-// beside its act, the act under it only where the sentence's floor leaves it
-// no room; the phone always draws the act under).
 export const BANNER_ROW = "gap-gap";
 export const BANNER_MAIN = "gap-gap";
 
-// The pending work's row (the track beside the act) and the track; and, shared
-// with a Banner that has a deadline, the elapsed share as a line along the foot
-// and the time left.
 export const PENDING_ROW = "gap-gap";
 export const PENDING_TRACK =
 	"rounded-control bg-group min-h-control px-pad gap-gap";

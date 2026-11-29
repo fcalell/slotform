@@ -1,5 +1,3 @@
-// An object with one value per key. A `Record<K, V>` cannot be built key by
-// key without a cast: the object starts empty, and the loop fills every key.
 export function record<K extends string, V>(
 	keys: readonly K[],
 	value: (key: K) => V,

@@ -1,5 +1,3 @@
-// Framework-free descriptors, each re-exported here: docs/architecture/ui-core/roster.md, "Descriptors".
-
 export type { IconName } from "./icon-name.ts";
 export type { ChosenCount } from "./roster/action-bar.ts";
 export type {

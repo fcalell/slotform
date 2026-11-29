@@ -2,7 +2,6 @@ import type { Datum } from "../read.ts";
 import type { Peaks } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
 
-// The player's dock and its keys: docs/architecture/ui-core/sound.md, "Dock".
 export const dockEntry: RosterEntry = {
 	props: [],
 	draws: [
@@ -58,30 +57,16 @@ export const dockEntry: RosterEntry = {
 	},
 };
 
-// What the player plays and the waveform draws: one audio file and what is
-// known of it. `Peaks` make the dock draw a waveform where it would draw a plain
-// seek slider.
 export interface Track {
-	// The audio's address (an http(s) URL, a blob or data URL).
 	src: string;
-	// The track's name (a short phrase; truncates).
 	title: string;
-	// What stands under the name, an artist or an album (a short phrase; truncates).
 	line?: string;
-	// A picture's address, drawn at the avatar's size in the dock; a selection paints the picture's box while its read waits, and a track without one stands as a picture that did not load.
 	image?: Datum<string>;
-	// The length in seconds, where it is known before the file answers (so the dock draws the total, and a waveform its scale, from the first frame).
 	duration?: number;
 	peaks?: Peaks;
-	// Identifies the track in a queue where `src` does not (a signed URL that changes); `src` without one.
 	key?: string;
 }
 
-// The player's Dock, which an app gives a Shell's `foot`: the surface over a
-// hairline at the page inset, a bar of controls (the bar's gaps above and
-// below), the name over its line, the elapsed and total times in the meta ink at
-// the figures' width, the volume at the short measure. The phone's dock draws the
-// progress as a hairline along the bar's top, over the border.
 export const DOCK = "bg-surface border-t border-edge px-page";
 export const DOCK_BAR = "gap-gap py-gap";
 export const DOCK_TEXT = "gap-0";

@@ -1,4 +1,3 @@
-// The hooks a leaf, a frame and a collection subscribe to their reads with: docs/architecture/ui-core/reads.md, "Read hooks".
 import {
 	createContext,
 	createElement,
@@ -46,10 +45,8 @@ import type { Words } from "../tokens.ts";
 import { reachesEnd } from "../window.ts";
 import { usePort } from "./port.ts";
 
-// Distributive, so a `Datum<T>` prop gives `T`.
 type Unwrap<D> = D extends Selection<infer T> ? T : D;
 
-// The leaf's one subscription: docs/architecture/ui-core/reads.md, "Read hooks".
 export function useSelections<const V extends readonly unknown[]>(
 	values: V,
 ): {
@@ -57,17 +54,9 @@ export function useSelections<const V extends readonly unknown[]>(
 } {
 	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
-	// `draw` answers `Drawn<unknown>` per value; each is its value's type, which
-	// the plan, built over `readonly unknown[]`, does not carry.
 	return port.useReads(plan.queries(placeholderData), plan.draw) as never;
 }
 
-// A leaf that stands its act blocked with the failed sentence of the
-// selection it reads (`phase` "failed") draws that failure itself, so it is an
-// observer carrying `heldStandIn`, the read's holder for the dev check: no
-// frame is needed to draw it. It notifies on nothing and draws no busy or stale
-// flag; a read an enclosing frame holds counts once more, which changes
-// nothing a frame draws.
 export function useDrawsFailure(values: readonly unknown[]): void {
 	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
@@ -80,10 +69,6 @@ export function useDrawsFailure(values: readonly unknown[]): void {
 	);
 }
 
-// The one boolean a holder with no value of its own needs (a bar's filled act):
-// whether any of these selections has no data. Its `combine` returns the
-// boolean, so the holder renders when that answer changes and never on a
-// value's.
 export function usePainted(values: readonly unknown[]): boolean {
 	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
@@ -95,7 +80,6 @@ export function usePainted(values: readonly unknown[]): boolean {
 	return port.useReads(plan.queries(placeholderData), combine);
 }
 
-// The query hashes the frames above hold: docs/architecture/ui-core/reads.md, "Holding a read".
 const HoldsContext = createContext<Holds>(NO_HOLDS);
 
 export function FrameHolds(props: { holds: Holds; children?: ReactNode }) {
@@ -104,7 +88,6 @@ export function FrameHolds(props: { holds: Holds; children?: ReactNode }) {
 
 const FLAGS = createFlags();
 
-// A frame's one subscription: docs/architecture/ui-core/reads.md, "Holding a read".
 export function useFrameRead<S>(
 	selection: Selection<unknown> | undefined,
 	derive: (held: Held) => S,
@@ -141,7 +124,6 @@ export function useFrameRead<S>(
 		[plan],
 	);
 	const state = port.useReads(plan.queries, plan.combine);
-	// The refetch itself, so a Retry draws its own pending until it settles.
 	const retry = () => (plan.held ? port.retry(plan.held) : Promise.resolve());
 	return { state, retry, holding: plan.held !== undefined, flags, holds };
 }
@@ -166,18 +148,15 @@ export function useFrame(read?: Selection<unknown>) {
 
 export type Frame = ReturnType<typeof useFrame>;
 
-/** A collection's subscription to its items: what it draws (the stand-in while its read waits) and its own frame, from its own selection alone, so its failed, missing and empty shapes never depend on what stands above it. A constant has no frame to speak of: it draws as given. */
+/** A collection's subscription to its items: what it draws (the stand-in while its read waits) and its own frame, from its own selection alone, so its failed, missing and empty shapes never depend on what stands above it. */
 export function useCollection<T>(items: Datum<readonly T[]>) {
 	const [drawn] = useSelections([items] as const);
 	const frame = useFrame(isSelection(items) ? items : undefined);
-	// `Unwrap` over a generic `T` stays unresolved; it is `readonly T[]`.
 	return { drawn: drawn as Drawn<readonly T[]>, frame };
 }
 
-/** A row's subscription to the selections it draws (a definition's value and description, a meter's label, value and max): the row is their frame, as a collection is its items'. It holds the one read no enclosing frame holds, so a row outside every frame draws its own failure (`ended`: its read failed or is missing) and its retry, and a row whose read an enclosing frame holds draws nothing of its own: that frame's failed shape stands once, in its place. `busy` is the retry running. */
+/** A row's subscription to the selections it draws (a definition's value and description, a meter's label, value and max): the row is their frame, as a collection is its items'. */
 export function useRow(data: readonly unknown[]) {
-	// The selection is memoized by the list's identity, as `useSelections`' plan
-	// is (the React Compiler gives a literal list that identity).
 	const selection = useMemo(() => {
 		const drawn = data.filter(isSelection);
 		return drawn.length > 0 ? combine(drawn, () => null) : undefined;
@@ -187,11 +166,9 @@ export function useRow(data: readonly unknown[]) {
 	return { ended, busy: frame.busy, retry: frame.retry };
 }
 
-// A control holds its options' read and draws no flags of it: nothing about
-// the read's refetching is its to say, so the frame's state is not derived.
 const NO_FLAGS = () => null;
 
-/** A control's subscription to its options: what it draws (the stand-in while its read waits, with the phase it stands in) and the retry. It holds the read no frame above holds, so a control in a toolbar outside any frame says its failure itself, but draws no busy or stale flag. A constant draws as given, and a constant whose `label`, `line` or `blocked` is a selection draws as the selection of the whole (`lift`). */
+/** A control's subscription to its options: what it draws (the stand-in while its read waits, with the phase it stands in) and the retry. */
 export function useOptions<O>(given: Fielded<O, OptionText>) {
 	const options = lift<O, OptionText>(given, OPTION_TEXT, "options");
 	const [drawn] = useSelections([options] as const);
@@ -199,11 +176,10 @@ export function useOptions<O>(given: Fielded<O, OptionText>) {
 		isSelection(options) ? options : undefined,
 		NO_FLAGS,
 	);
-	// `Unwrap` over a generic `O` stays unresolved; it is `O`.
 	return { drawn: drawn as Drawn<O>, retry };
 }
 
-/** What the bar that submits a frame's data takes from the frame's own read: whether its filled act paints (the read waits or stands still, so the bar keeps its loaded box) and the reason it stands blocked under (the read failed or is missing). A group's read is not the form's, so it never reaches the bar. */
+/** What the bar that submits a frame's data takes from the frame's own read: whether its filled act paints (the read waits or stands still, so the bar keeps its loaded box) and the reason it stands blocked under (the read failed or is missing). */
 export function submitOf(words: Words, shape: Frame["shape"]) {
 	return {
 		waiting: shape === "waiting" || shape === "still",
@@ -220,7 +196,6 @@ export function hasBody(frame: Frame, children: ReactNode): boolean {
 	);
 }
 
-// The rows of a state in their places, a hole for each not loaded.
 function rowsOf(state: WindowState): unknown[] {
 	const rows = new Array<unknown>(state.total);
 	for (const [page, loaded] of Object.entries(state.pages) as [
@@ -235,7 +210,7 @@ function rowsOf(state: WindowState): unknown[] {
 	return rows;
 }
 
-/** A collection's side of a window read: the same query the frame holds and the leaf draws, observed with the previous query's data kept until the new one has a first page (a changed input is a new key; the old rows stay drawn). It never fetches by mounting; the view asks for the pages it mounts through `ensure`. Undefined until the first page is in. */
+/** A collection's side of a window read: the same query the frame holds and the leaf draws, observed with the previous query's data kept until the new one has a first page (a changed input is a new key; the old rows stay drawn). */
 export function useWindow(
 	read: Read<unknown> | undefined,
 ): WindowView | undefined {
@@ -286,7 +261,7 @@ export function useWindowMore(read: Read<unknown>): More {
 	return { next: moreOf(state), fetching: pending, failed, fetch };
 }
 
-/** Whether a windowed collection's mounted rows reach the last of its `count` loaded (`reachesEnd`), for its more row to fetch without a press. Hand `onLast` the highest index mounted each time the mounted rows change. `reached` holds for the count it was seen at, so a page that lands is not taken for the end again before the rows have ranged over it. */
+/** Whether a windowed collection's mounted rows reach the last of its `count` loaded (`reachesEnd`), for its more row to fetch without a press. */
 export function useReach(count: number): {
 	reached: boolean;
 	onLast: (last: number) => void;

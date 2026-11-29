@@ -1,15 +1,11 @@
 import type { Run, Runs } from "./descriptors.ts";
 
-// The words of a part and a line of parts, free of any view: docs/architecture/ui-core/words.md, "Text runs".
-
 const several = (part: Run | Runs): part is Runs => Array.isArray(part);
 
 /** A part as runs: one run alone is a run of one. */
 export const runsOf = (part: Run | Runs): Runs =>
 	several(part) ? part : [part];
 
-// Runs are strings and objects of one of the run kinds, which a React element
-// never is.
 export const isRun = (part: unknown): part is Run =>
 	typeof part === "string" ||
 	(typeof part === "object" &&
@@ -46,10 +42,10 @@ export function filled(part: Run): boolean {
 	return partText(part) !== "";
 }
 
-/** The middle dot a line of parts joins with, bound to the word before it by a no-break space and followed by a breaking space, so a line breaks after a dot, never before one: a line that breaks between two parts ends on the dot and the next starts on a word. It joins the parts of a sentence that is text (`flowRuns`) and a row's trailing age to its `beside`; a row's facts are badges and take no separator. */
+/** The middle dot a line of parts joins with, bound to the word before it by a no-break space and followed by a breaking space, so a line breaks after a dot, never before one: a line that breaks between two parts ends on the dot and the next starts on a word. */
 export const META_TAIL = "\u00a0\u00b7 ";
 
-/** A line's parts, each as the runs it draws: an empty part dropped and a `{ quoted }` run as its quoted text. One element is one part, a middle dot inside a string no more than its text: every separator on the line is the line's own, which a line break leaves at a line's end at most, never at its start. */
+/** A line's parts, each as the runs it draws: an empty part dropped and a `{ quoted }` run as its quoted text. */
 export function factParts(parts: Runs): Runs[] {
 	return parts.filter(filled).map((part) => partRuns(part));
 }

@@ -1,5 +1,3 @@
-// The decisions a Rules editor and a Picker make before they draw: docs/architecture/ui-core/components.md, "Rules editor".
-
 import type {
 	EitherValue,
 	IconName,
@@ -9,8 +7,6 @@ import type {
 	RuleValue,
 } from "./descriptors.ts";
 
-// A picked option that carries no leading form of its own leads with this
-// glyph, which marks the value as a field and not typed text.
 const PICKED_GLYPH: IconName = "Braces";
 
 export function isTyped<V extends string | null>(
@@ -19,8 +15,6 @@ export function isTyped<V extends string | null>(
 	return "typed" in value;
 }
 
-// Whether a rule's term holds a value: a pick its option, a several-pick any
-// option, a typed cell any text, a picked cell its option.
 function termSet<V extends string | null>(value: RuleValue<V>): boolean {
 	if (value.pick) return value.pick.value !== undefined;
 	if (value.picks) return value.picks.value.length > 0;
@@ -43,8 +37,6 @@ function labelsOf<V extends string | null>(
 	);
 }
 
-// What a rule's term holds, in words: the labels of its picked options, or the
-// typed text; none while it holds nothing.
 function termHeld<V extends string | null>(value: RuleValue<V>): string[] {
 	if (value.pick) {
 		const { options, value: held } = value.pick;
@@ -56,9 +48,6 @@ function termHeld<V extends string | null>(value: RuleValue<V>): string[] {
 	return held.picked === undefined ? [] : labelsOf(options, [held.picked]);
 }
 
-// What names a rule's remove act, so six rows' acts are six names: its first
-// term's label, then what the rule holds (the operator between a condition's
-// field and value).
 export function ruleName<V extends string | null>(terms: RuleTerms<V>): string {
 	if (terms.from)
 		return [
@@ -75,16 +64,11 @@ export function ruleName<V extends string | null>(terms: RuleTerms<V>): string {
 	].join(", ");
 }
 
-// A pair's arrow is drawn faded until both its sides hold a value; a
-// condition draws no arrow.
 export function pairSet<V extends string | null>(terms: RuleTerms<V>): boolean {
 	if (!terms.from) return false;
 	return termSet(terms.from) && termSet(terms.to);
 }
 
-// The options of a pick that leads its picked form with a glyph: each option
-// with no leading form of its own takes `PICKED_GLYPH`, the empty choice
-// none, and the grouping is kept.
 export function marked<V extends string | null>(
 	options: readonly Option<V>[] | readonly OptionGroup<V>[],
 ): readonly Option<V>[] | readonly OptionGroup<V>[] {
@@ -93,7 +77,6 @@ export function marked<V extends string | null>(
 			? option
 			: { ...option, leading: { icon: PICKED_GLYPH } };
 	const first = options[0];
-	// A list is all options or all groups; its first member says which.
 	if (first === undefined || !("options" in first))
 		return (options as readonly Option<V>[]).map(mark);
 	return (options as readonly OptionGroup<V>[]).map((group) => ({
@@ -102,9 +85,6 @@ export function marked<V extends string | null>(
 	}));
 }
 
-// A label as the noun of a count ("Projects" folds to "5 projects"): its first
-// letter lowercased, unless its first word holds another capital (an acronym
-// or a proper noun: "API keys", "GitHub repos"), which passes through whole.
 export function nounOf(label: string): string {
 	const first = label.split(/\s/, 1)[0] ?? "";
 	if (/\p{Lu}/u.test(first.slice(1))) return label;

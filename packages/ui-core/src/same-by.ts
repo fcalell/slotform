@@ -1,12 +1,7 @@
-// A collection row's `memo` comparison, the same on both platforms. Pure.
-
 import { isPlain } from "./plain.ts";
 
 type Walked = Readonly<Record<string, unknown>>;
 
-// What structural sharing walks into: an array with no holes and no keys of its
-// own besides its items, or a plain object whose tag is an object's (no
-// `Symbol.toStringTag` of its own). Anything else is the same only as itself.
 function walked(value: unknown): value is Walked {
 	if (Array.isArray(value)) {
 		return value.length === Object.keys(value).length;
@@ -17,9 +12,6 @@ function walked(value: unknown): value is Walked {
 	);
 }
 
-// Whether structural sharing would keep `was` for `now`: the same value, or two
-// arrays or two plain objects with the same keys whose values are each the
-// same, the same way. Past 500 levels nothing is the same.
 function sameDeep(was: unknown, now: unknown, depth: number): boolean {
 	if (was === now) return true;
 	if (depth > 500 || !walked(was) || !walked(now)) return false;
@@ -33,7 +25,7 @@ function sameDeep(was: unknown, now: unknown, depth: number): boolean {
 	);
 }
 
-/** `memo`'s comparison for a collection's row: its props are equal when each is the same one, and its `by` prop (the row's item) is deeply equal to the last; a prop in `ignored` is read once, when the row mounts, and never renders it again. A read shares unchanged items only by position, so an item landing at the top hands every row below it a copy of the item above's old place; compared by value, those rows draw nothing again. */
+/** `memo`'s comparison for a collection's row: its props are equal when each is the same one, and its `by` prop (the row's item) is deeply equal to the last; a prop in `ignored` is read once, when the row mounts, and never renders it again. */
 export function sameBy<K extends string>(by: K, ...ignored: string[]) {
 	return <P extends Record<K, unknown>>(was: P, now: P): boolean => {
 		const both: readonly Walked[] = [was, now];

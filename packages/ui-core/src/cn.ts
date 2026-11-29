@@ -10,7 +10,6 @@ import {
 	WIDTHS,
 } from "./tokens.ts";
 
-// The contract's scales in the merge: docs/architecture/ui-core/tokens.md, "Composing with cn".
 const twMerge = extendTailwindMerge({
 	extend: {
 		theme: {
@@ -27,7 +26,6 @@ const twMerge = extendTailwindMerge({
 	},
 });
 
-// A role composed after a `leading-` or `tracking-` class deletes it: docs/architecture/ui-core/tokens.md, "Composing with cn".
 export function cn(...inputs: ClassValue[]): string {
 	return twMerge(clsx(inputs));
 }

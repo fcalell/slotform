@@ -13,7 +13,7 @@ Read the app's `ui/` directory and two existing screens, so a product molecule i
 Open the voice page's pinned screen of the pattern the screen implements (a list, a record, a
 settings column, a form). Where no pinned screen fits, search Mobbin for Linear's screen of that
 pattern, one query, and pin it on the voice page with the pattern it answers. The pinned screen is
-what the render is stood beside at the end.
+what the render is stood beside in step 6.
 
 ## 3. Map every part to the roster
 
@@ -43,20 +43,6 @@ A route's `loader` warms what the screen reads: `node_modules/@slotform/react/gu
 
 Shoot the screen: `slotform screens test --screen <it> --mode dark --width 320,1920 --state data,empty --shots shots/<round>`,
 adding `--open <control text>` for each layer the screen opens. Screenshot each state from step 5
-the same way. Nothing is measured by hand: a number that matters is a rule of the render walk, or it
-is dropped. A part that looks wrong on the screen but right on the specimen is a composition
-finding; one that looks wrong on the specimen too is a Slotform finding, fixed on the specimen first.
+the same way, and stand each shot beside the anchor screen from step 2.
 
 **Check:** the run passes, and a shot exists for every state.
-
-## 7. Judge
-
-A critic that did not build the screen reads the shots and the source with
-[critique](./critique.md), and stands the render beside the anchor screen from step 2: which looks
-better. A `blocking` finding holds the screen: fix it (a composition finding is yours, back to step
-4; a roster finding is Slotform's, filed as a shortfall) and shoot again, only what the fix can move. A round
-is shoot, look, fix, at most two. A `minor` finding goes on the maintainer's list and starts no
-fix. The builder never judges its own shots. The maintainer sees a screen only on `ship`, beside the
-anchor screen, with the three largest differences the critic found.
-
-**Check:** the critic's verdict is `ship`.

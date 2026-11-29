@@ -1,7 +1,6 @@
 import type { ContentTone, RosterEntry } from "./shared.ts";
 import { IMAGE_FAILED_INK, PRESS, toneOf } from "./shared.ts";
 
-// A picture a press opens full size: docs/architecture/ui-core/components.md, "Image".
 export const imageEntry: RosterEntry = {
 	props: ["src", "alt", "fit", "aspect"],
 	draws: [
@@ -44,8 +43,6 @@ export const imageEntry: RosterEntry = {
 	},
 };
 
-// The tallest an image grows, and a QR code's widest: `IMAGE_CAP_LINES` body
-// lines.
 export const IMAGE_CAP_LINES = 20;
 
 export function imageContentTone(): ContentTone {

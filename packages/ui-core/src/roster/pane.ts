@@ -2,9 +2,7 @@ import type { Fact, OptionPick, Route, Run } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
 import { FIGURES, ROWS_HOST, TEXT, WIDE_SPANS } from "./shared.ts";
 
-// A column of the Shell's place: docs/architecture/ui-core/layout.md, "Pane".
 export const paneEntry: RosterEntry = {
-	// `context`, `state` and `fill` are the web's alone.
 	props: [
 		"title",
 		"record",
@@ -123,9 +121,6 @@ export const paneEntry: RosterEntry = {
 	},
 };
 
-// A record head's fact: the base kinds and what only a head acts on: words
-// that open a sheet or go to a route, a status that moves (a pick whose options
-// carry states) and a count beside its word.
 export type RecordFact<V extends string | null = string> =
 	| Fact
 	| { label: Run; onOpen: () => void }
@@ -133,69 +128,33 @@ export type RecordFact<V extends string | null = string> =
 	| { pick: OptionPick<V> }
 	| { count: number; label: string };
 
-// A record's head under the Pane's bar: the overline and the facts line a pair apart;
-// the facts wrap at the fields rhythm, a counted fact its word beside its
-// count. The line stands at the meta line's height whichever facts it holds:
-// a fact that acts or changes (a pick, an opening fact) keeps its
-// target-height hit box and reaches past the line above and below it
-// (`factReach`), so a fact that opens joining the line moves nothing under it.
 export const ITEM_HEADER = "gap-gap";
-// A record head's picture beside its text: the thumbnail tile and the head's
-// column a stack gap apart, the tile at the top of the head (each platform
-// sets the direction and the alignment, which are overlays).
 export const ITEM_HEADER_PICTURE = "gap-stack";
 
 export const ITEM_FACT = "gap-gap";
 
-// A record head's overline: the meta role, never cut (each part whole while
-// it fits, on both platforms, so a figure in it is read whole), its figures
-// at one width so an age that changes moves nothing beside it.
 export const ITEM_OVERLINE = `${TEXT.variants.role.meta} ${FIGURES}`;
 
-// A record's name, or a Pane's title, that is code: the title role in the mono family.
 export const TITLE_CODE = "font-mono";
 
-// A Pane. Its head insets its bar at the page inset over one hairline: the
-// back act or (on touch) the switcher, the title, then the acts, in one row.
-// The bar is at a set height, a floor as a row's. The body insets its
-// sections at the page inset.
 export const PAGE_HEAD = "px-page border-b border-edge bg-surface";
-// A room Pane stands its head a pad off the top, on the table: the ten-foot
-// safe area is what the head's text keeps from the edge, the pad and the bar's
-// own gap over its line, so the safe area is no band of the head's surface (the
-// page inset all round would take 48 of the canvas's 540 over the bar). The
-// table shows above the bar; the bar's surface starts at the pad.
 export const PAGE_HEAD_SPACE = "pt-pad";
-// A bar is a row of controls: the control height and the gap above and below
-// (the floor counts the padding, so it is spelt as that sum).
 export const PAGE_TOP_BAR =
 	"gap-gap py-gap min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
-// A record's place in the bar: docs/architecture/ui-core/layout.md, "Bar".
 export const PAGE_WITHIN = "text-ink-meta";
 export const PAGE_WITHIN_SEP = "text-ink-mark px-gap before:content-['/']";
-// On touch the back act or the switcher reaches the page inset by its start,
-// the acts by their end, and the title stands at the inset.
-// Each reaches by what an icon act has round its glyph.
 export const PAGE_TOP_BAR_START =
 	"-ms-[calc((var(--spacing-control)-var(--spacing-icon-control))/2)]";
 export const PAGE_TOP_BAR_END =
 	"-me-[calc((var(--spacing-control)-var(--spacing-icon-control))/2)]";
 
-// A bar that holds a context pick (a scope) keeps the same floor: the pick
-// keeps its content up to three fifths of the row (`PAGE_CONTEXT`, the floor's
-// complement) and its label truncates before the title is cut below its floor.
 export const PAGE_CONTEXT = "max-w-3/5";
 export const PAGE_BODY = "gap-section p-page";
 
 export const PAGE_BODY_OVER_FOOT = "pb-section";
-// A body with no foot: docs/architecture/ui-core/layout.md, "Foot".
 export const PAGE_BODY_TOAST_SPACE =
 	"pb-[calc(2*var(--spacing-control)+2*var(--spacing-gap)+2*var(--spacing-page))]";
 export const PAGE_BODY_UNDER_TOAST =
 	"in-[main:has([data-toast])]:pb-[calc(2*var(--spacing-control)+2*var(--spacing-gap)+2*var(--spacing-page))]";
 
-// The run of rows with a third track after its two: the rows end at the reading
-// width and the track takes the rest. A subgrid draws in its parent's columns, so
-// a cap on each part's box would not bound its rows, the columns do. It is
-// `ROWS` with its columns replaced, so no `!` is needed to beat them.
 export const ROWS_MEASURED = `${ROWS_HOST} [grid-template-columns:fit-content(var(--container-measure-short))_minmax(0,1fr)_max(0px,calc(100%-var(--container-reading)))] col-span-2 *:col-span-2 ${WIDE_SPANS} gap-x-0`;

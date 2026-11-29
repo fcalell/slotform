@@ -27,24 +27,22 @@ The face is decided on its pages: [the container](./face-container.md),
 
 ## Floors
 
-A floor is a minimum a screen is judged by, each stated here once. Most are checked by looking at the
-render at 320 and 1920 in dark; the render walk holds every width and both modes. The token pair that
-meets each is in [tokens](../../../docs/architecture/ui-core/tokens.md#contrast-floors).
+A floor is a minimum a screen is judged by, each stated here once. They are checked by looking at the
+render at 320 and 1920 in dark.
 
 - **Text.** The faintest text ink reads 4.5:1 on the table, the sheet, a group, a selected row and the
   neutral state's ground, in both modes.
-- **Badge words.** 4.5:1 on the badge's fill on the canvas, the sheet and a group in both modes
-  (`badge.test.ts`), the fill a step from its ground.
+- **Badge words.** 4.5:1 on the badge's fill on the canvas, the sheet and a group in both modes, the fill a step from its ground.
 - **Non-text.** 3:1 for a control's glyph, a mark ring and `ink-mark`. A control's edge at rest is the
   hairline: its label and its fill tell it apart.
 - **Disabled.** A disabled control's text (`ink-disabled`) stands under the text floor, at about 3:1,
   which WCAG exempts.
-- **Strong edge.** `edge-strong` holds 3:1 on every soft ground in both modes (`edge.test.ts`).
+- **Strong edge.** `edge-strong` holds 3:1 on every soft ground in both modes.
 - **Body.** On touch and in a room the `body` (16 px on touch, at the default `size`) is the size
   below which iOS Safari zooms a field on focus, and no `size` knob lowers it.
 - **Row and control.** A row and a control are at least `row` and `control` (32 px, 44 px on touch, at the default `size`) tall; a
   control is never under the hit target.
-- **Hit target.** Every control is a target of 24 px, the floor the test run checks (axe `target-size`), and the design's
+- **Hit target.** Every control is a target of 24 px, and the design's
   hit target `TARGET_PX` (28 px on desktop, 44 px on touch, 44 room units in a room, the room unit being `u`).
 - **Overflow.** None, at 320 and at 1920 in dark.
 - **Keys.** Tab reaches every control with a visible ring; Escape closes a layer and returns focus;

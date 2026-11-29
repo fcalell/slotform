@@ -18,23 +18,16 @@ import {
 
 const loadingPaint = z.enum(LOADING_PAINTS);
 
-// The knobs, flat: a theme sets a knob and never a token. Everything else in
-// the contract is `tokens.ts` and moves only with it.
 const hue = z.number().min(0).lt(360);
 
 export const themeSchema = z.strictObject({
 	hue: z
 		.strictObject({
 			accent: hue.optional(),
-			// The neutrals' hue. Omitted, it is the accent's, so an accent alone
-			// tints the chrome toward it.
 			cast: hue.optional(),
 		})
 		.optional(),
-	// The control's corner radius in px; the layers derive theirs from it.
 	radius: z.number().int().min(0).max(RADIUS_MAX).optional(),
-	// The body size on the desktop in px, the base every type role, spacing
-	// role and size derives from at every density.
 	size: z.number().int().min(SIZE_MIN).max(SIZE_MAX).optional(),
 	fonts: z
 		.strictObject({
@@ -42,11 +35,7 @@ export const themeSchema = z.strictObject({
 			mono: z.string().min(1).optional(),
 		})
 		.optional(),
-	// The mode a viewer with no stored choice starts in, ahead of the system
-	// preference. Omitted, the system preference decides.
 	defaultMode: z.enum(MODES).optional(),
-	// The paint of each glyph region's waiting shape: the skeleton's pulse or the
-	// scramble. Omitted, every region pulses; a shape always does.
 	loading: z
 		.strictObject({
 			text: loadingPaint,
@@ -60,14 +49,11 @@ export const themeSchema = z.strictObject({
 export type Theme = z.input<typeof themeSchema>;
 export type ParsedTheme = z.output<typeof themeSchema>;
 
-// Every key required, so a translation that misses a word fails at the type
-// and at the schema, never in the interface.
 const countedWordSchema = z.strictObject({
 	one: z.string().min(1),
 	other: z.string().min(1),
 }) satisfies z.ZodType<CountedWord>;
 
-// A blank word spells every blank it is filled with.
 function blankWordSchema(key: BlankWordKey) {
 	const blanks: readonly string[] = BLANK_WORDS[key];
 	return z
@@ -77,8 +63,6 @@ function blankWordSchema(key: BlankWordKey) {
 		});
 }
 
-// `Object.fromEntries` widens its keys to `string`; each record is the keys
-// it maps.
 export const wordsSchema = z.strictObject({
 	...(Object.fromEntries(
 		WORD_KEYS.map((key) => [key, z.string().min(1)]),
@@ -91,8 +75,6 @@ export const wordsSchema = z.strictObject({
 	) as Record<BlankWordKey, ReturnType<typeof blankWordSchema>>),
 });
 
-// Throws an Error whose message names every offending key by its path, so a
-// consumer reads which knob it got wrong without decoding a ZodError.
 export function parseTheme(theme: Theme): ParsedTheme {
 	const result = themeSchema.safeParse(theme);
 	if (result.success) return result.data;

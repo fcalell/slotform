@@ -21,9 +21,7 @@ import type {
 import type { RosterEntry } from "./shared.ts";
 import { ANSWER, build, CARD, matrix, ROWS } from "./shared.ts";
 
-// A Section: docs/architecture/ui-core/layout.md, "Section".
 export const sectionEntry: RosterEntry = {
-	// `reorder` is the web's alone.
 	props: [
 		"title",
 		"description",
@@ -224,25 +222,14 @@ export const sectionEntry: RosterEntry = {
 	},
 };
 
-// A list row's entry: an input and the act that sends it, standing under the
-// title in the facts' place (a URL and its Import), the act's label whole
-// (on a line too narrow for both it stands under the input). `label` names the
-// input and `error` is the line under it; once the act settles the row is
-// given its result as `facts` in place of the entry.
 export interface RowEntry {
-	// The input's accessible name (a short phrase; read aloud, never drawn).
 	label: string;
 	field: FieldControl<string>;
-	// The hint drawn while the input is empty (a short phrase; truncates).
 	placeholder?: string;
 	act: Act;
-	// The line under the input (a sentence; wraps).
 	error?: string;
 }
 
-// A row's lock: why the row cannot change here, a request that holds it ("Held
-// by CR-12, Ana") or a role that cannot. The lock is a glyph named by the
-// reason; with `href` it is a link to what holds the fact, without one inert.
 export interface Lock {
 	reason: string;
 	href?: Route;
@@ -253,31 +240,31 @@ export type Row<V extends string | null = string, Q = unknown> =
 	| RowItem<V, Q>
 	| FileItem;
 
-/** One row of a Section's sheet, a fact or a thing alike: it draws whichever regions it fills, on one box. A row with a `label` stands in the sheet's two columns (the label in the first, as wide as the widest of the Pane); a row without one starts its text group at the row's start. */
+/** One row of a Section's sheet, a fact or a thing alike: it draws whichever regions it fills, on one box. */
 export interface RowItem<V extends string | null = string, Q = unknown> {
 	/** The row's React key, unique across the whole sheet, a tree's children included; the label's text, then the title's, when none is given. A row whose title is not words (a selection, `{ absent }`, a status) gives its own `key`. */
 	key?: string;
 	/** Where the row stands in a change set: its mark at the row's start, ahead of the leading mark (a set's untouched rows are `unchanged`, so the titles line up). */
 	change?: ChangeKind;
-	/** What the row is, in the aligned column ahead of its text (a short phrase; wraps to the room its title leaves), at the body role in the meta ink; `{ code }` is a machine name (a key, a path) in the code role, in the meta ink too. The column is as wide as the widest label of every list in the Pane. On touch a value stands under its label, and a label with no title, facts or entry (a switch's, an act's) stands on one line with the end group. */
+	/** What the row is, in the aligned column ahead of its text (a short phrase; wraps to the room its title leaves), at the body role in the meta ink; `{ code }` is a machine name (a key, a path) in the code role, in the meta ink too. */
 	label?: string | { code: string };
 	/** The row's leading mark: a glyph, a status, an avatar, a type's mark (its `label` names it) or a tick that chooses the row. */
 	leading?: RowLeading;
 	/** What the row names (a short phrase; truncates at its end, wraps whole while `wrap`, whether the row has a `label` or not); runs of words and `{ code }` draw the code bare in the mono, as a machine name in a row stands (`guide/face-type.md`, "Type"); the platform widens it to a `Datum`. */
 	title?: RowTitle;
-	/** What the row says of itself, in the order given: its facts (`Fact`), each one fact and each drawn as one badge, a box that never breaks inside, whole badges wrapping to the next line with no separator between them (`guide/face-badges.md`, "Badges"). A fact is short: a badge longer than its line is cut with an ellipsis inside its box, which touch cannot read, so a sentence is the row's `line`, never a fact. The badges follow the title on its line while the row is one line, and stand under it where the row is two (on touch, below the row's one-line width, or beside a mark). The words are a string (a middle dot inside it is text, not a separator) or a `{ code }` run in the mono; a `{ code }` fact alone is no badge but the row's value, the mono cut in its middle (`valueCut`) in a one-line row and whole in two. A status (`StatusMark`: its tone's mark and word; the first leads the line and the row's lock follows it, a further one is a badge of its own, as a table's several status columns on touch), what is wrong (`{ warning }`: the warning mark and its short phrase), a chip (`ChipMark`, a data value: its family's dot, none for neutral, and its word) and a boolean mark (`RowMark`: the required ring, a flag glyph, each its glyph and its `label`; with `words: false` the glyph stands alone in the end group, before the trailing value, its `label` the accessible name and the tooltip) are the marks, each its own badge with the mark inside, in the order given; the row's `lock` is a badge right after the status; a row with a mark stands its facts under its title at every width. A ring that does not hold draws nothing. The platform widens each fact, and the list, to a `Datum`. */
+	/** What the row says of itself, in the order given: its facts (`Fact`), each one fact and each drawn as one badge, a box that never breaks inside, whole badges wrapping to the next line with no separator between them (`guide/face-badges.md`, "Badges"). */
 	facts?: readonly Fact[];
-	/** The one sentence under the title: a remedy, a schedule, an error, what a setting does. It is text, never a badge: the meta ink at the meta role, runs (`Runs`, so it holds a `{ code }` or a `{ strong }` run) wrapping whole at every width, a code run moving whole to the next line. It stands after the facts' badges, and under the title where the row has no facts or they follow the title on its line, so a row with a line is at least two lines. Empty draws nothing. A fact is a short thing a row says (a word, a count, an age); a sentence goes here, never in `facts`, where it is one badge cut with an ellipsis at a narrow width, which touch cannot read. The platform widens it to a `Datum`; the painted shape is a sentence's filler. */
+	/** The one sentence under the title: a remedy, a schedule, an error, what a setting does. */
 	line?: Run | Runs;
 	/** A value in the row's end group (an age, a count, a word), cut with an ellipsis to the room the end's controls and acts leave. */
 	trailing?: RowTrailing;
-	/** What the row holds or why it cannot change here, a lock mark among the marks after the status and the warning (a short phrase); with an `href` the lock links to what holds the fact. A locked row takes no act or open, and its switch stands disabled (greyed, and read as disabled by assistive tech). It stays a prop, not a fact: it changes what the row does. */
+	/** What the row holds or why it cannot change here, a lock mark among the marks after the status and the warning (a short phrase); with an `href` the lock links to what holds the fact. */
 	lock?: string | Lock;
 	/** An input and its act under the title, in the facts' place; give `facts` back once the act settles. */
 	entry?: RowEntry;
 	/** The steps of the work the row's act pends on, one line each in the facts' place. */
 	steps?: readonly StatusMark[];
-	/** How far a running task has got, as a bar along the row's foot, in the padding under its text, so the row's height is the same with it and without: `value` of `max` (a `max` of 0 or under draws none; a `value` past it is full). The bar fills in the meta ink and turns the good tone when it reaches `max`; it is named by the title. */
+	/** How far a running task has got, as a bar along the row's foot, in the padding under its text, so the row's height is the same with it and without: `value` of `max` (a `max` of 0 or under draws none; a `value` past it is full). */
 	progress?: { value: number; max: number };
 	/** The row stands off a highlighted path: its title in the meta ink, still a hit and focusable. */
 	dim?: boolean;
@@ -293,7 +280,7 @@ export interface RowItem<V extends string | null = string, Q = unknown> {
 	more?: readonly MenuEntry[];
 	/** Where the row goes when opened; the row is current at it and at every address below it (`isCurrent`). */
 	href?: string;
-	/** Whether the row is current, whatever its `href`: `true` for the open record, or a place whose page has opened a record at an address outside its own; `false` for a second row of the open record's address (one listed twice, as a kind's page and again among the stale ones), so the record is current once. Absent, the row is current at its `href`. */
+	/** Whether the row is current, whatever its `href`: `true` for the open record, or a place whose page has opened a record at an address outside its own; `false` for a second row of the open record's address (one listed twice, as a kind's page and again among the stale ones), so the record is current once. */
 	selected?: boolean;
 	/** Opens what the row names. */
 	onOpen?: () => void;
@@ -303,7 +290,7 @@ export interface RowItem<V extends string | null = string, Q = unknown> {
 	drop?: Drop<Q>;
 	/** The row's children, which make the sheet a tree: they draw one level in under it, and its fold act folds them. */
 	children?: readonly RowItem<V, Q>[];
-	/** Whether the Section's head counts the row, Absent, a top-level row counts and a nested row (a part of its parent) does not. `false`: a top-level row that is no item of the list (an add row, a row that only points elsewhere). `true`: a nested row that is an item in its own right. */
+	/** Whether the Section's head counts the row, Absent, a top-level row counts and a nested row (a part of its parent) does not. */
 	counted?: boolean;
 	/** The key of the Section's `groups` entry the row stands in; a tree's group is its root rows', children following their parent. */
 	group?: string;
@@ -341,8 +328,6 @@ export interface FileItem {
 	onOpen?: () => void;
 }
 
-// A file's path split before its last slash: the directory in the meta
-// ink, the name (its slash first) at 500.
 export const FILE_PATH_PART = matrix({
 	base: "",
 	variants: {
@@ -353,8 +338,6 @@ export const FILE_PATH_PART = matrix({
 	},
 });
 
-// A count in its lane, four figures wide so the lanes line up down a list:
-// the diff's own marks, added in `ok`, removed in `danger`.
 export const FILE_COUNT = matrix({
 	base: "min-w-figures",
 	variants: {
@@ -368,39 +351,20 @@ export const FILE_COUNT = matrix({
 export const filePathPart = build(FILE_PATH_PART);
 export const fileCount = build(FILE_COUNT);
 
-// A file row: the path at the code role (its parts in `filePathPart`), the
-// counts at meta in their lanes (`fileCount`).
 export const FILE_PATH = "text-code leading-code font-mono";
 export const FILE_COUNTS =
 	"gap-gap tabular-nums text-meta leading-meta font-normal";
-// The web's counts give way once the path stands at its floor, before the
-// chip's label truncates: each lane, a flex item of the row (its block stands
-// as `display: contents`), shrinks at a weight (10^5) between the path's (10^7)
-// and the chip's (1), from its four figures down to its own text. A lane keeps
-// four figures while the row has the room, so the lanes line up down a list.
-// (A phone's flex items do not shrink: its lanes keep their width.)
 export const FILE_COUNT_YIELD = "basis-figures shrink-100000 min-w-min";
 
-// A section: its head paired to its body; the body's parts, each a card of
-// its own, stand a fields gap apart (`SECTION_BODY`).
 export const SECTION = "gap-gap";
-// A section's head: the head row over a blocked
-// act's reason, the title centred on the act, which sets the row's height.
-// The fold toggle's wash overhangs its start only, where its chevron stands
-// (a web overlay pulls it back).
 export const SECTION_HEAD = "gap-gap";
-// A section's title: the caption size at 500, uppercase and tracked, in the
-// meta ink. The count after it keeps its own caption look.
 export const SECTION_LABEL =
 	"text-caption leading-caption tracking-label font-medium uppercase text-ink-meta";
 export const SECTION_HEAD_ROW = "gap-stack";
-// The head's act and its more stand the gap a list row's do (`ROW_ACTS`), so the
-// more's wash does not meet the act's border.
 export const SECTION_ACTS = "gap-gap";
 
 export const SECTION_BODY = "gap-stack";
 export const SECTION_TITLE = "gap-gap";
 export const SECTION_TOGGLE = `gap-gap min-h-target px-gap rounded-row ${ANSWER}`;
 
-// A sheet: its rows on a card.
 export const GROUP = `${CARD} ${ROWS}`;

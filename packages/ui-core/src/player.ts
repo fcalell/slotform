@@ -1,18 +1,12 @@
-// The audio player's rules, free of any framework and of the sound: docs/architecture/ui-core/sound.md, "Player".
 import type { Peaks, Track } from "./descriptors.ts";
 import { type Drawn, shownText } from "./read.ts";
 import { createStore } from "./store.ts";
 import { clamp, SEEK } from "./waveform.ts";
 
-// Past this many seconds in, Previous returns to the track's start; before it,
-// it goes to the track before.
 const PREVIOUS_RESTART = 3;
 
 export const keyOf = (track: Track): string => track.key ?? track.src;
 
-// The dock's seek: the track's length, the output's once it knows one (`known`)
-// and else the track's own, and its peaks where that length is known, which
-// the dock draws as a waveform in place of a slider.
 export function dockSeek(
 	track: Track,
 	known: number,
@@ -21,8 +15,6 @@ export function dockSeek(
 	return { length, peaks: length > 0 ? track.peaks : undefined };
 }
 
-// The track `delta` places from `track` in the queue, none past either end (and
-// none for a track the queue does not hold).
 export function neighbour(
 	queue: readonly Track[],
 	track: Track | undefined,
@@ -33,7 +25,7 @@ export function neighbour(
 	return at < 0 ? undefined : queue[at + delta];
 }
 
-/** A queue that is not a list in hand: the track after and the track before `current`, each `undefined` at an end of the queue, either answered now or later (a window read's page that is yet to load). Next and Previous ask it for the loaded track, once per track and in advance, so the dock knows whether a next exists before it is pressed. */
+/** A queue that is not a list in hand: the track after and the track before `current`, each `undefined` at an end of the queue, either answered now or later (a window read's page that is yet to load). */
 export interface QueueProvider {
 	next(current: Track): Track | undefined | Promise<Track | undefined>;
 	previous(current: Track): Track | undefined | Promise<Track | undefined>;
@@ -47,8 +39,6 @@ const isProvider = (queue: TrackQueue): queue is QueueProvider =>
 
 export type Shortcut = { to: "toggle" } | { to: "skip"; by: number };
 
-// What a key does anywhere on the page that is not typing or pressing: Space
-// toggles, the horizontal arrows skip by the seek step (Shift: the fine one).
 export function shortcut(key: string, shift: boolean): Shortcut | undefined {
 	if (key === " ") return { to: "toggle" };
 	if (key === "ArrowLeft")
@@ -57,8 +47,6 @@ export function shortcut(key: string, shift: boolean): Shortcut | undefined {
 		return { to: "skip", by: shift ? SEEK.fine : SEEK.step };
 	return undefined;
 }
-
-// ── The player's store ──────────────────────────────────────────────
 
 /** What the platform's sound reports and takes: the web's `<audio>`, the phone's expo-audio player. The store drives it only through this, so one store serves both. */
 export interface Output {
@@ -85,7 +73,7 @@ export interface Output {
 	steps(previous: boolean, next: boolean): void;
 }
 
-/** The platform's sound, made when the first track loads (so a page that never plays opens no audio session, and a server render makes none), given the store's `PlayerReport` to pass the sound's events to. An app passes one to `connect`: `audioOutput()` on the web. */
+/** The platform's sound, made when the first track loads (so a page that never plays opens no audio session, and a server render makes none), given the store's `PlayerReport` to pass the sound's events to. */
 export type Engine = (report: PlayerReport) => Output;
 
 /** What the store asks of the platform that is not sound: a viewer's volume kept from one visit to the next, and a call on each frame. */
@@ -122,7 +110,7 @@ export interface PlayerState {
 
 /** The player's commands: the same functions on `player` and on what `usePlayer()` returns. */
 export interface PlayerCommands {
-	/** Plays `track`, replacing what is loaded; a track already loaded resumes where it stands. With `queue` (a list, or a provider for a list too long to hold: `windowQueue`) Next and Previous walk it; a queue is kept while the tracks played are the ones it gave. Without a track it resumes the loaded one. On the web call it from a press, since a browser holds back sound that no press asked for. */
+	/** Plays `track`, replacing what is loaded; a track already loaded resumes where it stands. */
 	play(track?: Track, queue?: TrackQueue): void;
 	/** Loads `track` paused, at its start (a cue). */
 	load(track: Track, queue?: TrackQueue): void;
@@ -184,39 +172,32 @@ export interface PlayerStore {
 const same = (a: Track | undefined, b: Track | undefined): boolean =>
 	a !== undefined && b !== undefined && keyOf(a) === keyOf(b);
 
-// What a provider said of the loaded track's neighbours: `settled` once its
-// answer is in (`track` then holds it, `undefined` at an end of the queue).
 interface Ahead {
 	settled: boolean;
 	track: Track | undefined;
 	answer: Promise<Track | undefined>;
 }
 
-/** One player: the track, its queue (a list or a provider), the play state, the volume and the clock, and the rules that move them, over a platform's `Output`. The web's `player` and the phone's are each one, differing only in the engine an app connects. */
+/** One player: the track, its queue (a list or a provider), the play state, the volume and the clock, and the rules that move them, over a platform's `Output`. */
 export function createPlayer(host: PlayerHost): PlayerStore {
 	let engine: Engine | undefined;
 	let output: Output | null = null;
-	// The track the sound holds, and whether it was told to run.
 	let loaded: Track | undefined;
 	let running = false;
 	let track: Track | undefined;
 	let queue: readonly Track[] = [];
-	// A queue that answers for the loaded track's neighbours, in place of a list.
 	let provider: QueueProvider | undefined;
 	let ahead: { next: Ahead; previous: Ahead } | undefined;
 	let playing = false;
 	let failed = false;
 	let { volume, muted } = host.recall() ?? { volume: 1, muted: false };
 	const timeline = createStore<PlayerTime>({ time: 0, duration: 0 });
-	// A start the sound could not take yet (a seek before its metadata).
 	let pending: number | undefined;
 	let cancelFrame: (() => void) | undefined;
-	// The last picture the dock drew, and the track it is of.
 	let covered: { of: Track; address: string | undefined } | undefined;
 
 	const sync = () => output?.apply(volume, muted);
 
-	// Puts the sound where the state says: the loaded track's file, running or not.
 	const drive = () => {
 		if (!engine) return;
 		if (!track) {
@@ -255,8 +236,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 		timeline.set(next);
 	};
 
-	// While it plays, the time follows the frame, so a playhead moves smoothly
-	// where a platform reports a few times a second. Only a reader of the time pays.
 	const tick = () => {
 		cancelFrame = undefined;
 		if (!output || output.paused() || timeline.size === 0) return;
@@ -270,8 +249,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 		cancelFrame = host.frame(tick);
 	};
 
-	// Asks the provider for the loaded track's neighbours, once; an answer that
-	// lands after the track changed is dropped. A provider that throws has none.
 	const ask = () => {
 		ahead = undefined;
 		if (!provider || !track) return;
@@ -317,7 +294,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 		};
 	};
 
-	// Whether `next` is a track the provider gave for the loaded one.
 	const given = (next: Track): boolean =>
 		same(ahead?.next.track, next) ||
 		same(ahead?.previous.track, next) ||
@@ -328,8 +304,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 			throw new Error(
 				"The player has no output: call connectOutput(...) before playing a track.",
 			);
-		// The queue stays while the track played is one of it; a track outside it
-		// plays alone.
 		const before = track;
 		if (tracks) {
 			if (isProvider(tracks)) {
@@ -349,13 +323,11 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 			timeline.set({ time: 0, duration: next.duration ?? 0 });
 		} else track = next;
 		playing = play;
-		// The neighbours are asked for a new track, or a new provider.
 		if (provider && (tracks || !same(before, next))) ask();
 		else if (!provider) ahead = undefined;
 		emit();
 	};
 
-	// Plays the track `way` from the loaded one, a provider's once it has answered.
 	const step = async (
 		way: "next" | "previous",
 		none?: () => void,
@@ -368,7 +340,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 		else none?.();
 	};
 
-	// Plays the track after the loaded one; `none` runs at the queue's end.
 	const advance = (none?: () => void) => {
 		if (provider) {
 			void step("next", none);
@@ -404,7 +375,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 			if (playing) commands.pause();
 			else commands.play();
 		},
-		// A seek or a volume that is not a number moves nothing.
 		seek(seconds) {
 			if (!track || Number.isNaN(seconds)) return;
 			const length =
@@ -438,7 +408,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 		},
 		playPrevious() {
 			if (provider) {
-				// Past the restart point, or with no track before it, it restarts.
 				if (timeline.get().time > PREVIOUS_RESTART) commands.seek(0);
 				else void step("previous", () => commands.seek(0));
 				return;
@@ -477,8 +446,6 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 			report.time();
 		},
 		state(isPlaying) {
-			// The sound is the truth about whether it is running: the platform or
-			// the system's media keys may pause it.
 			if (isPlaying) wake();
 			if (playing === isPlaying) return;
 			playing = isPlaying;
@@ -554,20 +521,19 @@ export interface WindowRead {
 }
 
 export interface WindowQueueOptions<Row> {
-	/** The `Track` a row of the read plays, or a promise of it: an app that signs an address per track does it here, once for each row of a page as the page loads (a page is fetched once). A promise that rejects fails the page, which the next press asks for again. */
+	/** The `Track` a row of the read plays, or a promise of it: an app that signs an address per track does it here, once for each row of a page as the page loads (a page is fetched once). */
 	track: (row: Row) => Track | Promise<Track>;
 	/** Where the track being played stands in the read's order: its row's index among all the rows the query matches (`useWindow(read).rows.findIndex((row) => row?.id === id)`). */
 	at: number;
 }
 
-/** A queue over a window read (`orpc.x.list.window(input)`), so Next and Previous walk a list too long to hold: they fetch the rows beside the playing one through the read's own pages, in the read's order and filter, and a page is fetched once. It is the order at the moment it was made; a changed query is a new queue. `player.play(track(row), windowQueue(read, { track, at }))`. */
+/** A queue over a window read (`orpc.x.list.window(input)`), so Next and Previous walk a list too long to hold: they fetch the rows beside the playing one through the read's own pages, in the read's order and filter, and a page is fetched once. */
 export function windowQueue<Row>(
 	read: WindowRead,
 	options: WindowQueueOptions<Row>,
 ): QueueProvider {
 	const { page } = read;
 	if (!page) throw new Error("windowQueue takes a window read");
-	// The pages fetched, by the index of their first row, and where each track is.
 	const blocks = new Map<number, Promise<readonly unknown[]>>();
 	const indexes = new Map<string, number>();
 	const rows = new Map<number, Track>();
@@ -578,7 +544,6 @@ export function windowQueue<Row>(
 		let block = blocks.get(start);
 		if (!block) {
 			block = page(start).then(async (answer) => {
-				// `WindowRead` types a page's rows `unknown`: they are the read's `Row`.
 				const made = await Promise.all(
 					answer.data.map((row) => options.track(row as Row)),
 				);
@@ -590,7 +555,6 @@ export function windowQueue<Row>(
 				});
 				return answer.data;
 			});
-			// A failed page is asked for again by the next press.
 			block.catch(() => blocks.delete(start));
 			blocks.set(start, block);
 		}
@@ -601,14 +565,12 @@ export function windowQueue<Row>(
 		if (index < 0) return undefined;
 		const known = rows.get(index);
 		if (known || index >= total) return known;
-		// Backwards, the page ends at the row asked for.
 		const start =
 			index < options.at && size > 0 ? Math.max(0, index - size + 1) : index;
 		await fetched(start);
 		return rows.get(index);
 	};
 
-	// The playing row's own page, which tells the page size and the total.
 	const beside = async (current: Track, way: 1 | -1) => {
 		await fetched(options.at);
 		const index = indexes.get(keyOf(current));

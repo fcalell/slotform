@@ -1,4 +1,3 @@
-// What a Form is made of on both platforms, no React: docs/architecture/ui-core/acts.md, "Forms".
 import type {
 	ChangeKind,
 	Option,
@@ -148,35 +147,33 @@ export type Hint =
 	| "lines"
 	| "json";
 
-// The type an option of a field's value takes: an enum's member, or an array's.
 type Item<V> = Extract<
 	NonNullable<V> extends readonly (infer E)[] ? E : NonNullable<V>,
 	string
 >;
 
-// The keys of an input that hold a string (or may hold none).
 type StringKey<I> = {
 	[K in keyof I]-?: NonNullable<I[K]> extends string ? K : never;
 }[keyof I];
 
-/** How one input key draws: its label and what the schema cannot say. The control, whether it is required, its values and its issue line come from the procedure's input schema. `W` is what a platform widens `options` with (a selection of them); `I` is the input the key belongs to, which names the sibling a file's name goes to. */
+/** How one input key draws: its label and what the schema cannot say. */
 export interface FieldSpec<V = unknown, W = never, I = unknown, D = string> {
 	/** The field's name, over its control (a short phrase; wraps). */
 	label: string;
 	/** Under the control (a sentence; wraps). The platform widens it to a `Datum`, so a field can say what a read says ("Saved, ends in 1234" for a secret it holds). */
 	description?: D;
-	/** What the schema cannot say about a string, named as the `Input` that draws it: `mono` (one line in the mono, `Input kind="source"`: a machine name a person types, a path, a host, a flag, an identifier, so it reads as the error under it quotes it), `prose` (many lines), `source` (many lines, mono: `Input kind="prose" source`), `code` (a one-time code's digit boxes, `Input kind="code"`: the schema's `minLength` and `maxLength` are its `length`, so they must be equal or the field throws, and the submit stays blocked until every box is filled), `secret` (a line masked as typed, `Input kind="secret"`: an API key, a token; the field shows no value it was not typed, and the form's value for it is not read into it: a secret the server holds is told by its masked form, the last characters and never the secret, which the box draws as its hint beside a Remove act that sends the field alone, `null` where the schema takes it, else the empty string, so an optional or nullable field), `date` (a day) or `file` (the file pick: the picked file is read into the string, as text, or as base64 where the schema entry has `contentEncoding: "base64"`; it takes `accept`). Two hints draw a shape the schema has no text for. `lines`: a list of strings, numbers, booleans or `null`, in a text area, one item per line; each line is trimmed and blank lines are dropped; the value sent is the array, each line read as the type the schema's `items` allows (`true` or `false` as a boolean, `null` as null, a number as a number, anything else as a string), and a line that fits none of them is the field's issue ("Line 3 isn't a value this list takes."); `values` joins the array with newlines; empty sends `null` where nullable, else `[]`. `json`: an object, a list of objects, or any value (`z.unknown()`), in a mono text area holding the JSON text, parsed when the form commits (the submit, or the field's commit): a parse error stands under the field as its issue, the parser's own message with its position where it gives one; the parsed value is sent; `values` pretty-prints with two-space indent; empty sends `null` where nullable, else the key absent where optional (a required field has nothing to send). Two hints say how a pick draws its choices: on a pick of one, `list` draws the option list (a radio per option) and `segments` the segmented row, both over a field that always holds a value (a required pick, or one with a schema `default`); on a pick of several, `list` draws the option list with a checkbox per option. Their choices are the schema's or a fixed `options` list, never a read or a function of the draft. A hint the schema does not fit throws naming the key. */
+	/** What the schema cannot say about a string, named as the `Input` that draws it: `mono` (one line in the mono, `Input kind="source"`: a machine name a person types, a path, a host, a flag, an identifier, so it reads as the error under it quotes it), `prose` (many lines), `source` (many lines, mono: `Input kind="prose" source`), `code` (a one-time code's digit boxes, `Input kind="code"`: the schema's `minLength` and `maxLength` are its `length`, so they must be equal or the field throws, and the submit stays blocked until every box is filled), `secret` (a line masked as typed, `Input kind="secret"`: an API key, a token; the field shows no value it was not typed, and the form's value for it is not read into it: a secret the server holds is told by its masked form, the last characters and never the secret, which the box draws as its hint beside a Remove act that sends the field alone, `null` where the schema takes it, else the empty string, so an optional or nullable field), `date` (a day) or `file` (the file pick: the picked file is read into the string, as text, or as base64 where the schema entry has `contentEncoding: "base64"`; it takes `accept`). */
 	control?: Hint;
 	/** The types a `control: "file"` field takes: MIME types or families (`text/csv`, `image/*`) and extensions (`.har`). JSON Schema has no form for it, so a file field says it. */
 	accept?: readonly string[];
 	/** The field stands inert and this is the reason, in the description's place (a sentence; wraps), as a row's `locked`. */
 	locked?: string;
-	/** The choices of a string field the schema does not enumerate (a read of records), or the labels of an enum's members. On a list of strings they make a pick of several. A function takes the input the fields standing before this one make (`given` included, a field with no value absent) and answers the choices, called again as that draft changes, so a pick narrows by another field, and a function may answer a read (`W`) that paints the pick while it waits; a chosen value that is no longer among them is cleared. */
+	/** The choices of a string field the schema does not enumerate (a read of records), or the labels of an enum's members. */
 	options?:
 		| readonly Option<Item<V>>[]
 		| W
 		| ((draft: Partial<I>) => readonly Option<Item<V>>[] | W);
-	/** What a pick reads while it holds nothing (a short phrase; truncates). An optional pick's empty choice takes it as its label (default "None"), as does an optional pick of several's hint; a required pick shows it as its placeholder (default "Choose"). Say what empty means where "None" would mislead: a filter reads "Any status". */
+	/** What a pick reads while it holds nothing (a short phrase; truncates). */
 	empty?: string;
 	/** On a `control: "file"` field: the input's string key that receives the picked file's name when the file is read (the field's own key holds the content), so an input of `{ file, fileName }` loses neither. */
 	name?: StringKey<I>;
@@ -204,7 +201,7 @@ export interface FormGroupOf<I, W = never, D = string, E = never> {
 /** What the caller must be allowed to do for a form to submit: an ability's action and subject (`["create", "request"]`), checked in the registered scope's organization. */
 export type Can = readonly [action: string, subject: string];
 
-/** The submit act's words and what follows it. `done` and `to` are the `Act`'s: the bar's act hands them to its host, which toasts and navigates once the procedure resolves. A form that commits by field draws no bar: it toasts `done` per field commit, and `label` and `to` have no place. */
+/** The submit act's words and what follows it. */
 export interface FormSubmit {
 	/** The act's text (default "Save"). */
 	label?: string;
@@ -218,8 +215,6 @@ export interface FormSubmit {
 
 const members = (schema: JsonSchema) => schema.anyOf ?? schema.oneOf;
 
-// Strips the `null` branch of a union (a nullable), and folds a union of
-// literals into one enum.
 function unwrap(schema: JsonSchema): { schema: JsonSchema; nullable: boolean } {
 	const type = schema.type;
 	if (Array.isArray(type) && type.includes("null")) {
@@ -260,7 +255,6 @@ const LINE_KINDS: Record<LineKind, true> = {
 const isLineKind = (kind: string): kind is LineKind =>
 	Object.hasOwn(LINE_KINDS, kind);
 
-// The types an items schema allows, or undefined where one is not a line's.
 function kindsOf(schema: JsonSchema | undefined): LineKind[] | undefined {
 	if (!schema) return undefined;
 	const union = members(schema);
@@ -270,7 +264,6 @@ function kindsOf(schema: JsonSchema | undefined): LineKind[] | undefined {
 	return all;
 }
 
-// Whether a schema is an object, a list of objects, or any value.
 function isJson(schema: JsonSchema): boolean {
 	if (schema.type === "object") return true;
 	if (schema.type === "array") {
@@ -294,7 +287,7 @@ const strings = (values: readonly unknown[]): readonly string[] => {
 	return values;
 };
 
-/** Derives the field `key` of an input schema. A pick or a switch whose schema has a `default` (zod `.default()`) always holds a value, so it is `required` (never labelled optional, no empty choice), though the input schema leaves it out of `required`. `listed` is whether the field's spec gives `options`: they make a list of strings a pick of several. Throws, naming why, when no control draws it. */
+/** Derives the field `key` of an input schema. */
 export function derive(
 	input: JsonSchema,
 	key: string,
@@ -321,9 +314,6 @@ export function isChoice(hint: Hint | undefined): hint is "list" | "segments" {
 	return hint === "list" || hint === "segments";
 }
 
-// A choice hint fits a pick of one that always holds a value (a string with
-// `options` is one, drawn from the `text` control), and `list` a pick of
-// several too.
 function fitsChoice(
 	derived: Derived,
 	hint: "list" | "segments",
@@ -479,7 +469,6 @@ function toHeld(derived: Derived, value: unknown): Held | undefined {
 		case "switch":
 			return value === true;
 		case "several":
-			// `derive` makes a several only over a list of strings.
 			return Array.isArray(value) ? (value as string[]) : undefined;
 		case "date":
 			return value instanceof Date ? day(value) : String(value);
@@ -494,7 +483,7 @@ function toHeld(derived: Derived, value: unknown): Held | undefined {
 	}
 }
 
-/** What a field's control is handed for the input's value (a number as typed, a date as `YYYY-MM-DD`), and where the input has none: for a control that types (text, a number, a date, lines, code, json) the empty string, so its box is controlled from its first render and never flips from uncontrolled once a value lands; for a required pick of several the empty list, the one empty value its key takes. A switch, a pick, an optional several and a file keep nothing as nothing. */
+/** What a field's control is handed for the input's value (a number as typed, a date as `YYYY-MM-DD`), and where the input has none: for a control that types (text, a number, a date, lines, code, json) the empty string, so its box is controlled from its first render and never flips from uncontrolled once a value lands; for a required pick of several the empty list, the one empty value its key takes. */
 export function toShown(derived: Derived, value: unknown): Held | undefined {
 	const held = toHeld(derived, value);
 	if (held !== undefined) return held;
@@ -534,7 +523,6 @@ export function emptied(
 	return derived.required ? "required" : "absent";
 }
 
-// The item a line is, in the type the schema allows: a boolean, then null, then a number, then the text.
 function lineOf(
 	line: string,
 	kinds: readonly LineKind[],
@@ -566,14 +554,12 @@ export function toInput(
 	return issue === undefined ? made : { issue };
 }
 
-// The formats zod emits with no `pattern` beside them, each as loose as the
-// server's check, so the client never refuses what the server takes.
 const FORMATS: Readonly<Record<string, RegExp>> = {
 	uri: /^\s*[a-z][a-z\d+.-]*:/i,
 	jwt: /^[^.]+\.[^.]*\.[^.]*$/,
 };
 
-/** What the schema's `checks` refuse in a value a field sends, as its issue: a string shorter or longer than its bounds or not in its format (the pattern zod emits beside it), a number outside its bounds or, for an integer, not whole. A value of another type (a list, a `Date`) is not checked. */
+/** What the schema's `checks` refuse in a value a field sends, as its issue: a string shorter or longer than its bounds or not in its format (the pattern zod emits beside it), a number outside its bounds or, for an integer, not whole. */
 export function checked(
 	checks: Checks,
 	value: unknown,
@@ -599,9 +585,6 @@ export function checked(
 		return filled(words.fewestCharacters, { min: String(minLength) });
 	if (maxLength !== undefined && value.length > maxLength)
 		return filled(words.mostCharacters, { max: String(maxLength) });
-	// Only a pattern zod emits beside a format is checked: its flags are known.
-	// A bare pattern (`.regex`) loses its flags in the schema and may not
-	// compile under `u`, so it is the server's to judge.
 	if (format === undefined) return undefined;
 	const shape = FORMATS[format] ?? (pattern && new RegExp(pattern, "u"));
 	return shape && !shape.test(value) ? words.badFormat : undefined;
@@ -655,7 +638,6 @@ function converted(
 	}
 }
 
-// Bytes as base64, in chunks the call stack takes.
 function base64Of(bytes: Uint8Array): string {
 	let binary = "";
 	for (let at = 0; at < bytes.length; at += 0x8000) {
@@ -675,9 +657,6 @@ export async function readPicked(
 		: read.text();
 }
 
-// The label as it reads inside a sentence: its first word lowered where it is
-// an ordinary capitalised word ("Project directory" → "project directory"),
-// a name or an initialism kept ("Access token", "URL").
 function inSentence(label: string): string {
 	const first = /^\p{Lu}\p{Ll}+(?=\s|$)/u.exec(label)?.[0];
 	return first === undefined
@@ -702,7 +681,7 @@ export function invalidReason(words: Words, label: string): string {
 	return filled(words.checkField, { label: inSentence(label) });
 }
 
-/** A server's sentence as a field's error: a span between backticks is a `{ code }` run, so a machine name the server words into a refusal (an issue's `message`, a procedure's own `BAD_REQUEST` message) stands boxed in the mono under the field, as V7 asks of a machine name inside a sentence: `"No package at \`apps/billing\`."`. A sentence with no span, or with a stray backtick, is itself. */
+/** A server's sentence as a field's error: a span between backticks is a `{ code }` run, so a machine name the server words into a refusal (an issue's `message`, a procedure's own `BAD_REQUEST` message) stands boxed in the mono under the field, as V7 asks of a machine name inside a sentence: `"No package at \`apps/billing\`."`. */
 export function markedRuns(sentence: string): Run | Runs {
 	const pieces = sentence.split("`");
 	if (pieces.length < 3 || pieces.length % 2 === 0) return sentence;
@@ -724,7 +703,7 @@ export interface PickWords {
 	several: string;
 }
 
-/** What a pick reads while it holds nothing, from the field's `empty` and the form's words: the empty choice's label (`none`), and the box's placeholder for one pick (`one`) and for several (`several`). A required pick says its empty word (else "Choose") and an optional pick of several says it (else "None"); an optional pick of one has the empty choice to read instead, so no placeholder. */
+/** What a pick reads while it holds nothing, from the field's `empty` and the form's words: the empty choice's label (`none`), and the box's placeholder for one pick (`one`) and for several (`several`). */
 export function pickWords(
 	field: { required: boolean; empty?: string },
 	words: { none: string; choose: string },
@@ -758,7 +737,7 @@ export function sameHeld(
 	return (a ?? empty) === (b ?? empty);
 }
 
-/** Where a field stands against its first value, `undefined` where it holds that value: `added` where it held nothing and holds a value, `removed` where it held one and holds nothing, `changed` otherwise. Nothing is the control's empty, as `sameHeld` reads it (a switch's off among them). */
+/** Where a field stands against its first value, `undefined` where it holds that value: `added` where it held nothing and holds a value, `removed` where it held one and holds nothing, `changed` otherwise. */
 export function changeOf(
 	derived: Derived,
 	first: Held | undefined,

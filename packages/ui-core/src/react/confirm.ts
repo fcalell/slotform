@@ -3,7 +3,6 @@ import type { Act, Confirmation, Decision } from "../descriptors.ts";
 import { createIdQueue, type QueueEntry } from "../queue.ts";
 import type { Words } from "../tokens.ts";
 
-// The decision queue: docs/architecture/ui-core/acts.md, "Confirm".
 export type ConfirmEntry = QueueEntry<Confirmation>;
 
 const queue = createIdQueue<Confirmation>();
@@ -13,7 +12,6 @@ export function confirm(confirmation: Confirmation): number {
 	return queue.add(confirmation);
 }
 
-// Each asked decision's answer, called once the decision leaves the queue.
 const answers = new Map<number, () => void>();
 
 /** A decision to ask: its act is the answer, so it carries its words alone. */
@@ -21,7 +19,6 @@ export interface Question extends Decision {
 	act: Pick<Act, "label" | "destructive">;
 }
 
-// A decision whose answer the caller waits on: docs/architecture/ui-core/acts.md, "Confirm".
 export function ask(question: Question): Promise<boolean> {
 	if (queue.entries.size === 0) return Promise.resolve(true);
 	return new Promise((resolve) => {
@@ -39,9 +36,6 @@ export function ask(question: Question): Promise<boolean> {
 	});
 }
 
-// The question a leave asks of an edited form: discard the edit, or keep
-// editing. It is the decision queue's, so the app passes nothing; it resolves
-// `true` to discard.
 export function askDiscard(words: Words): Promise<boolean> {
 	return ask({
 		title: words.discardEdit,
@@ -54,8 +48,6 @@ export function askDiscard(words: Words): Promise<boolean> {
 	});
 }
 
-// The decision leaves the queue: its act's work resolved, or the sheet was
-// dismissed. A second call is ignored.
 export function dismissConfirmation(id: number): void {
 	if (!queue.remove(id)) return;
 	answers.get(id)?.();

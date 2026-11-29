@@ -1,6 +1,5 @@
 import { ANSWER, build, matrix, type RosterEntry } from "./shared.ts";
 
-// What is typed or picked, by `kind`: docs/architecture/ui-core/acts.md, "Fields".
 export const inputEntry: RosterEntry = {
 	props: [
 		"label",
@@ -72,7 +71,6 @@ export const inputEntry: RosterEntry = {
 	},
 };
 
-// Many lines: the box grows with its value and stacks the budget under it.
 export const TEXT_AREA = matrix({
 	base: `rounded-control border px-pad py-gap bg-surface ${ANSWER}`,
 	variants: {
@@ -84,7 +82,6 @@ export const TEXT_AREA = matrix({
 	defaultVariants: { state: "rest" },
 });
 
-// The word budget's counter, in the error ink once over it.
 export const TEXT_AREA_BUDGET = matrix({
 	base: "text-caption leading-caption tracking-caption font-normal tabular-nums",
 	variants: {
@@ -96,9 +93,6 @@ export const TEXT_AREA_BUDGET = matrix({
 	defaultVariants: { state: "rest" },
 });
 
-// One box per digit; the row is one input and one target. A box is its digit's
-// line and the control's inset on both sides, square: it stands at that size
-// and shrinks, square, when its row is narrower than the boxes.
 export const OTP_BOX = matrix({
 	base: `w-[calc(var(--spacing-line-body)+2*var(--spacing-pad))] min-w-0 shrink aspect-square rounded-control border bg-surface ${ANSWER}`,
 	variants: {
@@ -114,13 +108,10 @@ export const textArea = build(TEXT_AREA);
 export const textAreaBudget = build(TEXT_AREA_BUDGET);
 export const otpBox = build(OTP_BOX);
 
-// A field's unit after its value, cut at the short measure.
 export const FIELD_UNIT =
 	"max-w-measure-short text-body leading-body font-normal text-ink-meta";
 
-// A text area's value: three body lines at least, a line more for each past them.
 export const TEXT_AREA_VALUE = "min-h-[calc(3*var(--spacing-line-body))]";
-// A one-time code's row of boxes and the digit in each.
 export const OTP = "gap-gap";
 
 export const OTP_DIGIT =

@@ -1,37 +1,16 @@
-// The variant matrices as data, internal with no subpath: docs/architecture/ui-core/roster.md, "Matrices".
-
 import { ANSWER, FILL_X, matrix, ROW_WASH } from "./roster/shared.ts";
 import type { AvatarStep, ChipFamily } from "./tokens.ts";
 
-// ── Motion class sets ─────────────────────────────────────────────────
-
-// The class sets a move spells: docs/architecture/ui-core/motion.md, "Moves and move class sets".
-
-// A checkbox's mark grows from 0.6 with its opacity on `fast` and leaves on
-// `instant` (Base UI keeps it mounted through the leave).
 export const CHECK_MARK =
 	"transition-[scale,opacity] duration-fast ease-out data-starting-style:scale-60 data-starting-style:opacity-0 data-ending-style:scale-60 data-ending-style:opacity-0 data-ending-style:duration-instant";
 
-// A disclosure chevron turns by transform on `fast`, in and out, instead of
-// swapping glyphs; the site names the turn (`-rotate-90` closed).
 export const CHEVRON = "transition-transform duration-fast ease-in-out";
 
-// A value that changes while shown swaps old for new: the new enters over
-// `fast`, the old leaves over it, each by opacity and a transform the site
-// names with `--swap-y` (a figure's roll: the share of its own height the old
-// leaves by and the new rises from) and `--swap-scale` (a mark's: it grows from
-// there). Neither set, it is a cross-fade. The old one's style is its end
-// state (`swap-gone`) and its animation runs from rest toward it, so it is
-// gone wherever animations are off.
 export const SWAP_IN =
 	"animate-[swap-in_var(--transition-duration-fast)_var(--ease-out)_both]";
 export const SWAP_OUT =
 	"swap-gone animate-[swap-out_var(--transition-duration-fast)_var(--ease-out)_both]";
 
-// ── Text ────────────────────────────────────────────────────────────
-
-// Emphasis inside a line: weight 500, never a size. `display`, `figure`,
-// `title` and `heading` already sit at or above it.
 export const TEXT_STRONG = matrix({
 	base: "",
 	variants: {
@@ -48,10 +27,6 @@ export const TEXT_STRONG = matrix({
 	},
 });
 
-// ── Icon ────────────────────────────────────────────────────────────
-
-// `fit` is what the icon sits beside: meta or caption text, body text, or
-// the inside of a control. Its ink is the place's (currentColor on the web).
 export const ICON = matrix({
 	base: "",
 	variants: {
@@ -64,11 +39,6 @@ export const ICON = matrix({
 	defaultVariants: { fit: "body" },
 });
 
-// ── Link ────────────────────────────────────────────────────────────
-
-// Accent ink at 500 in the type of the line it sits in. `inline` is
-// underlined at rest; `standalone` is not, and stands on the target height
-// (`LINK_TARGET`).
 export const LINK = matrix({
 	base: `font-medium text-accent-ink ${ANSWER}`,
 	variants: {
@@ -80,10 +50,6 @@ export const LINK = matrix({
 	defaultVariants: { fit: "inline" },
 });
 
-// ── Avatar ──────────────────────────────────────────────────────────
-
-// The step's fill under its initials; the image form draws the base alone. An
-// avatar is a body line and a badge's room square.
 export const AVATAR = matrix({
 	base: "rounded-full size-[calc(var(--spacing-line-body)+var(--spacing-badge))]",
 	variants: {
@@ -116,11 +82,6 @@ export const AVATAR_LABEL = matrix({
 	},
 });
 
-// ── Status ──────────────────────────────────────────────────────────
-
-// The status colour is the dot's alone; the word is meta ink in every
-// state. `idle` is the hollow dot, so it reads apart from `waiting`.
-// `running` draws no dot: a spinner stands in its place (`STATUS_SPINNER`).
 export const STATUS_DOT = matrix({
 	base: "size-dot rounded-full",
 	variants: {
@@ -135,16 +96,6 @@ export const STATUS_DOT = matrix({
 	},
 });
 
-// A state chip: the state's dot (`STATUS_DOT`, the spinner while `running`)
-// and word on the state's soft fill under the state's ink, a hairline a step
-// darker than the fill, the chip's height, corners and inset. It stands where
-// a `Status` is given its own word. Every tone leads with its dot, so a chip
-// reads as a state and says which: the neutral states (`waiting`, `idle`),
-// which share a soft of their own, opaque and apart from a disabled act's
-// fill and the sheet an outlined pill stands on, under the meta ink, are told
-// apart as in a row, the filled dot from the hollow one. They draw no edge: a
-// grey box in a grey hairline is a control's outline. A state chip is a chip:
-// its caption line between its hairlines, no height of its own.
 export const STATE_CHIP = matrix({
 	base: "rounded-chip px-pad border",
 	variants: {
@@ -160,11 +111,6 @@ export const STATE_CHIP = matrix({
 	},
 });
 
-// A row's change mark: its glyph in the kind's ink in a lane one icon wide.
-// A marked row's lane stands ahead of its label, so the marked rows of a
-// change set align; an unmarked row draws no lane. Added is `ok`, removed
-// `danger`, changed and stale `warn` (told apart by their glyphs), unchanged
-// the meta ink.
 export const CHANGE_MARK = matrix({
 	base: "size-icon",
 	variants: {
@@ -178,9 +124,6 @@ export const CHANGE_MARK = matrix({
 	},
 });
 
-// ── Chip ────────────────────────────────────────────────────────────
-
-// A data value's tag: docs/architecture/ui-core/roster.md, "Status and chips".
 export const CHIP = matrix({
 	base: "rounded-chip border gap-gap text-ink-body",
 	variants: {
@@ -196,7 +139,6 @@ export const CHIP = matrix({
 	defaultVariants: { trailing: "none", ground: "edge" },
 });
 
-// The chip's dot: docs/architecture/ui-core/roster.md, "Status and chips".
 export const CHIP_DOT = matrix({
 	base: "size-dot rounded-full shrink-0",
 	variants: {
@@ -211,14 +153,6 @@ export const CHIP_DOT = matrix({
 	},
 });
 
-// ── Field ───────────────────────────────────────────────────────────
-
-// A typing or choosing control's box: the surface with the hairline as its
-// hairline (the strong edge under the pointer, the accent when focused),
-// `edge-error` in error. It stands at the control height (the body line and
-// the gap above and below it) in a form's row and in a bar (a toolbar's
-// search box or picker) alike; `trailing` is its right inset (an in-field act
-// sits `inside` from the edge).
 export const FIELD = matrix({
 	base: `min-h-control gap-gap rounded-control border bg-surface ${ANSWER}`,
 	variants: {
@@ -234,8 +168,6 @@ export const FIELD = matrix({
 	defaultVariants: { trailing: "none", state: "rest" },
 });
 
-// ── Switch and checkbox ─────────────────────────────────────────────
-
 export const CHECKBOX = matrix({
 	base: `size-icon-control rounded-chip ${ANSWER}`,
 	variants: {
@@ -248,19 +180,6 @@ export const CHECKBOX = matrix({
 	defaultVariants: { state: "unchecked" },
 });
 
-// ── Row ─────────────────────────────────────────────────────────────
-
-// A row in a group, a list or a popover. `lines` is what it stands
-// for: one line, a title over its meta, or a setting (a label over its
-// description), or `whole`, a title wrapped to every line it needs (no
-// minimum height, the lines set it); the taller forms pad so a wrapped line
-// keeps air. Highlighted (the
-// keyboard's or the pointer's current option) under the hover wash, pressed
-// under the press wash, selected under the selection wash, and the selection
-// under the pointer a step darker. One form everywhere: the row radius at the
-// card's inset, so a row's text meets the title over its card or list and its
-// wash is rounded in a bare list and in a group alike (a row inside a card keeps
-// its role's radius), and a group draws the hairline between its rows.
 export const ROW = matrix({
 	base: `gap-gap px-pad py-gap rounded-row ${ANSWER}`,
 	variants: {
@@ -269,10 +188,6 @@ export const ROW = matrix({
 	defaultVariants: { state: "rest" },
 });
 
-// A list row's title at body size and weight 400, its ink by how it stands:
-// `name` the body ink; `dim` a row off a highlighted path, in the meta ink,
-// never faded, so it keeps the text floor. A title read as a passage (a note)
-// takes the same class sets, wrapped to every line.
 export const ROW_TITLE = matrix({
 	base: "text-body leading-body font-normal",
 	variants: {
@@ -284,9 +199,6 @@ export const ROW_TITLE = matrix({
 	defaultVariants: { lines: "name" },
 });
 
-// A row's type mark: one or two characters (`T`, `#`, `[ ]`, `{ }`) in the code
-// face at the caption size, weight 600, in the family's ink on its soft ground,
-// in a box the control's icon square, with the chip's corners.
 export const ROW_MARK = matrix({
 	base: "flex size-icon-control shrink-0 items-center justify-center rounded-chip whitespace-nowrap text-caption leading-caption font-semibold font-mono",
 	variants: {
@@ -302,9 +214,6 @@ export const ROW_MARK = matrix({
 	},
 });
 
-// One step of a row's step list: a status mark beside its label at meta
-// size, the running step in the body ink and the others (done, waiting) in
-// the meta ink; the status colour stays on the mark.
 export const ROW_STEP = matrix({
 	base: "gap-gap text-meta leading-meta font-normal",
 	variants: {
@@ -316,9 +225,6 @@ export const ROW_STEP = matrix({
 	defaultVariants: { state: "rest" },
 });
 
-// A box one line of a type role tall: a control or a skeleton bar centred on
-// the line it stands beside or in for (a checkbox on its label's line, a
-// loading line at its text's height).
 export const LINE_BOX = matrix({
 	base: "",
 	variants: {
@@ -335,11 +241,6 @@ export const LINE_BOX = matrix({
 	defaultVariants: { role: "body" },
 });
 
-// ── Menu ────────────────────────────────────────────────────────────
-
-// A menu's acts by its `lines`: a popover at the popover's width (its ground
-// and inset are `POPOVER`'s), or the rows inside a touch sheet at the
-// popover's rhythm and inset.
 export const MENU = matrix({
 	base: "",
 	variants: {
@@ -351,8 +252,6 @@ export const MENU = matrix({
 	defaultVariants: { lines: "popover" },
 });
 
-// A menu's group of rows (its acts, or the destructive acts last): the first
-// group stands alone, a group after another under a hairline between them.
 export const MENU_GROUP = matrix({
 	base: "",
 	variants: {
@@ -364,8 +263,6 @@ export const MENU_GROUP = matrix({
 	defaultVariants: { place: "first" },
 });
 
-// A menu act's label: the body role's, in `danger` for an act that removes
-// or ends something.
 export const MENU_LABEL = matrix({
 	base: "",
 	variants: {
@@ -377,11 +274,6 @@ export const MENU_LABEL = matrix({
 	defaultVariants: { kind: "act" },
 });
 
-// ── Stats meter ───────────────────────────────────────────────────────────
-
-// A meter's fill by its level (`METER_NEAR`): under in the meta ink, near in
-// the amber mark, over in `danger`; never the accent. A goal's meter reaches
-// `met` in `ok`, the good tone, and is `under` short of it.
 export const METER_FILL = matrix({
 	base: `size-full ${FILL_X}`,
 	variants: {
@@ -395,27 +287,14 @@ export const METER_FILL = matrix({
 	defaultVariants: { level: "under" },
 });
 
-// ── Image ───────────────────────────────────────────────────────────
-
-// The frame an image stands in, a hairline on the page. A thumbnail is a
-// square tile at its radius; the content fit takes its container's width and
-// the card's radius, down to the height cap, where its width narrows to its
-// aspect (the component's box) so the cap never crops the picture, and the
-// narrowed box stands centred in its container. Waiting it
-// is a skeleton and failed a group ground holding a glyph over the alt text,
-// each at the loaded height: the thumbnail's side, and the content fit's
-// aspect, which its consumer always gives since its bytes have none yet.
 export const IMAGE = matrix({
 	base: `border border-edge ${ANSWER}`,
 	variants: {
 		fit: {
 			thumb: "size-[calc(4*var(--spacing-line-body))] rounded-control",
-			// A body line and a badge's room: the picture beside a name in a bar.
 			mini: "size-[calc(var(--spacing-line-body)+var(--spacing-badge))] rounded-chip",
 			content:
 				"w-full max-h-[calc(20*var(--spacing-line-body))] self-center rounded-card",
-			// A gallery's tile: a fixed height at the picture's aspect, no wider
-			// than its container.
 			tile: "h-[calc(8*var(--spacing-line-body))] max-w-full rounded-control",
 		},
 		state: {
@@ -427,10 +306,6 @@ export const IMAGE = matrix({
 	defaultVariants: { fit: "content", state: "rest" },
 });
 
-// The picture inside its frame: a thumbnail fills its square; the content fit
-// fills the width at the image's own aspect, down to the height cap; a tile
-// fills its box (each plugin crops it from the picture's top, where a page's
-// head is).
 export const IMAGE_PICTURE = matrix({
 	base: "",
 	variants: {
@@ -444,9 +319,6 @@ export const IMAGE_PICTURE = matrix({
 	defaultVariants: { fit: "content" },
 });
 
-// ── Paint ───────────────────────────────────────────────────────────
-
-// What a part draws while its data is not here: docs/architecture/ui-core/reads.md, "Paint shapes".
 export const PAINT = matrix({
 	base: "bg-skeleton",
 	variants: {

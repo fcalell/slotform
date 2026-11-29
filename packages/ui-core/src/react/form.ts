@@ -1,4 +1,3 @@
-// The model of a form over its procedure on both platforms: docs/architecture/ui-core/acts.md, "Forms".
 import { useEffect, useRef, useState } from "react";
 import { drew, type Issue, placed } from "../acts.ts";
 import type {
@@ -50,36 +49,21 @@ import { usePort } from "./port.ts";
 import { useSelections } from "./read.ts";
 import { useWords } from "./words.ts";
 
-// A field's `options` may be a selection, which paints the pick until its read lands.
 type Options = Selection<readonly Option<string>[]>;
-// The form reads its fields through the schema at run time, never through
-// `P`: each field is a `Spec` and the input a record by key, so a field list,
-// a value or a draft of `InputOf<P>` is cast to those where it is read, and
-// the input the fields make is cast back to `InputOf<P>` where it is sent.
 type Spec = FieldSpec<unknown, Options, Record<string, string>, Datum<string>>;
 type Edits = Readonly<Record<string, Held>>;
 type Values = Readonly<Record<string, unknown>>;
 
 interface FormModelBase<P extends ProcedureCall, A> {
-	/** The procedure the form submits: its input schema gives every field its control, its optionality and its issue line, and its mutation is the submit. */
 	act: P;
-	/** The input keys the screen supplies (a scope id, a record id): sent with the input, never drawn. */
 	given?: Partial<InputOf<P>>;
-	/** The fields' first values (a form about a record). A selection paints the controls until its read lands and follows it until the viewer types; it is the form's `read` unless one is given. A submit that resolves puts the fields back to it. */
 	values?: Datum<Partial<InputOf<P>>>;
-	/** How the form commits. `submit` (the default): the bar's filled act sends every field at once. `field`: no bar; each field sends `given` and its own key when the viewer commits it (a text on leaving it or on Enter, a switch or a pick on its change, a file as it is picked) and draws its own refusal under it, so a settings page is a form that commits by field. The `submit`'s `done` is toasted per field commit and `onDone` hears each output; `label` and `to` have no place. Every required key the form does not show must be `given`, or the form throws. */
 	commit?: "submit" | "field";
-	/** The submit act's words and what follows it. */
 	submit?: FormSubmit;
-	/** Called with the output once the procedure resolves, and the input it was sent (once per field commit, when the form commits by field): the `given` keys and the fields' values as the procedure took them, a file as the string it was read into. A promise it returns (a navigation) keeps the submit pending, and the fields as sent, until it settles. */
 	onDone?: (output: OutputOf<P>, input: InputOf<P>) => unknown;
-	/** Other acts standing in the form's bar before the filled submit (a Cancel, a destructive Decline with `confirm`), drawn and run as any act of an `ActionBar`, through the same `useAct`. The last act of a bar is the filled one, so with `commit: "field"` (no submit) they stand in a bar of their own under the fields, the last of them filled. */
 	acts?: readonly A[];
-	/** What the caller must be allowed to do to submit, as an ability's `[action, subject]` in the registered scope's organization. A caller who may not stands the fields disabled and the submit blocked with the reason (the word `denied`). The act paints the form, inert, until the ability's read lands. */
 	can?: Can;
-	/** What the form's fields hold, read once for the form's frame. */
 	read?: Selection<unknown>;
-	/** The form asks one step at a time: a step is a group, or a field when the form has no groups. The open step's fields stand over the bar, whose filled act is Continue, blocked until each of the step's fields holds a value its schema accepts; Continue folds the step to its summary row (its title, then each answer a middle dot apart, and an Edit act that unfolds it) and opens the next, whose first control takes focus. The last step's act is the submit. A form that commits by field has no submit to step to, so it throws. */
 	steps?: true;
 }
 
@@ -174,7 +158,7 @@ export interface FormModel<P extends ProcedureCall, A, E = never> {
 	groups: readonly GroupModel<E>[] | undefined;
 	/** How the form commits. */
 	commit: "submit" | "field" | undefined;
-	/** The bar's acts, the submit last, and `onBlocked`, which the platform's bar calls on a press of the blocked submit (a pointer, Enter, a tap): every field is left, so each typed field's own issue stands. Undefined on a form that commits by field with no other act. */
+	/** The bar's acts, the submit last, and `onBlocked`, which the platform's bar calls on a press of the blocked submit (a pointer, Enter, a tap): every field is left, so each typed field's own issue stands. */
 	bar: { acts: (A | Act)[]; onBlocked: (() => void) | undefined } | undefined;
 	/** The form's frame: its `read`, else a selection of its `values`. */
 	read: Selection<unknown> | undefined;
@@ -188,8 +172,6 @@ export interface FormModel<P extends ProcedureCall, A, E = never> {
 	clear: () => void;
 }
 
-// The options of a pick: the schema's values (or the consumer's), with the
-// empty choice first on a field that may be left empty.
 function optionsOf(
 	derived: Derived,
 	given: Datum<readonly Option<string>[]> | undefined,
@@ -204,7 +186,7 @@ function optionsOf(
 		: [empty, ...listed];
 }
 
-/** The model of a form over its procedure. Without props (a sheet with no form) it holds nothing but `clear`. `stays`: the form stays on its page after a send, so its fields go back to `values` unless its submit goes `to` a page; one that does not (a sheet's) calls `clear` as it opens again. `platform` toasts a field commit's `done`. */
+/** The model of a form over its procedure. */
 export function useFormModel<P extends ProcedureCall, A, E = never>(
 	props: FormModelProps<P, A, E> | undefined,
 	stays: boolean,
@@ -214,25 +196,15 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	const words = useWords();
 	const send = port.useSubmit(props?.act);
 	const [draft, setDraft] = useState<Edits>({});
-	// The draft as it stands now, which a send's late answer reads against
-	// the draft it sent.
 	const now = useRef(draft);
 	useEffect(() => {
 		now.current = draft;
 	});
 	const [refused, setRefused] = useState<readonly Issue[]>([]);
-	// The refusal's first field, which takes focus: a fresh object per refusal.
 	const [seek, setSeek] = useState<{ key: string }>();
-	// The fields the viewer left since the form started over: their typed
-	// text's own issue stands.
 	const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
-	// The saved secrets the viewer is replacing: their field is the empty input.
 	const [replacing, setReplacing] = useState<readonly string[]>([]);
-	// The steps the viewer answered, by their place among the steps.
 	const [answered, setAnswered] = useState<ReadonlySet<number>>(new Set());
-	// The form starts over: the viewer's edits but those `kept` dropped, with
-	// the refusals, the secrets being replaced, the fields left, the focus a
-	// refusal asked for and the steps answered.
 	const startOver = (kept: ReadonlySet<string>) => {
 		setDraft((all) =>
 			Object.fromEntries(Object.entries(all).filter(([key]) => kept.has(key))),
@@ -244,9 +216,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		setAnswered(new Set());
 	};
 	const clear = () => startOver(new Set());
-	// The caller's ability in the route's organization, a read the form paints
-	// under until it lands; no organization answers no. The ids are those the
-	// innermost `ScopeBoundary` above registered, none under no boundary.
 	const can = props?.can;
 	const organizationId = registeredScope().organizationId;
 	const may = can && port.may(organizationId, can);
@@ -254,12 +223,9 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		? may.at((yes) => (yes ? (true as const) : words.denied))
 		: true;
 	const [loaded, allowed] = useSelections([props?.values, mayHere] as const);
-	// A group's `values` are its fields' first values, in place of the form's.
 	const groupLoaded = useSelections(
 		(props?.groups ?? []).map((group) => group.values),
 	);
-	// A field's description may be a read of its own ("Saved, ends in 1234"): it
-	// draws once it lands, and a description that waits or ended draws none.
 	const described = useSelections(
 		(props?.groups ?? [{ fields: props?.fields }])
 			.flatMap((group) =>
@@ -283,7 +249,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	if (props.steps && byField) {
 		throw new Error(`Form: ${path} commits by field, so it takes no steps`);
 	}
-	// Each field's first values: its group's `values`, else the form's.
 	const groupOf = new Map<string, number>();
 	props.groups?.forEach((group, at) => {
 		if (group.values === undefined) return;
@@ -310,7 +275,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		Object.entries(group.fields as Record<string, Spec>),
 	);
 	const given_ = (given ?? {}) as Values;
-	// The keys a file field's name goes to are the form's, not the screen's.
 	const named = new Set(
 		specs.flatMap(([, spec]) => (spec.name ? [spec.name] : [])),
 	);
@@ -349,7 +313,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 			);
 		}
 	}
-	// The scope's key comes from the route's boundary, never from the form.
 	for (const key of input.required ?? []) {
 		if (
 			key === entry.scope ||
@@ -366,8 +329,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		);
 	}
 
-	// A held pick or picks cut to the choices that stand; a value no longer among
-	// them is cleared.
 	const within = (
 		value: Held | undefined,
 		among: Datum<readonly Option<string>[]> | undefined,
@@ -383,14 +344,10 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		const derived = shown.get(key);
 		if (!derived) return undefined;
 		if (key in held) return held[key];
-		// A saved secret is never read back into its field.
 		return derived.control === "secret"
 			? undefined
 			: toShown(derived, firstOf(key));
 	};
-	// The masked form of a secret the form holds (its first value, the server's
-	// last characters, never the secret): the field draws it as its hint and
-	// stands a Remove. A required secret has no empty form to remove to.
 	const savedOf = (key: string, derived: Derived): string | undefined => {
 		const first = firstOf(key);
 		return derived.control === "secret" &&
@@ -400,22 +357,15 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 			? first
 			: undefined;
 	};
-	// A press of the submit while it is blocked, or while a typed issue waits
-	// unseen: every field is left, so each typed field's own issue stands.
 	const order = [...shown.keys()];
 	const press = () => setLeft((all) => leftWith(all, order));
 	const clearRefused = (key: string) =>
 		setRefused((all) => all.filter((issue) => issue.path[0] !== key));
 
-	// The input the fields make from a draft, why each field cannot make its
-	// part yet (in the fields' order), and the choices each field with options
-	// draws (a function of the fields before it). A change hands `onChange` the
-	// input its next draft makes.
 	const specOf = new Map(specs);
 	const make = (held: Edits) => {
 		const reasons = new Map<string, string>();
 		const sent: Record<string, unknown> = { ...given_ };
-		// What a typed text says is wrong with it, by field.
 		const wrong = new Map<string, string>();
 		const choices = new Map<string, Datum<readonly Option<string>[]>>();
 		for (const [key, derived] of shown) {
@@ -436,8 +386,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 			) {
 				value = false;
 			}
-			// A saved secret the viewer has not touched is left out: sending it
-			// would erase it.
 			if (
 				derived.control === "secret" &&
 				!(key in held) &&
@@ -465,8 +413,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 				continue;
 			}
 			if ("issue" in made) {
-				// A typed issue blocks only once its field is left, so the bar never
-				// says what the field itself does not.
 				wrong.set(key, made.issue);
 				if (left.has(key)) reasons.set(key, made.issue);
 				continue;
@@ -476,23 +422,17 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		return { reasons, sent, wrong, choices };
 	};
 	const { reasons, sent, wrong, choices } = make(draft);
-	// Why the act over `keys` cannot run: the caller may not, or the first of
-	// their fields that cannot make its input yet.
 	const blockedOver = (keys: readonly string[]) =>
 		denied ?? keys.map((key) => reasons.get(key)).find(Boolean);
-	// The viewer's change: the draft holds it, and the next render's `after`
-	// draws the input it makes.
 	const change = (key: string, next: Held) => {
 		const held = { ...draft, [key]: next };
 		setDraft(held);
 		clearRefused(key);
 	};
 
-	// A picked file goes as the string it is read into.
 	const wire = async (made: Record<string, unknown>): Promise<InputOf<P>> => {
 		const out = { ...made };
 		for (const [key, derived] of shown) {
-			// A file field holds a `PickedFile` (the control decides).
 			const file = out[key] as PickedFile | undefined;
 			if (derived.control === "file" && file) {
 				out[key] = await readPicked(file, derived.base64);
@@ -503,7 +443,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		return out as InputOf<P>;
 	};
 
-	// A form that commits by field sends `given` and the one field's key.
 	const commitField = async (key: string, derived: Derived, next: Held) => {
 		const made: Record<string, unknown> = { ...given_ };
 		if (isEmpty(derived, next)) {
@@ -535,7 +474,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		onDone?.(output, input);
 		return output;
 	};
-	// A file's, a list's and json's commit is no draft's save, so its refusal stands under it here.
 	const commitCaught = async (key: string, derived: Derived, next: Held) => {
 		try {
 			await commitField(key, derived, next);
@@ -547,8 +485,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		}
 	};
 
-	// Takes a saved secret away: sends what an emptied field means (`null` where
-	// the schema takes it, else the empty string) for that field alone.
 	const removeSecret = async (key: string, derived: Derived) => {
 		const input = await wire({
 			...given_,
@@ -564,16 +500,12 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		return output;
 	};
 
-	// What a field says under its control, in the order the specs stand.
 	const saying = (key: string): string | undefined => {
 		const at = specs.findIndex(([each]) => each === key);
 		const said = described[at];
 		return said === undefined || said.painted ? undefined : said.value;
 	};
 
-	// A selection of the field's values (its group's, else the form's) hands each
-	// control its own slice, so it paints until the read lands; the stand-in
-	// stands for every slice of it.
 	const initial = (key: string, derived: Derived): Datum<Held | undefined> => {
 		const source = valuesOf(key);
 		return isSelection(source)
@@ -593,15 +525,10 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		const derived = shown.get(key);
 		if (!derived) return [];
 		const held = key in draft ? draft[key] : initial(key, derived);
-		// A selection of the values passes `within` as it is: it is neither a
-		// string nor a list.
 		const value =
 			typeof spec.options === "function"
 				? within(held as Held | undefined, choices.get(key))
 				: held;
-		// A typed text's own issue stands once the viewer has typed it and left
-		// the field, so a half-typed value is not called wrong; the server's own
-		// sentence boxes the names it puts between backticks.
 		const said = refused.find((issue) => issue.path[0] === key)?.message;
 		const error =
 			said !== undefined
@@ -612,7 +539,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		const file = derived.control === "file";
 		const caught =
 			file || derived.control === "lines" || derived.control === "json";
-		// By field, a typed control keeps its own draft until it commits.
 		const set = (next: Held) =>
 			byField && !file
 				? caught
@@ -665,11 +591,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	};
 	const fields = specs.flatMap(([key, spec]) => field(key, spec));
 
-	// The fields stay editable while a send runs: its answer reaches only the
-	// fields left as they were sent, so what the viewer typed meanwhile is
-	// neither refused nor reset.
-	// A typed issue the viewer has not seen yet (its field not left) does not
-	// block an act over `keys`; its press shows every field's and runs nothing.
 	const shownFirst = (keys: readonly string[]) => {
 		const key = keys.find((one) => wrong.has(one) && !left.has(one));
 		if (key === undefined) return;
@@ -685,14 +606,10 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 			const input = await wire(sent);
 			const output = await send(input);
 			await onDone?.(output, input);
-			// The fields go back to `values` only where the form stays: a sheet
-			// drops its edits as it opens again and leaves over what was sent, and
-			// a form whose submit goes `to` a page is left as it was.
 			if (stays && submit?.to === undefined)
 				startOver(changedSince(shown, snapshot, now.current));
 			return output;
 		} catch (error) {
-			// A field changed since the send is past its refusal.
 			const changed = changedSince(shown, snapshot, now.current);
 			const standing = port
 				.issues(error)
@@ -702,9 +619,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 				const key = firstRefused(fields, standing);
 				if (key !== undefined) setSeek({ key });
 				drew(error);
-				// A value refusal stands under its field: where every refusal that
-				// stands names a field the form shows, the bar draws none of them
-				// again; one whose fields all changed says the press failed.
 				if (standing.every((issue) => shown.has(String(issue.path[0]))))
 					placed(error);
 			}
@@ -712,8 +626,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		}
 	};
 
-	// The runs of fields a step is: the groups, or each field on a form of fields
-	// that asks one step at a time.
 	const runs =
 		props.groups?.map((group) => ({
 			group,
@@ -733,7 +645,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 					})),
 				)
 			: undefined;
-	// The step the bar acts on; a step that opens hands its first field focus.
 	const current = states?.indexOf("current");
 	const at = current === -1 ? undefined : current;
 	const keysAt = (step: number | undefined) =>
@@ -742,7 +653,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		const key = run?.keys[0];
 		if (key !== undefined) setSeek({ key });
 	};
-	// Continue folds the open step and opens the first step left unanswered.
 	const onContinue = async () => {
 		if (at === undefined) return;
 		shownFirst(keysAt(at));

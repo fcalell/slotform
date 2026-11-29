@@ -67,20 +67,12 @@ import {
 	type Width,
 } from "./tokens.ts";
 
-// Final value strings, one per token. Emit helpers read this and never the raw
-// `Theme`, so knob resolution happens exactly once.
 export interface ResolvedTheme {
-	// The mode a viewer with no stored choice starts in; absent, the system
-	// preference decides.
 	defaultMode: Mode | undefined;
-	// The paint of each glyph region's waiting shape, every region named.
 	loading: Record<LoadingRegion, LoadingPaint>;
 	knobs: Knobs;
 	colors: Record<Mode, Record<ColorName, string>>;
-	// Each elevation as a `box-shadow` list in sRGB, since React Native's
-	// `boxShadow` parses no oklch.
 	shadows: Record<Mode, Record<ShadowElevation, string>>;
-	// The three scales density moves, each set complete on its own.
 	type: Record<
 		PixelDensity,
 		Record<TypeRole, { size: string; leading: string }>
@@ -90,18 +82,12 @@ export interface ResolvedTheme {
 	sizes: Record<PixelDensity, Record<Size, string>>;
 	radii: Record<RadiusRole, string>;
 	widths: Record<Width, string>;
-	// Native's short measure in px, since uniwind reads no `ch`.
 	nativeMeasures: Record<Measure, string>;
 	breakpoints: Record<Breakpoint, string>;
-	// The two family stacks: the knob's family, its metric fallback face, then
-	// the platform fallback.
 	fonts: Record<FontRole, string>;
-	// The motion scale as numbers: docs/architecture/ui-core/motion.md, "One table of numbers".
 	motion: {
 		durations: Record<Duration, number>;
 		loop: number;
-		// The skeleton's breath, the scramble's step, and the scales a press
-		// gives to and a lift rises to.
 		pulse: number;
 		tick: number;
 		press: number;
@@ -116,8 +102,6 @@ function motionKnob(name: MotionKnobName): number {
 	return knob.default;
 }
 
-// Three decimals with trailing zeros stripped reproduces every sheet value
-// exactly and keeps a regenerate byte-stable.
 function round3(value: number): number {
 	return Math.round(value * 1000) / 1000;
 }
@@ -135,7 +119,6 @@ interface Resolved {
 
 function format(color: Resolved): string {
 	const c = num(color.c);
-	// At zero chroma the hue is unobservable, so it is emitted as 0.
 	const h = c === "0" ? "0" : num(color.h);
 	const base = `${num(color.l)} ${c} ${h}`;
 	return color.alpha === undefined
@@ -149,7 +132,6 @@ function hueOf(hue: Hue, knobs: Knobs): number {
 	return hue;
 }
 
-// Gamut clamp: docs/architecture/ui-core/tokens.md, "Derivation".
 function literal(value: ColorValue, knobs: Knobs): Resolved {
 	const h = hueOf(value.hue, knobs);
 	return {
@@ -162,7 +144,6 @@ function literal(value: ColorValue, knobs: Knobs): Resolved {
 
 const CONTRAST_STEP = 0.005;
 
-// Contrast grounds: docs/architecture/ui-core/tokens.md, "Derivation".
 function meetGrounds(
 	color: Resolved,
 	contracts: readonly ContrastGrounds[],
@@ -191,12 +172,9 @@ function lab(color: Resolved): Lab {
 
 const BLACK: Lab = { l: 0, a: 0, b: 0 };
 
-// One resolver over the whole declaration graph, memoized per mode, so an
-// alias may point at a mix and a mix at an alias; a cycle throws by name.
 function resolveMode(mode: Mode, knobs: Knobs): Record<ColorName, string> {
 	const memo = new Map<ColorName, Resolved>();
 	const visiting = new Set<ColorName>();
-	// A contract's ground, its veil composited over it when it names one.
 	const ground = (contract: ContrastGrounds): number => {
 		const on = resolve(contract.on);
 		if (contract.under === undefined) return luminance(on.l, on.c, on.h);
@@ -226,9 +204,6 @@ function resolveMode(mode: Mode, knobs: Knobs): Record<ColorName, string> {
 			const [l, c, h] = labToOklch(
 				mixLab(from, toward, declaration.amount),
 			).map(round3);
-			// A mix toward black narrows toward the gamut's tip, so a re-hued
-			// accent's mix is clamped as its source is, at the lightness and
-			// hue it is emitted with.
 			color = {
 				l: l ?? 0,
 				c: chromaInGamut(l ?? 0, c ?? 0, h ?? 0),
@@ -277,13 +252,10 @@ function knobsOf(parsed: ParsedTheme): Knobs {
 	};
 }
 
-// A family name crosses into a `font-family` value, so it is quoted and its
-// quote and backslash escaped: no other character can end a CSS string.
 function quoted(family: string): string {
 	return `"${family.replace(/[\\"]/g, (ch) => `\\${ch}`)}"`;
 }
 
-// The family, its metric fallback face, then the platform stack.
 function fontStack(family: string, role: FontRole): string {
 	return `${quoted(family)}, ${quoted(fallbackFace(family))}, ${FONT_FALLBACKS[role]}`;
 }

@@ -1,5 +1,3 @@
-// The roster as data: docs/architecture/ui-core/roster.md, "The roster".
-
 import { actionBarEntry } from "./roster/action-bar.ts";
 import { bannerEntry } from "./roster/banner.ts";
 import { barChartEntry } from "./roster/bar-chart.ts";

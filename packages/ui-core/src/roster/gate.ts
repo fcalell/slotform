@@ -1,10 +1,7 @@
 import type { RosterEntry } from "./shared.ts";
 import { build, matrix } from "./shared.ts";
 
-// A page outside the shell: docs/architecture/ui-core/layout.md, "Gate".
 export const gateEntry: RosterEntry = {
-	// `acts` is the web's alone, an act list drawn as an `ActionBar` under the
-	// body: the phone's Gate draws its `Button`s in the body.
 	props: ["title", "description", "step", "banner", "acts", "form", "children"],
 	draws: [
 		"BLOCK_IN",
@@ -45,9 +42,6 @@ export const gateEntry: RosterEntry = {
 
 const FILL_FADE = "transition-[background-color] duration-base ease-out";
 
-// One segment of an onboarding step count at the meter's height, a gap: the steps
-// done and the current one in the meta ink, the later ones a wash; never the
-// accent. The segments share the row's width.
 export const STEP_COUNT_SEGMENT = matrix({
 	base: `h-gap rounded-chip ${FILL_FADE}`,
 	variants: {
@@ -65,18 +59,9 @@ export const stepCountSegment = build(STEP_COUNT_SEGMENT);
 export const STEP_COUNT = "gap-gap";
 export const STEP_COUNT_SEGMENTS = "gap-gap";
 
-// A page outside the shell, a Gate: the surface ground at the page inset, one
-// column at the `auth` width (a column class set is a width; the region centres
-// it). A step with a title is one stack, a fields gap between every part: the
-// mark, the count, the title, the description, the banner and the body. The mark is the avatar's size, and a
-// drawn lockup in the Gate stands taller, at `GATE_LOGO`'s height.
 export const GATE = "bg-surface p-page";
 export const GATE_COLUMN = "w-full max-w-auth";
 
-// The app's lockup is the logo (`GATE_LOCKUP`, the avatar's size) and the
-// app's name a row apart, a row of the step.
 export const GATE_LOCKUP_ROW = "gap-gap";
-// An app's drawn lockup stands in the row in place of the logo and the name,
-// its width from its own proportion, held to the row, two body lines tall.
 export const GATE_LOGO =
 	"h-[calc(2*var(--spacing-line-body))] w-auto max-w-full";

@@ -2,8 +2,6 @@ import { isThenable } from "./acts.ts";
 import { createIdQueue, type QueueEntry } from "./queue.ts";
 import type { Store } from "./store.ts";
 
-// The sheets acts open: docs/architecture/ui-core/acts.md, "Sheets an act opens".
-
 /** An open sheet: its id and the props it was opened with, the platform's sheet props (ui-core draws no sheet, so it holds them as `unknown`). */
 export type SheetEntry = QueueEntry<{ sheet: unknown }>;
 

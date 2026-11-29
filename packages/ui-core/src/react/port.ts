@@ -1,4 +1,3 @@
-// What the read hooks and the components ask of the binding that runs the reads: docs/architecture/ui-core/reads.md, "The port".
 import {
 	createContext,
 	createElement,
@@ -66,7 +65,6 @@ export interface ReadPort {
 	warm: (route: object, params: object) => void;
 }
 
-// A member asked for what only a binding has.
 function unbound(what: string): never {
 	throw new Error(
 		`${what} needs the query binding: wrap the app in \`QueryProvider\` from \`@slotform/query/tanstack-query\`.`,
@@ -75,7 +73,6 @@ function unbound(what: string): never {
 
 const NO_ANSWERS: readonly ReadAnswer[] = [];
 
-// The port with no binding mounted: docs/architecture/ui-core/reads.md, "The port".
 const UNBOUND: ReadPort = {
 	useReads<R>(
 		observed: readonly Observed[],
@@ -83,7 +80,6 @@ const UNBOUND: ReadPort = {
 	): R {
 		const [first] = observed;
 		if (first) unbound(`The read ${first.read.key}`);
-		// Without `combine`, `R` is its default, the answers.
 		return useMemo(
 			() => (combine ? combine(NO_ANSWERS) : NO_ANSWERS) as R,
 			[combine],

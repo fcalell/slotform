@@ -19,8 +19,7 @@ the data's length.
 A block that stands only with its data (a `Banner`) stands where it reads best, and what is under it
 moves once when it arrives. Place it always and give its `sentence` a selection that answers
 `undefined` when there is nothing to say: it draws nothing while the read waits and nothing then, and
-the page moves once, by its height, when the banner arrives with its data. The shift check reports
-that move and fails any other.
+the page moves once, by its height, when the banner arrives with its data.
 
 ```tsx
 <Banner tone="attention" sentence={usage.at((u) => (u.left < 10 ? "Few promotions left this month." : undefined))} />

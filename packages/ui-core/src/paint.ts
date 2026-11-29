@@ -1,5 +1,3 @@
-// What a part draws while its data is not here, free of any framework, and the live motion knobs its timing reads: docs/architecture/ui-core/reads.md, "Paint".
-
 import { record } from "./record.ts";
 import { createTicker, groupZeros } from "./scramble.ts";
 import { createStore } from "./store.ts";
@@ -11,17 +9,12 @@ import {
 	type MotionKnobName,
 } from "./tokens.ts";
 
-// The knobs' defaults (`MOTION_KNOBS` is the one source of every motion
-// number), by name. `fromEntries` types its keys as `string`; `MOTION_KNOBS`
-// names every `MotionKnobName`.
 const DEFAULTS = Object.fromEntries(
 	MOTION_KNOBS.map((knob) => [knob.name, knob.default]),
 ) as Record<MotionKnobName, number>;
 
-// The live tuning record of every motion knob: docs/architecture/ui-core/motion.md, "Tuning record".
 export const tuned: Record<MotionKnobName, number> = { ...DEFAULTS };
 
-// Tells every subscriber a knob or a loading paint moved.
 const motion = createStore(tuned);
 
 export function tune(name: MotionKnobName, value: number): void {
@@ -31,7 +24,6 @@ export function tune(name: MotionKnobName, value: number): void {
 
 export const subscribeMotion = motion.subscribe;
 
-// The paint each glyph region's waiting shape takes: docs/architecture/ui-core/reads.md, "Waiting paint".
 export const loading: Record<LoadingRegion, LoadingPaint> = record(
 	LOADING_REGIONS,
 	(): LoadingPaint => "pulse",
@@ -42,39 +34,26 @@ export function setLoading(next: Partial<Record<LoadingRegion, LoadingPaint>>) {
 	motion.emit();
 }
 
-// The paint kind of a role: titles, names and prose are text, a figure is a
-// figure and an id is an id.
 export function kindOf(role: PaintRole): LoadingRegion {
 	if (role === "figure" || role === "id") return role;
 	return "text";
 }
 
-// Roles whose region wraps over several lines: a scrambled box is one clipped
-// line, so these always pulse, each of their lines a bar.
 const WRAPS: ReadonlySet<PaintRole> = new Set(["sentence", "paragraph"]);
 
-// Whether a role's waiting region is scrambled, not pulsing: docs/architecture/ui-core/reads.md, "Waiting paint".
 export function scrambled(role: PaintRole): boolean {
 	return loading[kindOf(role)] === "scramble" && !WRAPS.has(role);
 }
 
-// The page's one clock for every scramble and busy glyph, ticking at
-// `tuned.tick`.
 export const ticker = createTicker(() => tuned.tick);
 
-// How much longer a first load's data waits: docs/architecture/ui-core/reads.md, "Timing".
 export function paintWait(elapsed: number): number {
 	if (elapsed < tuned.waitDelay) return 0;
 	return Math.max(0, tuned.waitDelay + tuned.waitMin - elapsed);
 }
 
-// Painted rows, options, messages, cells and lines of a collection or text
-// block whose length is not known.
 export const PAINT_ROWS = 4;
 
-// A thread's painted turns while its messages are not here, oldest first: an
-// ask of yours and the other author's reply, so the log paints as a
-// conversation stands, one turn at each edge.
 export const PAINT_TURNS = ["you", "other"] as const;
 
 export type PaintRole =
@@ -87,7 +66,6 @@ export type PaintRole =
 	| "figure"
 	| "id";
 
-// Lengths in characters; `at` cycles them so neighbours differ.
 const LENGTHS: Record<PaintRole, readonly number[]> = {
 	title: [22, 28, 16],
 	name: [12, 9, 15],
@@ -99,14 +77,10 @@ const LENGTHS: Record<PaintRole, readonly number[]> = {
 	id: [10, 8, 12],
 };
 
-// Figures and ids are tabular or mono digits; the rest is words.
 const DIGITS: ReadonlySet<PaintRole> = new Set(["figure", "id"]);
 
-// Letters of the filler's words, so it reads as text of that length.
 const LETTERS = "etaoinsrhldcumfpgwybvk";
 
-// Words of 3 to 7 letters, spaces between, `length` characters in all and the
-// same for the same arguments.
 export function paintText(role: PaintRole, at = 0): string {
 	const lengths = LENGTHS[role];
 	const length = lengths[Math.abs(at) % lengths.length] ?? 0;
@@ -124,19 +98,14 @@ export function paintText(role: PaintRole, at = 0): string {
 		).join("");
 		text += text ? ` ${word}` : word;
 	}
-	// Cut at the length, never on a space, so the last word is whole or short.
 	return text.slice(0, length).trimEnd().padEnd(length, "e");
 }
 
-// A role's filler as a scramble is shaped: `paintText` with a figure's zeros
-// grouped as `locale` groups its digits, so the scrambled box is the one the
-// pulse draws.
 export function paintShape(role: PaintRole, at = 0, locale?: string): string {
 	const text = paintText(role, at);
 	return role === "figure" ? groupZeros(text, locale) : text;
 }
 
-// A row region run over a painted item: docs/architecture/ui-core/reads.md, "Paint shapes".
 export function painting<T, R>(fn: (item: T) => R, item: T): R | T {
 	try {
 		return fn(item);

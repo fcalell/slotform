@@ -7,8 +7,6 @@ which token to pick. The contract subpaths export build-time data only, so each 
 own CSS from the same records and ui-core stays framework-free outside `react/*`. One subpath is Node-only:
 `./manifest`, the guide pages the UI plugins index.
 
-How it is built: [docs/architecture/ui-core.md](../../docs/architecture/ui-core.md).
-
 ## Install
 
 ```bash
@@ -27,9 +25,8 @@ The subpaths:
 - `@slotform/ui-core/emit`: the token records a plugin renders, `themeTokens`, `rootTokens`,
   `modeTokens`, `densityTokens`, `roomTokens`, `roomScope`, `roomMeasureTokens`, `roomUnitFor`,
   `nativeMeasureTokens`, `reducedMotionTokens`, `shadowUtilities`, `RAISED_GROUND_TOKENS` and
-  `SOFT_GROUND_TOKENS` ([Emit](../../docs/architecture/ui-core/tokens.md#emit)).
-- `@slotform/ui-core/cn`: `cn()`, the class merger, taught the contract's scales
-  ([Composing with cn](../../docs/architecture/ui-core/tokens.md#composing-with-cn)).
+  `SOFT_GROUND_TOKENS`.
+- `@slotform/ui-core/cn`: `cn()`, the class merger, taught the contract's scales.
 - `@slotform/ui-core/variants`: the platform-invariant variant matrices, each a cva built from a
   table, the single-class-set constants beside them, and `MATRIX_GROUPS`, every matrix by name with its axes,
   which `matrixClasses` enumerates into class sets; the prop types a component shares across plugins
@@ -145,9 +142,7 @@ The subpaths:
   triggers, which react-ui and native-ui contribute to `cliSlots.guide`.
 
 The package's `guide/` is how to design on it: the screen recipe (`screen.md`), the voice (`voice.md`:
-the anchor, its pinned screens and the floors, with the decisions on its `face-*.md` pages), the
-structure rules for building a component (`structure.md`), the critique a review of a screen runs
-(`critique.md`, its checklist on the `critique-*.md` pages), and the rules and
+the anchor, its pinned screens and the floors, with the decisions on its `face-*.md` pages), and the rules and
 shapes both platforms' screens follow, one page per topic: `places.md`, `controls.md`, `pictures.md`,
 `tone.md`, `acts.md`, `sheets.md`, `links.md`, `forms.md`, `rows.md`, `facts.md`, `frames.md`,
 `waiting.md` and `words.md`.

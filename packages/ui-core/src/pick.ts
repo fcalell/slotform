@@ -1,4 +1,3 @@
-// What a picker derives from its options and its value, in any of its fits: the search's threshold, the one-or-several split of a value, the option groups, the rows painted while they wait, whether segments are links and the link segment a location selects, the ends a segmented track holds more at than it shows. Both platforms' `Picker` draws from it.
 import type {
 	ChoiceSegment,
 	LinkSegment,
@@ -41,7 +40,7 @@ function isGrouped<V extends string | null>(
 	return first !== undefined && "options" in first;
 }
 
-/** The option a pick holds: the one equal to `value`; a pick of one holding nothing (`undefined`, as a form's untouched optional pick) holds the empty choice (the `null` option) when the list offers one, so it reads as that choice and never as a blank box. A pick of several holding nothing holds none. */
+/** The option a pick holds: the one equal to `value`; a pick of one holding nothing (`undefined`, as a form's untouched optional pick) holds the empty choice (the `null` option) when the list offers one, so it reads as that choice and never as a blank box. */
 export function pickCurrent<V extends string | null>(
 	options: readonly Option<V>[],
 	value: V | undefined,
@@ -59,7 +58,6 @@ export function paintedGroups<V extends string | null>(
 	regions: { description?: unknown; group?: unknown } = {},
 ): PickOptions<V> {
 	const options = Array.from({ length: PAINT_ROWS }, (_, at) => ({
-		// A painted option's value is filler nobody reads, whatever `V` is.
 		value: `painted-${at}` as V,
 		label: "",
 		description: regions.description === undefined ? undefined : "",
@@ -94,7 +92,7 @@ export function linkAt(
 	return found;
 }
 
-/** Which ends of a track that scrolls sideways hold more than the view shows, from its scroll offset, its room and its content's width: the start once it has scrolled, the end until it has scrolled to the end. A track that fits holds more at neither. The phone draws a cue at each (the web fades them from the scroll position alone). */
+/** Which ends of a track that scrolls sideways hold more than the view shows, from its scroll offset, its room and its content's width: the start once it has scrolled, the end until it has scrolled to the end. */
 export function scrollEdges(
 	offset: number,
 	space: number,

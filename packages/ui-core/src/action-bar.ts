@@ -1,4 +1,3 @@
-// What an action bar derives from its acts: the button fit by bar fit, the failure line's held text and each act's button kind; both platforms' `ActionBar` draws from it.
 import type { Act, ChosenCount } from "./descriptors.ts";
 import type { ActionBarFit, ButtonAct, ButtonFit } from "./variants.ts";
 

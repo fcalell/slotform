@@ -1,22 +1,10 @@
-// Writes the phone's `/motion` values into the contract: reads the JSON its
-// "Changed values" dump gives, `{ "<knob>": number }`,
-// checks every key is a `MOTION_KNOBS` name and every value inside its bounds
-// and on its step, rewrites those defaults in `src/tokens.ts` and regenerates
-// DESIGN.md. Any miss refuses the whole file, naming each.
-//
-//   pnpm --filter @slotform/ui-core motion:apply values.json
-//   pbpaste | pnpm --filter @slotform/ui-core motion:apply
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { MOTION_KNOBS, type MotionKnobName } from "../src/tokens.ts";
 
-// The one literal a knob's default is spelled by in `tokens.ts`, its entry in
-// `MOTION_DEFAULTS`: what stands before the number, so only the number changes
-// and the formatting and comments stay.
 const site = (name: MotionKnobName): RegExp =>
 	new RegExp(`(const MOTION_DEFAULTS = \\{[^}]*?\\b${name}: )[\\d.]+`);
 
-// The values a JSON text holds, or every reason it is refused.
 function parseValues(text: string): Map<MotionKnobName, number> {
 	const refused: string[] = [];
 	let parsed: unknown;
@@ -51,7 +39,6 @@ function parseValues(text: string): Map<MotionKnobName, number> {
 	return values;
 }
 
-// `tokens.ts`'s source with the given defaults in place of its own.
 function applyValues(
 	source: string,
 	values: ReadonlyMap<MotionKnobName, number>,

@@ -1,30 +1,16 @@
-// Drag arithmetic, tested without a DOM: docs/architecture/ui-core/drag.md, "Web drag".
-
 import type { Moved } from "./descriptors.ts";
 
-// The distance (px) a mouse or pen moves with the button down before the press
-// is a drag; below it the press is a click.
 const DRAG_SLOP = 4;
 
-// A finger holds this long (ms) on a row, without moving past `DRAG_DELAY_SLOP`
-// (px), before the press is a drag: a finger that moves sooner is scrolling
-// the page.
 export const DRAG_DELAY = 400;
 export const DRAG_DELAY_SLOP = 8;
 
-// The band (px) inside a scroller's edge where a drag carries it; the speed
-// (px a second) it carries it at, at the edge itself and beyond; and the time
-// (ms) the speed ramps up over from the pointer's entry into the band, so a
-// row picked up inside the band does not scroll away at once.
 export const SCROLL_EDGE = 48;
 const SCROLL_SPEED = 1440;
 const SCROLL_RAMP = 400;
 
-// The longest frame (ms) a step is measured over: a frame that ran long (a
-// stalled tab) carries the scroller no further than one at 60 Hz.
 const SCROLL_FRAME = 1000 / 60;
 
-// An accepted drag held this long (ms) over a folded branch opens it.
 export const DROP_HOLD = 600;
 
 /** What a press that has moved `distance` px is: still a press (`wait`), a drag, or a scroll the page keeps (`cancel`, a finger that moved before it was held). `held` is whether the finger's hold has run. */
@@ -49,7 +35,7 @@ export function sideOf(
 	return y < top + height / 2 ? "before" : "after";
 }
 
-/** Where `id` stands once moved to `index` of the order `ids` (the order with `id` taken out and put back at `index`): its place and its neighbours there. A neighbour that is not loaded (a hole in a window) has no id to hand, so the move is `undefined` there. */
+/** Where `id` stands once moved to `index` of the order `ids` (the order with `id` taken out and put back at `index`): its place and its neighbours there. */
 export function movedTo(
 	ids: readonly (string | undefined)[],
 	id: string,
@@ -110,12 +96,11 @@ export function moveEntry<T>(
 ): T[] {
 	const next = [...list];
 	const [entry] = next.splice(from, 1);
-	// `from` indexes the list, so the splice removed an entry.
 	next.splice(to, 0, entry as T);
 	return next;
 }
 
-/** How deep a drag at `at` stands in the edge band of a scroller whose view runs from `start` to `end`: toward -1 at the start edge, toward 1 at the end edge (each reached at the edge and beyond it), 0 in the middle. A view shorter than two bands splits at its middle. */
+/** How deep a drag at `at` stands in the edge band of a scroller whose view runs from `start` to `end`: toward -1 at the start edge, toward 1 at the end edge (each reached at the edge and beyond it), 0 in the middle. */
 export function edgeDepth(at: number, start: number, end: number): number {
 	const edge = Math.min(SCROLL_EDGE, (end - start) / 2);
 	if (edge <= 0) return 0;
@@ -143,7 +128,7 @@ export interface Band {
 	last: number;
 }
 
-/** A step at `now` of a drag in the band of `on` toward `side`: the band as it stands after it (entered afresh where the drag was in no band, or in another one or toward another side) and the `elapsed` and `since` `edgeSpeed` takes. A drag out of every band holds no band. */
+/** A step at `now` of a drag in the band of `on` toward `side`: the band as it stands after it (entered afresh where the drag was in no band, or in another one or toward another side) and the `elapsed` and `since` `edgeSpeed` takes. */
 export function bandAt(
 	band: Band | undefined,
 	on: object,

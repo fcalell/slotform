@@ -35,7 +35,6 @@ export const toastEntry: RosterEntry = {
 	},
 };
 
-// The tone is the glyph's ink alone; the toast's ground is every tone's.
 export const TOAST_STATE = matrix({
 	base: "",
 	variants: {
@@ -53,8 +52,6 @@ export const TOAST_STATE = matrix({
 
 export const toastState = build(TOAST_STATE);
 
-// A toast at its width, raised and floating, its end inset tighter for the
-// dismiss act's own box; its state is its glyph's ink (`toastState`).
 export const TOAST =
 	"w-toast pl-pad pr-gap py-gap gap-gap rounded-card bg-raised border border-edge-raised shadow-float";
 
@@ -62,8 +59,5 @@ export function toastContentTone(tone: Tone): ContentTone {
 	return toneOf(TOAST_STATE.variants.tone[tone]);
 }
 
-// A toast rises a pair as it fades in (`transform`, opacity: ease-out) and
-// sinks it fading out (ease-in); the stack closes up on `translate`
-// (ease-in-out), so the two motions keep their own curves.
 export const LAYER_TOAST =
 	"transition-[translate,transform,opacity] duration-base [transition-timing-function:var(--ease-in-out),var(--ease-out),var(--ease-out)] data-starting-style:[transform:translateY(var(--spacing-gap))] data-starting-style:opacity-0 data-ending-style:[transform:translateY(var(--spacing-gap))] data-ending-style:opacity-0 data-ending-style:[transition-timing-function:var(--ease-in-out),var(--ease-in),var(--ease-in)]";

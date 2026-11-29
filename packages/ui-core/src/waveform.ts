@@ -1,20 +1,12 @@
-// A waveform's arithmetic, free of any framework and of the canvas: docs/architecture/ui-core/sound.md, "Player".
 import type { Peaks } from "./descriptors.ts";
 
-// What the arrow keys and the page keys move a playhead by, in seconds: an arrow
-// the step, with Shift the fine step, the page keys the page.
 export const SEEK = { step: 5, fine: 1, page: 30 } as const;
 
-// The columns a waveform draws, each a stretch of the track: the lowest and
-// highest sample in it, both -1..1 (a magnitude peak is drawn symmetric).
 export interface Columns {
 	low: Float32Array;
 	high: Float32Array;
 }
 
-// The peaks reduced to `count` columns: each column takes the extremes of the
-// values its stretch of the track covers, so a width shows the same shape at any
-// resolution of peaks and a column never skips a spike.
 export function columns(peaks: Peaks, count: number): Columns {
 	const low = new Float32Array(Math.max(0, count));
 	const high = new Float32Array(Math.max(0, count));
@@ -39,11 +31,8 @@ export function columns(peaks: Peaks, count: number): Columns {
 	return { low, high };
 }
 
-// A column's width and the gap after it, and the playhead's width, in CSS
-// pixels (points on the phone).
 export const COLUMN = { width: 2, gap: 1, head: 2 } as const;
 
-// The columns a width holds, at least one.
 export function columnCount(width: number): number {
 	return Math.max(
 		1,
@@ -51,7 +40,6 @@ export function columnCount(width: number): number {
 	);
 }
 
-// A column's box in a waveform, from its top left corner.
 export interface ColumnBox {
 	left: number;
 	top: number;
@@ -59,8 +47,6 @@ export interface ColumnBox {
 	height: number;
 }
 
-// Each column's box across a waveform `width` by `height`, its edges on the
-// device's pixels (`ratio` of them to a CSS pixel or a point).
 export function columnBoxes(
 	reduced: Columns,
 	width: number,
@@ -77,7 +63,6 @@ export function columnBoxes(
 		const right = snap((index + 1) * step - COLUMN.gap, ratio);
 		const top = middle - (reduced.high[index] ?? 0) * middle;
 		const bottom = middle - (reduced.low[index] ?? 0) * middle;
-		// A silent column keeps one pixel, so the track reads as a line.
 		boxes.push({
 			left,
 			top,
@@ -88,7 +73,6 @@ export function columnBoxes(
 	return boxes;
 }
 
-// The playhead's left edge at `share` of a waveform `width` wide, kept on it.
 export function headAt(share: number, width: number, ratio: number): number {
 	return Math.min(
 		width - COLUMN.head,
@@ -104,19 +88,14 @@ export function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
 }
 
-// The share of the track a moment is at, 0..1; 0 for a track of unknown length.
 export function shareOf(at: number, duration: number): number {
 	return duration > 0 ? clamp(at / duration, 0, 1) : 0;
 }
 
-// The moment a pointer names at `x` across a box `width` wide.
 export function momentAt(x: number, width: number, duration: number): number {
 	return width > 0 ? clamp(x / width, 0, 1) * duration : 0;
 }
 
-// Where a key moves a playhead standing at `at`, or `undefined` for a key that
-// is not the waveform's. Arrows step, Shift makes the step fine, the page keys
-// jump, Home and End go to the ends; the result stays on the track.
 export function seekKey(
 	key: string,
 	shift: boolean,
@@ -144,6 +123,4 @@ export function seekKey(
 	}
 }
 
-// How tall a waveform stands: in a bar, at the control's height (the player
-// dock), or as a record's, two controls tall with cue labels over the flags.
 export type WaveformFit = "bar" | "record";

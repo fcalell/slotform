@@ -1,7 +1,6 @@
 import type { RosterEntry } from "./shared.ts";
 import { SUBGRID } from "./shared.ts";
 
-// A form is its procedure and its field labels: docs/architecture/ui-core/acts.md, "Forms".
 export const formEntry: RosterEntry = {
 	props: [
 		"act",
@@ -109,8 +108,5 @@ export const formEntry: RosterEntry = {
 
 export const FORM_GROUP = `${SUBGRID} *:col-span-2`;
 
-// A form's foot: its action bar, the last row of the form under a hairline
-// across it, at the rows' inset; in a sheet it sticks to the scroller's foot
-// on the raised ground, so what scrolls under it shows in no gutter.
 export const FORM_FOOT = "border-t border-edge p-pad";
 export const FORM_FOOT_STUCK = "sticky bottom-0 bg-raised";

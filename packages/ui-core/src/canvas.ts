@@ -1,5 +1,3 @@
-// The canvas's graph logic, framework-free: docs/architecture/ui-core/components.md, "Canvas".
-
 import type { CanvasEdge, CanvasNode, IconName } from "./descriptors.ts";
 
 export const HANDOFF_GLYPH: IconName = "ArrowRightLeft";
@@ -19,10 +17,6 @@ function link(
 	return { out, inDegree };
 }
 
-// The indices of the edges that close a cycle: a colouring walk from the
-// roots (nodes with no in-edge), then from each node still unvisited, takes
-// an edge into a node still on the walk's stack, a self-loop included, as the
-// cut. A ring with no root is cut at its first node in array order.
 function cycleCuts(
 	ids: readonly string[],
 	edges: readonly { from: string; to: string }[],
@@ -50,10 +44,6 @@ function cycleCuts(
 	return cuts;
 }
 
-// Every node id once, in path order: depth first from the roots, out-edges in
-// array order, a node with several predecessors placed after its last one. A
-// cycle is cut where `cycleCuts` finds it, so every graph terminates; an
-// edge naming an id outside `nodes` is ignored.
 export function pathOrder(
 	nodes: readonly Pick<CanvasNode, "id">[],
 	edges: readonly Pick<CanvasEdge, "from" | "to">[],
@@ -80,8 +70,6 @@ export function pathOrder(
 	return order;
 }
 
-// The ids of the edges whose target is at or before its source in `order`, in
-// edge-array order; an edge naming an id outside `order` is never back.
 export function backEdges(
 	order: readonly string[],
 	edges: readonly Pick<CanvasEdge, "id" | "from" | "to">[],

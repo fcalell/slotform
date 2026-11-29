@@ -1,6 +1,3 @@
-// OKLCH, OKLab and sRGB by Ottosson's reference matrices: docs/architecture/ui-core/tokens.md, "Derivation".
-// Internal: no subpath exports it.
-
 export interface Lab {
 	l: number;
 	a: number;
@@ -18,8 +15,6 @@ export function labToOklch(lab: Lab): [number, number, number] {
 	return [lab.l, c, h];
 }
 
-// Linear-light sRGB channels, unclamped, so a caller can tell an in-gamut
-// color from one the display would clip.
 function labToLinear(lab: Lab): [number, number, number] {
 	const l1 = (lab.l + 0.3963377774 * lab.a + 0.2158037573 * lab.b) ** 3;
 	const m1 = (lab.l - 0.1055613458 * lab.a - 0.0638541728 * lab.b) ** 3;
@@ -31,7 +26,6 @@ function labToLinear(lab: Lab): [number, number, number] {
 	];
 }
 
-// Linear-light sRGB channels in [0, 1], clamped to the gamut.
 function oklchToLinear(
 	l: number,
 	c: number,
@@ -50,7 +44,6 @@ function decode(x: number): number {
 	return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
 }
 
-// Gamma-encoded sRGB channels in [0, 255].
 export function oklchToRgb(
 	l: number,
 	c: number,
@@ -62,15 +55,11 @@ export function oklchToRgb(
 	return [r ?? 0, g ?? 0, b ?? 0];
 }
 
-// WCAG 2 relative luminance of 8-bit channels: the color a browser paints
-// and a contrast checker measures, not the unrounded one, which can pass a
-// floor its painted color misses.
 function relative(rgb: readonly number[]): number {
 	const [r, g, b] = rgb.map((x) => decode(x / 255));
 	return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
 }
 
-// The luminance of an opaque color; with `contrastRatio`, the ratio between two.
 export function luminance(l: number, c: number, h: number): number {
 	return relative(oklchToRgb(l, c, h));
 }
@@ -81,9 +70,6 @@ export interface Oklch {
 	h: number;
 }
 
-// The luminance of a veil at `alpha` drawn over an opaque ground, blended as
-// a browser composites a translucent background: the two 8-bit colors
-// blended in gamma-encoded sRGB, the result painted in 8 bits.
 export function veiledLuminance(
 	veil: Oklch,
 	alpha: number,
@@ -109,11 +95,6 @@ function inGamut(l: number, c: number, h: number): boolean {
 	);
 }
 
-// The largest chroma at or under `c` that keeps the color inside sRGB at the
-// same lightness and hue, so a re-hued accent keeps its luminance (and so its
-// contrast) and loses saturation instead of clipping to a different color.
-// The result is floored to the three decimals a token is emitted with, so
-// the emitted value is in gamut too.
 export function chromaInGamut(l: number, c: number, h: number): number {
 	if (inGamut(l, c, h)) return c;
 	let low = 0;
@@ -126,8 +107,6 @@ export function chromaInGamut(l: number, c: number, h: number): number {
 	return Math.floor(low * 1000) / 1000;
 }
 
-// `amount` of `toward` blended into `from`, in OKLab, as CSS `color-mix(in
-// oklab, from, toward amount)` does for two opaque colors.
 export function mixLab(from: Lab, toward: Lab, amount: number): Lab {
 	return {
 		l: from.l + (toward.l - from.l) * amount,

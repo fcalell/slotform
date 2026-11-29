@@ -1,4 +1,3 @@
-// The contract as a DESIGN.md, a pure function of a resolved theme: docs/architecture/ui-core/roster.md, "DESIGN.md".
 import type { ResolvedTheme } from "./derive.ts";
 import { roomUnitFor, rootTokens } from "./emit.ts";
 import {
@@ -71,8 +70,6 @@ const WEIGHT: Record<FontWeight, number> = {
 	medium: 500,
 };
 
-// What each color role is for, by use. A family's three and an avatar's two
-// share a line.
 const COLOR_USE: Record<string, string> = {
 	canvas: "the page",
 	surface: "a card, a field, a row",
@@ -225,8 +222,6 @@ const RADII: ReadonlySet<string> = new Set(RADIUS_ROLES);
 const ROLES: ReadonlySet<string> = new Set(TYPE_ROLES);
 const SPACES: ReadonlySet<string> = new Set([...SPACING_ROLES, ...SIZES]);
 
-// A color's token name: the light value bare, the dark value suffixed, so a
-// component's light entry and its `-dark` twin each name one.
 function colorName(token: string, mode: Mode): string {
 	return mode === "dark" ? `${token}-dark` : token;
 }
@@ -235,8 +230,6 @@ function kebab(name: string): string {
 	return name.toLowerCase().replace(/_/g, "-");
 }
 
-// The component sub-tokens a class list carries. Classes the format has no
-// property for (borders, weights, gaps, side paddings) stay in the matrices.
 function subTokens(
 	list: readonly string[],
 	mode: Mode,
@@ -276,8 +269,6 @@ function subTokens(
 	return out;
 }
 
-// A matrix group's label layer over the same axes (`AVATAR_LABEL` under
-// `AVATAR`) is one element with it, so the two render as one entry.
 function layeredGroups(): MatrixGroup[][] {
 	const groups: MatrixGroup[][] = [];
 	for (const matrix of MATRIX_GROUPS) {
@@ -294,8 +285,6 @@ function layeredGroups(): MatrixGroup[][] {
 	return groups;
 }
 
-// Every class set as a class list: each axis value of each layered group, then
-// each single class set beside the matrices.
 function classSets(): Array<[string, string[]]> {
 	const out: Array<[string, string[]]> = [];
 	for (const group of layeredGroups()) {
@@ -338,11 +327,8 @@ function components(): Array<[string, Record<string, string>]> {
 	return out;
 }
 
-// YAML's double-quoted scalar is JSON's string syntax.
 const q = JSON.stringify;
 
-// The front matter carries the desktop set, the default on the web; the
-// touch set is the body's table.
 function frontMatter(resolved: ResolvedTheme): string[] {
 	const lines = [
 		"---",

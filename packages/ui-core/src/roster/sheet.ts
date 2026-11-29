@@ -1,6 +1,5 @@
 import type { RosterEntry } from "./shared.ts";
 
-// A sheet holds a task: docs/architecture/ui-core/layout.md, "Sheet".
 export const sheetEntry: RosterEntry = {
 	props: [
 		"open",
@@ -77,10 +76,6 @@ export const sheetEntry: RosterEntry = {
 	},
 };
 
-// A sheet on touch, raised from the bottom edge; on the desktop a card
-// (`SHEET_DESKTOP`, a form at the sheet's width, the sheet pattern's 610 to 730,
-// not the dialog's) or a decision centred at the dialog's width, its one region
-// at the card inset.
 export const SHEET =
 	"bg-raised border-t border-edge-raised rounded-t-sheet shadow-modal";
 export const SHEET_DESKTOP =
@@ -88,42 +83,19 @@ export const SHEET_DESKTOP =
 export const SHEET_CENTERED =
 	"gap-stack w-dialog p-pad bg-raised border border-edge-raised rounded-sheet shadow-modal";
 
-// A sheet's regions in every form but the centred one: the head over a
-// hairline (its row, then a blocked submit's reason on touch), the body's
-// parts at the card inset, its sections a sections gap apart (`SHEET_PARTS`;
-// the body's form stands after them, its rows flush, the body scrolling both),
-// the foot under a hairline (its
-// line centred beside the acts) on the sheet's own ground, since on touch it
-// stands over the end of the scrolling body.
 export const SHEET_HEAD = "gap-gap px-pad py-gap border-b border-edge";
 export const SHEET_PARTS = "gap-section p-pad";
-// The head's row: the lead act, the title over the description, the end act,
-// the title centred on the acts, which set the row's height.
 export const SHEET_HEAD_ROW = "gap-gap";
 
-// A sheet with no foot ends on its last part, so the body's end keeps a sections
-// gap under it (the docked body's), not the card inset it keeps at the sides: a
-// banner or a code that closes the body stands off the sheet's bottom edge.
 export const SHEET_PARTS_END = "pb-section";
 export const SHEET_FOOT =
 	"gap-gap px-pad py-pad border-t border-edge bg-raised";
-// A sheet docked in a foot (`FOOT_DOCKED`): the foot is the raised class set, so the
-// head, the body and the foot carry no surface, radius, shadow, hairline or
-// side inset of their own, so all three share the foot's edge; the head's back
-// act stands before one column, so the title and the description share one
-// start: the title over the description a pair apart; the body keeps its sections a
-// sections gap apart, the card inset above and a sections gap below (the last row clears the submit by the gap the rows keep), the foot's line
-// beside or over the acts an acts gap apart.
 export const SHEET_DOCKED_HEAD = "gap-gap";
 export const SHEET_DOCKED_BODY = "gap-section pt-pad pb-section";
 export const SHEET_DOCKED_FOOT = "gap-gap";
-// In a foot the body's content keeps its floor whatever the head, the foot line and the log hold; the scroller around it, bounded by `dockedBodyMax`, gives below it where the region is short.
-// The floor is `DOCKED_FLOOR_ROWS` rows; under a log, `DOCKED_LOG_FLOOR_ROWS`.
 export const DOCKED_FLOOR_ROWS = 3;
 export const DOCKED_LOG_FLOOR_ROWS = 2;
-// `DOCKED_FLOOR_ROWS` rows, spelled whole: Tailwind reads a class as written.
 export const SHEET_DOCKED_FLOOR = "min-h-[calc(3*var(--spacing-row))]";
 
-// A bottom sheet slides from its edge and back to it.
 export const LAYER_SHEET_BOTTOM =
 	"transition-transform duration-base ease-out data-starting-style:translate-y-full data-ending-style:translate-y-full data-ending-style:ease-in";

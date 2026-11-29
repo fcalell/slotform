@@ -1,4 +1,3 @@
-// The hooks a host holds its acts' attempts and a control its saves with, and `createActs`: docs/architecture/ui-core/acts.md, "Act model".
 import { useRef, useState } from "react";
 import {
 	type AttemptState,
@@ -29,11 +28,9 @@ export interface Draft<T> {
 	/** How that read ended, while `ended`. */
 	endedBy: "failed" | "missing" | undefined;
 	value: T;
-	// `change` and how a save settles: docs/architecture/ui-core/acts.md, "Control saves".
 	change: (next: T, save?: () => unknown) => Promise<void> | undefined;
 }
 
-// The edit a draft keeps, by the key of the reads it was made over: docs/architecture/ui-core/acts.md, "Field values".
 interface Kept<T> {
 	key: string | undefined;
 	value: T;
@@ -46,7 +43,6 @@ function draftFor<T>(
 	return draft && draft.key === key ? draft : null;
 }
 
-// A field's value: docs/architecture/ui-core/acts.md, "Field values".
 export function useDraft<T>(
 	value: Datum<T>,
 	failed: (error: unknown, again: () => unknown) => void,
@@ -97,9 +93,6 @@ export function useDraft<T>(
 	};
 }
 
-// A draft over a read that ended stands with no value and blocked, like an act
-// over one: a change changes nothing and `say`s why, where its host draws a
-// refusal.
 export function blocked<T>(
 	draft: Draft<T>,
 	reason: string | undefined,
@@ -115,7 +108,7 @@ export function blocked<T>(
 	};
 }
 
-/** The draft a `FormField` hosts for its control's save, and the line the save's rejection draws in: the latest save's alone, cleared by the next change. Over a read that ended the control is blocked and the line holds the read's sentence once pressed, until the read answers. */
+/** The draft a `FormField` hosts for its control's save, and the line the save's rejection draws in: the latest save's alone, cleared by the next change. */
 export function useFieldDraft<T>(value: Datum<T>): {
 	draft: Draft<T>;
 	refused: string | undefined;
@@ -146,14 +139,10 @@ export function useFieldDraft<T>(value: Datum<T>): {
 
 export interface Attempt<K> {
 	pending: K | undefined;
-	// The newest attempt's rejection, until the next attempt.
 	failure: { key: K; error: unknown } | undefined;
 	attempt: (key: K, onAct: () => unknown) => void;
 }
 
-// A host's hold on its acts' attempts (`../acts.ts`): `key` names which act is attempted,
-// for a host with several. The newest attempt wins. An attempt needs no read, so the
-// port with no binding calls the act as it is.
 export function useAttempt<K = true>(): Attempt<K> {
 	const port = usePort();
 	const [state, setState] = useState<AttemptState<K>>({});
@@ -191,9 +180,6 @@ export type Attemptable = Partial<
 	Pick<Act, "onAct" | "confirm" | "done" | "to" | "label" | "destructive">
 > & { sheet?: unknown };
 
-// What an act's holder reads: which act pends (inert at once; the pending look
-// comes after `tuned.actDelay`), whether it holds its siblings (while one pends),
-// the line its failure is drawn in, and the call that attempts an act.
 export interface Acting<K> {
 	pending: K | undefined;
 	holds: boolean;
@@ -206,7 +192,6 @@ export function createActs(platform: ActPlatform): {
 	useAct: <K = true>(where: "line" | "toast") => Acting<K>;
 	useHeldDraft: <T>(value: Datum<T>) => Draft<T>;
 } {
-	// A failed toast, with a Retry that runs `again` unless the server refused it (a 4xx).
 	function failedToast(
 		port: ReadPort,
 		words: Words,
@@ -221,14 +206,11 @@ export function createActs(platform: ActPlatform): {
 		});
 	}
 
-	/** A holder's attempt of its acts, and the one sequence every act goes through: its `confirm` asked (declined, nothing runs), then its `onAct`, then its `done` toasted, then its `to` followed; an act with a `sheet` opens it (`openSheet`, with the props it holds at the press) instead of running. `where` is the place a rejection is drawn: the holder's own `line`, or a failed toast whose Retry runs the act again (its `onAct`, `done` and `to`, not asked again). The sentence is the server's refusal, else the generic one, and the toast has a Retry where the port's `retries` says so; an act refused for the connection: docs/architecture/ui-core/acts.md, "Rejections". */
 	function useAct<K = true>(where: "line" | "toast"): Acting<K> {
 		const port = usePort();
 		const words = useWords();
 		const attempt = useAttempt<K>();
 		const { pending, failure } = attempt;
-		// The act's work: `onAct`, then `done`, then `to`, each once the one before
-		// resolved (at once for an `onAct` that returns nothing).
 		const work = (act: Attemptable): unknown => {
 			const result = act.onAct?.();
 			const finish = () => {
@@ -281,7 +263,6 @@ export function createActs(platform: ActPlatform): {
 		};
 	}
 
-	/** A bare control's draft: its rejection toasts, and the toast's Retry saves the same value again, unless the server refused it (a 4xx). Over a read that ended the control is blocked and the press toasts the read's sentence. A control in a `FormField` is handed the field's draft instead (`useFieldDraft`), so the field's line draws the rejection. */
 	function useHeldDraft<T>(value: Datum<T>): Draft<T> {
 		const port = usePort();
 		const words = useWords();
@@ -289,9 +270,6 @@ export function createActs(platform: ActPlatform): {
 			failedToast(port, words, error, again),
 		);
 		const reason = endedReason(words, draft.endedBy);
-		// One sentence stands at a time: a drag or a run of keystrokes over it does
-		// not stack toasts, and it is said again once its toast has left (or the
-		// read has answered).
 		const [saidUnder, setSaid] = useState<string>();
 		const said = pressStands(reason, saidUnder);
 		return blocked(draft, reason, (sentence) => {

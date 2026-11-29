@@ -1,7 +1,5 @@
 import { readFileSync } from "node:fs";
 
-// The guide pages the UI plugins index for this package. Node-only: the name is
-// read from the package's own package.json, one level above `src/` and `dist/`.
 const { name } = JSON.parse(
 	readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 ) as { name: string };
@@ -51,29 +49,6 @@ export const uiCoreGuide = [
 	{
 		page: "face-motion",
 		trigger: "Deciding or judging what animates, or how a drag looks",
-	},
-	{
-		page: "critique",
-		trigger: "Judging a screen's shots: the critic's checklist",
-	},
-	{
-		page: "critique-shape",
-		trigger:
-			"Running the critique on a screen's shape: its pattern, its parts, truncation and rhythm",
-	},
-	{
-		page: "critique-marks",
-		trigger: "Running the critique on a screen's words, hierarchy and marks",
-	},
-	{
-		page: "critique-states",
-		trigger:
-			"Running the critique on a screen's waiting, empty, not-found, error, 320 and dark shots, and beside the anchor",
-	},
-	{
-		page: "structure",
-		trigger:
-			"Building or editing a ui component: its layout, props, contexts and class strings",
 	},
 	{
 		page: "places",

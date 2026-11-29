@@ -43,7 +43,6 @@ import {
 
 export type ShadowUtility = `shadow-${ShadowElevation}`;
 
-// The `@theme` record: docs/architecture/ui-core/tokens.md, "Emit".
 export function themeTokens(resolved: ResolvedTheme): Record<string, string> {
 	const tokens: Record<string, string> = {};
 	for (const namespace of ZEROED_NAMESPACES) tokens[namespace] = "initial";
@@ -67,7 +66,6 @@ export function themeTokens(resolved: ResolvedTheme): Record<string, string> {
 	for (const role of FONT_ROLES) {
 		tokens[`--font-${role}`] = resolved.fonts[role];
 	}
-	// The delays hold under reduced motion: docs/architecture/ui-core/motion.md, "Reduced motion".
 	for (const knob of MOTION_KNOBS) {
 		tokens[knob.cssVar] = `${knob.default}${knob.unit}`;
 	}
@@ -75,11 +73,8 @@ export function themeTokens(resolved: ResolvedTheme): Record<string, string> {
 		tokens[`--ease-${easing}`] =
 			`cubic-bezier(${resolved.motion.easings[easing].join(", ")})`;
 	}
-	// A bare `transition` takes the base rung and `out`, through the variables,
-	// so it stills with them under reduced motion.
 	tokens["--default-transition-duration"] = "var(--transition-duration-base)";
 	tokens["--default-transition-timing-function"] = "var(--ease-out)";
-	// A bare `border` and a `divide` read the hairline, so the room scales them.
 	tokens["--default-border-width"] = "var(--hairline)";
 	for (const name of COLOR_NAMES) {
 		tokens[`--color-${name}`] = resolved.colors.light[name];
@@ -87,12 +82,10 @@ export function themeTokens(resolved: ResolvedTheme): Record<string, string> {
 	return tokens;
 }
 
-// The root values outside `@theme`: docs/architecture/ui-core/tokens.md, "Emit".
 export function rootTokens(resolved: ResolvedTheme): Record<string, string> {
 	const tokens: Record<string, string> = {
 		"--hairline": `${HAIRLINE_PX}px`,
 		...ringTokens((px) => `${px}px`),
-		// The fill's share at the pulse's low (`PULSE`'s keyframes mix it).
 		"--pulse-low": `${Math.round(PULSE_LOW * 100)}%`,
 	};
 	STACK_ORDER.forEach((layer, at) => {
@@ -104,7 +97,6 @@ export function rootTokens(resolved: ResolvedTheme): Record<string, string> {
 	return tokens;
 }
 
-// One density's set: docs/architecture/ui-core/tokens.md, "Density and room".
 export function densityTokens(
 	resolved: ResolvedTheme,
 	density: PixelDensity,
@@ -123,8 +115,6 @@ export function densityTokens(
 	return tokens;
 }
 
-// A type role's size and leading, as the Tailwind v4 modifier and the
-// standalone namespace: docs/architecture/ui-core/tokens.md, "Emit".
 function typeTokens<T>(role: TypeRole, size: T, leading: T): Record<string, T> {
 	return {
 		[`--text-${role}`]: size,
@@ -133,7 +123,6 @@ function typeTokens<T>(role: TypeRole, size: T, leading: T): Record<string, T> {
 	};
 }
 
-// The focus ring's width and offsets, each px through `scale`.
 function ringTokens<T>(scale: (px: number) => T): Record<string, T> {
 	return {
 		"--focus-ring": scale(RING_PX),
@@ -142,18 +131,13 @@ function ringTokens<T>(scale: (px: number) => T): Record<string, T> {
 	};
 }
 
-// ── The room set ────────────────────────────────────────────────────
-
 const ROOM_UNIT = "--room-unit";
 
-// The room unit: docs/architecture/ui-core/tokens.md, "The room".
 function roomUnit(): string {
 	const { width, height } = ROOM_CANVAS;
 	return `max(1px, min(100vw / ${width}, 100dvh / ${height}))`;
 }
 
-// The same unit as a number, for a window of this size in px (native, which
-// has no `vw`).
 export function roomUnitFor(width: number, height: number): number {
 	return Math.max(
 		1,
@@ -161,7 +145,6 @@ export function roomUnitFor(width: number, height: number): number {
 	);
 }
 
-// The room set as one record: docs/architecture/ui-core/tokens.md, "The room".
 export function roomTokens<T>(
 	scale: (units: number) => T,
 	radius: number,
@@ -191,7 +174,6 @@ export function roomTokens<T>(
 	return tokens;
 }
 
-// Native's short measure in the room: docs/architecture/ui-core/tokens.md, "Widths".
 export function roomMeasureTokens(
 	scale: (units: number) => number,
 	size: number,
@@ -203,7 +185,6 @@ export function roomMeasureTokens(
 	return tokens;
 }
 
-// What the web declares under a room scope: docs/architecture/ui-core/tokens.md, "Emit".
 export function roomScope(
 	radius: number,
 	size: number,
@@ -216,7 +197,6 @@ export function roomScope(
 	};
 }
 
-// Every duration rung and the tick at 0: docs/architecture/ui-core/motion.md, "Reduced motion".
 const STILLED: readonly MotionKnobName[] = [...DURATIONS, "tick"];
 export function reducedMotionTokens(): Record<string, string> {
 	const tokens: Record<string, string> = {};
@@ -226,8 +206,6 @@ export function reducedMotionTokens(): Record<string, string> {
 	return tokens;
 }
 
-// One mode's values, keyed by full custom-property name: every color and
-// the two shadows.
 export function modeTokens(
 	resolved: ResolvedTheme,
 	mode: Mode,
@@ -242,22 +220,18 @@ export function modeTokens(
 	return tokens;
 }
 
-// A raised ground's hairline: docs/architecture/ui-core/tokens.md, "Edges".
 export const RAISED_GROUND_TOKENS: Record<string, string> = {
 	"--color-edge": "var(--color-edge-raised)",
 };
 
-// A soft ground's hairline: docs/architecture/ui-core/tokens.md, "Edges".
 export const SOFT_GROUND_TOKENS: Record<string, string> = {
 	"--color-edge": "var(--color-edge-strong)",
 };
 
-// The elevation utilities' declarations: docs/architecture/ui-core/tokens.md, "Emit".
 export function shadowUtilities(): Record<
 	ShadowUtility,
 	Record<string, string>
 > {
-	// The loop declares each elevation's key.
 	const utilities = {} as Record<ShadowUtility, Record<string, string>>;
 	for (const elevation of SHADOW_ELEVATIONS) {
 		utilities[`shadow-${elevation}`] = {
@@ -267,7 +241,6 @@ export function shadowUtilities(): Record<
 	return utilities;
 }
 
-// Native's short measure over the web's `ch`: docs/architecture/ui-core/tokens.md, "Widths".
 export function nativeMeasureTokens(
 	resolved: ResolvedTheme,
 ): Record<string, string> {
