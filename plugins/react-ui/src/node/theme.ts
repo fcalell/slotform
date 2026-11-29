@@ -40,7 +40,6 @@ import { DESKTOP_MEDIA, ROOM_SCOPE, TOUCH_MEDIA } from "../density.ts";
 import type { CssBlock, CssLayer, CssSourceInline } from "../types.ts";
 import { renderMediaRule, renderRule } from "./codegen.ts";
 
-// Web-only keyframe tokens: docs/architecture/ui-core/motion.md, "Web motion".
 const WEB_ONLY: Record<string, string> = {
 	"--animate-content-show":
 		"content-show var(--transition-duration-base) var(--ease-out)",
@@ -49,8 +48,6 @@ const WEB_ONLY: Record<string, string> = {
 	"--animate-spin": "spin var(--transition-duration-loop) linear infinite",
 };
 
-// The `@theme` block seeds the light palette and the touch set, then the
-// web's animations.
 export function themeBlock(resolved: ResolvedTheme): CssBlock {
 	return {
 		kind: "theme",
@@ -58,7 +55,6 @@ export function themeBlock(resolved: ResolvedTheme): CssBlock {
 	};
 }
 
-// Every contract utility is generated: docs/architecture/plugins/react-ui.md, "Stylesheet assembly".
 export function tokenSources(): CssSourceInline[] {
 	const set = (names: readonly string[]) => `{${names.join(",")}}`;
 	return [
@@ -75,8 +71,6 @@ export function tokenSources(): CssSourceInline[] {
 	];
 }
 
-// `--shadow-*` is one of the reset namespaces, so the elevation ladder ships
-// as custom utilities, each reading its mode's variable.
 export function shadowBlocks(): CssBlock[] {
 	return Object.entries(shadowUtilities()).map(([name, declarations]) => ({
 		kind: "utility",
@@ -85,13 +79,10 @@ export function shadowBlocks(): CssBlock[] {
 	}));
 }
 
-// The root's own values: the hairline, the focus ring and the light shadows,
-// which no utility reads and no mode scope has to be present for.
 export function rootLayer(resolved: ResolvedTheme): CssLayer {
 	return { name: "base", content: renderRule(":root", rootTokens(resolved)) };
 }
 
-// The desktop and room sets: docs/architecture/plugins/react-ui.md, "Density".
 const PINNED_DESKTOP = ':root[data-density="desktop"]';
 const PINNED_TOUCH = ':root[data-density="touch"]';
 
@@ -114,7 +105,6 @@ export function densityLayer(resolved: ResolvedTheme): CssLayer {
 
 const slot = (selector: string) => `${selector} & {\n\t@slot;\n}`;
 
-// The `touch:` variant: docs/architecture/plugins/react-ui.md, "Density".
 export function touchVariant(): CssBlock {
 	return {
 		kind: "variant",
@@ -127,7 +117,6 @@ export function touchVariant(): CssBlock {
 	};
 }
 
-// The size containers and their variants: docs/architecture/plugins/react-ui.md, "Size containers and variants".
 export function pageVariants(resolved: ResolvedTheme): CssBlock[] {
 	const size = resolved.knobs.size;
 	const row: CssBlock = {
@@ -185,8 +174,6 @@ export function pageVariants(resolved: ResolvedTheme): CssBlock[] {
 	return [...sized, row, rules, definitions, trail, context, time, acts];
 }
 
-// `pb-safe` keeps a bottom bar clear of the home indicator and `pt-safe` the
-// top of the column clear of the notch or status bar, under `viewport-fit=cover`.
 export function safeAreaUtilities(): CssBlock[] {
 	return [
 		{
@@ -202,7 +189,6 @@ export function safeAreaUtilities(): CssBlock[] {
 	];
 }
 
-// Each mode is a class scope in `@layer base`: docs/architecture/plugins/react-ui.md, "Modes".
 export function modeLayer(resolved: ResolvedTheme): CssLayer {
 	const rules = MODES.map((mode) =>
 		renderRule(`.${mode}`, {
@@ -223,8 +209,6 @@ export function modeLayer(resolved: ResolvedTheme): CssLayer {
 	return { name: "base", content: rules.join("\n") };
 }
 
-// Under reduced motion every duration rung is 0, so no transition or
-// animation that reads one moves.
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 export function motionLayer(): CssLayer {

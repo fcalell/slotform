@@ -22,37 +22,20 @@ import { BOX_FOCUS, useModality } from "../../lib/modality.ts";
 import { PAINT_CONTROL_HIDDEN } from "../../lib/paint.tsx";
 import type { InputKind, TextInputProps } from "./index.tsx";
 
-// The box draws the field's states: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 export const BOX = "flex items-center";
-// A focused field takes the accent edge, under the pointer and the keyboard
-// alike (the keyboard adds the ring); the hover edge yields to it.
 const FOCUS_EDGE = "has-focus-visible:border-accent";
 export const BOX_HOVER = `not-has-focus-visible:hover:border-edge-hover ${FOCUS_EDGE}`;
-// The in-field act answers its own pointer, so the box keeps its edge under it.
 export const BOX_HOVER_VALUE = `not-has-[button:hover]:not-has-focus-visible:hover:border-edge-hover ${FOCUS_EDGE}`;
 export const BOX_DISABLED = "bg-fill-disabled text-ink-disabled";
-// The value fills the box's height, border included (as an act in the box
-// does), so the element a pointer lands on is the box's size, not a line's.
 const VALUE =
 	"min-w-0 grow self-stretch -my-hairline truncate outline-none placeholder:text-ink-meta disabled:text-ink-disabled";
-// A `source` value is a command or a path that outruns a phone, so at the
-// field's own fit it is a one-line text area that wraps at any character and
-// grows the box with its lines, where a line of text would cut its end and
-// leave the rest unread (touch has no tooltip). It fills the box, border
-// included, as the input does, so the element a pointer lands on is the box's
-// size (the target floor on touch), and its padding stands one line in the
-// middle of a control's height, where the input's line stands.
 const WRAPPED =
 	"block min-w-0 grow self-stretch -my-hairline resize-none field-sizing-content py-[calc((var(--spacing-control)-1lh)/2)] wrap-anywhere outline-none placeholder:text-ink-meta disabled:text-ink-disabled";
-// A search box grows to fill the region a toolbar gives it.
 const SEARCH_BOX = "grow";
-// A number in a table cell keeps the cell's end-aligned figures.
 const CELL_NUMBER = "text-end";
 const UNIT = "shrink-0 truncate";
 const UNIT_DISABLED = "text-ink-disabled";
 
-// The whole box focuses the value, which is one line tall inside it; a press
-// on the value or on the act inside keeps its own.
 function focusValue(event: MouseEvent<HTMLDivElement>) {
 	if (
 		event.target instanceof Element &&
@@ -83,7 +66,7 @@ const SURFACE: Record<InputKind, FieldKind> = {
 	date: "text",
 };
 
-/** The field box every Input renders, on the `draft` its host holds: a field hosts the draft of its input and draws a rejection in its own line. `cell` is the `Table` cell it edits in, `inline` the `Row` entry or `Rules` term it stands in: each sets its bar fit and name. `named` is the name of an Input a field owns (a `FormField`'s child), which keeps the field fit. `painted` is the box while its data is not here: filled at its loaded size, the value not drawn, inert. Outside the package's exports. */
+/** The field box every Input renders, on the `draft` its host holds: a field hosts the draft of its input and draws a rejection in its own line. */
 export function InputBase({
 	draft,
 	kind,
@@ -105,36 +88,26 @@ export function InputBase({
 	painted?: boolean;
 }) {
 	useModality();
-	// The act runs through one holder, whether Enter or its icon presses it.
 	const acting = useAct("toast");
-	// A read that ended leaves the box empty and blocked: a keystroke says why
-	// and changes nothing.
 	const ended = draft.ended;
 	const painted = given || (draft.painted && !ended);
 	const shown = painted || ended ? "" : (draft.value ?? "");
 	const which = kind ?? "text";
-	// The wrapped form is a text area standing for one line: Enter never starts
-	// a second, and a pasted newline is a space, as an input takes it.
 	const wraps = which === "source" && !cell && !inline;
 	const edit = (next: string) => {
 		const one = wraps ? next.replace(/\r?\n/g, " ") : next;
 		draft.change(one);
 		if (!ended) onChange(one);
 	};
-	// A commit that returns its save's promise holds the value while it pends.
 	const save =
 		onCommit && ((next: string) => draft.change(next, () => onCommit(next)));
 	const words = useWords();
 	const surface = SURFACE[which];
 	const search = which === "search";
 	const commit = useCommit(shown, edit, save, true);
-	// Enter presses the act in place of a submit; on a secret it commits, since
-	// its act (remove) is never what typing ends with.
 	const keys = (event: KeyboardEvent<HTMLElement>) => {
 		commit.onKeyDown(event);
 		if (event.key !== "Enter") return;
-		// A text area has no implicit submit, which a line of text has; under
-		// `wraps` the key's element is that text area.
 		if (wraps && !act) {
 			event.preventDefault();
 			(event.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
@@ -166,9 +139,8 @@ export function InputBase({
 			tabIndex={cell ? -1 : undefined}
 			autoFocus={autoFocus ?? (cell?.starts || inline?.focus)}
 			ref={autoFocus ? caretAtEnd : undefined}
-			// Base UI's Field wires the control: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 			render={(control, state) => (
-				// biome-ignore lint/a11y/noStaticElementInteractions: the press forwards focus to the input inside, which the keyboard reaches on its own
+				// biome-ignore lint/a11y/noStaticElementInteractions: a press forwards focus to the input, which the keyboard reaches itself
 				<div
 					onMouseDown={focusValue}
 					aria-disabled={state.disabled || ended || undefined}

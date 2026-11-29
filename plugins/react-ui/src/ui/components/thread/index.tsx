@@ -57,30 +57,18 @@ import { Latest } from "./latest.tsx";
 /** The input under the messages. */
 export type ComposerProps = MessageInputProps;
 
-/** The input of a `Thread` drawn on its own, to give a `Pane`'s `foot` (a short run of text in a field, its attachments, the notice under it, Send and Stop; the props are the Thread's `composer`). A `Thread` standing among a Pane's sections gives its input to the Pane's foot this way where the field should stay in reach however long the page (on touch, above the tab bar), and draws none under its log (give it no `composer`); its `sheet` is then the Pane's. */
+/** The input of a `Thread` drawn on its own, to give a `Pane`'s `foot` (a short run of text in a field, its attachments, the notice under it, Send and Stop; the props are the Thread's `composer`). */
 export function Composer(props: ComposerProps) {
 	return <MessageInput {...props} />;
 }
 
 const STACK = "flex flex-col";
-// The thread fills what it stands in by plain flex: in a Pane's body, whose
-// height is definite, it takes the free height and its log scrolls; among
-// sections it stands at its content's height. The input stands a sections
-// gap under the log. With a foot its measurement bounds a docked sheet's body.
 const FILL = "flex flex-col grow min-h-0";
-// The region over the foot: the log, and the Latest act floating at its foot.
-// It clips its height, so where the foot leaves it no room nothing it holds
-// paints over the foot or the head.
 const REGION = "relative flex flex-col grow min-h-0 overflow-y-clip";
-// The log rings inset; it takes a tab stop only while it scrolls.
 const SCROLLS =
 	"flex flex-col grow min-h-0 overflow-y-auto focus-visible:-outline-offset-2";
-// What the foot holds shrinks to its bound, so a docked form scrolls inside it.
 const FOOT = "flex flex-col shrink-0 min-h-0";
-// The log is at its end while its last pixel shows; a reader who scrolled
-// up keeps their place as a message arrives.
 const AT_END = 1;
-// The empty log's sentence stands centred in the room the messages would fill.
 const EMPTY = "grow justify-center";
 
 /** One function per `Message` region, each called with a loaded item and reading only it: a message draws again only when its item changes. */
@@ -112,27 +100,22 @@ export type ThreadProps<
 	T = unknown,
 	P extends ProcedureCall = ProcedureCall,
 > = Closed & {
-	/** The items the messages draw, oldest first: constants, or a selection, which paints two turns until its read lands, an ask of yours over the other author's reply (`PAINT_TURNS`). A selection stands in a frame (a Pane, Section, Sheet or Form given the read), which draws the thread's failed, missing and empty shapes. */
+	/** The items the messages draw, oldest first: constants, or a selection, which paints two turns until its read lands, an ask of yours over the other author's reply (`PAINT_TURNS`). */
 	items: Datum<readonly T[]>;
 	/** The `Message` regions. */
 	message: MessageRegions<T>;
-	/** The input under the messages, where a message is written and sent: what is written, its attachments, the notice under it, and the sending and stopping of an answer. A thread among a Pane's sections that should keep its field in reach gives none and the Pane's `foot` a `Composer`. */
+	/** The input under the messages, where a message is written and sent: what is written, its attachments, the notice under it, and the sending and stopping of an answer. */
 	composer?: ComposerProps;
 	/** A task over the input: while it is `open` it docks in the foot in the input's place, the log keeping two rows above it, and closing hands focus back to the input. Where the input is the Pane's foot, the sheet is the Pane's too. */
 	sheet?: SheetProps<P>;
 	/** A reply from the other author is on its way: the loaded log ends on one waiting message of theirs, until it is cleared. */
 	replying?: boolean;
-	/** The turn being written, a read the app declares (a stream: `streamRead` or `read(options, { kind: "stream" })`, whose `stop()` ends it and resolves with the partial value, or a slice of a channel read): it draws after the items from its own subscription, so a chunk renders only it. Waiting for the first chunk it is one waiting message of the other author; writing, the message with `streaming` set; written, the message. Held as a root read, a stream that failed after some text draws the partial message, then "The reply stopped." with Retry; one that failed before any text draws "This didn't load." with Retry. Retry runs the stream again. It hides once the last item has its key, so a history that catches up shows no second turn. `null` or `undefined` is no turn. */
+	/** The turn being written, a read the app declares (a stream: `streamRead` or `read(options, { kind: "stream" })`, whose `stop()` ends it and resolves with the partial value, or a slice of a channel read): it draws after the items from its own subscription, so a chunk renders only it. */
 	reply?: Selection<T | null | undefined>;
 	/** What the log says when the `items` read is empty: the sentence and the act that makes the first message, centred where the messages would stand with the composer kept. Without one the log says the generic sentence. */
 	empty?: Empty;
 };
 
-// One message from its item, its Message by its author: a system line takes
-// `onOpen` and `detail`, a turn takes `name`. It renders again only when its
-// item does: every region reads the item, and a system line's acts call the
-// thread's latest regions when pressed, so a thread's re-render (a keystroke in
-// its input, a message arriving) skips every message already drawn.
 function ThreadItemBase<T>({
 	item,
 	regions,
@@ -142,15 +125,10 @@ function ThreadItemBase<T>({
 }: {
 	item: T;
 	regions: RefObject<MessageRegions<T>>;
-	// The reply turn's own, which overrides the region.
 	streaming?: boolean;
-	// It came to the end of the log on its own: it rises in as it mounts.
 	arrives?: boolean;
-	// The turn before it is its author's in the same minute: its time is not
-	// stamped again (`stampsTime`).
 	unstamped?: boolean;
 }) {
-	// Held from the first render, so a later commit does not cut the rise short.
 	const [rises] = useState(arrives);
 	const read = regions.current;
 	const author = read.author(item);
@@ -193,28 +171,17 @@ function ThreadItemBase<T>({
 	);
 }
 
-// `memo` erases the generic its component takes, so the memoised item keeps
-// the base's own type.
 const ThreadItem = memo(
 	ThreadItemBase,
 	sameBy("item"),
 ) as typeof ThreadItemBase;
 
-// The key the waiting message is known by among the log's arrivals.
 const WAITING = "replying";
 
-// The turn being written, from its own subscription to the reply: a chunk
-// renders this and nothing else in the thread. A stream that failed keeps its
-// partial message and says it stopped, one that failed before any text says the
-// read failed, each with the frame's retry, which runs the stream again. It
-// stays mounted whenever there is a reply, so the items' fetch cycle never
-// subscribes it or lets it go: a reply read that shares the items' failed read
-// would otherwise refetch on each mount and loop.
 function ReplyTurn<T>(props: {
 	reply: Selection<T | null | undefined>;
 	regions: RefObject<MessageRegions<T>>;
 	after: string | undefined;
-	// The items are painted, not here: no turn stands among painted messages.
 	painted: boolean;
 }) {
 	const { reply, regions, after, painted } = props;
@@ -223,16 +190,10 @@ function ReplyTurn<T>(props: {
 		state: { form, value },
 		retry,
 	} = useFrameRead(reply, turnOf);
-	// The waiting message rises in when the turn begins once the log is drawn;
-	// the text that replaces it lands with the read's first answer, so the
-	// turn's own message never rises.
 	const begun = useArrivals(form === "waiting" ? [WAITING] : [], !painted);
 	if (painted || form === "none") return null;
 	if (form === "waiting") return <WaitingReply arrives={begun.has(WAITING)} />;
-	// `useFrameRead` reads the turn untyped (`turnOf` over the held read): its
-	// value is the `reply`'s.
 	const item = value as T | null | undefined;
-	// History holds the turn already: it draws it, so this one steps aside.
 	if (item != null && regions.current.key(item) === after) return null;
 	return (
 		<>
@@ -253,9 +214,6 @@ function ReplyTurn<T>(props: {
 	);
 }
 
-// The message at an index of the log's window, oldest first: a painted turn
-// while the items are not here (`PAINT_TURNS`: an ask of yours, then the other
-// author's reply), else one Message per item.
 function messageAt<T>(
 	props: Omit<ThreadProps<T>, "sheet">,
 	drawn: Drawn<readonly T[]>,
@@ -274,14 +232,8 @@ function messageAt<T>(
 				at={index}
 			/>
 		);
-	// The window hands out indices under the items' count, so this one and the
-	// one before it are in range: the `T` casts are what
-	// `noUncheckedIndexedAccess` cannot see.
 	const item = drawn.value[index] as T;
 	const key = props.message.key(item);
-	// The other author's turn in a thread that waits on a reply is that reply:
-	// it takes the place of the waiting message, which the reply's own text
-	// arrives by, and does not rise again.
 	const reply = awaits && props.message.author(item) === "other";
 	const before = index > 0 ? (drawn.value[index - 1] as T) : undefined;
 	const turn = (of: T) => ({
@@ -299,10 +251,6 @@ function messageAt<T>(
 	);
 }
 
-// What follows the window: the waiting message and the turn being written,
-// which grow outside it, so a chunk never reaches the rows. They stand through
-// the items' failed shape, which says nothing of a turn being written, and
-// hold back while the items are painted.
 function tailOf<T>(
 	props: Omit<ThreadProps<T>, "sheet">,
 	drawn: Drawn<readonly T[]>,
@@ -329,14 +277,12 @@ function tailOf<T>(
 	);
 }
 
-/** The messages, a log region so an arriving one is announced, a sections gap apart, one rung above a reply's block gap, and the input a sections gap under them. It fills what it stands in by plain flex: in a Pane's body it takes the free height and the log scrolls, opening at the newest message and following each that arrives while the reader is at the end, the input under it, which a docked `sheet` takes the place of, its body scrolling past two fifths of the region and keeping three rows, the log keeping two rows of its own while the body can give and the foot's head and submit never giving; while the reader is scrolled up, a Latest act floats centred above the input and returns to the newest message. Among sections it stands at its content's height, its input under its log; to keep the field in reach however long the page (on touch, above the tab bar) the route gives the Pane's `foot` a `Composer` and its `sheet`, and the Thread no `composer`, so the log stays among the sections. It draws one Message per item, and with `replying` set one waiting Message of the other author after them, followed and pinned to as any message is, replaced in place when the reply's item arrives and `replying` clears; the `reply` read draws its turn after them the same way, from its own subscription. While the `items` selection's read waits, an ask of yours and the other author's reply stand in the log (`PAINT_TURNS`), painted and inert. The thread is a frame of its items: the failed shape with Retry and the missing shape stand in the log's place, in its box with the generic sentence, and the empty shape is one sentence in the meta ink (`empty`, else the generic one) centred in the log over its act, if any; the foot and the reply stand through each of them, so a thread whose items failed still sends. The stale and paused line stands over the log while it holds its read. */
+/** The messages, a log region so an arriving one is announced, a sections gap apart, one rung above a reply's block gap, and the input a sections gap under them. */
 export function Thread<T, P extends ProcedureCall = ProcedureCall>(
 	props: ThreadProps<T, P>,
 ) {
 	const { sheet } = props;
 	const { drawn, frame } = useCollection(props.items);
-	// The latest regions, which each drawn message reads when its item changes
-	// and its acts call when pressed.
 	const regions = useRef(props.message);
 	regions.current = props.message;
 	const dock = useRef<HTMLDivElement>(null);
@@ -368,9 +314,6 @@ export function Thread<T, P extends ProcedureCall = ProcedureCall>(
 	);
 }
 
-// The log and the Latest act floating at its foot. The items' failed and
-// missing shapes stand in the messages' place, the reply and the waiting
-// message after them as after any messages.
 function Log<T>(props: {
 	thread: Omit<ThreadProps<T>, "sheet">;
 	drawn: Drawn<readonly T[]>;
@@ -379,25 +322,16 @@ function Log<T>(props: {
 }) {
 	const { thread, drawn, frame, regions } = props;
 	const ended = isEnded(frame.shape);
-	// The empty shape stands in the messages' place as the ended ones do, but says
-	// its own sentence, centred in the log.
 	const empty = frame.shape === "empty";
-	// On the desktop the log keeps the composer's measure column, so a message,
-	// your message's end and the failed or empty shape stand on the field's edges.
 	const column = !useTouch() && THREAD_COLUMN;
 	const count = ended
 		? 0
 		: drawn.painted
 			? PAINT_TURNS.length
 			: drawn.value.length;
-	// The messages that came to the end of the log on their own once it was
-	// drawn rise in as they mount; what it held when first drawn does not. The
-	// waiting message is one of them.
 	const awaiting = useRef(false);
 	const awaits =
 		thread.replying === true || thread.reply !== undefined || awaiting.current;
-	// Held a commit on, so the reply that arrives as `replying` clears is read as
-	// the one the waiting message was for.
 	useEffect(() => {
 		awaiting.current = thread.replying === true;
 	});
@@ -417,15 +351,8 @@ function Log<T>(props: {
 	useScrolls(scroll.node);
 	const content = useRef<HTMLDivElement>(null);
 	const atEnd = useRef(true);
-	// The log's box and content heights as the follow last saw them. A scroll
-	// event that reads other heights came with a resize (the foot changed, a
-	// message grew): the browser keeping its place, not the reader scrolling,
-	// and the follow, which runs next, settles the log at its end.
 	const laid = useRef<[number, number]>([0, 0]);
-	// The reader is scrolled up: the Latest act stands over the foot.
 	const [away, setAway] = useState(false);
-	// The log opens at its end and stays there while the reader is, as a
-	// message arrives, a reply grows, or the input grows under it.
 	useLayoutEffect(() => {
 		const scroller = log.current;
 		const inner = content.current;
@@ -440,8 +367,6 @@ function Log<T>(props: {
 		observer.observe(inner);
 		return () => observer.disconnect();
 	}, []);
-	// Back to the newest message, following again from there; the log takes
-	// the focus the act held, since the act leaves with the press.
 	const toLatest = () => {
 		const scroller = log.current;
 		if (!scroller) return;
@@ -483,8 +408,7 @@ function Log<T>(props: {
 								keyOf={(index) =>
 									drawn.painted
 										? index
-										: // An index under `count` is in range (`messageAt`).
-											thread.message.key(drawn.value[index] as T)
+										: thread.message.key(drawn.value[index] as T)
 								}
 								row={(index) =>
 									messageAt(thread, drawn, regions, arrived, awaits, index)

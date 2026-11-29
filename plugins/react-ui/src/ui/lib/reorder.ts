@@ -30,7 +30,7 @@ interface Held {
 
 const NONE: Held["moves"] = [];
 
-/** A collection that orders its rows (`reorder`): its `rows` in the order the viewer has moved them to, and the `Movable` its rows read and move it by. A move shows at once and stands until the data answers another (`source`, the data the rows are read from, changes) or the move is refused; `onMove` runs as an act does, its `done` toasted, a rejection toasted with Retry. Off (`on` false: a sorted table, a tree), the rows are as given and there is nothing to move. */
+/** A collection that orders its rows (`reorder`): its `rows` in the order the viewer has moved them to, and the `Movable` its rows read and move it by. */
 export function useMovable<T>(args: {
 	reorder: Reorder | undefined;
 	on: boolean;

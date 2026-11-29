@@ -8,11 +8,6 @@ import { cssString, cssTokenValue, cssUrl } from "./css-escape.ts";
 
 export type { FontEntry };
 
-// IBM Plex Sans's variable files on their weight axis, upright and italic.
-// The fallback metrics size Arial to Plex Sans's box (ascender 1025 and
-// descender 275 over a 1000 em, at the ratio of Plex Sans's average width
-// 451/1000 to Arial's 913/2048), so the swap moves nothing. A family declares
-// one fallback face, so the italic carries the upright's metrics.
 const plexSansFallback: FontEntry["fallback"] = {
 	family: "Arial",
 	ascentOverride: "101.32%",
@@ -39,10 +34,6 @@ const plexSansItalic: FontEntry = {
 	fallback: plexSansFallback,
 };
 
-// IBM Plex Mono ships static cuts only: 400 for code, 500 for emphasis inside
-// it, 600 for the one-time-code digit. The fallback metrics size Courier New
-// to Plex Mono's box (ascender 1025 and descender 275 over a 1000 em, at the
-// ratio of its 600/1000 advance to Courier New's 1229/2048).
 function plexMono(weight: "400" | "500" | "600"): FontEntry {
 	return {
 		family: "IBM Plex Mono",
@@ -115,10 +106,6 @@ function findBundleUrl(
 	return null;
 }
 
-// The system fonts a metric fallback may stand on: the named font, then the
-// metric-compatible cuts a machine without it carries (Liberation and its
-// ChromeOS twins Arimo and Cousine share Arial's and Courier New's advances),
-// so the fallback face resolves on Linux as well.
 const compatible: Record<string, string[]> = {
 	Arial: ["Arial", "Liberation Sans", "Arimo", "Helvetica"],
 	"Courier New": ["Courier New", "Liberation Mono", "Cousine"],
@@ -134,10 +121,8 @@ function buildFontFaceCss(
 	fonts: Array<{ font: FontEntry; href: string }>,
 ): string {
 	const blocks: string[] = [];
-	// A family's static cuts share one metric fallback face.
 	const fallbacks = new Set<string>();
 	for (const { font, href } of fonts) {
-		// Every consumer-supplied value crosses the CSS escape boundary: docs/architecture/codegen.md, "CSS escape boundary".
 		blocks.push(`@font-face {
 	font-family: ${cssString(font.family)};
 	src: ${cssUrl(href)} format("woff2");
@@ -159,7 +144,6 @@ function buildFontFaceCss(
 	return blocks.join("\n");
 }
 
-// The fonts argument is required: docs/architecture/plugins/react-ui.md, "Fonts".
 export function themeFontsPlugin(fonts: FontEntry[]): Plugin {
 	let config: ResolvedConfig;
 
@@ -170,15 +154,6 @@ export function themeFontsPlugin(fonts: FontEntry[]): Plugin {
 			config = c;
 		},
 
-		// Nothing in the module graph imports the woff2 files — the
-		// @font-face CSS is injected as a raw <style> tag in
-		// transformIndexHtml below, not through an `import` Rolldown can trace
-		// — so a build never bundles them on its own. Emit each configured
-		// font as a build asset explicitly; transformIndexHtml then finds it
-		// in `ctx.bundle` by original filename (`findBundleUrl`).
-		// `transformIndexHtml`'s hook `this` is only a
-		// `MinimalPluginContext` (no `emitFile`/`getFileName`), so the
-		// emission has to happen in a real build hook like this one.
 		buildStart() {
 			if (config.command !== "build") return;
 			for (const font of fonts) {
@@ -205,18 +180,11 @@ export function themeFontsPlugin(fonts: FontEntry[]): Plugin {
 				const resolved: Array<{ font: FontEntry; href: string }> = [];
 
 				for (const font of fonts) {
-					// Throws MissingFontError with an actionable message if the
-					// consumer's specifier is bogus. Better to surface that at
-					// build time than to emit CSS pointing at a missing woff2.
 					const abs = resolveFontAbs(font);
 					let href: string;
 					if (config.command === "build" && ctx.bundle) {
 						const fromBundle = findBundleUrl(ctx.bundle, config.base, abs);
 						if (!fromBundle) {
-							// `buildStart` above emits every configured font before
-							// this hook runs, so this branch is an internal
-							// invariant violation (e.g. another plugin stripped the
-							// asset from the bundle), not an author-land mistake.
 							throw new Error(
 								`[react-ui] internal error: resolved ${JSON.stringify(
 									font.specifier,

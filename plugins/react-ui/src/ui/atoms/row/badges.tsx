@@ -29,19 +29,13 @@ import { IconBase } from "../icon/index.tsx";
 import { StatusDot } from "../status/dot.tsx";
 import { flagGlyph, warnGlyph } from "./marks.tsx";
 
-// A badge is a flex box of its glyph and its words: the box never breaks, the
-// words are cut inside it. A glyph is one box that keeps its size.
 const FACE = "flex items-center";
 const GLYPH = "flex shrink-0 items-center";
-// A badge that links takes the pointer the line does not, above the row's hit,
-// and rings inset as the hit does; its words are underlined so it reads as a
-// link among plain facts.
 const LINKED = "relative pointer-events-auto focus-visible:-outline-offset-2";
-// A painted badge's parts: laid out at the loaded size, drawn to nothing.
 const UNSEEN = "invisible select-none";
 const LINK_WORDS = "underline decoration-ink-mark";
 
-/** One fact in a box that never breaks inside: an optional `glyph` (the only part of a badge that carries colour), then its words, cut with an ellipsis inside the box where the line is out of room; the box is the meta text's line tall on the meta-ink soft ground (`BADGE`). With an `href` it is a link, named by its words; `painted` is its filler at the loaded badge's size. Outside the package's exports. */
+/** One fact in a box that never breaks inside: an optional `glyph` (the only part of a badge that carries colour), then its words, cut with an ellipsis inside the box where the line is out of room; the box is the meta text's line tall on the meta-ink soft ground (`BADGE`). */
 export function Badge(props: {
 	glyph?: ReactNode;
 	children?: ReactNode;
@@ -55,8 +49,6 @@ export function Badge(props: {
 	const { glyph, children, href, hit, painted, paint } = props;
 	const linked = href !== undefined && !painted;
 	const filler = paint ?? { role: "phrase" as const };
-	// A painted badge is one bar: its box is the filler, and its glyph and its
-	// words stand unseen at the loaded size, so no bar nests in a lighter box.
 	const face = (
 		<>
 			{glyph ? (
@@ -93,7 +85,7 @@ export function Badge(props: {
 	);
 }
 
-/** A line of badges: whole badges, `badge` apart across and down, with no separator. `wrap` lets them wrap to the next line; without it they stand on one line and the last one is cut inside its badge when the line is out of room; only once it is gone do the earlier ones give way too, each cut inside its own badge with an ellipsis, never clipped flat at the line's edge. The line takes no pointer, a linked badge in it does. Outside the package's exports. */
+/** A line of badges: whole badges, `badge` apart across and down, with no separator. */
 export function BadgesLine(props: {
 	wrap?: boolean;
 	/** The line holds one line of badges and wraps (`row-two-line:`) where the row's container is narrower than its one-line form: the row's `adapts` form. */
@@ -107,11 +99,6 @@ export function BadgesLine(props: {
 			className={cn(
 				"flex items-center pointer-events-none",
 				BADGE_LINE,
-				// A line that does not wrap gives up its last badge first: it takes the
-				// cut, and its words end in an ellipsis. Only when it is gone (a stub of
-				// its box) and the earlier ones alone overflow do they give up too, each
-				// cut by an ellipsis inside its own box, never clipped flat at the row's
-				// edge.
 				!wrap &&
 					`flex-nowrap overflow-hidden ${YIELDS_LAST_EACH} [&>:last-child]:shrink`,
 				adapts && "row-two-line:flex-wrap row-two-line:overflow-visible",
@@ -123,7 +110,6 @@ export function BadgesLine(props: {
 	);
 }
 
-/** A boolean mark's glyph: the required ring outlined with its centre filled (never a chip's solid dot), or the flag's icon, in the meta ink. */
 function MarkGlyph({ mark }: { mark: RowMark }) {
 	if ("ring" in mark)
 		return (
@@ -134,7 +120,7 @@ function MarkGlyph({ mark }: { mark: RowMark }) {
 	return flagGlyph(mark.flag);
 }
 
-/** A status's badge: its tone's mark (the dot, the running dots, the waiting ring), then its word, the tone's own word where it brings none. A status with an empty label is its mark alone, named by the tone's word. `painted` is the mark's box and a word's filler. */
+/** A status's badge: its tone's mark (the dot, the running dots, the waiting ring), then its word, the tone's own word where it brings none. */
 export function StatusBadge(props: { status: StatusMark; painted?: boolean }) {
 	const { status, painted } = props;
 	const words = useWords();
@@ -210,7 +196,7 @@ export function LockBadge(props: {
 	);
 }
 
-/** Words as a badge: the runs of one fact, a `{ quoted }` run whole (its badge cuts it), a `{ code }` run in the mono. A fact that is one `{ code }` run (a branch, an id) is cut in its middle where the line is out of room, its tail standing whole, as a value is (`valueCut`): the end of an identifier is what tells it apart. */
+/** Words as a badge: the runs of one fact, a `{ quoted }` run whole (its badge cuts it), a `{ code }` run in the mono. */
 export function WordsBadge({ fact }: { fact: Run }) {
 	if (isCode(fact))
 		return (

@@ -26,21 +26,6 @@ import { HeldInput } from "../input/base.tsx";
 import { HeldPicker } from "../picker/base.tsx";
 import { Text } from "../text/index.tsx";
 
-// From `tablet` each rule is one flex row: its two terms share the row's
-// width equally (the same basis, so their columns align across rows), the
-// arrow or operator between them at a floor of the remove act's width, so
-// the short words and the arrow line up. A rule that cannot go keeps the
-// remove act's room as the row's end padding, so the terms stay aligned.
-// A term's control yields to its column (`*:min-w-0`): a typed term's box
-// would otherwise hold the input's own width, run past its column and draw
-// its act over the next term; its value truncates before its act instead.
-// A list narrower than its one-row width (`rulesOneRow`, the `rules`
-// container: two terms at their floor of characters, the arrow and the remove
-// act) stacks each rule's terms rather than cut them (`rules-stacked:`), the
-// arrow turned down between them and the remove act beside the last term on
-// its line, a hairline between the rules. On touch each rule is a card of
-// stacked terms in a sheet, its remove act beside the last term on that
-// term's line.
 const LIST = "@container/rules flex flex-col";
 const ROW =
 	"flex items-center rules-stacked:flex-col rules-stacked:items-stretch rules-stacked:not-first:border-t rules-stacked:not-first:border-edge rules-stacked:not-first:pt-gap";
@@ -49,10 +34,7 @@ const KEPT =
 const TERM =
 	"flex min-w-0 grow basis-0 *:grow *:min-w-0 rules-stacked:basis-auto";
 const MIDDLE = "min-w-control";
-// The arrow points down where the terms stack.
 const TURN = "flex rules-stacked:rotate-90";
-// The last term and the remove act: items of the row where it is one, one
-// line of their own where the terms stack.
 const TAIL =
 	"contents rules-stacked:flex rules-stacked:items-center rules-stacked:gap-gap";
 const ADD = "flex";
@@ -61,7 +43,6 @@ const STACK = "flex flex-col items-start gap-gap";
 const GROUP_REGION = "self-stretch";
 const ADD_WRAP = "max-w-full";
 const MARK = "flex shrink-0 items-center justify-center";
-// On touch the last term and the remove act share one line of the card.
 const LAST = "flex items-center";
 const LAST_TERM = "flex min-w-0 grow *:grow *:min-w-0";
 
@@ -73,9 +54,6 @@ export interface RulesProps<V extends string | null = string> extends Closed {
 	add?: Act;
 }
 
-// A picked option or a typed value: the pick (its list ends with the act that
-// types), or the typed `Input` (its act picks again). An act the viewer ran
-// types into a field that takes focus; a typed value that arrives so does not.
 function Either<V extends string | null>(props: EitherPick<V>) {
 	const { label, options, value, onChange, placeholder } = props;
 	const words = useWords();
@@ -125,9 +103,6 @@ function Term<V extends string | null>({ value }: { value: RuleValue<V> }) {
 	return <Either {...value.either} />;
 }
 
-// A rule is a block of the list: named for the page's block move (the viewer's
-// remove runs in it), and fading in if it came on its own once the list was
-// drawn, held from the first render.
 function RuleRow<V extends string | null>({
 	rule,
 	onRemove,
@@ -209,20 +184,17 @@ function RuleRow<V extends string | null>({
 	);
 }
 
-/** A list of rules, each one row of terms aligned in columns: a pair maps a source to a target, a condition is a field, fixed operator words and a value. In a list narrower than its one-row width each rule stacks its terms, so no term is cut under its floor of characters. */
+/** A list of rules, each one row of terms aligned in columns: a pair maps a source to a target, a condition is a field, fixed operator words and a value. */
 export function Rules<V extends string | null = string>({
 	rules,
 	add,
 }: RulesProps<V>) {
 	const touch = useTouch();
 	const list = useRef<HTMLElement | null>(null);
-	// One ref for the list element of either density, a `ul` or a `div`.
 	const hold = (element: HTMLElement | null) => {
 		list.current = element;
 	};
 	const removable = rules.filter((rule) => rule.onRemove);
-	// A removed rule hands focus to the next row's remove act, else the
-	// previous one's, else the add act, so a keyboard viewer keeps their place.
 	const removeRule = (rule: Rule<V>) => () => {
 		const acts = list.current?.querySelectorAll("[data-rule-remove] button");
 		const at = removable.indexOf(rule);
@@ -259,7 +231,7 @@ export function Rules<V extends string | null = string>({
 		return (
 			<div ref={hold} className={STACK}>
 				{rules.length > 0 ? (
-					// biome-ignore lint/a11y/useSemanticElements: the sheet's card sits between the list and its cards, and a `ul` over it cannot hold its `div`
+					// biome-ignore lint/a11y/useSemanticElements: a `ul` over the sheet's card cannot hold its `div`
 					<div role="list" className={GROUP_REGION}>
 						<SheetCard>
 							{rules.map((rule) => (

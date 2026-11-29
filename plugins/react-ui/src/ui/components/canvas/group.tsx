@@ -11,9 +11,6 @@ import { useViewportValue, type Viewport } from "./viewport.ts";
 
 const BOX = "absolute flex flex-col pointer-events-none";
 const HEAD_TEXT = "min-w-0 truncate";
-// Under the text floor the head keeps its size on screen: the layer's scale is
-// taken back (`UNZOOM`) about the frame's top left, and its width is the
-// frame's on screen, so a long head truncates inside the frame.
 const UNZOOMED = "origin-top-left";
 const UNZOOMED_STYLE = {
 	...UNZOOM,
@@ -21,16 +18,6 @@ const UNZOOMED_STYLE = {
 };
 const CONTROL = "pointer-events-auto text-start";
 
-// How far the head's words stand in from its frame's start, in the head's own
-// pixels: as far as the zoom stack's column (`clear.left`, from the pane's
-// start) stands past the frame's start where the head stands in the stack's
-// rows (`clear.stack`, up from the pane's foot), else as far as the pane's start,
-// so a frame that runs under the stack or off the pane's start keeps its head's
-// words in view and clear of the stack (its band stays across the frame), up to
-// the frame's end less a head's padding and a little room for the words. A head
-// above the stack's rows has no stack to clear: a frame of a few glyphs gives it
-// its whole width. Under the text floor the head draws at its own size on
-// screen, so the flow's distance is taken at the scale.
 function headShift(
 	box: Box,
 	view: Transform,
@@ -47,11 +34,6 @@ function headShift(
 	const flow = Math.max(0, Math.min(past, most));
 	return Math.round(below ? flow * view.k : flow);
 }
-// How far the frame's end runs past the pane's end, less the page inset, in the
-// head's own pixels (as `headShift`): the head's words stop that far short of
-// the frame's end, so a frame that runs off the pane's end keeps them in view.
-// What the words keep is what `headShift` leaves of the frame, never less than
-// the room it keeps for them.
 function headEnd(
 	box: Box,
 	view: Transform,
@@ -67,19 +49,11 @@ function headEnd(
 	const flow = Math.max(0, Math.min(over, most));
 	return Math.round(flow);
 }
-// What the zoom stack takes from the pane: the columns it reaches across and the
-// rows it reaches up.
 interface Clear {
 	left: number;
 	stack: number;
 }
 
-// A group's dashed frame and its head, standing in flow coordinates around
-// the nodes it holds. The frame takes no pointer, so a drag that starts on it
-// pans; with `onSelect` the head alone is a button that chooses the group's
-// id. Under the text floor the head stays, at its own size on screen. Its
-// words stay in view, past the zoom stack, while the frame runs under the stack
-// or off the pane's start (`headShift`).
 export function GroupBox({
 	id,
 	head,
@@ -95,8 +69,6 @@ export function GroupBox({
 	head: string;
 	box: Box;
 	below: boolean;
-	// The zoom stack's column, from the pane's start, and its rows, up from the
-	// pane's foot (`headShift`).
 	clear: Clear;
 	viewport: Viewport;
 	selected: boolean;
@@ -110,7 +82,6 @@ export function GroupBox({
 		headEnd(box, view, below, viewport.size().width, shift),
 	);
 	const text = <span className={HEAD_TEXT}>{head}</span>;
-	// The head's start and end padding and the shifts, distances known at run time.
 	const style = {
 		...(below ? UNZOOMED_STYLE : undefined),
 		...(shift > 0
@@ -122,7 +93,6 @@ export function GroupBox({
 	};
 	const classes = cn(CANVAS_GROUP_HEAD, GROUP_HEAD, below && UNZOOMED);
 	return (
-		// The frame's rectangle is a coordinate of the flow, known at run time.
 		<div
 			data-group={id}
 			className={cn(

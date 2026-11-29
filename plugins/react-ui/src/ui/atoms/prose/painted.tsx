@@ -2,15 +2,11 @@ import { cn } from "@slotform/ui-core/cn";
 import { PROSE, PROSE_BLOCKS, text } from "@slotform/ui-core/variants";
 import { Painted } from "../../lib/paint.tsx";
 
-// The loaded column's boxes (Prose's own).
 const COLUMN = "flex flex-col min-w-0";
 const STACK = "flex flex-col";
-// One painted line is a line box of the paragraph, clipped where it ends: the
-// text's length is the data's and unknown, so a bar that wraps would stand
-// taller than the text that lands.
 const PAINTED_LINE = "block overflow-hidden whitespace-nowrap";
 
-/** A markdown text that is not here, in the column's box, inert: one paragraph of `lines` clipped lines (a Prose paints `PAINT_ROWS` lines: a text block of unknown length paints that many lines). Outside the package's exports: a Message's reply paints one line of filler. */
+/** A markdown text that is not here, in the column's box, inert: one paragraph of `lines` clipped lines (a Prose paints `PAINT_ROWS` lines: a text block of unknown length paints that many lines). */
 export function PaintedProse({
 	lines,
 	at = 0,

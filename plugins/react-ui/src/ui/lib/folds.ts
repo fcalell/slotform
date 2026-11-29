@@ -1,15 +1,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { saveChoice, savedChoice, subscribeSaved } from "./saved.ts";
 
-// The viewer's open and folded branches of the sidebar are a saved choice
-// (`./saved.ts`), one for every tree of the page. A choice is by the
-// branch's route; a branch never chosen is left to the Shell (open on the
-// current place's path, else folded). The sidebar's column folds away the same
-// way, under a key no route can be.
 const KEY = "slotform:places:open";
 
-// The parse of the last raw choice read, so the snapshot stays the same object
-// until the choice changes.
 let last: { raw: string | null; open: Readonly<Record<string, boolean>> } = {
 	raw: null,
 	open: {},
@@ -54,7 +47,6 @@ export function useFolds(): {
 	return { chosen, choose };
 }
 
-// A route starts with a slash, so this key is never a route's.
 const COLUMN = "column";
 
 /** Whether the sidebar's column stands docked beside the rail (docked until the viewer folds it to the rail) and the act that records the choice. Outside the package's exports. */

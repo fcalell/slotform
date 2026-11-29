@@ -73,7 +73,6 @@ import type { SliderProps } from "../slider/index.tsx";
 import { SwitchBase } from "../switch/base.tsx";
 import type { SwitchProps } from "../switch/index.tsx";
 
-// A field stands its value under its label as a definition row does: docs/architecture/ui-core/layout.md, "Definition rows".
 const STACKED_OPTIONAL_NAME = "definitions-stacked:pt-0";
 const STACKED_NAME_AREA = "definitions-stacked:mt-0";
 const STACKED_SPLIT =
@@ -86,53 +85,28 @@ const STACKED_ALONE_ROW_AREA =
 	"[.rows-host>&]:definitions-stacked:items-stretch";
 const STACKED_ALONE_LINE_AREA = "[.rows-host>*>&]:definitions-stacked:mt-0";
 const STACKED_ALONE_UNDER = "[.rows-host>*>&]:definitions-stacked:col-start-1";
-// The value line: the change mark, the control and the end group, centred on the line.
 const VALUE_LINE = "flex items-center min-w-0";
-// The end group: on the first line's box at the line's end; a control taller
-// than the line overflows it centred.
 const END_GROUP = "flex shrink-0 items-center ms-auto h-line-body";
 const DISABLED = "text-ink-disabled";
-// The field is a definition row of the form's grid: the label in the first
-// column, wrapping inside it, the value line in the second (the change mark,
-// then the control filling the line, or a toggle at its end), the description
-// or the error under the control.
 const LABEL = "wrap-normal";
-// A toggle placed alone stands at the end of its name's line.
 const NAME_GROWS = "grow";
-// A toggle's row on touch and in a narrow Pane keeps the definition row's two
-// columns (a grid, as it is wide) so its name and the toggle share one line, its
-// description or error under both across the columns; a flex row of the name, the
-// toggle and a description on a line of its own would stand the toggle on the
-// first line while the row's centre is the whole box's.
 const TOGGLE_GRID =
 	"touch:grid touch:grid-cols-subgrid definitions-stacked:grid definitions-stacked:grid-cols-subgrid";
 const TOGGLE_UNDER =
 	"touch:col-start-1 touch:col-span-2 definitions-stacked:col-start-1 definitions-stacked:col-span-2";
 interface FormFieldBase extends Closed {
-	/** Where the field stands in a change set: its mark ahead of the field, on its label's line. */
 	change?: ChangeKind;
-	/** The control's name, drawn over it (beside a switch) (a short phrase; wraps). */
 	label: string;
-	/** Under the control; disabled, it is the reason (a sentence; wraps). */
 	description?: string;
-	/** The field may be left empty: the word `optional` stands under its label, in the meta ink. */
 	optional?: boolean;
-	/** The field commits itself and stands as a row of two groups: its label over its description, and its control at its own measure beside them (a toggle at its own width), so the row is as tall as its two lines and a short value does not fill it. A text area, a slider and a group of options keep their form; on touch the control stands under its text. */
 	split?: boolean;
-	/** The control takes no input: the label in the disabled ink, the control its disabled form. */
 	disabled?: boolean;
 }
 
-// A pick's props less what the field supplies (its label, description,
-// optional word and error, and the fit a descriptor names), each of its forms
-// keeping its own value and handler.
 type PickerLess<P, K extends string = FieldedKey> = P extends unknown
 	? Omit<P, K>
 	: never;
 
-// The control descriptors, each the component's own props less what the field
-// supplies (its label, description, optional word and error). Exactly one is
-// set, or `children` draws any other control.
 interface Controls<S extends string | null, O extends string, T> {
 	input: TextInputProps;
 	textArea: ProseProps;
@@ -148,7 +122,6 @@ type OneOf<C> = {
 	[K in keyof C]: Pick<C, K> & Never<Omit<C, K>>;
 }[keyof C];
 
-/** One control with its label, its description and its error. The control is the one descriptor set (`input`, `textArea`, `picker`, `switch`, `slider`, `options`, `segments`: the component's own props, less the label the field supplies), which the field draws in its value line (a switch at its end); or any other control as `children`. Unbound, the consumer gives the error and the control; bound, the form's field gives both, and the control is a function of the field's value: `{(control) => <Input {...control} />}`. */
 type FormFieldProps<
 	V = unknown,
 	S extends string | null = string,
@@ -157,47 +130,34 @@ type FormFieldProps<
 > = FormFieldBase &
 	(
 		| (OneOf<Controls<S, O, T>> & {
-				/** Unbound. */
 				field?: never;
-				/** The message that takes the description's place, the control drawn in error (a sentence; wraps): words, or runs whose `{ code }` stands boxed in the mono. */
 				error?: Run | Runs;
 				children?: never;
 		  })
 		| (Never<Controls<S, O, T>> &
 				(
 					| {
-							/** Unbound. */
 							field?: never;
-							/** The message that takes the description's place, the control drawn in error (a sentence; wraps): words, or runs whose `{ code }` stands boxed in the mono. */
 							error?: Run | Runs;
-							/** Any other control. */
 							children?: ReactNode;
 					  }
 					| {
-							/** The form's field: its value, its change handler and its error. */
 							field: FieldBinding<V>;
 							error?: never;
-							/** The control, handed the field's value and change handler. */
 							children: (control: FieldControl<V>) => ReactNode;
 					  }
 				))
 	);
 
-// The props a field body reads, its descriptors at their widest.
 type Body = FormFieldBase & {
 	field?: FieldBinding<unknown>;
 	error?: Run | Runs;
 	children?: ReactNode | ((control: FieldControl<unknown>) => ReactNode);
-	/** A control placed alone: no form's label column to share, so the name stands over the control (`FIELD_ALONE`). */
 	alone?: boolean;
-	/** A derived form's: set afresh when a refusal names this field first, its control then takes focus. */
 	seek?: object;
-	/** A derived form's: focus left the field. */
 	onLeave?: () => void;
 } & Partial<Controls<string | null, string, unknown>>;
 
-// What a descriptor's control is drawn over: the draft the field holds and
-// the field's label, disabled state and error.
 interface Held {
 	draft: Draft<unknown>;
 	label: string;
@@ -205,12 +165,6 @@ interface Held {
 	error: string | undefined;
 }
 
-// Each descriptor's control: the value it saves, which the field holds the
-// draft of; how it draws over that draft; and whether a `split` field stands
-// it beside its text (a text area, a slider and a group of options keep their
-// form). The field holds one draft for whichever control its props name, so
-// the draft is `unknown` and each control reads it as its own value; a pick's
-// `onChange` is read at its widest, as `FormField` reads the descriptors.
 const CONTROLS: Record<
 	ControlKind,
 	{
@@ -299,8 +253,6 @@ const CONTROLS: Record<
 		splits: false,
 	},
 };
-// The order is the precedence: the first kind whose descriptor is set draws the
-// field. `satisfies` rejects an extra kind; `Listed` on `KINDS` rejects a missing one.
 const PRECEDENCE = [
 	"input",
 	"textArea",
@@ -317,22 +269,14 @@ type Listed<L extends readonly ControlKind[]> = [
 	: never;
 const KINDS: Listed<typeof PRECEDENCE> = PRECEDENCE;
 
-// The field's form follows which descriptor is set: a switch at the value
-// line's end, any other filling it; a slider's head is its own
-// label; a group of controls is named by the label and holds controls named
-// on their own.
 type Form = "field" | ControlKind;
 
-// The control a field draws: the descriptor's control over the draft the field
-// holds, or its children, bound drawn from the field's value.
 function controlOf(
 	props: Body,
 	kind: ControlKind | undefined,
 	held: Held,
 ): ReactNode {
 	if (kind !== undefined) return CONTROLS[kind].draw(props, held);
-	// The field names what it holds: a control among its children draws no
-	// field of its own.
 	const { field, children } = props;
 	if (typeof children !== "function")
 		return <FieldOwned value>{children}</FieldOwned>;
@@ -347,26 +291,14 @@ function controlOf(
 	) : null;
 }
 
-// The field itself, one definition row: the label in the label column, the
-// control in the value line, the description (meta) or the error under it;
-// placed alone (`alone`), the label over the control. Base UI's field wires
-// the label, the description, the error, the validity and the disabled state
-// into the control. Outside the package's exports: a control placed alone
-// draws itself through it.
 export function FieldBody(props: Body) {
 	const { label, description, optional, disabled, change, alone, split } =
 		props;
 	const words = useWords();
-	// The field hosts its control's save: a save the server refused stands in
-	// the error line until the control's next change.
 	const kind = KINDS.find((each) => props[each]);
 	const { draft, refused } = useFieldDraft(
 		kind === undefined ? undefined : CONTROLS[kind].saved(props),
 	);
-	// The error as runs, a refused save's own message too (the server's
-	// backticks box a machine name), and its words, which key its line and
-	// say whether it stands. The error is a sentence read whole, so a code run
-	// in it wraps inside its box, never cut at its end (`whole`).
 	const given =
 		refused === undefined
 			? props.field
@@ -380,14 +312,10 @@ export function FieldBody(props: Body) {
 	const control = controlOf(props, kind, { draft, label, disabled, error });
 	const form: Form = kind ?? "field";
 	const root = useRef<HTMLDivElement>(null);
-	// A refusal that names this field first hands its control focus, which
-	// scrolls it into view: the line under it may stand below the fold.
 	const { seek, onLeave } = props;
 	useEffect(() => {
 		if (seek) focusFirst(root.current);
 	}, [seek]);
-	// Focus leaving the field, not moving within it (a pick's trigger to its
-	// list), is the field left.
 	const onBlur =
 		onLeave &&
 		((event: FocusEvent<HTMLDivElement>) => {
@@ -401,18 +329,13 @@ export function FieldBody(props: Body) {
 				onLeave();
 		});
 	const labelId = useId();
-	// What a group of controls is named by.
 	const groupName = useMemo(() => ({ labelledBy: labelId }), [labelId]);
-	// A toggle stands at the value line's end; any other control fills it.
 	const atEnd = form === "switch";
 	const area = form === "textArea";
-	// An optional field on one line: its word hangs under a name as high as the
-	// control (a text area's name hangs from its top, a slider names itself).
 	const splits =
 		split === true && !alone && (kind === undefined || CONTROLS[kind].splits);
 	const stacked =
 		optional === true && !area && form !== "slider" && !alone && !splits;
-	// The name on the first line, the word `optional` under it.
 	const labelled = optional ? (
 		<span>
 			{label}
@@ -434,7 +357,6 @@ export function FieldBody(props: Body) {
 	);
 	const named = (
 		<Field.Label
-			// A trigger is a button: a label element would press it.
 			nativeLabel={form !== "picker"}
 			render={form === "picker" ? <div /> : undefined}
 			className={name}
@@ -442,8 +364,6 @@ export function FieldBody(props: Body) {
 			{labelled}
 		</Field.Label>
 	);
-	// Under the control: in the value column of a definition row, or, placed
-	// alone, under the control (and in a run of rows, in the value column).
 	const under = alone
 		? cn(FIELD_ALONE_UNDER, STACKED_ALONE_UNDER)
 		: splits
@@ -463,8 +383,6 @@ export function FieldBody(props: Body) {
 		</Field.Description>
 	) : null;
 	const mark = change ? <ChangeMark kind={change} /> : null;
-	// A group takes no field context (its label names the group, never the
-	// controls inside), so its line under is its own.
 	const groupLine = (place?: string) =>
 		error || description ? (
 			<p
@@ -479,7 +397,6 @@ export function FieldBody(props: Body) {
 		) : null;
 	if (alone) {
 		const group = form === "options" || form === "segments";
-		// A field that fills a line takes the label column: docs/architecture/ui-core/layout.md, "Rows grid".
 		const lined = !atEnd && !group && form !== "slider";
 		const head =
 			form === "slider" ? (
@@ -609,13 +526,9 @@ export function FieldBody(props: Body) {
 				STACKED_BOX,
 				area && DEFINITION_BOX_AREA,
 				stacked && FIELD_OPTIONAL_BOX,
-				// A toggle has no value to stand under its name: on touch and in a
-				// narrow Pane the name and the toggle keep one line, as a row's label
-				// and its end group do (docs/architecture/ui-core/layout.md, "Definition rows").
 				atEnd && cn(ASIDE, TOGGLE_GRID),
 			)}
 		>
-			{/* A slider's head is its own label. */}
 			<span
 				className={cn(
 					DEFINITION_LABEL,
@@ -645,14 +558,12 @@ export function FieldBody(props: Body) {
 	);
 }
 
-/** One row of its form: the label (the body role) in the label column, as wide as the form's widest, the control filling the value line (a switch at its end) and the description (meta) or the error under the control; on touch, and in a Pane too narrow for a label and a value side by side (`definitionsOneRow`), the label stands over the control, but for a toggle, which keeps its label's line. Base UI's field wires the label, the description, the error, the validity and the disabled state into the control. A `change` draws the change mark at the value line's start. The label and the description are constants and always stand; a control given a selection paints itself, inert, until its read lands. The field hosts the save of its descriptor's control: the viewer's value holds while the save pends, and a refusal stands in the field's error line until the control's next change. */
+/** One row of its form: the label (the body role) in the label column, as wide as the form's widest, the control filling the value line (a switch at its end) and the description (meta) or the error under the control; on touch, and in a Pane too narrow for a label and a value side by side (`definitionsOneRow`), the label stands over the control, but for a toggle, which keeps its label's line. */
 export function FormField<
 	V,
 	S extends string | null = string,
 	O extends string = string,
 	T = unknown,
 >(props: FormFieldProps<V, S, O, T>) {
-	// The descriptors are read at their widest: a `Picker` over `S` is one over
-	// `string | null` to the field that draws it.
 	return <FieldBody {...(props as Body)} />;
 }

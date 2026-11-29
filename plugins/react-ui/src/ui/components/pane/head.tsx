@@ -50,46 +50,22 @@ import { MenuBase } from "../menu/base.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
 import { ContextPick, type Folded } from "./context.tsx";
 
-// A record's Back, Close and Expand: docs/architecture/ui-core/layout.md, "Panes".
 const ALONE = "[display:var(--pane-back,flex)]";
 const SPACE_BACK = "flex";
 const BESIDE = "[display:var(--pane-close,none)]";
 const EXPAND = "[display:var(--pane-expand,none)]";
 const HEAD = "flex flex-col";
-// On touch the head carries a step of block padding, and the back act or the
-// menu act reaches the page inset by its start, the acts by their end. The row
-// is one line at every width: the title truncates and keeps its floor (two
-// fifths of the row, a structural fraction, never a width), the first act
-// stands and the rest stand in the more menu (`actsSplit`).
 const ROW = "flex items-center";
 const START = "touch:-ms-icon-inset";
-// Which More stands, the plain one or the one the context pick leads, is the
-// pick's form (`ContextPick`).
 const MORE_WHOLE = "hidden context-whole:contents";
 const MORE_FOLDED = "contents context-whole:hidden";
 const ACTS = "flex shrink-0 items-center gap-gap ms-auto touch:-me-icon-inset";
-// The title's line: the trail, then the heading, the busy mark after the
-// title. The line's floor is `PAGE_TITLE_FLOOR`'s min-width: a `min-w-0` here
-// would replace it, so the title would give way to the switcher or the acts to
-// nothing. On touch a place's Pane under other places stands its trail as an
-// overline over the heading.
 const TITLE = "flex grow items-center gap-gap";
 const TITLE_UNDER = "touch:flex-col touch:items-stretch touch:gap-0";
 const HEADING = "flex min-w-0 grow items-center gap-gap";
 const OVERLINE = "hidden touch:[display:var(--pane-trail,flex)]";
 const NAME = "min-w-0 truncate";
-// A record's name under the bar on touch: docs/architecture/ui-core/layout.md, "Record head".
 const NAME_WAITS = "touch:record-name-waits";
-// The trail stands whole beside the title: it keeps its own width up to three
-// fifths of the line, and the name, which the body's head repeats whole, gives
-// way first, so a name that waits (its filler) never cuts a place's word. The
-// top place and the current one stand; the places between stand from
-// `trailWhole` of the Pane (`trail-whole:`) and below it fold into one act,
-// the trail's split (`trailSplit`). Each slash is a part of its own that is
-// never cut. On touch the bar holds the back act and the name alone, as
-// the phone's holds one part, so the name is never cut to a few letters; a
-// record whose name will not come (its read ended) keeps its trail there.
-// Which Pane draws the trail (`--pane-trail`): docs/architecture/ui-core/layout.md, "Bar".
 const WITHIN =
 	"[display:var(--pane-trail,flex)] shrink-0 items-center max-w-3/5";
 const WITHIN_WIDE = "touch:hidden";
@@ -99,13 +75,13 @@ const TRAIL_FOLDED = "contents trail-whole:hidden";
 const CRUMB = "min-w-0 truncate";
 const CRUMB_LINK = "hover:text-ink-body active:text-ink-body";
 
-/** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. The bar is one line: the first act stands as its icon and the rest stand in the more menu, before its own items, at every width; the title keeps two fifths of the row, and the context pick's label truncates before the title is cut below it; below `contextWhole` of the Pane the context pick is the first row of More, which opens its list. It subscribes to the title and the acts itself, so a title or an act's read landing renders the bar and nothing under the Pane's body. A record's bar whose read failed or answered not found draws its trail at every density, then the record's kind after the slash (its `noun`, else "Failed" or "Not found"), and none of the acts; its back act stands where the Pane stands alone, and its close act only where the read failed, a missing record's way back being its Back. Outside the package's exports. */
+/** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. */
 export function PaneHead(props: {
 	/** The places above the Pane's own, the top first: on the desktop each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text), the top standing and the rest standing where the Pane is `trailWhole` wide or more, below it folded into one act whose menu lists the pages among them; on touch a place's Pane draws them as an overline over its title, cut at its start; the Panes says which Pane draws it (`--pane-trail`). */
 	trail?: readonly TrailPart[];
 	/** Where a record lives, drawn after the trail and before its name, parted from it by a slash, on the desktop; on touch the bar holds the name alone, the trail and the place standing at the start of the head's overline, and in the bar only once the record's read ended. */
 	within?: TrailPart;
-	/** The id of the heading the title stands in, which names the Pane while the title is no filler. A record's Pane (`headed`) leaves it to its head, which holds the heading; the bar holds the id, as a paragraph, only where the name is empty and the head draws none. */
+	/** The id of the heading the title stands in, which names the Pane while the title is no filler. */
 	titleId?: string;
 	/** What the bar draws: the Pane's title, or the place of a record. */
 	title: Datum<Run>;
@@ -144,10 +120,6 @@ export function PaneHead(props: {
 		headed,
 		noun,
 	} = props;
-	// A Pane whose own read failed or answered not found draws none of its acts:
-	// the page below the bar is the failed or missing shape, whose Retry (or way
-	// back) is the one act, and an act of the read that ended would only stand
-	// blocked beside it. A record's bar keeps where it lived and the way back.
 	const gone = isEnded(frame.shape);
 	const touch = useTouch();
 	const words = useWords();
@@ -166,8 +138,6 @@ export function PaneHead(props: {
 				<IconButtonLink icon={BACK_GLYPH} label={words.back} href={back} />
 			</span>
 		);
-	// On touch the shell's menu act (the way to its places) leads a Pane with
-	// no way back; on the desktop the places stand in the sidebar.
 	const pick =
 		touch && menu && back === undefined ? (
 			<span className={START}>
@@ -180,9 +150,6 @@ export function PaneHead(props: {
 				/>
 			</span>
 		) : null;
-	// An act is painted, inert, while its own datum waits; a selection's shape
-	// is unknown until it lands, so its paint is a bare glyph. One whose read
-	// ended stands blocked with the sentence for its name, never a false yes.
 	const built = actionAt.map((one, at) => {
 		if (!one.painted) {
 			return <IconActFace key={one.value.label} act={one.value} />;
@@ -207,8 +174,6 @@ export function PaneHead(props: {
 			? []
 			: (overflowAt.value ?? []);
 	const { standing } = actsSplit(built);
-	// The acts folded into the menu stand before its own, in their order; one
-	// whose read waits has no name yet and one whose read ended stands blocked.
 	const folded = actsSplit(actionAt).folded.flatMap(
 		(one): readonly MenuEntry[] => {
 			if (!one.painted) return [one.value];
@@ -217,20 +182,13 @@ export function PaneHead(props: {
 		},
 	);
 	const items: readonly MenuEntry[] = [...folded, ...own];
-	// The touch sheet of the more menu is titled by the Pane's record, its
-	// title (a record's name), as a row's is by the row; the act keeps "More"
-	// as its name. A title that waits or ended leaves the sheet "More".
 	const named = name.painted ? "" : partText(name.value);
-	// A Pane whose read answered not found has its way back in the missing
-	// form, Back under its sentence, so the bar draws no Close beside it: one
-	// way out, not two.
 	const close =
 		far || back === undefined || frame.shape === "missing" ? null : (
 			<span className={BESIDE}>
 				<IconButtonLink icon="X" label={words.close} href={back} />
 			</span>
 		);
-	// A record whose read ended has nothing to read wider.
 	const widen =
 		far || expand === undefined || gone ? null : (
 			<span className={EXPAND}>
@@ -255,9 +213,6 @@ export function PaneHead(props: {
 				}
 			/>
 		) : null;
-	// The bar's end: below `contextWhole` More leads with the context pick's
-	// row, and stands for it where the bar has no More; a Pane whose read ended
-	// keeps the pick and none of its acts.
 	const end = (folded?: Folded) => (
 		<span className={ACTS}>
 			{gone ? null : standing}
@@ -281,33 +236,14 @@ export function PaneHead(props: {
 		</span>
 	);
 	const nameless = drawsNoName(name);
-	// A Pane whose read answered not found has no name to draw, no back act (the
-	// missing shape's Back is its one way out) and no acts, and beside another its
-	// bar stands the line its neighbours' bars do: it names what is missing, the
-	// record's kind, else "Not found". A record's bar whose name will not come
-	// (its read failed, or the name landed empty) names its kind too, after its
-	// trail and its slash, so the record's line (and the region it names)
-	// is never the place's Pane's alone.
 	const kind =
 		nameless && (within !== undefined || frame.shape === "missing")
 			? kindWord(noun, frame, words)
 			: undefined;
-	// The title is the Pane's heading in every form it draws: a waiting title
-	// paints inside it, named by the waiting word since its filler is hidden,
-	// so the page keeps its heading while the title loads. A title whose read
-	// ended draws nothing, the body's failed or missing shape standing as the
-	// heading, and a record's place is no heading: each stands as a paragraph of
-	// the title's own look.
-	// A record's head holds the heading (and the id), the bar's title a paragraph;
-	// the bar holds the id when the head has no name to carry it (empty, or its read ended).
 	const holds = titleId !== undefined && (!headed || nameless);
-	// A nameless record's bar names its kind, which stands as the heading.
 	const Title =
 		holds && (!nameless || kind !== undefined) ? ("h2" as const) : "p";
 	const waits = holds && paints(name);
-	// The top place stands; the places between stand where the bar holds the
-	// whole trail and fold below it, their pages listed in the fold's menu (a
-	// folder there leads nowhere).
 	const { top, between } = trailSplit(trail);
 	const pages = between.flatMap((one): readonly LinkAct[] =>
 		isPage(one.route) ? [{ label: one.label, href: one.route }] : [],
@@ -348,8 +284,6 @@ export function PaneHead(props: {
 				{within ? crumb(within, trail.length) : null}
 			</nav>
 		) : null;
-	// The head is one tree on both densities, so crossing the density line
-	// keeps its acts and their focus.
 	return (
 		<header className={cn(PAGE_HEAD, HEAD)}>
 			<div className={cn(PAGE_TOP_BAR, ROW)}>
@@ -395,7 +329,6 @@ export function PaneHead(props: {
 	);
 }
 
-// The word a nameless record's bar names it by: its kind, else what ended it.
 function kindWord(
 	noun: string | undefined,
 	frame: Frame,
@@ -407,8 +340,6 @@ function kindWord(
 	return words.notFound;
 }
 
-// A place of the trail: a link to it where it is a page, else (a folder, a
-// place outside a Shell) its words.
 function Crumb({ part }: { part: TrailPart }) {
 	const label = <RunText runs={partRuns(part.label)} fit="name" />;
 	return isPage(part.route) ? (

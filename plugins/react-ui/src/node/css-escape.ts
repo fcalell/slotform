@@ -1,4 +1,3 @@
-// The CSS escape policy, a label over `@slotform/cli/css`: docs/architecture/codegen.md, "CSS escape boundary".
 import {
 	cssIdent as cssIdentBase,
 	cssString,
@@ -22,6 +21,5 @@ const cssVarName = (value: string): string => cssVarNameBase(value, LABEL);
 export const cssTokenValue = (value: string): string =>
 	cssTokenValueBase(value, LABEL);
 
-// A declaration's property name: docs/architecture/codegen.md, "CSS escape boundary".
 export const cssProperty = (value: string): string =>
 	value.startsWith("--") ? cssVarName(value) : cssIdent(value);

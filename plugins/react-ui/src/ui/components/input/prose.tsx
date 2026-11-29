@@ -16,7 +16,6 @@ import { PAINT_CONTROL_HIDDEN } from "../../lib/paint.tsx";
 import { BOX_HOVER } from "./base.tsx";
 import type { ProseProps } from "./index.tsx";
 
-// The box draws the field's states, as `Input`'s does.
 const BOX = "flex flex-col";
 const BOX_DISABLED = "bg-fill-disabled";
 const VALUE =
@@ -24,7 +23,7 @@ const VALUE =
 const BUDGET_LINE = "flex justify-end";
 const BUDGET_DISABLED = "text-ink-disabled";
 
-/** The field box every prose Input renders, on the `draft` its host holds: a field hosts the draft of its text area and draws a rejection in its own line. It grows with its value from three lines, the budget's count under the value. Outside the package's exports. */
+/** The field box every prose Input renders, on the `draft` its host holds: a field hosts the draft of its text area and draws a rejection in its own line. */
 export function ProseBase({
 	draft,
 	source,
@@ -35,8 +34,6 @@ export function ProseBase({
 	autoFocus,
 }: Omit<ProseProps, "value"> & { draft: Draft<string> }) {
 	useModality();
-	// A read that ended leaves the box empty and blocked: a keystroke says why
-	// and changes nothing.
 	const ended = draft.ended;
 	const painted = draft.painted && !ended;
 	const shown = draft.painted ? "" : draft.value;
@@ -44,7 +41,6 @@ export function ProseBase({
 		draft.change(next);
 		if (!ended) onChange(next);
 	};
-	// A commit that returns its save's promise holds the value while it pends.
 	const save =
 		onCommit && ((next: string) => draft.change(next, () => onCommit(next)));
 	const mono = source === true;
@@ -62,7 +58,6 @@ export function ProseBase({
 			placeholder={placeholder}
 			autoFocus={autoFocus}
 			ref={autoFocus ? caretAtEnd : undefined}
-			// Base UI's Field wires the control: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 			render={(control, state) => (
 				<div
 					aria-disabled={state.disabled || ended || undefined}

@@ -2,8 +2,6 @@ import { type ButtonAct, PRESS_WASH } from "@slotform/ui-core/variants";
 import type { ComponentProps } from "react";
 import type { Closed } from "../../lib/closed.ts";
 
-// The press a public Button maps from `onAct`, or the props a Base UI trigger
-// hands through its `render` (a popup's trigger): never a style channel.
 export type Handed = Omit<ComponentProps<"button">, keyof Closed | "children">;
 
 export const BOX =
@@ -26,7 +24,5 @@ export const BLOCKED: Record<ButtonAct, string> = {
 	quiet: "aria-disabled:text-ink-disabled",
 };
 
-// Pending, the act's content fades out and its spinner in once `--act-delay`
-// has run (`globals.css`).
 export const FADE_OUT = "opacity-0 animate-act-out";
 export const FADE_IN = "animate-act-in";

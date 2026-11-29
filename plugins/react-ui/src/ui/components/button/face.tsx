@@ -10,7 +10,7 @@ import { type Act, type IconAct, wiringOf } from "../../lib/act.ts";
 import { ButtonBase } from "./base.tsx";
 import { AttemptGlyph } from "./index.tsx";
 
-/** A labelled act as its host draws it: a Button that runs an `Act`, or the anchor that goes to a `LinkAct`'s route, in the same look. `kind` is the look a host gives the act (a `destructive` act draws as `destructive` where the host asks `secondary`). `blocked` is the host's reason where it holds one apart from the act's own (a read that ended); a link draws inert with its own reason, as a blocked act does, and the host's does not stop it. Outside the package's exports. */
+/** A labelled act as its host draws it: a Button that runs an `Act`, or the anchor that goes to a `LinkAct`'s route, in the same look. */
 export function ActFace(props: {
 	act: Act | LinkAct;
 	kind: ButtonAct;
@@ -20,8 +20,6 @@ export function ActFace(props: {
 	tabIndex?: -1;
 }) {
 	const { act, kind, fit, icon, blocked, tabIndex } = props;
-	// An act runs its `onAct` or opens its `sheet`, so whatever is no link
-	// hands its wiring on, a sheet with it.
 	const own = "href" in act ? undefined : act;
 	if ("href" in act && act.blocked === undefined)
 		return (
@@ -68,7 +66,6 @@ export function IconActFace(props: {
 			/>
 		);
 	}
-	// An act that opens a sheet has no `onAct`: its sheet is its wiring.
 	const own = "href" in act ? undefined : act;
 	return (
 		<AttemptGlyph

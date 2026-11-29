@@ -40,56 +40,36 @@ import type { ActionBarProps } from "../action-bar/index.tsx";
 import { Button } from "../button/index.tsx";
 import { Text } from "../text/index.tsx";
 
-// The form is its rows over its foot: docs/architecture/ui-core/layout.md, "Rows grid".
 const BAND = "flex flex-col";
-// A sheet's parts after the fields stand in a column.
 const AFTER = "flex flex-col";
-// The legend is a line, the busy mark after its title.
 const LEGEND = "flex items-center gap-gap";
-// A folded step's row: the check, the title, the answers cut at the line's
-// end, the Edit act.
 const SUMMARY = "flex items-center min-w-0";
 const SUMMARY_GLYPH = "flex shrink-0";
 const SUMMARY_TITLE = "min-w-0 truncate";
 const SUMMARY_ANSWERS = "min-w-0 grow truncate";
 
-/** One group of fields a `Form` draws as a run of its rows under a band. */
 interface FormGroup {
-	/** The group's name, on its band (a short phrase; wraps); without it the group is a run with no band, for fields that lead or close the form among titled groups. */
 	title?: string;
-	/** Under the title on the band (a sentence; wraps). */
 	description?: string;
-	/** The group's `FormField`s, its rows. */
 	fields: ReactNode;
-	/** What the group's fields hold, read once for the group's frame: its leaves paint while it waits, and its failure and a missing record stand in the fields' place. */
 	read?: Selection<unknown>;
-	/** The fields' sentence when the group's `read` is empty. */
 	empty?: Empty;
-	/** Where a form that asks one step at a time stands at this group: folded to its summary row, open, or not reached and not drawn. */
 	step?: StepModel;
 }
 
-// A derived form's bar: its acts, and what a press of its blocked submit
-// tells the form, as `useFormModel` gives it.
 type FormBar = ActionBarProps &
 	Pick<NonNullable<FormModel<ProcedureCall, Act>["bar"]>, "onBlocked">;
 
 interface FormBase extends Closed {
-	/** The acts that close the form, its last row under a hairline; the bar's filled act submits the form. */
 	bar?: FormBar;
-	/** `field`: each field commits itself, so the form draws no bar and, standing edited, asks nothing when its page is left. */
 	commit?: "submit" | "field";
-	/** What the form's fields hold, read once for the form's frame: the fields' leaves paint while it waits, the filled act with them, inert; its failure and a missing record stand in the fields' place, the filled act blocked with the failed sentence. Each group has its own, which the bar never reads. */
 	read?: Selection<unknown>;
-	/** The fields' sentence when the `read`'s selection is empty. */
 	empty?: Empty;
-	/** What follows the fields at the card inset (a live preview of what the form would send), the bar after it. */
 	after?: ReactNode;
-	/** A field holds a value other than its first: the form's leave stands edited. */
 	edited: boolean;
 }
 
-/** The structure every form draws, which the derived `Form`, a `Sheet`'s form and a `Gate`'s form (each over a procedure) fill. Its structure is its props: `children`, a flat run of `FormField`s, or `groups`, each a run of rows under a band; never both. A form among a page's other sections is `Section > Form`, so every section's head-to-body gap stays the pair step. */
+/** The structure every form draws, which the derived `Form`, a `Sheet`'s form and a `Gate`'s form (each over a procedure) fill. */
 export type FormFrameProps = FormBase &
 	(
 		| {
@@ -104,17 +84,13 @@ export type FormFrameProps = FormBase &
 		  }
 	);
 
-// One group: a run of the form's rows (a subgrid of the form's columns, so its
-// labels align with the rest), its legend a band, then its fields, which are the group's own frame when it holds a `read`. A block of
-// the form, fading in if it came on its own once the form was drawn (held
-// from the first render, so a later commit does not cut it short).
 function GroupBox(props: { group: FormGroup; arrived: boolean }) {
 	const { group } = props;
 	const frame = useFrame(group.read);
 	const [fades] = useState(props.arrived);
 	const id = useId();
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: a fieldset lays its grid on an anonymous box, which cannot subgrid the form's columns
+		// biome-ignore lint/a11y/useSemanticElements: a fieldset's anonymous box cannot subgrid the form's columns
 		<div
 			role="group"
 			aria-labelledby={group.title ? id : undefined}
@@ -143,8 +119,6 @@ function GroupBox(props: { group: FormGroup; arrived: boolean }) {
 	);
 }
 
-// A folded step: its check, its title, its answers a middle dot apart, and the
-// Edit act that unfolds it.
 function StepSummary(props: { step: StepModel }) {
 	const { step } = props;
 	const words = useWords();
@@ -175,8 +149,6 @@ function StepSummary(props: { step: StepModel }) {
 	);
 }
 
-// A group as the form draws it: a step not reached draws nothing, a folded one
-// its summary row.
 function drawnGroup(
 	group: FormGroup,
 	index: number,
@@ -189,7 +161,7 @@ function drawnGroup(
 	return <GroupBox key={key} group={group} arrived={arrived.has(key)} />;
 }
 
-/** A form's rows: its fields (`children`, or `groups` each under its band) in the frame of the form's own `read`, then what follows them (`after`) at the card inset. Outside the package's exports: a `Form`, a `Sheet`'s form and a `Gate`'s form stand them in their `FormShell`. */
+/** A form's rows: its fields (`children`, or `groups` each under its band) in the frame of the form's own `read`, then what follows them (`after`) at the card inset. */
 export function FormRows({
 	children,
 	groups,
@@ -202,8 +174,6 @@ export function FormRows({
 	/** The frame of the form's own `read`. */
 	frame: Frame;
 }) {
-	// A step the viewer opens lands at once: every group's key, a step not
-	// reached included, is the form's from its first draw.
 	const arrived = useArrivals(
 		groups?.map(groupKey) ?? [],
 		frame.shape === "ready",
@@ -229,9 +199,7 @@ export function FormRows({
 export function useFormBar(
 	bar: FormBar | undefined,
 	frame: Frame,
-	/** The reads the bar paints under besides the form's own (the sheet's read, the ability the form is gated on); constants are no read. */
 	outer: readonly unknown[],
-	/** The holder of the bar's run, when the form stands in one that holds more than the bar (a sheet's dismissal). */
 	acting?: Acting<number>,
 ): ReactNode {
 	const words = useWords();
@@ -248,7 +216,7 @@ export function useFormBar(
 	) : null;
 }
 
-/** The form element every form stands in: it hands its fields the `touch` it edits, asks before its page is left while that stands edited where it `guards` a leave, and says the busy and still state of the form's own read. Outside the package's exports. */
+/** The form element every form stands in: it hands its fields the `touch` it edits, asks before its page is left while that stands edited where it `guards` a leave, and says the busy and still state of the form's own read. */
 export function FormShell(props: {
 	frame: Frame;
 	/** The touched state the fields edit: the form's own, or a sheet's, which the sheet asks when it is closed. */
@@ -265,7 +233,6 @@ export function FormShell(props: {
 	useEditedByValue(touch, props.edited);
 	return (
 		<TouchedContext value={touch}>
-			{/* The submit act's click runs its `onAct`; the submit only stays on the page. */}
 			<form
 				onSubmit={(event) => event.preventDefault()}
 				onChange={touch.touch}

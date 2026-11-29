@@ -31,7 +31,6 @@ const STACK =
 	"flex flex-col items-start gap-gap min-w-0 max-w-full *:max-w-full";
 const GLYPH = "shrink-0";
 const PENDING = "opacity-0";
-// Painted, the act keeps its loaded box and draws none of its content.
 const HIDDEN = "invisible";
 const SPINNER_LAYER =
 	"absolute inset-0 flex items-center justify-center rounded-[inherit]";
@@ -44,8 +43,6 @@ const FILL_PENDING: Record<ButtonAct, string> = {
 	quiet: "",
 };
 
-// A filled act's label reads in the meta ink on the disabled fill, which holds
-// 4.5:1; the unfilled acts' words are in the disabled ink.
 const LABEL_BLOCKED: Record<ButtonAct, string> = {
 	primary: "text-ink-meta",
 	danger: "text-ink-meta",
@@ -54,16 +51,13 @@ const LABEL_BLOCKED: Record<ButtonAct, string> = {
 	quiet: "text-ink-disabled",
 };
 
-// Pending and blocked both set aria-disabled, so one look is chosen: pending
-// over blocked, and neither takes the press. A pending act keeps its rest box
-// until the delay has run, then the fill layer fades over it.
 function lookOf(kind: ButtonAct, pending: boolean, muted: boolean): string {
 	if (pending) return "";
 	if (muted) return BLOCKED[kind];
 	return PRESS[kind];
 }
 
-/** The act every Button renders; it holds its own attempt: inert and `aria-busy` at the press, the pending look after `tuned.actDelay`, a rejection drawn in a failed toast with Retry. `painted` is the act while its data is not here: its box filled, its content not drawn, inert. `pending` is a host's state handed down: the host holds the run, so a press calls the handler as it is and the act holds none of its own. `line` draws a rejection in a reason line under the act instead (the public Button standing alone). The props a Base UI trigger hands through its `render` (a popup's trigger) reach the button, its own press after them. Outside the package's exports. */
+/** The act every Button renders; it holds its own attempt: inert and `aria-busy` at the press, the pending look after `tuned.actDelay`, a rejection drawn in a failed toast with Retry. */
 export function ButtonBase({
 	act,
 	fit,
@@ -97,11 +91,8 @@ export function ButtonBase({
 	const { touched } = useTouched();
 	const host = use(ReasonHostContext);
 	const submits = use(SubmitContext);
-	// A host with a line of its own draws a rejection there; the public Button
-	// alone draws it under itself.
 	const acting = useAct(line && !host ? "line" : "toast");
 	const pending = given === true || acting.pending !== undefined;
-	// Inert beside a pending act: the blocked look and no press, no reason.
 	const waiting = wait !== undefined && wait > 0;
 	const inert = (use(ActInert) || waiting) && !pending;
 	const [pressed, keep] = usePressed(blocked);
@@ -127,8 +118,6 @@ export function ButtonBase({
 			});
 		else onAct?.();
 	};
-	// Blocked is not Base UI's `disabled`, which swallows the press that shows
-	// the reason: aria-disabled is set by hand, and the caller's props win the merge.
 	const face = (
 		<BaseButton
 			{...handed}
@@ -184,9 +173,6 @@ export function ButtonBase({
 			) : null}
 		</BaseButton>
 	);
-	// A host draws the reason, and a failure, on its own line. A blocked act's
-	// reason stands before a failure; paused is the wait for a connection, not
-	// a failure.
 	if (host) return face;
 	if (muted) {
 		return (
@@ -197,8 +183,6 @@ export function ButtonBase({
 		);
 	}
 	if (!line) return face;
-	// The stack stands from the first render, so the failure's line arriving
-	// never remounts the act it was pressed on (and its focus with it).
 	const under = acting.line;
 	return (
 		<div className={STACK}>

@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { isTabbable } from "./focus.ts";
 
-/** Whether a region takes a tab stop of its own: it runs past its box vertically and holds nothing a keyboard reaches, so no other stop scrolls it. */
 function takesStop(
 	box: { scrollHeight: number; clientHeight: number },
 	tabbable: boolean,
@@ -9,7 +8,6 @@ function takesStop(
 	return box.scrollHeight > box.clientHeight && !tabbable;
 }
 
-/** Whether a mutation changed `node`'s own children, the ones its size is watched on; a change deeper in the subtree only needs a re-measure. */
 function changesChildren(
 	records: ReadonlyArray<{ type: string; target: unknown }>,
 	node: unknown,
@@ -19,7 +17,6 @@ function changesChildren(
 	);
 }
 
-// The attributes that make an element reachable by Tab, or not (`isTabbable`).
 const TABBABLE_ATTRIBUTES = [
 	"tabindex",
 	"disabled",
@@ -30,7 +27,7 @@ const TABBABLE_ATTRIBUTES = [
 	"contenteditable",
 ];
 
-/** Gives a scrolling region its tab stop (`takesStop`), measured as it resizes. Its children are watched too, since new content resizes them and not the box; a change to its own children rebinds them. Content swapping anywhere inside it, or an element becoming or ceasing to be tabbable, re-measures it, since a loaded body holds its waiting size and resizes nothing. The stop is set on the node in the observer's own callback, before the frame paints: a state would land a frame later, and a commit inside the callback resizes what it observes. The node takes no `tabIndex` prop, so a render never undoes it. */
+/** Gives a scrolling region its tab stop (`takesStop`), measured as it resizes. */
 export function useScrolls(node: HTMLElement | null): void {
 	useEffect(() => {
 		if (!node) return;
@@ -39,7 +36,6 @@ export function useScrolls(node: HTMLElement | null): void {
 				node,
 				Array.from(node.querySelectorAll<HTMLElement>("*")).some(isTabbable),
 			);
-			// Only a change writes: the write is itself a mutation it watches.
 			if (stop === node.hasAttribute("tabindex")) return;
 			if (stop) node.tabIndex = 0;
 			else node.removeAttribute("tabindex");

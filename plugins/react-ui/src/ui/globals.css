@@ -1,18 +1,5 @@
-/* The parts of the sheet only the web owns. The token contract — the `@theme`
-   map, the per-mode colors and the shadow utilities — is emitted into
-   `.slotform/app.css` from `@slotform/ui-core`, which also imports `tailwindcss`
-   before this file. Importing it again here would emit preflight twice. */
-
-/* `.slotform/app.css` imports `tailwindcss` with `source(none)`, so no automatic
-   content detection runs; the component sources are declared explicitly,
-   relative to this file. */
 @source "./";
 
-/* The variant matrices are class strings inside `@slotform/ui-core`, and a cva
-   composes them at runtime, so a build that never scans that package emits
-   nothing for a cell no component also spells literally. Two paths are listed
-   because the package sits one level away in an install and four in a
-   workspace checkout; Tailwind ignores a source path that does not exist. */
 @source "../../../ui-core/src";
 @source "../../../../packages/ui-core/src";
 
@@ -27,11 +14,6 @@
 		border-color: var(--color-edge);
 	}
 
-	/* A scroller draws a thin thumb in the strong hairline over no track, the
-	   boundary that holds 3:1 on every ground. Every element declares it:
-	   `scrollbar-width` does not inherit, and `scrollbar-color` inherits the
-	   color computed where it is declared, so each element resolves the token
-	   itself and a mode scope (the sidebar's `dark` rail) draws its own. */
 	* {
 		scrollbar-width: thin;
 		scrollbar-color: var(--color-edge-strong) transparent;
@@ -52,9 +34,6 @@
 		line-height: var(--leading-body);
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
-		/* A word longer than its box breaks anywhere rather than pushing the box
-		   past its parent; the property inherits, so no region spells it. A lane that
-		   must hold its figures sets `wrap-normal`; a single line truncates. */
 		overflow-wrap: anywhere;
 	}
 
@@ -68,13 +47,6 @@
 		text-wrap: pretty;
 	}
 
-	/* The ring is drawn for the keyboard alone (`lib/modality.ts`), outside the
-	   box at an offset, so it never covers the control's own edge. Components
-	   spell nothing for it; a control inside a control rings inset with
-	   `focus-visible:-outline-offset-2`. A bordered box that takes typing or
-	   choosing rings on its edge instead (`--focus-ring-edge-offset`). A
-	   component that draws a ring of its own spells it under
-	   `in-data-[modality=keyboard]`. */
 	:root[data-modality="keyboard"] :focus-visible {
 		outline: var(--focus-ring) solid var(--color-ring);
 		outline-offset: var(--focus-ring-offset);
@@ -103,17 +75,12 @@
 	}
 }
 
-/* The page slides from where it stood as the sidebar docks or folds
-   (`SHELL_PAGE_SLIDE`), `--page-from` away; written `from` alone, so a setup
-   that switches animations off draws the page at its rest. */
 @keyframes page-slide {
 	from {
 		translate: var(--page-from);
 	}
 }
 
-/* A message that arrives at the end of a log rises a pair as it fades in
-   (`STREAM_IN`). */
 @keyframes stream-in {
 	from {
 		opacity: 0;
@@ -121,29 +88,16 @@
 	}
 }
 
-/* The paint (`lib/paint.tsx`): a painted part's fill, drawn after the read has
-   run `--wait-delay`, so a read answered at once paints nothing. It fades in
-   (`paint-in`), then breathes (`pulse-fill`, the `PULSE` cell): the fill's own
-   alpha moves, never the box's opacity, so the fade and the breath do not
-   fight over it and the glyphs a text fill sits behind are not dimmed. All
-   fills share one phase (`lib/paint.tsx`). The delay holds under reduced
-   motion; the fade snaps there and the breath is `none`. */
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--pulse-name: none;
 	}
 }
 
-/* A frame whose read is idle or paused with no data stands still (`data-still`):
-   its painted shape is drawn, but nothing is coming, so nothing breathes. */
 [data-still] {
 	--pulse-name: none;
 }
 
-/* A scrambled region (`lib/scramble.tsx`, `theme.loading`) stands as the still
-   bar where nothing is coming: its generated glyphs are hidden and the fill
-   the scramble leaves off returns. Under reduced motion the same happens
-   through the cell's own `motion-safe` and the glyphs' `motion-reduce`. */
 [data-still] [data-scramble] {
 	background-color: var(--color-skeleton);
 }
@@ -168,19 +122,6 @@
 	}
 }
 
-/* A value that changes while shown (`lib/swap.tsx`, the SWAP cells): the new
-   one enters and the old leaves, each by opacity and a move the site names,
-   `--swap-y` the share of its own height (a figure's roll: 1 rises from below
-   and the old leaves up, -1 the reverse) and `--swap-scale` the size a mark
-   grows from. The rung is 0 under reduced motion, so the old one is gone and
-   the new one stands at once.
-
-   Both animate toward the box's own style: the new one `from` its start, the
-   old one `from` its rest toward `swap-gone`, the style it keeps once it has
-   left. So where animations are switched off (a stable-shot setup that
-   injects `animation: none`) the new one stands and the old one is already
-   gone, never the two drawn together; an exit written `to` an end state would
-   leave the old one at rest until it is removed. */
 @keyframes swap-in {
 	from {
 		opacity: 0;
@@ -214,15 +155,6 @@
 		var(--act-delay) both;
 }
 
-/* An act's pending look (`components/button`, `icon-button`): the act is inert
-   at the press and draws nothing until `--act-delay` has run, so an act the
-   server answers at once never flashes a spinner. Then the pending fill and
-   the spinner fade in (`act-in`) as the label and glyph fade out (`act-out`).
-   The delay holds under reduced motion; the fades snap there. What fades out
-   is hidden in its own style (`opacity-0`) and animates `from` its rest, and
-   what fades in animates `from` hidden, so a setup that switches animations
-   off draws the pending look at once, the spinner alone, never the spinner
-   over the glyph it replaces. */
 @keyframes act-in {
 	from {
 		opacity: 0;
@@ -235,11 +167,6 @@
 	}
 }
 
-/* A pending bar's fill (`components/banner/pending.tsx`): the track's full width
-   scaled from `--from` (the share the run begins at) to full over `--ms`
-   milliseconds, at a constant pace, so the fill moves on the compositor and
-   holds full at the end. Inline, so `--ms` is read on the fill, not on the
-   root. Reduced motion has no animation: the bar sets the share itself. */
 @keyframes pending-fill {
 	from {
 		scale: var(--from) 1;
@@ -253,25 +180,10 @@
 	--animate-pending-fill: pending-fill calc(var(--ms) * 1ms) linear forwards;
 }
 
-/* A painted text clips at its region's edge where a loaded one ends in an
-   ellipsis: the filler is no words to be cut short, and a visible "…" on it
-   reads as data. `Painted` sits directly in its region's text element. Unlayered,
-   so it stands over the `truncate` utility. */
 :has(> [data-painted]) {
 	text-overflow: clip;
 }
 
-/* A painted text in a region that holds its line to one (`truncate`, or
-   `whitespace-nowrap` with its own clip; not one that sets itself back to
-   wrapping, or clamps its lines) is a box of its own no wider than the region, so a filler
-   longer than the region ends in the bar's rounded corner, never cut flat at the
-   region's edge. Inline, the bar would run past the region and the region's clip
-   would cut it; a region that wraps keeps the inline bars of its lines. `clip`
-   keeps the text's baseline (a scrolling box would take its bottom edge), and
-   the box's own `normal` line height is the bar the inline fill drew, so the
-   lines of a painted text keep the air between them. The filler stands in the
-   region, or in the plain span a line of parts (`PartsLine`) wraps each part in.
-   Unlayered like the rule above. */
 :is(.truncate, .whitespace-nowrap):not(
 		.whitespace-normal,
 		[class*="line-clamp-"]
@@ -289,9 +201,6 @@
 	line-height: normal;
 }
 
-/* A role whose leading is under `normal` (a figure's, 1.2) stands its bar at
-   the region's own line, so the waiting shape is no taller than the loaded one.
-   After the rule above, at the same weight. */
 :is(.truncate, .whitespace-nowrap):not(
 		.whitespace-normal,
 		[class*="line-clamp-"]
@@ -306,25 +215,6 @@
 	line-height: inherit;
 }
 
-/* A record's name on touch stands whole in the head under the Pane's bar, so
-   the bar's own waits until the head's has scrolled up under the bar (no
-   script measures it). The head's name (`record-name`) names a view timeline
-   on the body that scrolls it; the Pane (`record-scope`) lifts that name over
-   the bar, a sibling of the body; the bar's name (`record-name-waits`) hides
-   until the timeline's last hundredth, when the head's name is under the
-   bar's foot, and stands from there. Where the browser draws no scroll-driven
-   animation, or no head's name is there to name a timeline, the bar's name
-   stands all the while, cut to its box.
-
-   This animation carries a state (is the name standing?), not motion, so it
-   must run where motion is switched off: a stable-shot setup that injects
-   `*{transition:none!important;animation:none!important}` (unlayered) would
-   otherwise leave every shot the fallback, the name always standing. Its
-   declarations are `!important` and stand in a cascade layer (`@utility` emits
-   into `utilities`): an important declaration in a layer beats an unlayered
-   important one, so the setup's rule does not reach it, and no setup has to
-   know it by name. Reduced motion does not stop it either: it has no duration
-   to zero. */
 @keyframes name-stands {
 	from {
 		visibility: hidden;
@@ -344,27 +234,15 @@
 
 @utility record-name-waits {
 	@supports (animation-timeline: view()) {
-		/* biome-ignore lint/complexity/noImportantStyles: the animation carries state, not motion; a layered important declaration beats a setup's unlayered `animation: none !important` */
+		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation: name-stands linear both !important;
-		/* biome-ignore lint/complexity/noImportantStyles: the animation carries state, not motion; a layered important declaration beats a setup's unlayered `animation: none !important` */
+		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-timeline: --record-name !important;
-		/* biome-ignore lint/complexity/noImportantStyles: the animation carries state, not motion; a layered important declaration beats a setup's unlayered `animation: none !important` */
+		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-range: exit 99% exit 100% !important;
 	}
 }
 
-/* A track that scrolls sideways with no scrollbar says so at the edge that has
-   more: it fades there over `--spacing-control`, from the scroll position alone
-   (a scroll-driven animation of the two fade lengths, which the mask reads), so
-   no script measures anything. The start fades once it has scrolled, the end
-   until it has scrolled to the end, each in proportion to the content that side
-   hides up to the full fade (ranges in lengths, never shares of the
-   range): a track whose content overflows by a rounding stands
-   with no visible fade on either side, and one that fits scrolls nowhere, its
-   timeline is inactive and no fade stands. Where the browser draws no
-   scroll-driven animation the track keeps its cut label as the cue. Like
-   `record-name-waits` this carries state, not motion, so its animation runs
-   where motion is switched off. */
 @property --fade-start {
 	syntax: "<length>";
 	inherits: false;
@@ -414,14 +292,13 @@
 			);
 		}
 		--fade-animation: fade-start linear both, fade-end linear both;
-		/* The fade is `--spacing-control` long at each end, as the keyframes grow it. */
 		--fade-range:
 			0px var(--spacing-control), calc(100% - var(--spacing-control)) 100%;
-		/* biome-ignore lint/complexity/noImportantStyles: the animation carries state, not motion; a layered important declaration beats a setup's unlayered `animation: none !important` */
+		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation: var(--fade-animation) !important;
-		/* biome-ignore lint/complexity/noImportantStyles: the animation carries state, not motion; a layered important declaration beats a setup's unlayered `animation: none !important` */
+		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-timeline: scroll(self inline) !important;
-		/* biome-ignore lint/complexity/noImportantStyles: the animation carries state, not motion; a layered important declaration beats a setup's unlayered `animation: none !important` */
+		/* biome-ignore lint/complexity/noImportantStyles: a state-carrying animation beats a setup's `animation: none !important` */
 		animation-range: var(--fade-range) !important;
 	}
 }

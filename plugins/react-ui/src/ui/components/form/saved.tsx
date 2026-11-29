@@ -7,7 +7,7 @@ import { Button } from "../button/index.tsx";
 const LINE = "flex min-w-0 grow items-center gap-gap";
 const SAID = "min-w-0 grow truncate";
 
-/** What a saved secret draws in its field: that it is saved and how it ends, in the meta ink, with a quiet Replace and a quiet Remove that asks first. The value is never read back, so no mask stands in for it. Outside the package's exports: a `Form` draws it for a saved `secret`. */
+/** What a saved secret draws in its field: that it is saved and how it ends, in the meta ink, with a quiet Replace and a quiet Remove that asks first. */
 export function SavedSecret(props: {
 	/** The saved value's last characters, as the server sends them. */
 	tail: string;

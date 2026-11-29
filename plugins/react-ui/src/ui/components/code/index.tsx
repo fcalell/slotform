@@ -30,10 +30,6 @@ import { CODE_FRAME } from "./frame.ts";
 const HEAD = "flex items-center";
 const TITLE = "grow min-w-0 truncate";
 const BODY = "flex min-w-0";
-// The text keeps its line breaks and wraps a long token at its path and URL
-// separators (`CodeWhole`), or anywhere where one segment alone is wider, so an
-// argument reads whole at any width. Focusable by script (the fold lands on
-// it), its ring inward inside the frame's clip.
 const TEXT =
 	"whitespace-pre-wrap in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 const TEXT_BESIDE = "grow min-w-0";
@@ -60,8 +56,6 @@ export interface CodeProps extends Closed {
 	download?: string;
 }
 
-// The download act: the text as a file of the given name, saved through an
-// anchor.
 function DownloadAct(props: {
 	name: string;
 	text: string;
@@ -83,15 +77,12 @@ function DownloadAct(props: {
 				link.href = url;
 				link.download = props.file;
 				link.click();
-				// No event marks the download taking the URL; the click starts it in
-				// its own task, so the next one may revoke it.
 				setTimeout(() => URL.revokeObjectURL(url));
 			}}
 		/>
 	);
 }
 
-// The copy act: a check and the word Copied for two seconds once copied.
 function CopyAct(props: { name?: string; text: string; painted: boolean }) {
 	const words = useWords();
 	const [done, copy] = useCopy();
@@ -106,7 +97,7 @@ function CopyAct(props: { name?: string; text: string; painted: boolean }) {
 	);
 }
 
-/** Mono at the code role in the frame Code, Diff share; keeps its line breaks and wraps a long line at any width, never scrolling sideways: a path or a URL breaks after its slashes and query signs first, a flag keeps its hyphens bound. A head names it (`title`) and carries the copy and download acts; without a title they stand side by side in a column beside the first line. `tail` folds the earlier lines behind a one-way act that reveals them and leaves, the focus landing on the text. */
+/** Mono at the code role in the frame Code, Diff share; keeps its line breaks and wraps a long line at any width, never scrolling sideways: a path or a URL breaks after its slashes and query signs first, a flag keeps its hyphens bound. */
 export function Code({
 	text: datum,
 	title: titled,
@@ -114,7 +105,6 @@ export function Code({
 	copy,
 	download,
 }: CodeProps) {
-	// The title's words name the text and its acts; its runs draw in the head.
 	const title =
 		titled === undefined ? undefined : partText(titled) || undefined;
 	const [drawn] = useSelections([datum] as const);
@@ -124,10 +114,7 @@ export function Code({
 	const id = useId();
 	const [textNode, setTextNode] = useState<HTMLPreElement | null>(null);
 	const [unfolded, setUnfolded] = useState(false);
-	// The earlier lines come in as a block: the frame is named, so it grows by
-	// the page's block move and what follows moves with it.
 	const name = title ?? words.code;
-	// The acts' name: the title, else the file the download saves.
 	const actName = title ?? download;
 	const acts = (
 		<>
@@ -151,7 +138,6 @@ export function Code({
 				{acts}
 			</div>
 		) : null;
-	// Painted, the text is `PAINT_ROWS` lines of filler and never folds.
 	const lines = painted ? [] : source.split("\n");
 	const hidden =
 		tail !== undefined && !unfolded ? Math.max(0, lines.length - tail) : 0;
@@ -163,8 +149,6 @@ export function Code({
 				aria-expanded={false}
 				aria-controls={id}
 				onClick={() => {
-					// The act leaves with the lines it folded: the focus moves to the
-					// text, mounted already, before the act goes.
 					textNode?.focus();
 					setUnfolded(true);
 				}}
@@ -177,11 +161,10 @@ export function Code({
 			</BaseButton>
 		) : null;
 	const body = (
-		// biome-ignore lint/a11y/useSemanticElements: a named text, not a form's fieldset; a group adds no landmark per block
+		// biome-ignore lint/a11y/useSemanticElements: a named text, not a form's fieldset
 		<pre
 			ref={setTextNode}
 			id={id}
-			// Focusable by script only (the fold lands on it), out of the tab order.
 			tabIndex={-1}
 			role="group"
 			aria-label={name}
@@ -207,7 +190,6 @@ export function Code({
 			</code>
 		</pre>
 	);
-	// An ended read draws no text; the frame that holds it says why.
 	if (drawn.painted && !painted) return null;
 	return (
 		<div

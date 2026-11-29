@@ -26,29 +26,17 @@ import { Turn } from "../turn.tsx";
 import { BLOCKED, FADE_IN, FADE_OUT, type Handed, PRESS } from "./look.ts";
 
 const BOX = "relative inline-flex items-center justify-center shrink-0";
-// Inside a field or a clipping frame the ring is drawn inset.
 const INSET = "focus-visible:-outline-offset-2";
-// A trigger stays pressed while its popup is open: docs/architecture/plugins/react-ui.md, "Icon acts".
 const GLYPH_PRESS =
 	"hover:bg-wash-hover hover:text-ink-body active:bg-wash-press active:text-ink-body aria-expanded:bg-wash-press aria-expanded:text-ink-body";
-// A disclosure (a branch's fold) is expanded while its body shows, which is no
-// popup: its chevron stands bare in the meta ink open or closed, as a
-// Section's fold toggle's does, and only turns.
 const DISCLOSE =
 	"hover:bg-wash-hover hover:text-ink-body active:bg-wash-press active:text-ink-body";
 const SPINNER_LAYER = cn(
 	"absolute inset-0 flex items-center justify-center",
 	FADE_IN,
 );
-// Painted, the glyph keeps its place and is filled in its own box, the button
-// around it staying as bare as the loaded one: an icon act is a glyph, so its
-// waiting shape is a glyph's worth of fill where it will stand, never a filled
-// button.
 const PAINT_GLYPH = cn(PAINT_BOX, "rounded-chip *:invisible");
-// The name draws over a sheet's scrim and under the toasts, with the popovers.
 const POSITIONER = "z-(--layer-popover)";
-// The hover rest before the name shows, a beat longer than a pointer passing
-// over the act and short enough that a rested pointer is answered.
 export const SHOW_AFTER = 500;
 
 /** The icon act every Button's icon form and every popup trigger renders. Outside the package's exports: a molecule hands it to a trigger's `render`. */
@@ -68,28 +56,17 @@ export function IconButtonBase({
 	icon: IconName;
 	fit?: IconButtonFit;
 	label: string;
-	// An act that removes or ends something: the danger ink.
 	destructive?: boolean;
-	// The act the bar is for: the accent fill.
 	primary?: boolean;
-	// The act is running: inert at once, then (after `tuned.actDelay`) its glyph swapped for the spinner.
 	pending?: boolean;
-	// Its frame clips (a Code's): the focus ring is drawn inset, so the clip never cuts it.
 	inset?: boolean;
-	// Its data is not here: the glyph's box filled, the glyph not drawn, inert.
 	painted?: boolean;
-	// A disclosure: the glyph is the chevron down, turned a quarter while it is closed, so it turns where a swapped glyph would pop.
 	open?: boolean;
-	// Blocked under a host that draws the reason: the blocked look and no run, but the press still lands, so the host can say why.
 	blocked?: boolean;
 }) {
-	// Inert inside a disabled field, or when its holder says so (a sheet's
-	// close while its act pends), or while it runs.
 	const disabled =
 		useContext(FieldDisabled) || handed.disabled === true || pending === true;
 	const inset = framed || fit === "field";
-	// The primary glyph's fill answers the pointer and reads blocked as a
-	// primary Button's does; any other glyph as a secondary one.
 	const kind = primary ? "primary" : "secondary";
 	const rest = open === undefined ? GLYPH_PRESS : DISCLOSE;
 	const look = painted
@@ -115,7 +92,6 @@ export function IconButtonBase({
 					primary && ICON_BUTTON_PRIMARY,
 					BOX,
 					inset && INSET,
-					// A running act keeps the rest ink under its spinner and takes no wash.
 					pending ? undefined : look,
 				)}
 			>
@@ -127,7 +103,6 @@ export function IconButtonBase({
 					)}
 				>
 					{open === undefined ? (
-						// A glyph swapped while shown (a copy act's check) is a mark change.
 						<Swap id={icon} scale>
 							<Icon name={icon} fit="control" />
 						</Swap>
@@ -150,7 +125,6 @@ export function IconButtonBase({
 	);
 }
 
-// The act's name in a tooltip: docs/architecture/plugins/react-ui.md, "Icon acts".
 function handedByDialog(event: Event): boolean {
 	if (!(event instanceof FocusEvent) || !(event.target instanceof Element))
 		return false;
@@ -164,9 +138,7 @@ function handedByDialog(event: Event): boolean {
 /** The tooltip's popup: a name in the popover's ground, standing a pair off its anchor (the trigger inside a `Tooltip.Root`, else the `anchor` it is given). Outside the package's exports; the cut-text tooltip draws it too. */
 export function NamePopup(props: {
 	anchor?: Element;
-	// Cut text's whole text, which may grow past an icon name's short measure.
 	cut?: boolean;
-	// It shows with no fade: it opened with no rest, within the last's `RECENT`.
 	instant?: boolean;
 	children: ReactNode;
 }) {
@@ -208,8 +180,6 @@ export function Named(props: {
 					handedByDialog(details.event)
 				)
 					details.cancel();
-				// Escape hides the name and still reaches what the act sits in: a
-				// sheet opened on its close act closes on the one press.
 				if (!open && details.reason === "escape-key")
 					details.allowPropagation();
 			}}

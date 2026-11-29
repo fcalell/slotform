@@ -4,7 +4,6 @@ import { CountBase } from "../../atoms/count/base.tsx";
 import type { Closed } from "../../lib/closed.ts";
 
 interface CountProps extends Closed {
-	/** The number, or its drawn form where it is capped (`tabCount`). A selection paints the figure, and the Count is inert, until its read lands. */
 	value: Datum<number | string>;
 }
 
@@ -12,6 +11,5 @@ interface CountProps extends Closed {
 export function Count({ value }: CountProps) {
 	const [figure] = useSelections([value]);
 	if (paints(figure)) return <CountBase value="" painted />;
-	// An ended read draws no figure; the frame that holds it says why.
 	return figure.painted ? null : <CountBase value={figure.value} />;
 }

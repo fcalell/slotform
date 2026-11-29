@@ -23,7 +23,6 @@ import { pageLang } from "./lang.ts";
 import { reducedNow } from "./media.ts";
 import { NOOP } from "./noop.ts";
 
-// The `loading` record read from the root: docs/architecture/plugins/react-ui.md, "Mode script and CSP".
 const ATTRIBUTES: Record<LoadingRegion, string> = {
 	text: "loadingText",
 	figure: "loadingFigure",
@@ -33,7 +32,6 @@ const ATTRIBUTES: Record<LoadingRegion, string> = {
 if (typeof document !== "undefined") {
 	const set = document.documentElement.dataset;
 	setLoading(
-		// `Object.keys` widens to `string[]`; `ATTRIBUTES` is keyed by every region.
 		Object.fromEntries(
 			(Object.keys(ATTRIBUTES) as LoadingRegion[])
 				.filter((region) => set[ATTRIBUTES[region]] === "scramble")
@@ -42,19 +40,12 @@ if (typeof document !== "undefined") {
 	);
 }
 
-// Whether the viewer asked for reduced motion, read when a scramble mounts: a
-// scramble then stays a still bar (the stylesheet draws the bar and hides the
-// glyphs, so the page and the script agree).
 const stilled = (node: Element): boolean =>
 	reducedNow() || node.closest("[data-still]") !== null;
 
-// The glyphs the ticker writes, in the region's own face and ink. They are laid
-// over the filler (`Painted` sizes the region with it), clipped to its box, one
-// line, so a letter's width never moves what stands after the region.
 const GLYPHS =
 	"absolute inset-0 overflow-hidden whitespace-nowrap motion-reduce:hidden";
 
-/** The text a scrambled region draws: the page's ticker writes the node directly, so a tick renders nothing. */
 function Scramble(props: { kind: LoadingRegion; shape: string }) {
 	const { kind, shape } = props;
 	const node = useRef<HTMLSpanElement>(null);
@@ -105,10 +96,7 @@ export function Decoding(props: { text: string; onDone: () => void }) {
 		const length = Array.from(text).length;
 		const start = performance.now();
 		let frameId = 0;
-		// Keeps the page's clock running for the tail's characters.
 		const off = ticker.subscribe(NOOP);
-		// The locks follow the clock frame by frame; the characters not yet locked
-		// change at the page's tick.
 		const draw = () => {
 			const locked = lockedAt(performance.now() - start, length, tuned.slow);
 			el.textContent = decode(text, locked, ticker.now(), seed, rtl);

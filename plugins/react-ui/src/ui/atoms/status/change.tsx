@@ -7,11 +7,9 @@ import { Named } from "../button/glyph.tsx";
 import { IconBase } from "../icon/index.tsx";
 
 const BOX = "flex shrink-0 items-center justify-center";
-// The glyph names its kind on hover, standing above a row's hit; on touch it
-// stays passive and a press reaches the row.
 const NAMED = "relative pointer-events-auto touch:pointer-events-none";
 
-/** Where a row, a fact or a field stands in a change set: its kind's glyph in the kind's ink in a lane one icon wide, named by the kind's word (its accessible name and tooltip). A change set marks every row, its untouched ones `unchanged`, so the names line up. Outside the package's exports. */
+/** Where a row, a fact or a field stands in a change set: its kind's glyph in the kind's ink in a lane one icon wide, named by the kind's word (its accessible name and tooltip). */
 export function ChangeMark(props: { kind: ChangeKind }) {
 	const { kind } = props;
 	const words = useWords();

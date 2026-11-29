@@ -14,12 +14,8 @@ import { Fragment, type ReactNode, useMemo } from "react";
 import { Painted } from "../../lib/paint.tsx";
 import { CODE_FRAME } from "../code/frame.ts";
 
-// The text keeps its line breaks, so a text of lines (a prompt, a list of
-// steps) compares line by line; runs of spaces still collapse. A native text
-// keeps them on its own.
 const LINES = "whitespace-pre-line";
 
-// Body text at the measure in the frame Code and Diff share, its line breaks kept, its edit marked in place: a removed run struck through on danger-soft, an added run on ok-soft underlined dotted in the `ok` ink, so it never reads as a link. `label` names the group.
 export function WordDiff(props: {
 	label: string;
 	before: Datum<string>;
@@ -28,13 +24,9 @@ export function WordDiff(props: {
 	const { label, before, after } = props;
 	const [from, to] = useSelections([before, after] as const);
 	const painted = paints(from) || paints(to);
-	// An ended read draws no text; the frame that holds it says why.
 	const ended = from.painted || to.painted;
-	// The runs derive once per text pair, and not while the text paints.
 	const runs = useMemo(() => {
 		if (from.painted || to.painted) return [];
-		// A run marks its words alone, its edge whitespace standing outside it;
-		// each run is keyed by where it starts in the two texts read together.
 		const parts = diffWords(from.value, to.value);
 		let at = 0;
 		const drawn: ReactNode[] = [];
@@ -51,7 +43,6 @@ export function WordDiff(props: {
 				drawn.push(part.value);
 				return;
 			}
-			// A removed run and the added run beside it stand a space apart.
 			const previous = parts[index - 1];
 			const touching =
 				previous !== undefined &&

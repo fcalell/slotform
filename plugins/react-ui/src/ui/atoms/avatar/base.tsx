@@ -8,7 +8,7 @@ const CIRCLE =
 	"inline-flex items-center justify-center shrink-0 overflow-hidden";
 const IMAGE = "shrink-0 object-cover";
 
-/** The image, else (none, or one that failed to load) the name's initials on the fill step its hash picks, so one name keeps one fill. `painted` is the circle while its person is not here: its box filled, nothing drawn in it. Outside the package's exports. */
+/** The image, else (none, or one that failed to load) the name's initials on the fill step its hash picks, so one name keeps one fill. */
 export function AvatarBase({
 	name,
 	src,
@@ -22,7 +22,6 @@ export function AvatarBase({
 	const step = avatarStep(name);
 	if (painted)
 		return <span aria-hidden className={cn(avatar(), CIRCLE, PAINT_BOX)} />;
-	// Keyed by the URL that failed, so a new src is tried again.
 	if (src && src !== failed)
 		return (
 			<img

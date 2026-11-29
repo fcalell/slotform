@@ -32,18 +32,13 @@ import type { Closed } from "../../lib/closed.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { Code } from "../code/index.tsx";
 
-// An unbroken token too long for the column (a URL) wraps anywhere; every
-// paragraph, item and quote inherits it.
 const COLUMN = "flex flex-col min-w-0";
 const STACK = "flex flex-col";
 const ITEM = "flex";
 const BULLET = "shrink-0 text-center";
 const ORDINAL = "shrink-0 text-end";
 const ITEM_BODY = "flex flex-col grow min-w-0";
-// An inline code span is one atom on its line: it moves whole while it fits,
-// and only a span wider than the column wraps, inside itself.
 const CODESPAN = "inline-block max-w-full";
-// A quote's text reads in the meta ink.
 const QUOTED = "text-ink-meta";
 /** Markdown read at the measure. */
 export interface ProseProps extends Closed {
@@ -56,8 +51,6 @@ function inline(tokens: readonly Token[] | undefined, parent: string) {
 }
 
 function run(token: Token, key: string): ReactNode {
-	// marked's `Token` holds `Tokens.Generic`, whose `type` is any string, so a
-	// case narrows nothing and each case names its token's shape.
 	switch (token.type) {
 		case "strong":
 			return (
@@ -105,7 +98,6 @@ function run(token: Token, key: string): ReactNode {
 		}
 		case "escape":
 			return (token as Tokens.Escape).text;
-		// Raw HTML is never interpreted: it reads as its own text.
 		default:
 			return token.raw;
 	}
@@ -151,7 +143,6 @@ function List(props: { list: Tokens.List; quoted: boolean; id: string }) {
 
 function blocks(tokens: readonly Token[], quoted: boolean, parent: string) {
 	return keyed(tokens, parent).map(([token, key]) => {
-		// As in `run`: a case of marked's `Token` narrows nothing.
 		switch (token.type) {
 			case "space":
 				return null;
@@ -215,8 +206,6 @@ function Headed(props: { part: Part; level: number }) {
 	const { part, level } = props;
 	const heading = part.heading;
 	const top = (heading?.depth ?? 1) <= 2;
-	// HTML stops at `h6`. A template literal is no intrinsic element name to the
-	// compiler; every heading takes the props `h2` takes.
 	const Tag = `h${Math.min(level, 6)}` as "h2";
 	return (
 		<div className={cn(PROSE_PART, STACK)}>
@@ -234,17 +223,15 @@ function Headed(props: { part: Part; level: number }) {
 	);
 }
 
-/** Markdown at the body role, its column at the measure: `#` and `##` head its parts a sections gap apart at the heading role, `###` and deeper head a part inside them at body 500; paragraphs, lists (the marker hung in its own region), quotes and rules a fields gap apart; inline code on the neutral fill; a fenced block is a `Code` with its copy act. Raw HTML reads as its own text; tables, task lists and images draw as text. While the `markdown` selection's read waits, one paragraph of `PAINT_ROWS` clipped lines of filler stands in its column, inert. */
+/** Markdown at the body role, its column at the measure: `#` and `##` head its parts a sections gap apart at the heading role, `###` and deeper head a part inside them at body 500; paragraphs, lists (the marker hung in its own region), quotes and rules a fields gap apart; inline code on the neutral fill; a fenced block is a `Code` with its copy act. */
 export function Prose({ markdown }: ProseProps) {
 	const level = use(HeadingContext);
 	const [drawn] = useSelections([markdown] as const);
 	const source = drawn.painted ? undefined : drawn.value;
-	// The markdown lexes and folds once per text, and not while the prose paints.
 	const root = useMemo(
 		() => (source === undefined ? undefined : parts(lexer(source))),
 		[source],
 	);
-	// An ended read draws no text; the frame that holds it says why.
 	if (!root) return paints(drawn) ? <PaintedProse lines={PAINT_ROWS} /> : null;
 	return (
 		<div className={cn(PROSE, COLUMN)}>

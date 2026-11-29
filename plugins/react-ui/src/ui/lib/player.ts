@@ -31,7 +31,7 @@ export type {
 };
 export { windowQueue };
 
-/** The player, from anywhere in the app (a handler, a loader): `player.play({ src, title, line })`. It plays through the output `connectOutput` was given, and a `Dock` in the `Shell`'s `foot` draws it; the store is the page's, so the sound goes on through navigation. */
+/** The player, from anywhere in the app (a handler, a loader): `player.play({ src, title, line })`. */
 export const player: PlayerCommands = store.player;
 
 /** Passes the player its sound: `connectOutput(audioOutput())` once, before the app renders. The output is the app's, not the `Shell`'s, so a screen that plays without a `Dock` takes the same one. */
@@ -47,16 +47,11 @@ export function audioOutput(): Engine {
 		audio.addEventListener("loadedmetadata", report.metadata);
 		audio.addEventListener("play", () => report.state(true));
 		audio.addEventListener("pause", () => {
-			// A pause while the file loads is the element reloading, not a pause.
 			if (audio.readyState > 0) report.state(false);
 		});
 		audio.addEventListener("volumechange", report.volume);
 		audio.addEventListener("ended", report.ended);
 		audio.addEventListener("error", report.failed);
-		// The system's media controls (none in a browser without them) show the
-		// loaded track, its name, its line and its picture once the store hands
-		// it over, and act on the sound as the phone's lock screen does; previous
-		// and next ask the store, which holds the queue.
 		const session =
 			"mediaSession" in navigator ? navigator.mediaSession : undefined;
 		let shown: Track | undefined;
@@ -91,14 +86,10 @@ export function audioOutput(): Engine {
 					audio.load();
 				}
 			},
-			// The browser holds back sound that no press asked for: the track waits
-			// paused.
 			play() {
 				audio.play().catch((error: unknown) => {
 					const name = error instanceof DOMException ? error.name : "";
 					if (name === "NotAllowedError") report.blocked();
-					// An `AbortError` is a pause or a new source ending the pending play,
-					// which the store asked for: no failure.
 					else if (name !== "AbortError") report.failed();
 				});
 			},

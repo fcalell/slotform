@@ -1,6 +1,6 @@
-# Shots and audits
+# Shots
 
-How a review that shoots screens holds motion still, and how it audits them with axe. The run that
+How a review that shoots screens holds motion still. The run that
 shoots an app's screens is `node_modules/@slotform/screens/guide/test-run.md`.
 
 ## Shots at rest
@@ -31,7 +31,3 @@ animate `from` hidden, so a setup that turns animations off draws the new mark a
 never the old one under it, and an old mark whose removal a busy page delays is already invisible. A
 part that adds an exit writes it so (a `from` keyframe over an end state in its style), never a `to`
 keyframe that leaves the part standing once animations are off.
-
-## Auditing with axe
-
-Run every axe rule, as Slotform's run does: the page-level ones (`region`) and `target-size` included, nothing excluded for an open popup (`node_modules/@slotform/screens/guide/test-run.md`, "Limits").

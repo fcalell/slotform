@@ -1,5 +1,3 @@
-// The class lists the walk's exceptions name: docs/architecture/plugins/screens.md, "Render walk exceptions".
-
 /** An image that opens: a button sized by its picture. */
 export const IMAGE_BOX = "block relative shrink-0 overflow-hidden";
 

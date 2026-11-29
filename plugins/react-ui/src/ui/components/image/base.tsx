@@ -19,32 +19,16 @@ import { PAINT_BOX } from "../../lib/paint.tsx";
 import { IMAGE_BOX } from "../../lib/walk-classes.ts";
 import { SheetLayer } from "../sheet/layer.tsx";
 
-// The picture and its full view, which an Image draws once and a Gallery once
-// per tile, with one full view that steps through its pictures.
-
-// A press moves the frame's hairline, the pointer's step lighter than the
-// press's; the ring is the base layer's.
 const PRESS = "hover:border-edge-hover active:border-ink-body";
 const PICTURE = "block object-cover";
-// A waiting picture is mounted to fetch, and drawn when its bytes are here.
 const FETCHING = "absolute inset-0 opacity-0";
-// A picture in a box of its aspect fills the box, cover-cropped.
 const BOXED = "absolute inset-0 h-full";
-// A tile crops a picture taller than it from the top, where a page's head is.
 const TOP = "object-top";
 const FAILED = "flex flex-col items-center justify-center";
-// The words of a failed tile: a thumbnail or a gallery's tile has no room for
-// a sentence, so its alt shows in a tooltip, the glyph alone drawn; a content
-// tile wraps its alt whole inside its box, centred under the glyph.
 const ALT = "min-w-0 max-w-full text-center";
-// The full view fills the sheet's layer, which takes no press: the picture
-// and the acts take theirs, and a press anywhere else is on the scrim. The
-// picture is contained inside the page inset.
 const VIEW = "relative flex size-full items-center justify-center";
 const FULL_PICTURE =
 	"block max-h-full max-w-full object-contain pointer-events-auto";
-// The acts' layers cover the picture, so Close stands at its corner and
-// Previous and Next at its sides, each centred on its height.
 const CLOSE_LAYER =
 	"absolute inset-0 flex items-start justify-end pointer-events-none";
 const STEP_LAYER =
@@ -54,14 +38,11 @@ const KEYS = "contents";
 
 type Status = "pending" | "loaded" | "failed";
 
-/** The picture's address and its box: the frame paints, waits, fails and opens as an Image's does. */
 interface PictureTileProps {
 	src: Datum<string>;
 	alt: string;
 	fit: ImageFit;
-	/** The box's aspect, or none for a thumbnail's square. */
 	box: CSSProperties | undefined;
-	/** A press on the loaded or waiting picture, with its address; absent, the tile is a picture to look at, with nothing to press. */
 	onOpen?: (src: string) => void;
 }
 
@@ -76,12 +57,9 @@ export function PictureTile({
 	const [named] = useSelections([given]);
 	const src = named.painted ? "" : named.value;
 	const [seen, setSeen] = useState<{ src: string; status: Status }>();
-	// Keyed by the address, so a new `src` is fetched again.
 	const status =
 		src === "" ? "failed" : seen?.src === src ? seen.status : "pending";
 	const settle = (settled: Status) => setSeen({ src, status: settled });
-	// A picture the browser already holds is complete before its handlers
-	// attach.
 	const fetched = (node: HTMLImageElement | null) => {
 		if (node?.complete && status === "pending")
 			settle(node.naturalWidth > 0 ? "loaded" : "failed");
@@ -103,7 +81,6 @@ export function PictureTile({
 				title={fit === "content" ? undefined : alt}
 				className={cn(image({ fit, state: "error" }), FAILED, IMAGE_FAILED_INK)}
 			>
-				{/* A mini tile (a dock's cover) holds the glyph at the meta size. */}
 				<Icon name="ImageOff" fit={fit === "mini" ? "meta" : undefined} />
 				{fit === "content" ? (
 					<span className={cn(text({ role: "meta" }), ALT)}>{alt}</span>
@@ -152,7 +129,6 @@ export function PictureTile({
 	);
 }
 
-/** Previous and Next in a full view: each moves to the neighbouring picture, none past the ends. */
 interface PictureSteps {
 	onPrevious: (() => void) | undefined;
 	onNext: (() => void) | undefined;
@@ -190,9 +166,7 @@ export function PictureView(props: {
 			label={props.alt}
 			place="view"
 		>
-			{/* The keys the view takes reach it from whichever act holds focus; the
-			wrapper draws no box, so each layer stands over the sheet's layer. */}
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys step the view; Previous and Next are its buttons. */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: catches the arrow keys bubbling from the view's buttons */}
 			<div className={KEYS} onKeyDown={step}>
 				<div className={cn(IMAGE_FULL, VIEW)}>
 					{src ? (
@@ -225,8 +199,6 @@ export function PictureView(props: {
 	);
 }
 
-// A step's act, lifted like Close; at an end the place holds nothing, so the
-// other stays at its side.
 function StepAct(props: {
 	icon: "ChevronLeft" | "ChevronRight";
 	label: string;

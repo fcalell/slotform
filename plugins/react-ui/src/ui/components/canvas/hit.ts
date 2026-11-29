@@ -1,7 +1,6 @@
 import type { CanvasPoint } from "@slotform/ui-core/descriptors";
 import type { FocusEvent } from "react";
 
-// The region's ground and its parts: docs/architecture/plugins/react-ui.md, "Canvas".
 export function isGround(element: Element, region: Element): boolean {
 	return (
 		region.contains(element) &&
@@ -10,10 +9,6 @@ export function isGround(element: Element, region: Element): boolean {
 	);
 }
 
-// What lies under a client point: the node whose in port is there, and whether
-// the topmost element is ground. `elementsFromPoint` lists every element at the
-// point, so an in port is found where a later node's box overlaps its hit, and
-// what a pointer capture redirects does not matter: this reads what is there.
 export function hit(
 	point: CanvasPoint,
 	region: Element,
@@ -30,9 +25,6 @@ export function hit(
 	};
 }
 
-// A focus handler that pans to the part only on a keyboard focus: a press
-// focuses the button too, and panning then would move the part out from under
-// the pointer.
 export const keyboardFocus =
 	(id: string, pan: (id: string) => void) =>
 	(event: FocusEvent<HTMLElement>): void => {

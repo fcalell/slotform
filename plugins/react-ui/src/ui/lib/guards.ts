@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-// Base UI's focus guards without `aria-hidden`: docs/architecture/plugins/react-ui.md, "Accessibility".
 const GUARD = "[data-base-ui-focus-guard]";
 
 function quiet(root: ParentNode) {
@@ -10,7 +9,6 @@ function quiet(root: ParentNode) {
 		guard.removeAttribute("aria-hidden");
 }
 
-// One observer for every popup on the page, counted by the popups that ask.
 let asked = 0;
 let watch: MutationObserver | undefined;
 

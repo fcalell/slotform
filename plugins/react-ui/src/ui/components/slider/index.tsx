@@ -25,7 +25,7 @@ export interface SliderProps extends Closed, Fielded {
 	unit?: string;
 }
 
-/** A slider's label and value over its track: the fill up to the thumb, the rest after it, the label naming the thumb (it truncates). Placed alone it is its field, the description or the error under the track. Painted, the label stands and the value and the track are filled, at the same height. */
+/** A slider's label and value over its track: the fill up to the thumb, the rest after it, the label naming the thumb (it truncates). */
 export function Slider({
 	label,
 	description,
@@ -48,7 +48,6 @@ export function Slider({
 	);
 }
 
-// A slider whose owner draws its field: it holds its own draft.
 function OwnedSlider({
 	value,
 	...rest

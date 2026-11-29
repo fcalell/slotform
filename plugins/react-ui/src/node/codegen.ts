@@ -14,11 +14,8 @@ import {
 	cssTokenValue,
 } from "./css-escape.ts";
 
-// The app's source root, relative to the project: the sheet scans it and the lint rules run on it
-// with file routing off.
 export const APP_SOURCE_DIR = "src";
 
-// The `.slotform/app.css` render, escaped and validated: docs/architecture/codegen.md, "CSS escape boundary".
 export function aggregateAppCss(payload: CodegenAppCssPayload): string | null {
 	if (
 		payload.imports.length === 0 &&
@@ -33,7 +30,6 @@ export function aggregateAppCss(payload: CodegenAppCssPayload): string | null {
 	for (const imp of payload.imports) {
 		lines.push(renderImport(cssImportSchema.parse(imp)));
 	}
-	// `source(none)` roots the scan at declared sources: docs/architecture/plugins/react-ui.md, "Stylesheet assembly".
 	lines.push(`@source "../${APP_SOURCE_DIR}";`);
 	for (const pattern of payload.sources) {
 		lines.push(
@@ -69,7 +65,6 @@ export function aggregateAppCss(payload: CodegenAppCssPayload): string | null {
 	return `${lines.join("\n")}\n`;
 }
 
-// A rule whose declarations cross the render boundary: docs/architecture/codegen.md, "CSS escape boundary".
 export function renderRule(
 	selector: string,
 	declarations: Record<string, string>,

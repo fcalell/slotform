@@ -13,7 +13,6 @@ export interface CardProps extends Closed {
 
 /** The surface inside a hairline at the card radius, its content at the card's inset: what a Section's part stands on when it is no sheet, Form, Table, Stats or BarChart, which are cards of their own and never stand in one. */
 export function Card(props: CardProps) {
-	// A run of rows: docs/architecture/ui-core/layout.md, "Rows grid".
 	return (
 		<div className={cn(CARD_PART, CARD_BODY, ROWS, BOX)}>{props.children}</div>
 	);

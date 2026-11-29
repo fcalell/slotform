@@ -12,16 +12,13 @@ import { toast } from "./toast.ts";
 
 export type { ActSheetProps };
 
-/** A sheet for an act's `sheet`, typed by the procedure its form submits: `P` is read off the form's `act`, so `onDone` hears that procedure's output and the fields are checked against its input. An act's region holds acts of different procedures, which a type cannot follow, so the sheet leaves here as the procedure-less `ActSheetProps` the region takes. */
+/** A sheet for an act's `sheet`, typed by the procedure its form submits: `P` is read off the form's `act`, so `onDone` hears that procedure's output and the fields are checked against its input. */
 export function sheetOf<P extends ProcedureCall>(
 	sheet: ActSheetProps<P>,
 ): ActSheetProps {
-	// The one place the procedure is forgotten: the sheet outlet draws it through
-	// `Sheet`, which reads the form's own procedure, never this type's.
 	return sheet as unknown as ActSheetProps;
 }
 
-/** What an act does when pressed, exclusively: it runs (`onAct`) or it opens a modal task (`sheet`: the press opens it in the sheet outlet with the props it holds then, and it closes on dismiss or once the sheet's submit resolves). A press that opens a sheet runs nothing. */
 type Pressed<F> =
 	| { onAct: F; sheet?: never }
 	| { sheet: ActSheetProps; onAct?: never };
@@ -39,7 +36,6 @@ export type IconAct = Act & { icon: IconName };
 /** What a menu holds: acts that run and links that go. */
 export type MenuEntry = Act | LinkAct;
 
-/** The wiring an act carries beside its `onAct`, which a host hands to the control that draws it. */
 interface Wiring {
 	confirm?: Decision;
 	done?: string;

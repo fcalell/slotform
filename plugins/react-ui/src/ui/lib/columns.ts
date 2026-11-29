@@ -8,7 +8,7 @@ import {
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { saveChoice, savedChoice, subscribeSaved } from "./saved.ts";
 
-/** The columns a table stands with: what its consumer declared (`hidden`) under what the viewer chose, which `toggle` changes, `reset` clears and the browser keeps (the table's `label` names the choice, else its columns' keys do). Outside the package's exports. */
+/** The columns a table stands with: what its consumer declared (`hidden`) under what the viewer chose, which `toggle` changes, `reset` clears and the browser keeps (the table's `label` names the choice, else its columns' keys do). */
 export function useColumns<C extends TableColumn>(
 	columns: readonly C[],
 	label: string | undefined,

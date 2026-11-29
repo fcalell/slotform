@@ -16,14 +16,6 @@ import {
 } from "../picker/base.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
 
-// The title keeps its floor against the context pick: the pick keeps its
-// content up to three fifths of the row (`PAGE_CONTEXT`) and less where the
-// title's two fifths need the room, its label then truncating, the dot and the
-// chevron whole. The pill stands in the bar from `contextWhole` of the Pane
-// (`context-whole:`), where the row holds the title's floor, the pill whole
-// and the acts; below it the pick is the first row of More, which appears for
-// it where the bar has none. Both forms are drawn and the container query
-// shows one: docs/architecture/ui-core/layout.md, "Bar".
 const PILL = "hidden context-whole:flex min-w-0";
 
 /** More's part in the folded form: the pick's row and the acts that lead the menu's own (the options read's Retry). */
@@ -32,7 +24,7 @@ export interface Folded {
 	lead: readonly MenuEntry[];
 }
 
-/** A Pane bar's context pick in both its forms, over one draft and one read of its options: the pill, and the row of More it is below `contextWhole`, which reads "label: chosen" and opens the same list against More's trigger; the row stands blocked with the reason where the options' read or the value's ended, a failed read's Retry leading More. `children` draws the bar's end, handed More's part. Outside the package's exports. */
+/** A Pane bar's context pick in both its forms, over one draft and one read of its options: the pill, and the row of More it is below `contextWhole`, which reads "label: chosen" and opens the same list against More's trigger; the row stands blocked with the reason where the options' read or the value's ended, a failed read's Retry leading More. */
 export function ContextPick(props: {
 	context: Omit<PickOneProps<string | null>, "fit">;
 	state?: Tone;
@@ -55,8 +47,6 @@ export function ContextPick(props: {
 				value,
 				false,
 			);
-	// The options' read ending blocks the row before the value's does: with
-	// no options there is nothing to choose, whatever the value.
 	const optionsEnded = drawn.painted ? drawn.phase : undefined;
 	const blocked =
 		endedReason(words, optionsEnded) ?? endedReason(words, held.draft.endedBy);

@@ -22,13 +22,13 @@ import {
 } from "react";
 import { spacing } from "./measure.ts";
 
-/** The nearest element that scrolls vertically, which a long collection windows against; none draws every row. A Pane's body, a Sheet's body, a Gate's page, a Thread's log, a sheet's listbox of options, a popover's list of options and a long BarChart's plot (which scrolls sideways) provide it, the nearest one winning, so a Section's sheet in a portaled Sheet never windows against the Pane under it. The `holder` is the same from the first render, its element attached with the commit, so a collection mounting with the Pane windows in its first draw; `node` is the element as state, so what measures against it renders once it has arrived. */
+/** The nearest element that scrolls vertically, which a long collection windows against; none draws every row. */
 export const Scroller = createContext<{
 	holder: RefObject<HTMLElement | null>;
 	node: HTMLElement | null;
 } | null>(null);
 
-/** A scrolling body's `Scroller` value (its `holder` and `node`) and the ref that fills it (and `own`, the host's ref to the same element). The ref is one function for the body's life, so a render never detaches the holder from under a Window that measures in the same commit; the value changes only as the element does. */
+/** A scrolling body's `Scroller` value (its `holder` and `node`) and the ref that fills it (and `own`, the host's ref to the same element). */
 export function useScroller<T extends HTMLElement = HTMLElement>(
 	own?: RefObject<T | null>,
 ) {
@@ -45,38 +45,21 @@ export function useScroller<T extends HTMLElement = HTMLElement>(
 	return useMemo(() => ({ holder, node, ref }), [node, ref]);
 }
 
-// The height a row is taken to have until the first one is measured: the
-// `row` size at the density and size in force.
 const estimate = () => spacing("row");
-// How long a scroll is taken to run after its last event (ms). Not
-// `scrollend`: it waits for a held finger's release, so a still finger would
-// read as scrolling, and it is Baseline only since December 2025.
 const SETTLED = 150;
 
 interface WindowProps {
-	/** How many rows there are. */
 	count: number;
-	/** The key of the row at an index, which the virtualizer keeps its measures by. */
 	keyOf: (index: number) => Key;
-	/** The row at an index, exactly one element carrying that key: built only for the indices the window mounts, so a long collection never builds (or renders) the rest. */
 	row: (index: number) => ReactElement;
-	/** The element the rows stand in as its first children, each row exactly one element. */
 	box: RefObject<HTMLElement | null>;
-	/** A row mounted whatever the scroll (a Table's cursor). */
 	keep?: number;
-	/** The window opens at the last rows (a Thread). */
 	end?: boolean;
-	/** The element a spacer is: a `tr` in a tbody. */
 	spacer?: "div" | "tr";
-	/** The rows stand side by side in a box that scrolls sideways (a chart's bars), so the window runs along x: widths for heights, the scroller's left for its top. */
 	horizontal?: boolean;
-	/** Hears the indices of the rows this window mounts after each commit (every row while it draws whole): the view, its overscan and the kept rows. A collection whose rows load by where the viewer scrolls (a window read) asks for the pages they stand in. */
 	onRange?: (indices: readonly number[]) => void;
 }
 
-// The scroller's top over the box's top (its left, along x): how far the
-// scroller's view has gone into the box, so a collection's place in the page
-// is nobody's business.
 function into(
 	scroller: HTMLElement,
 	box: HTMLElement | null,
@@ -90,13 +73,12 @@ function into(
 		: view.top + scroller.clientTop - at.top;
 }
 
-// The box's gap between rows, which every spacer gives back to its neighbours.
 function gapOf(box: HTMLElement, horizontal: boolean): number {
 	const style = getComputedStyle(box);
 	return Number.parseFloat(horizontal ? style.columnGap : style.rowGap) || 0;
 }
 
-/** The rows of a long collection, drawn only near the scroller's view: TanStack Virtual places and ranges them, the mounted rows stand in the host's box between spacers that hold the room of the rest. Fewer than `VIRTUAL_FROM` rows, or no `Scroller`, draw every row unchanged, so crossing the count (a Show more) mounts nothing again. The rows are measured by their place among the box's children, so a row is exactly one element and carries nothing of this. The focused row and `keep` stay mounted. */
+/** The rows of a long collection, drawn only near the scroller's view: TanStack Virtual places and ranges them, the mounted rows stand in the host's box between spacers that hold the room of the rest. */
 export function Window({
 	count,
 	keyOf,
@@ -109,31 +91,18 @@ export function Window({
 	onRange,
 }: WindowProps): ReactNode {
 	const scroll = use(Scroller);
-	// A Window mounting with its scroller (a Pane's first render) renders
-	// before the element is attached, from the viewport's size; the element
-	// arriving (`node`) renders it once more, to measure against it.
 	const scroller = scroll?.node ?? null;
 	const on = scroll !== null && count >= VIRTUAL_FROM;
 	const view = {
 		width: scroller?.clientWidth ?? window.innerWidth,
 		height: scroller?.clientHeight ?? window.innerHeight,
 	};
-	// The row holding focus, which the extractor reads at its moment, not at a
-	// render.
 	const focused = useRef<number>(undefined);
-	// The box's gap and a row's height, read when the window opens. They are
-	// state so the virtualizer holds them before it measures again.
 	const [shape, setShape] = useState<{ gap: number; size: number }>();
 	const { gap, size } = shape ?? { gap: 0, size: estimate() };
-	// How much of the virtualizer's adjustments since its last offset the
-	// scroller has already taken.
 	const applied = useRef(0);
-	// Reports the scroller's offset when the virtualizer holds another one.
 	const sync = useRef<() => void>(undefined);
-	// Whether the scroller's offset has been reported to the virtualizer since it
-	// took the scroller.
 	const heard = useRef(false);
-	// A mounted row's size along the window's axis.
 	const extentOf = (node: Element | undefined) => {
 		const rect = node?.getBoundingClientRect();
 		return (horizontal ? rect?.width : rect?.height) ?? 0;
@@ -141,7 +110,6 @@ export function Window({
 	const extract = useCallback(
 		(range: Parameters<typeof ranged>[0]) =>
 			ranged(range, [focused.current, keep]),
-		// A new `keep` is a new extractor, which ranges again.
 		[keep],
 	);
 	const virtualizer = useVirtualizer<HTMLElement, Element>({
@@ -186,9 +154,6 @@ export function Window({
 					send();
 				}
 			};
-			// Content above the box changing height moves the box without a
-			// scroll; the observer also reports once on observing, which gives
-			// the first true offset once the box stands.
 			const resize = new ResizeObserver(send);
 			resize.observe(element);
 			for (const child of element.children) resize.observe(child);
@@ -202,19 +167,10 @@ export function Window({
 		scrollToFn: (offset, { adjustments, behavior }, instance) => {
 			const element = instance.scrollElement;
 			if (!element) return;
-			// The virtualizer's first move on a scroller is its initial offset,
-			// which is box-relative: honoured, it would scroll the box's top to the
-			// view's top, past whatever stands above it (a toolbar) and over a scroll
-			// the scroller already held. A window opens where the page stands (a
-			// Thread's, at its end), so it hears where that is.
 			if (!heard.current && adjustments === undefined && !end) {
 				sync.current?.();
 				return;
 			}
-			// The virtualizer speaks box-relative, the scroller its own. An
-			// adjustment (rows above the view measured) moves the scroller from
-			// where it is now, not from the offset the virtualizer last heard: a
-			// scroll the browser made since (a focus) is not undone.
 			const now = horizontal ? element.scrollLeft : element.scrollTop;
 			const to =
 				adjustments === undefined
@@ -236,13 +192,11 @@ export function Window({
 	const entries = on
 		? windowEntries(placed, count, virtualizer.getTotalSize(), gap)
 		: [];
-	// What the box holds after this commit, which the effects measure it by.
 	const drawn = useRef(entries);
 	useLayoutEffect(() => {
 		drawn.current = entries;
 	});
 
-	// The rows mounted are the pages the collection needs.
 	useEffect(() => {
 		onRange?.(
 			on
@@ -251,18 +205,12 @@ export function Window({
 		);
 	});
 
-	// A scroll the host made in the same commit (Latest) is heard as the scroll
-	// event arrives, a frame later; the window renders against the offset the
-	// scroller has now, so the rows it jumped to are mounted when it lands.
 	useLayoutEffect(() => sync.current?.());
 
-	// The first row's height stands in for the rest of the rows, which nothing
-	// has measured yet, so the virtualizer starts over once it holds the shape.
 	useLayoutEffect(() => {
 		if (shape) virtualizer.measure();
 	}, [shape, virtualizer]);
 
-	// Measure what is mounted, and keep measuring it.
 	const watch = useRef<ResizeObserver | null>(null);
 	const indexed = useRef(new Map<Element, number>());
 	useEffect(() => {
@@ -293,7 +241,6 @@ export function Window({
 		watch.current ??= new ResizeObserver((entries) => {
 			for (const entry of entries) {
 				const index = indexed.current.get(entry.target);
-				// A row just unmounted is reported once more, at no height.
 				if (index !== undefined && entry.target.isConnected) {
 					virtualizer.resizeItem(index, extentOf(entry.target));
 				}
@@ -304,8 +251,6 @@ export function Window({
 	});
 	useEffect(() => () => watch.current?.disconnect(), []);
 
-	// The row holding focus stays mounted: tracked on the box, read by the
-	// extractor at the next range.
 	useEffect(() => {
 		const element = box.current;
 		if (!on || !element) return;
@@ -326,8 +271,6 @@ export function Window({
 		};
 		element.addEventListener("focusin", focus);
 		element.addEventListener("focusout", blur);
-		// A box that windows does not let the browser anchor inside it: the
-		// virtualizer's own adjustment is the only one.
 		element.style.overflowAnchor = "none";
 		return () => {
 			element.removeEventListener("focusin", focus);
@@ -337,8 +280,6 @@ export function Window({
 	}, [on, box]);
 
 	if (!on) return Array.from({ length: count }, (_, index) => row(index));
-	// A spacer (`data-spacer`, `aria-hidden`) is out of the accessibility tree
-	// and stands for rows outside the window: room by design and no dead box.
 	const Space = spacer;
 	return entries.map((entry) => {
 		if ("row" in entry) return row(entry.row);
@@ -359,8 +300,6 @@ export function Window({
 	});
 }
 
-// A row that is not exactly one element of the box shifts every child after
-// it off its entry, so the spacers are where it shows.
 function check(
 	entries: ReturnType<typeof windowEntries>,
 	mounted: readonly Element[],

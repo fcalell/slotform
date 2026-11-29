@@ -3,9 +3,6 @@ import { saveChoice, savedChoice } from "./saved.ts";
 
 const VOLUME_KEY = "slotform.player.volume";
 
-// The web's side of the store (`createPlayer`, in ui-core): a viewer's volume is
-// theirs from one visit to the next, a convenience, so a store that is blocked or
-// empty falls back to full; the clock follows the animation frame.
 const host: PlayerHost = {
 	recall() {
 		try {

@@ -1,9 +1,5 @@
 import { createStore } from "@slotform/ui-core/store";
 
-// A viewer's choice is theirs from one visit to the next: a convenience, so a
-// store that is blocked or empty leaves the choice for the visit alone. What
-// was read or written stands here, the one source every part of the page
-// reads.
 const held = createStore(new Map<string, string | null>());
 
 export const subscribeSaved = held.subscribe;

@@ -30,27 +30,15 @@ import { ButtonBase } from "../button/base.tsx";
 import { MenuBase } from "../menu/base.tsx";
 import type { ActionBarProps } from "./index.tsx";
 
-// The bar is the `acts` container, its acts laid out by its width alone
-// (`acts-stacked:`): plugins/react-ui/guide/acts.md, "ActionBar". The tree
-// holds the acts in reading order, the filled act
-// last, so a stacked bar runs in reverse to draw it on top.
 const BAR = "@container/acts flex flex-col w-full";
 const ACTS =
 	"flex flex-wrap items-center justify-end min-w-0 acts-stacked:flex-col-reverse acts-stacked:items-stretch acts-stacked:*:w-full";
 const LINE = "text-end acts-stacked:text-start";
 
-// A pending bar stands over the bar it replaces: the loaded bar holds the
-// row's height at every density and wrap, unseen, inert and out of the tree
-// readers walk, and the pending bar fills that box.
 const HOLD = "relative self-stretch";
 const OVER = "absolute inset-0";
 const GHOST = "invisible";
 
-// A chosen bar is one row that wraps only when it must: the count, then the
-// act that chooses every row while some stand unchosen and the icon that
-// clears the choice, at its start, and the acts at its end (the more menu, then
-// the filled act). The count sets tabular digits, so it moves only when its
-// digits do.
 const SELECTION = "flex flex-wrap items-center justify-between self-stretch";
 const CHOSEN_ACTS = "flex items-center";
 const COUNT = "flex items-center shrink-0";
@@ -61,19 +49,12 @@ const ALL = cn(
 const ALL_LABEL = "whitespace-nowrap";
 const SENTENCE = "shrink-0 whitespace-nowrap tabular-nums";
 const NUMBER = formatterFor("number");
-/** What a docked foot gives the bar it draws; no app sets it, so it is outside `ActionBarProps`. */
 interface ActionBarInternal {
-	/** The bar keeps the reason's line before a reason shows, so showing it never moves the act it describes. */
 	kept?: boolean;
-	/** The holder that hosts this bar's acts' attempt, when the bar is not the only host (a sheet holds its dismissal while its bar's act pends). Absent, the bar hosts its own. */
 	acting?: Acting<number>;
-	/** The read the filled act submits waits or stands still: the act paints, inert, in its loaded box. */
 	painted?: boolean;
-	/** The read the filled act submits has ended: the act stands blocked under this reason, the failed sentence or `words.missing`. The body already says why, so the bar draws the sentence on a press only, while that press stands. */
 	ended?: string;
-	/** The filled act is its form's submit button, so Enter in a field presses it. */
 	submits?: boolean;
-	/** A press of the filled act while it is blocked: the form it submits shows what blocks it. */
 	onBlocked?: () => void;
 }
 
@@ -87,7 +68,6 @@ function AllAct(props: { label: string; onAct: () => void }) {
 	);
 }
 
-/** A chosen bar's count, then the act that chooses every row while some stand unchosen and the one that clears the choice. */
 function Count({ chosen }: { chosen: ChosenCount }) {
 	const words = useWords();
 	const { onAll } = chosen;
@@ -131,11 +111,7 @@ export function ActionBarBase({
 }: ActionBarProps & ActionBarInternal) {
 	const words = useWords();
 	const own = useAct<number>("line");
-	// A failure draws in the bar's line under the acts; the same line says the
-	// connection refused an act.
 	const acting = given ?? own;
-	// The filled act is the one a read's end blocks. Its sentence is the body's
-	// already, so it draws on a press, not at rest.
 	const acts =
 		ended === undefined
 			? offered
@@ -143,15 +119,8 @@ export function ActionBarBase({
 					at === offered.length - 1 ? { ...act, blocked: ended } : act,
 				);
 	const { touched, leave } = useTouched();
-	// The reason a blocked act was pressed under: the press stands while that act
-	// is blocked by it (`pressStands`).
 	const [pressedUnder, setPressedUnder] = useState<string>();
 	const pressed = pressStands(ended, pressedUnder);
-	// A blocked act waits for a touch: inert and silent until it is pressed, or
-	// until its form or sheet has taken input; then its reason stands, in the line
-	// a failure would draw in (the pressed act's, else the last blocked act's).
-	// The filled act's, once its read ended, is the body's and draws on a press
-	// alone.
 	const reasoned = ended === undefined ? acts : acts.slice(0, -1);
 	const reason = reasoned.findLast((act) => act.blocked !== undefined)?.blocked;
 	const pressedReason = reasoned.some((act) =>
@@ -160,17 +129,11 @@ export function ActionBarBase({
 		? pressedUnder
 		: undefined;
 	const standing = pressedReason ?? (touched ? reason : undefined);
-	// The line stands only while it says something: a failure, a reason standing
-	// in answer to the viewer's press or input, or the ended read's sentence on
-	// a press. A blocked act takes no room before then, and the line leaves
-	// with what it said; only a docked foot's bar keeps its box (`kept`).
 	const said = acting.line ?? standing ?? (pressed ? ended : undefined);
 	const failed =
 		acting.line !== undefined && acting.pending === undefined && !pressed;
 	const lastAt = acts.length - 1;
 	const ordered = acts.map((act, at) => [act, at] as const);
-	// The press ends the form's edit before the filled act runs, so an act that
-	// navigates is not asked; a rejection puts the edit back.
 	const press = (act: Act, at: number) => {
 		const { onAct } = act;
 		return acting.attempt(at, {
@@ -178,10 +141,6 @@ export function ActionBarBase({
 			onAct: at === lastAt && onAct ? () => leave.run(onAct) : onAct,
 		});
 	};
-	// The bar under a `PendingBar` is drawn with no act that submits or presses.
-	// A link (a way back, a way home) goes to its route as an anchor, quiet
-	// unless it is the filled act; blocked, it stands as a blocked act does,
-	// its reason in the bar's line.
 	const button = (
 		[act, at]: readonly [Act | LinkAct, number],
 		ghost: boolean,
@@ -226,8 +185,6 @@ export function ActionBarBase({
 			{ordered.map((entry) => button(entry, ghost))}
 		</div>
 	);
-	// A chosen bar's acts: the filled act stands and the others fold into the
-	// more menu, by rule and not by room, so the row is the same at every width.
 	const primary = ordered.at(-1);
 	const folded = ordered.slice(0, -1).map(([act]) => act);
 	const chose = (ghost: boolean) => (
@@ -238,9 +195,6 @@ export function ActionBarBase({
 			{primary ? button(primary, ghost) : null}
 		</div>
 	);
-	// One act clears the rows while any are chosen, one chooses every row while
-	// some stand unchosen; the table's head tick is the second where it stands, and the
-	// bar cannot tell which form the table drew in its own column, so both stand.
 	const bar = (ghost: boolean) => (
 		<div className={cn(ACTION_BAR, BAR, chosen && ACTION_BAR_CHOSEN_COLUMN)}>
 			{chosen ? (
@@ -260,7 +214,6 @@ export function ActionBarBase({
 			)}
 		</div>
 	);
-	// Nothing chosen, or nothing to choose: no bar.
 	if (chosen && chosenAbsent(chosen)) return null;
 	if (pending === undefined) return bar(false);
 	return (

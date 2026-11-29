@@ -9,36 +9,15 @@ import {
 import { Fragment, type ReactNode } from "react";
 import { boundPieces } from "./bound.ts";
 
-// A whole value of code in the room its box leaves: the stem truncates to it
-// and the tail stands whole (`valueCut`).
 const CUT = "flex min-w-0";
 const STEM = "min-w-0 truncate";
 const TAIL = "shrink-0";
-// A code run in a line of text: docs/architecture/plugins/react-ui.md, "Text".
 const SPAN = "inline-block max-w-full align-bottom truncate";
 const SPAN_WHOLE = "wrap-anywhere box-decoration-clone";
-// Where a whole value of code may break before it breaks anywhere: after a run
-// of a path's or a URL's separators (a slash, the query signs `?`, `&`, `=`
-// and the fragment's `#`), which only a long path or URL carries, never inside
-// a run of them (`../`, `://`) nor before a space, which breaks already. A
-// name's dot, colon, underscore, hyphen, comma or semicolon offers none, so a
-// short machine name in a sentence (`connection_timeout`) moves whole to the next
-// line, as a word does, and breaks inside only where it alone is wider than
-// the line.
 const SEPARATORS = "/?&=#";
 const SEPARATED = new RegExp(`(?<=[${SEPARATORS}])(?=[^${SEPARATORS}\\s])`);
-// A hyphen that leads a word binds to the word after it: a flag (`--bg`) is one
-// unbreakable piece, no wider than that word, and a line still breaks before
-// it. A hyphen inside a word is the browser's own break, after the hyphen and
-// never before it (`boundPieces`).
 const PIECE = "whitespace-nowrap";
 
-// An address (a word holding an `@`, or a URL's `://`) breaks after its `@`,
-// after each of its dots and after each run of a URL's separators, so a name
-// that wraps in a narrow row breaks between its parts (`reader.one@` /
-// `example.com`, `https://hooks.` / `example/` / `deploy-events`), never inside
-// one where its last letter would stand alone. A dot between digits or in a
-// sentence's stop is no address's.
 const ADDRESS = /\S*(?:@|:\/\/)\S*/g;
 const PARTS = new RegExp(`(?<=[@.${SEPARATORS}])(?=[^@.${SEPARATORS}])`);
 
@@ -58,7 +37,6 @@ export function Soft({ text }: { text: string }): ReactNode {
 	return out;
 }
 
-/** A text whose leading hyphens bind to the word after them (`--bg` never breaks after its hyphens); a hyphen inside a word breaks after it, as a browser's does, and a line never starts on one. Adds no character to a copy or a selection. Outside the package's exports. */
 function CodeBound(props: { code: string; wraps?: boolean }) {
 	return boundPieces(props.code).map((part, at) =>
 		at % 2 === 1 ? (
@@ -73,7 +51,7 @@ function CodeBound(props: { code: string; wraps?: boolean }) {
 	);
 }
 
-/** A whole value of code with a break opportunity after each run of its path and URL separators (`<wbr>`, which adds no character to a copy or a selection), so a path or a URL wider than its line breaks between segments and a short name moves whole; its box's `wrap-anywhere` breaks inside a segment only where that segment alone is wider than the line, never before a hyphen (`CodeBound`). Outside the package's exports. */
+/** A whole value of code with a break opportunity after each run of its path and URL separators (`<wbr>`, which adds no character to a copy or a selection), so a path or a URL wider than its line breaks between segments and a short name moves whole; its box's `wrap-anywhere` breaks inside a segment only where that segment alone is wider than the line, never before a hyphen (`CodeBound`). */
 export function CodeWhole(props: { code: string }) {
 	return props.code.split(SEPARATED).map((part, at) => (
 		<Fragment key={at}>
@@ -83,7 +61,7 @@ export function CodeWhole(props: { code: string }) {
 	));
 }
 
-/** A span of code that is a whole title or meta part of a row: one value in the mono, bare (a machine name in a row is never boxed), cut in its middle to keep its start and its end (`valueCut`: a value with a space is words, cut at its end). Outside the package's exports. */
+/** A span of code that is a whole title or meta part of a row: one value in the mono, bare (a machine name in a row is never boxed), cut in its middle to keep its start and its end (`valueCut`: a value with a space is words, cut at its end). */
 export function CodeCut(props: { code: string }) {
 	const { stem, tail } = valueCut(props.code);
 	return (
@@ -94,18 +72,8 @@ export function CodeCut(props: { code: string }) {
 	);
 }
 
-// A boxed code run in a sentence is one box, never two: it stands as an atom
-// on its line (`inline-block`), moving whole to the next line while it fits and
-// wrapping inside its own box only where it alone is wider than the line, at
-// its path's or URL's separators (`CodeWhole`). Prose's inline code stands the
-// same way.
 const ATOM = "inline-block max-w-full";
 const ATOM_WHOLE = "wrap-anywhere";
-// Punctuation that opens or closes around a run (`(`, `)`, `.`) stays with it:
-// the run and its marks are one atom whose marks take their own width, the
-// opening one at the run's first line, the closing one at its last, so a long
-// run never leaves a bracket alone on the line above or below. Only marks that
-// touch the run: a space parts them.
 const OPENS = /[([{“‘«]$/;
 const CLOSES = /^[)\]}”’».,;:!?]+(?=\s|$)/;
 const MARK = "shrink-0";
@@ -113,7 +81,7 @@ const MARK_LAST = "shrink-0 self-baseline-last";
 const GLUED = "inline-flex max-w-full items-baseline";
 const FLEX_CODE = "min-w-0";
 
-/** Runs as one text: words, a `{ quoted }` run in typographic quotes, a `{ strong }` run at strong weight in the meta role, a `{ code }` run in the mono, which never cuts in its middle: boxed in the inline code style inside a sentence (`fit` `span`, the default), bare where the runs are a name, a crumb or a row's line (`fit` `name`); `whole` (a text read whole) wraps a code run inside its one box at its separators (`CodeWhole`) instead of cutting it at its end, and the brackets and the stop that touch a boxed run stay on its line with it. Outside the package's exports. */
+/** Runs as one text: words, a `{ quoted }` run in typographic quotes, a `{ strong }` run at strong weight in the meta role, a `{ code }` run in the mono, which never cuts in its middle: boxed in the inline code style inside a sentence (`fit` `span`, the default), bare where the runs are a name, a crumb or a row's line (`fit` `name`); `whole` (a text read whole) wraps a code run inside its one box at its separators (`CodeWhole`) instead of cutting it at its end, and the brackets and the stop that touch a boxed run stay on its line with it. */
 export function RunText(props: {
 	runs: Runs;
 	whole?: boolean;
@@ -126,7 +94,6 @@ export function RunText(props: {
 	const { runs, whole, bound, wraps } = props;
 	const boxed = props.fit !== "name";
 	const look = boxed ? PROSE_CODESPAN : CODE_NAME;
-	// A boxed run is an atom of its line; a bare one flows as text.
 	const span = boxed
 		? whole
 			? cn(ATOM, ATOM_WHOLE)
@@ -134,7 +101,6 @@ export function RunText(props: {
 		: whole
 			? SPAN_WHOLE
 			: SPAN;
-	// The marks a boxed run takes from the strings around it.
 	const marks = runs.map((run, at) => {
 		const before = runs[at - 1];
 		const after = runs[at + 1];
@@ -147,7 +113,6 @@ export function RunText(props: {
 	});
 	return runs.map((run, at) => {
 		if (typeof run === "string") {
-			// The marks the code run before it and after it took are theirs.
 			const cut = marks[at - 1]?.close.length ?? 0;
 			const end = run.length - (marks[at + 1]?.open.length ?? 0);
 			const kept = run.slice(cut, end);

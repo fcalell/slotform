@@ -20,23 +20,10 @@ const BOX = "flex flex-col justify-center";
 const HEAD = "flex items-center justify-between";
 const LABEL = "truncate data-disabled:text-ink-disabled";
 const VALUE = "shrink-0 truncate data-disabled:text-ink-disabled";
-// The track's inline padding is half the knob, so Base UI maps the pointer over
-// the track less the knob, the knob's centre's travel; the fill and the rest
-// run over that padding to the track's ends. The track stands on a body line
-// (`SLIDER_TRACK`) and its hit box is the target, centred on it: a pseudo
-// element of the track's own, which a press lands on as on the track, reaching
-// over the gap above and the inset below and taking no room.
 const TRACK =
 	"group relative flex items-center px-[calc(var(--spacing-icon-meta)/2)] before:absolute before:inset-x-0 before:top-1/2 before:h-target before:-translate-y-1/2 before:content-['']";
-// The fill and the rest stand a knob's width apart: the fill's end margin is
-// the knob's room (the thumb itself is out of the flow), not an element.
 const FILL =
 	"grow -ms-[calc(var(--spacing-icon-meta)/2)] me-icon-meta group-hover:bg-toggle-on-hover group-active:bg-toggle-on-hover group-data-disabled:bg-ink-disabled";
-// The thumb is the target-sized hit box, its centre on the gap between the fill
-// and the rest: the fill's width plus half the knob (`--share`, the value's
-// share of the range), set by CSS from the first frame. It holds the knob and
-// Base UI's range input, whose box is the thumb's, so the target is the box
-// and the knob stays the drawn size.
 const THUMB =
 	"group/thumb [inset-inline-start:calc((100%-var(--spacing-icon-meta))*var(--share)+var(--spacing-icon-meta)/2)]! flex size-target items-center justify-center";
 const KNOB =
@@ -45,7 +32,7 @@ const WASH = `absolute inset-0 ${ANSWER} not-in-data-disabled:group-hover:bg-was
 const REST =
 	"grow -me-[calc(var(--spacing-icon-meta)/2)] group-data-disabled:bg-edge";
 
-/** The label, value and track every Slider renders, on the `draft` its host holds: a field hosts the draft of its slider and draws a rejection in its own line. Painted, the label stands and the value and the track are filled, at the same height. Outside the package's exports. */
+/** The label, value and track every Slider renders, on the `draft` its host holds: a field hosts the draft of its slider and draws a rejection in its own line. */
 export function SliderBase({
 	label,
 	draft,
@@ -66,13 +53,7 @@ export function SliderBase({
 }) {
 	const ended = draft.ended;
 	const painted = draft.painted && !ended;
-	// Painted or ended, the thumb rests at the start: the value is the placeholder.
 	const at = draft.painted ? min : draft.value;
-	// The fill and the rest share the track less the knob in proportion to
-	// the value, and the knob sits in the gap between them, so neither runs
-	// under it. Base UI's `center` alignment places the thumb by the value
-	// alone, measuring nothing, and maps the pointer over the track's content
-	// box, the track less the knob.
 	const track: VarStyle = {
 		"--share":
 			max > min ? Math.min(1, Math.max(0, (at - min) / (max - min))) : 0,
@@ -93,8 +74,6 @@ export function SliderBase({
 			format={unit ? { style: "unit", unit } : undefined}
 			thumbAlignment="center"
 			className={cn(SLIDER, BOX)}
-			// Base UI marks a disabled slider with `data-disabled` alone; the label
-			// and value read as disabled to a checker through `aria-disabled` here.
 			render={(root, state) => (
 				<div
 					{...root}
@@ -123,7 +102,6 @@ export function SliderBase({
 					className={cn(SLIDER_REST, REST)}
 					style={{ flexGrow: max - at }}
 				/>
-				{/* Named by the label's text itself: Base UI's reference to the label's element reads as no label to a checker once the label is scrolled out of view, leaving the description. */}
 				<Base.Thumb
 					aria-label={label}
 					getAriaValueText={said ? (_, value) => said(value) : undefined}

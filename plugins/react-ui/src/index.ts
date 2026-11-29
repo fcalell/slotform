@@ -42,8 +42,6 @@ import {
 
 const SOURCE = "react-ui";
 
-// The Tailwind ranges an app installs are this package's optional peers, read from its
-// own package.json, one level above `src/` and `dist/` alike.
 const tailwindPeers = z
 	.object({
 		peerDependencies: z.object({
@@ -57,8 +55,6 @@ const tailwindPeers = z
 		),
 	).peerDependencies;
 
-// ── Slot declarations ──────────────────────────────────────────────
-
 const appCssImports = slot.list<CssImport>({
 	source: SOURCE,
 	name: "appCssImports",
@@ -69,8 +65,6 @@ const appCssSources = slot.list<CssSourceInline>({
 	name: "appCssSources",
 });
 
-// Top-level `@theme` / `@utility` blocks. Separate from `appCssLayers`
-// because neither at-rule may sit inside a `@layer`.
 const appCssBlocks = slot.list<CssBlock>({
 	source: SOURCE,
 	name: "appCssBlocks",
@@ -81,8 +75,6 @@ const appCssLayers = slot.list<CssLayer>({
 	name: "appCssLayers",
 });
 
-// Resolved fonts: docs/architecture/plugins/react-ui.md, "Fonts".
-// The `??` is load-bearing: `fonts: []` means none, an omitted option means `defaultFonts`.
 const fonts = slot.derived({
 	source: SOURCE,
 	name: "fonts",
@@ -90,8 +82,6 @@ const fonts = slot.derived({
 		ctx.options.fonts ?? defaultFonts,
 });
 
-// The design contract, resolved once, so knob resolution and validation
-// happen exactly one time.
 const resolvedTheme = slot.derived({
 	source: SOURCE,
 	name: "resolvedTheme",
@@ -99,7 +89,6 @@ const resolvedTheme = slot.derived({
 		deriveTheme(ctx.options.theme),
 });
 
-// Rendered `.slotform/app.css`, null when nothing landed.
 const appCssSource = slot.derived({
 	source: SOURCE,
 	name: "appCssSource",
@@ -120,8 +109,6 @@ export const reactUi = plugin("react-ui", {
 	requires: ["react", "vite"],
 
 	dependencies: {
-		// The guide's index points into the consumer's node_modules for
-		// ui-core's pages.
 		"@slotform/ui-core": slotformSpec(),
 		tailwindcss: tailwindPeers.tailwindcss,
 	},
@@ -143,7 +130,7 @@ export const reactUi = plugin("react-ui", {
 		},
 		{
 			page: "shots",
-			trigger: "Shooting or auditing the app's screens with a browser driver",
+			trigger: "Shooting the app's screens with a browser driver",
 		},
 		{ page: "shell", trigger: "Giving a `Shell` or `Panes` a prop" },
 		{
@@ -249,7 +236,6 @@ export const reactUi = plugin("react-ui", {
 	},
 
 	contributes: (self) => [
-		// ── Vite integration ────────────────────────────────────────────
 		vite.slots.configImports.contribute(
 			(): TsImportSpec => ({
 				source: "@tailwindcss/vite",
@@ -269,8 +255,6 @@ export const reactUi = plugin("react-ui", {
 				named: ["themeFontsPlugin"],
 			}),
 		),
-		// The mode before first paint, with the theme's `defaultMode` baked in
-		// as the fallback for a viewer with no stored choice.
 		vite.slots.configImports.contribute(
 			(): TsImportSpec => ({
 				source: "@slotform/react-ui/node/mode",
@@ -287,7 +271,6 @@ export const reactUi = plugin("react-ui", {
 				args: Object.values(literalToProps({ defaultMode, loading })),
 			};
 		}),
-		// The mode script's hash in the CSP: docs/architecture/plugins/react-ui.md, "Mode script and CSP".
 		vite.slots.clientHeaders.contribute(async (ctx) => {
 			const { defaultMode, loading } = await ctx.resolve(
 				self.slots.resolvedTheme,
@@ -296,7 +279,6 @@ export const reactUi = plugin("react-ui", {
 				"Content-Security-Policy": modeScriptPolicy(defaultMode, loading),
 			};
 		}),
-		// The canvas layout module is served as source: docs/architecture/plugins/react-ui.md, "Canvas serving".
 		vite.slots.configImports.contribute(
 			(): TsImportSpec => ({
 				source: "@slotform/react-ui/node/canvas",
@@ -313,7 +295,6 @@ export const reactUi = plugin("react-ui", {
 		vite.slots.configImports.contribute(
 			(): TsImportSpec => ({ source: "node:url", named: ["fileURLToPath"] }),
 		),
-		// Fonts are served from this package's node_modules: docs/architecture/plugins/react-ui.md, "Fonts".
 		vite.slots.fsAllow.contribute(
 			(): TsExpression => ({
 				kind: "call",
@@ -337,8 +318,6 @@ export const reactUi = plugin("react-ui", {
 				],
 			}),
 		),
-		// The array is passed even when empty, so `fonts: []` stays "no fonts"
-		// all the way to the Vite plugin.
 		vite.slots.pluginCalls.contribute(async (ctx): Promise<TsExpression> => {
 			const entries = await ctx.resolve(self.slots.fonts);
 			return {
@@ -348,12 +327,10 @@ export const reactUi = plugin("react-ui", {
 			};
 		}),
 
-		// Top-level routes are reserved slugs: docs/architecture/plugins/react-ui.md, "Organization routes".
 		auth.slots.reservedSlugs.contribute((ctx) =>
 			ctx.resolve(react.slots.topLevelRoutes),
 		),
 
-		// The consumer's words, mounted once; absent, the context speaks English.
 		react.slots.providers.contribute((): ProviderSpec | undefined => {
 			const words = self.options.words;
 			if (!words) return undefined;
@@ -374,7 +351,6 @@ export const reactUi = plugin("react-ui", {
 			};
 		}),
 
-		// The app's lockup: docs/architecture/plugins/react-ui.md, "App lockup".
 		react.slots.providers.contribute(
 			async (ctx): Promise<ProviderSpec | undefined> => {
 				const icon = await ctx.resolve(react.slots.icon);
@@ -414,7 +390,6 @@ export const reactUi = plugin("react-ui", {
 			lintPlugins(await ctx.resolve(react.slots.routesDir)),
 		),
 
-		// ── App CSS ─────────────────────────────────────────────────────
 		self.slots.appCssImports.contribute(() => ({
 			url: "tailwindcss",
 			source: "none",
@@ -441,13 +416,9 @@ export const reactUi = plugin("react-ui", {
 			densityLayer(await ctx.resolve(self.slots.resolvedTheme)),
 		),
 
-		// The entry imports the sheet: docs/architecture/plugins/react-ui.md, "Generated files".
 		react.slots.entryImports.contribute(
 			(): TsImportSpec => ({ source: "./app.css", sideEffect: true }),
 		),
-		// The app's router, handed to react-ui's navigation so an act opens a route
-		// in place, and the default not-found page: docs/architecture/plugins/react-ui.md, "Router bindings".
-		// With routing off the entry has no router to hand over.
 		react.slots.routerBindings.contribute(
 			async (ctx): Promise<TsImportSpec[] | undefined> => {
 				if ((await ctx.resolve(react.slots.routesDir)) === null)
@@ -464,7 +435,6 @@ export const reactUi = plugin("react-ui", {
 				];
 			},
 		),
-		// Mode and density as workbench toolbars: docs/architecture/plugins/react-ui.md, "Screens workbench".
 		screens.slots.previewGlobals.contribute(
 			async (ctx): Promise<PreviewGlobal[]> => {
 				const { defaultMode } = await ctx.resolve(self.slots.resolvedTheme);
@@ -482,7 +452,6 @@ export const reactUi = plugin("react-ui", {
 						title: "Density",
 						values: ["desktop", "touch"],
 						default: "desktop",
-						// The density pin at each width: docs/architecture/plugins/react-ui.md, "Screens workbench".
 						byViewport: true,
 						apply: { attribute: "data-density" },
 					},
@@ -490,7 +459,6 @@ export const reactUi = plugin("react-ui", {
 			},
 		),
 		emitArtifact(`${GENERATED_DIR}/app.css`, self.slots.appCssSource),
-		// ui-core is no plugin: each UI plugin indexes its guide pages.
 		cliSlots.guide.contribute(() => uiCoreGuide),
 	],
 });

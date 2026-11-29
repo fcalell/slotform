@@ -8,17 +8,10 @@ import type { EdgeTone } from "./look.ts";
 
 const CHIP = "flex items-center gap-gap";
 const INK = "text-ink-meta";
-// The handoff glyph, a graphic, dims to the mark ink (3:1); the chip's words
-// step down to the meta ink, the quietest a word has (4.5:1), as a node off
-// the path's do.
 const DIM = "text-ink-mark";
 const PLACED = "absolute pointer-events-none";
 const HIDDEN = "invisible";
 
-// An edge's chip: its label in a neutral `Chip`, a handoff edge's glyph before
-// it. The layer draws it at `at` and the hidden probe draws it where it flows,
-// so what the router places is what was measured. Under the text floor it keeps
-// its place and draws nothing.
 export function EdgeLabel({
 	label,
 	handoff,
@@ -33,7 +26,6 @@ export function EdgeLabel({
 	below?: boolean;
 }) {
 	return (
-		// The chip's place is a coordinate of the flow, known at run time.
 		<div
 			className={cn(
 				CHIP,

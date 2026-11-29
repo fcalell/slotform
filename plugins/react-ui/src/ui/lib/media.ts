@@ -2,7 +2,6 @@ import { DESKTOP_MEDIA } from "@slotform/react-ui/density";
 import { createStore } from "@slotform/ui-core/store";
 import { createContext, use, useSyncExternalStore } from "react";
 
-// The density rule, read by one store: docs/architecture/plugins/react-ui.md, "Density".
 let desktop: MediaQueryList | undefined;
 
 function desktopQuery(): MediaQueryList {
@@ -32,8 +31,6 @@ const density = createStore(undefined, {
 	},
 });
 
-// A `Panes` that declares its `distance` as `room` hands it down, so what
-// stands inside draws the touch tree whatever the pointer.
 export const DistanceContext = createContext(false);
 
 export function useTouch(): boolean {
@@ -52,12 +49,8 @@ const reduced = createStore(undefined, {
 	},
 });
 
-// Whether the viewer asks for reduced motion now: what is read once, as a
-// script starts (a scramble, a decode), rather than followed.
 export const reducedNow = (): boolean => matchMedia(REDUCED).matches;
 
-// Whether the viewer asked for reduced motion: a part that moves by script
-// (a Web Animation, which CSS cannot still) reads it here.
 export function useReducedMotion(): boolean {
 	return useSyncExternalStore(reduced.subscribe, reducedNow, () => false);
 }

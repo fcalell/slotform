@@ -24,13 +24,8 @@ import { PictureTile } from "../image/base.tsx";
 import { SliderBase } from "../slider/base.tsx";
 import { Waveform } from "../waveform/index.tsx";
 
-// The dock is a column of bars (two on touch) under the place, clear of the
-// bottom safe inset.
 const COLUMN = "flex flex-col pb-safe";
 const BAR = "flex items-center min-w-0";
-// The bar's zones share its width by flex: the name's and, on the desktop, the
-// seek's, each the same basis, so the transport between them stands at the
-// bar's centre.
 const ZONE = "flex items-center gap-gap grow basis-0 min-w-0";
 const TEXT = "flex flex-col grow basis-0 min-w-0";
 const LINE = "truncate";
@@ -41,7 +36,6 @@ const ELAPSED = "text-end";
 const VOLUME = "flex items-center shrink-0";
 const TRANSPORT = "flex items-center shrink-0";
 
-// Space and the horizontal arrows are the page's: docs/architecture/ui-core/sound.md, "Dock keys".
 const TEXT_INPUTS = new Set([
 	"text",
 	"search",
@@ -67,7 +61,6 @@ function typing(target: Element): boolean {
 	return target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type);
 }
 
-/** The key, if the player takes it where focus stands. */
 function taken(event: KeyboardEvent) {
 	if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)
 		return undefined;
@@ -80,13 +73,12 @@ function taken(event: KeyboardEvent) {
 	return key;
 }
 
-/** The player's dock, for a `Shell`'s `foot`: while a track is loaded, its name, transport, seek and volume under the place. It draws what `player` holds and plays nothing itself (the app's `connectOutput` is the sound), takes Space and the horizontal arrows anywhere that is not typing or a control that takes them. The system's media controls are the output's (`audioOutput`). */
+/** The player's dock, for a `Shell`'s `foot`: while a track is loaded, its name, transport, seek and volume under the place. */
 export function Dock() {
 	const state = usePlayer();
 	const touch = useTouch();
 	const words = useWords();
 	const { track } = state;
-	// The cover as the tile draws it is what the system's media controls show.
 	const [cover] = useSelections([track?.image ?? ""]);
 	useEffect(() => {
 		if (track) store.cover(track, cover);
@@ -185,9 +177,6 @@ export function Dock() {
 	);
 }
 
-// The elapsed time, the seek and the total: the seek is the track's waveform
-// where it has peaks, else a slider. The time is its own reader, so only this
-// part draws again as the track moves.
 function Progress({ track }: { track: Track }) {
 	const words = useWords();
 	const { time, duration } = usePlayerTime();

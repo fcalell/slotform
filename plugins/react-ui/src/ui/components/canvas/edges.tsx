@@ -14,16 +14,9 @@ import type { EdgeTone } from "./look.ts";
 
 export const SVG = "absolute left-0 top-0 overflow-visible pointer-events-none";
 const INK = "text-edge-strong";
-// The dot grid's ink: `edge` is fainter than the grid and `ink-disabled` stands
-// within 0.05 of lightness of `edge-strong`, so neither tells a dimmed edge.
 const DIM = "text-grid";
-// Dashed means a handoff, and only that.
 const HANDOFF_DASH = "4 4";
 
-// A line and its arrowhead. A marker takes its colour from where it is
-// defined, so each stroke has its own inside its `g`, and a tone on the group
-// reaches the line and the head together. An edge names itself with `edge`;
-// the line being drawn has none.
 export function Stroke({
 	path,
 	dashed,
@@ -65,8 +58,6 @@ export function Stroke({
 	);
 }
 
-// Every edge as one SVG in flow coordinates, then the chips over it. Nothing
-// here decides a coordinate: the router did.
 export function EdgeLayer({
 	edges,
 	routes,
@@ -76,10 +67,8 @@ export function EdgeLayer({
 }: {
 	edges: readonly CanvasEdge[];
 	routes: ReadonlyMap<string, Route>;
-	// Each edge's tone, by id.
 	tones: ReadonlyMap<string, EdgeTone>;
 	radius: number;
-	// Under the text floor the chips draw nothing.
 	below: boolean;
 }) {
 	return (

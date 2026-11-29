@@ -25,29 +25,15 @@ import { useReducedMotion } from "../../lib/media.ts";
 import type { VarStyle } from "../../lib/style.ts";
 import { ActFace } from "../button/face.tsx";
 
-// The bar over a blocked act's reason, at the end on the desktop; on touch
-// the track stacks over the act as an ActionBar's acts do.
 const BAR = "flex flex-col items-end touch:items-stretch";
 const ROW = "flex items-center self-stretch touch:flex-col touch:items-stretch";
 const TRACK = `relative flex items-center grow ${YIELDS_FIRST} min-w-0 overflow-hidden`;
-// The elapsed share: the track's full width, scaled from its start to the
-// runtime fraction, so the fill moves on the compositor and never lays out.
 const FILL = "absolute bottom-0 inset-x-0 motion-safe:animate-pending-fill";
-// The track's parts stand over the fill.
 const SPINNER_REGION = "relative flex shrink-0 text-ink-meta";
-// The sentence wraps in a narrow column, never clips: the track grows by a
-// line. It stands in the control's height with the air a one-line sentence has
-// above and below it, so one line is the control's height and a wrapped one
-// keeps the same air.
 const SENTENCE =
 	"relative min-w-0 grow py-[calc((var(--spacing-control)-1lh)/2)]";
 const LEFT = "relative shrink-0";
 
-// The elapsed share, moving on its own from where the attempt stands to full at
-// its end (`pending-fill`, `globals.css`); the clock's tick redraws only the
-// time left. The Fill mounts per attempt and takes its start once, so a tick never
-// retimes it. Under reduced motion it steps with the clock instead, the share
-// set once a tick.
 export function Fill(props: { attempt: PendingAttempt; now: number }) {
 	const { attempt } = props;
 	const [at] = useState(Date.now);

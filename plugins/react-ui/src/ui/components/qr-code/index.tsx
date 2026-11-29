@@ -13,7 +13,6 @@ import { useEffect, useMemo } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { PAINT_BOX } from "../../lib/paint.tsx";
 
-// The drawing fills the tile edge to edge, the quiet zone inside its view box.
 const DRAWING = "block size-full";
 
 /** A code a camera reads. */
@@ -24,7 +23,7 @@ export interface QrCodeProps {
 	label: string;
 }
 
-/** The code's modules, crisp-edged in the dark ink on a light tile in both modes, inside a four-module quiet zone. The tile is a square at its container's width down to the image's height cap, centred where the cap narrows it, so the code is never cropped. While its text is a selection still to land the tile is painted at that square. It takes no press: an act beside it (a copy of the link) carries the text. */
+/** The code's modules, crisp-edged in the dark ink on a light tile in both modes, inside a four-module quiet zone. */
 export function QrCode({ value: given, label }: QrCodeProps) {
 	const [named] = useSelections([given]);
 	const text = named.painted ? undefined : named.value;
@@ -36,7 +35,6 @@ export function QrCode({ value: given, label }: QrCodeProps) {
 		if (text !== undefined && code === undefined && dev())
 			console.error(qrTooLong(text));
 	}, [text, code]);
-	// An ended read draws no code; the region that holds it says why.
 	if (named.painted && !paints(named)) return null;
 	if (text === undefined)
 		return <div aria-hidden inert className={cn(QR_CODE, PAINT_BOX)} />;

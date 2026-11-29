@@ -28,13 +28,10 @@ import { HeldPicker } from "../picker/base.tsx";
 import { GLYPH } from "./row.ts";
 
 const END = "flex shrink-0 text-ink-mark";
-// The trigger is a place row: its leading region holds the glyph the caller
-// gives (the app's lockup), else the current option's icon at the row glyph's
-// size, else its avatar.
 const TRIGGER = "flex items-center w-full focus-visible:-outline-offset-2";
 const NAME = "truncate grow text-left";
 
-/** What the app is looking at and can switch to: an `OptionPick` whose `options` and `value` may be selections. A selection that waits paints the avatar and the name and keeps the chevron, the trigger inert; a read that ended, or a value no option matches, draws no name, and options that landed empty (none to switch to yet) draw the `placeholder` in its ink. */
+/** What the app is looking at and can switch to: an `OptionPick` whose `options` and `value` may be selections. */
 export interface Switcher
 	extends Omit<OptionPick, "options" | "value" | "act"> {
 	options: Datum<readonly Option[] | readonly OptionGroup[]>;
@@ -52,16 +49,9 @@ function flatten(
 	);
 }
 
-// The switcher is a pick (its options with their avatars, the current one
-// ticked, the act that makes a new one under a hairline), drawn as a place
-// row in the Shell's sidebar and on its touch layer. Outside the package's
-// exports.
 export function SwitcherPick(props: {
 	switcher: Switcher;
 	glyph?: ReactNode;
-	// Drawn on the rail: its glyph keeps the control square, its name and
-	// chevron uncovered with the rail's labels, and a pointer coming onto it (`wait`)
-	// or a focus opens the rail.
 	onExpand?: (wait: boolean) => void;
 }) {
 	const { switcher, glyph, onExpand } = props;
@@ -70,9 +60,6 @@ export function SwitcherPick(props: {
 		switcher.options,
 		switcher.value,
 	] as const);
-	// Pending: a read still to land. Absent: it ended, or no option matches the
-	// value; the name region then draws nothing, never the switcher's own label.
-	// Empty: the options landed and there are none, so the placeholder stands.
 	const pending = paints(options) || paints(value);
 	const listed = options.painted ? undefined : flatten(options.value);
 	const current = value.painted

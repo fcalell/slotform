@@ -10,21 +10,12 @@ import { useHeldDraft } from "../../lib/act.ts";
 import type { LabelFit } from "../../lib/field.ts";
 import { PAINT_CONTROL } from "../../lib/paint.tsx";
 
-/** A choice among others, on, off, or mixed over a set: the tick a row, a table's cell or head or an option draws. Outside the package's exports. */
 interface CheckboxProps {
-	/** Whether it is checked; `mixed` when some of the set it stands for are. A selection paints the box, inert, until its read lands and follows it until the viewer toggles it. Once its read ended the control stands with no value and a change says why instead. */
 	checked: Datum<boolean | "mixed">;
-	/** Hears the next value when the viewer toggles it; a mixed box checks. Return the save's promise and the viewer's value holds while it pends; a refusal puts it back, with its reason. */
 	onChange: (checked: boolean) => unknown;
-	/** Its name; the row around it draws the visible label (a short phrase; read aloud, never drawn). */
 	label: string;
 }
 
-// The checkbox element is the target-sized hit box, so a press anywhere in it
-// toggles; the box inside draws the states and the focus ring. In a row whose
-// label is its target the element is the box's size. It is a block-level
-// flex box, never inline: the field wrapper that disables it is a block, and an
-// inline box there rides its line's baseline, off its host's centre.
 const HIT =
 	"group/toggle flex shrink-0 items-center justify-center size-target outline-none";
 const IN_LABEL =
@@ -38,12 +29,10 @@ const FILLED =
 const WASH = `absolute inset-0 ${ANSWER} group-not-data-disabled/toggle:group-hover/toggle:bg-wash-hover group-not-data-disabled/toggle:group-active/toggle:bg-wash-press`;
 const MARK = "relative flex data-disabled:text-ink-disabled";
 const GLYPH = "w-full";
-// Checked and mixed stand one over the other and cross-fade when the box moves
-// between them (the indicator stays mounted); the check is the mark at rest.
 const CHECKED = "in-data-indeterminate:opacity-0";
 const MIXED = "absolute inset-0 opacity-0 in-data-indeterminate:opacity-100";
 
-/** The tick box every selection renders, holding its own draft, as a row's and a cell's do; a rejection toasts. `target` is the label a row makes its target; `painted` is the box while its data is not here: filled, unchecked, inert. Outside the package's exports. */
+/** The tick box every selection renders, holding its own draft, as a row's and a cell's do; a rejection toasts. */
 export function HeldCheckbox({
 	checked,
 	onChange,
@@ -58,13 +47,11 @@ export function HeldCheckbox({
 	painted?: boolean;
 }) {
 	const draft = useHeldDraft(checked);
-	// A read that ended leaves the box empty and blocked.
 	const ended = draft.ended;
 	const painted = given || (draft.painted && !ended);
 	const absent = painted || ended;
 	const value = draft.value;
 	const state = STATES[absent ? "false" : (`${value}` as const)];
-	// A field disables the checkbox through Base UI's field context: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 	return (
 		<Base.Root
 			nativeButton
@@ -78,8 +65,6 @@ export function HeldCheckbox({
 			}}
 			aria-label={label}
 			aria-labelledby={target?.labelledBy}
-			// Base UI keeps its own tab stop unless the host holds it, which a
-			// `tabIndex` prop given as `undefined` would override.
 			{...(tabIndex === -1 ? { tabIndex: -1 } : {})}
 			className={target ? IN_LABEL : HIT}
 		>
@@ -91,7 +76,6 @@ export function HeldCheckbox({
 					painted && PAINT_CONTROL,
 				)}
 			>
-				{/* An unchecked box's pointer states are a wash over its own fill. */}
 				{state === "unchecked" ? <span className={WASH} /> : null}
 				<Base.Indicator className={cn(CHECKBOX_MARK, MARK)}>
 					<Mark node={Check} look={cn(ANSWER, CHECKED)} />
@@ -102,7 +86,6 @@ export function HeldCheckbox({
 	);
 }
 
-// Lucide's own path data, drawn at the check's own weight rather than `Icon`'s.
 function Mark({ node, look }: { node: IconNode; look: string }) {
 	return (
 		<svg

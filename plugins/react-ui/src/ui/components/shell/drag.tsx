@@ -5,10 +5,6 @@ import { createPortal } from "react-dom";
 import { useDrag } from "../../lib/drag.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 
-// The label follows the pointer a step off it, so the drop under the pointer
-// stays in view; both stand in the frame's popup container, a point at the
-// viewport's origin, and take no pointer, so the drag's hit test sees through
-// them.
 const GHOST = "absolute top-0 left-0 pointer-events-none";
 const LINE = "absolute -translate-y-1/2 pointer-events-none";
 

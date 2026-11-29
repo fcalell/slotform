@@ -37,8 +37,6 @@ export function PaintedAct({
 	return <ButtonBase act="secondary" label={paintText("word", at)} painted />;
 }
 
-// The row's act at its end, its icon; a press on it while blocked tells the
-// row whose line draws the reason.
 export function RowAct(props: {
 	act: Datum<IconAct | IconLinkAct | undefined>;
 	stand: (reason: string) => void;
@@ -60,8 +58,6 @@ export function RowAct(props: {
 	);
 }
 
-// The reason the row's act is blocked under, on the row's own line: shown once
-// the act was pressed while blocked, or its form is touched.
 export function ActLine(props: {
 	act: Datum<IconAct | IconLinkAct | undefined>;
 	stood: string | undefined;
@@ -76,9 +72,6 @@ export function ActLine(props: {
 	);
 }
 
-// The row's more act: painted while its read lands, the one blocked item with
-// the sentence once it ended, nothing when it answers none. `extra` are the
-// entries the platform adds after the row's own (a drag's, a reorder's).
 export function RowMore(props: {
 	more: Datum<readonly MenuEntry[] | undefined> | undefined;
 	extra?: readonly MenuEntry[];

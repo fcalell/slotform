@@ -10,9 +10,6 @@ import { useState } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { PictureTile, PictureView } from "../image/base.tsx";
 
-// A caption is cut to its tile's width with an ellipsis and names itself
-// through the frame's cut tooltip. Its own width is none, so the picture alone
-// sizes the tile and the caption takes the tile's width.
 const CAPTION = "w-0 min-w-full truncate";
 
 /** One picture of a gallery. */
@@ -34,10 +31,8 @@ export interface GalleryProps extends Closed {
 	items: readonly GalleryItem[];
 }
 
-/** Pictures side by side: each a tile a fixed height at its aspect (no narrower than three to four, cropped from its top; no wider than the container), its caption cut under it, the tiles wrapping a gap apart. A tile paints, waits and fails as an Image does. Pressed, the full view opens on that picture over the scrim, contain-fit inside the page inset, with Previous and Next beside it (and the arrow keys) stepping through the others, a lifted Close act, Escape and a press outside. */
+/** Pictures side by side: each a tile a fixed height at its aspect (no narrower than three to four, cropped from its top; no wider than the container), its caption cut under it, the tiles wrapping a gap apart. */
 export function Gallery({ items }: GalleryProps) {
-	// The picture open, by its key: a list that changes under the view keeps it
-	// on its picture, and a picture that leaves the list closes it.
 	const [open, setOpen] = useState<string>();
 	const at = items.findIndex((item) => item.key === open);
 	const shown = items[at];

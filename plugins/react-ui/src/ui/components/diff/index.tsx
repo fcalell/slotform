@@ -38,34 +38,23 @@ import { CODE_FRAME } from "../code/frame.ts";
 import { WordDiff } from "./word.tsx";
 
 const TABLE = "w-full border-collapse";
-// A line stands its indent and then the rest beside it (`indented`), so a
-// wrapped line hangs one inset under its first visual line at its own indent,
-// never left of the key it continues; the negative indent pulls the first
-// line back to the indent's end. It wraps at its spaces and between tokens
-// (`tokenParts`), so a name is never broken; only a run with no place to
-// break that is wider than the line itself breaks inside it.
 const LINE = "flex min-w-0";
 const INDENT = "shrink-0 whitespace-pre";
 const HANG = "grow min-w-0 -indent-pad whitespace-pre-wrap";
-// The elided band's words (how many lines go unshown, then the enclosing
-// function) stand on one line.
 const CONTEXT = "truncate";
-// The mark of lines a diff does not show, in the marker's column: a broken
-// rule, a glyph no act wears.
 const ELIDED = "\u2506";
 const GUTTER = "text-end align-top";
 const MARK = "align-top";
 const CODE = "w-full align-top";
 
 interface DiffBase extends Closed {
-	/** What the diff shows (the file's path), its table's accessible name (a short phrase; read aloud, never drawn). */
 	label: string;
 }
 
 /** A unified diff, as hunks, or as the two texts it compares, diffed here by line or by word. */
 export type DiffProps =
 	| (DiffBase & {
-			/** The hunks, each its lines (a `header`'s ranges are never drawn: an elided mark parts two hunks, and stands before a first that starts past line 1, with the function git names after the ranges). A selection paints `PAINT_ROWS` lines until its read lands, and is the diff's own frame: it holds its read and draws the failed, missing and empty shapes in its own box whatever stands above it. */
+			/** The hunks, each its lines (a `header`'s ranges are never drawn: an elided mark parts two hunks, and stands before a first that starts past line 1, with the function git names after the ranges). */
 			hunks: Datum<readonly Hunk[]>;
 			before?: never;
 			after?: never;
@@ -81,7 +70,6 @@ export type DiffProps =
 			after: Datum<string>;
 	  });
 
-// Painted, a line's gutters are empty cells.
 function Gutters(props: { line?: DiffLine; numbers: Numbers }) {
 	return (
 		<>
@@ -98,8 +86,6 @@ function Gutters(props: { line?: DiffLine; numbers: Numbers }) {
 	);
 }
 
-// A line's code, its indent and then the rest hung at it, with its break
-// opportunities between tokens.
 function Code(props: { text: string }) {
 	const { indent, rest } = indented(props.text);
 	return (
@@ -117,10 +103,6 @@ function Code(props: { text: string }) {
 	);
 }
 
-// Where lines go unshown: the marker's column holds the mark, the code's the
-// words that say so (how many, where the numbers count them) and the function
-// git names, a middle dot apart, on the group ground in the meta ink. The row
-// is named by those words.
 function Elided(props: {
 	numbers: Numbers;
 	elision: Elision;
@@ -148,7 +130,6 @@ function Elided(props: {
 	);
 }
 
-// The elided band before the hunk at `at`, where lines go unshown there.
 function ElidedBefore(props: {
 	hunks: readonly Hunk[];
 	at: number;
@@ -166,21 +147,14 @@ function ElidedBefore(props: {
 	);
 }
 
-/** A unified diff at the code role in the frame Code shares: its lines, added on ok-soft and removed on danger-soft, the whole row, each with its line numbers (the old and the new, or the one side a diff that only adds or only removes has; on touch one column, the new side or the only one) and its `+` or `−` marker. No hunk header's ranges are drawn: where lines go unshown (before a first hunk that starts past line 1, between two hunks) an elided band stands on the group ground, its mark (`┆`) in the marker's column and in the code's the words that say so ("12 lines not shown" where the numbers count them, else "Lines not shown": `words.unshownLines`, `words.linesUnshown`), then the function git names after the ranges, a middle dot apart. A long line wraps under itself at every width, at its spaces and between tokens, hung one inset past its own indent, its numbers on its first line. Given hunks by a selection it is a frame of them: the failed shape with Retry, the missing shape and the empty shape stand in its box with the generic sentence, and the stale and paused line over it while it holds its read. */
 function LineDiff({ label, hunks, before, after }: DiffProps) {
 	const [h, b, a] = useSelections([hunks, before, after] as const);
-	// The hunks are the diff's frame: two texts are given plain or by a
-	// frame above, and a diff of them is no read's empty.
 	const frame = useFrame(isSelection(hunks) ? hunks : undefined);
 	const painted = h.painted || b.painted || a.painted;
-	// The hunks derive once per text pair, and not while the diff paints.
 	const shown = useMemo(() => {
 		if (h.painted || b.painted || a.painted) return [];
-		// `DiffProps` gives both texts wherever it gives no hunks; the read's
-		// tuple keeps no link between its members.
 		return h.value ?? lineHunks(b.value as string, a.value as string);
 	}, [h.painted, b.painted, a.painted, h.value, b.value, a.value]);
-	// On touch one number column stands, the new side or the only one.
 	const touch = useTouch();
 	const numbers = numbersAt(numbersOf(shown), touch);
 	const body = painted ? (

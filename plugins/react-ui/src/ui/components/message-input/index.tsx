@@ -51,20 +51,14 @@ import { Attachments } from "../message/attachments.tsx";
 
 const ROOT = "flex flex-col w-full";
 const STACK = "flex flex-col";
-// The box draws the field's states, as `Input`'s does: the acts inside it
-// answer their own pointer and ring on their own focus.
 const BOX_DISABLED = "bg-fill-disabled";
 const FIELD_BOX = "flex flex-col justify-center grow min-w-0";
 const VALUE =
 	"block w-full resize-none field-sizing-content overflow-y-auto outline-none placeholder:text-ink-meta disabled:text-ink-disabled disabled:placeholder:text-ink-disabled";
 const ROW = "flex items-end";
-// A file dragged over the input lights its boundary as the pointer does.
 const OVER = "border-edge-hover";
 const FOOT = "flex items-center";
 const SPACER = "grow";
-// Stop, while an answer comes, and Send: the spacer holds no width to give, so
-// only a label wider than the row narrows them. On touch they are icon acts the
-// field gives way to.
 const ACTS = "flex items-center min-w-0 max-w-full";
 const ACTS_ICON = "flex items-center shrink-0";
 const NOTICE = "flex items-center";
@@ -97,7 +91,7 @@ export interface MessageInputProps extends Closed {
 	disabled?: boolean;
 }
 
-/** On the desktop one box (its attachments, the text growing to eight lines and scrolling past them, then the attach act, Stop while an answer comes, and Send), the notice under it at the text's x; on touch one row (attach, the field growing upward, Stop's icon act while an answer comes, Send's icon act), the notice under it in the same columns. A press anywhere in the box or field that is no act focuses the text, the caret at its end. A Thread's `composer`; outside the package's exports. */
+/** On the desktop one box (its attachments, the text growing to eight lines and scrolling past them, then the attach act, Stop while an answer comes, and Send), the notice under it at the text's x; on touch one row (attach, the field growing upward, Stop's icon act while an answer comes, Send's icon act), the notice under it in the same columns. */
 export function MessageInput({
 	value,
 	onChange,
@@ -114,18 +108,12 @@ export function MessageInput({
 	useModality();
 	const words = useWords();
 	const touch = useTouch();
-	// A docked foot spans the page body, so the field keeps its own measure
-	// column on the desktop.
 	const column = !touch && THREAD_COLUMN;
 	const empty = value.trim() === "";
 	const sendable = !empty && !disabled;
 	const textField = useRef<HTMLTextAreaElement>(null);
 	const chooser = useRef<HTMLInputElement>(null);
 	const [over, setOver] = useState(false);
-	// Focus never drops to the page: Send and Stop hand it to the text, a
-	// removed chip to the next chip's remove, else the previous one's.
-	// Send and Stop hold their handler's promise: the pressed one pends, and a
-	// rejection toasts with Retry.
 	const acting = useAct<"send" | "stop">("toast");
 	const sending = acting.pending === "send";
 	const stopping = acting.pending === "stop";
@@ -137,15 +125,11 @@ export function MessageInput({
 		acting.attempt("stop", { onAct: () => onStop?.() });
 		textField.current?.focus();
 	};
-	// Every way a file arrives (the dialog, a paste, a drop) ends here.
 	const take = (files: ArrayLike<File>) => {
 		if (files.length > 0) onAttach?.(Array.from(files, attachedFrom));
 	};
 	const choose = (event: ChangeEvent<HTMLInputElement>) =>
 		take(chosenFiles(event));
-	// A pasted screenshot is a file; pasted text stays the text area's, even
-	// when the clipboard carries an image beside it (copied from an office
-	// document).
 	const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
 		if (
 			event.clipboardData.files.length === 0 ||
@@ -156,11 +140,6 @@ export function MessageInput({
 		take(event.clipboardData.files);
 	};
 	const dropping = onAttach && !disabled ? fileDrop(setOver, take) : undefined;
-	// A press on the box that lands on no act or chip puts the focus in the text,
-	// the caret at its end: the box is the field, not its one line. The text
-	// area itself is the textarea (it fills the box's text and the touch field's
-	// height), so this is for what is left: the box's inset and rhythm, the
-	// foot's spacer and the field's sides.
 	const focusText = (event: MouseEvent<HTMLDivElement>) => {
 		const area = textField.current;
 		if (!area || event.target === area) return;
@@ -170,7 +149,6 @@ export function MessageInput({
 		area.focus();
 		area.setSelectionRange(area.value.length, area.value.length);
 	};
-	// A phone's return key breaks the line; the desktop's sends.
 	const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
 		if (touch || event.key !== "Enter" || event.shiftKey) return;
 		if (event.nativeEvent.isComposing) return;
@@ -182,8 +160,6 @@ export function MessageInput({
 		disabled ? BOX_DISABLED : BOX_HOVER_VALUE,
 		over && OVER,
 	);
-	// A disabled input keeps its attach act, inert, so the field stands at one
-	// x and width in both forms.
 	const attach = onAttach ? (
 		<FieldDisabled value={disabled === true}>
 			<Button
@@ -220,9 +196,6 @@ export function MessageInput({
 			)}
 		/>
 	);
-	// On touch Stop and Send are icon acts, so the field keeps its width; Stop's
-	// glyph is the stop square in a ring, never a bare square a checkbox would
-	// read as.
 	let stopAct: ReactNode = null;
 	if (working && touch)
 		stopAct = (

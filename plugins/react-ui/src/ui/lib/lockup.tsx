@@ -21,7 +21,6 @@ export interface AppLockup {
 	name: string;
 }
 
-// The app's lockup: docs/architecture/plugins/react-ui.md, "App lockup".
 const LockupContext = createContext<AppLockup | null>(null);
 
 export function LockupProvider(props: {
@@ -36,18 +35,12 @@ export function useLockup(): AppLockup | null {
 }
 
 const IMAGE = "shrink-0 object-contain";
-// A lockup with a dark form draws one logo per mode, each hidden under the
-// other's: the theme's own `.dark` scope, not the image's media.
 const LIGHT = "[.dark_&]:hidden";
 const DARK = "hidden [.dark_&]:block";
-// A drawn lockup stands at the row's left, its own proportion kept when the
-// row holds it narrower.
 const DRAWN = "shrink-0 object-contain object-left";
 const ROW = "flex items-center";
 const LABEL = "truncate min-w-0";
 
-// A logo that fails to load is gone and the name stands alone: the address
-// that failed is kept, so a new `src` is tried again.
 function Logo(props: { src: string; className?: string }) {
 	const [failed, setFailed] = useState<string>();
 	if (props.src === failed) return null;
@@ -61,9 +54,6 @@ function Logo(props: { src: string; className?: string }) {
 	);
 }
 
-// The drawn lockup carries the app's name as its alt. A pair draws one image
-// per mode, the other form hidden, not removed: either failing to load leaves
-// the icon and the name.
 function Drawn(props: {
 	src: string;
 	name: string;
@@ -81,7 +71,7 @@ function Drawn(props: {
 	);
 }
 
-/** The app's lockup as one row: the drawn lockup when the app has one (at the Gate's `GATE_LOGO` height, its width from its own proportion, held to the row, the app's name as its alt) and otherwise the icon at the avatar's size, then the name at the body role and 500, truncating. A lockup that fails to load leaves the icon and the name. The dark form, when the app has one, is drawn under the theme's own `.dark` scope. The caller reads `useLockup` first and draws no row when the app has no icon. */
+/** The app's lockup as one row: the drawn lockup when the app has one (at the Gate's `GATE_LOGO` height, its width from its own proportion, held to the row, the app's name as its alt) and otherwise the icon at the avatar's size, then the name at the body role and 500, truncating. */
 export function Lockup(props: { lockup: AppLockup; className: string }) {
 	const { lockup } = props;
 	const [failed, setFailed] = useState<string>();

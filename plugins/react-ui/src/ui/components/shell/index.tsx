@@ -70,40 +70,24 @@ import { GLYPH, LABEL, ROW_BOX } from "./row.ts";
 import { type Switcher, SwitcherPick } from "./switcher.tsx";
 import { PlaceTree } from "./tree.tsx";
 
-// A page read from across a room draws its own room `Panes` outside the Shell.
 export { Panes };
 
-// The shell fills the viewport; the page inside scrolls its own body.
 const BOX = "flex h-dvh overflow-hidden";
 const SIDEBAR = "relative flex flex-col shrink-0 min-h-0";
-// The switcher region is a bar: its row centred in the strip, the close act
-// (on the touch layer) at its end.
 const REGION = "flex shrink-0 items-center gap-gap";
 const PLACES = "flex flex-col";
 const GROUP = "flex flex-col";
-// With groups the sidebar is one body over the room the frame keeps for it:
-// the rail, its entries scrolling above its footer places, and the column.
 const SPLIT = "relative flex shrink-0 min-h-0";
 const RAIL_ENTRIES = "flex flex-col gap-gap grow min-h-0 overflow-y-auto";
-// The body lets the page take presses where nothing of it stands: the rail
-// always takes them, the column only while it is open (`SHELL_COLUMN_MOTION`).
 const RAIL_HIT = "pointer-events-auto";
 const COLUMN_BODY = "flex flex-col min-h-0";
-// The place's part of the page, which slides as the sidebar docks or folds;
-// the place grows in it as it does in `main`.
 const PAGE = "flex flex-col grow min-h-0 min-w-0";
 const FOOT = "shrink-0";
 const RAIL_FOOT = "flex flex-col gap-gap shrink-0 pt-gap";
-// The touch group view's head: the way back to the groups, then the heading.
 const BACK = "flex items-center gap-gap";
-// The column clears the top safe inset, so a banner or a page's head never
-// stands under a notch.
 const COLUMN = "relative flex flex-col min-w-0 grow pt-safe";
 const BANNER_REGION = "flex flex-col";
-// The app's name beside its mark when the shell has no switcher.
 const NAME = "truncate";
-// The touch places layer stands over the whole viewport on the sheet's rung;
-// its places scroll as the sidebar's do.
 const LAYER = "fixed inset-0 z-(--layer-sheet) flex flex-col";
 const CLOSE = "ms-auto";
 
@@ -111,7 +95,7 @@ const CLOSE = "ms-auto";
 export interface ShellGroup extends Omit<GroupSpec, "switcher"> {
 	/** The scope the group's places follow: it leads the group's column level with the app's switcher, and on the touch layer it stands under the heading. */
 	switcher?: Switcher;
-	/** The group's places, constants or a selection: the group stands where it stands in `groups`, whose order is the rail's: before the first plain group of places whose group `groups` lists after it, else after the plain ones. While the selection waits the heading draws over `PAINT_ROWS` painted place rows, inert; once it failed or is missing the group is the read's frame and draws the compact failed or missing shape with Retry in the rows' place (so the read counts as held and its failure is drawn once), and when it is loaded and empty the group draws no places, its `switcher` standing alone so its act can make the first. The group's `switcher` selections of the same read need no frame of their own. */
+	/** The group's places, constants or a selection: the group stands where it stands in `groups`, whose order is the rail's: before the first plain group of places whose group `groups` lists after it, else after the plain ones. */
 	places?: Datum<readonly PlaceSpec[]>;
 }
 
@@ -119,7 +103,7 @@ export interface ShellGroup extends Omit<GroupSpec, "switcher"> {
 export interface ShellProps extends Closed {
 	/** The places, in order; the one at the current route is selected. */
 	places: readonly PlaceSpec[];
-	/** The groups, in the rail's order: every group a place names, which a place naming one `groups` does not list throws for, and the ones that carry a switcher or a read of their own (a group of its own stands before the plain group listed after it). A Shell that names any group draws a rail of them beside the column; one that names none draws the column alone. */
+	/** The groups, in the rail's order: every group a place names, which a place naming one `groups` does not list throws for, and the ones that carry a switcher or a read of their own (a group of its own stands before the plain group listed after it). */
 	groups?: readonly ShellGroup[];
 	/** A `Banner` over the column, at the page inset. */
 	banner?: ReactNode;
@@ -131,7 +115,7 @@ export interface ShellProps extends Closed {
 	children?: ReactNode;
 }
 
-/** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing. A route renders its `Pane`s and no place of its own. A `foot` stands under the place across the column. On the desktop the sidebar beside the column: the mark and the switcher on one bar, then the places, a group's switcher under its heading. A Shell that names groups draws the sidebar as a rail of icon entries (the ungrouped places first, named by their first place, then each group, a press going to the group's first place; the footer places and the act that folds or docks the column at the rail's foot) beside the column of the current place's group, the app's switcher leading the rail and the group's leading the column level with it (a group with none, or a rail with no switcher and no mark, holding the region's height as padding), so the column's first place stands level with the rail's first entry. Docked (the default) the rail stands wide with each entry's label and the column beside it in the frame's flow, and a pointer resting on an entry or a focus on it shows that group in the column; folded to the rail (the viewer's choice, kept from one visit to the next), the rail is its icons, the app's switcher its mark, and the sidebar opens over the page instead, each entry's label uncovered and that column sliding out beside it. The sidebar opens and shuts as one body on `base`, by clip and transform (snapping under reduced motion), and as the viewer docks or folds it the page slides from where it stood, its edge on the sidebar's end. The footer places and the dock act show nothing on hover or focus. A pointer heading for the column keeps the group shown while it crosses other entries; the column goes back once the pointer and the focus have left the rail and the column a moment, on Escape or when the route changes, and a menu or a sheet the column opened holds it while it is open. On touch the column alone, the same places on a layer over the viewport that the menu act leading a Pane's bar opens (the groups first, a tap showing a group's places with a way back) and that closes on its close act, Escape or going to a place. */
+/** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing. */
 export function Shell({
 	places,
 	groups,
@@ -143,14 +127,8 @@ export function Shell({
 	const touch = useTouch();
 	const words = useWords();
 	const at = useRoute();
-	// The places layer stands at the route it opened on: going to a place
-	// closes it.
 	const [openAt, setOpenAt] = useState<string>();
 	const open = openAt === at;
-	// The current place is the one that owns the address among every place the
-	// sidebar draws, a group's own included. The lookup is an enrichment, never
-	// a draw of the read's state: it reads quietly (`or`), so it paints and holds
-	// nothing, and a group whose places wait or failed contributes no candidate.
 	const owned = useMemo(
 		() =>
 			(groups ?? []).map((group) =>
@@ -161,14 +139,10 @@ export function Shell({
 	const drawn = useSelections(owned);
 	const grouped = drawn.flatMap((each) => (each.painted ? [] : each.value));
 	const spec = [...places, ...grouped];
-	// A place's children are places too: the address is owned by the deepest,
-	// the trail's last.
 	const trail = placeTrail(spec, at);
 	const { here } = trailEnds(trail);
 	const route = here?.route;
 	const lockup = useLockup();
-	// A place that is a spot on its page (`#activity`) leads nowhere from an
-	// address nothing serves, so home is the first place that is a route.
 	const first = places.find((spec) => isRoute(spec.route));
 	const home = first && { label: first.label, href: first.route };
 	const close = () => setOpenAt(undefined);
@@ -177,12 +151,8 @@ export function Shell({
 	const railed = (groups?.length ?? 0) > 0 || places.some((one) => one.group);
 	const entries = railed ? rail(rows, groups) : [];
 	const ends = places.filter((one) => one.end);
-	// The group the current place stands in: a place of the rows, else a place
-	// a group's own read gave. None for a footer place, or none at the address.
 	const owner = railed ? ownerOf(places, groups, drawn, route) : undefined;
 	const [docked, dock] = useDocked();
-	// A group's entry goes to its group's first place that is a route: a place
-	// of its groups, else the first its group's read gave, none while it waits.
 	const firstOf = (entry: Entry) => {
 		const first = entry.groups[0];
 		const at = (groups ?? []).findIndex((one) => one.label === first?.group);
@@ -194,10 +164,6 @@ export function Shell({
 			: (first?.places ?? []);
 		return specs.find((one) => isRoute(one.route))?.route;
 	};
-	// Docked (the default), the body stands open in the room the frame keeps
-	// for it; folded, the frame keeps the strip's room and a preview opens the
-	// body over the page. The viewer's dock or fold slides the page from where
-	// it stood (`slide`) until its slide ends.
 	const [slide, setSlide] = useState<"dock" | "fold">();
 	const preview = usePreview({
 		at,
@@ -208,7 +174,6 @@ export function Shell({
 	const shown = entries.find((one) => one.key === preview.shown);
 	const held = entries.find((one) => one.key === preview.held);
 	const expanded = docked || shown !== undefined ? "" : undefined;
-	// The group the touch layer shows, once one is tapped: none each time it opens.
 	const [viewed, setViewed] = useState<string>();
 	const viewing = entries.find((one) => one.key === viewed);
 	const common = {
@@ -261,12 +226,6 @@ export function Shell({
 			)}
 		</PlacesBody>
 	);
-	// The rail's entries scroll above its footer places and the dock act; the
-	// column stands beside it, docked or over the page. The app's switcher
-	// leads the rail, and coming onto it shows the current place's group; the
-	// group's switcher leads the column. Where either side draws its region, the
-	// side without one holds its height as padding (`SWITCHER_ROOM`); the
-	// rail's reads every group, so previewing a group never moves its entries.
 	const current = owner ?? entries[0]?.key;
 	const railLead = railed
 		? leadOf(switcher, lockup, (wait) => {
@@ -274,7 +233,6 @@ export function Shell({
 			})
 		: null;
 	const led = railLead !== null || entries.some((one) => one.switcher);
-	// Footer entries carry their label as a tooltip while the rail draws none.
 	const named = expanded === undefined;
 	const railing = (
 		<nav
@@ -311,9 +269,6 @@ export function Shell({
 							/>
 						))}
 					</div>
-					{/* The footer places and the dock act preview nothing: a pointer
-					    reaching for them leaves the column as it stands, a group
-					    crossed on the way included. */}
 					<div className={RAIL_FOOT}>
 						{ends.map((one) => (
 							<RailEntry
@@ -331,8 +286,6 @@ export function Shell({
 							label={docked ? words.foldSidebar : words.dockSidebar}
 							named={named}
 							onExpand={preview.hold}
-							// Folding shuts the body on what it shows; docking keeps
-							// the preview where the pointer has it.
 							onPress={() => {
 								if (docked) preview.back();
 								setSlide(docked ? "fold" : "dock");
@@ -370,9 +323,6 @@ export function Shell({
 			</div>
 		</nav>
 	);
-	// The sidebar and the layer differ by density; the column, and the page
-	// in it, keep one tree position on both, so crossing the density line
-	// keeps the page.
 	const body = railed ? listed : plain;
 	const sidebar = touch ? null : railed ? (
 		railing
@@ -456,17 +406,12 @@ export function Shell({
 	);
 }
 
-// The switcher region's lead: the app's switcher with the mark in its glyph
-// region, else the mark and the app's name. On the rail (`onRail`, which a
-// pointer coming onto the switcher or a focus calls) the glyph keeps its control
-// square and the rest is uncovered with the rail's labels.
 function leadOf(
 	switcher: Switcher | undefined,
 	lockup: AppLockup | null,
 	onRail?: (wait: boolean) => void,
 ): ReactNode {
 	const rail = onRail !== undefined;
-	// The sidebar is the dark calibration in both modes: the dark icon stands.
 	const glyph = lockup ? (
 		<img src={lockup.dark ?? lockup.src} alt="" className={SHELL_LOCKUP} />
 	) : undefined;
@@ -491,10 +436,6 @@ function leadOf(
 	);
 }
 
-// The sidebar's content, drawn in the sidebar and on the touch layer alike:
-// the switcher region (the mark in the row's glyph region, the switcher's trigger
-// after it, `end` at the bar's end), what the caller puts under it (the groups
-// of places, or a group's heading over its places) and the footer places.
 function PlacesBody(props: {
 	lead?: ReactNode;
 	ends: readonly PlaceSpec[];
@@ -530,9 +471,7 @@ function PlacesBody(props: {
 	);
 }
 
-// The groups of places, scrolling between the switcher bar and the footer.
 function Groups(props: {
-	// The column's places, which a pointer heading for them aims at.
 	ref?: Ref<HTMLDivElement>;
 	rows: readonly Group[];
 	route: string | undefined;
@@ -573,7 +512,6 @@ type Group = {
 	read?: Datum<readonly PlaceSpec[]>;
 };
 
-// The sidebar draws the places of one group as a `Group`: docs/architecture/ui-core/layout.md, "Sidebar and groups".
 function groupsOf(
 	places: readonly PlaceSpec[],
 	groups: readonly ShellGroup[] | undefined,
@@ -618,10 +556,6 @@ function groupsOf(
 	return out;
 }
 
-// A group on the rail: all its groups, named and drawn by its group, or for the
-// ungrouped places by their first place, and its group's switcher, which leads
-// its places. `key` names it apart from every other entry, the ungrouped
-// places' included.
 interface Entry {
 	key: string;
 	group: string | undefined;
@@ -635,8 +569,6 @@ const UNGROUPED = "";
 const entryKey = (group: string | undefined) =>
 	group === undefined ? UNGROUPED : `group:${group}`;
 
-// The rail's entries: the ungrouped places first, then each group in the order
-// of its first group.
 function rail(
 	rows: readonly Group[],
 	groups: readonly ShellGroup[] | undefined,
@@ -663,9 +595,6 @@ function rail(
 	];
 }
 
-// The key of the rail entry the place at `route` stands in: a place of
-// `places`, else one a group's own read gave. None for a footer place or no
-// place.
 function ownerOf(
 	places: readonly PlaceSpec[],
 	groups: readonly ShellGroup[] | undefined,
@@ -686,8 +615,6 @@ function ownerOf(
 
 const PAINTED_PLACES = Array.from({ length: PAINT_ROWS }, (_, at) => at);
 
-// One group's places (`label` their group, which names their list), or
-// `PAINT_ROWS` painted rows at the row height while their read waits.
 function GroupPlaces(props: {
 	label: string | undefined;
 	places: Datum<readonly PlaceSpec[]>;
@@ -698,8 +625,6 @@ function GroupPlaces(props: {
 	const { label, route, trail, onPlace } = props;
 	const words = useWords();
 	const [drawn] = useSelections([props.places] as const);
-	// The group is the frame of its places' read: it holds it, so the read's
-	// failure is drawn once, here, in the compact failed and missing shapes.
 	const frame = useFrame(isSelection(props.places) ? props.places : undefined);
 	const waits = paints(drawn);
 	const specs = drawn.painted ? [] : drawn.value;
@@ -728,8 +653,6 @@ function GroupPlaces(props: {
 	);
 }
 
-// A place row while its read waits: the row's box, its glyph region and its
-// label painted.
 function PaintedPlace({ at }: { at: number }) {
 	return (
 		<span inert aria-hidden className={cn(placeRow(), ROW_BOX)}>

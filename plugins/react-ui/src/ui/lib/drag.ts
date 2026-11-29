@@ -23,37 +23,25 @@ import {
 } from "react";
 import { type Act, useAct } from "./act.ts";
 
-// Drag and drop on pointer events: docs/architecture/ui-core/drag.md, "Web drag".
-
-/** What a press on a row hands the store, once it becomes a drag. */
 interface Source {
-	/** What is dragged to a drop; none for a row that is only reordered. */
 	drag?: Dragged;
-	/** What the label that follows the pointer reads: the row's name, or the count dragged. */
 	label: string;
-	/** The row is dragged within its collection too. */
 	reorder?: Reordering;
 }
 
-/** A collection's order, as a drag within it reads and moves it. */
 interface Reordering {
-	/** The row dragged. */
 	id: string;
-	/** The collection's box: only rows inside it are places to land. */
 	root: () => HTMLElement | null;
-	/** The ids in the order they stand now (undefined where a window has not loaded a row). */
 	ids: () => readonly (string | undefined)[];
 	move: (id: string, to: Moved) => void;
 }
 
-/** Where the line that marks the landing is, in the viewport. */
 interface Line {
 	left: number;
 	top: number;
 	width: number;
 }
 
-/** What a drag in progress looks like, for the layer that draws it. */
 interface View {
 	label: string;
 	x: number;
@@ -64,7 +52,6 @@ interface View {
 
 interface Live {
 	source: Source;
-	/** The folded branch the pointer has stood over, and since when (ms). */
 	holding: string | undefined;
 	since: number;
 	x: number;
@@ -74,25 +61,20 @@ interface Live {
 	line: Line | undefined;
 }
 
-/** A drop as the store takes it: the data it declares, and how to run a drop on it with its wiring. */
 interface Target {
 	id: string;
 	drop: () => Drop | undefined;
 	run: (drag: Dragged) => void;
-	/** The place's path, which names it where labels clash; none for a row. */
 	path: string;
-	/** The route the target leads to (a place's route, a row's `href`), which says two registrations are one target. */
 	route: string | undefined;
 }
 
-/** A drop that is only offered by menu: a place's, whether or not its row stands. */
 interface Listing {
 	drop: () => Drop | undefined;
 	path: string;
 	route: string | undefined;
 }
 
-/** A branch a drag opens by holding over it. */
 interface Hold {
 	wants: (kind: string) => boolean;
 	open: () => void;
@@ -102,7 +84,6 @@ const targets = new Map<string, Target>();
 const listed = new Map<string, Listing>();
 const holds = new Map<string, Hold>();
 const store = createStore<View | undefined>(undefined);
-// Counts every change to the drops standing, so what lists them draws again.
 let version = 0;
 
 function same(a: View | undefined, b: View | undefined): boolean {
@@ -123,10 +104,6 @@ export function useDrag(): View | undefined {
 	return useSyncExternalStore(store.subscribe, store.get, () => undefined);
 }
 
-// WebKit ignores a `preventDefault` from a `touchmove` listener added after
-// the touch began, and a finger's drag begins after its hold: so the one
-// non-passive listener stands while any draggable stands, before any touch,
-// and acts only while a drag stands.
 let holders = 0;
 
 /** Holds the page still under a finger's drag while `on`, a part `press` drags being mounted: the first holder registers the one non-passive `touchmove` listener, the last to unmount removes it. */
@@ -145,7 +122,6 @@ function holdPage(event: TouchEvent) {
 	if (standing === "drag" && event.cancelable) event.preventDefault();
 }
 
-/** Whether an element is a scroller that can still scroll toward `side` (below 0 its start, above 0 its end). */
 function canScroll(element: Element, side: number): boolean {
 	if (!/auto|scroll/.test(getComputedStyle(element).overflowY)) return false;
 	return side < 0
@@ -154,7 +130,6 @@ function canScroll(element: Element, side: number): boolean {
 				element.scrollHeight;
 }
 
-/** Opens the folded branch a drag of a kind a drop under it accepts has stood over for `DROP_HOLD`. */
 function hold(live: Live, found: Element[]) {
 	const kind = live.source.drag?.kind;
 	let holding: string | undefined;
@@ -177,27 +152,21 @@ function hold(live: Live, found: Element[]) {
 	}
 }
 
-/** The press that follows a drag on the element that started it is not a click: the first click after the release is swallowed. */
 function swallowClick() {
 	const stop = (event: Event) => {
 		event.stopPropagation();
 		event.preventDefault();
 	};
 	window.addEventListener("click", stop, { capture: true, once: true });
-	// No event says a release brings no click: the click fires in the release's
-	// task or never, so the next task ends the wait.
 	setTimeout(() => window.removeEventListener("click", stop, true), 0);
 }
 
-// A press that lands on a control of its own is that control's; the row's hit
-// is the one control a press on the row lands on.
 const OWN =
 	"button:not([data-hit]), input, textarea, select, [contenteditable], [role=menuitem], [role=checkbox], [role=slider], [data-nodrag]";
 
-// What stands: a press, or the drag it became.
 let standing: "press" | "drag" | undefined;
 
-/** Starts a press on a row. Past the slop (a finger: after its hold) it becomes a drag, which `make` describes lazily, since the rows are read when the drag begins. Escape and a cancelled pointer end it with no drop. Its part calls `useTouchHold`, so the page holds still under a finger's drag. */
+/** Starts a press on a row. */
 export function press(
 	event: ReactPointerEvent<Element>,
 	make: () => Source | undefined,
@@ -206,8 +175,6 @@ export function press(
 	if (event.button !== 0 || !event.isPrimary) return;
 	if (event.target instanceof Element && event.target.closest(OWN)) return;
 	const pointer = event.pointerType;
-	// Only the pointer that started the press moves, drops or ends it: a second
-	// finger's touch is not this drag's.
 	const { pointerId } = event;
 	const mine = (next: PointerEvent) => next.pointerId === pointerId;
 	const start = { x: event.clientX, y: event.clientY };
@@ -215,11 +182,9 @@ export function press(
 	let held = pointer !== "touch";
 	let live: Live | undefined;
 	let frame = 0;
-	// The edge band the drag stands in, which its speed ramps from (`bandAt`).
 	let band: Band | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
-	// A held finger's long press would open the browser's menu on a link.
 	const stop = (event: Event) => event.preventDefault();
 
 	const probe = (found: Element[]) => {
@@ -267,9 +232,6 @@ export function press(
 		live.line = line;
 	};
 
-	// The innermost scroller under the pointer whose edge band it stands in and
-	// that can still move that way is carried, whichever list holds it; one at
-	// its end passes the drag to the next one out.
 	const carry = (y: number, found: Element[], time: number) => {
 		for (const scroller of found) {
 			const box = scroller.getBoundingClientRect();
@@ -289,7 +251,6 @@ export function press(
 		if (!live) return;
 		const found = document.elementsFromPoint(live.x, live.y);
 		carry(live.y, found, time);
-		// A branch held over opens.
 		hold(live, found);
 		probe(found);
 		const next: View = {
@@ -395,7 +356,6 @@ export function draggedLabel(
 	return count <= 1 ? name : counted(words.dragged, count);
 }
 
-// The key of what a drop shows of itself to the rows that offer it by menu.
 function keyOf(drop: Drop | undefined): string {
 	if (!drop) return "";
 	const kinds =
@@ -403,7 +363,7 @@ function keyOf(drop: Drop | undefined): string {
 	return `${drop.label}|${drop.blocked ?? ""}|${kinds}`;
 }
 
-/** A place that takes a drag (`drop`, data): its `data-drop` mark, which the drag finds it by, and whether a drag it accepts is over it now. Released on, it runs `onDrop` as an act does: its `confirm` asked, its `done` toasted, its `to` gone to, a rejection toasted. `route` is where the place or row leads (a place's route, a row's `href`) and `path` names a place among those that share a label (a menu entry names each by it). */
+/** A place that takes a drag (`drop`, data): its `data-drop` mark, which the drag finds it by, and whether a drag it accepts is over it now. */
 export function useDrop(
 	drop: Drop | undefined,
 	route?: string,
@@ -446,7 +406,6 @@ export function useDrop(
 	}, [id, has, path, route]);
 	const shows = keyOf(drop);
 	const first = useRef(true);
-	// What the drop says of itself changed: the rows that offer it by menu draw again.
 	useEffect(() => {
 		if (first.current) {
 			first.current = false;
@@ -514,7 +473,7 @@ export function useHold(hold: Hold | undefined): {
 	return has ? { "data-hold": id } : {};
 }
 
-/** The acts that do by menu what a drag of `kind` does by pointer: one for each drop standing that accepts it, running the drop with what `payload` reads when the act is pressed. Nothing is merged by label. Places that share a label are each named by their path (`Add to Warm-up (Sets › Warm-up)`). A row and a place are one target only where the row's `href` is the place's route, and then one entry; every other row stands under its label, beside a place of that label too, and a row with no `href` always stands. Appended to the row's own more menu, so a drag is never the only way. */
+/** The acts that do by menu what a drag of `kind` does by pointer: one for each drop standing that accepts it, running the drop with what `payload` reads when the act is pressed. */
 export function useOffers(
 	kind: string | undefined,
 	payload: () => Dragged,
@@ -528,8 +487,6 @@ export function useOffers(
 	read.current = payload;
 	return useMemo(() => {
 		if (kind === undefined) return [];
-		// Every drop standing that takes the kind: a place's with its path, a row's
-		// with where it leads.
 		const entries: { drop: Drop; path: string; route: string | undefined }[] =
 			[];
 		for (const each of [...targets.values(), ...listed.values()]) {
@@ -545,8 +502,6 @@ export function useOffers(
 		const seen = new Set<string>();
 		for (const each of entries) {
 			const { drop, path, route } = each;
-			// A row and a place are one target where both lead to one route; a row
-			// with no route is its own. Every other drop stands.
 			const same = path
 				? places.find(
 						(one) => one.path === path && one.drop.label === drop.label,
@@ -558,7 +513,6 @@ export function useOffers(
 			const key = `${drop.label}\0${path || route || ""}`;
 			if (same || ((path || route) && seen.has(key))) continue;
 			seen.add(key);
-			// Places that share a label are named by their paths.
 			const clash =
 				path && new Set(stands(drop.label).map((one) => one.path)).size > 1;
 			acts.push({

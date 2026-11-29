@@ -26,11 +26,8 @@ function runsIn(children: TextProps["children"]): Runs | undefined {
 /** A paragraph in the body or meta role; ink and family ride with the role. A run of emphasis inside it is a `{ strong }` run, at weight 500 and never a size change. */
 export function Text({ kind, children }: TextProps) {
 	const runs = runsIn(children);
-	// A paragraph, never a span: a line inside a row is drawn by the row's own
-	// cells, so a Text stands on its own and holds the measure.
 	return (
 		<p className={cn(text({ role: kind ?? "body" }), MEASURE)}>
-			{/* Children `runsIn` leaves hold no run; its array check narrows nothing. */}
 			{runs ? <RunText runs={runs} /> : (children as ReactNode)}
 		</p>
 	);

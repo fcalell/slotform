@@ -28,14 +28,11 @@ import {
 } from "./row.ts";
 
 const TREE = "flex flex-col";
-// The anchor is the row's hit: glyph, label and count, the fold act beside it.
 const HIT = "flex items-center gap-gap grow min-w-0";
 
 const childrenOf = (spec: PlaceSpec) => spec.children;
 const keyOf = (spec: PlaceSpec) => spec.route;
 
-// Every place under `specs`, folded branches included, by route: its path (the
-// labels from the run's top to it, which names its drop where labels clash).
 const PATH = " › ";
 function walk(
 	specs: readonly PlaceSpec[],
@@ -59,7 +56,7 @@ const takes = (spec: PlaceSpec, kind: string): boolean =>
 			takes(child, kind),
 	);
 
-/** A run of places that nest, as the WAI-ARIA tree: one tab stop on the current place's row (else the first), Up and Down between the visible rows, Right to open a branch and to step into it, Left to fold it and to step out to its parent, Home and End, Enter to open the place. A branch is open by the viewer's choice (kept by the browser), else when the current place is under it. */
+/** A run of places that nest, as the WAI-ARIA tree: one tab stop on the current place's row (else the first), Up and Down between the visible rows, Right to open a branch and to step into it, Left to fold it and to step out to its parent, Home and End, Enter to open the place. */
 export function PlaceTree(props: {
 	specs: readonly PlaceSpec[];
 	label: string;
@@ -77,7 +74,6 @@ export function PlaceTree(props: {
 		() => treeRows(specs, { key: keyOf, children: childrenOf }, folded),
 		[specs, folded],
 	);
-	// The drops of every place, offered by menu whether its row stands or not.
 	const { paths, drops } = useMemo(() => {
 		const paths = new Map<string, string>();
 		const drops: { drop: Drop; path: string; route: string }[] = [];
@@ -85,23 +81,18 @@ export function PlaceTree(props: {
 		return { paths, drops };
 	}, [specs]);
 	useListedDrops(drops);
-	// The key of the row holding the one tab stop: the last focused, else the
-	// current place's.
 	const [active, setActive] = useState<string>();
 	const stop = treeStop(rows, active ?? route);
 	const box = useRef<HTMLDivElement>(null);
 	const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-		// A key's target is the focused element, an HTML one here.
 		const target = event.target as HTMLElement;
 		if (target.getAttribute("role") !== "treeitem") return;
-		// Space does nothing on a row (WAI-ARIA): it is no page scroll either.
 		if (event.key === " ") {
 			event.preventDefault();
 			return;
 		}
 		if (event.key === "Enter") {
 			event.preventDefault();
-			// The anchor does what a press on the row does.
 			target.querySelector("a")?.click();
 			return;
 		}
@@ -110,7 +101,6 @@ export function PlaceTree(props: {
 		if (!move) return;
 		event.preventDefault();
 		if ("focus" in move) {
-			// Every visible row is mounted, in the rows' order.
 			box.current
 				?.querySelectorAll<HTMLElement>('[role="treeitem"]')
 				[move.focus]?.focus();
@@ -152,8 +142,6 @@ export function PlaceTree(props: {
 	);
 }
 
-// One place of the tree: its row (a `treeitem` that takes the drop and the
-// keys), the anchor that goes to the place, and a branch's fold act at the end.
 function TreeRow(props: {
 	spec: PlaceSpec;
 	path: string;
@@ -171,16 +159,13 @@ function TreeRow(props: {
 	const { spec, branch, open, current, onPath, onToggle, onPlace } = props;
 	const words = useWords();
 	const { mark, over } = useDrop(spec.drop, spec.route, props.path);
-	// A folded branch opens under a drag held over it that a place inside takes.
 	const hold = useHold(
 		branch && !open
 			? { wants: (kind) => takes(spec, kind), open: onToggle }
 			: undefined,
 	);
 	const state = current ? "selected" : "rest";
-	// The place the current one is under keeps the ink of a selected one.
 	const ink = current || onPath ? "selected" : "rest";
-	// A branch that is no page (a spot, `#folder`) only opens and folds.
 	const folder = branch && !isPage(spec.route);
 	const level: VarStyle = { "--level": props.depth };
 	return (

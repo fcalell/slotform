@@ -56,55 +56,32 @@ import type { PickerListBody, PickerListProps } from "./index.tsx";
 
 const LIST = "flex flex-col";
 const GROUP = "flex flex-col";
-// A fieldset's floor is its content's width; the rows' is their column's.
 const FIELDSET = "min-w-0";
-// The row is the label of its box or radio: a press anywhere toggles or
-// chooses it, except while it is blocked.
 const OPTION = "flex items-center";
-// A blocked option's label and reason.
 const BLOCKED_INK = "text-ink-disabled";
-// A label is the whole text of a choice: it wraps, and an unmarked row keeps
-// the one-line row's height as its floor.
 const OPTION_WHOLE = "py-gap";
 const LINE = "flex grow min-w-0 items-start";
-// The box stands on its label's first line, a box one body line tall; the
-// row is its target.
 const BOX_LINE = "flex shrink-0 items-center h-lh";
 const LABEL = "min-w-0 grow";
 const TEXT = "flex flex-col min-w-0 grow";
-// The recommended mark is a badge on a line of its own under the label, and the
-// option's line is text under it.
 const BADGE_ROW = "flex min-w-0";
-// The radio is the box's size in its label's line, its dot centred; it is
-// the focused element, so the base focus ring draws on it.
 const RADIO =
 	"relative inline-flex shrink-0 items-center justify-center data-disabled:border-edge data-disabled:bg-fill-disabled";
 const CHILDREN = "flex";
 const CHILDREN_BODY = "flex flex-col grow min-w-0";
 
-// One option's row, its children under it when it is the first chosen: a
-// row's own element, so a window can place it. It reads its place among its
-// group's options (`place` of `size`), which the rows a window leaves
-// unmounted do not tell, and hears its press through `toggle`, so a refetch
-// that changes one option renders that row alone.
 interface OptionRowProps<V extends string> {
 	option: Option<V>;
 	place: number;
 	size: number;
 	chosen: boolean;
-	/** One choice (a radio) or several (a box). */
 	one: boolean;
-	/** The rows paint (their items wait). */
 	rowsPaint: boolean;
-	/** The marks paint, the rows or the value waiting. */
 	painted: boolean;
 	toggle: (value: V) => void;
-	/** The children of the list, on the first chosen option alone. */
 	children?: ReactNode;
 }
 
-// The chosen option's children: a block, in when the option is chosen and out
-// when it is left. They fade in as they mount, when the list was already drawn.
 function OptionChildren(props: { fade: boolean; children: ReactNode }) {
 	const [fades] = useState(props.fade);
 	return (
@@ -121,17 +98,12 @@ function OptionRowBase<V extends string>(props: OptionRowProps<V>) {
 	const drawn = useDrawn();
 	const blocked = optionBlocked(option, chosen);
 	const meta = optionMeta(option, chosen);
-	// The recommended mark leads the meta line, so a recommended
-	// option is two lines, its label keeping the row's width at every size.
 	const recommended = !rowsPaint && option.recommended === true;
-	// A painted row is marked when the map declares a line.
 	const marked = rowsPaint
 		? option.line !== undefined
 		: Boolean(meta) || recommended;
 	const target = { labelledBy: useId() };
-	// The option's leading draws as a row's does: its glyph, status mark or avatar.
 	const leading = option.leading;
-	// The line under the label (and under the recommended badge), plain text.
 	const said = rowsPaint ? (
 		<span className={text({ role: "meta" })}>
 			<Painted role="phrase" at={place + 1} />
@@ -241,12 +213,8 @@ function OptionRowBase<V extends string>(props: OptionRowProps<V>) {
 	);
 }
 
-// `memo` returns a component without the type parameter it wraps.
 const OptionRow = memo(OptionRowBase, sameBy("option")) as typeof OptionRowBase;
 
-// One group of options: its label over its rows. The rows stand in a box of
-// their own, so a long group windows them (a label stays out of the box), the
-// radio that holds the tab stop kept mounted.
 function OptionGroupBox<V extends string>(props: {
 	group: { label?: string; options: readonly Option<V>[] };
 	one: boolean;
@@ -260,13 +228,11 @@ function OptionGroupBox<V extends string>(props: {
 	const box = useRef<HTMLDivElement>(null);
 	const first = chosenValues[0];
 	const { options } = group;
-	// The radios' one tab stop is the chosen one, else the first.
 	const stop = Math.max(
 		options.findIndex((option) => option.value === first),
 		0,
 	);
 	const rowAt = (place: number) => {
-		// `Window` hands only indexes under its `count`, the list's length.
 		const option = options[place] as Option<V>;
 		const chosen = chosenValues.includes(option.value);
 		return (
@@ -305,7 +271,7 @@ function OptionGroupBox<V extends string>(props: {
 	);
 }
 
-/** The option rows every Picker in `fit: list` renders, on the `draft` its host holds: a field hosts the draft of its options and draws a rejection in its own line. Static `options` never paint; `items` paint `PAINT_ROWS` rows in the regions `option` declares while their read waits, and the draft paints the marks, inert. The frame that holds the read draws its failed, missing and empty shapes. From `VIRTUAL_FROM` options in a group, under a scroller, it draws only the rows near the scroller's view. Outside the package's exports. */
+/** The option rows every Picker in `fit: list` renders, on the `draft` its host holds: a field hosts the draft of its options and draws a rejection in its own line. */
 export function PickerListBase<V extends string = string, T = unknown>(
 	props: PickerListBody<V, T> & {
 		/** Names the group where no `FormField` does. */
@@ -319,17 +285,10 @@ export function PickerListBase<V extends string = string, T = unknown>(
 	const name = named
 		? { "aria-labelledby": named.labelledBy }
 		: { "aria-label": props.label };
-	// Waiting items paint the rows; ended ones say so in a line under them.
 	const { drawn: given, retry } = useOptions(props.items);
-	// The rows paint while their items wait; the marks paint too while the
-	// value does, the labels then standing. A value whose read ended leaves the
-	// marks empty and blocked: a press says why and chooses nothing.
 	const rowsPaint = given.painted;
 	const painted = rowsPaint || (draft.painted && !draft.ended);
-	// The placeholder is no array, so a painted value is one choice.
 	const one = !Array.isArray(draft.value);
-	// The value and `onChange` are typed apart, so the compiler cannot see
-	// that a set's value comes with a set's `onChange`.
 	const choice = {
 		value: draft.painted ? (one ? null : []) : draft.value,
 		onChange: (next: V | V[]) => {
@@ -342,14 +301,10 @@ export function PickerListBase<V extends string = string, T = unknown>(
 		() =>
 			rowsPaint
 				? paintedGroups<V>(option)
-				: // A source without `options` holds `items` and `option`; `??`
-					// does not narrow the union to that form.
-					(props.options ??
+				: (props.options ??
 					optionsOf(items as readonly T[], option as OptionRegions<T, V>)),
 		[rowsPaint, option, props.options, items],
 	);
-	// A row hears its press through one function, which reads the choice the
-	// latest render made, so no row renders for a choice that is not its own.
 	const latest = useRef(choice);
 	latest.current = choice;
 	const [toggle] = useState(() => (value: V) => choose(latest.current, value));
@@ -367,12 +322,8 @@ export function PickerListBase<V extends string = string, T = unknown>(
 			{children}
 		</OptionGroupBox>
 	));
-	// One choice is a radiogroup: Base UI moves between its radios by the
-	// arrows and chooses the one it reaches. Null, not undefined, keeps it
-	// controlled while nothing is chosen.
 	const list = one ? (
 		<RadioGroup<V | null>
-			// `one` holds that the value is no array.
 			value={choice.value as V | null}
 			onValueChange={(next) => {
 				if (next !== null) choose(choice, next);
@@ -387,9 +338,6 @@ export function PickerListBase<V extends string = string, T = unknown>(
 			{rows}
 		</fieldset>
 	);
-	// Options that ended leave nothing to choose from: the sentence and Retry stand
-	// in the value column in the rows' place, one control-high line the label
-	// shares its centre with, never an empty card with the line under it.
 	const lone = given.painted && isEnded(given.phase);
 	return (
 		<>
@@ -406,12 +354,9 @@ export function HeldList<V extends string = string, T = unknown>(
 	const { value, onChange, label, children, ...source } = props;
 	return (
 		<PickerListBase<V, T>
-			// The rest of a union's props loses which form it was.
 			{...(source as PickerListBody<V, T>)}
 			label={label}
 			draft={useHeldDraft<V | null | readonly V[]>(value)}
-			// The props pair a set's value with a set's `onChange`; the
-			// destructured `onChange` lost that pairing.
 			onChange={onChange as (next: V | V[]) => unknown}
 		>
 			{children}

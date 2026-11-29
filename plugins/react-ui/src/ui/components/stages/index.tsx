@@ -27,15 +27,9 @@ import { Swap } from "../../lib/swap.tsx";
 
 const LIST = "flex flex-col min-w-0";
 const ROW = "flex min-w-0";
-// The marks' column is the mark's width, the rail running down its middle,
-// and stands the row's full height over its vertical padding (`-my-gap`), so
-// the rail is one line from the first mark to the last: a rail-coloured
-// spacer of that padding above the mark, the mark's own line box in its two
-// halves around it, the rest below.
 const MARKS = "flex flex-col items-center shrink-0 w-icon-meta -my-gap";
 const MARK = "flex flex-col items-center h-lh shrink-0";
 const SHAPE = "shrink-0";
-// A glyph mark (the check on its disc, the cross) centres its icon.
 const GLYPH = "flex shrink-0";
 const RAIL = "grow w-0";
 const LEAD = "h-gap w-0 shrink-0";
@@ -53,17 +47,12 @@ function Row(props: {
 	state: StepState | "ended";
 	mark: ReactNode;
 	last: boolean;
-	// The rail is waiting: its marks are painted.
 	painted?: boolean;
-	// The rail the row before runs down to this mark; none above the first.
 	above?: RailState;
 	current?: boolean;
-	// The terminal row replacing the later stages: a block, fading in as it
-	// mounts.
 	block?: boolean;
 	children: ReactNode;
 }) {
-	// A later label is meta text, so its mark stands on a meta line.
 	const role = props.state === "later" ? "meta" : "body";
 	const below = props.last
 		? undefined
@@ -84,7 +73,6 @@ function Row(props: {
 							RAIL,
 						)}
 					/>
-					{/* A stage that advances while shown is a mark change; a waiting rail's switch to its loaded one lands at once. */}
 					{props.painted ? (
 						props.mark
 					) : (
@@ -107,7 +95,6 @@ function Row(props: {
 export function Stages({ steps, ended }: StagesProps) {
 	const [drawn] = useSelections([steps]);
 	const waits = paints(drawn);
-	// An ended read draws no stage; the frame that holds it says why.
 	let shown: readonly Stage[] = [];
 	if (waits) shown = WAITING;
 	else if (!drawn.painted)

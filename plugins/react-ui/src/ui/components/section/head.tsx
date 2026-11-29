@@ -41,47 +41,21 @@ import { Count } from "../count/index.tsx";
 import { MenuBase } from "../menu/base.tsx";
 import { Text } from "../text/index.tsx";
 
-// A waiting description is one line, clipped where it ends: the loaded one is
-// a short sentence, and a bar that wraps would be taller than it.
 const PAINTED_LINE = "block overflow-hidden whitespace-nowrap";
 const HEAD = "flex flex-col";
 const HEAD_ROW = "flex items-center";
-// The title keeps its floor (`PAGE_TITLE_FLOOR`) and its act is an icon, so
-// nothing folds. On the desktop the head is one line and the title truncates;
-// on touch, where the acts leave it a short line, the title wraps whole, so a
-// short name is never cut to its first letters.
 const TITLE_BLOCK = "flex flex-col grow min-w-0";
 const TITLE_LINE = "flex items-center min-w-0";
 const TITLE_FOLD = "flex min-w-0";
 const TITLE = "truncate touch:whitespace-normal touch:break-words";
-// The heading and its count stand on one baseline, the sizes differing; the
-// busy mark and the chevron beside them stay centred on the line. The group
-// is the heading's own line (`1lh` of the heading role), so a count that
-// arrives, its smaller box hanging lower under the baseline, never grows the
-// head; a wrapped title on touch grows it by its lines.
 const NAME =
 	"flex items-baseline min-w-0 h-[1lh] touch:h-auto touch:min-h-[1lh]";
-// The chevron draws in the toggle's ink (currentColor), stepping to the body
-// ink under the pointer. The toggle is a target tall, its label centred, and
-// overhangs the label's line above and below by what the target has over it
-// (`1lh` at the label's leading), so the head takes the line alone and a
-// folding heading stands where a plain one does after the same gap.
-// On touch the toggle is a target tall (`min-h-target`) and takes its room, its
-// label centred and the box growing by the lines of a wrapped title, so it
-// keeps the floor of every control and the description stands under it.
 const TOGGLE =
 	"flex items-center grow min-w-0 -ms-gap leading-caption -my-[calc((var(--spacing-target)-1lh)*0.5)] text-start text-ink-meta hover:bg-wash-hover hover:text-ink-body active:bg-wash-press active:text-ink-body touch:my-0 touch:min-h-target";
-// On touch, where the title wraps, the count is bound to the title's last
-// character (the two stand in one unbroken span, and no break falls between
-// that character and the rest of its word), so the count never stands alone in
-// a column of its own, and a last word wider than the line still breaks inside
-// itself, the count after its last piece.
 const LAST = "whitespace-nowrap";
 const LAST_COUNT = "inline-flex ms-gap";
-// The act and the more stand a row's act gap apart (`SECTION_ACTS`, as a list row's).
 const ACTS = "relative flex items-center min-w-0 max-w-full";
 
-// A title's runs split before its last character: a code run whole.
 function lastCharacter(runs: Runs): [Runs, Runs] {
 	const end = runs.at(-1);
 	if (end === undefined) return [[], []];
@@ -91,7 +65,7 @@ function lastCharacter(runs: Runs): [Runs, Runs] {
 	return [[...before, end.slice(0, end.length - last.length)], [last]];
 }
 
-/** A Section's head: the heading with its count, its description, its act and more, the line of its read's state and a blocked act's reason. It subscribes to the description, the act and the more itself, so one of those reads landing renders the head and nothing under the Section's body. Outside the package's exports. */
+/** A Section's head: the heading with its count, its description, its act and more, the line of its read's state and a blocked act's reason. */
 export function SectionHead(props: {
 	title: Datum<Run>;
 	/** The body is a list (`items` that are not facts alone): only a list's head counts, so a head over parts, or over a sheet whose every row has a label (a definition list), draws none whatever its frame's read holds. */
@@ -131,18 +105,12 @@ export function SectionHead(props: {
 		actOf,
 		moreOf,
 	]);
-	// A title Datum is a selection of the read the Section holds, never a second
-	// read; one whose read ended draws no text, and the frame says why.
 	const heading = named.painted ? undefined : named.value;
 	const label = heading === undefined ? "" : partText(heading);
-	// A painted title is filler: its heading is hidden from assistive tech and
-	// inert, as a painted description is, until the title lands.
 	const waiting = paints(named) ? { "aria-hidden": true, inert: true } : {};
 	useDrawsFailure([actOf, moreOf]);
 	const words = useWords();
 	const { waits, given, blocked } = offerOf(words, shownAct);
-	// The act hands its blocked press here, so its reason stands on the head's
-	// own line under the row.
 	const reason = useReasonLine(blocked, true);
 	const described = shownText(said);
 	let sentence: ReactNode = null;
@@ -155,17 +123,10 @@ export function SectionHead(props: {
 			</Text>
 		);
 	else if (described) sentence = <Text kind="meta">{described.text}</Text>;
-	// A count is not drawn until its body has answered: a painted chip would
-	// carry an unseen "0" for a number nobody knows yet, and the count arrives at
-	// the title's end, where it moves nothing. A read of an array gives its length.
-	// A count is a list's: over parts (cards, controls) or facts the head draws none.
 	const answered = list && (frame.shape === "ready" || frame.shape === "empty");
 	const total = answered ? (count ?? frame.count) : undefined;
 	const tally =
 		total !== undefined && total !== 0 ? <Count value={total} /> : null;
-	// An act paints, inert, while its own datum waits; the frame's read is not
-	// its concern. An act beside a heading is an icon act: its words are its
-	// accessible name and its tooltip, never drawn beside the title.
 	let actNode: ReactNode = null;
 	if (waits) actNode = <IconButtonBase icon="Plus" label="" painted />;
 	else if (given !== undefined)
@@ -210,8 +171,6 @@ export function SectionHead(props: {
 			<BusyMark frame={frame} />
 		</>
 	);
-	// A title whose read ended (failed or missing) draws no head: the Section's
-	// failed or missing shape stands alone in its place.
 	if (named.painted && !paints(named)) return null;
 	return (
 		<div className={cn(SECTION_HEAD, HEAD)}>

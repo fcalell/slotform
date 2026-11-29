@@ -8,7 +8,7 @@ import { Spinner } from "../spinner/index.tsx";
 const DOT = "shrink-0";
 const SPIN = "flex shrink-0";
 
-/** A status's mark alone (its dot, or a `Spinner` in the accent ink while `running`): beside its word in a `Status`, named by `label` as a list row's leading, or leading a status pick's option. Outside the package's exports. `painted` is the dot's box while its state is not here, nothing drawn in it. */
+/** A status's mark alone (its dot, or a `Spinner` in the accent ink while `running`): beside its word in a `Status`, named by `label` as a list row's leading, or leading a status pick's option. */
 export function StatusDot(props: {
 	tone: Tone;
 	label?: string;
@@ -27,8 +27,6 @@ export function StatusDot(props: {
 		? cn(STATUS_SPINNER, SPIN)
 		: cn(statusDot({ tone }), DOT);
 	const mark = running ? <Spinner /> : null;
-	// A state that changes while shown is a mark change: the new dot grows in
-	// as the old one fades out.
 	return (
 		<Swap id={tone} scale>
 			{label ? (

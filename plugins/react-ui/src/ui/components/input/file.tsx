@@ -24,25 +24,16 @@ import { chosenFiles, fileDrop } from "./drop.ts";
 import type { FilePickProps } from "./index.tsx";
 import { useRefusal } from "./refusal.tsx";
 
-// The native file input lies over the whole box, unseen: a press anywhere
-// opens the system dialog and the keyboard reaches it, so the box rings on its
-// focus as an `Input`'s does. The remove act stands above it.
 const PICK = "absolute inset-0 opacity-0";
 const ANCHOR = "relative";
 const STACK = "flex flex-col gap-gap min-w-0";
 const ABOVE = "relative flex";
 const VALUE = "min-w-0 grow truncate";
-// A chosen name cuts in its middle as a file row's does (`pathCut`): its stem
-// truncates and its end, the extension and the characters before it, stands
-// whole while the box holds it: the stem gives first (a shrink weight past the
-// end's), and the end gives only once the stem is gone, cut with an ellipsis,
-// so the box never outgrows its column.
 const NAME = "flex min-w-0 grow";
 const STEM = `min-w-0 truncate ${YIELDS_FIRST}`;
 const END = "min-w-0 truncate";
 const SIZE = "shrink-0 max-w-measure-short truncate";
 const DISABLED = "text-ink-disabled";
-// A file over the box draws the focus ring, the box being where it lands.
 const OVER = "outline-2 outline-offset-(--focus-ring-edge-offset) outline-ring";
 
 function Name(props: { name: string }) {
@@ -85,7 +76,6 @@ export function FileField({ value, onChange, accept }: FilePickProps) {
 				type="file"
 				accept={accept.join(",")}
 				onChange={pick}
-				// Base UI's Field wires the control: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 				render={(control, state) => (
 					<div
 						aria-disabled={state.disabled || undefined}

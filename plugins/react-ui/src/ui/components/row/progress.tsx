@@ -7,7 +7,7 @@ import {
 } from "@slotform/ui-core/variants";
 import type { VarStyle } from "../../lib/style.ts";
 
-/** A row's progress: a running task's `value` of its `max` as the meter's bar along the row's foot, at the text column's start, a badge gap under the facts. It fills in the meta ink and turns the good tone once it reaches `max`, never amber. Outside the package's exports. */
+/** A row's progress: a running task's `value` of its `max` as the meter's bar along the row's foot, at the text column's start, a badge gap under the facts. */
 export function RowProgress(props: {
 	value: number;
 	max: number;
@@ -16,7 +16,6 @@ export function RowProgress(props: {
 	const { value, max, name } = props;
 	if (!(max > 0)) return null;
 	const share = Math.min(Math.max(value / max, 0), 1);
-	// The fill is the whole track scaled to the task's share.
 	const fill: VarStyle = { "--fill": share };
 	return (
 		<div className={ROW_PROGRESS}>

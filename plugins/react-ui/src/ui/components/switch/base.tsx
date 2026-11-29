@@ -6,8 +6,6 @@ import { useHeldDraft } from "../../lib/act.ts";
 import { PAINT_CONTROL } from "../../lib/paint.tsx";
 import type { SwitchProps } from "./index.tsx";
 
-// The switch element is the target-sized hit box, so a press anywhere in it
-// toggles; the track inside draws the states and the focus ring.
 const HIT =
 	"group/toggle inline-flex shrink-0 items-center justify-center min-h-target min-w-target outline-none";
 const RING =
@@ -18,7 +16,7 @@ const ON =
 	"inline-flex shrink-0 items-center justify-start group-not-data-disabled/toggle:group-hover/toggle:bg-toggle-on-hover group-not-data-disabled/toggle:group-active/toggle:bg-toggle-on-hover group-data-disabled/toggle:bg-fill-disabled";
 const THUMB = "data-disabled:bg-ink-disabled";
 
-/** The track and thumb every Switch renders, on the `draft` its host holds: a field hosts the draft of its switch and draws a rejection in its own line. `painted` is the track while its data is not here: filled, the thumb not drawn, inert. `disabled` (a row's lock) takes the control out of use for everyone: the disabled attribute, the disabled fill and ink, no press. A read that ended leaves the track unfilled with no thumb, blocked: a press says why and changes nothing. Outside the package's exports. */
+/** The track and thumb every Switch renders, on the `draft` its host holds: a field hosts the draft of its switch and draws a rejection in its own line. */
 export function SwitchBase({
 	draft,
 	onChange,
@@ -35,7 +33,6 @@ export function SwitchBase({
 	const absent = painted || ended;
 	const on = draft.value && !absent;
 	const state = on ? "on" : "off";
-	// A field disables the switch through Base UI's field context: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 	return (
 		<Base.Root
 			nativeButton

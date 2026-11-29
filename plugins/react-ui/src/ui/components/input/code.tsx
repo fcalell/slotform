@@ -16,12 +16,8 @@ import { useModality } from "../../lib/modality.ts";
 import type { CodeInputProps } from "./index.tsx";
 import { useRefusal } from "./refusal.tsx";
 
-// The checking line stands one `pair` under the row.
 const STACK = "flex flex-col gap-gap";
 const ROW = "relative flex items-center";
-// One real input lies over the boxes, invisible: a click anywhere focuses it,
-// and the browser's code suggestion or a paste fills it at once. It goes
-// first so the box it types into can ring on its focus.
 const INPUT = "peer absolute inset-0 opacity-0";
 const BOX = "flex items-center justify-center";
 const BOX_FOCUS =
@@ -43,7 +39,6 @@ export function CodeField({
 	const { refused, refuse, wired, line } = useRefusal();
 	const checking = acting.pending !== undefined;
 	const active = Math.min(value.length, length - 1);
-	// The attempt a Retry runs again: its promise, so the toast's act holds it.
 	const attempt = (code: string): unknown => {
 		const result = onComplete?.(code);
 		if (!isThenable(result)) return result;
@@ -66,11 +61,7 @@ export function CodeField({
 			inputMode="numeric"
 			autoComplete="one-time-code"
 			maxLength={length}
-			// Read-only, not disabled, while the check runs: a disabled input
-			// drops its focus, so the digit after a refusal would go nowhere.
 			readOnly={checking}
-			// Base UI's Field wires the input; the render function hands over its
-			// props and state so the boxes draw the field's error.
 			render={(control, state) => (
 				<div className={STACK}>
 					<div className={cn(OTP, ROW)}>

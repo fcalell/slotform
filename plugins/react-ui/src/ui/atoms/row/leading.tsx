@@ -12,20 +12,11 @@ import { Icon, IconBase } from "../icon/index.tsx";
 import { StatusDot } from "../status/dot.tsx";
 import { HeldCheckbox } from "../switch/checkbox.tsx";
 
-// The box one body line tall a part stands in, centred on the first line; a
-// taller part overflows it centred.
 const FIRST_LINE = "flex shrink-0 items-center h-line-body";
-// A named type mark lets the pointer rest on it, above the row's hit; on touch
-// it stays passive.
 const NAMED_LEADING = "relative pointer-events-auto touch:pointer-events-none";
 const GLYPH = "flex text-ink-meta";
-// A tree row's levels and fold lane stand as one box that runs the row's full
-// height, over its padding, so a level's rail is unbroken from row to row.
 const TREE = "flex shrink-0 self-stretch";
 
-// A row of a tree Section: its depth (the roots 0), the depth of the row
-// under it, for a branch whether its children are drawn and how to fold them,
-// and whether it is the tree's one tab stop.
 export interface RowTree {
 	depth: number;
 	/** The depth of the row drawn under it (0 for none): the hairline between the two starts at that row's rail, so a child's indent reads as its parent's and no blank column is ruled. */
@@ -39,8 +30,6 @@ export interface RowTree {
 	tabbable: boolean;
 }
 
-// A part standing on the title's first line while the title wraps whole; in a
-// row centred on its lines, `top` lifts it there.
 const FIRST_TOP = "self-start";
 
 export function First(props: {
@@ -56,9 +45,6 @@ export function First(props: {
 	);
 }
 
-// A tree row's rails: one per level, running the row's full height. A
-// branch's fold act stands in the end group (`treeFold`), so no row reserves
-// a lane for one.
 export function TreeLead(props: { tree: RowTree }) {
 	const { tree } = props;
 	const levels = Array.from({ length: tree.depth }, (_, level) => level);
@@ -72,7 +58,6 @@ export function TreeLead(props: { tree: RowTree }) {
 	);
 }
 
-// A branch's fold act, first in the row's end group.
 export function treeFold(
 	tree: RowTree,
 	named: string,
@@ -100,7 +85,6 @@ export function Leading(props: {
 }) {
 	const words = useWords();
 	const { leading, painted, tabIndex } = props;
-	// Painted, the kind is the region's shape; what the marks name is not here.
 	if (painted) {
 		if ("check" in leading)
 			return <HeldCheckbox checked={false} onChange={NOOP} label="" painted />;
@@ -138,8 +122,6 @@ export function Leading(props: {
 	);
 }
 
-// A type's mark: named, with its tooltip, when it has a label; decorative and
-// hidden without one.
 function TypeMark({
 	leading,
 }: {

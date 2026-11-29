@@ -4,9 +4,6 @@ import type {
 	CanvasPoint,
 } from "@slotform/ui-core/descriptors";
 
-// Pure geometry of the canvas, in flow coordinates: no DOM, so the numbers it
-// is given (the spacing roles, the measured sizes) are the caller's.
-
 export interface Box {
 	x: number;
 	y: number;
@@ -19,25 +16,16 @@ export interface Size {
 	height: number;
 }
 
-// Whether a pane has room to lay a graph out and open a view in. A pane that
-// is not drawn (a Pane hidden at a phone's width) measures no size, and what
-// is read from it (a wrap width, a scale, a view) is no view of any room.
 export const hasRoom = (size: Size): boolean =>
 	size.width > 0 && size.height > 0;
 
 interface GroupTree {
-	// Each group's members, in `holds` order: the nodes and the groups it owns.
 	nodes: Map<string, string[]>;
 	groups: Map<string, string[]>;
-	// The group that owns a node or a group.
 	parent: Map<string, string>;
-	// The groups no group holds.
 	roots: string[];
 }
 
-// Who owns whom. A node held by two groups belongs to the first in `groups`
-// order, as does a group; an id that is no node or group is ignored, and a
-// group never takes one of its own ancestors, so the tree has no cycle.
 export function groupTree(
 	groups: readonly CanvasGroup[],
 	nodeIds: ReadonlySet<string>,
@@ -76,9 +64,6 @@ export function groupTree(
 	};
 }
 
-// The groups that hold no present node and no group: leaves of the graph,
-// which the layout places and an edge may name. A group holding only such a
-// group is no leaf; it frames them.
 export function emptyGroups(
 	groups: readonly CanvasGroup[],
 	nodeIds: ReadonlySet<string>,
@@ -92,10 +77,6 @@ export function emptyGroups(
 		);
 }
 
-// Where the empty groups stand when no layout places them (every node carries
-// a position): one row of `size` boxes `drop` below the nodes' bounds,
-// left-aligned with them and `gap` apart, in the order of `ids`. No node box,
-// no row.
 export function hollowRow(
 	ids: readonly string[],
 	nodes: Iterable<Box>,
@@ -120,13 +101,6 @@ export function hollowRow(
 	return out;
 }
 
-// A group's frame: the rectangle of everything it holds, grown by `pad` on
-// three sides and by `pad + head` on top, its left side by `left` where the
-// group has an entry (`leftPads`). A group with a box of its own (an empty
-// group, placed by the layout) is that box. A group holding no box has no
-// frame.
-// `reach` holds the right edge a group's content must reach (before its
-// padding), where a back edge's corridor and label stand inside it.
 function groupBoxes(
 	groups: readonly CanvasGroup[],
 	boxes: ReadonlyMap<string, Box>,
@@ -172,14 +146,6 @@ function groupBoxes(
 	return out;
 }
 
-// Where the boxes stand when every group's head and padding are `grow` times
-// what they take at zoom 1 (under the text floor they draw at their own size on
-// screen): a frame grows by `(head + pad) * (grow - 1)` over what it holds and
-// by `pad * (grow - 1)` under it, and an empty group, its own frame, by both.
-// Each box moves down by what every other frame grew above its centre: the top
-// of one that starts above it, and the foot of one that ends above it, so a
-// grown head stands in the room it grew by and never over a node the layout
-// placed above its group. At `grow` 1 or under, the boxes as given.
 export function spreadBoxes(
 	boxes: ReadonlyMap<string, Box>,
 	groups: readonly CanvasGroup[],
@@ -217,11 +183,6 @@ export function spreadBoxes(
 	return out;
 }
 
-// A group's left padding, a whole number of pixels, where its head text needs
-// more than `pad`: the text
-// starts at the frame's left edge and ends `reach` from it, and an edge enters
-// the group at a node's centre, at least half a node's `width` in from the
-// content's left, so the padding grows until the text ends a `pair` before it.
 export function leftPads(
 	groups: readonly CanvasGroup[],
 	reach: ReadonlyMap<string, number>,
@@ -246,15 +207,10 @@ export const overlaps = (a: Box, b: Box): boolean =>
 	a.y < b.y + b.height &&
 	b.y < a.y + a.height;
 
-// The arrowhead's box, on its edge's end.
 export const ARROW = 8;
 
-// The marker's reference point along its length: the point that stands on the
-// route's end. The tip is `ARROW - ARROW_REF` past it.
 export const ARROW_REF = 7;
 
-// Where a stroke stands within its pixel: `crisp` puts a point on a pixel's
-// centre, half a pixel under a whole coordinate.
 const PIXEL_CENTRE = 0.5;
 
 interface Leg {
@@ -263,8 +219,6 @@ interface Leg {
 	bottom: number;
 }
 
-// An edge's route: its points, the box its label chip stands in (when it
-// carries one) and the box its arrowhead fills.
 export interface Route {
 	points: CanvasPoint[];
 	label?: Box;
@@ -273,40 +227,26 @@ export interface Route {
 
 export interface Routes {
 	routes: Map<string, Route>;
-	// Each group's frame once the back edges inside it are placed.
 	frames: Map<string, Box>;
-	// Everything drawn: boxes, frames, route points and labels.
 	bounds: Box;
 }
 
 interface RouteInput {
 	boxes: ReadonlyMap<string, Box>;
 	edges: readonly Pick<CanvasEdge, "id" | "from" | "to">[];
-	// The ids of the edges that go back (`backEdges`).
 	back: readonly string[];
 	groups: readonly CanvasGroup[];
-	// The chip an edge carries, by edge id.
 	labels: ReadonlyMap<string, Size>;
-	// A group head's height and a frame's padding, its left side's where the
-	// head text needs more.
 	head: number;
 	pad: number;
 	left?: ReadonlyMap<string, number>;
-	// The corner radius and the unit every distance off a line is a multiple of.
 	pair: number;
-	// Whether each node draws an in port, and the ring's drawn size. The ring is
-	// painted over the edges, centred on its node's top edge, so a forward
-	// route ends above that edge by the ring's radius, the tip's overhang past
-	// the route's end and a pixel centre: drawn, the arrowhead's tip stands on
-	// the ring's outer top edge, a half pixel clear.
 	ports: boolean;
 	port: number;
 }
 
 const same = (a: CanvasPoint, b: CanvasPoint) => a.x === b.x && a.y === b.y;
 
-// The points with a repeat and a point on its neighbours' line taken out, until
-// none is left: a route that doubles back on itself collapses to its ends.
 export function cleanPoints(points: readonly CanvasPoint[]): CanvasPoint[] {
 	let out = [...points];
 	let changed = true;
@@ -332,10 +272,6 @@ export function cleanPoints(points: readonly CanvasPoint[]): CanvasPoint[] {
 	return out;
 }
 
-// A forward route between two points, with no collision check: straight when
-// they share an x, bent in the middle of the span when `to` is not at least
-// `2 * pair` below `from`, else bent at `bend` (a `pair` under `from` unless
-// the router knows the gap).
 export function bendRoute(
 	from: CanvasPoint,
 	to: CanvasPoint,
@@ -361,8 +297,6 @@ export function verticalLegs(points: readonly CanvasPoint[]): Leg[] {
 	return legs;
 }
 
-// Whether the open segment between two points passes through the inside of a
-// box: touching its edge is no crossing.
 export function crosses(a: CanvasPoint, b: CanvasPoint, box: Box): boolean {
 	return (
 		Math.max(a.x, b.x) > box.x &&
@@ -372,7 +306,6 @@ export function crosses(a: CanvasPoint, b: CanvasPoint, box: Box): boolean {
 	);
 }
 
-// The stretches of a leg no other leg draws on.
 function alone(leg: Leg, others: readonly Leg[]): Leg[] {
 	const taken = others
 		.filter((o) => o.x === leg.x && o.top < leg.bottom && o.bottom > leg.top)
@@ -389,29 +322,17 @@ function alone(leg: Leg, others: readonly Leg[]): Leg[] {
 
 const length = (leg: Leg) => leg.bottom - leg.top;
 
-// Every route of the graph, from the final boxes. Back edges come first, so
-// the frames they grow are the ones a forward edge is checked against.
-//
-// A forward edge leaves its source's bottom centre, bends `pair` below it and
-// runs down its target's column into its target's top centre. When that last
-// leg would cross a node or another group's head, it bends `pair` above the
-// target instead. A back edge leaves its source's right side, runs up a
-// corridor past everything it meets and enters its target's right side.
 export function routeEdges(input: RouteInput): Routes {
 	const { boxes, edges, back, groups, labels, head, pad, left, pair } = input;
-	// A back edge, a self loop included, enters its target's right side, where
-	// no ring stands.
 	const ring = input.ports
 		? input.port / 2 + (ARROW - ARROW_REF) + PIXEL_CENTRE
 		: 0;
-	// An empty group takes no port, so its edges end on its frame.
 	const framed = new Set(groups.map((group) => group.id));
 	const tree = groupTree(groups, new Set(boxes.keys()));
 	const reach = new Map<string, number>();
 	let frames = groupBoxes(groups, boxes, { pad, head, left }, reach);
 	const routes = new Map<string, Route>();
 
-	// The groups that hold an id, nearest first.
 	const holders = (id: string): string[] => {
 		const out: string[] = [];
 		for (let at = tree.parent.get(id); at; at = tree.parent.get(at))
@@ -421,8 +342,6 @@ export function routeEdges(input: RouteInput): Routes {
 	const depth = (group: string | undefined) =>
 		group === undefined ? -1 : holders(group).length;
 
-	// Back edges: those inside one group first, the deepest group first, then
-	// the rest; each in `back` order.
 	const byId = new Map(edges.map((edge) => [edge.id, edge]));
 	const placed = back.flatMap((id) => {
 		const edge = byId.get(id);
@@ -455,8 +374,6 @@ export function routeEdges(input: RouteInput): Routes {
 		const width = label?.width ?? 0;
 		const meets = (box: Box) => box.y <= bottom && box.y + box.height >= top;
 
-		// What the corridor must clear: inside a group, the nodes it holds and
-		// the groups nested in it; elsewhere every node and every frame.
 		const clears = ([id]: [string, Box]) =>
 			scope === undefined || holders(id).includes(scope);
 		let x =
@@ -469,8 +386,6 @@ export function routeEdges(input: RouteInput): Routes {
 					.filter(meets)
 					.map((box) => box.x + box.width),
 			) +
-			// A stub out of the source and into the target holds the arrowhead and a
-			// corner.
 			(ARROW + pair);
 		for (const c of corridors) {
 			if (c.top <= bottom && c.bottom >= top)
@@ -492,7 +407,6 @@ export function routeEdges(input: RouteInput): Routes {
 		]);
 		routes.set(edge.id, {
 			points,
-			// Beside the corridor, `pair` clear of the corner at the source end.
 			label: label && {
 				x: x + pair,
 				y: toY < fromY ? fromY - pair - label.height : fromY + pair,
@@ -507,7 +421,6 @@ export function routeEdges(input: RouteInput): Routes {
 		});
 	}
 
-	// Forward edges.
 	const bands = [...frames].map(([id, frame]) => ({
 		id,
 		band: headBand(frame, head),
@@ -531,17 +444,12 @@ export function routeEdges(input: RouteInput): Routes {
 		const end = { x: to.x, y: to.y - (framed.has(edge.to) ? 0 : ring) };
 		const ends = new Set([edge.from, edge.to]);
 		const heldByEnd = new Set([...ends].flatMap(holders));
-		// What a vertical stretch must not run through: any node but its ends and
-		// any group head but those holding them.
 		const blocks = (a: CanvasPoint, b: CanvasPoint): Box | undefined =>
 			[...boxes].find(
 				([id, box]) => !ends.has(id) && crosses(a, b, box),
 			)?.[1] ??
 			bands.find(({ id, band }) => !heldByEnd.has(id) && crosses(a, b, band))
 				?.band;
-		// The gap above the target: the middle of it, or higher where the chip
-		// needs the room under the bend, never within a `pair` of what stands
-		// over it.
 		const above = Math.max(from.y, ...over(to.y));
 		const chip = labels.get(edge.id);
 		const space = chip ? chip.height + 2 * pair + ARROW : 0;
@@ -552,9 +460,6 @@ export function routeEdges(input: RouteInput): Routes {
 		let bend: number | undefined;
 		let points: CanvasPoint[] | undefined;
 		if (from.x !== to.x && end.y >= from.y + 2 * pair) {
-			// The bend stands a `pair` under the source, which leaves the leg under
-			// it the whole of a chip's room (`layerGap`); else in the gap above the
-			// target.
 			bend = from.y + pair;
 			if (blocks({ x: to.x, y: bend }, to)) bend = gap;
 		} else if (
@@ -562,10 +467,6 @@ export function routeEdges(input: RouteInput): Routes {
 			to.y >= from.y + 2 * pair &&
 			blocks(from, to)
 		) {
-			// An edge that skips a layer down its source's own column would run
-			// behind what stands in it: it steps aside a `pair` under the source,
-			// runs down a column clear of what it passes, as ELK's dummy node
-			// does, and steps back in the gap above the target.
 			const top = from.y + pair;
 			let x = from.x;
 			for (
@@ -597,16 +498,6 @@ export function routeEdges(input: RouteInput): Routes {
 		});
 	}
 
-	// A chip stands beside the first stretch of a leg that is its edge's alone
-	// and long enough to hold it with a `pair` above and a `pair` and an
-	// arrowhead below, `pair` from the line and `pair` under the stretch's top,
-	// so it hangs near the source. A shared leg (a fan-out's stem) is skipped:
-	// the chip goes beside what follows it. A chip never prints over another,
-	// under a node or across a line: one that would meet a chip already placed,
-	// a node's box or a stretch of any route moves down its stretch, a `pair`
-	// under it, where the stretch still holds it, else to a later stretch, then
-	// to the left of each stretch in turn, and where none holds it, to the right
-	// of what it meets.
 	const chips = [...routes.values()].flatMap((route) =>
 		route.label ? [route.label] : [],
 	);
@@ -619,7 +510,6 @@ export function routeEdges(input: RouteInput): Routes {
 				box.y < chip.y + chip.height + pair &&
 				chip.y < box.y + box.height + pair,
 		);
-	// Every route's stretches, as the boxes they span.
 	const lines = [...routes.values()].flatMap(({ points }) =>
 		points.slice(1).map((to, index) => {
 			const from = points[index] ?? to;
@@ -633,10 +523,6 @@ export function routeEdges(input: RouteInput): Routes {
 			};
 		}),
 	);
-	// A frame's drawn lines: its border and its head's band, which a chip never
-	// prints over or straddles. A chip wholly inside or wholly outside a frame,
-	// a `pair` clear of its border, is fine; the one that meets a border is
-	// moved past it, and one that meets a side is moved past the whole frame.
 	const bordered = (box: Box): Box | undefined => {
 		const near = {
 			x: box.x - pair,
@@ -669,8 +555,6 @@ export function routeEdges(input: RouteInput): Routes {
 		meetsChip(box) ??
 		bordered(box) ??
 		lines.find(({ from, to }) => crosses(from, to, box))?.box;
-	// The chip beside the stretch, on its `side`, moved down past what it meets;
-	// none when the stretch cannot hold it clear of it.
 	const down = (
 		leg: Leg,
 		label: Size,
@@ -735,7 +619,6 @@ export function union(boxes: readonly Box[]): Box {
 
 const fixed = (value: number): number => Math.round(value * 100) / 100;
 
-// Points moved onto pixel centres: docs/architecture/plugins/react-ui.md, "Canvas".
 export function crisp(points: readonly CanvasPoint[]): CanvasPoint[] {
 	return points.map(({ x, y }) => ({
 		x: Math.floor(x) + PIXEL_CENTRE,
@@ -743,8 +626,6 @@ export function crisp(points: readonly CanvasPoint[]): CanvasPoint[] {
 	}));
 }
 
-// The SVG `d` of a polyline whose corners are quadratic arcs of `radius`,
-// clamped to half of each adjacent segment.
 export function roundedPath(
 	points: readonly CanvasPoint[],
 	radius: number,

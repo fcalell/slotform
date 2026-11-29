@@ -1,12 +1,10 @@
 import { useEffect } from "react";
 
-// How the viewer last drove the page: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 let mounted = 0;
 let remove: (() => void) | undefined;
 
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
 const LEAVES_FIELD = new Set(["Tab", "Escape"]);
-// The input types that take no typing.
 const UNTYPED = new Set([
 	"checkbox",
 	"radio",
@@ -51,7 +49,6 @@ export function keyed(): boolean {
 	return document.documentElement.dataset.modality === "keyboard";
 }
 
-// A frame or a field calls this once; the listeners follow them.
 export function useModality() {
 	useEffect(() => {
 		if (mounted++ === 0) remove = install();
@@ -64,6 +61,5 @@ export function useModality() {
 	}, []);
 }
 
-// A field box's ring: docs/architecture/plugins/react-ui.md, "Field box and focus rings".
 export const BOX_FOCUS =
 	"not-has-[button:focus-visible]:in-data-[modality=keyboard]:has-focus-visible:outline-2 not-has-[button:focus-visible]:in-data-[modality=keyboard]:has-focus-visible:outline-offset-(--focus-ring-edge-offset) not-has-[button:focus-visible]:in-data-[modality=keyboard]:has-focus-visible:outline-ring";

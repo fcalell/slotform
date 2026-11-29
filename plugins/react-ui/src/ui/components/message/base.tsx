@@ -33,26 +33,18 @@ import { Attachments } from "./attachments.tsx";
 
 const STACK = "flex flex-col";
 const YOURS = "flex flex-col items-end";
-// The line centred; a free act's code or an open fold's lines under it
-// start-aligned across the column.
 const SYSTEM = "flex flex-col items-center justify-center text-center";
-// Each wraps at its spaces, breaking a token only when it outruns the line.
 const DETAIL = "self-stretch text-start whitespace-pre-wrap";
 const FRAMED = "flex flex-col overflow-hidden";
 const LINE_TEXT = "inline-flex flex-wrap justify-center min-w-0";
 const OPEN = cn("inline-flex items-center min-w-0", PRESS_WASH);
 const HEAD = "flex items-baseline";
 const BUBBLE = "max-w-4/5";
-// A token too long for the line (a link, a hash) breaks anywhere.
 const BODY = "whitespace-pre-wrap";
 const WORDS = "min-w-0";
 const TRAIL_END = "max-w-4/5 text-end";
-// A time reads as one unit: it never shrinks or breaks beside a long line.
 const TIME = "shrink-0 whitespace-nowrap";
 
-// A system line and its detail: the fold's toggle over its lines, or the line
-// (an act with `onOpen`) over the code, the line centred and the detail
-// start-aligned across the column; a row's hairline card stands under them.
 function SystemMessage(props: {
 	body: string;
 	time: ReactNode;
@@ -63,8 +55,6 @@ function SystemMessage(props: {
 	const { body, time, onOpen, detail, arrives } = props;
 	const [open, setOpen] = useState(false);
 	const linesId = useId();
-	// The fold opens and closes as a block: the lines come in or go and what
-	// follows moves with them.
 	const words = (
 		<span className={cn(text({ role: "meta" }), WORDS)}>{body}</span>
 	);
@@ -131,7 +121,7 @@ function SystemMessage(props: {
 	);
 }
 
-/** One turn as every Message draws it: a thread's `Message`, or `painted` (a turn while a thread's items are not here, inert: yours a bubble of one phrase's filler over the time's; the other author's its head, the name's filler and the time's, over one clipped line of filler where `name` is set, else that line over the time's filler). A named turn's time stands in its head beside the name; another's unnamed turn stands its time under it, as yours does. `arrives` is a turn that came to the end of a log on its own, which rises in (`STREAM_IN`). Memoised on its props, each compared by reference: a thread's re-render skips each message whose props are the same values as before. Outside the package's exports. */
+/** One turn as every Message draws it: a thread's `Message`, or `painted` (a turn while a thread's items are not here, inert: yours a bubble of one phrase's filler over the time's; the other author's its head, the name's filler and the time's, over one clipped line of filler where `name` is set, else that line over the time's filler). */
 export const MessageBase = memo(function MessageBase(
 	props:
 		| (Message & { arrives?: boolean })
@@ -142,11 +132,6 @@ export const MessageBase = memo(function MessageBase(
 				at?: number;
 		  },
 ) {
-	// Painted, a turn stands as a short loaded one does: yours a bubble of one
-	// line over the time's filler; a reply its head (the name's filler and the
-	// time's) over one clipped line where the thread names its authors, else the
-	// line over the time's filler, so a log of short turns paints at its loaded
-	// height.
 	if ("painted" in props) {
 		const stamp = (
 			<span className={cn(text({ role: "meta" }), FIGURES, TIME)}>
@@ -204,10 +189,6 @@ export const MessageBase = memo(function MessageBase(
 	const attached = attachments?.length ? (
 		<Attachments attachments={attachments} end={author === "you"} />
 	) : null;
-	// The provenance (`from`) is a text line, never badges: a sentence is text.
-	// It leads the time, one text a middle dot apart that breaks after a dot or
-	// between a part's words, never before a dot (`META_TAIL`): a line set to
-	// its end starts on a word.
 	const line = from?.some(filled) ? (
 		<span
 			className={cn(

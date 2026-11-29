@@ -32,18 +32,10 @@ import { Meter } from "./meter.tsx";
 import { FIGURE, FIGURE_DIGITS, LABEL } from "./parts.ts";
 
 const CLIP = "shrink-0 overflow-hidden";
-// Each cell draws its own top and start hairline; the card's edge is drawn over
-// them, so the outer ones are the edge's own.
 const CELLS = "flex flex-wrap";
 const EDGE = "pointer-events-none";
-// Two to a row below `tablet` of the page, one row from it. A cell never
-// narrows below its label's longest word and its unit (`min-w-min`, over a
-// label that holds its words with `wrap-normal`), so a strip too narrow for its
-// cells to share a row wraps them to a further row, the last growing across it.
 const CELL =
 	"relative flex flex-col min-w-min grow basis-1/2 page-tablet:basis-0";
-// The label's line: the label, and where the cell opens its chevron at the end
-// of the label's first line (the lane a row's status dot stands in).
 const LABEL_LINE = "flex items-start gap-gap";
 const GLYPH = "flex items-center h-[1lh]";
 const HIT = "absolute inset-0 focus-visible:-outline-offset-2";
@@ -63,20 +55,12 @@ export type StatsItem = StatSpec extends infer S
 
 /** A strip of counts. */
 export interface StatsProps extends Closed {
-	/** The cells, in order: each a label over its figure, or a share of its `bound` drawn as a meter (its label a selection too). A cell whose `value` or `bound` is a selection paints its figure, and is inert and no link, until its read lands; a `line` that is a selection paints in its place until its own read lands. */
+	/** The cells, in order: each a label over its figure, or a share of its `bound` drawn as a meter (its label a selection too). */
 	items: readonly StatsItem[];
 }
 
-// A failed cell's figure line is the retry, as a failed meter's label is: the
-// failure mark and the retry icon stand where the figure would, at the cell's
-// start, on a line no shorter than a target.
 const RETRY = "flex min-w-0 items-center text-start min-h-target";
 
-// A cell without a bound: its label over its figure. The cell is the frame of
-// the selection it draws, as a meter is: its read failed with no enclosing frame
-// holding it, it draws the failed shape itself (the label stays, the figure region
-// shows the failure mark and the retry icon, the line under reads "This didn't
-// load."); a read an enclosing frame holds draws nothing of its own.
 function Cell({
 	item,
 	at,
@@ -173,7 +157,7 @@ function Cell({
 
 const number = formatterFor("number");
 
-/** One hairline card of counts split by hairlines, each cell its label in meta over its figure in tabular figures (its unit muted beside it), then a `line` or sub-counts as links, or the whole cell a link to its list, a chevron at its label's end. Zeros are drawn. Two cells to a row below `tablet` of the page. Each cell is the frame of the selection it draws: held by no enclosing frame (a `Pane` given its `read`), a failed cell draws its own failed shape with a retry. */
+/** One hairline card of counts split by hairlines, each cell its label in meta over its figure in tabular figures (its unit muted beside it), then a `line` or sub-counts as links, or the whole cell a link to its list, a chevron at its label's end. */
 export function Stats({ items }: StatsProps) {
 	return (
 		<div className={cn(STATS, CLIP)}>

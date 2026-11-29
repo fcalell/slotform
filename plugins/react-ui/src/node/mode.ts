@@ -8,11 +8,8 @@ import type { Plugin } from "vite";
 
 type Mode = "light" | "dark";
 
-// The glyph regions a theme paints by the scramble, by region (`theme.loading`;
-// a region left out pulses).
 type Loading = Partial<Record<LoadingRegion, LoadingPaint>>;
 
-// The mode before first paint: docs/architecture/plugins/react-ui.md, "Mode script and CSP".
 export function modeScript(
 	defaultMode: Mode | undefined,
 	loading: Loading = {},
@@ -26,7 +23,6 @@ export function modeScript(
 	return `(function(){${loadingScript(loading)}try{var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=${fallback};if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}${follow}})();`;
 }
 
-// The paint each glyph region waits in: docs/architecture/plugins/react-ui.md, "Mode script and CSP".
 function loadingScript(loading: Loading): string {
 	return LOADING_REGIONS.filter((region) => loading[region] === "scramble")
 		.map(
@@ -36,7 +32,6 @@ function loadingScript(loading: Loading): string {
 		.join("");
 }
 
-// The CSP that lets the page run `modeScript`: docs/architecture/plugins/react-ui.md, "Mode script and CSP".
 export function modeScriptPolicy(
 	defaultMode: Mode | undefined,
 	loading: Loading = {},

@@ -7,10 +7,8 @@ import type { ReactNode } from "react";
 import type { ActSheetProps } from "./index.tsx";
 import { TaskSheet } from "./task.tsx";
 
-// One sheet an act opened, with the props the act held at the press.
 function OpenedSheet(props: { drawn: DrawnSheet; nested: ReactNode }) {
 	const { drawn, nested } = props;
-	// Only `useAct` opens a sheet here, with an act's `sheet` of this platform.
 	const sheet = drawn.sheet as ActSheetProps;
 	const { submit, form } = sheet;
 	return (
@@ -25,7 +23,6 @@ function OpenedSheet(props: { drawn: DrawnSheet; nested: ReactNode }) {
 					onDone: (output: unknown, input: unknown) =>
 						closeOnResolve(
 							drawn.id,
-							// The procedure is forgotten here, so its input types as `never`.
 							(
 								form.onDone as
 									| ((output: unknown, input: unknown) => unknown)
@@ -38,7 +35,6 @@ function OpenedSheet(props: { drawn: DrawnSheet; nested: ReactNode }) {
 				submit?.onAct
 					? {
 							...submit,
-							// The submit's confirm, done and to stand as given.
 							onAct: () => closeOnResolve(drawn.id, submit.onAct?.()),
 						}
 					: submit

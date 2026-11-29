@@ -10,7 +10,7 @@ import { FormField } from "../form-field/index.tsx";
 import { Input } from "../input/index.tsx";
 import { SheetBase } from "./base.tsx";
 
-/** One decision: centred on the desktop, a bottom sheet on touch, the sentence under the title and the act after the way out, Cancel unless the decision names it (a destructive act the danger fill). The act runs the work: pending while its promise pends, the sheet's other acts and its dismissal inert; the sheet closes when it resolves (at once for an act that returns nothing) and stays open, the act ready again and its sentence in the bar's line, when it rejects. A decision that asks for a name draws its field over the acts, the act blocked on its reason until the name typed matches. Outside the package's exports: the Shell draws the queue's first. */
+/** One decision: centred on the desktop, a bottom sheet on touch, the sentence under the title and the act after the way out, Cancel unless the decision names it (a destructive act the danger fill). */
 export function ConfirmSheet(props: {
 	entry: ConfirmEntry;
 	open: boolean;
@@ -18,16 +18,11 @@ export function ConfirmSheet(props: {
 }) {
 	const { entry, open, onDone } = props;
 	const [typed, setTyped] = useState("");
-	// A new decision starts from an empty field and a ready act, reset during
-	// render; a sheet that is leaving keeps its decision's state until it is gone.
 	const [decision, setDecision] = useState(entry.id);
 	if (decision !== entry.id) {
 		setDecision(entry.id);
 		setTyped("");
 	}
-	// The sheet's bar holds the act's attempt: a rejection stays in the bar's line,
-	// the sheet open and the act ready; an act that returns no promise is done
-	// at once.
 	const run = () =>
 		afterRun(entry.act.onAct, (failed) => {
 			if (!failed) onDone();

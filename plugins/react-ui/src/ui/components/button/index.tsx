@@ -14,7 +14,6 @@ import type { Closed } from "../../lib/closed.ts";
 import { ButtonBase } from "./base.tsx";
 
 interface Named extends Closed {
-	/** The act's accessible name and, in the labelled forms, its visible text (a short phrase; truncates). In the icon form it is read aloud and shown in a tooltip, never drawn. */
 	label: string;
 }
 
@@ -138,12 +137,9 @@ export function Button(props: ButtonProps) {
 	);
 }
 
-// The inline form's words take the meta ink while they cannot run.
 const INLINE_INERT =
 	"aria-disabled:text-ink-meta aria-disabled:decoration-transparent";
 
-// The inline form that runs, holding its own attempt: inert and `aria-busy` while
-// it pends, a rejection raised as a failed toast.
 function AttemptInline(props: ButtonAttemptProps) {
 	const { label, blocked, onAct, confirm, done, to, sheet } = props;
 	const acting = useAct("toast");
@@ -176,8 +172,6 @@ export function AttemptGlyph({
 	...wiring
 }: Omit<ButtonGlyphProps, "glyph"> & { tabIndex?: -1 }) {
 	const acting = useAct("toast");
-	// Under a host that draws a blocked act's reason (a Section's head, a
-	// row's acts), a blocked press is handed to it; with none the act is inert.
 	const host = use(ReasonHostContext);
 	const held = blocked !== undefined && host !== undefined;
 	return (

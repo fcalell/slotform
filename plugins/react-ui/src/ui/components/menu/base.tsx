@@ -25,16 +25,11 @@ import { PortalContainer } from "../../lib/portal.ts";
 import { SheetHead } from "../sheet/head.tsx";
 import { SheetLayer } from "../sheet/layer.tsx";
 
-// Base UI focuses the popup itself after a pointer open; its rows carry the ring.
 const POPUP = "flex flex-col outline-none";
 const POSITIONER = "z-(--layer-popover)";
 const GROUP = "flex flex-col";
-// A row the keyboard reaches rings inset over its wash, which alone sits
-// under the 3:1 a state needs; the pointer's highlight is the wash alone.
 const ITEM = "flex items-center focus-visible:-outline-offset-2";
 const PRESS = "active:bg-wash-press";
-// A touch row is a button: the start of its line, and its focus the
-// keyboard's highlight.
 const BUTTON = "text-start focus-visible:bg-wash-hover";
 const GLYPH = "flex shrink-0";
 const GLYPH_INK = {
@@ -46,14 +41,11 @@ const LABEL = "min-w-0 grow truncate";
 const LABEL_BLOCKED = "truncate text-ink-disabled";
 const TEXT = "flex flex-col min-w-0 grow";
 
-// A link entry goes to a route: it is never blocked and removes nothing.
 const blockedOf = (item: MenuEntry) =>
 	"blocked" in item ? item.blocked : undefined;
 const destructiveOf = (item: MenuEntry) =>
 	"destructive" in item && item.destructive === true;
 
-// Each item keeps its place in the list, which keys it: two items may share
-// a label.
 function groupsOf(items: readonly MenuEntry[]) {
 	const placed = items.map((item, at) => ({ item, at }));
 	return [
@@ -68,10 +60,8 @@ function groupsOf(items: readonly MenuEntry[]) {
 	].filter((group) => group.items.length > 0);
 }
 
-// What a row draws: an entry's, or the row of a pick standing in the menu.
 type Line = Pick<Act, "label" | "icon" | "blocked" | "destructive">;
 
-// An item's glyph, its label and, blocked, its reason under the label.
 function ItemLine(props: { item: Line }) {
 	const { item } = props;
 	const blocked = item.blocked !== undefined;
@@ -116,17 +106,13 @@ function rowOf(blocked: boolean, highlighted: boolean): string {
 	);
 }
 
-// The row each key moves the focus to, from the row at `at` of `count`.
 const MOVES: Record<string, (at: number, count: number) => number> = {
 	ArrowDown: (at, count) => (at + 1) % count,
-	// From the first row or from none, ArrowUp lands on the last.
 	ArrowUp: (at, count) => (at <= 0 ? count : at) - 1,
 	Home: () => 0,
 	End: (_, count) => count - 1,
 };
 
-// The touch sheet's rows are buttons the arrow keys, Home and End move
-// through, the way a popover's rows move under Base UI.
 function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 	const move = MOVES[event.key];
 	if (!move) return;
@@ -142,7 +128,6 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 function Groups(props: {
 	items: readonly MenuEntry[];
 	item: (item: MenuEntry, at: number) => ReactNode;
-	// A group of its own ahead of the items' (the pick a Pane bar moved here).
 	lead?: ReactNode;
 }) {
 	const { lead } = props;
@@ -173,12 +158,6 @@ export interface MenuOpens {
 	onOpen: (from: HTMLElement | null) => void;
 }
 
-// The more act named `label` and its acts, the touch sheet titled `title`:
-// a row's menu is titled with the row's name. It holds its items' run, the
-// trigger drawn pending while one runs. `painted` is the trigger while
-// its data is not here: its box filled, inert, so nothing opens. `opens`
-// leads the items with a pick's row, which closes the menu and opens the pick
-// from its trigger. Outside the package's exports.
 export function MenuBase({
 	label,
 	title,
@@ -345,8 +324,6 @@ export function MenuBase({
 										key={at}
 										label={item.label}
 										href={item.href}
-										// A link entry closes its menu as the touch sheet's does: the
-										// route it opens may keep the menu's Pane mounted.
 										closeOnClick
 										onClick={(event) => {
 											rememberOpener(expandedTrigger());

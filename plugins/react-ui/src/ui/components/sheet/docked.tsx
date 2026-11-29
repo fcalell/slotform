@@ -38,29 +38,19 @@ import type { FormProps } from "../form/index.tsx";
 import { type SheetSubmit, submitAct } from "./base.tsx";
 import { useSheetForm } from "./form.tsx";
 
-// The sheet fills its foot: the head and the foot keep their height and the
-// body, bounded below, scrolls in what is left. The foot centres what it holds,
-// so the sheet spans it.
 const ROOT = "flex flex-col w-full min-h-0";
 const HEAD = "flex items-start shrink-0";
 const HEAD_MAIN = "flex flex-col grow min-w-0";
-// The back and close acts stand at the title's first line: each in a box one
-// heading line tall, centred on the line; a taller act overflows it centred.
 const FIRST_LINE = "flex shrink-0 items-center h-lh";
 const TITLE = "min-w-0";
-// The body takes a tab stop only while it scrolls with nothing tabbable inside.
-// Its three-row floor is on the content it scrolls, so the body itself yields
-// below it where the region is short.
 const BODY =
 	"min-h-0 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2";
 const CONTENT = "flex flex-col";
 const FOOT = "shrink-0";
 const FOOT_ROW =
 	"flex items-center justify-end touch:flex-col touch:items-stretch";
-// On the desktop the sheet stands within the thread's column, as the field does.
 const COLUMN = "max-w-measure touch:max-w-none";
 
-/** What a docked `Sheet` draws: the public `Sheet`'s props, standing in a foot, and the foot's measured `region`. Outside the package's exports: a `Pane` and a `Thread` draw it for their `sheet`. */
 interface SheetDockedProps<P extends ProcedureCall = ProcedureCall> {
 	open: boolean;
 	onClose: () => void;
@@ -69,13 +59,11 @@ interface SheetDockedProps<P extends ProcedureCall = ProcedureCall> {
 	back?: () => void;
 	submit?: SheetSubmit;
 	form?: FormProps<P>;
-	/** The foot's region, which bounds the body. */
 	region: FootRegionValue;
-	/** The body's parts, ahead of the `form`. */
 	children?: ReactNode;
 }
 
-/** A `Sheet` a Thread or a Pane draws in its foot: no scrim, portal or dialog, the foot's raised cell its surface. The head holds the back act before one column, the title over the description, with the acts at the title's first line; the body scrolls between the head and the foot, which hold their height; the foot holds the submit, and under it one kept line for a blocked reason or a failed run's sentence. Escape closes it, and each page opens at its top with focus in its first field. Closed it draws nothing. */
+/** A `Sheet` a Thread or a Pane draws in its foot: no scrim, portal or dialog, the foot's raised cell its surface. */
 export function SheetDocked<P extends ProcedureCall>({
 	open,
 	onClose,
@@ -87,17 +75,12 @@ export function SheetDocked<P extends ProcedureCall>({
 	region,
 	children,
 }: SheetDockedProps<P>) {
-	// The sheet docks as a block: it fades in on `base` and the body above takes
-	// its new height; closing it runs in the page's block move, so it fades out on
-	// `fast` as the body takes the room back.
 	const { acting, fields } = useSheetForm(form, open, []);
 	const words = useWords();
 	const titleId = useId();
 	const root = useRef<HTMLElement>(null);
 	const scroll = useScroller();
 	const body = scroll.node;
-	// What the sheet pins besides its body (its head and foot) and the body's
-	// floor, measured off the sheet.
 	const [pinned, setPinned] = useState({ parts: 0, floor: 0 });
 	useScrolls(body);
 	const [touchedValue, setTouched] = useTouchState();
@@ -125,11 +108,6 @@ export function SheetDocked<P extends ProcedureCall>({
 		resize.observe(body);
 		return () => resize.disconnect();
 	}, [body]);
-	// Each page takes focus in its first field, else its first tabbable, once
-	// it has settled (a radio group sets its tab stop after the commit, and no
-	// event says it has), whatever held it: an act that relabels or leaves
-	// drops focus to the document, which a page with nothing tabbable gives to
-	// the sheet's first one.
 	useEffect(() => {
 		if (!open || !body) return;
 		const frame = requestAnimationFrame(() => {
@@ -148,7 +126,6 @@ export function SheetDocked<P extends ProcedureCall>({
 					logFloor: region.logFloor,
 				})
 			: undefined;
-	// A submit that acknowledges closes the sheet.
 	const bar = submit ? (
 		<ActionBarBase acts={[submitAct(submit, onClose)]} acting={acting} kept />
 	) : null;
@@ -165,7 +142,6 @@ export function SheetDocked<P extends ProcedureCall>({
 					event.stopPropagation();
 					close();
 				}}
-				// A field inside takes input: a blocked act says its reason.
 				onChange={touchedValue.touch}
 				className={cn(COLUMN, ROOT, BLOCK_IN)}
 			>
@@ -187,7 +163,6 @@ export function SheetDocked<P extends ProcedureCall>({
 						<Button glyph icon="X" label={words.close} onAct={close} />
 					</div>
 				</div>
-				{/* A new page is a new scroller, open at its top, not where the last one was scrolled to. */}
 				<div
 					key={page}
 					ref={scroll.ref}

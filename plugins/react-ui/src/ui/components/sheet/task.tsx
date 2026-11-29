@@ -10,8 +10,6 @@ import type { SheetProps } from "./index.tsx";
 export function TaskSheet<P extends ProcedureCall>(
 	given: SheetProps<P> & { nested?: ReactNode },
 ) {
-	// The props of the last open render. A set during render re-runs this
-	// component with the same props object, so it settles at once.
 	const [shown, setShown] = useState(given);
 	if (given.open && shown !== given) setShown(given);
 	const { open, onClose } = given;

@@ -2,9 +2,6 @@ import { cn } from "@slotform/ui-core/cn";
 import { FIELD_ERROR_LINE, FLOW_IN } from "@slotform/ui-core/variants";
 import { type AriaAttributes, useId, useState } from "react";
 
-// What a control refused (a code's check, a file of the wrong type) stands in
-// its own line under it until the next change: the control draws invalid and
-// is described by that line beside its field's own description.
 export function useRefusal() {
 	const [refused, refuse] = useState<string>();
 	const id = useId();

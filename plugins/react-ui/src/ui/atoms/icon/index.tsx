@@ -8,19 +8,14 @@ import { PAINT_BOX } from "../../lib/paint.tsx";
 
 const GLYPH = "shrink-0";
 
-// Every Lucide name to its glyph; the annotation fails the build when the
-// package lacks a name ui-core's `lucide` carries.
 const GLYPHS: Record<IconName, lucide.LucideIcon> = lucide;
 
-/** A Lucide glyph. */
 interface IconProps extends Closed {
-	/** The glyph's Lucide name. */
 	name: IconName;
-	/** What it sits beside, which picks its size: `meta` text, `body` text (the default), or the inside of a `control`. */
 	fit?: IconFit;
 }
 
-/** What every icon draws: the public `Icon` at the line weight, or a mark that carries meaning (a change mark) at the mark weight. `painted` is the glyph's box while its data is not here, nothing drawn in it. Outside the package's exports. */
+/** What every icon draws: the public `Icon` at the line weight, or a mark that carries meaning (a change mark) at the mark weight. */
 export function IconBase({
 	name,
 	fit,
@@ -35,7 +30,6 @@ export function IconBase({
 				className={cn(icon({ fit: fit ?? "body" }), GLYPH, PAINT_BOX)}
 			/>
 		);
-	// Decorative: the text beside it or the control around it names it.
 	return (
 		<Glyph
 			className={cn(icon({ fit: fit ?? "body" }), GLYPH)}

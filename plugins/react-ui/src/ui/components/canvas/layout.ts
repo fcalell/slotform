@@ -44,13 +44,9 @@ import {
 	type Viewport,
 } from "./viewport.ts";
 
-// The sizes a layout is drawn by, from the spacing roles at the density in
-// force: a layer gap holds the router's bend and a label chip with air round
-// it.
 export interface Space {
 	pad: number;
 	pair: number;
-	// A port ring's drawn size.
 	port: number;
 	gaps: Gaps;
 }
@@ -60,7 +56,6 @@ export function spaces(chip: number): Space {
 	return {
 		pad: spacing("pad"),
 		pair,
-		// A port is two badge gaps square (`CANVAS_PORT`).
 		port: 2 * spacing("badge"),
 		gaps: {
 			node: spacing("pad"),
@@ -70,9 +65,6 @@ export function spaces(chip: number): Space {
 	};
 }
 
-// What the hidden probe measures: the height of a group head, how far each
-// group's head text reaches from its frame's left edge, and each chip's size,
-// by edge id.
 interface Measures {
 	head: number;
 	reach: ReadonlyMap<string, number>;
@@ -101,9 +93,6 @@ const sameMeasures = (a: Measures, b: Measures) =>
 		(one, two) => one.width === two.width && one.height === two.height,
 	);
 
-// Reads the probe's parts (one `data-head` per group, one `data-label` per
-// edge) and reads them again when any of them resizes. `null` until the first
-// read. A probe not rendered (its Pane hidden) measures nothing, and is not read.
 function useMeasures(probe: HTMLElement | null): Measures | null {
 	const [measures, setMeasures] = useState<Measures | null>(null);
 	useLayoutEffect(() => {
@@ -115,7 +104,6 @@ function useMeasures(probe: HTMLElement | null): Measures | null {
 				const { width, height } = part.getBoundingClientRect();
 				labels.set(part.dataset.label ?? "", { width, height });
 			}
-			// A probe frame holds its head, whose text ends where its span does.
 			const reach = new Map<string, number>();
 			let head = 0;
 			for (const frame of probe.querySelectorAll<HTMLElement>("[data-head]")) {
@@ -138,8 +126,6 @@ function useMeasures(probe: HTMLElement | null): Measures | null {
 	return measures;
 }
 
-// A node's width in px, read off the root as `spacing` reads a role: the
-// `node` width follows the theme's size.
 const nodeWidth = (): number =>
 	Number.parseFloat(
 		getComputedStyle(document.documentElement).getPropertyValue(
@@ -147,7 +133,6 @@ const nodeWidth = (): number =>
 		),
 	);
 
-// A box of the flow for each node whose place and size are known.
 function boxesOf(
 	nodes: readonly CanvasNode[],
 	places: Places,
@@ -161,95 +146,56 @@ function boxesOf(
 	return boxes;
 }
 
-// One run of the layout. Each is its own object, so a rerun for the same
-// structure (Arrange) is reported again.
 export interface Laid {
 	positions: ReadonlyMap<string, CanvasPoint>;
-	// ELK's own output, whose top parts wrap in a narrow room (`wrapParts`).
 	output: ElkNode;
-	// It came from Arrange, which fits the view to it once it lands.
 	arranged: boolean;
-	// The nodes and empty groups it was run for (`setOf`).
 	set: string;
 }
 
-// The identity of a node set: the ids, in no order. A canvas whose set changes
-// lays the graph out afresh and opens its view on the new one.
 const setOf = (ids: readonly string[]): string => [...ids].sort().join("\0");
 
 interface RunArgs {
 	nodes: readonly CanvasNode[];
 	edges: readonly CanvasEdge[];
 	groups: readonly CanvasGroup[];
-	// `pathOrder` of the nodes and the empty groups, which are leaves the layout
-	// places and no node: they take no position of the consumer's and no `onMove`.
 	order: readonly string[];
 	hollow: readonly string[];
 	sizes: ReadonlyMap<string, Size>;
 	region: RefObject<HTMLElement | null>;
 	viewport: Viewport;
-	// The hidden probe (a new element when its parts change, so the observer is
-	// given them again), and whether anything needs it (a group head or a chip).
 	probe: HTMLElement | null;
 	probed: boolean;
-	// The positions a drag holds and a landing chose, which `place` reads.
 	live: ReadonlyMap<string, CanvasPoint>;
 	landed: ReadonlyMap<string, CanvasPoint>;
 	onMove?: (id: string, position: CanvasPoint) => void;
-	// Each node draws an in port.
 	ports: boolean;
-	// A glyph's size on screen at the density: under the text floor the routes
-	// and the frames follow it.
 	glyph: number;
 }
 
 export interface GraphRun extends Pick<Opening, "tierAt" | "routeTier"> {
-	// The nodes' boxes, as placed.
 	boxes: ReadonlyMap<string, Box>;
-	// Where each node draws at the zoom in force: as placed above the text
-	// floor, spread under it by the group heads' growth (`glyphTier`).
 	drawn: ReadonlyMap<string, Box>;
-	// The box a node or a group's frame stands in at the zoom in force, by its id.
 	standing: (id: string | undefined) => Box | undefined;
-	// Where a node stands at a scale, which a zoom about it holds it by.
 	about: (id: string) => About;
 	routed: Routes;
 	space: Space;
-	// The last run, `null` until one lands.
 	laid: Laid | null;
-	// The node set the graph holds now (`setOf`), which `laid.set` is compared to.
 	set: string;
-	// No node has a position, so the layout places them all.
 	placing: boolean;
-	// Every node has its size.
 	measured: boolean;
-	// Every node is measured, the probe read and the graph placed: a view can be
-	// set on it.
 	placed: boolean;
-	// What wraps the parts: the room and the gaps the layout leaves between
-	// them. It moves when the parts wrap again for a resized room.
 	room: string;
-	// Runs the layout again, every position ignored.
 	arrange: () => void;
-	// How far the zoom stack's column reaches in from the pane's start, a
-	// `pair` past it: a group head's words start past it (`headShift`).
 	clearLeft: number;
-	// How far the stack reaches up the pane, from its foot.
 	clearStack: number;
 }
 
-// ELK runs for an input only when its key (`graphKey`) moves from the last run's:
-// the key to run for, or `null` while the last run holds this input.
 export function runKey(last: string | null, input: ElkInput): string | null {
 	const key = graphKey(input);
 	return key === last ? null : key;
 }
 
-// What a graph draws, routes to and frames at a routing side: the cards' boxes
-// above the floor (side 0), the glyphs' squares under it, where a group's head
-// draws at its own size on screen, so the band it covers and the padding round
-// the glyphs grow by what the zoom takes (the side's step over the glyph) and the
-// nodes spread by that growth (`glyphTier`). A glyph draws no port.
 export function tiers(
 	graph: Omit<Parameters<typeof routeEdges>[0], "boxes"> & {
 		boxes: ReadonlyMap<string, Box>;
@@ -272,11 +218,6 @@ export function tiers(
 	};
 }
 
-// Measures, runs, reports and routes. ELK places nodes when no node has a
-// position, once every node is measured and the probe read, and not again for
-// the same input (`graphKey`); Arrange runs it again whatever the positions. Its
-// worker is imported when first wanted: a graph the consumer placed never loads
-// it.
 export function useGraphRun({
 	nodes,
 	edges,
@@ -313,9 +254,6 @@ export function useGraphRun({
 		() => leftPads(groups, reach ?? NONE.reach, { pad, pair, width }),
 		[groups, reach, pad, pair, width],
 	);
-	// What ELK reads: sizes, never positions, so any run of the same input is the
-	// same layout. A node's height is its measured one, so a node that grows
-	// after a run (a gate whose answers' words gain a line) runs it again.
 	const input = useMemo(
 		(): ElkInput | null =>
 			measures
@@ -349,12 +287,9 @@ export function useGraphRun({
 	);
 	const key = useMemo(() => (input ? graphKey(input) : null), [input]);
 	const [laid, setLaid] = useState<Laid | null>(null);
-	// A run that failed (its chunk did not load, or ELK threw) is thrown where the
-	// canvas renders, for the error boundary above it.
 	const [failure, setFailure] = useState<{ error: unknown } | null>(null);
 	const current = useRef(key);
 	const ran = useRef<string | null>(null);
-	// A run is in flight from its request to its result.
 	const flight = useRef(false);
 	const reported = useRef<Laid | null>(null);
 
@@ -362,7 +297,6 @@ export function useGraphRun({
 		current.current = key;
 	}, [key]);
 
-	// A run's result lands only while its input is still the one in force.
 	const run = useCallback((given: ElkInput, at: string, arranged: boolean) => {
 		flight.current = true;
 		const graph = elkGraph(given);
@@ -395,11 +329,6 @@ export function useGraphRun({
 		run(input, key, true);
 	};
 
-	// The width the opening view has at the text floor: the pane less its inset
-	// and the zoom stack's clearance, as `fitTransform`'s room. The parts of a
-	// graph no edge links wrap to it (`wrapParts`), so it is read here and again
-	// as the pane resizes: CSS cannot place what ELK placed. A pane with no room
-	// keeps the last room's.
 	const [wrapSpace, setWrapSpace] = useState(Number.POSITIVE_INFINITY);
 	const [clearLeft, setClearLeft] = useState(0);
 	const [clearStack, setClearStack] = useState(0);
@@ -445,10 +374,6 @@ export function useGraphRun({
 	);
 	const back = useMemo(() => backEdges(order, edges), [order, edges]);
 	const head = measures?.head ?? 0;
-	// An empty group stands where the layout put it, at the size of its head and
-	// padding. Where no layout ran (every node has a position) the ones left
-	// stand in one row below the nodes, in path order. Under the floor it keeps
-	// its frame, as every frame does.
 	const holes = useMemo(() => {
 		const size = { width, height: head + 2 * pad };
 		const out = new Map<string, Box>();
@@ -464,11 +389,6 @@ export function useGraphRun({
 		for (const [id, box] of row) out.set(id, box);
 		return out;
 	}, [hollow, order, computed, boxes, head, pad, across, down, width]);
-	// Under the floor a node is its glyph, so the routes and the frames follow
-	// the glyph's box, centred on the card's, and not the card's. The cards'
-	// sizes stay as they are, and their places only spread (`glyphTier`). The
-	// side moves in steps of a `pair`, which bounds how often the routes are
-	// drawn while the zoom moves.
 	const side = useViewportValue(viewport, (view) =>
 		routeSide(view.k, glyph, pair),
 	);
@@ -516,7 +436,6 @@ export function useGraphRun({
 		[tierAt, glyph, pair],
 	);
 
-	// The box a node or a group's frame stands in, by its id.
 	const standing = useCallback(
 		(id: string | undefined) =>
 			id === undefined ? undefined : (drawn.get(id) ?? routed.frames.get(id)),

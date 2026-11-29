@@ -14,13 +14,10 @@ type Surface =
 	| "off"
 	| "dimmed";
 
-// A selectable part's hover edge and its keyboard focus ring: a node's card or
-// glyph, a group's head.
 export const HOVERED = "hover:border-edge-hover";
 export const FOCUSED =
 	"in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:outline-ring";
 
-// The tone each role draws at rest.
 const ROLE_SURFACE: Record<CanvasRole, Surface> = {
 	step: "plain",
 	start: "accent",
@@ -30,35 +27,20 @@ const ROLE_SURFACE: Record<CanvasRole, Surface> = {
 	end: "muted",
 };
 
-// What a node draws, decided here and only spelled by `NodeView`.
 export interface NodeLook {
-	// The `CANVAS_NODE` state: the outline's colour.
 	state: "rest" | "selected" | "warning";
-	// The `CANVAS_NODE_TEXT` tone of every part. A warning's words take the rest
-	// ink: status colour belongs to a mark. An end's words are quiet as an off
-	// node's.
 	tone: "rest" | "off" | "dimmed";
-	// What the node is: its shape.
 	role: CanvasRole;
-	// The `CANVAS_NODE` tone: the role's ground and edge at rest, and the quiet
-	// an off node and a node off the path draw over any role.
 	surface: Surface;
-	// What the line region shows.
 	shows: "line" | "off" | "warning";
-	// Whether the line under the title is led by the node's `status`.
 	status: boolean;
-	// Whether the trailing column draws the danger mark. It outlives selection,
-	// which takes the outline from the warning's border.
 	warning: boolean;
 }
 
-// A node is on the path when there is no path, when the path lists it, or when
-// it is where the path stands.
 function onPath(id: string, path: CanvasPath | undefined): boolean {
 	return !path || path.nodes.includes(id) || id === path.at;
 }
 
-// An off node ignores its warning, and a node off the path shows none.
 function warns(
 	node: Pick<CanvasNode, "id" | "off" | "warning">,
 	path: CanvasPath | undefined,
@@ -116,8 +98,6 @@ export function nodeLook(
 
 export type EdgeTone = "rest" | "dimmed";
 
-// An edge is on the path by its own id only, never by its ends; an edge to an
-// off node dims with it. An end that is not a node is never off.
 export function edgeLook(
 	edge: Pick<CanvasEdge, "id" | "from" | "to">,
 	nodes: ReadonlyMap<string, Pick<CanvasNode, "off">>,

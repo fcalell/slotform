@@ -8,12 +8,10 @@ import { MissingBase } from "../components/missing/base.tsx";
 import { Pane } from "../components/pane/index.tsx";
 import { InPane } from "./container.ts";
 
-// The slice of the router the not-found page needs: docs/architecture/plugins/react-ui.md, "Router bindings".
 interface NotFoundRouter {
 	update(options: { defaultNotFoundComponent: () => ReactNode }): void;
 }
 
-// The page for an address nothing serves: docs/architecture/plugins/react-ui.md, "Router bindings".
 function NotFound() {
 	const words = useWords();
 	const home = use(ShellHome);
@@ -33,8 +31,6 @@ function NotFound() {
 	);
 }
 
-// The router's default not-found page, set once the app's own routes are
-// known: a route's own `notFoundComponent` (an app's catch-all) wins over it.
 export function bindNotFound(router: NotFoundRouter): void {
 	router.update({ defaultNotFoundComponent: NotFound });
 }

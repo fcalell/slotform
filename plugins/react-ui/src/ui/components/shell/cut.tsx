@@ -4,8 +4,6 @@ import { NamePopup, SHOW_AFTER } from "../../atoms/button/glyph.tsx";
 import { useTouch } from "../../lib/media.ts";
 import { hid, recently } from "../../lib/rest.ts";
 
-// A truncating element: one line cut with an ellipsis (`truncate`), or a line
-// clamp. Cut only when its text runs past its box.
 function cutOf(element: Element): boolean | null {
 	const style = getComputedStyle(element);
 	if (style.textOverflow === "ellipsis")
@@ -15,7 +13,6 @@ function cutOf(element: Element): boolean | null {
 	return null;
 }
 
-// The nearest truncating ancestor of what the pointer is on, if its text is cut.
 function cutAbove(target: Element): Element | null {
 	for (let up: Element | null = target; up; up = up.parentElement) {
 		const cut = cutOf(up);
@@ -24,7 +21,6 @@ function cutAbove(target: Element): Element | null {
 	return null;
 }
 
-// Keyboard focus lands on a row or a link whose text is a descendant.
 function cutWithin(target: Element): Element | null {
 	return (
 		cutAbove(target) ??
@@ -33,16 +29,13 @@ function cutWithin(target: Element): Element | null {
 	);
 }
 
-// An element that already names itself (a native `title`) keeps its own.
 function named(element: Element): boolean {
 	return element.closest("[title]") !== null;
 }
 
-/** The one tooltip for text that is cut: a pointer resting on it or the keyboard reaching it shows the whole text; Escape, a press, a scroll or leaving hides it; touch draws none. Outside the package's exports; the frame host mounts it once. */
+/** The one tooltip for text that is cut: a pointer resting on it or the keyboard reaching it shows the whole text; Escape, a press, a scroll or leaving hides it; touch draws none. */
 export function CutText() {
 	const touch = useTouch();
-	// `instant` is a tooltip that opened with no rest (the keyboard's focus, or
-	// a pointer within `RECENT` of the last one going): it shows with no fade.
 	const [shown, setShown] = useState<{
 		element: Element;
 		instant: boolean;

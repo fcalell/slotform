@@ -7,20 +7,14 @@ import {
 } from "@slotform/ui-core/variants";
 import { BusyGlyphs, busyScrambles } from "../../lib/scramble.tsx";
 
-// It enters by a fade on `fast`, then turns (the loop keeps turning under
-// reduced motion; the fade snaps).
 const BOX = "relative shrink-0 animate-spinner-in";
 const TRACK = "absolute inset-0 border-current";
-// The ink goes ahead of the cell: tailwind-merge drops an earlier
-// `border-t-transparent` under a later border colour, where the cascade
-// keeps it.
 const ARC_INK = "border-current";
 const ARC = "absolute inset-0 animate-spin";
-// Three glyphs wide, the ink of its place.
 const GLYPHS =
 	"inline-flex shrink-0 items-center justify-center overflow-hidden animate-spinner-in";
 
-/** A turning ring in the ink of its place (currentColor), the size of the glyph it replaces; hidden from assistive tech, since its owner announces the wait. Where the theme scrambles its text (`theme.loading`) it is three mono glyphs cycling at the tick in a box three glyphs wide, `···` under reduced motion. */
+/** A turning ring in the ink of its place (currentColor), the size of the glyph it replaces; hidden from assistive tech, since its owner announces the wait. */
 export function Spinner() {
 	if (busyScrambles())
 		return (

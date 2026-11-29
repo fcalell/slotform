@@ -153,20 +153,9 @@ import type { RowItem } from "../section/index.tsx";
 import { Rows } from "../section/rows.tsx";
 import { ColumnsMenu } from "./columns.tsx";
 
-// The table fills what its column leaves. Where the density is desktop the grid
-// stands; on touch the rows are a list under the sort's pick. Only the live form
-// mounts, chosen by the density (`useTouch`).
 const FORM = "flex flex-col grow";
-// The grid is its own stacking context, so its frozen column stands over its
-// cells alone, never over a sheet.
 const BOX = "flex flex-col isolate";
-// The card's edge closes the last row: it draws no hairline of its own.
 const BODY_ROWS = "[&>tr:last-child]:border-b-0";
-// On every pointer the grid stands at least as wide as its columns' floors
-// (`gridFloor`) and scrolls sideways under its frozen leading column when the
-// page is narrower. A cell focused under that column scrolls clear of it: the
-// scroller's padding at its start is the frozen width (the leading column's
-// short measure, and the tick column's square before it).
 const SCROLLS = "overflow-x-auto scroll-ps-(--container-measure-short)";
 const SCROLLS_TICKED =
 	"overflow-x-auto scroll-ps-[calc(var(--container-measure-short)+var(--spacing-target))]";
@@ -174,36 +163,19 @@ const GRID = "w-full table-fixed";
 const HEAD_CELL = "p-0 font-normal";
 const START = "text-start";
 const END = "text-end";
-// The frozen columns stand over the cells that scroll beneath them: the tick
-// column first, the leading column after it (at the tick column's width when
-// the table chooses rows), the acts column at the end.
 const FROZEN = "sticky z-1";
 const FROZEN_AT = "left-0";
 const FROZEN_AFTER_TICK = "left-target";
 const FROZEN_END = "right-0";
-// A cell focused under the acts column scrolls clear of it by the scroller's
-// padding at its end: its icons (`--acts`).
 const SCROLLS_END = "scroll-pe-[calc(var(--spacing-target)*var(--acts))]";
-// An icon of the acts column takes a target of its own, so the icons of rows
-// that have one and rows that have none stand in the same places. Its icon
-// rises from the meta ink to the body ink while its row is hovered or holds
-// focus.
 const ACT_REGION =
 	"flex shrink-0 items-center justify-center w-target group-hover/row:*:text-ink-body group-focus-within/row:*:text-ink-body";
-// The icons overflow the line's box centred, so a row with acts keeps the
-// height of one without.
 const ACTS_LINE = "flex items-center h-line-body";
-// The tick column is a square the row's height, its tick centred. A row that
-// carries a reason grows to the two-line row, in every cell of it.
 const TICK_WIDTH = "w-target";
 const TICK_BOX = "flex items-center justify-center";
-// A row is a floor its line box and gaps grow past (never a set height): the
-// row token, the two-line token for a row that carries a reason, and the
-// control height under the header (its sort act is a control).
 const FLOOR = "min-h-row";
 const TALL = "min-h-[calc(var(--spacing-row)+var(--leading-meta))]";
 const HEAD_FLOOR = "min-h-control";
-// The leading cell's name over the reason a row's tick stands as it does.
 const REASON_STACK = "flex flex-col min-w-0";
 const SORT = cn(
 	"group/sort flex items-center w-full min-w-0",
@@ -211,17 +183,10 @@ const SORT = cn(
 	"in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
 );
 const HEAD = "flex items-center gap-gap min-w-0";
-// A header wraps between its words to a second line before it cuts, a word
-// longer than its column breaking inside itself rather than standing cut; its
-// column floor takes its longest word into account (`columnFloor`).
 const LABEL = "min-w-0 line-clamp-2 wrap-break-word";
 const GLYPH_SORTED = "flex shrink-0 text-ink-body";
-// An unsorted column shows the both-ways arrow under the pointer and the
-// keyboard.
 const GLYPH_HINT =
 	"invisible flex shrink-0 text-ink-meta group-hover/sort:visible group-focus-visible/sort:visible";
-// The cell cursor rings inward; the grid holds one cell at tabindex 0. Every
-// body cell sets tabular figures, so a column's digits line up whatever it holds.
 const BODY_CELL = cn(
 	FIGURES,
 	"p-0 in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
@@ -231,85 +196,54 @@ const CELL_END = "justify-end";
 const VALUE = "truncate";
 const WRAP = "break-words hyphens-auto";
 const CHANGE = "flex items-center min-w-0";
-// A change in a column that wraps: its before and its after share the cell's width
-// beside the arrow and wrap at their words, the arrow one item centred on the cell.
-// Each takes an equal share of what the arrow and the gaps leave (`flex-1 basis-0`), so a
-// long unbroken run breaks inside its share; a short value does not lend its room.
 const CHANGE_WRAP = cn("flex-1 basis-0 min-w-0", WRAP);
-// The leading cell's change mark and the name (with the reason under it) side
-// by side, the mark centred on the name's own line.
 const CHANGE_LEAD = "flex items-start min-w-0";
 const MARK_LINE = "flex shrink-0 items-center h-line-body";
-// A row that opens washes under the pointer and the press, the open record a
-// step darker under the pointer; its frozen cell repeats the wash over its
-// own surface.
 const ROW = "group/row";
 const ROW_CHOSEN_PRESS = "hover:bg-wash-selected-hover active:bg-wash-press";
 const FROZEN_PRESS =
 	"group-hover/row:bg-wash-hover group-active/row:bg-wash-press";
 const FROZEN_CHOSEN_PRESS =
 	"group-hover/row:bg-wash-selected-hover group-active/row:bg-wash-press";
-// The row the cell cursor stands in washes like the pointer's row while the
-// keyboard holds the focus, so the active row reads along its whole width.
 const ROW_ACTIVE = "has-[:focus-visible]:bg-wash-hover";
 const ROW_CHOSEN_ACTIVE = "has-[:focus-visible]:bg-wash-selected-hover";
 const FROZEN_ACTIVE = "group-has-[:focus-visible]/row:bg-wash-hover";
 const FROZEN_CHOSEN_ACTIVE =
 	"group-has-[:focus-visible]/row:bg-wash-selected-hover";
-// The bar over the grid: the read's total, formatted, in the meta ink at its start
-// (a windowed read says how many rows it holds, the grid's scroll being the
-// only other sign), the columns menu at its end. The sort's pick over the
-// touch list stands at the same end.
 const BAR = "flex items-center justify-end";
 const COUNT = "me-auto tabular-nums";
 const TOTAL = formatterFor("number");
 
-// A column's width: its measure, its share, or what the others leave (never
-// less than the short measure, by the grid's floor).
 const WIDTH: Record<ColumnWidth, string> = {
 	"measure-short": "w-measure-short",
 	"1/4": "w-1/4",
 };
 
 interface TableBase<T, Q> extends Closed {
-	/** The items the rows draw: constants, or a selection, which paints `PAINT_ROWS` rows until its read lands. A selection is the table's own frame: it holds its read and draws the failed, missing and empty shapes in its own box whatever stands above it. A window read (`orpc.x.list.window(input)`) under a scroller sizes the grid to its total and loads the pages the view covers; a paginated read whose procedure declares `sort` is sorted by the server through the header. */
 	items: Datum<readonly T[]> | Read<readonly T[], Q>;
-	/** The columns in order, the first the row's name, each reading its cell from the item. A header is never cut while it can wrap: it wraps between its words to a second line, and a column takes the room of its header's longest word where the short measure cannot hold it. A `chip` column with no `width` takes the room of its widest chip where the short measure cannot hold it, so a chip is never cut while a free text column has room; a text or `source` column with no `width` whose loaded values each hold no more characters than the short measure (or that holds none) stands at the room its widest takes, never under the short measure, so a long name is never cut beside it. */
 	columns: readonly TableColumn<T>[];
-	/** The row's own regions, each read from the item: `editable` (false: its cells draw the plain value, no mark, no act, for a row that is simply not editable in place) and `locked` (the columns held read only, each drawing the lock, the hold of an open change set); `act` (the row's one icon act at its end, with its wiring) and `more` (its other acts), which draw an acts column at the grid's end and the keys on the active row (Shift+Enter runs the act, Enter too where the row opens nothing, the Context Menu key opens the menu); and `drop` (the row takes a drag, like a Shell place). */
 	row: RowRegions<T, Q>;
-	/** The rows can be dragged (a press that moves; a finger after a hold) onto a `drop`: a Shell place with one, or a row of another collection. A ticked row drags every row ticked, over a pick of the query too, an unticked one itself; what it carries is `{ kind, picked }`. Each drop that accepts the kind is also an entry in the rows' more menu, so a drag is never the pointer's alone. */
 	drag?: DragSource;
-	/** What the table says in its own box when its `items` selection answers none: the `sentence` and the act that makes the first row (an act that runs, or a `{ label, href }` that goes to a route), the form a `Section`'s `empty` draws. A constant from the parent: a screen with a filter on gives the sentence for it, so the table knows nothing of filters. Without it the generic sentence stands, with no act. */
 	empty?: Empty;
-	/** The rows can be moved within the grid while it is unsorted: the pointer lands a row at the line between two others (the page scrolls near its edges), Alt with Up, Down, Home or End moves the active row, and the more menu holds Move up, down, to top and to bottom. `onMove` hears the id and where it lands (`index`, and the ids it stands `after` and `before`); the grid shows the move at once and the order the read answers replaces it. */
 	reorder?: Reorder;
-	/** The table's accessible name (a short phrase), for a page that holds more than one table; without it the page's title names the grid. */
 	label?: string;
-	/** The open record's id, washed as selected. */
 	selected?: string;
-	/** The id of the current row, the one a list stands at beside the open record (what is playing, the step a run is at): the current bar at its start, as the open row of a list carries it, and `aria-current` for assistive tech. On touch the row is current in a list row's way, the bar and the wash. */
 	current?: string;
 }
 
-/** The rows the viewer ticks. */
 type Chooses<T, Q> =
 	| { choose?: undefined }
 	| {
-			/** The rows the viewer ticks: a tick column leads the grid (its head tick over the rows that can be ticked) and, on touch, each row's leading is its tick. `chosen` is the ticked ids and `onChange` hears the set a tick makes, which the consumer applies its rule to and hands back through `chosen`; `blocked` and `moved` give a row's reason under its leading cell. Over a paginated read (`pages` or `window`), `{ picked, onPick, … }` holds a `Picked` instead: the head tick chooses the read's query, every row it matches loaded or not, and a tick then unticks a row (`except`); a mutation takes `picked` whole (`selector()` of `@slotform/api`). A filter that changes the query ends a pick of the old one. The acts that apply to the rows ticked are the Pane's `foot`, an `ActionBar` with `chosen` (the count: the ticked and the rows that can be ticked, M, and a select-all that hears the set both make) the consumer gives it. */
 			choose: TableChoice<T> | TablePick<T, Q>;
 	  };
 
 interface Reads {
-	/** Opens a record: a press on its row, Enter on its leading cell. */
 	onOpen?: (id: string) => void;
 	onEdit?: never;
 }
 
 interface Edits {
-	/** Opens a record: a press on its row, Enter on its leading cell. A Table whose columns edit takes it, since a phone edits through the record it shows. */
 	onOpen: (id: string) => void;
-	/** Hears one committed edit of a cell whose column edits; a phone edits through the record `onOpen` shows. Return the save's promise and the cell's control holds the viewer's value while it pends; a refusal puts it back, with its reason. */
 	onEdit?: (id: string, key: string, value: CellValue) => unknown;
 }
 
@@ -327,12 +261,10 @@ export type TableProps<T = unknown, Q = unknown> = TableBase<T, Q> &
 	Chooses<T, Q> &
 	(Reads | Edits);
 
-// What a cell reads as, an age in this platform's words.
 function shown(column: TableColumn, cell: TableCell | undefined): string {
 	return shownWith(column, cell, age);
 }
 
-// Focus inside an open edit: an Input's value.
 const inEdit = (target: HTMLElement) => target instanceof HTMLInputElement;
 
 function editOf(
@@ -345,15 +277,13 @@ function editOf(
 	return column ? cellEdit(column, at === 0, edits, row) : undefined;
 }
 
-/** Where the density is desktop a grid: a header of sortable acts (the table sorts in its own state: newest or largest first, then turned over, then off) over one row per record, its leading cell the record's name (its row's change mark, when it has one, ahead of it and its warning after it); a `chip` column draws each cell on the column's `family`, or on its own where the cell returns `{ label, family }`; its columns never squeeze below the short measure (the grid stands at least `gridFloor` wide) and, when its column is narrower, the grid scrolls sideways on every pointer under its frozen leading column. Its keyboard is a cell cursor (one Tab stop, the arrows, Home and End; Enter opens the row from its leading cell or edits an editable cell, Escape leaves an edit); a press on a row opens it, a press on an editable value edits it in place, typed in an `Input`. On touch one `Row` per record (its leading cell the title, its change the row's mark, its first age trailing and a further one a fact that says its column, "Seen: 1 day ago", each status column a status badge with its tone mark, the first leading, a table with several saying their column, "Staging: Passing", as does any words value of a kind that stands in more than one column, "Observed: usd"; warning and chip the marks, the other values its facts, a value longer than a fact holds (the short measure, its label with it) said whole in the row's line instead) under the sort's pick. Over a paginated read whose procedure declares `sort` the header sorts through the read's input (the server orders the whole query, and a column the procedure does not name does not sort); over a window read under a scroller the grid is as long as the read's total, mounts the rows in view and loads the pages they stand in wherever the scrollbar lands (rows not loaded yet stand painted), and a changed query keeps the previous rows drawn until its first page lands; over a cursor read that scrolls (`VIRTUAL_FROM` rows) the next page loads as the end nears. While the `items` selection's read waits, `PAINT_ROWS` rows stand in the columns the table declares (the regions are run over the placeholder), the header constant over them, each cell painted by its column's kind and the rows inert, busy only while the read waits (a read not asked for yet stands painted and still); the touch list paints the same records as its rows. The table is a frame of its items: it draws the failed shape with Retry, the missing shape and the empty shape (its `empty`, else the generic sentence) in its own box, and the stale and paused line above its rows while it holds its read, whatever stands above it. With `choose` it ticks rows; the acts that apply to them are the Pane's `foot`, a chosen bar the consumer gives (an `ActionBar` with `chosen`). On touch the rows stand on a hairline sheet like any list's, the sort's pick bare above it. */
+/** Where the density is desktop a grid: a header of sortable acts (the table sorts in its own state: newest or largest first, then turned over, then off) over one row per record, its leading cell the record's name (its row's change mark, when it has one, ahead of it and its warning after it); a `chip` column draws each cell on the column's `family`, or on its own where the cell returns `{ label, family }`; its columns never squeeze below the short measure (the grid stands at least `gridFloor` wide) and, when its column is narrower, the grid scrolls sideways on every pointer under its frozen leading column. */
 export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const { selected, current, onOpen, onEdit, choose } = props;
 	const rootBox = useRef<HTMLDivElement | null>(null);
 	const wide = !useTouch();
 	const scroll = use(Scroller);
 	const [picked, setSort] = useState<Sort>();
-	// The columns the viewer has shown (the consumer's `hidden` under what the
-	// viewer chose, kept per table); a sort on a column that is hidden is off.
 	const {
 		shown: visible,
 		choice,
@@ -364,13 +294,11 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		picked && visible.some((column) => column.key === picked.key)
 			? picked
 			: undefined;
-	// A read's `sort` is ordered by the server: docs/architecture/plugins/react-ui.md, "Table".
 	const sorting = isRead(props.items) ? props.items.sorting : undefined;
 	const items$ = useMemo<Datum<readonly T[]>>(
 		() =>
 			sorting && sort
-				? // `isRead` narrows to a read of unknown rows; its sorted read holds these.
-					(sorting.by({
+				? (sorting.by({
 						column: sort.key,
 						direction: sort.direction === "ascending" ? "asc" : "desc",
 					}) as Datum<readonly T[]>)
@@ -388,28 +316,18 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 				)
 			: visible;
 	}, [visible, sorting, windowRead]);
-	// The widening of `act` and `more` by the sheet an act may open is the
-	// platform's; the records are ui-core's.
 	const regions = props.row as unknown as TableRowRegions<T, Q>;
 	const { drawn, frame } = useCollection(items$);
-	// A window read under a scroller, in the grid: the rows stand at their
-	// places in a scroller sized to the total, and the pages the view covers load.
 	const view = useWindow(windowRead);
 	const virtual = windowRead !== undefined && scroll !== null && wide;
-	// Painted, `PAINT_ROWS` records over the placeholder, in the order the
-	// data would arrive. A window keeps the previous query's rows drawn until
-	// the new query's first page lands.
 	const painted = virtual ? view === undefined : drawn.painted;
 	const loaded: readonly T[] = painted
 		? Array.from({ length: PAINT_ROWS }, () => drawn.value as T)
-		: // Unpainted, the value is the rows: `painted` also counts a window
-			// waiting, so it does not narrow `drawn`.
-			(drawn.value as readonly T[]);
+		: (drawn.value as readonly T[]);
 	const made = painted
 		? tableRecords(loaded, columns, regions, props.choose, true)
 		: virtual && view
 			? placed(
-					// A window page holds the read's rows, untyped by the port.
 					view.rows as readonly T[],
 					view.total,
 					columns,
@@ -420,10 +338,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const arranged: readonly (TableRecord | undefined)[] =
 		painted || virtual || sorting
 			? made
-			: // Only a window's records hold holes, and a window is not sorted here.
-				sorted(made as TableRecord[], columns, sort);
-	// The rows the viewer has moved stand where they moved them to, until the
-	// data answers another order; a grid sorted by a column has no order of its own to move.
+			: sorted(made as TableRecord[], columns, sort);
 	const { rows: records, movable } = useMovable({
 		reorder: props.reorder,
 		on: !painted && sort === undefined,
@@ -436,7 +351,6 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		(one): one is TableRecord => one !== undefined,
 	);
 	const more = painted ? undefined : pagesOf(items$);
-	// `pagesOf` reads any datum, so its query is untyped; it is this read's.
 	const query = more?.query as Q | undefined;
 	const total = view && windowRead ? view.total : undefined;
 	const chooser: Chooser | undefined = !choose
@@ -444,8 +358,6 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		: isPick(choose)
 			? pickChooser(standing, choose.picked, choose.onPick, { query, total })
 			: idsChooser(standing, choose.chosen, choose.onChange);
-	// A pick of a query ends when the read answers another (a filter): its
-	// rows are not the ones shown. A changed read also scrolls back to the top.
 	const key = readKey(items$);
 	const last = useRef(key);
 	useEffect(() => {
@@ -463,20 +375,15 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		last.current = key;
 		scroll?.holder.current?.scrollTo({ top: 0 });
 	}, [key, scroll]);
-	// The pages of the rows mounted load, whichever place the scrollbar lands.
 	const onRange = useCallback(
 		(indices: readonly number[]) => {
 			if (!view) return;
-			view
-				.ensure(pagesCovering(indices, view.size, view.total))
-				// A page that failed stands painted; the next scroll asks for it again.
-				.catch(NOOP);
+			view.ensure(pagesCovering(indices, view.size, view.total)).catch(NOOP);
 		},
 		[view],
 	);
 	const blank = more
 		? tableRecords(
-				// The placeholder stands for an item; the regions are painted over it.
 				[placeholderData() as T],
 				columns,
 				regions,
@@ -484,8 +391,6 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 				true,
 			)[0]
 		: undefined;
-	// The acts column stands when the rows have an act or a menu: their own
-	// `more`, the drops that accept what they drag, the moves of a table that reorders.
 	const offered = useOffers(props.drag?.kind, OFFER).length > 0;
 	const menu = props.row.more !== undefined || movable !== undefined || offered;
 	let form: ReactNode;
@@ -534,7 +439,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 			/>
 		);
 		form = props.label ? (
-			// biome-ignore lint/a11y/useSemanticElements: a fieldset groups a form's controls; this names a list of rows
+			// biome-ignore lint/a11y/useSemanticElements: a named list of rows, not a form's controls
 			<div className={FORM} role="group" aria-label={props.label}>
 				{list}
 			</div>
@@ -574,13 +479,10 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	);
 }
 
-// Only whether a drop accepts the kind is asked of it, so no row is read.
 const OFFER = (): Dragged => ({ kind: "", picked: { ids: [] } });
 
 const recordId = (record: TableRecord | undefined) => record?.id;
 
-// The records of a window's loaded rows at their places, `total` long with a
-// hole where a page is not loaded.
 function placed<T>(
 	rows: readonly T[],
 	total: number,
@@ -590,37 +492,27 @@ function placed<T>(
 ): (TableRecord | undefined)[] {
 	const at: number[] = [];
 	const items: T[] = [];
-	// `rows` is sparse and `forEach` skips its holes, so `at` holds each
-	// loaded row's place.
 	rows.forEach((item, index) => {
 		at.push(index);
 		items.push(item);
 	});
 	const records = new Array<TableRecord | undefined>(total);
-	// `tableRecords` makes one record per item, in the order of `items`.
 	tableRecords(items, columns, row, choose).forEach((record, k) => {
 		records[at[k] as number] = record;
 	});
 	return records;
 }
 
-// What a row and its cells call back into the grid: one object for the grid's
-// life, reading the grid's latest render, so a memoised row or cell never
-// re-renders for a new callback.
 interface GridActions {
 	start: (row: string, column: number) => void;
 	edit: (row: TableRecord, column: TableColumn, value: CellValue) => unknown;
 	click: (event: MouseEvent, row: TableRecord) => void;
 	tick: (row: TableRecord, on: boolean) => void;
-	// What a drag of the row carries now: the pick when the row is in it.
 	dragged: (id: string) => Dragged;
 }
 
 type Editing = "started" | "entered";
 
-// A row re-renders only when its record, its selection, its tick or the
-// cursor's place in it changes. The cursor's columns count the tick column
-// first when the table chooses rows (`choosing`).
 const Row = memo(function Row(props: {
 	row: TableRecord;
 	index: number;
@@ -631,20 +523,16 @@ const Row = memo(function Row(props: {
 	ticked: boolean;
 	opens: boolean;
 	edits: boolean;
-	// The cursor's column in this row, else -1, and its edit.
 	cursor: number;
 	editing: Editing | undefined;
-	// The acts column: whether the table's rows have an act, a menu.
 	hasAct: boolean;
 	menu: boolean;
-	// What the row drags (the kind), and the order it moves in with its place.
 	kind: string | undefined;
 	movable: Movable | undefined;
 	edge: Edge | undefined;
 	actions: GridActions;
 }) {
 	const { row, index, columns, choosing, opens, actions } = props;
-	// A drag over a row that takes it, and a ticked row, wash it as the open record is, in the neutral wash.
 	const { mark, over } = useDrop(row.drop, row.href);
 	const chosen = props.chosen || over || props.ticked;
 	const lead = columns[0];
@@ -719,9 +607,6 @@ const Row = memo(function Row(props: {
 	);
 }, sameBy("row"));
 
-// A row's tick cell: a Checkbox named by the leading cell's name, disabled
-// while the row is blocked. Frozen
-// first, the leading column freezing after it.
 function TickCell(props: {
 	row: TableRecord;
 	name: string;
@@ -753,7 +638,7 @@ function TickCell(props: {
 			tabIndex={props.here ? 0 : -1}
 			className={cell}
 		>
-			{/* biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is the control */}
+			{/* biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is its control */}
 			<label className={box}>
 				<Field.Root disabled={row.blocked !== undefined}>
 					<HeldCheckbox
@@ -769,10 +654,6 @@ function TickCell(props: {
 	);
 }
 
-// A row's acts cell, at the grid's end and frozen there: its icon act, then
-// its more menu (its own entries, the drops that take what it drags, the
-// moves). One cursor stop like any cell; its icons stand out of the Tab order,
-// and the keys on the active row press them (Shift+Enter, the Context Menu key).
 function ActsCell(props: {
 	row: TableRecord;
 	name: string;
@@ -821,7 +702,6 @@ function ActsCell(props: {
 						<span data-act="" className={ACT_REGION}>
 							{row.act ? (
 								<IconActFace
-									// The record holds the act the row region gave, the platform's.
 									act={row.act as IconAct | IconLinkAct}
 									tabIndex={-1}
 								/>
@@ -846,25 +726,17 @@ function ActsCell(props: {
 	);
 }
 
-// A cell holds the pointer's hover itself, so a pointer crossing the grid
-// re-renders only the cells it leaves and enters: an editable cell under the
-// pointer shows its control.
 const Cell = memo(function Cell(props: {
 	row: TableRecord;
 	column: TableColumn;
-	// The cursor's column, counting the tick column first when there is one.
 	place: number;
 	leading: boolean;
 	cell: TableCell | undefined;
 	control: TableColumn["edit"];
-	// Its row locks a value its column edits: a lock ends the cell.
 	locked: boolean;
 	frozen: boolean;
-	// A tick column stands before it.
 	shifted: boolean;
-	// The leading cell's reason under the name.
 	reason: string | undefined;
-	// The row is current and this cell starts it: the leading cell, when no tick column does.
 	current: boolean;
 	chosen: boolean;
 	opens: boolean;
@@ -874,8 +746,6 @@ const Cell = memo(function Cell(props: {
 }) {
 	const { row, column, place, cell, control, actions } = props;
 	const [hovered, setHovered] = useState(false);
-	// A started edit's control mounts afresh over the one the pointer showed,
-	// so it mounts focused.
 	const starts = props.editing === "started";
 	const live =
 		control !== undefined && (props.editing !== undefined || hovered);
@@ -935,15 +805,9 @@ const Cell = memo(function Cell(props: {
 	);
 });
 
-// The cursor's column stops that carry no column key: the tick column and the
-// acts column.
 const TICK_STOP = Symbol("tick");
 const ACTS_STOP = Symbol("acts");
 
-// The cursor's cell as its record and its column's stop, so a row landing
-// above it, a sort or a column hidden leaves it on its cell; its `place`
-// stands where the record or the stop is gone, and for a window's row not
-// loaded yet, which has no id.
 interface CursorCell {
 	id: string | undefined;
 	stop: string | symbol | undefined;
@@ -952,33 +816,27 @@ interface CursorCell {
 
 function Grid(props: {
 	columns: readonly TableColumn[];
-	// `undefined` where a window's page is not loaded: its row is painted.
 	rows: readonly (TableRecord | undefined)[];
 	sort: Sort | undefined;
 	onSort: (column: TableColumn) => void;
 	selected: string | undefined;
 	current: string | undefined;
 	chooser: Chooser | undefined;
-	// Hears the indices of the rows mounted: a window loads their pages.
 	onRange: ((indices: readonly number[]) => void) | undefined;
 	onOpen: ((id: string) => void) | undefined;
 	onEdit: ((id: string, key: string, value: CellValue) => unknown) | undefined;
 	painted: boolean;
-	// The read waits: a read not asked for yet stands painted and still, not busy.
 	busy: boolean;
 	more: Read<unknown> | undefined;
 	label: string | undefined;
 	drag: DragSource | undefined;
 	movable: Movable | undefined;
-	// The acts column: the rows have an act, a menu.
 	hasAct: boolean;
 	menu: boolean;
 }) {
 	const { columns, rows, sort, painted, chooser } = props;
 	useTouchHold(props.drag !== undefined || props.movable !== undefined);
 	const words = useWords();
-	// The cursor's columns: a tick column leads them, the acts column follows
-	// them as the last stop. The leading cell is column `shift`.
 	const acting = props.hasAct || props.menu;
 	const stops: readonly (string | symbol)[] = [
 		...(chooser ? [TICK_STOP] : []),
@@ -1003,7 +861,6 @@ function Grid(props: {
 		return map;
 	}, [rows]);
 	const indexOf = (id: string | undefined) => places.get(id ?? "") ?? -1;
-	// No cursor set yet stands at the first cell.
 	const [cursor, setCursor] = useState<CursorCell>();
 	const cursorAt = (row: number, column: number) =>
 		setCursor({
@@ -1011,9 +868,6 @@ function Grid(props: {
 			stop: stops[column],
 			place: { row, column },
 		});
-	// The cursor's cell in its edit: `started` from the keyboard or a tap, its
-	// control mounted afresh (focused), or `entered` when focus
-	// reached a control the pointer already showed.
 	const [editing, setEditing] = useState<"started" | "entered">();
 	const start = (id: string, column: number) => {
 		cursorAt(indexOf(id), column);
@@ -1035,9 +889,6 @@ function Grid(props: {
 				: Math.min(fallback.column, Math.max(stops.length - 1, 0)),
 	};
 	const edits = props.onEdit !== undefined;
-	// The characters of each column's widest value among the rows loaded, none
-	// before any lands, so the fixed grid gives a column the room its values
-	// take (`columnFloor`).
 	const fits = useMemo(() => {
 		const loaded = painted ? [] : rows.filter((row) => row !== undefined);
 		if (loaded.length === 0) return [];
@@ -1048,23 +899,15 @@ function Grid(props: {
 		);
 	}, [columns, rows, painted]);
 
-	// A cell carries its row's id, not its place: a row landing above it
-	// would render every row below it with a new place.
 	const cellAt = (id: string, column: number) =>
 		frame.current?.querySelector<HTMLElement>(
 			`td[data-row="${CSS.escape(id)}"][data-column="${column}"]`,
 		);
-	// The cursor moves first and its cell takes focus once the row stands: a row
-	// the window had not mounted is kept by the cursor, drawn by this render.
 	const [wanted, setWanted] = useState<Cursor>();
 	const focusCell = (row: number, column: number) => {
 		cursorAt(row, column);
 		setWanted({ row, column });
 	};
-	// The cell scrolls clear of the frozen columns it would stand under, by the
-	// scroller's padding at its start; a frozen cell stands in place, so it
-	// scrolls nothing.
-	// A row of a window not loaded yet takes the focus once its page lands.
 	const wantedId = wanted ? rows[wanted.row]?.id : undefined;
 	useLayoutEffect(() => {
 		if (!wanted) return;
@@ -1083,16 +926,11 @@ function Grid(props: {
 	};
 	const edit = (row: TableRecord, column: TableColumn, value: CellValue) =>
 		props.onEdit?.(row.id, column.key, value);
-	// The rows a Shift-arrow run ticks, from where it began to where it stands;
-	// any other move, tick or press ends the run.
 	const run = useRef<{ from: number; to: number }>(undefined);
 	const tick = (row: TableRecord, on: boolean) => {
 		run.current = undefined;
 		chooser?.tick(row.id, on);
 	};
-	// A Shift-arrow takes the ticks along with the cursor: the rows between the
-	// run's start and the cursor are ticked (the loaded ones that can be) and
-	// the rows it leaves behind by turning back are unticked.
 	const extend = (from: number, to: number) => {
 		const was = run.current ?? { from, to: from };
 		const now = { from: was.from, to };
@@ -1103,9 +941,6 @@ function Grid(props: {
 		chooser?.tickSet(on, off);
 		run.current = now;
 	};
-	// PageUp and PageDown move by the rows in view less one. The view's height
-	// over a row's is read here because CSS cannot say how many rows a scroller
-	// holds.
 	const pageOf = (cell: HTMLElement) =>
 		pageRows(
 			scroll?.holder.current?.clientHeight ?? window.innerHeight,
@@ -1121,14 +956,11 @@ function Grid(props: {
 		if (row < 0) return;
 		const column = Number(cell.dataset.column);
 		const same = row === at.row && column === at.column;
-		// A focus on the cursor's own cell sets nothing.
 		if (!same) cursorAt(row, column);
-		// The started edit's control taking focus keeps it started.
 		setEditing((now) =>
 			inEdit(target) ? (same && now) || "entered" : undefined,
 		);
 	};
-	// Leaving a typed edit for anywhere outside its cell ends it.
 	const onBlur = (event: FocusEvent) => {
 		const { target, relatedTarget } = event;
 		if (!(target instanceof HTMLInputElement)) return;
@@ -1145,15 +977,11 @@ function Grid(props: {
 		const row = indexOf(cell.dataset.row);
 		const column = Number(cell.dataset.column);
 		const record = rows[row];
-		// The tick column has no field, nor has the acts column.
 		const place = column - shift;
 		const field = columns[place];
 		const onActs = column === actsAt;
 		if (!record || (!field && column >= shift && !onActs)) return;
 		if (inEdit(target)) {
-			// An open edit: Enter has committed and Escape put the value back and
-			// ended the moment, so the field leaving for its cell commits nothing
-			// more.
 			if (
 				(event.key === "Enter" || event.key === "Escape") &&
 				target instanceof HTMLInputElement
@@ -1164,19 +992,16 @@ function Grid(props: {
 			}
 			return;
 		}
-		// Alt with Up, Down, Home or End moves the row where the pointer would.
 		const step = props.movable ? stepKey(event) : undefined;
 		if (step && props.movable) {
 			event.preventDefault();
 			const moved = stepOf(props.movable.ids(), record.id, step);
 			if (moved) {
 				props.movable.move(record.id, moved);
-				// The cursor holds the record, so it follows it to its new place.
 				setWanted({ row: moved.index, column });
 			}
 			return;
 		}
-		// The Context Menu key (or Shift+F10) opens the row's menu.
 		if (
 			event.key === "ContextMenu" ||
 			(event.shiftKey && event.key === "F10")
@@ -1190,8 +1015,6 @@ function Grid(props: {
 			columns: stops.length,
 			page: pageOf(cell),
 		});
-		// The leading link answers Enter and Space itself; the
-		// arrows move the cursor from them as from their cell.
 		if (target !== cell && !to) return;
 		if (to) {
 			event.preventDefault();
@@ -1207,7 +1030,6 @@ function Grid(props: {
 		const enter = event.key === "Enter";
 		const space = event.key === " ";
 		const x = event.key.toLowerCase() === "x";
-		// The acts cell presses its act, else its menu.
 		if (onActs) {
 			if (!enter && !space) return;
 			event.preventDefault();
@@ -1217,8 +1039,6 @@ function Grid(props: {
 			);
 			return;
 		}
-		// Shift+Enter runs the row's act from any cell; Enter does where the
-		// row opens nothing (and the cell is not the tick's, which Enter ticks).
 		if (
 			enter &&
 			record.act &&
@@ -1234,7 +1054,6 @@ function Grid(props: {
 				tick(record, !chooser?.ticked(record.id));
 			}
 		};
-		// The tick column's cell ticks on Enter, Space and `x`.
 		if (!field) {
 			if (!enter && !space && !x) return;
 			event.preventDefault();
@@ -1247,8 +1066,6 @@ function Grid(props: {
 			start(record.id, column);
 			return;
 		}
-		// Space and `x` tick the row of a table that chooses. Without `choose`
-		// Space is not claimed.
 		if (chooser && (x || space)) {
 			event.preventDefault();
 			toggle();
@@ -1260,16 +1077,12 @@ function Grid(props: {
 		if (link) link.click();
 		else open(record);
 	};
-	// Presses the control a row's acts cell holds: what a key on the row does is
-	// what a press on it does, wiring and all.
 	const pressIn = (cell: HTMLElement, control: string) =>
 		cell.closest("tr")?.querySelector<HTMLElement>(control)?.click();
-	// What a drag of a row carries: the pick when it is ticked, else itself.
 	const dragged = (id: string): Dragged => ({
 		kind: props.drag?.kind ?? "",
 		picked: chooser?.ticked(id) ? chooser.pick : { ids: [id] },
 	});
-	// A press that moves a row drags it, to a drop or within the grid.
 	const onPointerDown = (event: PointerEvent) => {
 		if (!props.drag && !props.movable) return;
 		const { target } = event;
@@ -1295,15 +1108,10 @@ function Grid(props: {
 			};
 		});
 	};
-	// A press on a row opens it, unless it lands on an editable cell (which it
-	// starts editing, its box and a cell already editing answering the press
-	// themselves), the tick cell or the leading cell's link.
 	const onClick = (event: MouseEvent, row: TableRecord) => {
 		run.current = undefined;
 		const { target } = event;
 		if (!(target instanceof HTMLElement)) return;
-		// A press in the row's more menu, a portal, reaches the row through
-		// React's tree alone.
 		if (!event.currentTarget.contains(target)) return;
 		const editable = target.closest<HTMLElement>("td[data-edit]");
 		if (editable) {
@@ -1329,14 +1137,10 @@ function Grid(props: {
 		click: (event, row) => latest.current.click(event, row),
 		tick: (row, on) => latest.current.tick(row, on),
 	}));
-	// The head tick reaches the rows that can be ticked; with none it is off.
 	const reach = tickable(rows.filter((one) => one !== undefined)).length > 0;
 
-	// A row's key: its id, else its place (a painted row, or a window's row not
-	// loaded; `~` keeps it from an id).
 	const keyAt = (index: number) =>
 		painted ? index : (rows[index]?.id ?? `~${index}`);
-	// Built by index, so a long grid builds only the rows its Window mounts.
 	const rowAt = (index: number) => {
 		const row = rows[index];
 		return painted || !row ? (
@@ -1394,7 +1198,6 @@ function Grid(props: {
 					onBlur={onBlur}
 					onKeyDown={onKeyDown}
 					onPointerDown={onPointerDown}
-					// The leading link is not dragged by the browser: the press drags the row.
 					onDragStart={
 						props.drag || props.movable
 							? (event) => event.preventDefault()
@@ -1459,8 +1262,6 @@ function Grid(props: {
 										cn(TABLE_FROZEN, FROZEN, FROZEN_END),
 									)}
 								>
-									{/* The header names the column in text (axe: a th needs
-									    text), visually hidden: the acts' icons say the rest. */}
 									<div
 										className={cn(
 											HEAD_FLOOR,
@@ -1504,23 +1305,16 @@ function Grid(props: {
 	);
 }
 
-// The grid's columns, at the widths its cells keep; the acts column a target
-// for each icon it holds.
 function Cols(props: {
 	columns: readonly TableColumn[];
 	choosing: boolean;
 	acts: number;
-	// The characters of each column's widest value among the rows loaded, by
-	// column; none before any lands.
 	fits: readonly (number | undefined)[];
 }) {
 	return (
 		<colgroup>
 			{props.choosing ? <col className={TICK_WIDTH} /> : null}
 			{props.columns.map((column, at) => {
-				// A column whose header has a word the short measure cannot hold, or a
-				// figure column with no width, stands at its own floor
-				// (`columnAsked`), the others at their width.
 				const asked = columnAsked(column, ageWidest(), props.fits[at]);
 				const width = columnWidth(column);
 				return (
@@ -1538,8 +1332,6 @@ function Cols(props: {
 	);
 }
 
-// The next page while it loads: `PAINT_ROWS` painted rows at the grid's
-// columns, in a grid of their own under the loaded one.
 function MorePage(props: {
 	columns: readonly TableColumn[];
 	choosing: boolean;
@@ -1589,7 +1381,6 @@ function HeadCell(props: {
 	column: TableColumn;
 	sort: Sort | undefined;
 	frozen: boolean;
-	// A tick column stands before it.
 	shifted: boolean;
 	onSort: () => void;
 }) {
@@ -1671,15 +1462,10 @@ function HeadCell(props: {
 	);
 }
 
-// An age cell's words, read off the shared clock: the cell draws again only
-// when they change.
 function Age(props: { moment: string }) {
 	return useClock((now) => age(props.moment, now));
 }
 
-// A cell at rest: the leading cell the record's name (its link when it has
-// one) with its change mark ahead of it and its warning after it, and its
-// tick's reason under that line, the others by their column's kind.
 function CellValueView(props: {
 	column: TableColumn;
 	cell: TableCell | undefined;
@@ -1725,8 +1511,6 @@ function CellValueView(props: {
 					</span>
 				</span>
 			);
-		// The change mark stands on the name's line and the reason under the
-		// name, both starting where the name does.
 		if (props.change === undefined) return stack;
 		return (
 			<span className={cn(TABLE_NAME, CHANGE_LEAD)}>
@@ -1739,8 +1523,6 @@ function CellValueView(props: {
 	}
 	switch (column.kind) {
 		case "status": {
-			// A `status` column gives a `StatusMark`, the kind's contract, which
-			// its `cell` type (any `TableCell`) does not carry.
 			const status = cell as StatusMark;
 			return <StatusBase tone={status.tone} label={status.label} />;
 		}
@@ -1813,8 +1595,6 @@ function CellValueView(props: {
 	}
 }
 
-// A cell's edit in place: the Input of its column's kind. The cell sets its
-// fit, its name and its tab stop.
 function CellEdit(props: {
 	column: TableColumn;
 	cell: TableCell | undefined;
@@ -1841,8 +1621,6 @@ function CellEdit(props: {
 	);
 }
 
-// A painted cell by its column's kind: a number, an age or an id as a figure's
-// filler, a status as its painted mark, a chip as a box, the rest as the text a column holds.
 function PaintedCell(props: {
 	column: TableColumn;
 	leading: boolean;
@@ -1893,13 +1671,10 @@ function PaintedCell(props: {
 	}
 }
 
-// A painted row: the loaded row's cells at their boxes, each painted by its
-// column's kind, the row inert.
 function PaintedRow(props: {
 	index: number;
 	columns: readonly TableColumn[];
 	choosing: boolean;
-	// The acts column stands, empty, so the loaded row lands in the same boxes.
 	acts: boolean;
 }) {
 	return (
@@ -1961,7 +1736,6 @@ function PaintedRow(props: {
 	);
 }
 
-// On touch: the sort's pick over one Row per record.
 function Phone(props: {
 	columns: readonly TableColumn[];
 	rows: readonly TableRecord[];
@@ -1973,7 +1747,6 @@ function Phone(props: {
 	chooser: Chooser | undefined;
 	painted: boolean;
 	more: Read<unknown> | undefined;
-	// A record over the placeholder, the next page's painted rows.
 	blank: TableRecord | undefined;
 	drag: DragSource | undefined;
 	movable: Movable | undefined;
@@ -1983,12 +1756,8 @@ function Phone(props: {
 }) {
 	const words = useWords();
 	const { columns, sort, chooser } = props;
-	// The sheet the rows stand on and window in.
 	const box = useRef<HTMLDivElement>(null);
 	const [leading, ...rest] = columns;
-	// Every status column is a status badge, its tone mark before its word; the
-	// first leads the row's facts. Several say their column ("Staging: Passing"),
-	// as the words of any kind that stands more than once do (`touchNamed`).
 	const statuses = rest.filter((column) => column.kind === "status");
 	const chip = rest.find((column) => column.kind === "chip");
 	const ageColumn = rest.find((column) => column.kind === "age");
@@ -1996,13 +1765,10 @@ function Phone(props: {
 		(column) =>
 			column.kind !== "status" && column !== chip && column !== ageColumn,
 	);
-	// A column of changes (a value before and after) and a column that wraps (a
-	// sentence a cut badge would hide) are the row's line, not facts.
 	const sentence = (column: TableColumn) =>
 		column.kind === "change" || column.wrap === true;
 	const lined = meta.some(sentence);
 	const stated = meta.filter((column) => column.wrap !== true);
-	// The columns whose values say their label: each of several alike.
 	const named = touchNamed(stated);
 	const sortable = columns.filter((column) => column.sortable);
 	const sortedBy = sortable.find((column) => column.key === sort?.key);
@@ -2033,16 +1799,9 @@ function Phone(props: {
 	const cell = (record: TableRecord, column: TableColumn | undefined) =>
 		column ? record.cells[column.key] : undefined;
 	const { onOpen, painted } = props;
-	// A field is given only when a column fills it, so the painted rows stand
-	// in the shape the loaded ones draw; a mark whose cell the placeholder does
-	// not shape (a status, a chip, an age) is given by its column instead.
 	const rowOf = (record: TableRecord, painted: boolean): RowItem => {
-		// A region that throws on the painted record answers the record, which a
-		// painted row reads as filler whatever `R` is.
 		const region = <R,>(fn: (one: TableRecord) => R): R =>
 			painted ? (painting(fn, record) as R) : fn(record);
-		// The facts in the order the row leads with them: the statuses, what is
-		// wrong, the chip, then the other values.
 		const facts: Fact[] = [];
 		for (const status of statuses) {
 			const state = region((one) => {
@@ -2066,8 +1825,6 @@ function Phone(props: {
 			});
 			if (kind) facts.push(kind);
 		}
-		// The values too long to stand as a fact (`touchFacts`), said whole in the
-		// row's line.
 		const long: string[] = [];
 		if (stated.length || chooser) {
 			const split = region((one) => {
@@ -2085,23 +1842,15 @@ function Phone(props: {
 							: word;
 					})
 					.filter((part) => part !== "");
-				// The tick draws a blocked reason itself; with none, the rule's
-				// move is the reason.
 				const moved = one.blocked === undefined ? chooseReason(one) : undefined;
 				const split = touchFacts(parts, moved);
 				return split.facts.length || split.said.length ? split : undefined;
 			});
-			// A region that threw over the filler is one filler fact.
 			if (isTouchSplit(split)) {
 				facts.push(...split.facts);
 				long.push(...split.said);
 			} else if (split !== undefined) facts.push("");
 		}
-		// What changed is a sentence ("Payload None → 1 page"), and so is a wrap
-		// column's text and a value too long for a fact: never a fact, the row's
-		// `line`, wrapping whole where touch cannot read a cut badge, the sentences
-		// joined by "; ". A painted row paints its one filler where such a column
-		// stands.
 		const said = lined
 			? painted
 				? ""
@@ -2124,8 +1873,6 @@ function Phone(props: {
 			title: region((one) =>
 				leading ? shown(leading, cell(one, leading)) : one.id,
 			),
-			// A tick draws a blocked reason itself (`Row`'s `check.blocked`);
-			// the reason of a moved tick leads the row's facts.
 			leading: chooser
 				? {
 						check: {
@@ -2137,7 +1884,6 @@ function Phone(props: {
 				: undefined,
 			facts: facts.length ? facts : undefined,
 			line: said === "" && !painted ? undefined : said,
-			// The row words its age moment and keeps it current itself.
 			trailing: ageColumn
 				? region((one) => {
 						if (painted) return { age: "" };
@@ -2147,11 +1893,9 @@ function Phone(props: {
 				: undefined,
 			change: props.changes ? record.change : undefined,
 			href: props.links ? record.href : undefined,
-			// The row's act and menu, and the drag it carries and the drop it is.
 			act: painted
 				? undefined
-				: // The record holds the act the row region gave, the platform's.
-					(record.act as IconAct | IconLinkAct | undefined),
+				: (record.act as IconAct | IconLinkAct | undefined),
 			more: painted ? undefined : record.more,
 			drag: painted
 				? undefined
@@ -2162,12 +1906,10 @@ function Phone(props: {
 							: { ids: [record.id] },
 					},
 			drop: painted ? undefined : record.drop,
-			// The open record is current; the others, at their `href`.
 			selected:
 				record.id === props.selected ||
 				record.id === props.current ||
 				undefined,
-			// A row with `href` goes there; the others open through `onOpen`.
 			onOpen: onOpen ? () => onOpen(record.id) : undefined,
 		};
 	};

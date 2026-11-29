@@ -26,22 +26,17 @@ import { FilterChip, type FilterProp, FiltersAct } from "./filters.tsx";
 
 const STRIP = "flex flex-col";
 const ROW = "flex flex-wrap items-center";
-// The acts row yields inside the strip's row, so a field trigger wider than the
-// line truncates its value instead of holding the row at its full label, and
-// keeps the row's end whatever the search leaves.
 const ACTS = "min-w-0 ms-auto";
-// The tabs yield inside the row and scroll sideways in their own box.
 const TABS = "flex";
-// The chips line under the row carries the room above the hairline below it.
 const CHIPS = "pb-gap";
 
 /** A strip of controls over a list. */
 export interface ToolbarProps extends Closed {
-	/** The views of the list, each a label and the `href` it opens, drawn first in the row, before the filters and acts, as a `Picker` in `fit: segments` draws links (pill tabs at the `control` height on no track ground): the one the location selects is marked, and a press opens its href in place. On touch, where the row wraps, they take the first line whole and scroll sideways, and the search its own line. */
+	/** The views of the list, each a label and the `href` it opens, drawn first in the row, before the filters and acts, as a `Picker` in `fit: segments` draws links (pill tabs at the `control` height on no track ground): the one the location selects is marked, and a press opens its href in place. */
 	tabs?: readonly LinkSegment[];
 	/** The search box: its value, what it hears and its hint. Absent, the strip has none. */
 	search?: ToolbarSearch;
-	/** The filters, each a `Picker`'s own props (its `label`, which names it and no other filter, `options` as a list or a read, `value` and `onChange`; a `value` that is an array picks several). On touch every filter folds; on the desktop two or fewer stand beside the acts as picks and three or more fold, all of them, behind one Filters act that opens them as labelled picks (a popover, a sheet on touch) and shows the count of those set, a removable chip for each one set in the chips row. */
+	/** The filters, each a `Picker`'s own props (its `label`, which names it and no other filter, `options` as a list or a read, `value` and `onChange`; a `value` that is an array picks several). */
 	filters?: readonly FilterProp[];
 	/** The applied filters of the app's own, each a removable `Chip`, in a row under the search and the acts, after the filters' chips. */
 	chips?: readonly ToolbarChip[];
@@ -61,8 +56,6 @@ export function Toolbar({
 	const touch = useTouch();
 	const folded = filtersFold(filters.length, touch);
 	const set = filters.filter(filterSet);
-	// The chips row is a block of the page: the viewer's filter bringing the first
-	// chip or removing the last moves what follows.
 	const applied = (folded ? set.length : 0) + (chips?.length ?? 0);
 	return (
 		<div className={STRIP}>
@@ -91,14 +84,11 @@ export function Toolbar({
 							filters.map((filter) => (
 								<HeldPicker
 									key={filter.label}
-									// A pick of several holds strings, whose `string[]` change the
-									// picker's `(string | null)[]` one cannot take; it never gives null.
 									{...(filter as PickerMenuProps<string | null>)}
 									fit="bar"
 								/>
 							))
 						)}
-						{/* The strip names the controls in its acts: each reads its label as its name. */}
 						<FieldOwned value>{children}</FieldOwned>
 					</div>
 				) : null}

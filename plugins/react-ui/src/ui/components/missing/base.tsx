@@ -6,8 +6,6 @@ import { use } from "react";
 import { BackRoute, PlaceTrail } from "../../lib/container.ts";
 import { EmptyBase, type EmptyFit } from "../../lib/empty.tsx";
 
-// The Back link of a Pane's read that answers not found: to the route its
-// Pane gives (`BackRoute`), else the current place's route; none with neither.
 function useBackAct(): LinkAct | undefined {
 	const words = useWords();
 	const screen = use(BackRoute);
@@ -17,7 +15,7 @@ function useBackAct(): LinkAct | undefined {
 	return { label: words.back, href };
 }
 
-/** The missing shape every read that answers not found draws, and the page for an address nothing serves. Outside the package's exports: `fit` and `fill` are the reads' alone, where its form stands and whether its line fills the box it stands in; `noun` words the sentence for the kind of record (the Pane's), `sentence` replaces it. The way back is the Pane's: a Pane's own frame (`headed`) offers it, any other frame says the sentence alone. */
+/** The missing shape every read that answers not found draws, and the page for an address nothing serves. */
 export function MissingBase(props: {
 	fit?: EmptyFit;
 	headed?: boolean;

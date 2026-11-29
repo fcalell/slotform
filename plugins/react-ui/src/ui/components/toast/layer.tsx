@@ -1,8 +1,6 @@
 import { Toast as Control } from "@base-ui/react/toast";
 import { type ToastData, ToastEntry } from "../../lib/toast.ts";
 
-// The stack's anchor at the layer's corner, a toast wide: each toast stands
-// on its foot, raised by Base UI's offset.
 const ANCHOR = "relative w-toast max-w-full";
 
 import { Toast } from "./index.tsx";

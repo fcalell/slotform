@@ -13,7 +13,6 @@ const FOOT =
 	"absolute bottom-page inset-x-0 flex justify-center pointer-events-none";
 const ACT = "pointer-events-auto";
 
-// The zoom stack: docs/architecture/plugins/react-ui.md, "Canvas".
 function ZoomButtons({
 	atMax = false,
 	atMin = false,
@@ -58,7 +57,6 @@ function ZoomButtons({
 	);
 }
 
-// The stack of a loaded canvas, its ends of the scale read from the viewport.
 export function ZoomStack({
 	viewport,
 	onFit,
@@ -70,8 +68,6 @@ export function ZoomStack({
 	onFit: () => void;
 	minZoom: number;
 	onArrange?: () => void;
-	// What the buttons zoom about: the focused node, else nothing, which is the
-	// pane's centre.
 	anchor: () => About | undefined;
 }) {
 	const atMax = useViewportValue(viewport, (view) => view.k >= EXTENT[1]);
@@ -89,15 +85,10 @@ export function ZoomStack({
 	);
 }
 
-// The stack a waiting canvas draws: the loaded stack's buttons, with `arrange`
-// where the canvas can move nodes, so nothing changes when the graph arrives.
 export function ZoomPainted({ arrange }: { arrange: boolean }) {
 	return <ZoomButtons arrange={arrange} />;
 }
 
-// The canvas's act, at the foot's centre. It adds, never removes, so its
-// `destructive` and `quiet` flags are not read. A fit stays clear of it
-// (`data-clear`).
 export function ActFoot({ act }: { act: Act | LinkAct }) {
 	return (
 		<div data-no-pan className={FOOT}>

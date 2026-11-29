@@ -11,7 +11,6 @@ import {
 } from "react";
 import type { VarStyle } from "./style.ts";
 
-// The mark's size the new one grows from and the old one leaves toward.
 const MARK_FROM = 0.6;
 
 interface Leaving {
@@ -20,7 +19,7 @@ interface Leaving {
 	shift: number;
 }
 
-/** A value that changes while shown (a mark, a figure, a label): when `id` changes the new one enters and the old one, held for the rung, leaves over it (`SWAP_IN`, `SWAP_OUT`). With `of`, its number, the old leaves and the new rises by the sign of the change (a figure rolls, in a clipped box); with `scale`, a mark swaps: the old one leaves over `fast` and the new one then grows from 0.6, so the two are never drawn together; with neither it is a cross-fade. It mounts at rest: a value that arrives (a waiting shape's switch to its loaded one) is the settle's, never a swap. */
+/** A value that changes while shown (a mark, a figure, a label): when `id` changes the new one enters and the old one, held for the rung, leaves over it (`SWAP_IN`, `SWAP_OUT`). */
 export function Swap(props: {
 	id: string;
 	of?: number;
@@ -30,7 +29,6 @@ export function Swap(props: {
 	const { id, of, scale, children } = props;
 	const [at, setAt] = useState({ id, of });
 	const [leaving, setLeaving] = useState<Leaving>();
-	// What the last commit drew, which is what leaves.
 	const drawn = useRef<ReactNode>(children);
 	useLayoutEffect(() => {
 		drawn.current = children;
@@ -48,9 +46,6 @@ export function Swap(props: {
 	}
 	useEffect(() => {
 		if (!leaving) return;
-		// No `animationend` ends the leave: an animation that never runs (under a
-		// `display: none` ancestor) or is cut fires none, and the old one would
-		// stand with the box taking no press; a mark's leave is two animations.
 		const timer = setTimeout(
 			() => setLeaving(undefined),
 			scale ? 2 * tuned.fast : tuned.fast,
@@ -60,8 +55,6 @@ export function Swap(props: {
 	const style = (shift: number, enters = false): VarStyle => ({
 		...(shift === 0 ? {} : { "--swap-y": shift }),
 		...(scale ? { "--swap-scale": MARK_FROM } : {}),
-		// A mark's new one waits for the old one to be gone (`fast`; 0 under
-		// reduced motion, so it stands at once).
 		...(scale && enters
 			? { animationDelay: "var(--transition-duration-fast)" }
 			: {}),
@@ -70,8 +63,6 @@ export function Swap(props: {
 		<span
 			className={cn(
 				"inline-flex",
-				// Positioned only while the old one leaves: at rest it must not stand
-				// over a row's hit, which it would take the press from.
 				leaving && "relative pointer-events-none",
 				of !== undefined && "overflow-clip",
 			)}

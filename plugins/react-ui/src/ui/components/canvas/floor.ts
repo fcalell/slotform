@@ -8,18 +8,12 @@ import {
 import { type Box, spreadBoxes } from "./geometry.ts";
 import { EXTENT } from "./view.ts";
 
-// A node's text floor: docs/architecture/plugins/react-ui.md, "Canvas".
 export const TEXT_FLOOR = Math.round(
 	BODY_SIZE.desktop * TYPE_SCALE.caption.size,
 );
 
-// Between the full node (zoom 1 and up) and the glyph alone, a node under zoom 1
-// is its overview: the glyph with its name beside it, at the floor size. This is
-// the lowest zoom the overview stands at before a graph raises it; under it a
-// node is its glyph alone. Raised, never lowered, by `overviewFloorFor`.
 export const OVERVIEW_FLOOR = 0.5;
 
-// The variable that holds a part at its own size on screen: docs/architecture/plugins/react-ui.md, "Canvas".
 export const UNZOOM_VAR = "--canvas-unzoom";
 export const UNZOOM = { scale: `var(${UNZOOM_VAR})` };
 
@@ -27,13 +21,6 @@ export function belowFloor(zoom: number, text: number, floor: number): boolean {
 	return zoom * text < floor;
 }
 
-// The lowest zoom at which no two glyphs of `glyph` px stand closer than `2 * pair`
-// px, with every route between two of them as long as that gap: the glyph and the
-// gap over the smallest distance between two node centres, measured as the
-// larger of the two axes' gaps (two squares touch when both gaps are under their
-// size). A route runs between the nodes' routing boxes (`routeSide`), each up to
-// `pair` flow units wider than its glyph, so the distance counts less that
-// rounding and the edges between glyphs keep a stretch to draw.
 export function minZoomFor(
 	boxes: readonly Box[],
 	glyph: number,
@@ -56,22 +43,10 @@ export function minZoomFor(
 	return Math.min(1, Math.max(lowest, (glyph + 2 * pair) / space));
 }
 
-// The widest a node's name stands on screen at the `meta` text size (px): the
-// short measure in characters of the name's own role, at the sans advance. It is
-// the cap, not the name's own width, so the floor a graph needs does not move
-// with its words.
 export function nameCap(meta: number): number {
 	return Math.ceil(MEASURE_CHARACTERS["measure-short"] * SANS_ADVANCE * meta);
 }
 
-// The zoom under which a graph's nodes are their glyphs alone: the overview's
-// floor, at least `OVERVIEW_FLOOR` and the lowest zoom at which no two overview
-// forms stand closer than `air`. A form is its glyph, the `gap` after it and
-// its name at the cap, `width` px wide in all, `glyph` px high; on screen two
-// forms clear each other when their centres stand `width + air` apart across or
-// `glyph + air` apart down, and each pair asks the nearer of the two zooms
-// that reach one of them. A pair whose centres coincide, or a floor of 1 or more,
-// leaves the graph no overview: the floor is then 1, the full node's own.
 export function overviewFloorFor(
 	boxes: readonly Box[],
 	glyph: number,
@@ -95,10 +70,6 @@ export function overviewFloorFor(
 	return Math.min(1, Math.max(OVERVIEW_FLOOR, need));
 }
 
-// The side, in flow units, of the box a node's edges and frames route to under
-// the floor: its glyph's size on screen over the zoom, rounded up to a multiple
-// of `step` so a wheel tick between two multiples routes nothing again. Above
-// the floor it is 0 and a node routes to its card.
 export function routeSide(zoom: number, glyph: number, step: number): number {
 	if (!belowFloor(zoom, TEXT_FLOOR, TEXT_FLOOR)) return 0;
 	return Math.ceil(glyph / zoom / step) * step;
@@ -121,14 +92,6 @@ function glyphBoxes(
 	);
 }
 
-// What a graph draws, routes to and frames at a routing side (`routeSide`).
-// Above the floor (side 0): the cards and the empty groups as they stand, the
-// head and the padding as measured. Under it a group's head and padding draw at
-// their own size on screen, so each grows by the side's step over the glyph,
-// and the boxes spread by that growth (`spreadBoxes`) so no grown head stands
-// over a node outside its group: `cards` is where each node then draws, and
-// `boxes` what the router meets, each node's glyph square on its card's centre
-// and each empty group's spread box.
 export function glyphTier(
 	cards: ReadonlyMap<string, Box>,
 	holes: ReadonlyMap<string, Box>,

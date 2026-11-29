@@ -37,7 +37,7 @@ export interface WaveformProps extends Closed {
 	duration: number;
 	/** The playhead's place in seconds: the played part up to it stands in the accent, the rest in the edge. */
 	at: number;
-	/** Hears the second the viewer lets the playhead go at. A drag holds the pointer as the playhead and seeks once, on release (a plain press is a drag that does not move); Left and Down move it back five seconds, Right and Up forward (Shift: one), Page Up and Page Down thirty, Home and End to the ends, each a seek at once. Return the seek's promise and the playhead holds while it pends; a refusal puts it back, with its reason. The playhead only moves when `at` does. */
+	/** Hears the second the viewer lets the playhead go at. */
 	onSeek: (seconds: number) => unknown;
 	/** `bar` stands at the control's height (a bar, the player dock); `record`, the default, at the waveform size. */
 	fit?: WaveformFit;
@@ -53,10 +53,9 @@ interface Measured {
 	ratio: number;
 }
 
-/** The peaks of a track drawn on a canvas as columns, the played part in the accent and the rest in the edge, with a playhead; a slider the pointer and the keys seek along. Standing in a bar it is the player dock's seek; at record height it stands alone in a `Pane` or a `Card`. */
+/** The peaks of a track drawn on a canvas as columns, the played part in the accent and the rest in the edge, with a playhead; a slider the pointer and the keys seek along. */
 export function Waveform(props: WaveformProps) {
 	const { label, duration, onSeek, fit = "record" } = props;
-	// The pointer holds the playhead while it drags; the seek lands on release.
 	const [pointer, hold] = useState<number>();
 	const draft = useHeldDraft(props.at);
 	const at = pointer ?? draft.value;
@@ -88,7 +87,6 @@ export function Waveform(props: WaveformProps) {
 		context.clearRect(0, 0, width, height);
 		if (width <= 0 || height <= 0) return;
 
-		// The roles' values are read off the element once per mode, not per frame.
 		if (ink.current.version !== inkVersion()) {
 			ink.current = { version: inkVersion(), roles: new Map() };
 		}
@@ -126,8 +124,6 @@ export function Waveform(props: WaveformProps) {
 		if (!frame.current) frame.current = requestAnimationFrame(draw);
 	}, [draw]);
 
-	// Every render hands the draw its latest props; the draw itself is one frame
-	// later, however many renders came.
 	useLayoutEffect(() => {
 		latest.current = { ...props, at };
 		schedule();
@@ -136,8 +132,6 @@ export function Waveform(props: WaveformProps) {
 	useEffect(() => {
 		const element = root.current;
 		if (!element) return;
-		// The canvas's backing store is its box in device pixels, which only the
-		// layout knows: CSS cannot size a bitmap.
 		const measure = () => {
 			const box = element.getBoundingClientRect();
 			size.current = { ...size.current, width: box.width, height: box.height };

@@ -4,8 +4,6 @@ The web half of the Slotform design system: the CLI plugin that renders `@slotfo
 contract into `.slotform/app.css` on Tailwind v4, loads the fonts, sets the mode before first paint,
 and mounts the words.
 
-How it is built: [docs/architecture/plugins/react-ui.md](../../docs/architecture/plugins/react-ui.md).
-
 ## Install
 
 ```bash
@@ -14,7 +12,7 @@ slotform add react-ui
 
 Peer dependencies: `react` and `react-dom` `^19.2.0`. The config needs `vite()` and `react()`
 beside it. `tailwindcss` and `@tailwindcss/vite` are optional peers that `reactUi()` writes into the
-app ([From npm](../../docs/architecture/consumer-project.md#from-npm)).
+app.
 
 ```ts
 // slotform.config.ts

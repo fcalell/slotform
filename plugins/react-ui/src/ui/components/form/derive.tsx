@@ -13,21 +13,19 @@ import { type FormFrameProps, useFormBar } from "./base.tsx";
 import type { FormProps } from "./index.tsx";
 import { SavedSecret } from "./saved.tsx";
 
-/** What a derived form draws: the structure `FormRows` and `useFormBar` take, the reads its bar paints under besides the form's own (the ability its `can` asks), and `clear`, which drops the viewer's edits and the refusals they drew. */
 interface DerivedFrame {
 	frame: FormFrameProps;
 	outer: readonly unknown[];
 	clear: () => void;
 }
 
-/** A derivation over no form (a sheet with none): nothing to draw, and the `clear` a sheet calls as it opens. */
 interface NoFrame {
 	frame?: undefined;
 	outer?: undefined;
 	clear: () => void;
 }
 
-/** The derivation of a form over its procedure: its fields, its bar and its read,  as the structure a `Form`, a `Gate` or a `Sheet` draws. Without props (a sheet with no form) it draws nothing. `stays`: the form stays on its page after a send (a `Form`, a `Gate`'s), so its fields go back to `values` unless its submit goes `to` a page; a sheet's does not, and the sheet calls `clear` as it opens again. */
+/** The derivation of a form over its procedure: its fields, its bar and its read, as the structure a `Form`, a `Gate` or a `Sheet` draws. */
 export function useDerivedForm<P extends ProcedureCall>(
 	props: FormProps<P>,
 	stays: boolean,
@@ -55,8 +53,6 @@ export function useDerivedForm<P extends ProcedureCall>(
 			disabled={field.disabled}
 			seek={field.seek}
 			onLeave={field.leave}
-			// The body's props take each control at its widest, which a spread of
-			// `controlOf`'s union is not checked against member by member.
 			{...(controlOf(field) as object)}
 		/>
 	);
@@ -90,7 +86,6 @@ export function useDerivedForm<P extends ProcedureCall>(
 	};
 }
 
-// The descriptor of the control a field draws: docs/architecture/ui-core/acts.md, "Forms".
 function controlOf(field: FieldModel) {
 	const { derived, spec, value, options, set, commit, said, saved } = field;
 	const text = (value ?? "") as Datum<string>;
@@ -149,8 +144,6 @@ function controlOf(field: FieldModel) {
 				},
 			};
 		case "secret":
-			// A saved secret says it is saved and how it ends; Replace opens the
-			// empty input, which takes focus.
 			if (saved && !saved.replacing)
 				return {
 					children: (
@@ -228,15 +221,9 @@ function controlOf(field: FieldModel) {
 	}
 }
 
-// A choice hint's options: the model holds them to a list in hand with no
-// empty choice (a fixed `options` or the schema's values, on a field that
-// always holds a value or picks several), which its `Datum` does not say.
 const listedOf = (options: FieldModel["options"]) =>
 	options as readonly Option<string>[];
 
-// A pick of one: the menu, or with a choice hint the option list or the
-// segmented row, whose choices are a list in hand and never the empty one
-// (the model throws otherwise).
 function pickOf(field: FieldModel, value: Datum<string | null>) {
 	const { spec, options, said, set, commit } = field;
 	const done = commit ?? set;
