@@ -1,0 +1,212 @@
+import { Pane } from "@slotform/react-ui/components/pane";
+import { type Row, Section } from "@slotform/react-ui/components/section";
+import { Sheet } from "@slotform/react-ui/components/sheet";
+import { Panes, Shell } from "@slotform/react-ui/components/shell";
+import type { Option, PlaceSpec } from "@slotform/ui-core/descriptors";
+import type { State } from "@slotform/ui-core/roster";
+import { orpc } from "../../app/lib/api.ts";
+import type { Examples } from "../example.ts";
+import { readIn } from "../reads.ts";
+
+const PLACES: PlaceSpec[] = [
+	{ label: "Projects", icon: "Folder", route: "/projects" },
+	{ label: "Deploys", icon: "Rocket", route: "/deploys" },
+	{ label: "Members", icon: "Users", route: "/members" },
+	{ label: "Settings", icon: "Settings", route: "/settings" },
+];
+
+const ROLES: Option<"admin" | "member" | "viewer">[] = [
+	{ value: "admin", label: "Admin", line: "Manages members and settings" },
+	{ value: "member", label: "Member", line: "Creates and edits projects" },
+	{ value: "viewer", label: "Viewer", line: "Reads and comments" },
+];
+
+const PERMISSIONS: Option<"deploy" | "domains" | "billing" | "logs">[] = [
+	{
+		value: "deploy",
+		label: "Deploy to production",
+		line: "Promote a preview and roll back",
+	},
+	{ value: "domains", label: "Manage domains" },
+	{ value: "billing", label: "See billing" },
+	{ value: "logs", label: "Read logs", recommended: true },
+];
+
+const MEMBERS: Row[] = [
+	{
+		key: "ana",
+		leading: { avatar: { name: "Ana Ruiz" } },
+		title: "Ana Ruiz",
+		facts: ["Owner"],
+	},
+	{
+		key: "jonas",
+		leading: { avatar: { name: "Jonas Becker" } },
+		title: "Jonas Becker",
+		facts: ["Admin"],
+	},
+];
+
+const PREVIEWS: Row[] = [
+	{
+		key: "pr-412",
+		leading: { icon: "GitPullRequest" },
+		title: "pr-412.acme.dev",
+		facts: ["fix/cart-totals", "3 d old"],
+	},
+	{
+		key: "pr-398",
+		leading: { icon: "GitPullRequest" },
+		title: "pr-398.acme.dev",
+		facts: ["feat/rate-limits", "9 d old"],
+	},
+	{
+		key: "pr-377",
+		leading: { icon: "GitPullRequest" },
+		title: "pr-377.acme.dev",
+		facts: ["chore/node-24", "21 d old"],
+	},
+];
+
+const invite = (email?: string) => (
+	<Shell places={PLACES}>
+		<Panes title="Members">
+			<Pane>
+				<Section title="Members" items={MEMBERS} />
+				<Sheet
+					open
+					onClose={() => {}}
+					title="Invite members"
+					description="They join Acme once they accept the email."
+					form={{
+						act: orpc.members.invite,
+						values: { email, role: "member", permissions: ["logs"] },
+						fields: {
+							email: { label: "Email" },
+							role: {
+								label: "Role",
+								description: "What they can change.",
+								options: ROLES,
+							},
+							permissions: { label: "Permissions", options: PERMISSIONS },
+						},
+						submit: { label: "Send invite", done: "Invitation sent" },
+					}}
+				/>
+			</Pane>
+		</Panes>
+	</Shell>
+);
+
+const removePreviews = (state: State) => {
+	const read = readIn("sheet/previews", state, PREVIEWS, []);
+	return (
+		<Shell places={PLACES}>
+			<Panes title="Deploys">
+				<Pane>
+					<Section title="Previews" items={PREVIEWS} />
+					<Sheet
+						open
+						onClose={() => {}}
+						title="Remove old previews"
+						description="Previews older than three days stop serving at once."
+						read={read}
+						empty={{ sentence: "No preview is older than three days." }}
+						submit={{
+							label: "Remove 3 previews",
+							destructive: true,
+							onAct: () => {},
+						}}
+					>
+						<Section items={read} />
+					</Sheet>
+				</Pane>
+			</Panes>
+		</Shell>
+	);
+};
+
+export const examples = {
+	invite: {
+		rest: () => invite("jonas.becker@acme.app"),
+		disabled: () => invite(),
+	},
+	removePreviews: {
+		rest: () => removePreviews("rest"),
+		loading: () => removePreviews("loading"),
+		empty: () => removePreviews("empty"),
+		error: () => removePreviews("error"),
+		busy: () => removePreviews("busy"),
+		stale: () => removePreviews("stale"),
+		paused: () => removePreviews("paused"),
+	},
+	recoveryCodes: {
+		rest: () => (
+			<Shell places={PLACES}>
+				<Panes title="Settings">
+					<Pane>
+						<Section
+							title="Sign-in"
+							items={[
+								{
+									key: "passkey",
+									leading: { icon: "KeyRound" },
+									title: "Passkey on this Mac",
+									facts: ["Added today"],
+								},
+							]}
+						/>
+						<Sheet
+							open
+							onClose={() => {}}
+							title="Save your recovery codes"
+							description="Each code signs you in once if you lose your passkey."
+							submit={{ label: "I saved them" }}
+						>
+							<Section
+								items={[
+									{ label: "1", title: { code: "7KQ2-M9XD" } },
+									{ label: "2", title: { code: "P4WN-3HTA" } },
+									{ label: "3", title: { code: "ZB8E-61RC" } },
+								]}
+							/>
+						</Sheet>
+					</Pane>
+				</Panes>
+			</Shell>
+		),
+	},
+	docked: {
+		rest: () => (
+			<Panes title="Domains">
+				<Pane
+					sheet={{
+						open: true,
+						onClose: () => {},
+						title: "Rename domain",
+						description: "Links to the old name redirect for 30 days.",
+						form: {
+							act: orpc.forms.rename,
+							given: { workspaceId: "acme" },
+							values: { name: "shop.acme.dev" },
+							fields: { name: { label: "Domain" } },
+							submit: { label: "Rename", done: "Domain renamed" },
+						},
+					}}
+				>
+					<Section
+						title="Domains"
+						items={[
+							{
+								key: "shop",
+								leading: { icon: "Globe" },
+								title: "shop.acme.dev",
+								facts: ["storefront", "Production"],
+							},
+						]}
+					/>
+				</Pane>
+			</Panes>
+		),
+	},
+} satisfies Examples;
