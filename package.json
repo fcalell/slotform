@@ -8,6 +8,7 @@
 		"build": "turbo run build",
 		"check": "turbo run check-types && biome check && node scripts/comments.ts",
 		"showcase": "turbo run build --filter=showcase^... && pnpm --filter showcase dev",
+		"stories": "turbo run build --filter=showcase^... && pnpm --filter showcase generate && pnpm --filter showcase storybook",
 		"clear": "pnpm -r --if-present run clear && rm -rf node_modules .turbo",
 		"changeset": "changeset",
 		"release:check": "node scripts/release-check.ts",

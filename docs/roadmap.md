@@ -56,6 +56,7 @@ Each item crosses a package boundary, so it changes two or more packages in one 
 - Config reload: `slotform dev` reloads the config in its own process (`loadConfig(..., { reload: true })`, `packages/cli/src/commands/dev.ts`), which leaks each evaluation; the config is evaluated in a restartable child.
 - Payload shapes with two defensible forms: node `payload.workerFile` beside `hasWorker` (`plugins/node/src/types.ts`; one worker module field replaces both), cloudflare `payload.serve` (its `main` override and `clientDir` in `src/node/codegen.ts`), auth `createTenancy`'s `pin` (a predicate inside the shared organization resolver, `worker/tenancy.ts`), and db's `assertSqliteDriver` before `runDrizzleKit` (folding it in moves where `pushSchemaLocal` fails, `node/push.ts`).
 - `plugins/query/src/read.ts`'s window read compiles only without its explicit type argument, while the same line compiled inside `@slotform/api`; why is not known.
+- A first run on a cold Vite cache fails in the roster run: Vite finds `@tanstack/react-query` late (it is reached only through `@slotform/query/tanstack-query`, which `optimizeExclude` holds) and reloads mid-run. The vite plugin has no include slot; query contributing the dependency to one fixes it.
 
 ## Decided, to build
 

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { PreviewGlobal } from "../types.ts";
 import { WIDTHS } from "../widths.ts";
-import { globalTag, SCREEN_STATES, screenTitle, stateTag } from "./screens.ts";
+import { globalTag, screenTitle, stateTag } from "./screens.ts";
 
 export function parseList(value: unknown): string[] {
 	if (typeof value !== "string") return [];
@@ -12,7 +12,7 @@ export function parseList(value: unknown): string[] {
 		.filter(Boolean);
 }
 
-function pick(flag: string, value: unknown, allowed: readonly string[]) {
+export function pick(flag: string, value: unknown, allowed: readonly string[]) {
 	const items = parseList(value);
 	const unknown = items.filter((item) => !allowed.includes(item));
 	if (unknown.length > 0) {
@@ -45,8 +45,10 @@ export function globalExcludes(
 		.map((v) => globalTag(name, v));
 }
 
-export function stateExcludes(value: unknown): string[] {
-	const states = SCREEN_STATES.map(({ state }) => state);
+export function stateExcludes(
+	value: unknown,
+	states: readonly string[],
+): string[] {
 	const kept = pick("state", value, states);
 	return states.filter((s) => !kept.includes(s)).map(stateTag);
 }

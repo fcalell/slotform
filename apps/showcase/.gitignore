@@ -1,4 +1,6 @@
 test-results/
+storybook-static/
+stories/
 
 .slotform
 .wrangler

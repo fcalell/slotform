@@ -508,7 +508,10 @@ export const screens = plugin("screens", {
 					widths: parseWidths(flags.width),
 					exclude: [
 						...globalExcludes(globals, "mode", flags.mode),
-						...stateExcludes(flags.state),
+						...stateExcludes(
+							flags.state,
+							SCREEN_STATES.map(({ state }) => state),
+						),
 					],
 					shots: parseShots(flags.shots, ctx.cwd),
 					full: flags.full === true,
