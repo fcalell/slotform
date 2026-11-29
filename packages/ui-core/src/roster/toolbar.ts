@@ -2,28 +2,7 @@ import type { ChipMark } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
 
 export const toolbarEntry: RosterEntry = {
-	props: ["tabs", "search", "filters", "chips", "children"],
-	draws: [
-		"TOOLBAR",
-		"TOOLBAR_TABS",
-		"TOOLBAR_ROW",
-		"TOOLBAR_LINE",
-		"TOOLBAR_SEARCH",
-		"TOOLBAR_CHIPS",
-		"TOOLBAR_FILTERS",
-		"TOOLBAR_FILTERS_POPOVER",
-		"POPOVER",
-		"LAYER_POPOVER",
-	],
 	states: ["rest"],
-	motion: ["block", "layer"],
-	owns: {
-		colors: ["edge", "raised", "edge-raised"],
-		radii: ["popover"],
-		spacing: ["gap", "stack"],
-		sizes: ["column"],
-		elevation: ["float"],
-	},
 };
 
 export interface ToolbarSearch {

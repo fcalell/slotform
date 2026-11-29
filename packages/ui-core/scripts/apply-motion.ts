@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { MOTION_KNOBS, type MotionKnobName } from "../src/tokens.ts";
 
@@ -71,9 +70,5 @@ if (import.meta.main) {
 	} else {
 		writeFileSync(tokens, next);
 		console.log(`wrote ${[...values.keys()].join(", ")} to src/tokens.ts`);
-		execFileSync("pnpm", ["run", "design-md"], {
-			cwd: new URL("..", import.meta.url),
-			stdio: "inherit",
-		});
 	}
 }

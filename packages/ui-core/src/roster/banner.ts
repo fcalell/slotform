@@ -3,44 +3,7 @@ import type { ContentTone, RosterEntry } from "./shared.ts";
 import { build, FILL_X, matrix, toneOf } from "./shared.ts";
 
 export const bannerEntry: RosterEntry = {
-	props: ["tone", "sentence", "act", "until"],
-	draws: [
-		"BLOCK_IN",
-		"BANNER",
-		"BANNER_ROW",
-		"BANNER_MAIN",
-		"BANNER_GLYPH",
-		"PENDING_FILL",
-		"PENDING_LEFT",
-		"ICON.fit.body",
-		"TEXT.role.body",
-		"TEXT.role.meta",
-		"BUTTON.act.secondary",
-		"BUTTON_LABEL.act.secondary",
-		"PAINT.kind.box",
-		"PAINT.kind.glyphs",
-		"SCRAMBLE",
-		"PAINT.kind.control",
-	],
 	states: ["rest", "disabled", "pending"],
-	motion: ["answer", "give", "block", "wait"],
-	owns: {
-		roles: ["body", "meta"],
-		colors: [
-			"ink-body",
-			"ink-meta",
-			"accent-soft",
-			"accent-ink",
-			"warn-soft",
-			"warn",
-			"danger-soft",
-			"danger",
-			"skeleton",
-		],
-		radii: ["control", "chip"],
-		spacing: ["pad", "gap"],
-		sizes: ["icon"],
-	},
 };
 
 function aliased<T extends { active: string; waiting: string }>(own: T) {

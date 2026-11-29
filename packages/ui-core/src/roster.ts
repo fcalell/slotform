@@ -34,7 +34,6 @@ import { toolbarEntry } from "./roster/toolbar.ts";
 import { waveformEntry } from "./roster/waveform.ts";
 
 export {
-	type Owns,
 	type Platform,
 	type RosterEntry,
 	STATES,

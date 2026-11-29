@@ -1,16 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
-import {
-	COLOR_NAMES,
-	type ColorName,
-	type Move,
-	type RadiusRole,
-	type ShadowElevation,
-	type Size,
-	type SpacingRole,
-	type TypeRole,
-	type Width,
-} from "../tokens.ts";
+import { COLOR_NAMES, type ColorName } from "../tokens.ts";
 
 const PLATFORMS = ["web", "native"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -34,21 +24,8 @@ export const STATES = [
 ] as const;
 export type State = (typeof STATES)[number];
 
-export interface Owns {
-	roles?: readonly TypeRole[];
-	colors?: readonly (ColorName | `${string}-`)[];
-	radii?: readonly RadiusRole[];
-	spacing?: readonly SpacingRole[];
-	sizes?: readonly (Size | Width)[];
-	elevation?: readonly ShadowElevation[];
-}
-
 export interface RosterEntry {
-	props: readonly string[];
-	draws: readonly string[];
 	states: readonly State[];
-	motion: readonly Move[];
-	owns?: Owns;
 	platforms?: readonly Platform[];
 }
 

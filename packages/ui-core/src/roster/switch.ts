@@ -2,31 +2,7 @@ import type { RosterEntry } from "./shared.ts";
 import { ANSWER, build, matrix, PRESS } from "./shared.ts";
 
 export const switchEntry: RosterEntry = {
-	props: ["label", "description", "optional", "error", "checked", "onChange"],
-	draws: [
-		"FIELD_ALONE",
-		"FIELD_ALONE_LINE",
-		"DEFINITION_NAME",
-		"FIELD_OPTIONAL",
-		"FIELD_ERROR_LINE",
-		"SWITCH",
-		"SWITCH_THUMB",
-		"PAINT.kind.control",
-	],
 	states: [...PRESS, "disabled", "selected"],
-	motion: ["answer", "toggle", "wait"],
-	owns: {
-		colors: [
-			"skeleton",
-			"switch-",
-			"toggle-",
-			"fill-disabled",
-			"ink-disabled",
-			"ring",
-		],
-		radii: ["full"],
-		sizes: ["icon-control", "icon-meta", "target"],
-	},
 };
 
 const TOGGLE_THUMB = "transition-transform duration-fast ease-in-out";

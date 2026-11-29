@@ -226,8 +226,6 @@ to fix, and a new term enters this page in the change that introduces it.
 - **change mark**: The mark of where a record, row or field stands in a change set (added, changed,
   removed, unchanged, stale); a Form's field draws it against its first value. Avoid: dirty mark.
   roster
-- **`DESIGN.md`**: The contract emitted from ui-core in the DESIGN.md format and shipped in the package;
-  never edited by hand. roster
 - **words**: Every word a component draws on its own, a closed typed object with English defaults that
   a consumer translates whole. words
 - **counted word**: A word drawn with a number, in a form for one and a form for any other count.

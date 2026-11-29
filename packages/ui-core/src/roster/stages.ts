@@ -2,45 +2,7 @@ import type { ContentTone, RosterEntry } from "./shared.ts";
 import { build, matrix, toneOf } from "./shared.ts";
 
 export const stagesEntry: RosterEntry = {
-	props: ["steps", "ended"],
-	draws: [
-		"BLOCK_IN",
-		"ICON.fit.meta",
-		"LINE_BOX.role.body",
-		"LINE_BOX.role.meta",
-		"STAGE",
-		"STAGE_CHECK",
-		"STAGE_CROSS",
-		"STAGE_MARK",
-		"STAGE_RAIL",
-		"STAGE_ROW",
-		"STAGE_WORDS",
-		"TEXT.role.meta",
-		"PAINT.kind.control",
-		"PAINT.kind.glyphs",
-		"SCRAMBLE",
-		"FLOW_IN",
-		"SWAP_IN",
-		"SWAP_OUT",
-	],
 	states: ["rest", "loading"],
-	motion: ["block", "flow", "value", "wait"],
-	owns: {
-		roles: ["body", "meta"],
-		colors: [
-			"ink-body",
-			"ink-meta",
-			"edge",
-			"edge-strong",
-			"accent-ink",
-			"canvas",
-			"danger",
-			"skeleton",
-		],
-		radii: ["full", "chip"],
-		spacing: ["gap"],
-		sizes: ["icon-meta"],
-	},
 };
 
 export type StepState = "done" | "current" | "later";

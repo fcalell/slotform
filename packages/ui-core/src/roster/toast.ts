@@ -3,36 +3,7 @@ import type { ContentTone, RosterEntry } from "./shared.ts";
 import { build, matrix, toneOf } from "./shared.ts";
 
 export const toastEntry: RosterEntry = {
-	props: ["sentence", "tone", "act"],
-	draws: [
-		"TOAST",
-		"LAYER_TOAST",
-		"TOAST_STATE",
-		"ICON.fit.body",
-		"TEXT.role.body",
-		"BUTTON.act.secondary",
-		"BUTTON_LABEL.act.secondary",
-	],
 	states: ["rest"],
-	motion: ["answer", "give", "layer", "follow"],
-	owns: {
-		roles: ["body"],
-		colors: [
-			"raised",
-			"edge-raised",
-			"edge",
-			"ink-body",
-			"ink-meta",
-			"ok",
-			"warn",
-			"chip-amber",
-			"danger",
-		],
-		radii: ["card", "control"],
-		spacing: ["pad", "gap"],
-		sizes: ["toast", "icon"],
-		elevation: ["float"],
-	},
 };
 
 export const TOAST_STATE = matrix({

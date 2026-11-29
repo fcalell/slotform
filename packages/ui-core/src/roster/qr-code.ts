@@ -2,15 +2,7 @@ import type { IconName } from "../icon-name.ts";
 import type { RosterEntry } from "./shared.ts";
 
 export const qrCodeEntry: RosterEntry = {
-	props: ["value", "label"],
-	draws: ["PAINT.kind.box", "QR_CODE", "QR_CODE_INK", "QR_CODE_FAILED"],
 	states: ["rest", "loading"],
-	motion: ["wait"],
-	owns: {
-		colors: ["qr-tile", "qr-ink", "skeleton"],
-		radii: ["card"],
-		sizes: ["line-body"],
-	},
 };
 
 export const QR_CODE =

@@ -2,46 +2,7 @@ import type { RosterEntry } from "./shared.ts";
 import { build, CARD_PART, matrix } from "./shared.ts";
 
 export const barChartEntry: RosterEntry = {
-	props: ["label", "keys", "unit", "level", "bar", "items"],
-	draws: [
-		"CHART",
-		"CHART_BAND",
-		"CHART_BODY",
-		"CHART_FILL",
-		"CHART_GRID",
-		"CHART_HEAD",
-		"CHART_KEY",
-		"CHART_KEYS",
-		"CHART_KEY_DOT",
-		"CHART_MAIN",
-		"CHART_BAR",
-		"CHART_LEVEL",
-		"CHART_DOT",
-		"CHART_PARTIAL",
-		"CHART_SELECTED",
-		"CHART_TICK_LANE",
-		"CHART_TOTAL",
-		"FIGURES",
-		"LINE_BOX.role.meta",
-		"TEXT.role.body",
-		"TEXT.role.meta",
-		"TEXT_STRONG.role.body",
-		"PAINT.kind.box",
-		"PAINT.kind.glyphs",
-		"SCRAMBLE",
-
-		"SWAP_IN",
-		"SWAP_OUT",
-	],
 	states: ["rest", "loading", "empty", "error"],
-	motion: ["value", "wait"],
-	owns: {
-		roles: ["body", "meta"],
-		colors: ["ink-body", "ink-meta", "edge", "skeleton", "chart-"],
-		radii: ["full", "chip"],
-		spacing: ["stack", "gap"],
-		sizes: ["control", "dot", "figures", "measure-short", "target"],
-	},
 };
 
 const FILL_Y =

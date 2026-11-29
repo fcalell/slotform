@@ -5,7 +5,7 @@ The roster's public components are the ones a consumer writes into a screen tree
 picture, a text. Everything the owner draws from data is a descriptor the owner takes, not a
 component: a row, a mark (status, chip, avatar, icon, count), an act (button, icon act, menu entry,
 link), a field, a message, a step count. The package exports the public components by name, never
-a wildcard, and the showcase, the guides and `DESIGN.md` describe the public ones; a part has no
+a wildcard, and the showcase and the guides describe the public ones; a part has no
 roster entry of its own, its states are its owner's.
 
 **Why.** A consumer building a screen decides which component to reach for at every node; each

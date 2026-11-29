@@ -2,41 +2,7 @@ import type { RosterEntry } from "./shared.ts";
 import { build, matrix } from "./shared.ts";
 
 export const diffEntry: RosterEntry = {
-	props: ["label", "hunks", "before", "after", "by"],
-	draws: [
-		"CARD",
-		"DIFF_CODE",
-		"DIFF_GUTTER",
-		"DIFF_HANG",
-		"DIFF_HUNK",
-		"DIFF_LINE",
-		"DIFF_MARK",
-		"PAINT.kind.glyphs",
-		"SCRAMBLE",
-		"PROSE_DIFF_BODY",
-		"PROSE_DIFF_RUN",
-		"PROSE_DIFF_TEXT",
-		"TEXT.role.body",
-	],
 	states: ["rest", "loading", "empty", "error"],
-	motion: ["wait"],
-	owns: {
-		roles: ["code", "body"],
-		colors: [
-			"edge",
-			"surface",
-			"group",
-			"ink-meta",
-			"ink-body",
-			"danger-soft",
-			"ok-soft",
-			"ok",
-			"skeleton",
-		],
-		radii: ["card", "chip"],
-		spacing: ["gap", "pad"],
-		sizes: ["figures", "measure"],
-	},
 };
 
 export interface DiffLine {

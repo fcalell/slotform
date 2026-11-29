@@ -2,11 +2,7 @@ import type { RosterEntry } from "./shared.ts";
 import { build, matrix } from "./shared.ts";
 
 export const columnsEntry: RosterEntry = {
-	props: ["fit", "children"],
-	draws: ["COLUMNS"],
 	states: ["rest"],
-	motion: [],
-	owns: { spacing: ["stack", "page", "section"], sizes: ["column"] },
 };
 
 export const COLUMNS = matrix({

@@ -8,24 +8,7 @@ import type { ContentTone, RosterEntry } from "./shared.ts";
 import { build, matrix, toneOf } from "./shared.ts";
 
 export const rulesEntry: RosterEntry = {
-	props: ["rules", "add"],
-	draws: [
-		"BLOCK_IN",
-		"ICON.fit.meta",
-		"RULES",
-		"RULE_ROW",
-		"RULE_CARD",
-		"RULE_ARROW",
-		"TEXT.role.meta",
-	],
 	states: ["rest"],
-	motion: ["block"],
-	owns: {
-		roles: ["meta"],
-		colors: ["ink-meta", "ink-disabled"],
-		spacing: ["gap", "pad"],
-		sizes: ["icon-meta"],
-	},
 };
 
 export type EitherValue<V extends string | null = string> =
