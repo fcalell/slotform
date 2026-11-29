@@ -4,7 +4,7 @@ import {
 	type ScopeIds,
 	type ScopeSchema,
 } from "@slotform/ui-core/scope";
-import { READ_KEYS } from "./read-keys.ts";
+import { isNode, READ_KEYS } from "./read-keys.ts";
 
 const KEYS = new Set([
 	"key",
@@ -49,10 +49,7 @@ function layer<U extends object>(
 					return new Proxy(method, { get: (_, k) => Reflect.get(child, k) });
 				}
 			}
-			return value !== null &&
-				(typeof value === "object" || typeof value === "function")
-				? layer(value, ids, schema, own, lenient)
-				: value;
+			return isNode(value) ? layer(value, ids, schema, own, lenient) : value;
 		},
 	});
 }

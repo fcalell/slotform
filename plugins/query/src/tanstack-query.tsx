@@ -31,6 +31,7 @@ import {
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
+	isPagesOptions,
 	retryOnce,
 	watchUnheld,
 	withHold,
@@ -58,7 +59,6 @@ import {
 	QueryClientProvider,
 	type SkipToken,
 	skipToken,
-	type UseInfiniteQueryOptions,
 	type UseMutationOptions,
 	type UseQueryOptions,
 	useInfiniteQuery,
@@ -177,8 +177,8 @@ const optionsOf = (o: Observed): Read<unknown>["options"] => ({
 	...(o.silent && { notifyOnChangeProps: [] }),
 });
 
-const IDLE = {
-	queryKey: ["slotform", "window", "idle"] as readonly unknown[],
+const IDLE: UseQueryOptions = {
+	queryKey: ["slotform", "window", "idle"],
 	queryFn: skipToken,
 };
 
@@ -203,13 +203,13 @@ function readPort(client: QueryClient): ReadPort {
 			});
 		},
 		useNextPage(read) {
-			const query = useInfiniteQuery(
-				{
-					...(read.options as UseInfiniteQueryOptions),
-					enabled: false,
-				},
-				client,
-			);
+			const { options } = read;
+			if (!isPagesOptions(options)) {
+				throw new Error(
+					`The read ${read.key} is not a pages read, so it has no next page.`,
+				);
+			}
+			const query = useInfiniteQuery({ ...options, enabled: false }, client);
 			return {
 				next: query.hasNextPage,
 				fetching: query.isFetchingNextPage,
@@ -218,12 +218,14 @@ function readPort(client: QueryClient): ReadPort {
 			};
 		},
 		useWindowState(read) {
+			const options = read?.options ?? IDLE;
+			if (isPagesOptions(options)) {
+				throw new Error(
+					`The read ${read?.key} is a pages read, so it has no window.`,
+				);
+			}
 			const query = useQuery(
-				{
-					...((read?.options ?? IDLE) as UseQueryOptions),
-					enabled: false,
-					placeholderData: keepPreviousData,
-				},
+				{ ...options, enabled: false, placeholderData: keepPreviousData },
 				client,
 			);
 			return {

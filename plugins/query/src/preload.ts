@@ -1,6 +1,7 @@
 import { readsOf, type Selection } from "@slotform/ui-core/read";
 import type { QueryClient } from "@tanstack/react-query";
 import { skipToken } from "@tanstack/react-query";
+import { isPagesOptions } from "./read.ts";
 
 export function preload(
 	client: QueryClient,
@@ -10,16 +11,15 @@ export function preload(
 	for (const r of selections.flatMap(readsOf)) {
 		if (seen.has(r.key)) continue;
 		seen.add(r.key);
+		const { options } = r;
 		if (
 			r.kind === "stream" ||
-			r.options.queryFn === skipToken ||
-			r.options.enabled === false
+			options.queryFn === skipToken ||
+			options.enabled === false
 		) {
 			continue;
 		}
-		// biome-ignore lint/suspicious/noExplicitAny: a read's options are one type for every output (variance)
-		const options = r.options as any;
-		void (r.kind === "pages"
+		void (isPagesOptions(options)
 			? client.prefetchInfiniteQuery(options)
 			: client.prefetchQuery(options));
 	}

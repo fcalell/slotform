@@ -1,3 +1,5 @@
+import type { ClientContext } from "@orpc/client";
+import type { ProcedureUtils } from "@orpc/tanstack-query";
 import { isNotFound } from "@slotform/api/client";
 import {
 	dev,
@@ -6,12 +8,14 @@ import {
 	placeholderData,
 	type Read,
 	type ReadHow,
+	type ReadKind,
 	readOf,
 	type SortSchema,
 	type WindowPage,
 	type WindowState,
 } from "@slotform/ui-core/read";
 import type {
+	InfiniteData,
 	Query,
 	QueryCache,
 	QueryClient,
@@ -19,6 +23,7 @@ import type {
 	QueryFunctionContext,
 	QueryKey,
 	SkipToken,
+	UseInfiniteQueryOptions,
 	UseQueryOptions,
 } from "@tanstack/react-query";
 import {
@@ -26,12 +31,24 @@ import {
 	skipToken,
 	experimental_streamedQuery as streamedQuery,
 } from "@tanstack/react-query";
-import { READ_KEYS, type ReadKey } from "./read-keys.ts";
+import { isNode, READ_KEYS, type ReadKey } from "./read-keys.ts";
+
+// biome-ignore-start lint/suspicious/noExplicitAny: a read of any output is one options type (variance)
+/** A read's TanStack options: a pages read's are infinite-query options, tagged `_type: "infinite"`. */
+export type ReadOptions =
+	| UseQueryOptions<any, any, any, any>
+	| (UseInfiniteQueryOptions<any, any, any, any, any> & { _type: "infinite" });
+// biome-ignore-end lint/suspicious/noExplicitAny: ReadOptions ends
+
+/** Whether a read's options are a pages read's infinite-query options. */
+export const isPagesOptions = <O extends object>(
+	options: O,
+): options is Extract<O, { getNextPageParam: unknown }> =>
+	"getNextPageParam" in options;
 
 declare module "@slotform/ui-core/read" {
 	interface ReadBinding {
-		// biome-ignore lint/suspicious/noExplicitAny: a read of any output is one options type (variance)
-		readonly options: UseQueryOptions<any, any, any, any>;
+		readonly options: ReadOptions;
 	}
 }
 
@@ -143,8 +160,10 @@ export function withHold(
 	return client;
 }
 
-function held<F extends (ctx: QueryFunctionContext) => unknown>(queryFn: F): F {
-	return (async (ctx: QueryFunctionContext) => {
+function held<T, P>(
+	queryFn: QueryFunction<T, QueryKey, P>,
+): QueryFunction<T, QueryKey, P> {
+	return async (ctx) => {
 		const first = ctx.client.getQueryData(ctx.queryKey) === undefined;
 		const start = Date.now();
 		const data = await queryFn(ctx);
@@ -161,7 +180,7 @@ function held<F extends (ctx: QueryFunctionContext) => unknown>(queryFn: F): F {
 			ctx.signal.addEventListener("abort", finish);
 		});
 		return data;
-	}) as unknown as F;
+	};
 }
 
 export const isStreamQuery = (query: { meta?: Record<string, unknown> }) =>
@@ -211,21 +230,35 @@ export function read<T, E = unknown, Q = unknown>(
 	options: UseQueryOptions<T, E, T, QueryKey>,
 	how: ReadHow<T, Q> & { kind: "stream" },
 ): StreamRead<T, Q>;
+export function read<P, E = unknown, Q = unknown, C = unknown>(
+	options: UseInfiniteQueryOptions<P, E, InfiniteData<P, C>, QueryKey, C>,
+	how: ReadHow<unknown, Q> & { kind: "pages" },
+): Read<unknown, Q>;
 export function read<T, E = unknown, Q = unknown>(
 	options: UseQueryOptions<T, E, T, QueryKey>,
-	how?: ReadHow<T, Q>,
+	how?: ReadHow<T, Q> & { kind?: Exclude<ReadKind, "pages"> },
 ): Read<T, Q>;
 export function read<T, E = unknown, Q = unknown>(
-	options: UseQueryOptions<T, E, T, QueryKey>,
+	options:
+		| UseQueryOptions<T, E, T, QueryKey>
+		| UseInfiniteQueryOptions<T, E, InfiniteData<T>, QueryKey, unknown>,
 	how: ReadHow<T, Q> = {},
 ): Read<T, Q> | StreamRead<T, Q> {
 	const kind = how.kind ?? "query";
-	const bound = (queryOptions: Read<T>["options"]) =>
-		readOf<T, Q>(queryOptions, hashKey(queryOptions.queryKey), {
+	const bound = (readOptions: ReadOptions) =>
+		readOf<T, Q>(readOptions, hashKey(readOptions.queryKey), {
 			...how,
 			kind,
 			missing: how.missing ?? isNotFound,
 		});
+	if (isPagesOptions(options)) {
+		const pageFn = options.queryFn;
+		return bound({
+			...options,
+			...(typeof pageFn === "function" && { queryFn: held(pageFn) }),
+			_type: "infinite",
+		});
+	}
 	const queryFn = options.queryFn;
 	if (kind === "stream") {
 		const runs = stoppable(queryFn);
@@ -242,7 +275,7 @@ export function read<T, E = unknown, Q = unknown>(
 		typeof queryFn === "function"
 			? { ...options, queryFn: held(queryFn) }
 			: options;
-	return bound(kind === "pages" ? { ...own, _type: "infinite" } : own);
+	return bound(own);
 }
 
 /** A stream read whose value folds the chunks of `stream` from `initialValue` through `reducer`, written to its query as each arrives. `onDone` gets the whole value when the stream ends on its own, never after `stop` or a cancel. */
@@ -306,19 +339,28 @@ type Sort = { column: string; direction: "asc" | "desc" } | undefined;
 const isReadKey = (key: string | symbol): key is ReadKey =>
 	(READ_KEYS as readonly (string | symbol)[]).includes(key);
 
+type Procedure = ProcedureUtils<ClientContext, unknown, unknown, unknown>;
+
+const isProcedure = (node: object): node is Procedure =>
+	typeof Reflect.get(node, "queryOptions") === "function" &&
+	typeof Reflect.get(node, "infiniteOptions") === "function";
+
 export function withRead<U extends object>(target: U, schema: SortSchema): U {
 	return readsAt(target, schema, []);
 }
 
-function readsAt(
-	// biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
-	target: any,
+function readsAt<U extends object>(
+	target: U,
 	schema: SortSchema,
 	path: readonly string[],
-	// biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
-): any {
+): U {
 	const columns = sortColumns(schema, path);
 	const build = (key: ReadKey, input: unknown): Read<unknown> => {
+		if (!isProcedure(target)) {
+			throw new Error(
+				`${path.join(".")} is not a procedure, so it has no ${key}.`,
+			);
+		}
 		const how: ReadHow<unknown, unknown> =
 			key === "read"
 				? {}
@@ -345,7 +387,7 @@ function readsAt(
 									cursor,
 								}),
 					initialPageParam: undefined,
-					getNextPageParam: (last: Page) => last.nextCursor,
+					getNextPageParam: (last: unknown) => (last as Page).nextCursor,
 				}),
 				{ ...how, kind: "pages" },
 			);
@@ -355,16 +397,14 @@ function readsAt(
 	const make = (key: ReadKey) => (input?: unknown) => build(key, input);
 	return new Proxy(target, {
 		get(_, key) {
+			const value: unknown = Reflect.get(target, key);
 			if (isReadKey(key)) {
-				const child = readsAt(Reflect.get(target, key), schema, [...path, key]);
+				if (!isNode(value)) return make(key);
+				const child = readsAt(value, schema, [...path, key]);
 				return new Proxy(make(key), { get: (_, k) => Reflect.get(child, k) });
 			}
-			const value = Reflect.get(target, key);
 			if (typeof key !== "string") return value;
-			return value !== null &&
-				(typeof value === "object" || typeof value === "function")
-				? readsAt(value, schema, [...path, key])
-				: value;
+			return isNode(value) ? readsAt(value, schema, [...path, key]) : value;
 		},
 	});
 }
