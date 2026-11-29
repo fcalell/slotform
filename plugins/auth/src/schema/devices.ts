@@ -1,9 +1,3 @@
-// The device credentials' table (`apikey`), as a Drizzle SQLite table.
-// Schema tables: docs/architecture/plugins/auth.md, "Schema tables".
-
-// Drizzle types the emitted declarations spell, named through `@slotform/db`: docs/architecture/plugins/db.md, "Type resolution".
-// biome-ignore lint/correctness/noUnusedImports: read by the declaration emit
-import type { One, Relations, SQLiteTableWithColumns } from "@slotform/db/orm";
 import { index, integer, relations, sqliteTable, text } from "@slotform/db/orm";
 import { user } from "./index.ts";
 
@@ -13,13 +7,11 @@ export const apikey = sqliteTable(
 		id: text("id").primaryKey(),
 		configId: text("config_id").default("default").notNull(),
 		name: text("name"),
-		// The first characters of the key, kept so a list can tell keys apart.
 		start: text("start"),
 		referenceId: text("reference_id")
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
 		prefix: text("prefix"),
-		// The key's SHA-256, never the key.
 		key: text("key").notNull(),
 		refillInterval: integer("refill_interval"),
 		refillAmount: integer("refill_amount"),

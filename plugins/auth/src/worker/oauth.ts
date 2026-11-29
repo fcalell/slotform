@@ -48,14 +48,11 @@ import {
 	type Tenancy,
 } from "./tenancy.ts";
 
-// The protected resource and the login pages are pinned: docs/architecture/plugins/auth.md, "MCP OAuth".
 const MCP_RESOURCE_PATH = "/mcp";
 const MCP_LOGIN_PAGE = "/sign-in";
 const MCP_ORGANIZATION_PAGE = "/connect/organization";
 const MCP_CONSENT_PAGE = "/connect/consent";
 
-// The scopes an agent's grant holds: `mcp` is the whole tool list,
-// `offline_access` the refresh token.
 const MCP_SCOPE = "mcp";
 const MCP_SCOPES = [MCP_SCOPE, "offline_access"] as const;
 
@@ -66,8 +63,6 @@ export function tooManyRequests(): Response {
 	});
 }
 
-// The organization an agent's authorization may act in is one the tenancy
-// resolves for the member, and a refusal names this code.
 const ORGANIZATION_NOT_RESOLVED = "ORGANIZATION_NOT_RESOLVED";
 
 function organizationNotResolved(): APIError {
@@ -78,15 +73,11 @@ function organizationNotResolved(): APIError {
 	});
 }
 
-// The grant lifetimes in seconds, the refresh token's reuse window after its
-// rotation last. Pinned, not options, so a dependency bump never moves them.
 const CODE_EXPIRES_IN = 600;
 const ACCESS_TOKEN_EXPIRES_IN = 3600;
 const REFRESH_TOKEN_EXPIRES_IN = 2592000;
 const REFRESH_TOKEN_REUSE_INTERVAL = 30;
 
-// The resource an access token is bound to and the issuer that signs it, from
-// the app URL. One derivation for the provider and the verifier.
 function mcpResource(appUrl: string): string {
 	return `${appUrl.replace(/\/+$/, "")}${MCP_RESOURCE_PATH}`;
 }
@@ -95,10 +86,6 @@ function mcpIssuer(appUrl: string): string {
 	return `${appUrl.replace(/\/+$/, "")}${AUTH_PREFIX}`;
 }
 
-// ── Grants ──────────────────────────────────────────────────────────
-
-// The adapter surface the grant deletions use: Better Auth's own, by model
-// and field name.
 export interface GrantAdapter {
 	deleteMany(args: {
 		model: string;
@@ -128,9 +115,6 @@ function grantWhere(filter: GrantFilter) {
 	];
 }
 
-// The access-token rows first, since `refreshId` has no cascade, then the
-// refresh tokens. One `deleteMany` each (a batch is not portable: the sqlite
-// client has none).
 async function deleteTokens(
 	adapter: GrantAdapter,
 	where: { field: string; value: unknown; operator?: string }[],
@@ -139,8 +123,6 @@ async function deleteTokens(
 	await adapter.deleteMany({ model: "oauthRefreshToken", where });
 }
 
-// Deletes one grant's rows, or every grant a filter names: its tokens, then
-// the consent.
 async function deleteGrants(
 	adapter: GrantAdapter,
 	filter: GrantFilter,
@@ -150,14 +132,10 @@ async function deleteGrants(
 	return adapter.deleteMany({ model: "oauthConsent", where });
 }
 
-// ── The verified call ───────────────────────────────────────────────
-
 type UserRow = InferSelectModel<typeof userTable>;
 
 export interface VerifiedAgent {
-	// The member's user row, marked as an agent's.
 	user: UserRow & { agent: true };
-	// The grant as a session: `id` is the consent id, never a token.
 	session: {
 		id: string;
 		userId: string;
@@ -175,27 +153,15 @@ export interface VerifiedAgent {
 		organizationId: string;
 		scopes: string[];
 	};
-	// Resolves the grant's organization for the member and no other.
 	tenancy: Tenancy;
 }
 
 export interface OAuth {
-	// Turns a request's bearer access token into its member in the grant's
-	// organization, or answers the `401`, `403` or `429` response a client
-	// reads: the `WWW-Authenticate` challenge that starts or restarts the
-	// authorization flow.
 	verify(request: Request): Promise<VerifiedAgent | Response>;
-	// Ends a grant by its consent id: its access tokens, refresh tokens and
-	// consent. Answers whether one existed; with `userId`, whether one of that
-	// member's existed.
 	revokeGrant(id: string, userId?: string): Promise<boolean>;
-	// The grants of one member in every organization, newest first. Reads the
-	// client's public fields only.
 	listGrants(userId: string): Promise<OAuthGrant[]>;
 }
 
-// The auth context members the capability reads; `OAuthDeps.auth.$context`
-// is `Promise<unknown>`, so the read casts to this.
 interface AuthContextLike {
 	adapter: GrantAdapter;
 	internalAdapter: Parameters<typeof createDpopReplayStore>[0];
@@ -210,18 +176,13 @@ interface OAuthDeps {
 	roles: Record<string, unknown>;
 	membership: Membership | null;
 	appUrl: string;
-	// The per-grant limiter; absent under dev mode.
 	limiter?: RateLimitBinding;
 }
 
-// A signing key set is cached per auth instance, so a token verifies without
-// a read of the keys on every call.
 const jwksCacheKeys = new WeakMap<object, object>();
 
 const JOSE_CODE = /^ERR_J/;
 
-// A token the verifier cannot read or trust: a jose error, or the TypeError a
-// value that is no JWT raises.
 function isTokenError(error: unknown): boolean {
 	if (error instanceof TypeError) return true;
 	return (
@@ -286,7 +247,6 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				throw unauthorized("authorization scheme must be Bearer or DPoP");
 			}
 			const payload = await verifyJwsAccessToken(authorization.token, {
-				// `getJwks` answers a JWKS the verifier's typings spell with `never[]` keys.
 				jwksFetch: () =>
 					deps.auth.api.getJwks() as Promise<{ keys: never[] } | undefined>,
 				jwksCacheKey: cacheKey,
@@ -320,8 +280,6 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				throw unauthorized("access token claims are incomplete");
 			}
 
-			// The consent of the token's client, member and organization must
-			// stand, and the member's membership of it count.
 			const row = (await client
 				.select({
 					consent: oauthConsent,
@@ -353,8 +311,6 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				  }
 				| undefined;
 			if (!row?.consent.createdAt) throw unauthorized("grant not found");
-			// A token issued before the consent that now stands belongs to a
-			// grant that was revoked, whatever grant has since replaced it.
 			if (payload.iat < Math.floor(row.consent.createdAt.getTime() / 1000)) {
 				throw unauthorized("grant not found");
 			}
@@ -450,21 +406,14 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 	return { verify, revokeGrant, listGrants };
 }
 
-// ── The provider ────────────────────────────────────────────────────
-
 interface McpPluginsDeps {
 	appUrl: string;
 	db: unknown;
 	roles: Record<string, unknown>;
 	membership: Membership | null;
-	// The auth context, once the instance exists: the organization hooks run
-	// without one.
 	context: () => Promise<{ adapter: GrantAdapter }>;
 }
 
-// Set by the `set-active` call that carries the authorization's signed query:
-// the member chose in this request, so the authorization it resumes goes on
-// to consent instead of asking again.
 const chosenInRequest = defineRequestState(() => false);
 
 function promptWithConsent(existing: unknown): string {
@@ -477,9 +426,6 @@ function promptWithConsent(existing: unknown): string {
 	return [...kept, "consent"].join(" ");
 }
 
-// The plugins `auth({ mcp: true })` adds, in order (`jwt`, `mcp`, `cimd`, then
-// the guards the framework puts around them), and the organization hooks that
-// delete a member's grants with their membership.
 export function mcpPlugins(deps: McpPluginsDeps): {
 	plugins: BetterAuthPlugin[];
 	organizationHooks: {
@@ -494,10 +440,6 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 	const tenancy = createTenancy(deps.db, deps.roles, deps.membership);
 	const resource = mcpResource(deps.appUrl);
 
-	// The organization a grant is for. A session's active organization is the
-	// member's choice and must still resolve for them, else the grant is
-	// refused, even when one other organization remains. Only with no active
-	// organization does a member of exactly one organization get that one.
 	async function consentReference(
 		userId: string,
 		activeOrganizationId: unknown,
@@ -533,7 +475,6 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 		refreshTokenReuseInterval: REFRESH_TOKEN_REUSE_INTERVAL,
 		allowDynamicClientRegistration: false,
 		allowUnauthenticatedClientRegistration: false,
-		// Clients come from metadata documents, never from a session.
 		clientPrivileges: () => false,
 		resourcePrivileges: () => false,
 		customAccessTokenClaims: ({ referenceId }) => ({
@@ -541,9 +482,6 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 		}),
 		postLogin: {
 			page: MCP_ORGANIZATION_PAGE,
-			// A member of exactly one organization has nothing to choose; with
-			// none, the choice page shows its empty state and denies; with
-			// several, the member chooses once per authorization.
 			shouldRedirect: async ({ user }) => {
 				if (await chosenInRequest.get()) return false;
 				const organizations = await listOrganizations(
@@ -558,10 +496,6 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 		},
 	});
 
-	// CIMD clients share one `client_id` across every member and organization,
-	// so a standing consent must not skip the page: every external
-	// authorization asks. The provider's own resumes carry
-	// `authorizeSettings` and pass untouched, else consent loops.
 	const guards: BetterAuthPlugin = {
 		id: "mcp-guards",
 		hooks: {
@@ -569,13 +503,10 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 				{
 					matcher: (ctx) => ctx.path === "/oauth2/authorize",
 					handler: createAuthMiddleware(async (ctx) => {
-						// The provider sets `authorizeSettings` on its own resumes; the hook
-						// context's type does not carry it.
 						if ((ctx as { authorizeSettings?: unknown }).authorizeSettings) {
 							return;
 						}
 						const post = (ctx.request?.method ?? ctx.method) === "POST";
-						// The hook context types the body and query as `any`.
 						const source = (post ? ctx.body : ctx.query) as
 							| Record<string, unknown>
 							| undefined;
@@ -593,10 +524,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 						typeof ctx.body?.oauth_query === "string",
 					handler: createAuthMiddleware(async (ctx) => {
 						const session = await getSessionFromCtx(ctx);
-						// No session: the endpoint refuses it as it always does.
 						if (!session) return;
-						// The matcher held `oauth_query`; the endpoint's own input is not on the
-						// hook context's type.
 						const body = ctx.body as {
 							organizationId?: string | null;
 							organizationSlug?: string;
@@ -624,10 +552,6 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 			],
 			after: [
 				{
-					// A new consent replaces a revoked one under the same client,
-					// member and organization, so the tokens issued before it
-					// belong to the grant it replaced. `createdAt` is the grant's
-					// start; the provider moves `updatedAt` on a standing consent.
 					matcher: (ctx) =>
 						ctx.path === "/oauth2/consent" && ctx.body?.accept === true,
 					handler: createAuthMiddleware(async (ctx) => {
@@ -640,7 +564,6 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 							session.user.id,
 							session.session.activeOrganizationId,
 						);
-						// `GrantAdapter` is the slice of Better Auth's adapter the deletions use.
 						const adapter = ctx.context.adapter as unknown as GrantAdapter;
 						const consent = await adapter.findOne<{ createdAt: Date }>({
 							model: "oauthConsent",
@@ -662,10 +585,8 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 					}),
 				},
 				{
-					// Leaving runs no organization hook.
 					matcher: (ctx) => ctx.path === "/organization/leave",
 					handler: createAuthMiddleware(async (ctx) => {
-						// `returned` is the endpoint's answer, `unknown` to a hook.
 						const left = ctx.context.returned as
 							| { organizationId?: string; userId?: string }
 							| undefined;

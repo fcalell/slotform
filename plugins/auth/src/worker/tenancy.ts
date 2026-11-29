@@ -5,32 +5,21 @@ import {
 } from "../schema/organization.ts";
 import type { MemberRow, Membership, Scope, ScopeContext } from "../scope.ts";
 
-// The request context's tenancy capability: docs/architecture/plugins/auth.md, "Scopes".
 export interface Tenancy {
-	// Resolve a scope's chain for an id: docs/architecture/plugins/auth.md, "Scopes".
 	resolve<S extends Scope>(
 		scope: S,
 		id: string,
 		userId: string,
 	): Promise<ScopeContext<S> | null>;
-	// The same chain for the row a URL names: its slug, unique within the
-	// parent whose id comes along (none for the organization).
 	bySlug<S extends Scope>(
 		scope: S,
 		slug: string,
 		parentId: string | undefined,
 		userId: string,
 	): Promise<ScopeContext<S> | null>;
-	// Whether `role` grants every action named in `permissions`. A request that
-	// names no resource or no action is refused, so an empty list closes the gate.
 	can(role: string, permissions: Record<string, readonly string[]>): boolean;
 }
 
-// The surface of the drizzle client the auth reads use: selects, joined,
-// filtered and ordered. The sqlite and D1 clients both answer `get()` and
-// `all()`, one synchronously, one with a promise, and `await` reads both.
-// `db` is `unknown` across the plugin boundary and the answers are
-// `unknown`, so each read casts to the rows it selects.
 interface SelectQuery {
 	innerJoin(table: unknown, on: unknown): SelectQuery;
 	where(condition: unknown): SelectQuery;
@@ -45,7 +34,6 @@ export interface DbClient {
 	};
 }
 
-// `pin` restricts every match to one organization: docs/architecture/plugins/auth.md, "MCP OAuth".
 export function createTenancy(
 	db: unknown,
 	roles: Record<string, unknown>,
@@ -54,9 +42,6 @@ export function createTenancy(
 ): Tenancy {
 	const client = db as DbClient;
 
-	// The organization matching `where` and the caller's membership of it, in
-	// one join; the consumer's membership predicate decides whether the
-	// caller's `member` row counts.
 	async function resolveOrganization(
 		where: SQL,
 		userId: string,
@@ -80,11 +65,6 @@ export function createTenancy(
 		return row ? { organization: row.organization, member: row.member } : null;
 	}
 
-	// Bottom-up, each tier's row and its parent's id up to the organization;
-	// then, once the root answers with the caller's member row, top-down, one
-	// read per tier that declares a visibility predicate. A non-member never
-	// reaches a visibility read, and a tier under an invisible one is refused
-	// with it.
 	async function resolve<S extends Scope>(
 		scope: S,
 		id: string,
@@ -110,8 +90,6 @@ export function createTenancy(
 			userId,
 		);
 		if (!root) return null;
-		// The entries are keyed by the chain's scope names, which `ScopeContext<S>`
-		// spells for the one `scope` the type parameter names.
 		const entries: Record<string, unknown> = { ...root };
 		for (const { scope: below, id: rowId, row } of tiers.reverse()) {
 			if (below.where) {
@@ -139,8 +117,6 @@ export function createTenancy(
 		): Promise<ScopeContext<S> | null> {
 			if (scope.slug === null) return null;
 			if (scope.parent === null) {
-				// The organization root answers `organization` and `member`, the
-				// whole `ScopeContext` of the organization scope.
 				return resolveOrganization(
 					eq(scope.slug, slug),
 					userId,
@@ -169,10 +145,6 @@ export function createTenancy(
 	};
 }
 
-// The ids of the organizations `userId` is a member of, the membership
-// predicate applied: what a tenancy resolves for them at the root. The
-// authorization flow counts these to decide whether the member chooses.
-// `db` is `unknown` across the plugin boundary, as in `createTenancy`.
 export async function listOrganizations(
 	db: unknown,
 	membership: Membership | null,
@@ -191,15 +163,10 @@ export async function listOrganizations(
 	return rows.map((row) => row.id);
 }
 
-// A role's grants, either the bare `{resource: actions[]}` record
-// `createAccessControl().newRole()` (`../access.ts`) and `defaultOrgRoles`
-// return, or `.statements` on a real better-auth `Role` (a consumer who
-// imported `better-auth/plugins/access` directly).
 function grantsOf(role: unknown): Record<string, readonly string[]> | null {
 	if (!role || typeof role !== "object") return null;
 	if ("statements" in role) {
 		const statements = role.statements;
-		// A role's grants are lists of action names by contract; no check reads them.
 		if (statements && typeof statements === "object") {
 			return statements as Record<string, readonly string[]>;
 		}
@@ -207,8 +174,6 @@ function grantsOf(role: unknown): Record<string, readonly string[]> | null {
 	return role as Record<string, readonly string[]>;
 }
 
-// better-auth's member role is a comma-separated multi-role string: the
-// grants are the union of every named role's. An unknown name adds nothing.
 export function resolveGrants(
 	roleField: string,
 	roles: Record<string, unknown>,

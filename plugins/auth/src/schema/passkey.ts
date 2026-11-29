@@ -1,9 +1,3 @@
-// The passkey plugin's table (`passkey`), as a Drizzle SQLite table.
-// Schema tables: docs/architecture/plugins/auth.md, "Schema tables".
-
-// Drizzle types the emitted declarations spell, named through `@slotform/db`: docs/architecture/plugins/auth.md, "Schema tables".
-// biome-ignore lint/correctness/noUnusedImports: read by the declaration emit
-import type { One, Relations, SQLiteTableWithColumns } from "@slotform/db/orm";
 import { index, integer, relations, sqliteTable, text } from "@slotform/db/orm";
 import { user } from "./index.ts";
 

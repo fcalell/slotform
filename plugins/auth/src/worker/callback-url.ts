@@ -1,7 +1,3 @@
-// Where a sign-in link may send the member: docs/architecture/plugins/auth.md, "Procedures".
-
-// A control character or backslash lets a browser read a path as another
-// host (`/\evil.com`, a tab inside `//`), so none is accepted anywhere.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: that is the point.
 const UNSAFE = /[\u0000-\u001f\u007f\\]/;
 
@@ -35,9 +31,6 @@ export function isSafeCallbackURL(
 	} catch {
 		return false;
 	}
-	// A userinfo (`https://app.example.com@evil.com`) is how a lookalike
-	// passes a prefix check; the origin of a parsed URL already ignores it,
-	// but a link that carries one is never one an app means to send.
 	if (url.username || url.password) return false;
 	return trustedOrigins.some((pattern) => matchesOrigin(url, pattern));
 }
@@ -52,8 +45,6 @@ export type RedirectInput = Partial<
 	Record<(typeof REDIRECT_FIELDS)[number], string | undefined>
 >;
 
-// The fields of an input that carry a redirect, by name; the first one that
-// is not safe, so the refusal can name it.
 export function unsafeCallbackField(
 	input: RedirectInput,
 	trustedOrigins: readonly string[],

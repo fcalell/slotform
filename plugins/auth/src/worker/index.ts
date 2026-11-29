@@ -72,7 +72,6 @@ import { publishSessionEnded } from "./session-ended.ts";
 import { type PolicyAdapter, signUpPolicy } from "./sign-up-policy.ts";
 import { createTenancy, type Tenancy } from "./tenancy.ts";
 
-// Routes `devices` takes off HTTP: docs/architecture/plugins/auth.md, "Devices".
 const DEVICE_DISABLED_PATHS = [
 	"/api-key/create",
 	"/api-key/delete",
@@ -83,9 +82,6 @@ const DEVICE_DISABLED_PATHS = [
 	"/api-key/verify",
 ];
 
-// The routes an authorization server serves that the app does not use: the
-// session-minted JWT, and the consumer's own listing and revocation of grants
-// that `consent` rows are reached through, never through a session.
 const MCP_DISABLED_PATHS = [
 	"/token",
 	"/oauth2/get-consent",
@@ -94,7 +90,6 @@ const MCP_DISABLED_PATHS = [
 	"/oauth2/delete-consent",
 ];
 
-// Better Auth helpers re-exported: docs/architecture/plugins/auth.md, "Worker runtime".
 export type { BetterAuthPlugin } from "better-auth";
 export {
 	APIError,
@@ -108,8 +103,6 @@ export { customSession } from "better-auth/plugins/custom-session";
 
 export type { OtpType } from "../types.ts";
 export type { OAuth, VerifiedAgent } from "./oauth.ts";
-// The `auth.*` procedures' types name these, so a declaration emit of the
-// consumer's generated `.slotform/worker.ts` names them through this subpath.
 export type {
 	AcceptedInvitation,
 	ActiveOrganization,
@@ -127,54 +120,28 @@ export type {
 	OAuthRedirect,
 	ScopeLookup,
 } from "./procedures.ts";
-// The request context carries a `Tenancy` and an `AuthRateLimiter`, so a declaration
-// emit of the consumer's generated `.slotform/procedure.ts` names them through this subpath.
 export type { AuthRateLimiter } from "./rate-limit.ts";
 export type { Tenancy } from "./tenancy.ts";
 
-// Consumer-implemented hooks: docs/architecture/plugins/auth.md, "Callbacks".
 export interface AuthCallbacks<TEnv = unknown> {
-	// Required while `emailOtp` is on: the runtime refuses to build without it.
 	sendOTP?(
 		payload: AuthCallbackPayloads<TEnv>["sendOTP"],
 	): void | Promise<void>;
-	// Required while `magicLink` is on: the runtime refuses to build without it.
 	sendMagicLink?(
 		payload: AuthCallbackPayloads<TEnv>["sendMagicLink"],
 	): void | Promise<void>;
 	sendInvitation?(
 		payload: AuthCallbackPayloads<TEnv>["sendInvitation"],
 	): void | Promise<void>;
-	// Runs before better-auth deletes the row, and only when
-	// `user.deleteUser` is on. Throw to refuse the deletion (an `APIError`
-	// surfaces its own status; anything else is a 500). Revocation, storage
-	// cleanup, and PII scrubbing all belong here.
 	beforeDelete?(
 		payload: AuthCallbackPayloads<TEnv>["beforeDelete"],
 	): void | Promise<void>;
-	// The passwordless-safe deletion path. When implemented, POST
-	// /delete-user emails `url` (a confirmation link) instead of deleting,
-	// and the deletion happens on the link's callback with no session
-	// freshness requirement. Without it, a passwordless consumer is pushed
-	// to `session.freshAge: 0`, which lets any stolen session cookie of any
-	// age delete the account in one request.
 	sendDeleteVerification?(
 		payload: AuthCallbackPayloads<TEnv>["sendDeleteVerification"],
 	): void | Promise<void>;
-	// Replaces the OTP better-auth would generate. Return `undefined` to fall
-	// back to the default for that request, which is how a fixed review-account
-	// code coexists with real codes. Synchronous: better-auth reads the return
-	// value directly. Runs for every `OtpType` (sign-in, verification,
-	// forget-password, change-email), so key an override on `type` as well as
-	// the email; method syntax keeps payloads bivariant, so a handler that
-	// narrows `type` compiles but still receives all four at runtime.
 	generateOTP?(
 		payload: AuthCallbackPayloads<TEnv>["generateOTP"],
 	): string | undefined;
-	// The consumer's own better-auth plugins, registered after the
-	// framework's: a sign-in flow the framework does not ship (endpoints,
-	// tables, hooks) is written here. A table a plugin declares lives in the
-	// consumer's schema under the model's name.
 	plugins?: BetterAuthPlugin[];
 }
 
@@ -184,7 +151,6 @@ export interface AuthRuntimeInput {
 	callbacks?: AuthCallbacks;
 	sameSite?: "strict" | "lax" | "none";
 	trustedOrigins?: string[];
-	// Dev-server origins, applied only when the worker runs with SLOTFORM_DEV.
 	devTrustedOrigins?: string[];
 	cookies?: { prefix?: string; domain?: string };
 	session?: {
@@ -195,45 +161,29 @@ export interface AuthRuntimeInput {
 	user?: {
 		deleteUser?: boolean;
 	};
-	// Codegen reduces the consumer's `{ ac, roles }` to plain records: the
-	// statements of `ac` and each role's grants.
 	organization?:
 		| boolean
 		| {
 				statements?: Record<string, readonly string[]>;
 				roles?: Record<string, Record<string, readonly string[]>>;
 		  };
-	// Who may create an account; `open` when absent.
 	signUp?: "open" | "invite" | "first";
-	// On by default; `false` drops the email-OTP plugin (OAuth-only consumers).
 	emailOtp?: boolean;
-	// Off by default; on, adds the magic-link plugin and requires `sendMagicLink`.
 	magicLink?: boolean;
-	// Resolved provider → env-var references (var names, never secrets — the
-	// runtime reads credentials from `env` at request time).
 	socialProviders?: Partial<Record<SocialProviderName, ResolvedSocialProvider>>;
-	// Set by codegen for `expo`: docs/architecture/plugins/auth.md, "Native client".
 	expo?: boolean;
-	// Set by codegen for `mcp`: docs/architecture/plugins/auth.md, "MCP OAuth".
 	mcp?: boolean;
-	// Set by codegen when the consumer enables `devices`: device credentials,
-	// bearer keys that stand in for their member's session.
 	devices?: boolean;
-	// Set by codegen for `passkey`: docs/architecture/plugins/auth.md, "Passkeys".
 	passkey?: BakedPasskey;
-	// Wrangler rate-limiter binding names: docs/architecture/plugins/auth.md, "Rate limiting".
 	rateLimiter?: {
 		ip: { binding: string };
 		email: { binding: string };
 		agent?: { binding: string };
 	};
-	// Slugs an organization may not take: docs/architecture/plugins/auth.md, "Reserved slugs".
 	reservedSlugs?: readonly string[];
-	// The consumer's scopes module: docs/architecture/plugins/auth.md, "Scopes".
 	scopes?: Record<string, unknown>;
 }
 
-// Structural surface of the Better Auth instance: docs/architecture/plugins/auth.md, "Worker runtime".
 export type AuthApi = {
 	getSession: (opts: { headers: Headers }) => Promise<{
 		user: Record<string, unknown>;
@@ -247,12 +197,10 @@ type TenancyContext<TOptions> = TOptions extends { organization: infer O }
 		: { tenancy: Tenancy }
 	: object;
 
-// The OAuth capability exists only with `mcp` on.
 type OAuthContext<TOptions> = TOptions extends { mcp: true }
 	? { oauth: OAuth }
 	: object;
 
-// `$Infer.Session` and `TOptions`: docs/architecture/plugins/auth.md, "Worker runtime".
 export interface AuthInstance<
 	TOptions extends AuthRuntimeInput = AuthRuntimeInput,
 > {
@@ -270,16 +218,10 @@ function appOrigin(url: unknown): string[] {
 	try {
 		return typeof url === "string" ? [new URL(url).origin] : [];
 	} catch {
-		// A URL var that does not parse names no origin; Better Auth refuses it as
-		// `baseURL` when the instance builds.
 		return [];
 	}
 }
 
-// The origins the instance trusts, which a sign-in link's redirect is held to:
-// the baked list, plus the dev-server origins under SLOTFORM_DEV. The instance
-// is built with the list alone: Better Auth trusts its own base URL besides,
-// so a redirect check names that origin too.
 function trustedOriginsOf(
 	options: Pick<AuthRuntimeInput, "trustedOrigins" | "devTrustedOrigins">,
 	env: Record<string, unknown>,
@@ -290,14 +232,12 @@ function trustedOriginsOf(
 	];
 }
 
-// A callback an option on requires: the runtime refuses to build without it.
 function missingCallback(callback: string, option: string, off: string): Error {
 	return new Error(
 		`auth: \`${option}\` is on but the callbacks file defines no \`${callback}\`. Implement \`${callback}\` in the auth callbacks file (\`auth.slots.callbackFile\`), or set \`${off}\`.`,
 	);
 }
 
-// The grants the roles table resolves: the consumer's, else better-auth's own.
 function organizationRoles(options: AuthRuntimeInput): Record<string, unknown> {
 	return typeof options.organization === "object" && options.organization.roles
 		? options.organization.roles
@@ -306,14 +246,10 @@ function organizationRoles(options: AuthRuntimeInput): Record<string, unknown> {
 
 function buildAuth(
 	env: Record<string, unknown>,
-	db: unknown,
+	db: object,
 	options: AuthRuntimeInput,
 ) {
-	// The options schema refuses `mcp` and a closed `signUp` without
-	// `organization`, so the baked options never hold either alone.
 	const plugins: BetterAuthPlugin[] = [];
-	// The grant deletions of the organization hooks run without an endpoint
-	// context, so they reach the instance through this once it exists.
 	let authContext: Promise<{ adapter: GrantAdapter }> | undefined;
 	const mcpSetup = options.mcp
 		? mcpPlugins({
@@ -332,7 +268,6 @@ function buildAuth(
 		options.signUp === "invite" || options.signUp === "first"
 			? signUpPolicy(
 					options.signUp,
-					// `GrantAdapter` and `PolicyAdapter` are two slices of Better Auth's one adapter.
 					async () => (await authContext)?.adapter as unknown as PolicyAdapter,
 				)
 			: undefined;
@@ -342,8 +277,6 @@ function buildAuth(
 		const sendOTP = options.callbacks?.sendOTP;
 		if (!sendOTP)
 			throw missingCallback("sendOTP", "emailOtp", "emailOtp: false");
-		// The fixture member's code under `slotform screens serve` (which sets
-		// `SLOTFORM_DEV`): the one address's code is fixed, every other's is its own.
 		const serveCode =
 			isDevMode(env) && typeof env.SLOTFORM_SERVE_CODE === "string"
 				? env.SLOTFORM_SERVE_CODE
@@ -353,10 +286,6 @@ function buildAuth(
 				sendVerificationOTP: async ({ email, otp, type }) => {
 					await sendOTP({ email, code: otp, type, env });
 				},
-				// The key must be absent when the consumer has no callback:
-				// better-auth spreads these options over its defaults, so an
-				// explicit `generateOTP: undefined` overwrites the default
-				// generator and crashes every OTP send.
 				...(options.callbacks?.generateOTP || serveCode
 					? {
 							generateOTP: ({
@@ -371,9 +300,6 @@ function buildAuth(
 									: options.callbacks?.generateOTP?.({ email, type, env }),
 						}
 					: {}),
-				// Pinned, not options (the length is `OTP_LENGTH`, which `verifyOtp`'s input shares): the attempt cap is the actual brute-force
-				// gate (the verify path is only IP-limited), so it must never
-				// drift on a dependency bump.
 				otpLength: OTP_LENGTH,
 				expiresIn: 300,
 				allowedAttempts: 3,
@@ -390,9 +316,6 @@ function buildAuth(
 				sendMagicLink: async ({ email, url, token }) => {
 					await sendMagicLink({ email, url, token, env });
 				},
-				// Pinned, not options, as the OTP's are: a dependency bump never
-				// moves them. A token is spent on its first verification, so
-				// `allowedAttempts` is never passed.
 				expiresIn: 300,
 				disableSignUp: false,
 				storeToken: "hashed",
@@ -410,11 +333,6 @@ function buildAuth(
 			);
 		const orgConfig =
 			typeof options.organization === "object" ? options.organization : {};
-		// better-auth's org plugin reads `.authorize()`/`.statements` off each
-		// `roles` entry directly (permission.mjs's `hasPermissionFn`), not the
-		// bare `{resource: actions[]}` records codegen bakes, so every role is
-		// rebuilt through better-auth's own access control. Its `ac` is read
-		// only under dynamic access control, which stays off.
 		const ac = orgConfig.statements
 			? createBetterAuthAccessControl(orgConfig.statements)
 			: undefined;
@@ -426,25 +344,20 @@ function buildAuth(
 		plugins.push(
 			reservedSlugCheck(reserved),
 			organization({
-				// better-auth checks a slug is free, never that the app's own
-				// routes leave it free: both writes that set one refuse it here.
 				organizationHooks: {
 					beforeCreateOrganization: async ({ organization }) =>
 						refuseReservedSlug(reserved, organization.slug),
 					beforeUpdateOrganization: async ({ organization }) =>
 						refuseReservedSlug(reserved, organization.slug),
-					// With `mcp`, a member's grants end with their membership.
 					...mcpSetup?.organizationHooks,
 				},
-				// biome-ignore lint/suspicious/noExplicitAny: AccessControl type is internal to better-auth.
-				ac: ac as any,
+				ac,
 				roles: Object.fromEntries(
 					Object.entries(grantsByRole).map(([name, grants]) => [
 						name,
 						buildAcRole(grants),
 					]),
-					// biome-ignore lint/suspicious/noExplicitAny: roles shape is user-provided.
-				) as any,
+				),
 				async sendInvitationEmail(data) {
 					await sendInvitation({
 						invitationId: data.id,
@@ -475,15 +388,12 @@ function buildAuth(
 		plugins.push(passkey(passkeyFor(options.passkey, env)));
 	}
 
-	// jwt, the OAuth provider and CIMD, then the guards around them, before the
-	// consumer's own plugins.
 	if (mcpSetup) plugins.push(...mcpSetup.plugins);
 
 	if (options.devices) plugins.push(...devicePlugins());
 
 	plugins.push(...(options.callbacks?.plugins ?? []));
 
-	// Provider credentials are read from env: docs/architecture/plugins/auth.md, "Social providers".
 	const socialProviders: NonNullable<BetterAuthOptions["socialProviders"]> = {};
 	const google = options.socialProviders?.google;
 	if (google) {
@@ -503,7 +413,6 @@ function buildAuth(
 	const socialProvidersOption =
 		Object.keys(socialProviders).length > 0 ? socialProviders : undefined;
 
-	// Dev origins and `sameSite`: docs/architecture/plugins/auth.md, "Origins and cookies".
 	const devOrigins = isDevMode(env) ? (options.devTrustedOrigins ?? []) : [];
 	const trustedOrigins = trustedOriginsOf(options, env);
 	const sameSite = devOrigins.length > 0 ? "none" : options.sameSite;
@@ -513,10 +422,8 @@ function buildAuth(
 		secret: env[options.secretVar] as string,
 		trustedOrigins,
 		socialProviders: socialProvidersOption,
-		// biome-ignore lint/suspicious/noExplicitAny: drizzleAdapter DB type is opaque.
-		database: drizzleAdapter(db as any, {
+		database: drizzleAdapter(db, {
 			provider: "sqlite",
-			// The Drizzle adapter's schema map: docs/architecture/plugins/auth.md, "Schema tables".
 			schema: Object.assign(
 				{},
 				(db as { _?: { fullSchema?: Record<string, unknown> } })._?.fullSchema,
@@ -534,14 +441,12 @@ function buildAuth(
 						secure: sameSite === "none",
 					}
 				: undefined,
-			// Without it session.ipAddress is wrong behind the CF edge.
 			ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
 		},
 		session: {
 			expiresIn: options.session?.expiresIn,
 			updateAge: options.session?.updateAge,
 			freshAge: options.session?.freshAge,
-			// Signed session cache: docs/architecture/plugins/auth.md, "Worker runtime".
 			cookieCache: options.expo
 				? { enabled: false }
 				: { enabled: true, maxAge: 300 },
@@ -553,15 +458,11 @@ function buildAuth(
 								enabled: true,
 								beforeDelete: async (user, request) => {
 									await options.callbacks?.beforeDelete?.({
-										// Better Auth's user row carries the fields `AuthUser` names.
 										user: user as AuthUser,
 										request,
 										env,
 									});
 								},
-								// Conditional spread, same reason as generateOTP: an
-								// undefined-valued key would make better-auth treat the
-								// email-verification path as configured.
 								...(options.callbacks?.sendDeleteVerification
 									? {
 											sendDeleteAccountVerification: async (data: {
@@ -582,7 +483,6 @@ function buildAuth(
 						: undefined,
 				}
 			: undefined,
-		// Session deletions are announced; the sign-up policy runs first: docs/architecture/plugins/auth.md, "Session end".
 		databaseHooks: {
 			...(policy ? { user: { create: { before: policy.beforeCreate } } } : {}),
 			session: {
@@ -601,17 +501,12 @@ function buildAuth(
 				}
 			: {}),
 	});
-	// The instance's inferred type holds `$context` as Better Auth's full
-	// context; the hooks need only its adapter.
 	authContext = instance.$context as unknown as Promise<{
 		adapter: GrantAdapter;
 	}>;
 	return instance;
 }
 
-// The scope descriptors a consumer's `src/shared/scopes.ts` exports, read off
-// the module namespace codegen hands over. A descriptor exported under two
-// names is one scope.
 function consumerScopes(module: Record<string, unknown> | undefined): Scope[] {
 	const scopes = [...new Set(Object.values(module ?? {}))].filter(
 		(value): value is Scope =>
@@ -633,7 +528,6 @@ function consumerScopes(module: Record<string, unknown> | undefined): Scope[] {
 	return scopes;
 }
 
-// The membership predicate the same module exports, at most one.
 function consumerMembership(
 	module: Record<string, unknown> | undefined,
 ): Membership | null {
@@ -644,10 +538,8 @@ function consumerMembership(
 			"kind" in entry[1] &&
 			entry[1].kind === "membership",
 	);
-	// A predicate exported under two names is one predicate.
 	const distinct = [...new Set(declared.map(([, membership]) => membership))];
 	if (distinct.length > 1) {
-		// One export name for each distinct predicate.
 		const names = distinct
 			.map((membership) => {
 				const [name] = declared.find(([, found]) => found === membership) ?? [];
@@ -661,8 +553,6 @@ function consumerMembership(
 	return distinct[0] ?? null;
 }
 
-// The scopes a module exports that have a lookup: those whose `slug` is a
-// column, keyed by name, plus the organization root.
 type ScopeLookups<TOptions> = {
 	organization: ScopeLookup<typeof organizationScope>;
 } & (TOptions extends { scopes: infer M }
@@ -673,9 +563,6 @@ type ScopeLookups<TOptions> = {
 		}
 	: Record<never, never>);
 
-// What a route set adds only while its option is on: organizations (`organization`
-// truthy), email OTP (on unless `emailOtp: false`, as the runtime builds it)
-// and magic links (`magicLink: true`).
 type WithOrganization<TOptions, T> = TOptions extends { organization: infer O }
 	? O extends undefined | false
 		? Record<never, never>
@@ -688,9 +575,6 @@ type WithMagicLink<TOptions, T> = TOptions extends { magicLink: true }
 	? T
 	: Record<never, never>;
 
-// With `mcp`, a call made inside an authorization takes the page's signed
-// query and may answer the redirect that resumes it: these procedures replace
-// their plain forms, and `auth.oauth` joins.
 type WithMcp<TOptions, T> = TOptions extends { mcp: true }
 	? T
 	: Record<never, never>;
@@ -771,24 +655,14 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 	AuthRoutes<TOptions>
 > {
 	const roles = organizationRoles(options);
-	// One instance per `env` of this runtime: Workers hand the same `env`
-	// object to every request of an isolate, so a `WeakMap` on it builds
-	// Better Auth once per isolate, with this runtime's options.
 	const instances = new WeakMap<object, ReturnType<typeof buildAuth>>();
 	const scopes = consumerScopes(options.scopes);
 	const membership = consumerMembership(options.scopes);
 
 	return {
 		name: "auth",
-		// `context()` reads `upstream.db`: docs/architecture/plugins/auth.md, "Worker runtime".
 		dependsOn: ["db"],
-		// Framework-owned procedures: docs/architecture/plugins/auth.md, "Procedures".
 		routes(procedure: unknown) {
-			// The worker passes the `api` plugin's `createProcedure<TContext>()` result;
-			// `RuntimePlugin` types the argument `unknown`. Its context carries
-			// the `tenancy` and the `api` endpoints of the plugins this plugin's
-			// context() provides when their options are on, and each group below
-			// reads only what its option provides.
 			const factory = procedure as AuthProcedureFactory;
 
 			const emailOtp = options.mcp
@@ -801,17 +675,12 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 				...(options.emailOtp === false ? {} : emailOtp(factory)),
 				...(options.magicLink ? magicLink(factory) : {}),
 			};
-			// The conditional types `SignInRoutes<TOptions>` and
-			// `OrganizationRoutes<TOptions>` cannot be resolved inside the generic
-			// body; each fragment is built from the options that select it.
 			const signInRoutes = (
 				Object.keys(signIn).length > 0 ? { signIn } : {}
 			) as SignInRoutes<TOptions>;
 			const organizationRoutes = (
 				options.organization
 					? {
-							// With `mcp`, `setActive` is the one that takes the authorization's
-							// signed query.
 							...(options.mcp
 								? {
 										organization: {
@@ -852,13 +721,10 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 			};
 		},
 		context(env, upstream) {
-			// `RuntimePlugin` types `env` and `upstream` as `unknown`; `dependsOn`
-			// makes `upstream.db` the drizzle client, and `env` is the worker's bindings.
-			const u = upstream as { db: unknown };
+			const u = upstream as { db: object };
 			const e = env as Record<string, unknown>;
 
 			const rateLimiter: AuthRateLimiter = {};
-			// A rate-limiter binding is a Wrangler binding `Env` does not type.
 			const agentBinding = options.rateLimiter?.agent?.binding;
 			const agentLimiter =
 				agentBinding && !isDevMode(e)
@@ -879,12 +745,6 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 				instances.set(e, auth);
 			}
 			return {
-				// `buildAuth` returns whatever better-auth infers from the
-				// literal built inside `buildAuth`; it structurally satisfies
-				// `AuthApi` at runtime. This cast is the one place the
-				// hand-declared `AuthInstance<TOptions>` contract stands in for
-				// better-auth's own (differently-parameterized) inferred type; the
-				// cast in `createOAuth`'s `auth` below is the same.
 				auth: auth as unknown as AuthInstance<TOptions>,
 				...(options.organization
 					? { tenancy: createTenancy(u.db, roles, membership) }
@@ -919,8 +779,6 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 		},
 		async fetch(request, _env, upstream) {
 			const url = new URL(request.url);
-			// With `mcp`, the discovery documents are Better Auth's too, behind
-			// the same limiter.
 			const served =
 				url.pathname === AUTH_PREFIX ||
 				url.pathname.startsWith(`${AUTH_PREFIX}/`) ||

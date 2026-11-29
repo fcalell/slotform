@@ -1,14 +1,10 @@
 import type { AuthCallbacks } from "@slotform/auth/runtime";
 
-// Which callback each option requires, and what each payload carries:
-// node_modules/@slotform/auth/guide/callbacks.md.
-// `slotform dev` sets `SLOTFORM_DEV`; your worker's `Env` does not declare it.
 const isDev = (env: unknown) =>
 	(env as { SLOTFORM_DEV?: string }).SLOTFORM_DEV === "1";
 
 const callbacks: AuthCallbacks = {
 	sendOTP({ email, code, env }) {
-		// TODO: send OTP email
 		if (!isDev(env))
 			throw new Error(
 				"sendOTP is not implemented: edit src/worker/plugins/auth.ts",
@@ -16,7 +12,6 @@ const callbacks: AuthCallbacks = {
 		console.log(`OTP for ${email}: ${code}`);
 	},
 	sendInvitation({ invitationId, email, organization, env }) {
-		// TODO: send invitation email linking to your accept page
 		if (!isDev(env))
 			throw new Error(
 				"sendInvitation is not implemented: edit src/worker/plugins/auth.ts",
@@ -25,16 +20,6 @@ const callbacks: AuthCallbacks = {
 			`Invitation ${invitationId} for ${email} to ${organization.name}`,
 		);
 	},
-	// sendMagicLink({ email, url, env }) {
-	// 	// TODO: send the magic link email
-	// 	if (!isDev(env))
-	// 		throw new Error(
-	// 			"sendMagicLink is not implemented: edit src/worker/plugins/auth.ts",
-	// 		);
-	// 	console.log(`Magic link for ${email}: ${url}`);
-	// },
-	// Your own better-auth plugins, registered after the framework's:
-	// plugins: [myEnrolmentLink()],
 };
 
 export default callbacks;

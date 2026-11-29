@@ -12,13 +12,11 @@ export function createAccessControl<
 				[K in keyof T]?: readonly T[K][number][];
 			},
 		): Role {
-			// Each key holds a list of action names, which `Role` spells as `readonly string[]`.
 			return permissions as Role;
 		},
 	};
 }
 
-// Default organization statements: docs/architecture/slot-catalog.md, "`api.slots.*` (the `api` plugin)".
 export const defaultOrgStatements = {
 	organization: ["update", "delete"],
 	member: ["create", "update", "delete"],

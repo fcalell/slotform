@@ -2,14 +2,12 @@ import { type ExtraControls, FIXTURE_PREFIX } from "@slotform/screens/serve";
 import { AUTH_PREFIX } from "./types.ts";
 import { isSafeCallbackURL } from "./worker/callback-url.ts";
 
-// The served app's `/fixture/link`: docs/architecture/plugins/auth.md, "Screens".
 export default async function link(
 	request: Request,
 	context: Parameters<ExtraControls>[1],
 ): Promise<Response | undefined> {
 	const url = new URL(request.url);
 	if (url.pathname !== `${FIXTURE_PREFIX}/link`) return undefined;
-	// `ExtraControls` types `env` as `unknown`: the served worker's bindings.
 	const vars = context.env as Record<string, unknown>;
 	const email = vars.SLOTFORM_SERVE_EMAIL;
 	const code = vars.SLOTFORM_SERVE_CODE;
@@ -40,7 +38,6 @@ export default async function link(
 		});
 	const to = url.searchParams.get("to") ?? "/";
 	const headers = new Headers({
-		// A path on the app only, as a sign-in link's redirect is held to.
 		location: isSafeCallbackURL(to, []) ? to : "/",
 	});
 	for (const cookie of signed.headers.getSetCookie())

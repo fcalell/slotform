@@ -1,12 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
-// The sign-up refusal code and sentence: docs/architecture/plugins/auth.md, "Sign-up policy".
 const SIGN_UP_CLOSED = "SIGN_UP_CLOSED";
 const SIGN_UP_CLOSED_MESSAGE =
 	"Sign-up is closed. Ask for an invitation to join.";
 
-// The adapter calls the sign-up policy reads.
 export interface PolicyAdapter {
 	count(args: { model: string }): Promise<number>;
 	findMany<T>(args: {
@@ -15,8 +13,6 @@ export interface PolicyAdapter {
 	}): Promise<T[]>;
 }
 
-// Whether `email` may create an account under `mode`. An invitation is open
-// while pending and unexpired; `first` also lets the app's first account in.
 async function maySignUp(
 	adapter: PolicyAdapter,
 	mode: "invite" | "first",
@@ -42,10 +38,6 @@ function signUpClosed(): APIError {
 	});
 }
 
-// A closed sign-up, refused where the account is made (every method, OAuth
-// and the code or link verification included) and where a code or link would
-// be sent to an address that could not use it. An existing account passes.
-// Passkey registration needs a session, so it makes no account.
 export function signUpPolicy(
 	mode: "invite" | "first",
 	adapterOf: () => Promise<PolicyAdapter>,

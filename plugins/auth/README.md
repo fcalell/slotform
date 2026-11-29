@@ -3,8 +3,6 @@
 Authentication for `slotform`: Better Auth with email codes and magic links, OAuth (Apple, Google),
 passkeys, organizations with roles, tenancy scopes and record abilities, on either deploy target.
 
-How it is built: [docs/architecture/plugins/auth.md](../../docs/architecture/plugins/auth.md).
-
 ## Install
 
 ```bash

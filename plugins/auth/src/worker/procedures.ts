@@ -39,18 +39,8 @@ import type {
 import type { AuthRateLimiter } from "./rate-limit.ts";
 import { resolveGrants, type Tenancy } from "./tenancy.ts";
 
-// The most devices one member holds at once.
 const DEVICES_MAX = 25;
 
-// The oRPC face of better-auth: one procedure per endpoint a web app calls,
-// so the app never imports better-auth's client. Each runs the endpoint on
-// the server API with the request's headers, copies the cookies it sets onto
-// the response and answers the endpoint's body.
-
-// The server API of an instance with every plugin a procedure here calls
-// into. `roles` is `Record<string, ...>` so a role is a `string`, as the
-// consumer's own roles are: the default instance types it as owner, admin or
-// member.
 type FullApi = ReturnType<
 	typeof betterAuth<{
 		plugins: [
@@ -65,8 +55,6 @@ type FullApi = ReturnType<
 	}>
 >["api"];
 
-// What the procedures read off the request context. `tenancy` exists only
-// with organizations on, and only the organization procedures use it.
 export type AuthProcedureFactory = ProcedureFactory<
 	{
 		tenancy: Tenancy;
@@ -99,8 +87,6 @@ const ORPC_CODES: Record<number, ORPCError<string, unknown>["code"]> = {
 	429: "TOO_MANY_REQUESTS",
 };
 
-// A better-auth refusal keeps its status, message and `code`; its other body
-// fields (a form's `fieldErrors`) ride along as the error's data.
 function refusal(error: unknown): unknown {
 	if (!isAPIError(error)) return error;
 	const { message, cause, ...data } = error.body ?? {};
@@ -113,8 +99,6 @@ function refusal(error: unknown): unknown {
 	);
 }
 
-// Runs one endpoint as the caller: its `set-cookie` headers go to the
-// response, its body comes back, its `APIError` becomes an `ORPCError`.
 async function callAuth<R>(
 	context: CallContext,
 	endpoint: (
@@ -126,8 +110,6 @@ async function callAuth<R>(
 			headers: context.reqHeaders,
 			returnHeaders: true,
 		});
-		// A hook that answers for the endpoint (a device key standing in for
-		// the session on `get-session`) sets no headers.
 		for (const cookie of headers?.getSetCookie() ?? []) {
 			context.resHeaders.append("set-cookie", cookie);
 		}
@@ -137,7 +119,6 @@ async function callAuth<R>(
 	}
 }
 
-// The per-email limit shared with the `fetch` handler: docs/architecture/plugins/auth.md, "Rate limiting".
 async function limitEmail(
 	context: {
 		_rateLimiter?: AuthRateLimiter;
@@ -155,10 +136,6 @@ async function limitEmail(
 	}
 }
 
-// The calls here run on the server API without the request, which skips
-// better-auth's origin check; a redirect the member's link carries is checked
-// here against the origins the instance trusts (a path on the app always
-// passes). With none known, only paths pass.
 function assertRedirects(
 	context: { _trustedOrigins?: readonly string[] },
 	input: RedirectInput,
@@ -174,16 +151,8 @@ function assertRedirects(
 
 const EMAIL = z.email();
 
-// With `mcp`, an authorization sends the member to the app's sign-in,
-// organization and consent pages carrying a signed query. Better Auth's
-// OAuth provider client plugin copies it (`buildSignedOAuthQuery` of the
-// page's search) into the body of every non-GET call as `oauth_query`; the
-// provider's hooks verify it and, once a call signs the member in, answer
-// `{ redirect: true, url }` for the app to follow. `oauthQuery` is that
-// string, passed to the endpoint as `oauth_query`.
 const OAUTH_QUERY = z.string().min(1).optional();
 
-// The answer of a call made inside an authorization.
 export interface OAuthRedirect {
 	redirect: true;
 	url: string;
@@ -195,10 +164,7 @@ function withOAuthQuery<T extends object>(
 ) {
 	return { ...body, oauth_query: oauthQuery };
 }
-// Metadata is the app's own JSON; the endpoint stores it as given.
 const METADATA = z.record(z.string(), z.unknown());
-
-// ---------- always on ----------
 
 export function sessionProcedures(factory: AuthProcedureFactory) {
 	return {
@@ -234,9 +200,6 @@ export function sessionProcedures(factory: AuthProcedureFactory) {
 	};
 }
 
-// ---------- emailOtp ----------
-
-// The code's digits, which the plugin pins to the same length.
 export const OTP_LENGTH = 6;
 
 const VERIFY_OTP_INPUT = z.object({
@@ -269,8 +232,6 @@ export function emailOtpProcedures(factory: AuthProcedureFactory) {
 	};
 }
 
-// With `mcp`: `verifyOtp` takes the page's signed query and may answer the
-// redirect that resumes the authorization.
 export function emailOtpOauthProcedures(factory: AuthProcedureFactory) {
 	return {
 		...emailOtpProcedures(factory),
@@ -288,8 +249,6 @@ export function emailOtpOauthProcedures(factory: AuthProcedureFactory) {
 			),
 	};
 }
-
-// ---------- magicLink ----------
 
 const MAGIC_LINK_INPUT = z.object({
 	email: EMAIL,
@@ -314,7 +273,6 @@ export function magicLinkProcedures(factory: AuthProcedureFactory) {
 	};
 }
 
-// With `mcp`, as `emailOtpOauthProcedures`.
 export function magicLinkOauthProcedures(factory: AuthProcedureFactory) {
 	return {
 		magicLink: factory()
@@ -334,11 +292,6 @@ export function magicLinkOauthProcedures(factory: AuthProcedureFactory) {
 	};
 }
 
-// ---------- organization ----------
-
-// Better Auth takes any non-empty slug and refuses a taken one; the one this
-// derives from a name is its lowercase words (accents folded away) joined by
-// hyphens.
 function slugOf(name: string): string {
 	return name
 		.normalize("NFKD")
@@ -348,7 +301,6 @@ function slugOf(name: string): string {
 		.replace(/^-+|-+$/g, "");
 }
 
-// A name with no letter or digit derives no slug, and the caller names one.
 function slugFor(input: { name: string; slug?: string }): string {
 	const slug = input.slug ?? slugOf(input.name);
 	if (slug === "") {
@@ -520,9 +472,6 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 	};
 }
 
-// With `mcp`, `setActive` replaces the organization one: inside an
-// authorization it takes the page's signed query and may answer the redirect
-// that resumes it.
 export function setActiveOauthProcedure(factory: AuthProcedureFactory) {
 	return factory({ auth: true, writes: ["session"] })
 		.input(SET_ACTIVE_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
@@ -536,19 +485,12 @@ export function setActiveOauthProcedure(factory: AuthProcedureFactory) {
 		);
 }
 
-// ---------- auth.orgRules and auth.scope.<name>.bySlug ----------
-
-// A slug names the organization on its own; below it, a slug is unique only
-// within its parent, whose id comes along.
 const ORGANIZATION_LOOKUP = z.object({ slug: z.string().min(1) });
 const SCOPE_LOOKUP = z.object({
 	slug: z.string().min(1),
 	parentId: z.string().min(1),
 });
 
-// The entities a scope's lookup reads: each table of its chain by its SQL
-// name, which is its entity when the schema exports the table under that
-// name, and the membership the organization tier resolves.
 function scopeReads(scope: Scope): string[] {
 	const reads = ["member"];
 	for (let level: Scope | undefined = scope; level; level = level.parent?.[0]) {
@@ -557,7 +499,6 @@ function scopeReads(scope: Scope): string[] {
 	return reads.sort();
 }
 
-// `orgRules` reads `member`: docs/architecture/plugins/query.md, "Abilities".
 export function orgRulesProcedure(
 	factory: AuthProcedureFactory,
 	roles: Record<string, unknown>,
@@ -573,14 +514,11 @@ export function orgRulesProcedure(
 	});
 }
 
-// A scope's lookup: the slug within its parent, answered by the chain's rows
-// and the caller's `member`.
 export type ScopeLookup<S extends Scope> = Procedure<
 	{ slug: string } | { slug: string; parentId: string },
 	ScopeContext<S>
 >;
 
-// A scope lookup is invalidated by writes on its chain: docs/architecture/plugins/auth.md, "Scopes".
 export function bySlugProcedure<S extends Scope>(
 	factory: AuthProcedureFactory,
 	scope: S,
@@ -602,8 +540,6 @@ export function bySlugProcedure<S extends Scope>(
 			return found;
 		});
 }
-
-// ---------- mcp ----------
 
 export function oauthProcedures(factory: AuthProcedureFactory) {
 	return {
@@ -642,7 +578,6 @@ export function oauthProcedures(factory: AuthProcedureFactory) {
 					({ context }): Promise<OAuthGrant[]> =>
 						context.oauth.listGrants(context.user.id),
 				),
-				// A grant that is not the caller's answers as one that does not exist.
 				revoke: factory({ auth: true, writes: ["oauthConsent"] })
 					.input(z.object({ id: z.string().min(1) }))
 					.mutation(async ({ input, context }) => {
@@ -655,9 +590,6 @@ export function oauthProcedures(factory: AuthProcedureFactory) {
 	};
 }
 
-// ---------- devices ----------
-
-// The key row as the plugin lists it, reduced to what `Device` shows.
 interface KeyRow {
 	id: string;
 	name: string | null;
@@ -680,7 +612,6 @@ function deviceOf(row: KeyRow): Device {
 
 const SECONDS_PER_DAY = 86_400;
 
-// Device key procedures: docs/architecture/plugins/auth.md, "Devices".
 export function deviceProcedures(factory: AuthProcedureFactory) {
 	return {
 		devices: {
@@ -698,7 +629,6 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 				.input(
 					z.object({
 						name: z.string().trim().min(1).max(DEVICE_NAME_MAX),
-						// Omitted, the key does not expire.
 						expiresInDays: z
 							.number()
 							.int()
@@ -707,9 +637,6 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 							.optional(),
 					}),
 				)
-				// The limit is counted after the key is made, so two creates that
-				// race past it both see the other's key; one over the limit is
-				// deleted before it is answered.
 				.mutation(async ({ input, context }): Promise<CreatedDevice> => {
 					const created = await callAuth(context, (options) =>
 						context.auth.api.createApiKey({

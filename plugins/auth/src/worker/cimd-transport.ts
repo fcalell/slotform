@@ -1,13 +1,9 @@
 import { isPublicRoutableHost } from "@better-auth/core/utils/host";
 
-// Fetch transport `@better-auth/cimd` requires on a Worker: docs/architecture/plugins/auth.md, "MCP OAuth".
-
 const DOH_ENDPOINT = "https://cloudflare-dns.com/dns-query";
 const TYPE_A = 1;
 const TYPE_AAAA = 28;
 
-// RFC 6761 and RFC 6762 special-use names, and the names no public resolver
-// answers: a host equal to one or below it is refused before any lookup.
 const SPECIAL_USE_NAMES = [
 	"localhost",
 	"local",
@@ -19,8 +15,6 @@ const SPECIAL_USE_NAMES = [
 	"home.arpa",
 ];
 
-// The URL parser reduces every numeric host form (decimal, octal, hex) to
-// dotted decimal, and an IPv6 literal keeps its brackets.
 function isIpLiteral(hostname: string): boolean {
 	return hostname.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
 }
@@ -37,9 +31,6 @@ interface DohAnswer {
 	Answer?: { type?: number; data?: string }[];
 }
 
-// The A or AAAA addresses one DoH query answers, refusing a failed request and
-// any status but NOERROR. Records of other types (a CNAME chain's links) are
-// not judged: only the addresses the chain ends in are.
 async function resolveAddresses(
 	hostname: string,
 	type: typeof TYPE_A | typeof TYPE_AAAA,
@@ -55,8 +46,6 @@ async function resolveAddresses(
 	if (!response.ok) {
 		throw new TypeError(`DNS lookup of the metadata host failed (${type})`);
 	}
-	// The DoH JSON answer is read as the shape `DohAnswer` names; a field of
-	// another type fails the `typeof` checks below.
 	const body = (await response.json()) as DohAnswer;
 	if (body.Status !== 0) {
 		throw new TypeError(
@@ -105,7 +94,6 @@ export async function fetchClientMetadataResource(
 		);
 	}
 
-	// A redirect comes back as the 302 it is: the caller refuses it.
 	return globalThis.fetch(url, {
 		method: request.method,
 		headers: request.headers,

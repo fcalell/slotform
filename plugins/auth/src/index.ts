@@ -29,15 +29,11 @@ import {
 
 const SOURCE = "auth";
 
-// Canonical path of the callback file: docs/architecture/plugins/auth.md, "Callbacks".
 const CALLBACK_FILE = "src/worker/plugins/auth.ts";
 
-// The scope descriptors file: docs/architecture/plugins/auth.md, "Scopes".
 const SCOPES_FILE = "src/shared/scopes.ts";
 const SCOPES_IDENTIFIER = "scopes";
 
-// The statements of the consumer's `ac`. `ac` and `roles` are `unknown` in the
-// options schema (an `ac` is a function-bearing object no schema can hold).
 function statementsOf(
 	org: ResolvedAuthOptions["organization"],
 ): Record<string, readonly string[]> | undefined {
@@ -47,7 +43,6 @@ function statementsOf(
 	)?.statements;
 }
 
-// Access control as generated code holds it: docs/architecture/plugins/auth.md, "Access control".
 function organizationAccess(
 	org: ResolvedAuthOptions["organization"],
 ): OrganizationAccess | boolean {
@@ -70,11 +65,6 @@ async function wiresScopes(
 	return Boolean(options.organization) && (await ctx.fileExists(SCOPES_FILE));
 }
 
-// ── Slot declarations ──────────────────────────────────────────────
-//
-// `runtimeOptions` is a derived slot: docs/architecture/plugins/auth.md, "Runtime options".
-
-// Addresses an organization's slug may not take: docs/architecture/plugins/auth.md, "Reserved slugs".
 const reservedSlugs = slot.list<string>({
 	source: SOURCE,
 	name: "reservedSlugs",
@@ -94,7 +84,6 @@ const runtimeOptions = slot.derived({
 		inp,
 		ctx: ContributionCtx<ResolvedAuthOptions>,
 	): Promise<Record<string, TsExpression>> => {
-		// An empty origin list refuses generation: docs/architecture/plugins/auth.md, "Origins and cookies".
 		if (inp.cors.length === 0) {
 			throw new Error(
 				"auth: cannot generate runtime — no trusted origins are available. " +
@@ -105,11 +94,8 @@ const runtimeOptions = slot.derived({
 			);
 		}
 
-		// Seed the runtime options with the consumer's options: docs/architecture/plugins/auth.md, "Plugin shape".
-		// `ctx.options` is the plugin's typed options, spread here as a record.
 		const rawOptions = { ...(ctx.options as Record<string, unknown>) };
 		delete rawOptions.callbacks;
-		// Only binding names are baked: docs/architecture/plugins/auth.md, "Rate limiting".
 		rawOptions.rateLimiter = {
 			ip: { binding: ctx.options.rateLimiter.ip.binding },
 			email: { binding: ctx.options.rateLimiter.email.binding },
@@ -117,10 +103,7 @@ const runtimeOptions = slot.derived({
 				? { agent: { binding: ctx.options.rateLimiter.agent.binding } }
 				: {}),
 		};
-		// Baked only when on, so the runtime's context types the `oauth`
-		// capability from the literal.
 		if (!ctx.options.mcp) delete rawOptions.mcp;
-		// Bake provider env-var references, never the raw input: docs/architecture/plugins/auth.md, "Social providers".
 		const resolvedProviders = resolveSocialProviders(
 			ctx.options.socialProviders,
 		);
@@ -129,10 +112,8 @@ const runtimeOptions = slot.derived({
 		} else {
 			delete rawOptions.socialProviders;
 		}
-		// Baked only when on, as `mcp` is.
 		if (!ctx.options.devices) delete rawOptions.devices;
 		const expoEnabled = Boolean(ctx.options.expo);
-		// The runtime reads a flag; the scheme is baked into `trustedOrigins`.
 		if (expoEnabled) rawOptions.expo = true;
 		else delete rawOptions.expo;
 		const scheme =
@@ -140,7 +121,6 @@ const runtimeOptions = slot.derived({
 				? ctx.options.expo.scheme
 				: inp.nativeScheme;
 
-		// Passkey defaults are baked: docs/architecture/plugins/auth.md, "Passkeys".
 		const devOrigins = [...inp.devCors, ...inp.devTargets];
 		const passkey = ctx.options.passkey;
 		if (passkey) {
@@ -160,7 +140,6 @@ const runtimeOptions = slot.derived({
 		if (typeof ctx.options.organization === "object") {
 			rawOptions.organization = organizationAccess(ctx.options.organization);
 		}
-		// The slugs the runtime refuses on organization create and update.
 		if (ctx.options.organization) {
 			rawOptions.reservedSlugs = [
 				...new Set([...RESERVED_SLUGS, ...inp.reserved]),
@@ -169,7 +148,6 @@ const runtimeOptions = slot.derived({
 
 		const props = literalToProps(rawOptions);
 
-		// `trustedOrigins`: docs/architecture/plugins/auth.md, "Origins and cookies".
 		const trustedOrigins = [...inp.cors];
 		if (expoEnabled) {
 			if (scheme === null) {
@@ -184,7 +162,6 @@ const runtimeOptions = slot.derived({
 			items: trustedOrigins.map((o) => ({ kind: "string", value: o })),
 		};
 
-		// Dev-server origins: docs/architecture/plugins/auth.md, "Origins and cookies".
 		if (devOrigins.length > 0) {
 			props.devTrustedOrigins = {
 				kind: "array",
@@ -192,13 +169,10 @@ const runtimeOptions = slot.derived({
 			};
 		}
 
-		// `sameSite` for native and dev: docs/architecture/plugins/auth.md, "Origins and cookies".
 		if (expoEnabled) {
 			props.sameSite = { kind: "string", value: "none" };
 		}
 
-		// Paired with the namespace import contributed to
-		// `api.slots.workerImports` below.
 		if (await wiresScopes(ctx, ctx.options)) {
 			props.scopes = { kind: "identifier", name: SCOPES_IDENTIFIER };
 		}
@@ -207,7 +181,6 @@ const runtimeOptions = slot.derived({
 	},
 });
 
-// `APP_URL`'s devDefault: docs/architecture/plugins/auth.md, "APP_URL default".
 const appUrlDevDefault = slot.derived({
 	source: SOURCE,
 	name: "appUrlDevDefault",
@@ -219,21 +192,18 @@ const appUrlDevDefault = slot.derived({
 		inp.devCors[0] ?? inp.devTargets[0] ?? `https://${ctx.app.domain}`,
 });
 
-// The callback file location: docs/architecture/plugins/auth.md, "Callbacks".
 const callbackFile = slot.value<string>({
 	source: SOURCE,
 	name: "callbackFile",
 	seed: () => CALLBACK_FILE,
 });
 
-// The resolved session-cookie prefix: docs/architecture/plugins/auth.md, "Cookie prefix".
 const cookiePrefix = slot.value<string, ResolvedAuthOptions>({
 	source: SOURCE,
 	name: "cookiePrefix",
 	seed: (ctx) => ctx.options.cookies?.prefix ?? "better-auth",
 });
 
-// The web client's flags: docs/architecture/plugins/auth.md, "Web client".
 export type AuthClientFlags = Required<Omit<AuthClientOptions, "baseURL">>;
 
 const clientFlags = slot.value<AuthClientFlags | null>({
@@ -249,20 +219,13 @@ export const auth = plugin("auth", {
 
 	requires: ["api", "db"],
 
-	// Callback payload shapes: docs/architecture/plugins/auth.md, "Callbacks".
 	callbacks: {
-		// Required only while `emailOtp` is on; the runtime refuses to build
-		// better-auth without it then.
 		sendOTP: callback.optional<AuthCallbackPayloads["sendOTP"]>(),
-		// Required only while `magicLink` is on, as `sendOTP` is for `emailOtp`.
 		sendMagicLink: callback.optional<AuthCallbackPayloads["sendMagicLink"]>(),
 		sendInvitation: callback.optional<AuthCallbackPayloads["sendInvitation"]>(),
 		beforeDelete: callback.optional<AuthCallbackPayloads["beforeDelete"]>(),
 		sendDeleteVerification:
 			callback.optional<AuthCallbackPayloads["sendDeleteVerification"]>(),
-		// Read synchronously by better-auth, and `undefined` means "use the
-		// default generator for this request", so the return type is declared
-		// rather than left at the framework's awaited default.
 		generateOTP: callback.optional<
 			AuthCallbackPayloads["generateOTP"],
 			string | undefined
@@ -333,10 +296,6 @@ export const auth = plugin("auth", {
 			return {
 				plugin: "auth",
 				ask: async (rawCtx) => {
-					// ContributionCtx carries `prompt` in its CLI shape (the ask
-					// function is invoked by command code with the real ctx). We
-					// cast narrowly to read prompt without widening the public
-					// PromptSpec surface.
 					const c = rawCtx as {
 						prompt: {
 							text: (
@@ -358,7 +317,6 @@ export const auth = plugin("auth", {
 			};
 		}),
 
-		// `nodejs_compat` flag: docs/architecture/plugins/auth.md, "Slot contributions".
 		cloudflare.slots.compatibilityFlags.contribute(() => "nodejs_compat"),
 
 		cloudflare.slots.bindings.contribute(() => [
@@ -378,7 +336,6 @@ export const auth = plugin("auth", {
 					period: self.options.rateLimiter.email.period,
 				},
 			},
-			// One bucket per agent grant, bound only while agents connect.
 			...(self.options.mcp
 				? [
 						{
@@ -395,8 +352,6 @@ export const auth = plugin("auth", {
 
 		api.slots.env.contribute(async (ctx) => {
 			const devAppUrl = await ctx.resolve(self.slots.appUrlDevDefault);
-			// One client-id + client-secret entry per enabled OAuth provider, so
-			// the generated `.dev.vars` template prompts for real credentials.
 			const providerSecrets = Object.values(
 				resolveSocialProviders(self.options.socialProviders),
 			)
@@ -407,8 +362,6 @@ export const auth = plugin("auth", {
 				]);
 			return [
 				{
-					// Dev default satisfies its own minLength so a fresh project
-					// serves out of the box; better-auth warns below 32 chars.
 					name: self.options.secretVar,
 					devDefault: "dev-secret-change-me-32-chars-minimum",
 					validate: { minLength: 32 },
@@ -416,22 +369,18 @@ export const auth = plugin("auth", {
 				{
 					name: self.options.appUrlVar,
 					devDefault: devAppUrl,
-					// `devLocalhost`: a non-local APP_URL while SLOTFORM_DEV is set
-					// means dev settings leaked into a deploy — refuse to serve.
 					validate: { url: true, devLocalhost: true },
 				},
 				...providerSecrets,
 			];
 		}),
 
-		// Route prefixes: docs/architecture/plugins/auth.md, "Slot contributions".
 		api.slots.routePrefixes.contribute(() =>
 			self.options.mcp
 				? [AUTH_PREFIX, ...OAUTH_DISCOVERY_PREFIXES]
 				: AUTH_PREFIX,
 		),
 
-		// `slotform screens serve` env: docs/architecture/plugins/auth.md, "Screens".
 		screens.slots.serveEnv.contribute(() => ({ url }) => ({
 			[self.options.appUrlVar]: url,
 			...(self.options.emailOtp === false
@@ -442,31 +391,22 @@ export const auth = plugin("auth", {
 					}),
 		})),
 
-		// The `/fixture/link` control of the served worker, which signs in with
-		// the email code above.
 		screens.slots.serveControls.contribute(() =>
 			self.options.emailOtp === false ? undefined : "@slotform/auth/serve",
 		),
 
-		// Workbench session handlers: docs/architecture/plugins/auth.md, "Screens".
 		screens.slots.handlerModules.contribute(() => "@slotform/auth/screens"),
 		screens.slots.fixtureModules.contribute(
 			() => "@slotform/auth/screens-fixtures",
 		),
 
-		// The server has auth: a client app of this server reads it from the
-		// manifest api writes.
 		api.slots.serverAuth.contribute(() => true),
 
-		// The MCP endpoint (api's `src/worker/mcp.ts`) authenticates through
-		// this provider, and answers at `/mcp`: no organization may take it.
 		api.slots.mcpAuth.contribute(() => (self.options.mcp ? true : undefined)),
 		self.slots.reservedSlugs.contribute(() =>
 			self.options.mcp ? "mcp" : undefined,
 		),
 
-		// The extension stays, as on the callbacks import: the node target runs
-		// the generated worker as written.
 		api.slots.workerImports.contribute(
 			async (ctx): Promise<TsImportSpec | undefined> =>
 				(await wiresScopes(ctx, self.options))
@@ -482,7 +422,6 @@ export const auth = plugin("auth", {
 			mcp: self.options.mcp,
 		})),
 
-		// Worker runtime entry: docs/architecture/plugins/auth.md, "Runtime options".
 		api.slots.pluginRuntimes.contribute(
 			async (ctx): Promise<PluginRuntimeEntry> => {
 				const options = await ctx.resolve(self.slots.runtimeOptions);
@@ -498,12 +437,10 @@ export const auth = plugin("auth", {
 			},
 		),
 
-		// Callback file wiring: docs/architecture/plugins/auth.md, "Callbacks".
 		api.slots.callbacks.contribute(async (ctx) => {
 			const path = await ctx.resolve(self.slots.callbackFile);
 			const exists = await ctx.fileExists(path);
 			if (!exists) {
-				// With no callback required, no file is wired.
 				const required = requiredCallbacks(self.options);
 				if (required.length === 0) return undefined;
 				const needs = required.map((name) => `\`${name}\``).join(" and ");
@@ -514,7 +451,6 @@ export const auth = plugin("auth", {
 						"or turn the sign-in that needs it off.",
 				);
 			}
-			// The callback file stays under `src/`: docs/architecture/plugins/auth.md, "Callbacks".
 			if (!path.startsWith("src/")) {
 				throw new Error(
 					`auth: \`auth.slots.callbackFile\` must live under \`src/\` ` +
@@ -522,8 +458,6 @@ export const auth = plugin("auth", {
 						`to \`${GENERATED_DIR}/worker.ts\` and cannot reach paths outside \`src/\`.`,
 				);
 			}
-			// The extension stays: the Node target runs the generated worker as
-			// written, and ESM resolves no extensionless path.
 			const importSource = `../${path}`;
 			return {
 				auth: {
@@ -536,7 +470,6 @@ export const auth = plugin("auth", {
 			};
 		}),
 
-		// Pre-deploy guard: docs/architecture/plugins/auth.md, "Callbacks".
 		cliSlots.deployChecks.contribute(async (ctx) => {
 			const path = await ctx.resolve(self.slots.callbackFile);
 			if (!(await ctx.fileExists(path))) return undefined;
@@ -551,20 +484,16 @@ export const auth = plugin("auth", {
 			);
 		}),
 
-		// RBAC statements: docs/architecture/slot-catalog.md, "`api.slots.*` (the `api` plugin)".
 		api.slots.rbacStatements.contribute(() => {
 			const org = self.options.organization;
 			if (!org) return undefined;
 			return statementsOf(org) ?? defaultOrgStatements;
 		}),
 
-		// Entity vocabulary handoff: docs/architecture/plugins/db.md, "Entity vocabulary".
 		api.slots.entities.contribute(() =>
 			tableSetsOf(self.options).flatMap((set) => Object.keys(set.tables)),
 		),
 
-		// The scaffolded schema re-exports auth's tables, so they migrate with
-		// the app's own.
 		db.slots.schemaModules.contribute(() =>
 			tableSetsOf(self.options).map((set) => set.module),
 		),

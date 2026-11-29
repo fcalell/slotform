@@ -1,7 +1,6 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
-// Code and field error of a reserved organization slug: docs/architecture/plugins/auth.md, "Reserved slugs".
 const ORGANIZATION_SLUG_RESERVED = "ORGANIZATION_SLUG_RESERVED";
 
 export function refuseReservedSlug(
@@ -17,9 +16,6 @@ export function refuseReservedSlug(
 	});
 }
 
-// better-auth's `/organization/check-slug` answers only whether an
-// organization holds the slug, so a reserved one would read as free until
-// the create refused it: this refuses it there first, with the same answer.
 export function reservedSlugCheck(
 	reserved: ReadonlySet<string>,
 ): BetterAuthPlugin {

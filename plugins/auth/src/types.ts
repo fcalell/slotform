@@ -1,17 +1,12 @@
 import { z } from "zod";
 
-// The path better-auth mounts under inside the worker. Shared so the runtime
-// and the codegen contribution to `api.slots.routePrefixes` can never drift.
 export const AUTH_PREFIX = "/api/auth";
 
-// Discovery prefixes of the authorization server and the protected resource: docs/architecture/plugins/auth.md, "MCP OAuth".
 export const OAUTH_DISCOVERY_PREFIXES = [
 	"/.well-known/oauth-authorization-server",
 	"/.well-known/oauth-protected-resource",
 ] as const;
 
-// The header Cloudflare sets to the client's address. It is unspoofable behind
-// the edge, which `X-Forwarded-For` is not.
 export const CLIENT_IP_HEADER = "cf-connecting-ip";
 
 interface RateLimiterConfig {
@@ -20,8 +15,6 @@ interface RateLimiterConfig {
 	period: number;
 }
 
-// Limiter defaults and the 10 or 60 s period: docs/architecture/plugins/auth.md, "Rate limiting".
-// The agent limiter is one bucket per grant, bound only while `mcp` is on.
 const RATE_LIMITER_DEFAULTS: Record<
 	"ip" | "email" | "agent",
 	RateLimiterConfig
@@ -62,23 +55,13 @@ const socialProviderConfigSchema = z.object({
 });
 
 const appleProviderConfigSchema = socialProviderConfigSchema.extend({
-	// Native (Expo) Apple Sign-In issues the ID token to the app bundle id;
-	// Better Auth needs it to validate native tokens. Optional — the
-	// browser-redirect OAuth flow doesn't require it.
 	appBundleIdentifier: z.string().optional(),
 });
 
 const passkeyObjectSchema = z.object({
-	// The WebAuthn relying-party id: the domain credentials are bound to.
-	// Defaults to `app.domain`, a registrable suffix of every derived origin.
 	rpID: z.string().optional(),
-	// The name the authenticator shows the user. Defaults to `app.name`.
 	rpName: z.string().optional(),
-	// Origins a ceremony may come from. Defaults to the worker's resolved
-	// production CORS list.
 	origin: z.union([z.string(), z.array(z.string())]).optional(),
-	// Passed through to the registration options; better-auth's defaults are
-	// `residentKey: "preferred"` and `userVerification: "preferred"`.
 	authenticatorSelection: z
 		.object({
 			authenticatorAttachment: z
@@ -110,12 +93,6 @@ export const authOptionsSchema = z
 					})
 					.optional(),
 				updateAge: z.number().optional(),
-				// How recently the session must have been created for better-auth to
-				// treat it as fresh; account deletion without email confirmation needs
-				// a fresh session. 0 disables the check entirely, so any stolen
-				// session cookie of any age can delete the account. Passwordless
-				// consumers should implement the `sendDeleteVerification` callback
-				// (email confirmation, no freshness requirement) instead of 0.
 				freshAge: z
 					.number()
 					.nonnegative({
@@ -126,56 +103,24 @@ export const authOptionsSchema = z
 			.optional(),
 		user: z
 			.object({
-				// Account deletion (App Store 5.1.1(v) requires it for a native app).
-				// Off unless asked for: the endpoint destroys rows. The consumer's
-				// `beforeDelete` callback vetoes or cleans up. With the
-				// `sendDeleteVerification` callback implemented, deletion goes
-				// through an emailed confirmation link; without it, a session older
-				// than `session.freshAge` is refused.
 				deleteUser: z.boolean().optional(),
 			})
 			.optional(),
 		organization: z.union([z.boolean(), organizationObjectSchema]).optional(),
-		// Email one-time-password sign-in. On by default; OAuth-only consumers set
-		// `false` to drop the email-OTP plugin and its required callback file.
 		emailOtp: z.boolean().default(true),
-		// Magic-link sign-in. Off by default; on, the consumer's `sendMagicLink`
-		// callback is required. The token lives 5 minutes, is stored hashed and
-		// is spent on its first verification; an unknown address signs up.
 		magicLink: z.boolean().default(false),
-		// OAuth social providers. `true` enables a provider with conventional env
-		// var names (e.g. GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET); an object
-		// overrides the var names. The runtime reads credentials from env at request
-		// time — only the var names are baked into the generated worker.
 		socialProviders: z
 			.object({
 				google: z.union([z.boolean(), socialProviderConfigSchema]).optional(),
 				apple: z.union([z.boolean(), appleProviderConfigSchema]).optional(),
 			})
 			.optional(),
-		// Native (Expo) consumer flag: docs/architecture/plugins/auth.md, "Native client".
 		expo: z
 			.union([z.boolean(), z.object({ scheme: z.string().min(1) })])
 			.optional(),
-		// Passkey (WebAuthn) sign-in through `@better-auth/passkey`. Off by
-		// default; `{}` enables it with every field derived. The consumer migrates
-		// the `passkey` table by re-exporting `@slotform/auth/schema/passkey`.
 		passkey: z.union([z.literal(false), passkeyObjectSchema]).default(false),
-		// An OAuth authorization server for MCP clients (`@better-auth/mcp`): an
-		// agent connects by signing in, never by a pasted secret. Needs
-		// `organization`; the consumer migrates the OAuth and JWT tables by
-		// re-exporting `@slotform/auth/schema/oauth`.
 		mcp: z.boolean().default(false),
-		// Device credentials: long-lived, named, revocable bearer keys a signed-in
-		// member makes for a machine that has no browser (an agent daemon, a sync
-		// client). A key acts as its member on the API, `/ws` and the server's
-		// own routes. The consumer migrates the `apikey` table by re-exporting
-		// `@slotform/auth/schema/devices`.
 		devices: z.boolean().default(false),
-		// Who may create an account, on every way in (code, link, OAuth). `open`:
-		// anyone. `invite`: only an address holding a pending organization
-		// invitation. `first`: the first account, then as `invite`: a single-owner
-		// app. Both closed modes need `organization`: the invitations are its.
 		signUp: z.enum(["open", "invite", "first"]).default("open"),
 		secretVar: z.string().default("AUTH_SECRET"),
 		appUrlVar: z.string().default("APP_URL"),
@@ -198,10 +143,8 @@ export const authOptionsSchema = z
 		path: ["mcp"],
 	});
 
-// Input type: user-supplied options (defaults remain optional at input).
 export type AuthOptions = z.input<typeof authOptionsSchema>;
 
-// Post-validation view: every schema default is materialised.
 export type ResolvedAuthOptions = z.output<typeof authOptionsSchema>;
 
 export type SocialProviderName = "google" | "apple";
@@ -226,9 +169,6 @@ const CONVENTIONAL_PROVIDER_VARS: Record<
 	},
 };
 
-// Superset of both provider config shapes — Google never sets
-// `appBundleIdentifier`, so accepting it as optional lets a single typed helper
-// handle both without a cast.
 type ProviderConfigOverrides = {
 	clientIdVar?: string;
 	clientSecretVar?: string;
@@ -251,7 +191,6 @@ function resolveProvider(
 	return resolved;
 }
 
-// Normalize `socialProviders` into env-var references: docs/architecture/plugins/auth.md, "Social providers".
 export function resolveSocialProviders(
 	input: ResolvedAuthOptions["socialProviders"],
 ): Partial<Record<SocialProviderName, ResolvedSocialProvider>> {
@@ -267,8 +206,6 @@ export function resolveSocialProviders(
 	return out;
 }
 
-// better-auth's own `user` row as the deletion hook receives it. Mirrors
-// `BaseUser` (@better-auth/core's `userSchema`).
 export interface AuthUser {
 	id: string;
 	email: string;
@@ -279,21 +216,15 @@ export interface AuthUser {
 	updatedAt: Date;
 }
 
-// Why better-auth asks for an OTP. Only "sign-in" reaches a consumer that
-// runs email-OTP alone, but the override sees all four.
 export type OtpType =
 	| "sign-in"
 	| "email-verification"
 	| "forget-password"
 	| "change-email";
 
-// The callback file's payload shapes: docs/architecture/plugins/auth.md, "Callbacks".
 export interface AuthCallbackPayloads<TEnv = unknown> {
 	sendOTP: { email: string; code: string; type: OtpType; env: TEnv };
-	// `url` is the link to send; `token` is the plain token it carries.
 	sendMagicLink: { email: string; url: string; token: string; env: TEnv };
-	// `invitationId` is what the accept link carries: the invitee signs in and
-	// accepts the invitation by id.
 	sendInvitation: {
 		invitationId: string;
 		email: string;

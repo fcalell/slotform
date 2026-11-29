@@ -1,14 +1,3 @@
-// Better Auth's organization-plugin tables (`organization` / `member` / `invitation`), as Drizzle SQLite tables.
-// Schema tables: docs/architecture/plugins/auth.md, "Schema tables".
-
-// Drizzle types the emitted declarations spell, named through `@slotform/db`: docs/architecture/plugins/auth.md, "Schema tables".
-// biome-ignore lint/correctness/noUnusedImports: read by the declaration emit
-import type {
-	Many,
-	One,
-	Relations,
-	SQLiteTableWithColumns,
-} from "@slotform/db/orm";
 import {
 	index,
 	integer,
@@ -27,7 +16,6 @@ export const organization = sqliteTable("organization", {
 	createdAt: integer("created_at", { mode: "timestamp_ms" })
 		.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
 		.notNull(),
-	// JSON-encoded consumer metadata; better-auth reads/writes it as a string.
 	metadata: text("metadata"),
 });
 

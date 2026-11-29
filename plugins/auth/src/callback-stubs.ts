@@ -1,5 +1,3 @@
-// Deploy check over the scaffold's TODO markers: docs/architecture/plugins/auth.md, "Callbacks".
-
 export const CALLBACK_MARKERS = {
 	sendOTP: "// TODO: send OTP email",
 	sendInvitation: "// TODO: send invitation email linking to your accept page",
@@ -8,7 +6,6 @@ export const CALLBACK_MARKERS = {
 
 type StubbedCallback = keyof typeof CALLBACK_MARKERS;
 
-// The callbacks the options make required, in the order a consumer meets them.
 export function requiredCallbacks(options: {
 	emailOtp?: boolean;
 	magicLink?: boolean;

@@ -5,9 +5,7 @@ import {
 import type { AuthClient } from "./expo.tsx";
 
 export interface NativeGoogleSignInConfig {
-	// Google "Web application" OAuth client id: docs/architecture/plugins/auth.md, "Native client".
 	webClientId: string;
-	// Google "iOS" OAuth client id (recommended on iOS).
 	iosClientId?: string;
 	scopes?: string[];
 	offlineAccess?: boolean;
@@ -23,8 +21,6 @@ export async function signInWithGoogleNative(
 		scopes: config.scopes,
 		offlineAccess: config.offlineAccess,
 	});
-	// No-op on iOS; on Android it surfaces the Play Services update prompt before
-	// the account sheet.
 	await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
 	const response = await GoogleSignin.signIn();
 	if (!isSuccessResponse(response)) {

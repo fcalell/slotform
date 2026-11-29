@@ -1,5 +1,3 @@
-// The table set each option turns on, keyed by Better Auth model name, which is
-// also its export name and its entity: docs/architecture/plugins/auth.md, "Schema tables".
 import { apikey } from "./devices.ts";
 import { account, session, user, verification } from "./index.ts";
 import {
@@ -65,7 +63,6 @@ const TABLE_SETS = [
 
 export type TableSet = (typeof TABLE_SETS)[number];
 
-// The sets the options turn on, the identity set first.
 export function tableSetsOf(options: TableOptions): TableSet[] {
 	return TABLE_SETS.filter(
 		(set) => set.option === null || Boolean(options[set.option]),

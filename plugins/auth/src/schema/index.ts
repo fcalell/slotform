@@ -1,14 +1,3 @@
-// Better Auth's core identity tables (user / session / account / verification), as Drizzle SQLite tables.
-// Schema tables: docs/architecture/plugins/auth.md, "Schema tables".
-
-// Drizzle types the emitted declarations spell, named through `@slotform/db`: docs/architecture/plugins/auth.md, "Schema tables".
-// biome-ignore lint/correctness/noUnusedImports: read by the declaration emit
-import type {
-	Many,
-	One,
-	Relations,
-	SQLiteTableWithColumns,
-} from "@slotform/db/orm";
 import {
 	index,
 	integer,
@@ -52,9 +41,6 @@ export const session = sqliteTable(
 		userId: text("user_id")
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
-		// Set by the organization plugin's active-organization session hooks;
-		// unused (always null) unless `organization` is enabled. No FK
-		// constraint — better-auth's own field def carries none either.
 		activeOrganizationId: text("active_organization_id"),
 	},
 	(table) => [index("session_userId_idx").on(table.userId)],
