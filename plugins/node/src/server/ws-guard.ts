@@ -1,10 +1,8 @@
 import type { NodeWorker } from "./worker.ts";
 import type { ConnectionSession } from "./ws-hub.ts";
 
-// The auth path this package names: docs/architecture/plugins/node.md, "Auth coupling".
 const AUTH_PREFIX = "/api/auth";
 
-// The session-ended channel this package names: docs/architecture/plugins/node.md, "Auth coupling".
 export const SESSION_ENDED_CHANNEL = "slotform:auth:session-ended";
 
 export function hasAuth(workerPaths: readonly string[]): boolean {
@@ -15,7 +13,6 @@ type WsUpgradeDecision =
 	| { allow: true; session: ConnectionSession | null }
 	| { allow: false; reason: "origin" | "session" };
 
-// The whole admission rule: docs/architecture/plugins/node.md, "WebSocket admission".
 export function wsUpgradeDecision(input: {
 	origin: string | null;
 	originAllowed: boolean;
@@ -34,7 +31,6 @@ export function wsUpgradeDecision(input: {
 	return { allow: true, session: input.session };
 }
 
-// Whether the worker's CORS layer answers an origin: docs/architecture/plugins/node.md, "WebSocket admission".
 async function workerAllowsOrigin(
 	worker: NodeWorker | null,
 	env: unknown,
@@ -61,8 +57,6 @@ async function workerAllowsOrigin(
 	}
 }
 
-// The session comes from the worker's auth, not the cookie cache: docs/architecture/plugins/node.md, "WebSocket admission".
-// `credentials` names the request headers it forwards.
 async function workerSession(
 	worker: NodeWorker | null,
 	env: unknown,
@@ -104,9 +98,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// Whether the request's Origin is one of the app's pages: on a listener that
-// serves one origin of its own, that origin alone; on the main one, an origin
-// the worker's CORS list trusts. Null when the request sends none.
 async function trustedOrigin(options: {
 	worker: NodeWorker | null;
 	env: unknown;
@@ -122,12 +113,8 @@ async function trustedOrigin(options: {
 
 const BEARER_ONLY = ["authorization"] as const;
 const EVERY_CREDENTIAL = ["cookie", "authorization"] as const;
-// Reads carry no Origin: docs/architecture/plugins/node.md, "Service route sessions".
 const READS = new Set(["GET", "HEAD"]);
 
-// Admits or refuses a `/ws` upgrade request: the origin first, so a
-// cross-site page never makes the worker look a session up. With no Origin,
-// only a bearer credential is read.
 export async function authorizeUpgrade(options: {
 	worker: NodeWorker | null;
 	env: unknown;
@@ -158,7 +145,6 @@ export async function authorizeUpgrade(options: {
 	});
 }
 
-// The session a mounted route's request holds: docs/architecture/plugins/node.md, "Service route sessions".
 export async function mountSession(options: {
 	worker: NodeWorker | null;
 	env: unknown;

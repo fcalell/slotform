@@ -5,12 +5,6 @@ import type { z } from "zod";
 import { PAUSE_AFTER, type WsClient } from "../client/index.ts";
 import type { ChannelDef, MessageSchemas } from "../ws/index.ts";
 
-// A channel as a read: docs/architecture/plugins/node.md, "Channels".
-
-// One handler per message type; a type without one is ignored. The first
-// value a handler returns is the read's first data (the snapshot). A handler
-// that throws fails the read: an error with data is stale. `client` lets a
-// frame write another read's key.
 export type Fold<S extends MessageSchemas, T> = {
 	[K in keyof S]?: (
 		value: T | undefined,
@@ -30,19 +24,13 @@ export function channelRead<
 			queryKey,
 			queryFn: ({ client, signal }) =>
 				new Promise<T>((settle, fail) => {
-					// The query is found, not held: `setState` is TanStack's own way
-					// to move a fetch (its `streamedQuery` resets one the same way).
 					const query = () =>
 						client.getQueryCache().find({ queryKey, exact: true });
 					let timer: ReturnType<typeof setTimeout> | undefined;
-					// A first load's write waits for the minimum hold: the value so far
-					// is `unwritten`, and `due` is the timer that writes it once.
 					const began = Date.now();
 					let loading = client.getQueryData<T>(queryKey) === undefined;
 					let unwritten: T | undefined;
 					let due: ReturnType<typeof setTimeout> | undefined;
-					// The fold is keyed by message type at run time: Object.entries drops
-					// each type's payload type, which its schema has already parsed.
 					const onMessage: Record<string, (payload: never) => void> = {};
 					for (const [type, handler] of Object.entries(
 						fold as Record<string, NonNullable<Fold<S, T>[string]>>,
@@ -68,8 +56,6 @@ export function channelRead<
 									}
 									loading = false;
 								}
-								// A write undefined is a no-op. It writes data while the fetch
-								// stays open, so the first one makes the read ready.
 								client.setQueryData(queryKey, next);
 							} catch (error) {
 								end();
@@ -78,7 +64,6 @@ export function channelRead<
 						};
 					}
 
-					// A retry on a socket in its backoff tries it now.
 					ws.reconnect();
 					const sub = ws.subscribe(def, {
 						onMessage: onMessage as never,
@@ -105,7 +90,6 @@ export function channelRead<
 					}
 					function onAbort(): void {
 						end();
-						// TanStack has cancelled the fetch and ignores what settles it.
 						settle(client.getQueryData<T>(queryKey) as T);
 					}
 					signal.addEventListener("abort", onAbort);

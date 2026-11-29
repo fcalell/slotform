@@ -4,8 +4,6 @@ A long-running Node server target for `slotform`, the alternative to
 `@slotform/cloudflare`. One process serves the API worker, the built web client and the
 consumer's background services.
 
-How it is built: [docs/architecture/plugins/node.md](../../docs/architecture/plugins/node.md).
-
 ## Install
 
 ```bash

@@ -52,17 +52,13 @@
 		"src",
 		"guide",
 		"README.md",
-		"LICENSE",
-		"!src/**/*.test.ts",
-		"!src/**/__fixtures__",
-		"!dist/**/*.test.*"
+		"LICENSE"
 	],
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
 		"prepare": "node ../../scripts/prepare.ts",
 		"check-types": "tsc --noEmit --pretty",
-		"clear": "rm -rf dist node_modules .turbo",
-		"test": "node --test 'src/**/*.test.ts'"
+		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"dependencies": {
 		"@slotform/cli": "workspace:^",

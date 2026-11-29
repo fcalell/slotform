@@ -29,41 +29,21 @@ import { type ConnectionSession, createWsHub } from "./ws-hub.ts";
 
 export interface NodeServerOptions {
 	port: number;
-	// The address to bind; unset binds every interface.
 	host?: string;
-	// The app's CORS origins, which the main listener's Host rule admits: docs/architecture/plugins/node.md, "Hosts and listeners".
 	origins?: string[];
-	// Further listeners by name: docs/architecture/plugins/node.md, "Hosts and listeners".
 	listeners?: Record<string, NodeListenerOptions>;
-	// A request body over this many bytes is refused with 413.
 	maxBody?: number;
-	// A WebSocket frame over this many bytes closes its socket.
 	maxFrame?: number;
 	worker: NodeWorker | null;
-	// URL prefixes routed to the worker (from api.slots.routePrefixes).
 	workerPaths?: string[];
-	// Directory of built client assets, relative to the process cwd; null
-	// when there is no web client. Missing files fall through to the SPA
-	// fallback; a missing directory serves 404s (dev serves the SPA from vite
-	// instead).
 	staticRoot: string | null;
-	// Headers the static files and the SPA fallback carry; the worker, `/ws`
-	// and service mounts answer before the static layer and never do.
 	clientHeaders?: Record<string, string>;
-	// Entries may be a single spec or an array of specs (the generated
-	// consumer barrel hands over its whole `services` array as one entry).
 	services?: ReadonlyArray<ServiceSpec | readonly ServiceSpec[]>;
-	// The env the worker and the Host rule read: the generated entry passes
-	// `process.env`, a host that embeds the server its own.
 	env: NodeJS.ProcessEnv;
-	// Where the server's lines go; the console by default. A host that embeds
-	// the server captures or silences them.
 	log?: ServiceLogger;
 }
 
 export interface NodeServer {
-	// Resolves once services are started and the port is listening. Failures
-	// log and exit the process (the generated entry calls this floating).
 	start(): Promise<void>;
 	stop(): Promise<void>;
 }
@@ -73,11 +53,8 @@ const consoleLog: ServiceLogger = {
 	error: (message) => console.error(message),
 };
 
-// What the main listener and each further one hand the app with every
-// request, beside @hono/node-server's own bindings.
 interface ListenerBinding {
 	name: string | null;
-	// The address its socket is bound to, once it listens.
 	bound: string | null;
 	originVar: string | null;
 }
@@ -119,9 +96,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		};
 	}>();
 
-	// The env each further listener's requests carry, one per origin it has
-	// served, so the worker's per-env state (auth's instance) is built once per
-	// origin and afresh when the origin changes.
 	const listenerEnvs = new Map<string, { origin: string; env: unknown }>();
 	function envOn(name: string, origin: string): unknown {
 		const cached = listenerEnvs.get(name);
@@ -131,7 +105,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		return fresh;
 	}
 
-	// The Host rule runs first: docs/architecture/plugins/node.md, "Hosts and listeners".
 	app.use("*", async (c, next) => {
 		const listener = c.env.listener;
 		const incoming = c.env.incoming as
@@ -183,12 +156,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		return best === undefined ? undefined : mounts.get(best);
 	}
 
-	// The session a service route's request holds, from the worker's auth as a
-	// `/ws` upgrade's is and by its origin rule (`mountSession`), under the env
-	// and origin of the listener the mounted handler runs for (a further
-	// listener's origin names its own cookies); null when the app has none. The
-	// listener rides the handler's async context, so a request the handler
-	// clones or rebuilds keeps it.
 	const mountListener = new AsyncLocalStorage<{
 		env: unknown;
 		origin: string | null;
@@ -204,7 +171,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		});
 	};
 
-	// /ws is mounted first and admits the upgrade itself: docs/architecture/plugins/node.md, "WebSocket admission".
 	app.get(
 		"/ws",
 		async (c, next) => {
@@ -228,7 +194,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		upgradeWebSocket((c) => connectionHandlers(c.get("wsSession") ?? null)),
 	);
 
-	// Service mounts, after /ws and before the worker: docs/architecture/plugins/node.md, "Services".
 	app.use("*", async (c, next) => {
 		const handler = matchMount(c.req.path);
 		if (handler) {
@@ -259,13 +224,9 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 			}
 		});
 		app.use("*", serveStatic({ root: staticRoot }));
-		// SPA fallback: any remaining GET (deep links like /board/012-01) gets
-		// the client shell. Worker paths never reach here — they matched above.
 		app.get("*", serveStatic({ path: `${staticRoot}/index.html` }));
 	}
 
-	// A session auth ends (a sign-out, a revoke) closes its sockets: the
-	// session a socket opened with is read once, at the upgrade.
 	const onSessionEnded = (message: unknown) => {
 		const ended = sessionEndedSchema.safeParse(message);
 		if (ended.success) hub.closeSession(ended.data.sessionId);
@@ -287,7 +248,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 			if (stop) stops.push({ name: service.name, stop });
 			log.info(`service ${service.name}: started`);
 		}
-		// Every service is started: a `ready` may use any of them.
 		for (const service of services) {
 			if (!service.ready) continue;
 			const stop = await service.ready(context);
@@ -307,10 +267,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		stops.length = 0;
 	}
 
-	// close() ends only the keep-alive sockets idle at that moment; a socket
-	// whose response was still finishing would otherwise hold it open until
-	// the keep-alive timeout, so each response that ends during shutdown
-	// closes the sockets it left idle.
 	function closeIdle(): void {
 		for (const server of servers) {
 			if ("closeIdleConnections" in server) server.closeIdleConnections();
@@ -323,8 +279,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		stopSweep?.();
 		unsubscribe(SESSION_ENDED_CHANNEL, onSessionEnded);
 		await stopServices();
-		// Live WebSocket connections and idle keep-alive sockets would
-		// otherwise hold close() open indefinitely.
 		for (const socket of wss.clients) {
 			socket.terminate();
 		}
@@ -340,8 +294,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		servers = [];
 	}
 
-	// Binds one listener and resolves with the port it got. A bind that fails
-	// (the port taken) rejects, which stops the start.
 	function listen(
 		name: string | null,
 		listenPort: number,
@@ -352,19 +304,14 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		return new Promise<number>((resolve, reject) => {
 			const server = serve(
 				{
-					// The bindings object is the one the upgrade path keys its
-					// socket on, so the listener rides on it rather than a copy.
 					fetch: (request, bindings) => {
 						return app.fetch(request, Object.assign(bindings, { listener }));
 					},
 					port: listenPort,
 					hostname: listenHost,
-					// noServer: upgrades route through the Hono /ws handler.
 					websocket: { server: wss },
 				},
 				(info) => {
-					// A later error is the running server's, not the bind's: unheard, it
-					// ends the process.
 					server.off("error", reject);
 					const bound = info.port;
 					listener.bound = boundHost(listenHost, bound);
@@ -383,9 +330,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 
 	async function start(): Promise<void> {
 		try {
-			// Before any service starts or the port opens: a hub missing
-			// AUTH_SECRET or APP_URL stops here with the list, not on its first
-			// request.
 			worker?.checkEnv(env);
 			subscribe(SESSION_ENDED_CHANNEL, onSessionEnded);
 			stopSweep = startSweep();
@@ -401,7 +345,6 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 					`slotform node: ${name} listening on http://${extra.host ?? "localhost"}:${bound}`,
 				);
 			}
-			// The main listener binds last: docs/architecture/plugins/node.md, "Dev".
 			const bound = await listen(null, port, host, null);
 			log.info(`${READY_LINE} http://${host ?? "localhost"}:${bound}`);
 			process.once("SIGINT", () => void shutdown());

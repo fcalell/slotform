@@ -31,15 +31,12 @@ const serverPort = slot.value<number, NodeOptions>({
 	seed: (ctx) => ctx.options.port ?? 8788,
 });
 
-// The address the server binds; null binds every interface.
 const serverHost = slot.value<string | null, NodeOptions>({
 	source: SOURCE,
 	name: "serverHost",
 	seed: (ctx) => ctx.options.host ?? null,
 });
 
-// The further listeners, by name: each a port the server answers on for the
-// one origin its `originVar` names at run time.
 const serverListeners = slot.value<
 	Record<string, NodeListenerOptions>,
 	NodeOptionsResolved
@@ -49,9 +46,6 @@ const serverListeners = slot.value<
 	seed: (ctx) => ctx.options.listeners,
 });
 
-// Codegen entries for the generated server's `services` array. The consumer
-// barrel lands here as one entry; other plugins can contribute their own
-// background services the same way.
 const services = slot.list<ServiceEntry>({
 	source: SOURCE,
 	name: "services",
@@ -59,14 +53,12 @@ const services = slot.list<ServiceEntry>({
 	uniqueBy: (e) => e.name,
 });
 
-// consumerServices seeds both the barrel emission and the barrel import: docs/architecture/plugins/node.md, "Services".
 const consumerServices = slot.value<{ identifier: string } | null>({
 	source: SOURCE,
 	name: "consumerServices",
 	seed: (ctx) => (hasServiceFiles(ctx.cwd) ? { identifier: "services" } : null),
 });
 
-// The rendered `src/server/services/index.ts` barrel; null skips emission.
 const serviceBarrelSource = slot.derived({
 	source: SOURCE,
 	name: "serviceBarrelSource",
@@ -75,7 +67,6 @@ const serviceBarrelSource = slot.derived({
 		inp.consumer === null ? null : generateServiceBarrel(ctx.cwd),
 });
 
-// The transport bounds the server enforces, from the config.
 const serverBounds = slot.value<
 	{ body: number; frame: number },
 	NodeOptionsResolved
@@ -85,8 +76,6 @@ const serverBounds = slot.value<
 	seed: (ctx) => ctx.options.bounds,
 });
 
-// Other plugins' boot tasks (db's migrations): docs/architecture/plugins/node.md,
-// "Boot tasks".
 const bootEntries = slot.list<BootEntry>({
 	source: SOURCE,
 	name: "bootEntries",
@@ -94,8 +83,6 @@ const bootEntries = slot.list<BootEntry>({
 	uniqueBy: (e) => e.name,
 });
 
-// The inputs both entries render from: the source entry the dev process runs
-// and the bundle's, which differ in how they reach the worker and the services.
 const serverInputs = {
 	port: serverPort,
 	host: serverHost,
@@ -111,8 +98,6 @@ const serverInputs = {
 	boot: bootEntries,
 };
 
-// What both entries render; null when there is nothing to serve or run: no
-// worker (api emitted none) and no services.
 function serverPayload(
 	inp: {
 		[K in keyof typeof serverInputs]: (typeof serverInputs)[K] extends Slot<
@@ -145,7 +130,6 @@ function serverPayload(
 	};
 }
 
-// The production bundle entry, null where serverSource is: docs/architecture/plugins/node.md, "Build and bundle".
 const serverBundleSource = slot.derived({
 	source: SOURCE,
 	name: "serverBundleSource",
@@ -165,7 +149,6 @@ const serverSource = slot.derived({
 		scheduled: api.slots.scheduledHandler,
 	},
 	compute: async (inp): Promise<string | null> => {
-		// The Cloudflare runtime calls these two handlers; this server never would.
 		for (const mount of [inp.queue, inp.scheduled]) {
 			if (mount !== null) {
 				const file = `src/worker/${mount.identifier}.ts`;
@@ -179,8 +162,6 @@ const serverSource = slot.derived({
 	},
 });
 
-// A dev run's env on top of `env`: SLOTFORM_DEV, and the dev default of each
-// declared var `env` leaves unset.
 function devEnv(
 	declared: ReadonlyArray<{ name: string; devDefault: string }>,
 	env: NodeJS.ProcessEnv,
@@ -199,8 +180,6 @@ export const node = plugin("node", {
 
 	requires: ["api"],
 
-	// The production bundler (`slotform build`'s node-bundle step): an optional peer
-	// of the plugin, so an install that only runs the app holds none of it.
 	devDependencies: {
 		esbuild: "^0.28.2",
 	},
@@ -253,7 +232,6 @@ export const node = plugin("node", {
 			self.slots.serviceBarrelSource,
 		),
 
-		// The production bundle step: docs/architecture/plugins/node.md, "Build and bundle".
 		cliSlots.buildSteps.contribute(async (ctx) => {
 			const source = await ctx.resolve(self.slots.serverBundleSource);
 			if (source === null) return undefined;
@@ -284,7 +262,6 @@ export const node = plugin("node", {
 			};
 		}),
 
-		// The screens serve target: docs/architecture/plugins/node.md, "Screens serve".
 		screens.slots.serveTargets.contribute(async (ctx) => {
 			if ((await ctx.resolve(api.slots.workerSource)) === null)
 				return undefined;
@@ -364,7 +341,6 @@ export const node = plugin("node", {
 			};
 		}),
 
-		// The dev process: docs/architecture/plugins/node.md, "Dev".
 		cliSlots.devProcesses.contribute(async (ctx) => {
 			if ((await ctx.resolve(self.slots.serverSource)) === null) {
 				return undefined;
@@ -381,8 +357,6 @@ export const node = plugin("node", {
 			};
 		}),
 
-		// A server bound to loopback is a local deployment: the local origins
-		// in `app.origins` are its deployed allow-list, not dev origins.
 		api.slots.localOrigins.contribute(async (ctx) => {
 			const host = await ctx.resolve(self.slots.serverHost);
 			return host !== null && isLocalOrigin(`http://${host}`)
@@ -390,14 +364,12 @@ export const node = plugin("node", {
 				: undefined;
 		}),
 
-		// The server's own origin is a dev origin: docs/architecture/plugins/api.md, "Local and dev origins".
 		api.slots.devTargetOrigins.contribute(async (ctx) => {
 			if (ctx.app.origins !== undefined) return undefined;
 			const port = await ctx.resolve(self.slots.serverPort);
 			return `http://localhost:${port}`;
 		}),
 
-		// Same-origin dev proxy, inert without vite: docs/architecture/plugins/vite.md, "Dev server proxy, file access and watching".
 		vite.slots.serverProxy.contribute(async (ctx) => {
 			const port = await ctx.resolve(self.slots.serverPort);
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
@@ -408,7 +380,6 @@ export const node = plugin("node", {
 			];
 		}),
 
-		// The workbench answers the app's /ws, a no-op without screens: docs/architecture/plugins/node.md, "Screens serve".
 		screens.slots.handlerModules.contribute(() => "@slotform/node/screens"),
 
 		cliSlots.devWatchers.contribute((ctx: ContributionCtx) => ({

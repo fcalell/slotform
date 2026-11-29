@@ -8,7 +8,6 @@ function servicesDir(cwd: string): string {
 	return join(cwd, "src", "server", "services");
 }
 
-// The barrel is tracked in the consumer's tree: docs/architecture/codegen.md, "Tracked generated files".
 const LINE_WIDTH = 80;
 
 function renderServices(identifiers: string[]): string {
@@ -18,9 +17,6 @@ function renderServices(identifiers: string[]): string {
 	return `export const services = [\n${lines}\n];`;
 }
 
-// The services directory layout: docs/architecture/plugins/node.md, "Services".
-// A missing services directory (or a path component that is a file) holds no
-// services; any other read error stops the generate.
 function serviceFiles(cwd: string): string[] {
 	try {
 		return readdirSync(servicesDir(cwd)).filter(isListedModule).sort();
@@ -36,8 +32,6 @@ function serviceFiles(cwd: string): string[] {
 	}
 }
 
-// Each import is named by its position, so any file name gives a valid,
-// unique binding.
 export function generateServiceBarrel(cwd: string): string {
 	const files = serviceFiles(cwd);
 	const identifiers = files.map((_, i) => `service${i}`);

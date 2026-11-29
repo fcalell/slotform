@@ -12,24 +12,17 @@ import type { NodeWorker } from "./worker.ts";
 
 export interface NodeServerBootOptions
 	extends Omit<NodeServerOptions, "worker" | "services" | "staticRoot"> {
-	// Module URLs, not static imports: docs/architecture/plugins/node.md, "Generated server entry".
 	workerModule?: URL | null;
 	procedureModule?: URL | null;
 	servicesModule?: URL | null;
-	// The bundle's form hands over the modules themselves: docs/architecture/plugins/node.md, "Generated server entry".
 	modules?: { worker: NodeWorker | null; services: ServiceSpec[] };
 	services?: NodeServerOptions["services"];
-	// The web client's directory relative to the working directory
-	// (`slotform node` runs from the app's root) ...
 	staticRoot?: string | null;
-	// ... or its place as a URL, which the bundle finds beside itself, so it
-	// runs from any working directory.
 	staticDir?: URL | null;
-	// The boot tasks: docs/architecture/plugins/node.md, "Boot tasks".
 	boot?: Array<(env: NodeJS.ProcessEnv) => void | Promise<void>>;
 }
 
-/** Where the server listens: the configured port and host, which the `PORT` and `HOST` env vars override when the process runs in production (a container or a process manager sets them, no rebuild). `slotform dev` (`SLOTFORM_DEV`) ignores both: the dev server's proxy aims at the configured port. A `PORT` that is not a port number stops the boot. */
+/** Where the server listens: the configured port and host, which the `PORT` and `HOST` env vars override when the process runs in production (a container or a process manager sets them, no rebuild). */
 export function listenOf(
 	configured: { port: number; host?: string },
 	env: NodeJS.ProcessEnv,
@@ -74,9 +67,6 @@ export async function startNodeServer(
 				},
 			});
 		}
-		// A module loaded by URL is untyped: the generated entry points
-		// `workerModule` at the worker's default export and `servicesModule` at the
-		// barrel's `services`.
 		const worker =
 			modules?.worker ??
 			(workerModule

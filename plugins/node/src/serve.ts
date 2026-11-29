@@ -1,6 +1,5 @@
 import type { ServiceSpec } from "./server/index.ts";
 
-// The /fixture/socket service: docs/architecture/plugins/node.md, "Screens serve".
 export const fixtureSockets: ServiceSpec = {
 	name: "fixture-sockets",
 	start({ ws, http }) {

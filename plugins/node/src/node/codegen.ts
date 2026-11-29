@@ -11,13 +11,10 @@ import type { BootEntry, CodegenServerPayload } from "../types.ts";
 
 const SERVICES_BARREL = "src/server/services/index.ts";
 
-// A project path as the generated entries, in GENERATED_DIR, reach it.
 function fromEntry(path: string): string {
 	return posix.relative(GENERATED_DIR, path);
 }
 
-// The production bundle's directory, relative to the project root: `server/`
-// beside the web client's build (`dist/client`), or under `dist/` without one.
 export function bundleDir(staticRoot: string | null): string {
 	return posix.join(
 		staticRoot === null ? "dist" : posix.dirname(staticRoot),
@@ -40,8 +37,6 @@ function moduleUrl(relativePath: string): TsExpression {
 	};
 }
 
-// Where an entry's boot task finds a file it copies: the bundle's copy beside
-// it, or the source the copy is taken from.
 function copiedUrl(
 	entry: BootEntry,
 	bundle: boolean,
@@ -57,15 +52,12 @@ function copiedUrl(
 	};
 }
 
-// The generated server entry is a thin call into the runtime: docs/architecture/plugins/node.md, "Generated server entry".
 export function aggregateServer(payload: CodegenServerPayload): string {
 	const { bundle, boot } = payload;
 	const imports: TsImportSpec[] = [
 		{ source: "@slotform/node/server", named: ["startNodeServer"] },
 	];
 	for (const entry of boot) imports.push(...(entry.imports ?? []));
-	// The bundle imports what the source entry loads by URL, so a bundler
-	// follows it; "virtual:slotform-procedure" is the bundler's alias.
 	if (bundle && payload.hasWorker) {
 		imports.push({ source: "./worker.ts", default: "worker" });
 	}
@@ -81,7 +73,6 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 
 	const properties: Array<{ key: string; value: TsExpression }> = [
 		{ key: "port", value: { kind: "number", value: payload.port } },
-		// The server's process entry reads its env: docs/architecture/conventions.md, "The environment".
 		{
 			key: "env",
 			value: {

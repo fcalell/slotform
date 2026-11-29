@@ -16,28 +16,20 @@ import { z } from "zod";
 import { isListedModule } from "../listed.ts";
 import type { BootCopy } from "../types.ts";
 
-// What the production bundle is: docs/architecture/plugins/node.md, "Build and bundle".
-
 interface BundleOptions {
 	cwd: string;
-	// The generated entry (`.slotform/server.bundle.ts`).
 	entry: string;
-	// The bundle's directory (`dist/server`); emptied first.
 	outDir: string;
-	// The files the boot tasks read, copied beside the bundle.
 	copies: readonly BootCopy[];
 }
 
 export interface Bundled {
-	// The tools bundled from `src/bin/`, by name.
 	bins: string[];
-	// The packages kept as files, with their versions.
 	native: Record<string, string>;
 }
 
 const PACKAGE_NAME = /^(@[^/]+\/[^/]+|[^@./][^/]*)/;
 
-// Where a package sits above a directory, as the node resolution walks.
 function findPackage(name: string, from: string): string | undefined {
 	for (let dir = from; ; dir = dirname(dir)) {
 		const found = join(dir, "node_modules", name);
@@ -46,8 +38,6 @@ function findPackage(name: string, from: string): string | undefined {
 	}
 }
 
-// A package whose compiled addon cannot live inside a JavaScript file: it ships
-// a binding file or prebuilt binaries.
 function isNative(dir: string): boolean {
 	return (
 		existsSync(join(dir, "binding.gyp")) ||
@@ -65,8 +55,6 @@ const manifestSchema = z.object({
 const readJson = (file: string) =>
 	manifestSchema.parse(JSON.parse(readFileSync(file, "utf8")));
 
-// A native package's own sources and docs are build-time weight (better-sqlite3
-// carries its 10 MB SQLite amalgamation in `deps/`), its binary and loader are not.
 const WEIGHT = new Set([
 	"deps",
 	"docs",
@@ -85,7 +73,6 @@ function copyPackage(from: string, to: string): void {
 			const top = inside[0] ?? "";
 			if (inside.length === 1 && top !== "") {
 				if (WEIGHT.has(top)) return false;
-				// `src` of an addon is C++; a package's JavaScript `src` stays.
 				if (top === "src" && statSync(path).isDirectory()) {
 					return !readdirSync(path).some((file) =>
 						/\.(c|cc|cpp|h|hpp)$/.test(file),
@@ -116,7 +103,6 @@ function keepNative(
 	}
 }
 
-// The two idioms the build reads and rewrites: docs/architecture/plugins/node.md, "Build and bundle".
 const WORKER =
 	/(new\s+Worker\(\s*(?:fileURLToPath\(\s*)?)new\s+URL\(\s*(["'])(\.{1,2}\/[^"']+)\2\s*,\s*import\.meta\.url\s*\)/g;
 const LOAD_MODULES =
@@ -161,12 +147,10 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 	rmSync(outDir, { recursive: true, force: true });
 	mkdirSync(outDir, { recursive: true });
 
-	// Packages kept as files, found while esbuild resolves.
 	const natives = new Map<string, string>();
 	const checked = new Map<string, boolean>();
 	const procedure = join(cwd, GENERATED_DIR, "procedure.ts");
 
-	// The worker modules the sources start, to bundle beside the server.
 	const workers = new Map<string, string>();
 	const workerName = (path: string) => {
 		let name = workers.get(path);
@@ -178,12 +162,9 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 		return name;
 	};
 
-	// `prefix` is the directory of `workers/`, as a URL from the module being built.
 	const pluginFor = (prefix: string): Plugin => ({
 		name: "slotform-node-bundle",
 		setup(b) {
-			// The route files' `virtual:slotform-procedure` is `.slotform/procedure.ts`
-			// (what the source entry registers a resolve hook for).
 			b.onResolve({ filter: /^virtual:slotform-procedure$/ }, () => ({
 				path: procedure,
 			}));
@@ -222,7 +203,6 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 		},
 	});
 
-	// esbuild is the plugin's optional peer, loaded here: docs/architecture/plugins/node.md, "Build and bundle".
 	let build: typeof import("esbuild").build;
 	try {
 		({ build } = await import("esbuild"));
@@ -244,8 +224,6 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 			legalComments: "none",
 			logLevel: "warning",
 			absWorkingDir: cwd,
-			// CommonJS packages inside an ES module bundle still `require` and read
-			// `__dirname`.
 			banner: {
 				js: [
 					'import { createRequire as __slotformRequire } from "node:module";',
@@ -260,8 +238,6 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 		});
 
 	await bundle(entry, join(outDir, "server.mjs"), "./workers/");
-	// The tools: each module of `src/bin/` beside the server, in `bin/`, so the
-	// workers are one directory up.
 	const bins = listedModules(join(cwd, "src", "bin"));
 	for (const name of bins) {
 		await bundle(
@@ -270,7 +246,6 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 			"../workers/",
 		);
 	}
-	// A worker may start workers of its own: build until none is new.
 	const built = new Set<string>();
 	for (;;) {
 		const next = [...workers.entries()].find(([path]) => !built.has(path));
