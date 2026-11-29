@@ -28,20 +28,15 @@ import {
 } from "@tanstack/react-query";
 import { READ_KEYS, type ReadKey } from "./read-keys.ts";
 
-// The TanStack half of a read: docs/architecture/plugins/query.md, "Reads".
-
 declare module "@slotform/ui-core/read" {
 	interface ReadBinding {
-		// No `select` and no `placeholderData`: a leaf adds its own.
 		// biome-ignore lint/suspicious/noExplicitAny: a read of any output is one options type (variance)
 		readonly options: UseQueryOptions<any, any, any, any>;
 	}
 }
 
-/** How many pages a window keeps before the farthest from the viewer's are dropped. */
 const WINDOW_PAGES = 24;
 
-/** The state with `page` added and, past `WINDOW_PAGES`, the pages farthest from every page in `wanted` dropped (never page 0, nor a wanted one). */
 function withPage(
 	state: WindowState,
 	page: number,
@@ -64,14 +59,11 @@ function withPage(
 	return { ...state, pages: kept };
 }
 
-// What is in flight and what failed lately, per client: the table and a more
-// row over one read load a page once.
 const inflight = new WeakMap<QueryClient, Map<string, Promise<void>>>();
 const failed = new WeakMap<QueryClient, Map<string, number>>();
-// A page that failed is asked for again after this long (ms), by the next scroll.
 const RETRY_AFTER = 2000;
 
-/** Loads the pages of a window read that are not loaded, each once whoever asks, into the read's query. Rejects when one failed; a failed page is not asked for again before `RETRY_AFTER`. A page numbered past the total, or a read with no query yet, loads nothing. */
+/** Loads the pages of a window read that are not loaded, each once whoever asks, into the read's query. */
 export async function ensurePages(
 	client: QueryClient,
 	read: Read<unknown>,
@@ -104,7 +96,6 @@ export async function ensurePages(
 					lately.delete(id);
 					const now = client.getQueryData<WindowState>(queryKey as QueryKey);
 					if (!now || now.size !== state.size) return;
-					// The data moved under the window: its pages no longer line up.
 					if (answer.total !== now.total) {
 						void client.invalidateQueries({
 							queryKey: queryKey as QueryKey,
@@ -128,8 +119,6 @@ export async function ensurePages(
 	);
 }
 
-// What a first load's data waits for (ms), from the client's default query
-// `meta.hold` that `QueryProvider` sets; 0 with none set.
 export function holdOf(client: QueryClient, elapsed: number): number {
 	const hold = client.getDefaultOptions().queries?.meta?.hold;
 	return typeof hold === "function"
@@ -137,8 +126,6 @@ export function holdOf(client: QueryClient, elapsed: number): number {
 		: 0;
 }
 
-// A client the app supplied takes the hold beside its own defaults, merged by
-// hand: `setDefaultOptions` replaces them all.
 export function withHold(
 	client: QueryClient,
 	hold: ((elapsed: number) => number) | undefined,
@@ -156,12 +143,7 @@ export function withHold(
 	return client;
 }
 
-// A first load's data resolves no earlier than the minimum hold allows. Only
-// this read's own write waits (never TanStack's scheduler), a refetch or a
-// later page is not held, and a cancelled fetch is let go at once: TanStack
-// ignores what it settles.
 function held<F extends (ctx: QueryFunctionContext) => unknown>(queryFn: F): F {
-	// The wrapper has `queryFn`'s own signature; the compiler cannot see that through `F`.
 	return (async (ctx: QueryFunctionContext) => {
 		const first = ctx.client.getQueryData(ctx.queryKey) === undefined;
 		const start = Date.now();
@@ -182,8 +164,6 @@ function held<F extends (ctx: QueryFunctionContext) => unknown>(queryFn: F): F {
 	}) as unknown as F;
 }
 
-// Whether a query belongs to a stream read (a channel read, the connection):
-// it stays fetching for as long as it is subscribed, so it is not a load.
 export const isStreamQuery = (query: { meta?: Record<string, unknown> }) =>
 	query.meta?.stream === true;
 
@@ -192,10 +172,6 @@ export interface StreamRead<T, Q = unknown> extends Read<T, Q> {
 	stop(): Promise<T | undefined>;
 }
 
-// A stream's query function, each run under its own controller that aborts
-// with TanStack's signal or with `stop`. Reading `context.signal` tells
-// TanStack the signal is consumed, so it still cancels the run when the last
-// observer leaves.
 function stoppable<T>(
 	queryFn: QueryFunction<T, QueryKey> | SkipToken | undefined,
 ): {
@@ -231,8 +207,6 @@ function stoppable<T>(
 	};
 }
 
-// The error type is the options' own: oRPC's `queryOptions` names its `Error`,
-// and a `refetchInterval` callback typed on it would not fit `unknown`.
 export function read<T, E = unknown, Q = unknown>(
 	options: UseQueryOptions<T, E, T, QueryKey>,
 	how: ReadHow<T, Q> & { kind: "stream" },
@@ -254,7 +228,6 @@ export function read<T, E = unknown, Q = unknown>(
 		});
 	const queryFn = options.queryFn;
 	if (kind === "stream") {
-		// A stream is not a load: docs/architecture/plugins/query.md, "Reads".
 		const runs = stoppable(queryFn);
 		return Object.assign(
 			bound({
@@ -269,9 +242,6 @@ export function read<T, E = unknown, Q = unknown>(
 		typeof queryFn === "function"
 			? { ...options, queryFn: held(queryFn) }
 			: options;
-	// A pages read's options are infinite ones. `_type` makes the query infinite
-	// whichever observer creates it, a leaf's plain `useQueries` included (a
-	// TanStack internal, since 5.100.2).
 	return bound(kind === "pages" ? { ...own, _type: "infinite" } : own);
 }
 
@@ -309,7 +279,6 @@ export function streamRead<C, T>({
 	);
 }
 
-// The columns a procedure declares to sort by, from its input's JSON Schema.
 function sortColumns(
 	schema: SortSchema,
 	path: readonly string[],
@@ -323,7 +292,6 @@ function sortColumns(
 	return Array.isArray(columns) ? (columns as string[]) : undefined;
 }
 
-// A paginated read's query: the input less what pages and orders it.
 function queryOfInput(input: unknown): unknown {
 	if (typeof input !== "object" || input === null) return undefined;
 	const { cursor, offset, limit, sort, ...query } = input as Record<
@@ -335,25 +303,13 @@ function queryOfInput(input: unknown): unknown {
 
 type Sort = { column: string; direction: "asc" | "desc" } | undefined;
 
-// The cast only widens: `READ_KEYS` is a tuple of strings, and `includes` takes a wider key.
 const isReadKey = (key: string | symbol): key is ReadKey =>
 	(READ_KEYS as readonly (string | symbol)[]).includes(key);
 
-// oRPC's utils are a proxy that makes a child on every string key, and a
-// procedure's `queryOptions` is a function whose own keys are the child's. The
-// wrapper follows the same shape: `read`, `pages` and `window` are functions
-// that forward their keys to the child of that name, so a procedure called
-// `read`, `pages` or `window` keeps its utils.
-export function withRead(
-	// biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
-	target: any,
-	schema: SortSchema,
-	// biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
-): any {
+export function withRead<U extends object>(target: U, schema: SortSchema): U {
 	return readsAt(target, schema, []);
 }
 
-// `path` is the procedure the utils belong to, as the schema names it.
 function readsAt(
 	// biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
 	target: any,
@@ -362,8 +318,6 @@ function readsAt(
 	// biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
 ): any {
 	const columns = sortColumns(schema, path);
-	// A read of the procedure over `input`. A procedure that declares `sort`
-	// gives the read its `sorting`: the same read with the sort in its input.
 	const build = (key: ReadKey, input: unknown): Read<unknown> => {
 		const how: ReadHow<unknown, unknown> =
 			key === "read"
@@ -380,7 +334,6 @@ function readsAt(
 								: undefined,
 					};
 		if (key === "read") return read(target.queryOptions({ input }));
-		// The cursor is the page param; the first page has none.
 		if (key === "pages") {
 			return read(
 				target.infiniteOptions({
@@ -416,11 +369,6 @@ function readsAt(
 	});
 }
 
-// A window read: one query whose data is a `WindowState`. It loads the first
-// page, and (on a refetch) the pages the window held, so an invalidation
-// redraws what the viewer sees; the others load as the collection asks
-// (`ensurePages`). Its key is the procedure's, typed `window`, with the input
-// less the offset, so two windows over one query share a cache entry.
 // biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
 function windowRead(target: any, input: unknown, how: ReadHow): Read<unknown> {
 	const at = (offset: number) =>
@@ -456,8 +404,6 @@ function windowRead(target: any, input: unknown, how: ReadHow): Read<unknown> {
 							);
 							const first = await at(0).queryFn({ signal: context.signal });
 							const size = Math.max(first.data.length, 1);
-							// The pages the window held come again with the first, so a
-							// refetch (an invalidation) redraws what the viewer sees.
 							const held =
 								previous?.size === size
 									? Object.keys(previous.pages)
@@ -469,7 +415,6 @@ function windowRead(target: any, input: unknown, how: ReadHow): Read<unknown> {
 									at(p * size)
 										.queryFn({ signal: context.signal })
 										.then((answer: WindowPage) => [p, answer.data] as const)
-										// A held page that fails is left out: `ensurePages` loads it again when the viewer asks for it.
 										.catch(() => undefined),
 								),
 							);
@@ -487,13 +432,10 @@ function windowRead(target: any, input: unknown, how: ReadHow): Read<unknown> {
 	);
 }
 
-// `createQueryClient`'s default `retry`: one retry of a failure that may pass,
-// none of a not-found, which is an answer and only delays the missing shape.
 export function retryOnce(failures: number, error: unknown): boolean {
 	return !isNotFound(error) && failures < 1;
 }
 
-// `watchUnheld`: docs/architecture/plugins/query.md, "Reads".
 export function watchUnheld(cache: QueryCache): () => void {
 	if (!dev()) return () => {};
 	const named = new Map<string, number>();

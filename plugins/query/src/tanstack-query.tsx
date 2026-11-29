@@ -1,6 +1,5 @@
 /// <reference path="./virtual.d.ts" />
 
-// Siblings by package name, never relative: docs/architecture/plugins/query.md, "Source shipping".
 import { SCHEMA } from "virtual:slotform-schema";
 import type { MongoAbility } from "@casl/ability";
 import {
@@ -80,24 +79,16 @@ export {
 	useSuspenseQuery,
 } from "@tanstack/react-query";
 
-// Declared reads of a query outside the API: docs/architecture/plugins/api.md, "Cache invalidation".
 declare module "@tanstack/react-query" {
 	interface Register {
 		queryMeta: {
 			reads?: readonly EntityName[];
-			// How much longer a first load's data waits, set once on the client's
-			// default query meta by `QueryProvider`.
 			hold?: (elapsed: number) => number;
-			// Says from the read's value whether the server is out of reach
-			// (`guardReach` in `@slotform/query/acts`).
 			reach?: Reach;
 		} & Record<string, unknown>;
 	}
 }
 
-// The defaults on every platform: a single retry of a failure that may pass (a
-// flaky connection should not hammer the worker) and a 30 s freshness window,
-// so moving between screens does not refetch on every mount.
 const DEFAULTS: QueryClientConfig = {
 	defaultOptions: {
 		queries: {
@@ -107,7 +98,6 @@ const DEFAULTS: QueryClientConfig = {
 	},
 };
 
-// Auto-invalidation on mutation success: docs/architecture/plugins/query.md, "Cache invalidation".
 function createAutoInvalidationMutationCache(
 	getQueryClient: () => QueryClient,
 ): MutationCache {
@@ -140,7 +130,6 @@ export function createQueryClient(config?: QueryClientConfig): QueryClient {
 	return queryClient;
 }
 
-// `.read`, `.pages` and `.window` on every procedure's utils: docs/architecture/plugins/query.md, "Reads".
 type Page<T> = { data: T[]; nextCursor: string | null };
 type Windowed<T> = { data: T[]; total: number; offset: number };
 type ReadsOf<C> = C extends (...a: infer A) => Promise<infer O>
@@ -167,12 +156,6 @@ export type ApiQueryUtils<TRouter> = ReturnType<
 > &
 	ReadsOf<ScopedRouterClient<TRouter>>;
 
-// Wrap a typed oRPC client with TanStack Query helpers (`.queryOptions`,
-// `.mutationOptions`, `.infiniteOptions`, and `.read`). The native analog of
-// `createClient` from `@slotform/api/client` — same router-typed surface,
-// query-shaped. The client sends a query these utils make as GET: it learns the
-// operation context's symbol here, from the copy of `@orpc/tanstack-query` the
-// utils are.
 export function createApiQueryUtils<TRouter>(
 	client: RouterClient<TRouter>,
 ): ApiQueryUtils<TRouter> {
@@ -184,12 +167,10 @@ export function createApiQueryUtils<TRouter>(
 }
 
 /** `scoped` from `@slotform/query/scope`, over the app's schema. */
-export function scoped<U>(utils: U, scope: ScopeIds): U {
+export function scoped<U extends object>(utils: U, scope: ScopeIds): U {
 	return scopedBy(utils, scope, SCHEMA);
 }
 
-// A read's options as an observer takes them: a painted read's carry the
-// stand-in that marks the observer, a silent one's notify on nothing.
 const optionsOf = (o: Observed): Read<unknown>["options"] => ({
 	...o.read.options,
 	...(o.standIn && { placeholderData: o.standIn }),
@@ -201,9 +182,6 @@ const IDLE = {
 	queryFn: skipToken,
 };
 
-// The port over one query client: each member that is a hook is TanStack's
-// hook given that client, so a read observes, and a submit runs in, the
-// provider's cache wherever its hook renders.
 function readPort(client: QueryClient): ReadPort {
 	return {
 		useReads<R>(
@@ -224,7 +202,6 @@ function readPort(client: QueryClient): ReadPort {
 				exact: true,
 			});
 		},
-		// An infinite observer that never fetches by mounting (`enabled: false`).
 		useNextPage(read) {
 			const query = useInfiniteQuery(
 				{
@@ -273,8 +250,6 @@ function readPort(client: QueryClient): ReadPort {
 		issues,
 		useSubmit<P extends ProcedureCall>(act: P | undefined) {
 			const mutation = useMutation(
-				// The utils' `mutationOptions()` is typed by its procedure, which the
-				// structural `ProcedureCall` does not carry.
 				(act?.mutationOptions() ?? {}) as UseMutationOptions<
 					OutputOf<P>,
 					Error,
@@ -290,7 +265,6 @@ function readPort(client: QueryClient): ReadPort {
 		may(organizationId, can) {
 			return ability(organizationId).at((rules) => rules.can(can[0], can[1]));
 		},
-		// A route file's `preload` export takes the client and the route's params.
 		warm(route, params) {
 			if (!("preload" in route)) return;
 			const { preload } = route;
@@ -301,16 +275,11 @@ function readPort(client: QueryClient): ReadPort {
 
 export interface QueryProviderProps {
 	client?: QueryClient;
-	// How the online and focus managers learn their state, where the platform
-	// has no window events (the phone). The web passes nothing.
 	listen?: QueryListeners;
-	// The minimum hold on a read's first write, given the ms since its fetch
-	// began (`holdOf` in `./read.ts`); a UI plugin passes it from its timings.
 	hold?: (elapsed: number) => number;
 	children: ReactNode;
 }
 
-// The provider the app root is wrapped with: docs/architecture/plugins/query.md, "Contributions".
 export function QueryProvider(props: QueryProviderProps) {
 	const [client] = useState(() =>
 		withHold(props.client ?? createQueryClient(), props.hold),
@@ -327,8 +296,6 @@ export function QueryProvider(props: QueryProviderProps) {
 	);
 }
 
-// The app's own subscription to a selection: real data, or `undefined` while
-// the read waits, is idle or failed. The stand-in never reaches app code.
 export function useRead<T>(selection: Selection<T>): T | undefined {
 	const plan = useMemo(() => planSelections([selection]), [selection]);
 	const combine = useMemo(
@@ -344,12 +311,6 @@ export function useRead<T>(selection: Selection<T>): T | undefined {
 	});
 }
 
-// Org-level authority everywhere, layered with a `PackedRules` field off any
-// query the caller already has (`useAbility(orgId, query.data.rules)`).
-// Deny-all while the org rules are loading or errored (`composeAbility` treats
-// "no org rules and no record rules" as deny-all); a record layer passed in
-// that window still answers its own checks, since it is real data the caller
-// already has.
 export function useAbility(
 	organizationId: string | undefined,
 	recordRules?: PackedRulesLike,

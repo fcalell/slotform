@@ -6,11 +6,9 @@ import { vite } from "@slotform/vite";
 export const query = plugin("query", {
 	label: "Queries",
 
-	// The binding runs the api's procedures: its client, wire and schema.
 	requires: ["api"],
 
 	dependencies: {
-		// The query utils `createApiQueryUtils` wraps the client in: plugins/query/README.md, "Install".
 		"@orpc/tanstack-query": "^1.16.2",
 	},
 
@@ -47,7 +45,6 @@ export const query = plugin("query", {
 	],
 
 	contributes: [
-		// One query client around the web app, inside the words.
 		react.slots.providers.contribute(
 			(): ProviderSpec => ({
 				imports: [
@@ -60,7 +57,6 @@ export const query = plugin("query", {
 						named: ["paintWait"],
 					},
 				],
-				// A read's first write lands no earlier than the minimum hold.
 				wrap: {
 					identifier: "QueryProvider",
 					props: [
@@ -70,8 +66,6 @@ export const query = plugin("query", {
 				order: 2,
 			}),
 		),
-		// `tanstack-query` imports `virtual:slotform-schema`, which the `vite` plugin's
-		// `schemaPlugin` serves.
 		vite.slots.optimizeExclude.contribute(() => [
 			"@slotform/query/tanstack-query",
 		]),

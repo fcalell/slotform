@@ -4,8 +4,6 @@ Query plugin for the `slotform` framework: the api's procedures as TanStack Quer
 
 **Stack:** TanStack Query 5 (`@tanstack/react-query`) + oRPC's TanStack Query utils (`@orpc/tanstack-query`) + CASL
 
-How it is built: [docs/architecture/plugins/query.md](../../docs/architecture/plugins/query.md).
-
 ## Install
 
 ```bash

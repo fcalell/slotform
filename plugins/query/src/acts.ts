@@ -14,16 +14,11 @@ import {
 	type QueryClient,
 } from "@tanstack/react-query";
 
-// The binding's half of an act: docs/architecture/plugins/query.md, "Acts".
-
-// The server's own message as a sentence: capitalised, one closing stop (a
-// question or an exclamation keeps its own).
 function asSentence(message: string): string {
 	const body = `${message.charAt(0).toUpperCase()}${message.slice(1).replace(/[.\s]*$/, "")}`;
 	return /[?!]$/.test(body) ? body : `${body}.`;
 }
 
-// A standard-schema issue's path segment is a key or `{ key }`.
 function segment(step: unknown): string | number {
 	const key =
 		typeof step === "object" && step !== null && "key" in step
@@ -32,7 +27,7 @@ function segment(step: unknown): string | number {
 	return typeof key === "number" ? key : String(key);
 }
 
-/** What the server's input schema refused: each issue's message and path from a `BAD_REQUEST` that failed validation, in the schema's order; none for any other error. A `FormField` says its own: `issues(error).find((i) => i.path[0] === "name")?.message`. */
+/** What the server's input schema refused: each issue's message and path from a `BAD_REQUEST` that failed validation, in the schema's order; none for any other error. */
 export function issues(error: unknown): Issue[] {
 	if (!(error instanceof ORPCError) || error.code !== "BAD_REQUEST") return [];
 	const { data } = error;
@@ -54,7 +49,6 @@ export function issues(error: unknown): Issue[] {
 	});
 }
 
-// `refusal`: docs/architecture/plugins/query.md, "Acts".
 export function refusal(error: unknown): string | undefined {
 	if (!(error instanceof ORPCError)) return undefined;
 	const { status, code, message } = error;
@@ -69,7 +63,6 @@ export function refusal(error: unknown): string | undefined {
 	return asSentence(text);
 }
 
-// `retries`: docs/architecture/plugins/query.md, "Acts".
 export function retries(error: unknown): boolean {
 	if (error instanceof Unreached) return false;
 	if (!(error instanceof ORPCError)) return true;
@@ -78,10 +71,6 @@ export function retries(error: unknown): boolean {
 	return status < 400 || status >= 500;
 }
 
-// An act's `onAct`, called. In dev it names a mutation the call started
-// without returning a promise: `mutate()` in place of `return mutateAsync()`,
-// so the act could not hold it and would read as done at once. A mutation is
-// built in the cache synchronously, so one added during the call is the act's.
 export function heldAct(cache: MutationCache, onAct: () => unknown): unknown {
 	if (!dev()) return onAct();
 	const seen = new Set(cache.getAll());
@@ -101,10 +90,6 @@ function nameOf(mutation: { options: { mutationKey?: readonly unknown[] } }) {
 	return key ? hashKey(key) : "(no mutation key)";
 }
 
-// A mutation that failed with no host to draw it and no `onError` of its own
-// is a failure nobody sees. A host marks the rejection it drew with `drew`
-// within the microtasks after it rejects, so one macrotask is the wait.
-// `QueryProvider` runs this in dev, over the mutation cache.
 export function watchActs(cache: MutationCache): () => void {
 	if (!dev()) return () => {};
 	return cache.subscribe((event) => {
@@ -120,10 +105,6 @@ export function watchActs(cache: MutationCache): () => void {
 	});
 }
 
-// The query cache's fetches of these reads are over. A save's invalidation
-// starts the refetch synchronously in the mutation's `onSuccess`, before the
-// save's promise resolves, so a read idle at that moment is not being
-// refreshed. A stream stays fetching while it writes and would never end.
 export function whenSettled(
 	cache: QueryCache,
 	reads: readonly Read<unknown>[],
@@ -144,11 +125,8 @@ export function whenSettled(
 	});
 }
 
-// What a read's `meta.reach` answers about its value: whether the server is
-// out of reach.
 export type Reach = (data: unknown) => boolean;
 
-// `guardReach`: docs/architecture/plugins/query.md, "Acts".
 export function guardReach(client: QueryClient): void {
 	if (!onlineManager.isOnline()) throw new Unreached();
 	for (const query of client.getQueryCache().getAll()) {

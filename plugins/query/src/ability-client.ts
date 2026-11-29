@@ -17,17 +17,12 @@ import {
 } from "@slotform/ui-core/read";
 import { read } from "./read.ts";
 
-// Packed rules are opaque JSON here: docs/architecture/plugins/auth.md, "Ability wire format".
 export type PackedRulesLike = readonly unknown[];
 
 function unpack(rules: PackedRulesLike): RawRuleOf<MongoAbility>[] {
 	return unpackRules(rules as unknown as PackRule<RawRuleOf<MongoAbility>>[]);
 }
 
-// A framework-owned route (one a runtime plugin registers, outside the
-// consumer's typed router) on the registered client. An `@orpc/client`
-// client is a `Proxy` whose `get` builds a callable child per path segment,
-// so walking the path yields the callable route.
 function registeredRoute(
 	path: readonly string[],
 	caller: string,
@@ -45,7 +40,6 @@ function registeredRoute(
 	) as (input: unknown) => Promise<unknown>;
 }
 
-// The caller's rules in one organization: docs/architecture/plugins/query.md, "Abilities".
 async function fetchOrgRules(organizationId: string): Promise<PackedRulesLike> {
 	const route = registeredRoute(ORG_RULES_PATH, "useAbility()");
 	try {
@@ -54,13 +48,11 @@ async function fetchOrgRules(organizationId: string): Promise<PackedRulesLike> {
 		};
 		return response.rules;
 	} catch (error) {
-		// NOT_FOUND answers `[]`, every other error propagates: docs/architecture/plugins/query.md, "Abilities".
 		if (isNotFound(error)) return [];
 		throw error;
 	}
 }
 
-// Deny-all default, memoized per array identity: docs/architecture/plugins/query.md, "Abilities".
 const DENY_ALL: MongoAbility = createMongoAbility([]);
 const EMPTY_RULES: PackedRulesLike = [];
 const compositionCache = new WeakMap<
@@ -68,7 +60,6 @@ const compositionCache = new WeakMap<
 	WeakMap<PackedRulesLike, MongoAbility>
 >();
 
-// Org and record rules concatenate: docs/architecture/plugins/query.md, "Abilities".
 export function composeAbility(
 	orgRules: PackedRulesLike | undefined,
 	recordRules?: PackedRulesLike | undefined,
@@ -86,9 +77,6 @@ export function composeAbility(
 
 	let ability = byRecord.get(record);
 	if (!ability) {
-		// Explicit type args: `createMongoAbility`'s generic overload otherwise
-		// infers the weaker `AnyMongoAbility` from a plain `RawRuleOf<MongoAbility>`
-		// array, which doesn't structurally satisfy `MongoAbility` itself.
 		ability = createMongoAbility<AbilityTuple, MongoQuery>([
 			...unpack(org),
 			...unpack(record),
@@ -102,7 +90,6 @@ function orgRulesQueryKey(organizationId: string) {
 	return [ORG_RULES_PATH, { input: { organizationId } }] as const;
 }
 
-// The org rules read is ambient: docs/architecture/plugins/query.md, "Abilities".
 export function orgRules(
 	organizationId: string | undefined,
 ): Read<PackedRulesLike> {
@@ -116,7 +103,6 @@ export function orgRules(
 	});
 }
 
-// Only the packed-rules array is cached, the composed ability never: docs/architecture/plugins/query.md, "Abilities".
 const composed = (
 	rules: PackedRulesLike,
 	record?: PackedRulesLike,

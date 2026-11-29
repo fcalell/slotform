@@ -1,12 +1,7 @@
 import type { QueryListeners } from "@slotform/ui-core/listen";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 
-// What TanStack's managers listen to: docs/architecture/ui-core/reads.md, "The port".
-
-// The managers' own defaults (they keep them private), put back when the
-// provider that replaced them unmounts.
 const windowOnline: NonNullable<QueryListeners["online"]> = (set) => {
-	// No window on the server, as in TanStack's own defaults.
 	if (typeof window === "undefined" || !window.addEventListener) {
 		return () => {};
 	}
@@ -24,7 +19,6 @@ const windowFocus: NonNullable<QueryListeners["focus"]> = (set) => {
 	if (typeof window === "undefined" || !window.addEventListener) {
 		return () => {};
 	}
-	// A visibility change re-reads the document, so no value is given.
 	const on = () => (set as () => void)();
 	window.addEventListener("visibilitychange", on, false);
 	return () => window.removeEventListener("visibilitychange", on);
