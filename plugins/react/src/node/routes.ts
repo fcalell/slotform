@@ -3,14 +3,8 @@ import { join } from "node:path";
 import { GENERATED_DIR } from "@slotform/cli";
 import type { TsExpression } from "@slotform/cli/ast";
 
-// Where the generated route tree lands, relative to the project root. The
-// entry and `.slotform/routes.d.ts` import it as `./routeTree.gen.ts`.
 const ROUTE_TREE = `${GENERATED_DIR}/routeTree.gen.ts`;
 
-// `fileURLToPath(new URL("<path>", import.meta.url))`: an absolute path
-// anchored on the generated `.slotform/vite.config.ts`, so it holds wherever the
-// host puts Vite's `root` and no machine-specific path is written into the
-// config. The plugin contributes the `node:url` import it needs.
 function besideConfig(path: string): TsExpression {
 	return {
 		kind: "call",
@@ -32,8 +26,6 @@ function besideConfig(path: string): TsExpression {
 	};
 }
 
-// TanStack's router plugin options for a routes directory given relative to
-// the project root, as expressions evaluated in `.slotform/vite.config.ts`.
 export function routerPaths(dir: string): {
 	routesDirectory: TsExpression;
 	generatedRouteTree: TsExpression;
@@ -44,15 +36,10 @@ export function routerPaths(dir: string): {
 	};
 }
 
-// Writes `.slotform/routeTree.gen.ts`, so the consumer's type-check sees its
-// typed routes right after `slotform generate`, before Vite has run. The paths
-// are the ones the router plugin resolves from the config's location.
 export async function generateRouteTree(
 	cwd: string,
 	dir: string,
 ): Promise<void> {
-	// An optional peer, loaded here and not at the plugin's import: the app declares it as a
-	// devDependency (`slotform init` writes it), so an install that only runs the app holds none.
 	const { Generator, getConfig } = await import(
 		"@tanstack/router-generator"
 	).catch((cause: unknown) => {
@@ -74,7 +61,6 @@ export async function generateRouteTree(
 	await new Generator({ config, root }).run();
 }
 
-// The router's `Register` declaration: docs/architecture/plugins/react.md, "Generated files".
 export const ROUTES_DTS = `import type { createRouter } from "@tanstack/react-router";
 import type { routeTree } from "./routeTree.gen.ts";
 
@@ -87,8 +73,6 @@ declare module "@tanstack/react-router" {
 
 const ROUTE_FILE = /\.(tsx|ts|jsx|js)$/;
 
-// A path's segments under TanStack's file convention: directories and
-// flat-route dots both nest, and `[.]` escapes a literal dot.
 function tokens(path: string): string[] {
 	const out: string[] = [];
 	let current = "";
@@ -105,11 +89,6 @@ function tokens(path: string): string[] {
 	return out;
 }
 
-// The first URL segment a route file serves, or null for the root route,
-// the index, a param, and an ignored file. A pathless layout (`_auth`) and a
-// group (`(app)`) add no segment, so the next token decides; a trailing `_`
-// only un-nests the route and is not part of its path. `__root`, `index`,
-// `route` and `lazy` are TanStack Router's file keywords and serve no segment.
 function firstSegment(path: string): string | null {
 	for (const token of tokens(path)) {
 		if (token.startsWith("-") || token === "__root") return null;

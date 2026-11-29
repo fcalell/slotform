@@ -4,8 +4,6 @@ React framework plugin for the `slotform` framework: React on Vite with the Reac
 
 **Stack:** React 19 + `@vitejs/plugin-react` + `babel-plugin-react-compiler` on `@rolldown/plugin-babel` + TanStack Router (`@tanstack/react-router`, `@tanstack/router-plugin`)
 
-How it is built: [docs/architecture/plugins/react.md](../../docs/architecture/plugins/react.md).
-
 ## Install
 
 ```bash

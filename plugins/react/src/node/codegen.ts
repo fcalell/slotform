@@ -7,13 +7,9 @@ import {
 } from "@slotform/cli/ast";
 import type { CodegenEntryPayload } from "../types.ts";
 
-// Render `.slotform/entry.tsx`. Returns null when no plugin contributes a mount
-// — the `react` plugin contributes the default via react.slots.mountExpression.
 export function aggregateEntry(payload: CodegenEntryPayload): string | null {
 	if (!payload.mount) return null;
 
-	// The mount is fixed source, not an AST tree — render the imports through
-	// the printer (for dedup + canonical ordering) and append it.
 	const importsBlock = renderTsSourceFile({
 		imports: dedupeImports([...payload.imports, ...payload.mount.imports]),
 		statements: [],
@@ -21,7 +17,6 @@ export function aggregateEntry(payload: CodegenEntryPayload): string | null {
 	return `${importsBlock}\n\n${payload.mount.body}\n`;
 }
 
-// `.slotform/virtual-providers.tsx`: docs/architecture/plugins/react.md, "Providers module".
 export function aggregateProviders(providers: ProviderSpec[]): string | null {
 	if (providers.length === 0) return null;
 

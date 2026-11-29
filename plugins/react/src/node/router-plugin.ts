@@ -1,7 +1,6 @@
 import type { AppPlugin } from "@slotform/vite";
 import type { RouterOptions } from "../types.ts";
 
-// The router plugin call on a set of options: docs/architecture/plugins/react.md, "Router plugin".
 export function routerPluginFor(options: RouterOptions): AppPlugin {
 	return {
 		imports: [

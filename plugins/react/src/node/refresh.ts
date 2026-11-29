@@ -1,7 +1,6 @@
 import { allowScript, scriptHash } from "@slotform/vite/csp";
 import type { Plugin } from "vite";
 
-// React Refresh's preamble in the dev policy: docs/architecture/plugins/react.md, "Dev CSP and React Refresh".
 export function refreshPolicyPlugin(preambleCode: string): Plugin {
 	return {
 		name: "slotform:refresh-policy",
