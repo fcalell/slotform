@@ -5,15 +5,11 @@ import { ConfigLoadError } from "./errors.ts";
 
 let reloads = 0;
 
-// The config file's import URL. ESM caches a module by URL, so a reload adds a
-// query the cache has not seen; the config's own imports stay cached.
 export function configUrl(configPath: string, reload = false): string {
 	const url = pathToFileURL(resolve(configPath)).href;
 	return reload ? `${url}?t=${reloads++}` : url;
 }
 
-// `reload` re-evaluates the config file instead of answering the cached
-// module, for a config edited while the process lives (`slotform dev`).
 export async function loadConfig(
 	configPath: string,
 	{ reload = false }: { reload?: boolean } = {},

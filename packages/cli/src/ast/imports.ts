@@ -1,24 +1,14 @@
 import type { TsImportSpec } from "./specs.ts";
 
-// Import merge: docs/architecture/codegen.md, "Import merge".
 export function dedupeImports(specs: TsImportSpec[]): TsImportSpec[] {
 	interface Accum {
 		source: string;
-		// `null` until a default contribution lands; every one after must agree.
 		defaultTypeOnly: boolean | null;
-		// Keyed by local name: docs/architecture/codegen.md, "Import merge". A
-		// binding any contribution imports as a value is a value.
 		namedByLocal: Map<
 			string,
 			{ imported: string; alias: string | null; typeOnly: boolean }
 		>;
-		// Plain default imports: `import D from "foo"`. At most one distinct `D`
-		// per source — same string from N contributors collapses, different
-		// strings throw.
 		defaultName: string | null;
-		// Plain namespace imports: `import * as NS from "foo"`. Tracked per
-		// source. Cross-source uniqueness of `NS` is enforced after grouping
-		// (same alias against different sources throws).
 		namespaces: Set<string>;
 		sideEffect: boolean;
 	}
@@ -61,7 +51,6 @@ export function dedupeImports(specs: TsImportSpec[]): TsImportSpec[] {
 			accum.namespaces.add(spec.namespace);
 			continue;
 		}
-		// Named bindings.
 		for (const n of spec.named) {
 			const imported = typeof n === "string" ? n : n.name;
 			const local = typeof n === "string" ? n : n.alias;
@@ -79,8 +68,6 @@ export function dedupeImports(specs: TsImportSpec[]): TsImportSpec[] {
 		}
 	}
 
-	// Cross-source check: namespace alias uniqueness. `import * as NS from "a"`
-	// and `import * as NS from "b"` would shadow each other in the emitted file.
 	const namespaceOwners = new Map<string, string>();
 	for (const g of groups.values()) {
 		for (const ns of g.namespaces) {
@@ -111,7 +98,6 @@ export function dedupeImports(specs: TsImportSpec[]): TsImportSpec[] {
 		for (const ns of g.namespaces) {
 			out.push({ source: g.source, namespace: ns });
 		}
-		// One line of values, then one of types.
 		for (const typeOnly of [false, true]) {
 			const named = Array.from(g.namedByLocal.values())
 				.filter((b) => b.typeOnly === typeOnly)

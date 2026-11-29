@@ -8,8 +8,6 @@ import type { LogContext } from "../lib/slots.ts";
 import { writeArtifact } from "../lib/write-artifact.ts";
 import type { GeneratedFile } from "../specs.ts";
 
-// Writes the config's artifacts and runs the post-write hooks; answers the
-// graph, which the calling command resolves its own slots from.
 export async function generateFromConfig(
 	config: SlotformConfig,
 	cwd: string,
@@ -21,10 +19,8 @@ export async function generateFromConfig(
 	const rawFiles = await graph.resolve(cliSlots.artifactFiles);
 	const postWrite = await graph.resolve(cliSlots.postWrite);
 
-	// One content per path: docs/architecture/codegen.md, "Artifact emit".
 	const byPath = new Map<string, GeneratedFile>();
 	for (const raw of rawFiles) {
-		// A trailing newline: docs/architecture/codegen.md, "Artifact emit".
 		const file = raw.content.endsWith("\n")
 			? raw
 			: { ...raw, content: `${raw.content}\n` };
@@ -40,8 +36,6 @@ export async function generateFromConfig(
 		byPath.set(file.path, file);
 	}
 
-	// Every path is checked before the first write, so a bad contribution
-	// leaves the disk as it was.
 	const writes = [...byPath.values()].map((file) => ({
 		target: insideProject(cwd, file.path),
 		content: file.content,
@@ -56,7 +50,6 @@ export async function generateFromConfig(
 	return graph;
 }
 
-// `slotform generate`, and the `generate` a plugin command's context carries.
 export async function generate(
 	configPath: string,
 	env: NodeJS.ProcessEnv,

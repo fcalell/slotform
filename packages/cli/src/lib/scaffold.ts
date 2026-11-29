@@ -15,7 +15,6 @@ class ScaffoldError extends SlotformError {
 	}
 }
 
-// For the CLI's base files only, never plugin content: docs/architecture/plugin-authoring.md, "Templates".
 export function writeIfMissingString(path: string, content: string): boolean {
 	if (existsSync(path)) {
 		log.info(`${path} already exists, skipping`);
@@ -30,7 +29,6 @@ export async function writeScaffoldSpecs(
 	specs: ScaffoldSpec[],
 	cwd: string,
 ): Promise<string[]> {
-	// Every target is checked before any write: docs/architecture/plugin-authoring.md, "Templates".
 	const seen = new Map<string, string>();
 	for (const spec of specs) {
 		const prior = seen.get(spec.target);
@@ -66,8 +64,6 @@ export function announceCreated(created: readonly string[]): void {
 	}
 }
 
-// Adds the entries `dir/.gitignore` lacks as whole lines, starting a missing
-// file from the template.
 export function ensureGitignore(dir: string, ...entries: string[]): void {
 	const path = join(dir, ".gitignore");
 	const existing = existsSync(path) ? readFileSync(path, "utf-8") : null;
@@ -84,8 +80,6 @@ interface PackageJsonPatch {
 	dependencies?: Record<string, string>;
 	devDependencies?: Record<string, string>;
 	scripts?: Record<string, string>;
-	// Arbitrary top-level fields (e.g. Expo's `main`). Written only when the key
-	// is absent, so a consumer-customized value is never overwritten.
 	fields?: Record<string, unknown>;
 }
 
@@ -110,8 +104,6 @@ export function patchPackageJson(cwd: string, patch: PackageJsonPatch): void {
 		const value = pkg[field];
 		return isRecord(value) ? value : {};
 	};
-	// A package either dependency field declares is present in both, so no
-	// name is declared twice.
 	const present = (field: string, name: string) =>
 		DEPENDENCY_FIELDS.includes(field)
 			? DEPENDENCY_FIELDS.some((f) => name in entries(f))
@@ -131,7 +123,6 @@ export function patchPackageJson(cwd: string, patch: PackageJsonPatch): void {
 		);
 		if (missing.length > 0) {
 			const merged = [...Object.entries(existing), ...missing];
-			// Dependency maps stay sorted by name, as the template writes them.
 			if (DEPENDENCY_FIELDS.includes(field)) {
 				merged.sort(([a], [b]) => a.localeCompare(b));
 			}

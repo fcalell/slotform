@@ -1,6 +1,3 @@
-// Spec types for the @slotform/cli/ast surface.
-// These are the typed inputs consumed by the TS/TSX, TOML, and HTML printers.
-
 export type TsImportSpec =
 	| { source: string; default: string; typeOnly?: boolean }
 	| {
@@ -95,8 +92,6 @@ export type TsSourceFile = {
 	statements: TsStatement[];
 };
 
-// ── TOML ────────────────────────────────────────────────────────────
-
 export type TomlValue =
 	| string
 	| number
@@ -108,8 +103,6 @@ export type TomlDocument = {
 	root: Record<string, TomlValue>;
 	arrayTables: Array<{ path: string[]; entries: Record<string, TomlValue> }>;
 };
-
-// ── HTML ────────────────────────────────────────────────────────────
 
 export type HtmlInjection =
 	| {
@@ -125,8 +118,6 @@ export type HtmlInjection =
 			href: string;
 			as?: string;
 			crossorigin?: string;
-			// The media query the link applies under, and the MIME type of what
-			// it points at (an icon per colour scheme).
 			media?: string;
 			type?: string;
 	  }
@@ -135,26 +126,19 @@ export type HtmlInjection =
 	| { kind: "html-attr"; name: string; value: string };
 
 export type HtmlDocument = {
-	shellSource: URL; // template on disk
+	shellSource: URL;
 	head: HtmlInjection[];
 	bodyEnd: HtmlInjection[];
 };
 
-// ── Scaffold ────────────────────────────────────────────────────────
-
-// A scaffold's body is a template on disk (`source`, a file:// URL) or text
-// the plugin composed from the graph (`content`).
 export type ScaffoldSpec = (
 	| { source: URL; content?: never }
 	| { content: string; source?: never }
 ) & {
-	target: string; // cwd-relative path
-	plugin: string; // plugin that contributed this scaffold (for attribution)
+	target: string;
+	plugin: string;
 };
 
-// ── Composition ─────────────────────────────────────────────────────
-
-// Provider children are JSX only: docs/architecture/slot-catalog.md, "Spec types".
 export type TsJsxExpression = Extract<TsExpression, { kind: "jsx" }>;
 
 export type ProviderSpec = {
@@ -163,15 +147,13 @@ export type ProviderSpec = {
 		identifier: string;
 		props?: Array<{ name: string; value: TsExpression }>;
 	};
-	// Provider siblings read the wrapper's context: docs/architecture/slot-catalog.md, "Spec types".
 	siblings?: TsJsxExpression[];
-	order: number; // lower = outer wrapper
+	order: number;
 };
 
 export type MiddlewareSpec = {
 	imports: TsImportSpec[];
-	call: TsExpression; // must be a call expression
-	// Middleware phases: docs/architecture/slot-catalog.md, "Spec types".
+	call: TsExpression;
 	phase:
 		| "before-cors"
 		| "after-cors"

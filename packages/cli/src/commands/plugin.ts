@@ -18,12 +18,9 @@ interface InitPluginOptions {
 interface PluginFilesOptions {
 	name: string;
 	packageName: string;
-	// The plugin sits in the Slotform workspace, which installs it: no
-	// `pnpm-workspace.yaml` of its own.
 	workspace: boolean;
 }
 
-// The plugin skeleton's files, by path relative to its directory.
 function pluginFiles(options: PluginFilesOptions): Array<[string, string]> {
 	const { name, packageName, workspace } = options;
 	const label = name
@@ -53,9 +50,6 @@ function pluginFiles(options: PluginFilesOptions): Array<[string, string]> {
 	return files;
 }
 
-// Scaffolds a plugin skeleton a third-party author can publish as-is.
-// Layout: docs/architecture/conventions.md, "Plugin folder structure".
-// Inside the Slotform workspace it takes each Slotform package from the workspace: docs/architecture/consumer-project.md, "Inside Slotform's workspace".
 export async function initPlugin(options: InitPluginOptions): Promise<void> {
 	const name = options.name.trim();
 	if (!name) {
@@ -82,7 +76,6 @@ export async function initPlugin(options: InitPluginOptions): Promise<void> {
 	}
 	const workspace = slotformWorkspaceRoot(targetDir) !== null;
 
-	// The skeleton's paths are relative to the plugin's directory.
 	const created: string[] = [];
 	for (const [path, content] of pluginFiles({
 		name,
@@ -109,8 +102,6 @@ export async function initPlugin(options: InitPluginOptions): Promise<void> {
 	outro(`Done!`);
 }
 
-// PascalCase variant for type names derived from a slug ("widget" -> "Widget",
-// "my-widget" -> "MyWidget").
 function toPascalCase(name: string): string {
 	const camel = toCamelCase(name);
 	return camel.charAt(0).toUpperCase() + camel.slice(1);
@@ -119,8 +110,6 @@ function toPascalCase(name: string): string {
 interface PluginPackageJsonOptions {
 	name: string;
 	packageName: string;
-	// The plugin sits in the Slotform workspace: it takes each Slotform package
-	// from the workspace and the root's package manager.
 	workspace: boolean;
 }
 
@@ -216,9 +205,6 @@ interface PluginRuntimeOptions {
 	name: string;
 }
 
-// Minimal RuntimePlugin stub so third-party plugins that want worker-side
-// behaviour have a starting point. The stub is intentionally no-op — authors
-// replace `context()` with their own logic.
 function pluginRuntimeTemplate(options: PluginRuntimeOptions): string {
 	const { name } = options;
 	const varName = toCamelCase(name);

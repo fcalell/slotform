@@ -15,28 +15,20 @@ interface DevLog extends LogContext {
 
 type ProcessStatus =
 	| { kind: "starting"; attempt: number }
-	// `url`: where the process serves, which `o` opens.
 	| { kind: "ready"; url?: string }
 	| { kind: "exited"; code: number | null; signal: NodeJS.Signals | null };
 
-// Where `slotform dev` shows its processes' output and its own log.
 export interface DevView {
 	log: DevLog;
 	output(name: string, stream: OutputStream, line: string): void;
 	status(name: string, status: ProcessStatus): void;
-	// Gives the terminal back, once `dev` has stopped its processes.
 	close(): void;
 }
 
 const PREFIX_COLORS = [pc.yellow, pc.cyan, pc.magenta, pc.green, pc.blue];
 
-// Each output line prefixed with its process's name, and the CLI's own
-// messages through clack: for output nobody watches live (CI, an agent, a
-// pipe).
 export function createStreamView(): DevView {
 	const prefixes = new Map<string, string>();
-	// A process takes its colour at its first report, its launch, so the
-	// colours follow the order the processes start in.
 	const prefix = (name: string): string => {
 		const known = prefixes.get(name);
 		if (known !== undefined) return known;
@@ -62,11 +54,8 @@ export function createStreamView(): DevView {
 export interface Pane {
 	name: string;
 	lines: string[];
-	// Null on the `slotform` pane, which holds the CLI's own log.
 	status: ProcessStatus | null;
-	// A warning or error the `slotform` pane took while another pane showed.
 	notice: "warn" | "error" | null;
-	// Rows scrolled up from the newest; 0 follows the output.
 	offset: number;
 }
 
@@ -80,9 +69,6 @@ const LONE_ESCAPE = /\x1b(?!\[[0-9;:]*m)/g;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: it matches control characters
 const CONTROL = /[\x00-\x08\x0b-\x1a\x1c-\x1f\x7f]/g;
 
-// A line as a terminal would leave it: the last text a carriage return
-// started, its colours kept, every other escape sequence and control
-// character dropped (a cursor move or a clear would draw over the frame).
 export function sanitizeLine(raw: string): string {
 	const shown = raw.split("\r").findLast((part) => part !== "") ?? "";
 	return shown
@@ -92,8 +78,6 @@ export function sanitizeLine(raw: string): string {
 		.replace(CONTROL, "");
 }
 
-// A sanitized line cut into rows of at most `width` columns. wrap-ansi
-// closes the colours at a cut and reopens them on the next row.
 export function wrapLine(line: string, width: number): string[] {
 	return wrapAnsi(line, width, {
 		hard: true,
@@ -141,9 +125,6 @@ interface Layout {
 	height: number;
 }
 
-// The task list is as wide as its longest name with its marker and icon,
-// up to two fifths of the terminal; the output takes the rest, past the
-// separator and a space.
 function layout(panes: Pane[], cols: number, rows: number): Layout {
 	const longest = Math.max(5, ...panes.map((pane) => stringWidth(pane.name)));
 	const side = Math.max(1, Math.min(longest + 6, Math.floor(cols * 0.4)));
@@ -154,8 +135,6 @@ function layout(panes: Pane[], cols: number, rows: number): Layout {
 	};
 }
 
-// The rows a pane shows, `offset` rows up from its newest, and that offset
-// held to what its output has.
 function visibleRows(
 	lines: string[],
 	width: number,
@@ -197,10 +176,8 @@ const HINTS = pc.dim(
 	" ↑↓ select  u/d scroll  g/G top/end  r restart  o open  q quit",
 );
 
-// The platform's command that opens a URL in the default browser.
 const OPENERS: Partial<Record<NodeJS.Platform, string[]>> = {
 	darwin: ["open"],
-	// `rundll32` takes the URL as one argument; `cmd /c start` would run a `&` in it.
 	win32: ["rundll32", "url.dll,FileProtocolHandler"],
 };
 
@@ -219,9 +196,6 @@ interface ScreenModel {
 	rows: number;
 }
 
-// The screen top to bottom: the header row, the task list beside the
-// selected pane's output, the key hints. `offset` is the selected pane's
-// scroll held to what its output has.
 export function frame({ panes, selected, cols, rows }: ScreenModel): {
 	rows: string[];
 	offset: number;
@@ -245,13 +219,9 @@ export function frame({ panes, selected, cols, rows }: ScreenModel): {
 
 const SCROLLBACK = 2000;
 
-// The full-screen view, as turbo draws its tasks: a list of the processes
-// and the `slotform` pane beside the selected one's output. It holds the
-// terminal's alternate screen and its keys until `close`.
 export function createScreenView(opts: {
 	onQuit(): void;
 	onRestart(name: string): void;
-	// The env the `o` key's opener runs with.
 	env: NodeJS.ProcessEnv;
 }): DevView {
 	const { stdin, stdout } = process;
@@ -280,8 +250,6 @@ export function createScreenView(opts: {
 		const body = rows
 			.map((row, i) => `\x1b[${i + 1};1H${row}\x1b[0m\x1b[K`)
 			.join("");
-		// Synchronized output (DEC mode 2026): a terminal that has it shows the
-		// frame whole; one that lacks it ignores the mode.
 		stdout.write(`\x1b[?2026h${body}\x1b[J\x1b[?2026l`);
 	};
 	const schedule = () => {
@@ -293,7 +261,6 @@ export function createScreenView(opts: {
 		const { out } = layout(panes(), cols, rows);
 		for (const raw of text.split("\n")) {
 			const line = sanitizeLine(raw);
-			// A pane scrolled back keeps its place as lines arrive below.
 			if (pane === selected && pane.offset > 0) {
 				pane.offset += wrapLine(line, out).length;
 			}
@@ -316,7 +283,6 @@ export function createScreenView(opts: {
 			offset: 0,
 		};
 		processes.set(name, pane);
-		// The first process shows until a key picks another pane.
 		if (!picked && selected === slotformPane) selected = pane;
 		return pane;
 	};
@@ -392,7 +358,6 @@ export function createScreenView(opts: {
 	};
 	const onKey = (_text: string | undefined, key: Key | undefined) => {
 		if (key?.name === undefined) return;
-		// Raw mode turns Ctrl+C into a key instead of SIGINT.
 		if (key.ctrl && key.name === "c") return opts.onQuit();
 		keys[key.shift && key.name === "g" ? "G" : key.name]?.();
 	};
@@ -408,11 +373,8 @@ export function createScreenView(opts: {
 		stdout.write("\x1b[?7h\x1b[?25h\x1b[?1049l");
 		return true;
 	};
-	// A `process.exit` that skips `close` still gives the terminal back.
 	process.on("exit", restore);
 
-	// The alternate screen, the cursor hidden, line wrap off: a row longer
-	// than the terminal is cut at its edge instead of pushing the frame down.
 	stdout.write("\x1b[?1049h\x1b[?25l\x1b[?7l");
 	emitKeypressEvents(stdin);
 	stdin.setRawMode(true);
@@ -433,8 +395,6 @@ export function createScreenView(opts: {
 		close() {
 			if (!restore()) return;
 			process.off("exit", restore);
-			// The screen's log leaves with the alternate screen; its errors say
-			// why `dev` stopped, so they are printed again where they stay.
 			for (const message of errors) log.error(message);
 		},
 	};

@@ -17,11 +17,9 @@ export interface BuildGraphFromConfigOptions {
 
 export interface BuildGraphFromConfigResult {
 	graph: Graph;
-	// Config order, no sort: docs/architecture/slot-graph.md, "Ordering by data".
 	plugins: DiscoveredPlugin[];
 }
 
-// A config's graph: validated, its plugins loaded, then built.
 export async function buildGraphFromConfig(
 	opts: BuildGraphFromConfigOptions,
 ): Promise<BuildGraphFromConfigResult> {
@@ -46,7 +44,6 @@ export interface BuildGraphFromDiscoveredOptions {
 	log?: LogContext;
 }
 
-// The graph of plugins already loaded, beside the CLI's own contributions.
 export function buildGraphFromDiscovered(
 	opts: BuildGraphFromDiscoveredOptions,
 ): BuildGraphFromConfigResult {
@@ -65,7 +62,6 @@ export function buildGraphFromDiscovered(
 			log: opts.log ?? createLogContext(),
 			ctxForPlugin: (pluginName) => {
 				const plugin = opts.discovered.find((d) => d.name === pluginName);
-				// Only a plugin ships templates; the CLI's own contributions use none.
 				const noTemplates = (name: string): never => {
 					throw new Error(
 						`'${pluginName}' has no templates; it asked for '${name}'.`,

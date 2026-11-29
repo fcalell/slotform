@@ -1,8 +1,6 @@
 import { GENERATED_DIR } from "../lib/generated-dir.ts";
 
-// The environments a consumer spans: docs/architecture/consumer-project.md, "TypeScript projects".
 interface TsconfigLayout {
-	// A DOM app built by Vite: `vite` in the config.
 	web: boolean;
 	native: boolean;
 	worker: boolean;
@@ -18,40 +16,28 @@ export function tsconfigLayout(plugins: readonly string[]): TsconfigLayout {
 	};
 }
 
-// A worker beside a web or native side: two projects under one solution.
 export function isSplit(layout: TsconfigLayout): boolean {
 	return layout.worker && (layout.native || layout.web);
 }
 
-// Whether a project `tsconfigTemplate` writes extends `node-tsx.json`, whose `types` names `node`:
-// the worker's under a split, or the single config of an app with no web or native side. The app
-// then installs `@types/node`; the server's tests run under Node on either target.
 export function extendsNodeTsx(layout: TsconfigLayout): boolean {
 	return isSplit(layout) || !(layout.web || layout.native);
 }
 
-// The tsconfig that compiles the worker's sources: docs/architecture/consumer-project.md, "TypeScript projects".
 export function workerTsconfig(layout: TsconfigLayout): string {
 	return isSplit(layout) ? "tsconfig.worker.json" : "tsconfig.json";
 }
 
-// The generated worker files the program that compiles the worker's sources
-// holds, so `.slotform/procedure.ts`'s augmentations apply with no route importing it.
 const WORKER_FILES = [
 	`${GENERATED_DIR}/worker.ts`,
 	`${GENERATED_DIR}/procedure.ts`,
 ];
 
 interface TsconfigOptions extends TsconfigLayout {
-	// `cliSlots.tsconfigPaths` entries: docs/architecture/slot-catalog.md, "CLI lifecycle slots (`cliSlots`)".
 	procedurePaths: Record<string, string[]>;
-	// `cliSlots.tsconfigTypes` entries: docs/architecture/slot-catalog.md, "CLI lifecycle slots (`cliSlots`)".
 	nativeTypes: string[];
 }
 
-// Returns `[filename, content]` pairs.
-// The app and worker projects under a solution config: docs/architecture/consumer-project.md, "TypeScript projects".
-// The `virtual:slotform-procedure` alias: docs/architecture/runtime.md, "`virtual:slotform-procedure`".
 export function tsconfigTemplate(
 	options: TsconfigOptions,
 ): Array<[string, string]> {
@@ -74,7 +60,6 @@ export function tsconfigTemplate(
 		compilerOptions: options.worker
 			? { paths: options.procedurePaths }
 			: undefined,
-		// The `.slotform/*.d.ts` declarations and, with a worker, its generated files: docs/architecture/consumer-project.md, "TypeScript projects".
 		include: [
 			"src",
 			`${GENERATED_DIR}/*.d.ts`,
@@ -100,7 +85,6 @@ interface Project {
 	references?: Array<{ path: string }>;
 }
 
-// The app project: docs/architecture/consumer-project.md, "TypeScript projects".
 function appProject(config: Project, node: boolean): Project {
 	return {
 		...config,
@@ -117,18 +101,13 @@ function appProject(config: Project, node: boolean): Project {
 	};
 }
 
-// The worker project: docs/architecture/consumer-project.md, "TypeScript projects".
 function workerProject(options: TsconfigOptions): Project {
 	return {
 		extends: "@slotform/typescript-config/node-tsx.json",
 		compilerOptions: {
-			// The Workers' globals come from `.slotform/worker-configuration.d.ts`; the node target keeps
-			// the preset's `node`.
 			...(options.node ? {} : { types: [] }),
 			paths: options.procedurePaths,
 			composite: true,
-			// `node-tsx` (via base) disables incremental, which composite
-			// forbids.
 			incremental: true,
 			noEmit: false,
 			emitDeclarationOnly: true,
@@ -164,7 +143,6 @@ function nativeApp(types: string[]): Project {
 			strict: true,
 			noUncheckedIndexedAccess: true,
 			jsxImportSource: "react",
-			// Contributed global type augmentations: docs/architecture/consumer-project.md, "TypeScript projects".
 			types,
 		},
 		include: [

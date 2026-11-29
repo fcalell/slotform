@@ -34,7 +34,6 @@ function ensureArray(
 			`TOML path conflict: "${key}" already set to a non-array value`,
 		);
 	}
-	// Only this function writes an array at a table path, and it writes tables.
 	return existing as MutableTomlTable[];
 }
 
@@ -54,7 +53,6 @@ function resolveParent(
 }
 
 export function renderToml(doc: TomlDocument): string {
-	// A copy, so the array tables never land in the caller's document.
 	const out: MutableTomlTable = structuredClone(doc.root);
 
 	for (const aot of doc.arrayTables) {

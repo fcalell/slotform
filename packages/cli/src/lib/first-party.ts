@@ -1,6 +1,5 @@
 import { MissingPluginError } from "./errors.ts";
 
-// First-party plugins, for pickers before any config exists: docs/architecture/plugin-authoring.md, "Plugin discovery".
 export const PLUGIN_NAMES = [
 	"cloudflare",
 	"db",
@@ -12,11 +11,9 @@ export const PLUGIN_NAMES = [
 	"react",
 	"react-ui",
 	"expo",
-	"native-ui",
 	"screens",
 ] as const;
 
-// A first-party plugin's npm name.
 export function pluginPackage(name: string): string {
 	return `@slotform/${name}`;
 }

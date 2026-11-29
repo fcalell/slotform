@@ -13,7 +13,6 @@ import type {
 	TsTypeRef,
 } from "./specs.ts";
 
-// ts-morph loads on the first print, never at CLI start: docs/architecture/codegen.md, "Printer loading".
 const require = createRequire(import.meta.url);
 function loadTsMorph(): typeof import("ts-morph") {
 	try {
@@ -26,14 +25,11 @@ function loadTsMorph(): typeof import("ts-morph") {
 	}
 }
 
-// A key that is a plain identifier prints unquoted.
 const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 function isIdentifier(name: string): boolean {
 	return IDENT_RE.test(name);
 }
-
-// ── Imports ─────────────────────────────────────────────────────────
 
 function toImportSpecifier(
 	name: string,
@@ -75,8 +71,6 @@ function toImportStructure(spec: TsImportSpec): ImportDeclarationStructure {
 	};
 }
 
-// ── Type printing ───────────────────────────────────────────────────
-
 function writeType(writer: CodeBlockWriter, type: TsTypeRef): void {
 	switch (type.kind) {
 		case "reference": {
@@ -115,7 +109,6 @@ function writeType(writer: CodeBlockWriter, type: TsTypeRef): void {
 		}
 		default: {
 			const _exhaustive: never = type;
-			// Unreachable by type; a spec built by hand can still reach it.
 			throw new Error(
 				`writeType: unhandled TsTypeRef kind '${(_exhaustive as { kind: string }).kind}'`,
 			);
@@ -131,26 +124,6 @@ function writeMemberName(writer: CodeBlockWriter, name: string): void {
 	}
 }
 
-// ── Expression printing ─────────────────────────────────────────────
-
-// Precedence table for TsExpression. Higher = tighter binding. Used by
-// `wrapForMember` / `wrapForCall` / `wrapForCast` to decide when to
-// parenthesize an inner expression that would otherwise be misparsed
-// or change associativity.
-//
-// Numbers track the JS expression hierarchy (MDN "Operator precedence"):
-//   18: primaries — literals, identifiers, JSX, parenthesized exprs,
-//       object/array literals
-//   17: member access, function calls, `new Foo(...)` with args (all
-//       left-associative; bare `new Foo` is also safe to treat at 17
-//       for the "wrap when looser" check we do here)
-//   13: TypeScript `as` cast (looser than member/call, tighter than arrow)
-//    2: arrow function body — looser than nearly everything
-//
-// We don't model every operator here because the AST only needs to
-// disambiguate the "tighter context wraps a looser inner" case for
-// member / call / cast. If new TsExpression kinds are added, give them
-// a precedence here too.
 const PRECEDENCE: Record<TsExpression["kind"], number> = {
 	string: 18,
 	number: 18,
@@ -181,27 +154,19 @@ function writeWrapped(
 	if (wrap) writer.write(")");
 }
 
-// Wrap `inner` when used in the object position of a `member` or callee
-// position of a `call`. Numeric literals are special-cased: `5.toString()`
-// is a parse error because the dot is read as a decimal — always wrap.
 function wrapForMember(writer: CodeBlockWriter, inner: TsExpression): void {
 	const wrap =
 		inner.kind === "number" || PRECEDENCE[inner.kind] < MEMBER_CALL_PRECEDENCE;
 	writeWrapped(writer, inner, wrap);
 }
 
-// `new` takes its callee up to the first argument list, so a callee holding a
-// call is wrapped: `new (f())()` and `new (f().x)()`, never `new f()()`.
 function wrapForNew(writer: CodeBlockWriter, inner: TsExpression): void {
 	const bare = (e: TsExpression): boolean =>
 		e.kind === "identifier" || (e.kind === "member" && bare(e.object));
 	writeWrapped(writer, inner, !bare(inner));
 }
 
-// Wrap `inner` when used as the operand of an `as` cast.
 function wrapForCast(writer: CodeBlockWriter, inner: TsExpression): void {
-	// `as` is left-associative — `x as A as B` parses as `(x as A) as B`,
-	// so a nested `as` on the left needs no parens.
 	if (inner.kind === "as") {
 		writeExpression(writer, inner);
 		return;
@@ -210,8 +175,6 @@ function wrapForCast(writer: CodeBlockWriter, inner: TsExpression): void {
 	writeWrapped(writer, inner, wrap);
 }
 
-// Renders a JSX child: text nodes are emitted verbatim, nested JSX elements
-// nest directly, and any other expression is embedded via braces.
 function writeJsxChild(
 	writer: CodeBlockWriter,
 	child: TsExpression | { kind: "text"; value: string },
@@ -343,7 +306,6 @@ function writeExpression(writer: CodeBlockWriter, expr: TsExpression): void {
 				});
 				writer.write("}");
 			} else {
-				// A bare `{` after `=>` opens a block.
 				writeWrapped(writer, body, body.kind === "object");
 			}
 			return;
@@ -362,8 +324,6 @@ function writeExpression(writer: CodeBlockWriter, expr: TsExpression): void {
 				writer.write(prop.name);
 				if (prop.value !== undefined) {
 					writer.write("=");
-					// A JSX attribute string has no escapes: one holding a quote, a
-					// backslash or a line break goes in braces as a JS string.
 					if (
 						prop.value.kind === "string" &&
 						!/["\\\n\r]/.test(prop.value.value)
@@ -394,15 +354,12 @@ function writeExpression(writer: CodeBlockWriter, expr: TsExpression): void {
 		}
 		default: {
 			const _exhaustive: never = expr;
-			// Unreachable by type; a spec built by hand can still reach it.
 			throw new Error(
 				`writeExpression: unhandled TsExpression kind '${(_exhaustive as { kind: string }).kind}'`,
 			);
 		}
 	}
 }
-
-// ── Statement printing ──────────────────────────────────────────────
 
 function writeStatement(writer: CodeBlockWriter, stmt: TsStatement): void {
 	switch (stmt.kind) {
@@ -488,15 +445,12 @@ function writeStatement(writer: CodeBlockWriter, stmt: TsStatement): void {
 			return;
 		}
 		case "expression": {
-			// A statement opening with `{` is a block.
 			writeWrapped(writer, stmt.value, stmt.value.kind === "object");
 			writer.write(";");
 			return;
 		}
 	}
 }
-
-// ── Public entry ────────────────────────────────────────────────────
 
 export function renderTsSourceFile(spec: TsSourceFile): string {
 	if (spec.imports.length === 0 && spec.statements.length === 0) {

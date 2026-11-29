@@ -19,7 +19,6 @@ interface PluginCommandMatch {
 
 export const DEFAULT_CONFIG = "slotform.config.ts";
 
-// The flags every command takes, a plugin's own included: docs/architecture/commands.md, "Plugin subcommands".
 export const GLOBAL_OPTIONS: Record<
 	"config" | "help" | "debug",
 	ParseArgsOptionDescriptor
@@ -42,7 +41,6 @@ export function findPluginCommand(
 	return { plugin, command, commandName };
 }
 
-// A command's flags, as `--help` and an unknown flag's error list them.
 export function flagList(command: AnyCommand): string {
 	return (
 		Object.entries(command.options ?? {})
@@ -58,8 +56,6 @@ export function parseCommandFlags(
 	const flags: Record<string, unknown> = {};
 	const defs = command.options ?? {};
 
-	// A one-character alias is a short flag; a longer one is a second long
-	// name, an option of its own that folds into its key.
 	const options: Record<string, ParseArgsOptionDescriptor> = {};
 	const canonicalOf = new Map<string, string>();
 	for (const [key, def] of Object.entries(defs)) {
@@ -78,8 +74,6 @@ export function parseCommandFlags(
 			flags[key] = false;
 		}
 	}
-	// A global flag parses beside the command's own, so a string one takes its
-	// value; a command flag of the same name or short letter wins.
 	const shorts = new Set(Object.values(options).map((o) => o.short));
 	for (const [name, { type, short }] of Object.entries(GLOBAL_OPTIONS)) {
 		if (name in options) continue;

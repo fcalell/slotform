@@ -18,7 +18,6 @@ export async function deploy(options: DeployOptions): Promise<void> {
 		graph.resolve(cliSlots.deploySteps),
 	]);
 
-	// The checks are shown, confirmed in a terminal, then their actions run: docs/architecture/commands.md, "Command steps".
 	if (checks.length > 0) {
 		log.info("Deploy plan:");
 		for (const check of checks) {

@@ -20,7 +20,6 @@ export function slotformConfigTemplate(options: SlotformConfigOptions): string {
 	for (const name of options.plugins) {
 		const id = toCamelCase(name);
 		const answers = options.pluginAnswers.get(name);
-		// JSON is a TypeScript literal; init's format pass lays it out.
 		const args =
 			answers && Object.keys(answers).length > 0
 				? JSON.stringify(answers, null, "\t").replaceAll("\n", "\n\t\t")

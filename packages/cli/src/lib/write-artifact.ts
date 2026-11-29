@@ -2,8 +2,6 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { isErrno } from "./errno.ts";
 
-// Writes one generated file atomically, leaving an unchanged one alone; returns whether it wrote.
-// Atomic, skip-unchanged writes: docs/architecture/codegen.md, "Artifact emit".
 export async function writeArtifact(
 	absPath: string,
 	content: string,

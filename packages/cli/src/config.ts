@@ -1,19 +1,13 @@
-// ── Plugin config type ──────────────────────────────────────────────
-
 export interface PluginConfig<
 	TName extends string = string,
 	TOptions = unknown,
 	TInput = unknown,
 > {
 	readonly __plugin: TName;
-	// `__package` is the npm name discovery imports: docs/architecture/plugin-authoring.md, "Plugin discovery".
 	readonly __package: string;
 	readonly options: TOptions;
-	// Type-only: the caller's literal input, never set at runtime.
 	readonly __input?: TInput;
 }
-
-// ── Validation types ────────────────────────────────────────────────
 
 export interface ValidationError {
 	plugin: string;
@@ -26,16 +20,11 @@ export interface ValidationResult {
 	errors: ValidationError[];
 }
 
-// ── App config ──────────────────────────────────────────────────────
-
-// AppConfig: docs/architecture/consumer-project.md, "Config".
 export interface AppConfig {
 	name: string;
 	domain: string;
 	origins?: string[];
 }
-
-// ── Slotform config ─────────────────────────────────────────────────
 
 export interface SlotformConfig<
 	T extends readonly PluginConfig[] = readonly PluginConfig[],
@@ -44,8 +33,6 @@ export interface SlotformConfig<
 	plugins: T;
 	validate(): ValidationResult;
 }
-
-// ── Plugin extraction ───────────────────────────────────────────────
 
 export type ExtractPlugin<
 	T extends readonly PluginConfig[],
@@ -58,11 +45,8 @@ export function getPlugin<T extends readonly PluginConfig[], N extends string>(
 ): ExtractPlugin<T, N> {
 	const found = config.plugins.find((p) => p.__plugin === name);
 	if (!found) throw new Error(`Plugin "${name}" not found in config`);
-	// `find` answers the union member type; the compiler cannot narrow it by the `__plugin` name.
 	return found as ExtractPlugin<T, N>;
 }
-
-// ── defineConfig ────────────────────────────────────────────────────
 
 export function defineConfig<const T extends readonly PluginConfig[]>(input: {
 	app: AppConfig;

@@ -13,7 +13,6 @@ const PHASE_LABEL = {
 	post: "Post-build",
 } satisfies Record<Phase, string>;
 
-// Generates, then runs the build steps; answers the graph for `deploy`.
 export async function buildApp(
 	configPath: string,
 	env: NodeJS.ProcessEnv,
@@ -25,7 +24,6 @@ export async function buildApp(
 		cwd,
 		env,
 	);
-	// The slot sorts the steps by phase.
 	for (const step of await graph.resolve(cliSlots.buildSteps)) {
 		log.step(`${PHASE_LABEL[step.phase]}: ${step.name}`);
 		await runStep(step, env);

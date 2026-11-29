@@ -25,8 +25,6 @@ import { patchPackageJson } from "../lib/scaffold.ts";
 import { slotformPluginSpecs } from "../lib/slotform-packages.ts";
 import { uninstall } from "./remove.ts";
 
-// The app's plugins that `name` replaces: each one meeting a one-of
-// requirement `name` also meets, since a one-of is met by exactly one plugin.
 function displacedBy(
 	name: string,
 	plugins: readonly DiscoveredPlugin[],
@@ -53,8 +51,6 @@ export async function add(
 
 	const cwd = process.cwd();
 	const fullConfigPath = resolve(cwd, configPath);
-	// No config file yet is an app with no plugins; a config that fails to
-	// load stops here.
 	const existingConfig = existsSync(fullConfigPath)
 		? await loadConfig(fullConfigPath)
 		: null;
@@ -70,7 +66,6 @@ export async function add(
 
 	const nonInteractive = !process.stdin.isTTY;
 
-	// A plugin meeting a one-of the app already meets replaces the one meeting it: docs/architecture/commands.md, "Installing the requires closure".
 	let configured = await loadInstalledPlugins(configuredNames, cwd);
 	const displaced = displacedBy(pluginName, configured);
 	if (existingConfig && displaced.length > 0) {
@@ -129,16 +124,12 @@ export async function add(
 
 	const app = existingConfig?.app ?? { name: "app", domain: DEFAULT_DOMAIN };
 
-	// The graph holds the app's remaining plugins with their configured
-	// options beside the added ones, so slot resolution sees every sibling.
 	const existingOptions = new Map<string, Record<string, unknown>>();
 	for (const p of existingConfig?.plugins ?? []) {
 		if (!existingPluginNames.includes(p.__plugin)) continue;
 		existingOptions.set(p.__plugin, isRecord(p.options) ? p.options : {});
 	}
 
-	// A failure here stops before `editConfig`: the config never names a plugin
-	// whose scaffold, dependencies or install did not land.
 	const { graph } = buildGraphFromDiscovered({
 		discovered: withOptions(available, existingOptions),
 		app,
@@ -149,10 +140,13 @@ export async function add(
 	const answersByPlugin = await askPrompts(graph, pluginsToAdd, nonInteractive);
 	await applyScaffold(graph, pluginsToAdd, cwd, options.env);
 
-	// magicast keeps the config's comments and formatting.
 	if (existingConfig) {
 		await editConfig(fullConfigPath, ({ mod, config: ast }) => {
 			if (!ast.plugins) ast.plugins = [];
+			const plugins = ast.plugins;
+			if (!Array.isArray(plugins)) {
+				throw new Error("`plugins` is not an array literal");
+			}
 			for (const info of addedInfos) {
 				const importName = toCamelCase(info.name);
 				mod.imports.$append({
@@ -165,7 +159,7 @@ export async function add(
 					Object.keys(answers).length > 0
 						? builders.functionCall(importName, answers)
 						: builders.functionCall(importName);
-				ast.plugins.push(call);
+				plugins.push(call);
 			}
 		});
 	}

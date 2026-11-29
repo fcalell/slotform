@@ -1,4 +1,3 @@
-// `slotform link` and `slotform unlink`: docs/architecture/consumer-project.md, "A linked app".
 import {
 	cpSync,
 	existsSync,
@@ -31,18 +30,10 @@ import {
 	slotformClosure,
 } from "../lib/slotform-packages.ts";
 
-// The install root's own files `slotform link` changes beside each app's
-// manifest, by their path relative to the root, which is their path in the
-// backup too.
 const ROOT_FILES = [WORKSPACE_YAML, LOCKFILE];
 
-// Storybook's own default cache under an app: no Slotform config sets it, so its path is
-// named here, where it is cleared.
 export const STORYBOOK_CACHE_DIR = "node_modules/.cache/storybook";
 
-// Removes the dependency-optimizer caches of each app. A `file:` package keeps
-// its lockfile entry and version across links, so the optimizer's key does not
-// see a relinked package and would reuse the earlier link's pre-bundle.
 function clearOptimizerCaches(apps: readonly string[]): void {
 	for (const dir of apps) {
 		for (const cache of [
@@ -54,9 +45,6 @@ function clearOptimizerCaches(apps: readonly string[]): void {
 	}
 }
 
-// The projects of the install `root`. Fails when one of them other than the
-// root holds a link backup of its own: `slotform unlink` restores only the
-// root's, so that backup's files would be lost.
 function projectsOf(root: string, env: NodeJS.ProcessEnv): string[] {
 	const projects = workspaceProjects(root, env);
 	for (const dir of projects) {
@@ -70,10 +58,6 @@ function projectsOf(root: string, env: NodeJS.ProcessEnv): string[] {
 	return projects;
 }
 
-// The app's manifest with each Slotform package it names taken from the checkout
-// and injected, and the overrides that take every Slotform package those reach
-// from it too. `fromApp` and `fromRoot` are the checkout's path relative to the
-// app and to the install root.
 export function linkedInstall(
 	pkg: Manifest,
 	checkout: { fromApp: string; fromRoot: string },
@@ -99,8 +83,6 @@ export function linkedInstall(
 	};
 }
 
-// Fails naming the build when a package of the checkout that ships `dist/`
-// has none.
 function assertBuilt(
 	checkout: string,
 	names: readonly SlotformPackage[],
@@ -142,7 +124,6 @@ export function link(
 			"LINK_FAILED",
 		);
 	}
-	// One install root holds one lockfile, so its apps are linked together.
 	const root = installRoot(cwd);
 	const apps = projectsOf(root, env)
 		.map((dir) => {
@@ -161,8 +142,6 @@ export function link(
 		slotformClosure(apps.flatMap(({ pkg }) => namedSlotformPackages(pkg))),
 	);
 
-	// A re-run keeps the first backup, which holds the files as committed, and
-	// adds only the manifest of an app it does not hold yet.
 	const backup = linkBackup(root);
 	const kept = [
 		...(existsSync(backup) ? [] : ROOT_FILES),
@@ -191,7 +170,6 @@ export function link(
 	const doc = parseDocument(
 		existsSync(yamlPath) ? readFileSync(yamlPath, "utf8") : "",
 	);
-	// A `file:` package's `workspace:^` ranges resolve only through these.
 	for (const [name, spec] of Object.entries(overrides)) {
 		doc.setIn(["overrides", name], spec);
 	}
@@ -210,12 +188,10 @@ export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	if (!existsSync(backup)) {
 		throw new SlotformError("The app is not linked.", "NOT_LINKED");
 	}
-	// A root file the backup lacks was not there before the link.
 	for (const rel of ROOT_FILES) {
 		if (!existsSync(join(backup, rel)))
 			rmSync(join(root, rel), { force: true });
 	}
-	// The backup holds each file at its path relative to the root.
 	cpSync(backup, root, { recursive: true });
 	rmSync(backup, { recursive: true });
 	pnpmInstall(root, ["--frozen-lockfile"], env);

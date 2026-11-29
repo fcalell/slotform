@@ -19,9 +19,6 @@ interface DevOptions {
 	env: NodeJS.ProcessEnv;
 }
 
-// One fs.watch handle per WatcherSpec, with its own debounce, so a sibling
-// watcher's burst never cancels this one's pending fire. Empty when the
-// watched path does not exist.
 function attachWatcher(args: {
 	spec: WatcherSpec;
 	cwd: string;
@@ -34,21 +31,13 @@ function attachWatcher(args: {
 	let pendingFilename: string | null = null;
 	const handle = watch(fullPath, { recursive: true }, (_event, filename) => {
 		if (!filename) return;
-		// Directory events are skipped: docs/architecture/commands.md, "`slotform dev`".
 		try {
 			if (statSync(join(fullPath, filename)).isDirectory()) return;
 		} catch {
-			// Target doesn't exist: a real unlink (fire), or the watch root
-			// aliased to its own basename (skip). Any other stat failure on a path
-			// that just changed fires too: a throw here leaves the watch callback
-			// uncaught and ends `dev`.
 			if (filename === basename(fullPath)) return;
 		}
 		if (spec.ignore?.some((pattern: string) => filename.includes(pattern)))
 			return;
-		// Fire on the most recent filename in the burst — matches user intent
-		// (a flurry of saves across a directory should resolve to the latest
-		// touched file, not whichever happened to start the timer).
 		pendingFilename = filename;
 		if (debounceTimer !== null) clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => {
@@ -72,9 +61,6 @@ const SHUTDOWN_GRACE_MS = 3000;
 
 const URL_IN_TEXT = /https?:\/\/[^\s'"<>]+/;
 
-// Stops every supervised process and waits for each to finish, so a child's
-// own children are gone before `dev` exits. A process still running after
-// `graceMs` is killed.
 export async function stopAll(
 	procs: SupervisedProcess[],
 	graceMs = SHUTDOWN_GRACE_MS,
@@ -99,24 +85,18 @@ export async function dev(options: DevOptions): Promise<void> {
 	const configFile = resolve(options.config);
 	const fsWatchers: FSWatcher[] = [];
 	const supervised: SupervisedProcess[] = [];
-	// Runs once, whichever asks first: a signal, the quit key, a process that
-	// never started, or a step that throws.
 	let stopping: Promise<void> | undefined;
 	const stop = () => {
 		stopping ??= (async () => {
 			for (const w of fsWatchers) {
 				try {
 					w.close();
-				} catch {
-					// A watcher that fails to close must not keep the processes running.
-				}
+				} catch {}
 			}
 			await stopAll(supervised);
 		})();
 		return stopping;
 	};
-	// The screen needs a terminal to draw on and keys to read; CI, an agent or
-	// a pipe gets the prefixed stream. TERM=dumb is a terminal that cannot draw.
 	const screen =
 		process.stdin.isTTY === true &&
 		process.stdout.isTTY === true &&
@@ -136,27 +116,19 @@ export async function dev(options: DevOptions): Promise<void> {
 	};
 	const { log } = view;
 	if (!screen) intro("slotform dev");
-	// The processes lead process groups of their own, so the terminal's signals
-	// (Ctrl+C, a closed terminal's SIGHUP) reach them only through `dev`.
 	for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 		process.on(signal, () => void shutdown(0));
 	}
 
 	const regenerate = async () => {
-		// Reload: ESM caches the config module by URL, so a plain import would
-		// regenerate from the config as it was at startup.
 		const config = await loadConfig(options.config, { reload: true });
 		return generateFromConfig(config, cwd, options.env, log);
 	};
-	// A piped child sees no terminal and prints no colour; the screen draws
-	// colour, so it asks the children for it.
 	const forceColor =
 		screen &&
 		options.env.NO_COLOR === undefined &&
 		options.env.FORCE_COLOR === undefined;
 
-	// The CLI exits on a thrown error without waiting for anything, so a step
-	// that throws stops the processes and gives the terminal back first.
 	try {
 		const graph = await regenerate();
 		const [processes, readySetup, watchers] = await Promise.all([
@@ -169,16 +141,12 @@ export async function dev(options: DevOptions): Promise<void> {
 		for (const spec of processes) {
 			const { readyPattern } = spec;
 			let ready = false;
-			// Whether a child is running, and whether its exit is a restart `r`
-			// asked for, which is no failure to report.
 			let live = false;
 			let restarting = false;
 			const portUrl =
 				spec.defaultPort === undefined
 					? undefined
 					: `http://localhost:${spec.defaultPort}`;
-			// Settles once: true at the first launch's ready line, false at its
-			// exit. A restart is not waited for.
 			let settleReady: ((matched: boolean) => void) | undefined;
 			if (readyPattern) {
 				readyWaits.push(
@@ -204,12 +172,9 @@ export async function dev(options: DevOptions): Promise<void> {
 				},
 				onOutput: (stream, line) => {
 					view.output(spec.name, stream, line);
-					// Colour codes can split the words a pattern looks for.
 					const text = stripVTControlCharacters(line);
 					if (ready || !readyPattern?.test(text)) return;
 					ready = true;
-					// A ready line names where the process serves (vite's moves when
-					// its port is taken); the declared port stands in when it names none.
 					const url = URL_IN_TEXT.exec(text)?.[0] ?? portUrl;
 					view.status(spec.name, { kind: "ready", url });
 					settleReady?.(true);
@@ -223,15 +188,12 @@ export async function dev(options: DevOptions): Promise<void> {
 						signal: event.signal,
 					});
 					settleReady?.(false);
-					// An exit during a stop is the stop working.
 					if (stopping) return;
 					if (restarting) {
 						restarting = false;
 						return;
 					}
 					if (event.code === null && event.signal === null) {
-						// Neither a code nor a signal: the process never started (the
-						// supervisor puts the spawn error in the stderr tail).
 						log.error(
 							`could not start ${spec.name}: ${event.stderrTail.trim()}`,
 						);
@@ -262,7 +224,6 @@ export async function dev(options: DevOptions): Promise<void> {
 		if (readyWaits.length > 0) {
 			await Promise.all(readyWaits);
 		}
-		// A process that never started has begun the shutdown.
 		if (stopping) return;
 
 		for (const task of readySetup) {

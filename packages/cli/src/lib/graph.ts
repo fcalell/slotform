@@ -10,22 +10,11 @@ import {
 	SlotError,
 } from "./slots.ts";
 
-// ── Plugin shape consumed by buildGraph ─────────────────────────────
-//
-// The slice of a `plugin()` result buildGraph reads: its name, slots and
-// contributions.
-
 export interface GraphPlugin {
 	name: string;
 	slots?: Record<string, Slot<unknown>>;
 	contributes?: Contribution<unknown>[];
 }
-
-// ── Context injected by the caller ──────────────────────────────────
-//
-// Everything on ContributionCtx except `resolve` (the graph provides that).
-// The caller returns a per-plugin ctx so each contribution sees its own
-// plugin's `options`, `fileExists`, etc.
 
 export interface GraphCtxFactory {
 	app: AppConfig;
@@ -44,15 +33,12 @@ export interface Graph {
 	resolve<T>(slot: Slot<T>): Promise<T>;
 }
 
-// ── buildGraph ──────────────────────────────────────────────────────
-
 export function buildGraph(
 	plugins: readonly GraphPlugin[],
 	ctxFactory: GraphCtxFactory,
 ): Graph {
 	const slotById = new Map<symbol, Slot<unknown>>();
 	const slotOwner = new Map<symbol, string>();
-	// A slot is matched by identity: docs/architecture/slot-graph.md, "Slot identity".
 	const slotByName = new Map<string, symbol>();
 	function claim(s: Slot<unknown>, owner: string): void {
 		const name = `${s.source}:${s.name}`;
@@ -75,7 +61,6 @@ export function buildGraph(
 		}
 	}
 
-	// Answers the slot's owner, claiming a slot whose plugin is absent: docs/architecture/slot-graph.md, "A slot whose plugin is absent".
 	function register(s: Slot<unknown>): string {
 		const owner = slotOwner.get(s.id);
 		if (owner !== undefined) return owner;
@@ -83,8 +68,6 @@ export function buildGraph(
 		return s.source;
 	}
 
-	// Collect contributions keyed by slot id. Auto-stamp plugin name from the
-	// contributing plugin (overrides whatever the builder put there).
 	const contributions = new Map<symbol, Contribution<unknown>[]>();
 	for (const plugin of plugins) {
 		const list = plugin.contributes ?? [];
@@ -110,8 +93,6 @@ export function buildGraph(
 
 	detectCycles(slotById, register);
 
-	// Memoized resolve. Stored as the Promise so parallel callers share it
-	// and each slot's compute/contributions fire exactly once.
 	const cache = new Map<symbol, Promise<unknown>>();
 
 	const graph: Graph = { resolve: resolveSlot };
@@ -133,7 +114,6 @@ export function buildGraph(
 	}
 
 	function resolveSlot<T>(s: Slot<T>): Promise<T> {
-		// The id fixes the slot's T, which the cache's `unknown` cannot carry.
 		const hit = cache.get(s.id) as Promise<T> | undefined;
 		if (hit) return hit;
 		register(s);
@@ -142,8 +122,6 @@ export function buildGraph(
 		return promise;
 	}
 
-	// A slot's `kind` is not tied to its T by the compiler: `compute`, `seed` and the
-	// composers answer `unknown`, and each result is cast to the slot's own T.
 	async function computeSlot<T>(s: Slot<T>): Promise<T> {
 		const kind = s.kind;
 		if (kind.type === "derived") {
@@ -236,9 +214,6 @@ function wrapResolutionError(
 	);
 }
 
-// 3-color DFS over derived-input edges. Throws SlotCycleError with the cycle
-// path. An input no plugin declared is registered on the way through, so the
-// walk (and later resolution) treats it as that peer's empty slot.
 function detectCycles(
 	slotById: Map<symbol, Slot<unknown>>,
 	register: (s: Slot<unknown>) => void,

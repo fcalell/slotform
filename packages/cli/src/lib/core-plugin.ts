@@ -5,9 +5,6 @@ import type { GraphPlugin } from "./graph.ts";
 import { cliGuide, GUIDE_PATH, renderGuide } from "./guide.ts";
 import { cliManifest } from "./manifest.ts";
 
-// The CLI's own contributions: facts only core knows (which tsconfig
-// `slotform init` wrote for the worker), its guide pages, the guide's index and
-// the lint config.
 export function corePlugin(pluginNames: readonly string[]): GraphPlugin {
 	const layout = tsconfigLayout(pluginNames);
 	return {

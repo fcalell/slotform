@@ -29,35 +29,41 @@ export async function confirm(message: string): Promise<boolean> {
 	return unwrap(await clackConfirm({ message, initialValue: false }));
 }
 
-export async function choose<T extends string>(
-	message: string,
-	options: readonly [T, ...T[]],
-): Promise<T> {
-	const value = await select({
-		message,
-		// The `any` options erase clack's answer type, so the answer is cast back.
-		// biome-ignore lint/suspicious/noExplicitAny: Option<T> conditional type is unresolvable with generics
-		options: options.map((v) => ({ value: v, label: v })) as any,
-	});
-	return unwrap(value) as T;
-}
-
-interface MultiOption<T extends string> {
+interface Choice<T> {
 	label: string;
 	value: T;
 }
 
-export async function multi<T extends string>(
+async function selectOne<T>(
 	message: string,
-	options: readonly MultiOption<T>[],
-): Promise<T[]> {
-	const value = await multiselect({
+	options: readonly Choice<T>[],
+): Promise<T> {
+	const choice = await select({
 		message,
-		// The `any` options erase clack's answer type, so the answer is cast back.
-		// biome-ignore lint/suspicious/noExplicitAny: Option<T> conditional type is unresolvable with generics
-		options: options.map((o) => ({ value: o.value, label: o.label })) as any,
+		options: options.map((o) => ({ value: o, label: o.label })),
 	});
-	return unwrap(value) as T[];
+	return unwrap(choice).value;
+}
+
+export async function multi<T>(
+	message: string,
+	options: readonly Choice<T>[],
+): Promise<T[]> {
+	const choices = await multiselect({
+		message,
+		options: options.map((o) => ({ value: o, label: o.label })),
+	});
+	return unwrap(choices).map((o) => o.value);
+}
+
+export async function choose<T extends string>(
+	message: string,
+	options: readonly [T, ...T[]],
+): Promise<T> {
+	return selectOne(
+		message,
+		options.map((v) => ({ value: v, label: v })),
+	);
 }
 
 export function createLogContext(): CommandContext<unknown>["log"] {
@@ -70,16 +76,11 @@ export function createLogContext(): CommandContext<unknown>["log"] {
 }
 
 interface PromptContextOptions {
-	/**
-	 * When true, prompt methods resolve at once with defaults instead of rendering.
-	 * Prompts: docs/architecture/commands.md, "Prompts".
-	 */
 	nonInteractive?: boolean;
 }
 
 /**
  * Shared `prompt` adapter backed by `@clack/prompts`.
- * Prompts: docs/architecture/commands.md, "Prompts".
  */
 export function createPromptContext(
 	options: PromptContextOptions = {},
@@ -109,35 +110,7 @@ export function createPromptContext(
 		text: async (msg: string, opts?: { default?: string }) =>
 			ask(msg, opts?.default),
 		confirm,
-		select: async <T>(
-			msg: string,
-			options: { label: string; value: T }[],
-		): Promise<T> => {
-			// The `any` options erase clack's answer type, so the answer is cast back.
-			const value = await select({
-				message: msg,
-				options: options.map((o) => ({
-					value: o.value,
-					label: o.label,
-					// biome-ignore lint/suspicious/noExplicitAny: Option<T> conditional type is unresolvable with generics
-				})) as any,
-			});
-			return unwrap(value) as T;
-		},
-		multiselect: async <T>(
-			msg: string,
-			options: { label: string; value: T }[],
-		): Promise<T[]> => {
-			// The `any` options erase clack's answer type, so the answer is cast back.
-			const value = await multiselect({
-				message: msg,
-				options: options.map((o) => ({
-					value: o.value,
-					label: o.label,
-					// biome-ignore lint/suspicious/noExplicitAny: Option<T> conditional type is unresolvable with generics
-				})) as any,
-			});
-			return unwrap(value) as T[];
-		},
+		select: selectOne,
+		multiselect: multi,
 	};
 }

@@ -16,22 +16,15 @@ import {
 	type SlotformPackage,
 } from "./slotform-packages.ts";
 
-// This package's root, from `src/lib/` or `dist/lib/`.
 const CLI_DIR = fileURLToPath(new URL("../..", import.meta.url));
 
-// The workspace yaml and the lockfile, by their names at the install root.
 export const WORKSPACE_YAML = "pnpm-workspace.yaml";
 export const LOCKFILE = "pnpm-lock.yaml";
 
-// The install files as they were before `slotform link`, under the install
-// `root`, each at its path relative to that root. Its presence is what makes
-// every app of the root linked.
 export function linkBackup(root: string): string {
 	return join(root, GENERATED_DIR, "link");
 }
 
-// Fails when the app is linked: the link backup is the committed state, and
-// `slotform unlink` restores it over any later install or build.
 export function assertUnlinked(cwd: string): void {
 	if (existsSync(linkBackup(installRoot(cwd)))) {
 		throw new SlotformError(
@@ -41,13 +34,11 @@ export function assertUnlinked(cwd: string): void {
 	}
 }
 
-// Brings the app's Slotform packages in line with its `package.json`, then installs: docs/architecture/consumer-project.md, "Installing Slotform".
 export function installSlotform(cwd: string, env: NodeJS.ProcessEnv): void {
 	assertUnlinked(cwd);
 	const pkgPath = join(cwd, "package.json");
 	const pkg = readManifest(pkgPath);
 	const workspace = slotformWorkspaceRoot(cwd);
-	// Inside the Slotform workspace its root carries the build verdicts by hand.
 	if (workspace) {
 		const next = JSON.stringify(toWorkspaceSpecs(pkg), null, "\t");
 		if (next !== JSON.stringify(pkg, null, "\t")) {
@@ -68,14 +59,12 @@ export function installSlotform(cwd: string, env: NodeJS.ProcessEnv): void {
 	pnpmInstall(root, [], env);
 }
 
-// The Slotform packages the app's `dependencies` and `devDependencies` name.
 export function namedSlotformPackages(pkg: Manifest): SlotformPackage[] {
 	return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
 		isSlotformPackage,
 	);
 }
 
-// Runs `pnpm install` with `args` in `cwd`.
 export function pnpmInstall(
 	cwd: string,
 	args: readonly string[],
@@ -86,8 +75,6 @@ export function pnpmInstall(
 
 const projectsSchema = z.array(z.looseObject({ path: z.string() }));
 
-// The real directory of each project of the install `root`'s workspace, as
-// pnpm lists them: the root among them when it has a `package.json`.
 export function workspaceProjects(
 	root: string,
 	env: NodeJS.ProcessEnv,
@@ -101,7 +88,6 @@ export function workspaceProjects(
 	return projectsSchema.parse(JSON.parse(listing)).map(({ path }) => path);
 }
 
-// Runs `pnpm` with `args` in `cwd`; returns its output when `stdout` pipes it.
 function runPnpm(
 	cwd: string,
 	args: readonly string[],
@@ -129,8 +115,6 @@ function runPnpm(
 	return result.stdout ?? "";
 }
 
-// The manifest with each Slotform package in `dependencies` and
-// `devDependencies` given `spec(name)`.
 export function withSlotformSpecs(
 	pkg: Manifest,
 	spec: (name: SlotformPackage) => string,
@@ -154,22 +138,12 @@ export function toWorkspaceSpecs(pkg: Manifest): Manifest {
 	return withSlotformSpecs(pkg, () => "workspace:*");
 }
 
-// `path` with POSIX separators, as specs and workspace globs take it.
 export const toPosix = (path: string): string => path.split(sep).join("/");
 
-// The directory that holds the app's `pnpm-workspace.yaml` and
-// `pnpm-lock.yaml`, where its install runs: the root of the pnpm workspace
-// the app is a project of (a consumer monorepo), else the app. A real path,
-// as pnpm lists a workspace's projects.
 export function installRoot(cwd: string): string {
 	return workspaceOf(cwd)?.root ?? realpathSync(cwd);
 }
 
-// The root of the pnpm workspace `dir` is a project of, with the test of
-// whether a path is one of its projects. pnpm takes the nearest
-// `pnpm-workspace.yaml` above a directory as its workspace, whose `packages`
-// globs name the projects; null when none is above `dir` or `dir` is not a
-// project of it.
 function workspaceOf(
 	dir: string,
 ): { root: string; isProject: (path: string) => boolean } | null {
@@ -187,7 +161,6 @@ function workspaceOf(
 		isRecord(manifest) && Array.isArray(manifest.packages)
 			? manifest.packages.filter((p): p is string => typeof p === "string")
 			: [];
-	// pnpm accepts `./apps/*`, `..` segments and repeated slashes.
 	const globs = packages.map((p) => ({
 		exclude: p.startsWith("!"),
 		glob: posix.normalize(p.replace(/^!/, "")),
@@ -203,8 +176,6 @@ function workspaceOf(
 	return isProject(target) ? { root, isProject } : null;
 }
 
-// The root of the pnpm workspace `dir` belongs to, when this CLI's package
-// (`CLI_DIR`) is a project of that workspace too: the Slotform checkout.
 export function slotformWorkspaceRoot(dir: string): string | null {
 	const workspace = workspaceOf(dir);
 	return workspace?.isProject(realpathSync(CLI_DIR)) ? workspace.root : null;

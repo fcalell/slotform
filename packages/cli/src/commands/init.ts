@@ -54,16 +54,11 @@ interface InitOptions {
 	plugins?: string[];
 	domain?: string;
 	yes: boolean;
-	// Scaffold into a directory that already holds a project.
 	force: boolean;
-	// `dir` was named on the command line rather than defaulted to the cwd.
 	dirGiven: boolean;
 	env: NodeJS.ProcessEnv;
 }
 
-// Refuses a target `init` would scaffold into by accident: the cwd with no
-// terminal to say so (it would write a project with zero plugins), or a
-// directory that already holds a project.
 export function assertInitTarget(
 	dir: string,
 	{ dirGiven, force, tty }: { dirGiven: boolean; force: boolean; tty: boolean },
@@ -141,11 +136,9 @@ async function run(dir: string, options: InitOptions): Promise<void> {
 		nonInteractive ? undefined : chooseRequirement,
 	);
 
-	// The scaffold runs in the app's own `@slotform/cli`: docs/architecture/slot-graph.md, "Slot identity".
 	const installedCli = createRequire(join(dir, "package.json")).resolve(
 		"@slotform/cli",
 	);
-	// The installed copy is this module at another version; the compiler sees only this one's shape.
 	const { scaffold } = (await import(
 		new URL("./commands/init.js", pathToFileURL(installedCli)).href
 	)) as typeof import("./init.ts");
@@ -203,10 +196,6 @@ export async function scaffold(
 	const available = await loadInstalledPlugins(selectedPlugins, dir);
 	const app = { name: appName, domain };
 
-	// The prompts and the tsconfig contributions resolve off a graph whose
-	// options are `{}`, since the prompts produce the options; a plugin whose
-	// schema cannot default `{}` (db's dialect) is never run through its factory
-	// here: docs/architecture/slot-catalog.md, "CLI lifecycle slots (`cliSlots`)".
 	const { graph: promptGraph } = buildGraphFromDiscovered({
 		discovered: available,
 		app,
@@ -224,7 +213,6 @@ export async function scaffold(
 		}),
 		[".gitignore", gitignoreTemplate()],
 	];
-	// An app in the Slotform workspace: docs/architecture/consumer-project.md, "Inside Slotform's workspace".
 	const workspaceRoot = slotformWorkspaceRoot(dir);
 	const rootConfig =
 		workspaceRoot === null
@@ -260,7 +248,6 @@ export async function scaffold(
 		written.push(DEFAULT_CONFIG);
 	}
 
-	// The second pass runs each factory, which validates the answers.
 	const { graph: initGraph } = buildGraphFromDiscovered({
 		discovered: withOptions(available, pluginAnswers),
 		app,
@@ -269,7 +256,6 @@ export async function scaffold(
 	});
 	written.push(...(await applyScaffold(initGraph, selectedPlugins, dir, env)));
 
-	// Generate precedes the format: docs/architecture/commands.md, "`slotform init` and `slotform add`".
 	try {
 		const { generateFromConfig } = await import("./generate.ts");
 		await generateFromConfig(
@@ -298,9 +284,6 @@ export async function scaffold(
 const chooseRequirement: ChooseRequirement = (req, plugin) =>
 	choose(`${plugin} requires exactly one of these plugins`, req.oneOf);
 
-// The templates write plain `JSON.stringify` and unsorted imports; the
-// app's own Biome lays out what init wrote, so its first check changes
-// nothing. A file type Biome does not handle (Markdown, YAML) is skipped.
 function formatWritten(
 	dir: string,
 	files: string[],
@@ -328,7 +311,6 @@ function formatWritten(
 	}
 }
 
-// The consumer's `CLAUDE.md` imports the guide's index.
 function writeClaudeMd(dir: string): void {
 	const path = join(dir, "CLAUDE.md");
 	const content = claudeMdTemplate(

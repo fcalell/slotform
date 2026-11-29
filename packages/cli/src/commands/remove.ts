@@ -31,8 +31,8 @@ async function removePluginCall(
 	await editConfig(path, ({ config }) => {
 		if (!Array.isArray(config.plugins)) return;
 		const idx = config.plugins.findIndex(
-			// biome-ignore lint/suspicious/noExplicitAny: magicast proxies are dynamically typed
-			(p: any) => p?.$type === "function-call" && p.$callee === callee,
+			(p: unknown) =>
+				isRecord(p) && p.$type === "function-call" && p.$callee === callee,
 		);
 		if (idx >= 0) {
 			config.plugins.splice(idx, 1);
@@ -40,8 +40,6 @@ async function removePluginCall(
 	});
 }
 
-// Answers whether `pkg` changed: a field the pruning empties is deleted, and
-// an empty field left by another tool counts as a change too.
 function pruneObjectField(
 	pkg: Record<string, unknown>,
 	field: string,
@@ -83,7 +81,6 @@ export async function remove(
 	const cwd = process.cwd();
 	configEntry(config, pluginName);
 
-	// A workspace that does not load takes the degraded removal: docs/architecture/commands.md, "Removing a plugin".
 	let discovered: DiscoveredPlugin[] | null = null;
 	try {
 		discovered = await discoverPlugins(config, cwd);
@@ -98,7 +95,6 @@ export async function remove(
 		);
 	}
 
-	// A sibling's requirement blocks removal: docs/architecture/commands.md, "Removing a plugin".
 	if (discovered) {
 		const dependents = discovered.filter((p) =>
 			p.cli
@@ -123,7 +119,6 @@ export async function remove(
 		env: options.env,
 	});
 
-	// A degraded workspace would fail `generate` on the same load error.
 	if (discovered) {
 		const { generate } = await import("./generate.ts");
 		try {
@@ -138,7 +133,6 @@ export async function remove(
 	outro(`Removed ${label}`);
 }
 
-// The removals the graph of `plugins` contributes.
 async function removals(
 	plugins: DiscoveredPlugin[],
 	config: SlotformConfig,
@@ -159,9 +153,6 @@ async function removals(
 	return { files, deps, devDeps };
 }
 
-// Removes the plugin's files, its dependencies and its config call, and
-// answers its label. `discovered` is null when the workspace did not load,
-// and then only the package and the config call go.
 export async function uninstall(
 	pluginName: string,
 	{
@@ -177,19 +168,15 @@ export async function uninstall(
 		cwd: string;
 		discovered: DiscoveredPlugin[] | null;
 		env: NodeJS.ProcessEnv;
-		// Deletes the plugin's files without asking. Without it, the paths are
-		// listed and confirmed, and a session with no terminal refuses.
 		yes?: boolean;
 	},
 ): Promise<string> {
 	const plugin = discovered?.find((p) => p.name === pluginName) ?? null;
-	// What to remove comes from the graph and `__package`: docs/architecture/commands.md, "Removing a plugin".
 	const packageName = configEntry(config, pluginName).__package;
 
 	const own = plugin
 		? await removals([plugin], config, cwd, env)
 		: { files: [], deps: [], devDeps: [] };
-	// A dependency a remaining plugin also declares stays.
 	const kept = plugin
 		? await removals(
 				(discovered ?? []).filter((p) => p !== plugin),
@@ -199,7 +186,6 @@ export async function uninstall(
 			)
 		: { files: [], deps: [], devDeps: [] };
 
-	// Delete files, confined to the project: docs/architecture/commands.md, "Removing a plugin".
 	const targets = own.files.map((path) => ({
 		path,
 		target: insideProject(cwd, path),
@@ -222,8 +208,6 @@ export async function uninstall(
 			);
 		}
 	}
-	// A path that cannot be deleted is reported; the package and the config
-	// call still go.
 	const removed: string[] = [];
 	for (const { path, target } of targets) {
 		try {
@@ -239,8 +223,6 @@ export async function uninstall(
 		log.info(`Removed files: ${removed.join(", ")}`);
 	}
 
-	// Prunes `dependencies` and `devDependencies` of the plugin's own and its
-	// package, dropping a field the pruning empties.
 	const pkgPath = join(cwd, "package.json");
 	let manifest: string | null = null;
 	try {
@@ -250,8 +232,6 @@ export async function uninstall(
 	}
 	const pkg: unknown = manifest === null ? null : JSON.parse(manifest);
 	if (isRecord(pkg)) {
-		// A required peer no Slotform package left in the closure requires goes:
-		// docs/architecture/commands.md, "Removing a plugin".
 		const peers = plugin
 			? droppedPeers(
 					appClosureManifests(cwd),

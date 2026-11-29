@@ -29,9 +29,6 @@ const peerManifestSchema = z.object({
 
 type PeerManifest = z.infer<typeof peerManifestSchema>;
 
-// The dependencies `slotform init` and `slotform add` write: docs/architecture/consumer-project.md, "Installing Slotform".
-// Runs after the install, since the peers are read off the installed Slotform
-// packages; `patchPackageJson` keeps what the app's `package.json` declares.
 export async function pluginDependencies(
 	graph: Graph,
 	plugins: readonly string[],
@@ -51,8 +48,6 @@ export async function pluginDependencies(
 	};
 }
 
-// Every required third-party peer of `manifests` that `explicit` does not
-// name, the first manifest's range where two name it.
 export function requiredPeers(
 	manifests: readonly PeerManifest[],
 	explicit: Readonly<Record<string, string>>,
@@ -71,8 +66,6 @@ export function requiredPeers(
 	return peers;
 }
 
-// The required peers `manifests` hold that `remaining` no longer require: the
-// ones `slotform remove` prunes.
 export function droppedPeers(
 	manifests: readonly PeerManifest[],
 	remaining: readonly PeerManifest[],
@@ -83,8 +76,6 @@ export function droppedPeers(
 	);
 }
 
-// The installed manifest of every Slotform package in the closure of those the
-// app at `dir` names in its `package.json`, `without` left out of the named.
 export function appClosureManifests(
 	dir: string,
 	without: readonly string[] = [],
@@ -95,9 +86,6 @@ export function appClosureManifests(
 	return installedManifests(dir, slotformClosure(named));
 }
 
-// The manifest of each of `names` as installed under the app at `dir`. pnpm
-// links only the app's own dependencies at its root, so a package the closure
-// reaches is found beside the real directory of a package found before it.
 function installedManifests(
 	dir: string,
 	names: readonly SlotformPackage[],

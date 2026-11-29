@@ -12,11 +12,6 @@ import {
 import { ConfigValidationError } from "./lib/errors.ts";
 import { GENERATED_DIR } from "./lib/generated-dir.ts";
 
-// `strict: false` lets plugin-subcommand flags (e.g. `slotform db apply --remote`)
-// pass through top-level parsing without an "unknown option" error; the
-// command router then parses them from argv. With `strict: false`, `values`
-// is typed as `{ [k: string]: undefined | string | boolean | (string|boolean)[] }`,
-// so every access narrows with `typeof`.
 const { positionals, values } = parseArgs({
 	allowPositionals: true,
 	strict: false,
@@ -36,7 +31,6 @@ const subcommand = positionals[1];
 const string = (value: unknown) =>
 	typeof value === "string" ? value : undefined;
 const configPath = string(values.config) ?? DEFAULT_CONFIG;
-// The process entry's one read of the environment: docs/architecture/conventions.md, "The environment".
 const env = process.env;
 
 function required(name: string | undefined, usage: string): string {
@@ -51,7 +45,6 @@ const PLUGIN_USAGE =
 interface CoreCommand {
 	usage: string;
 	summary: string;
-	// What `slotform <command> --help` adds below the usage; the summary otherwise.
 	help?: string;
 	run(): Promise<void>;
 }
@@ -147,7 +140,6 @@ const COMMANDS: Record<string, CoreCommand> = {
 			unlink(process.cwd(), env);
 		},
 	},
-	// `slotform plugin init` is handled ahead of plugin routing: docs/architecture/commands.md, "Plugin subcommands".
 	plugin: {
 		usage: PLUGIN_USAGE,
 		summary: "Scaffold a third-party plugin skeleton",
@@ -242,8 +234,6 @@ async function main(): Promise<void> {
 	const flags = parseCommandFlags(match.command, process.argv.slice(2));
 	const plugin = plugins.find((p) => p.name === pluginName);
 
-	// `generate` is the call `slotform generate` makes, so a command's
-	// regeneration and the CLI's never differ.
 	const cwd = process.cwd();
 	await match.command.handler(
 		{

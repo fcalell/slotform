@@ -11,14 +11,11 @@ import {
 } from "../lib/slotform-packages.ts";
 import { extendsNodeTsx, isSplit, tsconfigLayout } from "./tsconfig.ts";
 
-// The React an app with a DOM or native side compiles against.
 const REACT_SPEC = "^19.3.0";
 
 interface PackageJsonOptions {
 	name: string;
 	plugins: string[];
-	// The app sits in the Slotform workspace: it lints under the checkout's
-	// root Biome config and takes the root's package manager.
 	workspace: boolean;
 }
 
@@ -28,13 +25,10 @@ export function packageJsonTemplate(options: PackageJsonOptions): string {
 		"@slotform/cli": slotformSpec(),
 		"@slotform/typescript-config": slotformSpec(),
 		typescript: TYPESCRIPT_SPEC,
-		// The CLI's optional peer: `slotform generate` prints its TypeScript with it.
 		"ts-morph": TS_MORPH_SPEC,
 	};
 	if (!options.workspace) {
 		devDeps["@slotform/biome-config"] = slotformSpec();
-		// biome-config only carries config; the `lint`/`check` scripts need the
-		// Biome binary itself on the consumer's PATH.
 		devDeps["@biomejs/biome"] = BIOME_SPEC;
 	}
 
@@ -44,8 +38,6 @@ export function packageJsonTemplate(options: PackageJsonOptions): string {
 	const hasNative = layout.native;
 	const hasReactDom = options.plugins.includes("react");
 	if (hasNative || hasReactDom) {
-		// React's types back the app's JSX (`react/jsx-runtime`) so the app's
-		// tsconfig resolves the automatic runtime.
 		devDeps["@types/react"] = REACT_SPEC;
 	}
 	if (hasReactDom) {
@@ -73,8 +65,6 @@ export function packageJsonTemplate(options: PackageJsonOptions): string {
 		dev: "slotform dev",
 		build: "slotform build",
 		deploy: "slotform deploy",
-		// An app with a worker is a solution of two projects, which only
-		// `tsc -b` checks: `--noEmit` on its `files: []` root checks nothing.
 		"check-types": isSplit(layout) ? "tsc -b" : "tsc --noEmit",
 	};
 	if (!options.workspace) {

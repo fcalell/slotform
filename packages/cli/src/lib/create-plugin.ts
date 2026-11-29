@@ -9,18 +9,6 @@ import { pluginPackage } from "./first-party.ts";
 import { findPackageInfo } from "./package-info.ts";
 import type { Contribution, LogContext, Slot } from "./slots.ts";
 
-// ── Callback marker ────────────────────────────────────────────────
-//
-// `__optional` discriminates required vs optional at the type level — when
-// the literal `true`, the callback is dropped from required handlers and
-// added to the optional map in `InferCallbackPayloads`.
-
-// `R` is the handler's whole return type, not the resolved value: a callback
-// the framework awaits declares `void | Promise<void>` (the default), one read
-// synchronously declares exactly what it may return. `R` sits in a function
-// return position, not directly on the property: inferring through an
-// optional property strips `undefined` from the union, which would collapse
-// a declared `string | undefined` to `string`.
 export interface CallbackMarker<T, R = void | Promise<void>> {
 	readonly __type?: T;
 	readonly __return?: () => R;
@@ -58,8 +46,6 @@ export const callback: CallbackFactory = Object.assign(
 	},
 );
 
-// CommandContext: docs/architecture/commands.md, "Plugin subcommands".
-
 export interface PromptContext {
 	text(msg: string, opts?: { default?: string }): Promise<string>;
 	confirm(msg: string): Promise<boolean>;
@@ -73,18 +59,12 @@ export interface PromptContext {
 export interface CommandContext<TOptions> {
 	options: TOptions;
 	cwd: string;
-	// The CLI process's env: docs/architecture/conventions.md, "The environment".
 	env: NodeJS.ProcessEnv;
 	resolve<T>(slot: Slot<T>): Promise<T>;
-	// Runs the pipeline `slotform generate` runs, in process: every artifact is
-	// written and every postWrite hook has run when it resolves. `resolve` keeps
-	// answering from the graph built before.
 	generate(): Promise<void>;
 	log: LogContext;
 	prompt: PromptContext;
 }
-
-// ── Command definition ─────────────────────────────────────────────
 
 export interface FlagDefinition {
 	type: "boolean" | "string" | "number";
@@ -99,9 +79,6 @@ export interface CommandDefinition<TOptions, TFlags = Record<string, never>> {
 	handler(ctx: CommandContext<TOptions>, flags: TFlags): Promise<void>;
 }
 
-// ── Plugin definition ──────────────────────────────────────────────
-
-// The `self` helper of a function-form `contributes`: docs/architecture/plugin-authoring.md, "Options via `schema`".
 export interface PluginSelf<TSlots, TResolvedOptions> {
 	slots: TSlots;
 	options: TResolvedOptions;
@@ -122,24 +99,16 @@ export interface PluginDefinition<
 	TResolvedOptions = TOptions,
 > {
 	label: string;
-	// Explicit npm package name: docs/architecture/plugin-authoring.md, "Plugin discovery".
 	package?: string;
 
-	// Options schema, input and output types: docs/architecture/plugin-authoring.md, "Options via `schema`".
 	schema?: z.ZodType<TResolvedOptions, TOptions>;
 
-	// Presence-only dependency: docs/architecture/slot-graph.md, "`requires`".
 	requires?:
 		| readonly Requirement[]
 		| ((options: TResolvedOptions) => readonly Requirement[]);
 
-	// Slots owned by this plugin. Exposed on the returned factory as
-	// `.slots` so other plugins can contribute to them.
 	slots?: TSlots;
 
-	// Contributions to any plugin's (own or otherwise) slots. Accepts either
-	// an array directly or a function that receives `self` so the plugin
-	// can reference its own slots without a circular reference problem.
 	contributes?: ContributionsInput<TSlots, TResolvedOptions>;
 
 	commands?: Record<
@@ -149,26 +118,19 @@ export interface PluginDefinition<
 
 	callbacks?: TCallbacks;
 
-	// Footprint declarations, auto-wired into the `cliSlots` lists: docs/architecture/plugin-authoring.md, "The `plugin()` contract".
 	dependencies?: Record<string, string>;
 	devDependencies?: Record<string, string>;
 	gitignore?: readonly string[];
 
-	// The plugin's guide pages: docs/architecture/plugin-authoring.md, "The `plugin()` contract".
 	guide?: readonly { page: string; trigger: string }[];
 }
 
-// A sibling plugin that must be in the config: docs/architecture/slot-graph.md, "`requires`".
 export type Requirement = string | OneOfRequirement;
 
 export interface OneOfRequirement {
 	readonly oneOf: readonly [string, string, ...string[]];
 }
 
-// ── Internal CLI-facing descriptor ─────────────────────────────────
-
-// Everything the CLI needs to route subcommands and drive discovery, exposed
-// on the factory as `.cli`; `collect(ctx)` gives the slot graph its input.
 export interface InternalCliPlugin<TOptions, TSlots, TResolvedOptions> {
 	name: string;
 	label: string;
@@ -186,32 +148,19 @@ export interface InternalCliPlugin<TOptions, TSlots, TResolvedOptions> {
 	devDependencies: Record<string, string>;
 	gitignore: readonly string[];
 	schema?: z.ZodType<TResolvedOptions, TOptions>;
-	// Plugin-scoped template and scaffold resolvers: docs/architecture/plugin-authoring.md, "Templates".
-	// `cwd` is the app the plugin's package resolves from.
 	template(name: string, cwd: string): URL;
 	scaffold(name: string, target: string, cwd: string): ScaffoldSpec;
-	// Per-config invocation: resolve the plugin's slots + contributions
-	// against the validated options carried by the plugin's `PluginConfig`.
-	// Returns the shape `buildGraph` consumes.
 	collect(ctx: CollectCtx<TResolvedOptions>): {
 		slots: TSlots;
 		contributes: Contribution<unknown>[];
 	};
 }
 
-// Arguments `collect()` needs to stamp the right `options` / `app` onto the
-// `self` helper passed to a function-form `contributes`.
 export interface CollectCtx<TResolvedOptions> {
 	app: AppConfig;
 	options: TResolvedOptions;
 	cwd: string;
 }
-
-// ── Plugin factory type ────────────────────────────────────────────
-//
-// The returned factory is callable (`db({ dialect: "d1" })` → PluginConfig)
-// and exposes the plugin's metadata. `defineCallbacks` is only present when
-// callbacks were declared.
 
 type InferCallbackPayloads<
 	T extends Record<
@@ -232,10 +181,6 @@ type InferCallbackPayloads<
 		: never;
 };
 
-// A key the options do not declare maps to `never`, at every depth: inferring
-// the input as a type parameter skips the excess-property check that would
-// catch a typo. `unknown` options (a factory typed without its schema, an
-// option the schema leaves open) declare every key.
 type KnownKeys<I, T> = unknown extends T
 	? I
 	: I extends (...args: never[]) => unknown
@@ -255,9 +200,6 @@ type KnownKeys<I, T> = unknown extends T
 					}
 				: I;
 
-// The call infers the caller's literal input `I` and keeps it on the entry as
-// the type-only `__input`, so a type derived from the config (auth's
-// `InferSession`) reads what was configured, not the resolved options' union.
 export type PluginFactory<
 	TName extends string,
 	TOptions,
@@ -281,15 +223,12 @@ export type PluginFactory<
 	slots: TSlots;
 	cli: InternalCliPlugin<TOptions, TSlots, TResolvedOptions>;
 } & (TCallbacks extends Record<string, never>
-		? // biome-ignore lint/complexity/noBannedTypes: `{}` is a non-restrictive intersection that preserves the LHS; `Record<string, never>` would destroy it and `object` adds an unwanted constraint
-			{}
+		? unknown
 		: {
 				defineCallbacks: (
 					impl: InferCallbackPayloads<TCallbacks>,
 				) => InferCallbackPayloads<TCallbacks>;
 			});
-
-// ── plugin() ───────────────────────────────────────────────────────
 
 export function plugin<
 	TName extends string,
@@ -305,20 +244,16 @@ export function plugin<
 	definition: PluginDefinition<TOptions, TSlots, TCallbacks, TResolvedOptions>,
 ): PluginFactory<TName, TOptions, TSlots, TCallbacks, TResolvedOptions> {
 	const pkg = definition.package ?? pluginPackage(name);
-	// Looked up on first use, never on import: docs/architecture/plugin-authoring.md, "Plugin discovery".
 	const packageInfo = (cwd: string) => findPackageInfo(pkg, cwd);
 	const hasCallbacks =
 		definition.callbacks !== undefined &&
 		Object.keys(definition.callbacks).length > 0;
 	const callbackTarget = `src/worker/plugins/${name}.ts`;
 	const declared = definition.requires ?? [];
-	// `slotform init` and `slotform add` pass `{}`, which the schema fills with its
-	// defaults.
 	const requires = (options: unknown): readonly Requirement[] => {
 		if (typeof declared !== "function") return declared;
 		const schema = definition.schema;
 		return declared(
-			// Without a schema the options are their own resolved form; `unknown` hides it.
 			schema ? schema.parse(options ?? {}) : (options as TResolvedOptions),
 		);
 	};
@@ -344,7 +279,6 @@ export function plugin<
 		plugin: name,
 	});
 
-	// `{}` stands in for TSlots' default, `Record<string, never>`, which the compiler cannot match to the omitted case.
 	const slots = (definition.slots ?? {}) as TSlots;
 
 	function autoContributions(cwd: string): Contribution<unknown>[] {
@@ -373,7 +307,6 @@ export function plugin<
 			auto.push(cliSlots.guide.contribute(() => entries));
 		}
 
-		// Auto-scaffolded callback file: docs/architecture/plugin-authoring.md, "Typed callbacks".
 		const packageExports = packageInfo(cwd)?.exports;
 		if (hasCallbacks && packageExports && "./runtime" in packageExports) {
 			auto.push(
@@ -404,7 +337,6 @@ export function plugin<
 					})
 				: (definition.contributes ?? []);
 
-		// `collect()` runs once per owning plugin, so the stamp is the owner's name: docs/architecture/plugin-authoring.md, "Options via `schema`".
 		return {
 			slots,
 			contributes: [...userContribs, ...autoContributions(ctx.cwd)].map(
@@ -450,7 +382,6 @@ export function plugin<
 			}
 			validated = result.data;
 		} else {
-			// Without a schema TResolvedOptions is TOptions; the generic default hides it.
 			validated = (options ?? {}) as unknown as TResolvedOptions;
 		}
 		return {
@@ -479,7 +410,6 @@ export function plugin<
 		});
 	}
 
-	// Object.assign cannot express the call signature, nor the `defineCallbacks` the runtime branch adds.
 	return result as unknown as PluginFactory<
 		TName,
 		TOptions,

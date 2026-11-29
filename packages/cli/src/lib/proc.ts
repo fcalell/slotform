@@ -2,11 +2,6 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { ProcessExit, ProcessSpec } from "../specs.ts";
 
-// ── supervise() ────────────────────────────────────────────────────────────
-
-// A port conflict on stderr and its port when it names one, named after the keyword
-// ("EADDRINUSE: address already in use :::3000") or before it
-// ("Error: Port 3000 is already in use", "Port 8787 is unavailable").
 const PORT_CONFLICT =
 	/(?:EADDRINUSE|already in use|unavailable)(?:.*?(?::|port\s+)(\d{2,5}))?|port\s+(\d{2,5})\s+is\s+(?:already in use|unavailable)/i;
 
@@ -17,35 +12,17 @@ export type OutputStream = "stdout" | "stderr";
 
 interface SuperviseOptions {
 	spec: ProcessSpec;
-	// The env each child starts from; `spec.env` overrides it.
 	env: NodeJS.ProcessEnv;
-	// Each line the child prints, on whichever stream it printed it.
 	onOutput(stream: OutputStream, line: string): void;
-	// Called as each child is spawned: attempt 0, then once per restart.
 	onLaunch?: (attempt: number) => void;
-	// Called for every lifecycle event: each exit (initial + restarts). Use
-	// this for logging or telemetry — it does NOT affect restart policy.
-	// Use `spec.onExit` to veto restarts.
 	onLifecycle?: (event: ProcessExit) => void;
 }
 
 export interface SupervisedProcess {
 	name: string;
-	// The currently-running child. Reassigned on each restart; callers that
-	// need stable identity should listen via `onLifecycle`.
 	current(): ChildProcess | null;
-	// Resolves with the run's final exit (after all restarts are exhausted or
-	// vetoed, or after a clean exit with policy "never"/"on-crash"). A
-	// `restart` after it starts a new run, and `done` is that run's.
 	readonly done: Promise<ProcessExit>;
-	// Permanent stop: cancels any pending restart and signals the live child's
-	// process group, so what the child started stops with it. A second call
-	// signals again, so a stop can escalate to SIGKILL.
 	stop(signal?: NodeJS.Signals): void;
-	// Starts the process again with a fresh restart budget, whatever its
-	// policy: a live child's group gets SIGTERM and is relaunched once it
-	// exits (a second call before that sends SIGKILL); an exited one is
-	// launched now. Does nothing after `stop`.
 	restart(): void;
 }
 
@@ -55,8 +32,6 @@ function restartBackoffMs(attempt: number): number {
 	return Math.min(ms, 10_000);
 }
 
-// Returns immediately; the caller awaits `done` for terminal completion
-// or calls `stop()` to tear down.
 export function supervise(opts: SuperviseOptions): SupervisedProcess {
 	const { spec } = opts;
 	const policy = spec.restart ?? "never";
@@ -64,9 +39,7 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 
 	let attempt = 0;
 	let stopped = false;
-	// A `restart` is waiting for the live child to exit.
 	let relaunch = false;
-	// The run's `done` has resolved.
 	let finished = false;
 	let pendingRestart: ReturnType<typeof setTimeout> | null = null;
 	let currentChild: ChildProcess | null = null;
@@ -81,24 +54,18 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 		});
 	let done = newRun();
 
-	// The whole group: a launcher (`npx wrangler dev`) runs the server as its
-	// own child, which outlives a signal to the launcher alone.
 	const signalGroup = (signal: NodeJS.Signals) => {
 		const pid = currentChild?.pid;
 		if (pid === undefined) return;
 		try {
 			process.kill(-pid, signal);
-		} catch {
-			// ESRCH: the group has already exited.
-		}
+		} catch {}
 	};
 
 	const launch = () => {
 		const stderrChunks: Buffer[] = [];
 		let stderrSize = 0;
 
-		// `detached`: the child leads a process group of its own, which `stop`
-		// signals as one.
 		const child = spawn(spec.command, spec.args, {
 			stdio: ["ignore", "pipe", "pipe"],
 			env: { ...opts.env, ...spec.env },
@@ -125,8 +92,6 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 			rl.on("line", (line) => opts.onOutput("stderr", line));
 		}
 
-		// A failed spawn emits `error` then `close`, a normal run `exit` then
-		// `close`; whichever comes first settles, once.
 		let settled = false;
 		const settle = (
 			code: number | null,
@@ -140,7 +105,6 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 					? stderrText.slice(-STDERR_TAIL_BYTES)
 					: stderrText;
 
-			// Each alternative captures the port; a line that names none reports the spec's default.
 			const match = PORT_CONFLICT.exec(stderrTail);
 			const portInUse = match !== null;
 			const portNamed = match?.[1] ?? match?.[2];
@@ -169,7 +133,6 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 					const decision = spec.onExit(event);
 					if (decision && decision.restart === false) vetoed = true;
 				} catch {
-					// Hooks must not block supervision; treat throws as veto.
 					vetoed = true;
 				}
 			}
@@ -178,7 +141,6 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 				resolveDone(event);
 				return;
 			}
-			// Asked for, so neither the policy nor a veto holds it back.
 			if (relaunch) {
 				relaunch = false;
 				launch();
@@ -203,14 +165,9 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 			}, delay);
 		};
 
-		// `close`, not `exit`: it fires after stdio drains, so the stderr tail is
-		// whole when port-in-use is classified.
 		child.once("close", (code, signal) => {
 			settle(code, signal);
 		});
-		// A spawn failure (ENOENT, EACCES) emits `error` and `close` with no
-		// `exit`. It settles with no code or signal and the error message as the
-		// stderr tail, so the caller can say why the process never started.
 		child.once("error", (err) => {
 			stderrChunks.push(Buffer.from(`${err.message}\n`));
 			settle(null, null);
@@ -230,8 +187,6 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 			if (pendingRestart) {
 				clearTimeout(pendingRestart);
 				pendingRestart = null;
-				// The child already exited and its restart was cancelled, so nothing
-				// else will settle `done`.
 				if (lastEvent) resolveDone(lastEvent);
 			}
 			signalGroup(signal ?? "SIGTERM");

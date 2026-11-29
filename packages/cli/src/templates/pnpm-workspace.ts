@@ -8,7 +8,6 @@ import {
 const RELEASE_AGE_EXCLUDE = "minimumReleaseAgeExclude";
 const SLOTFORM_SCOPE = "@slotform/*";
 
-// Merges Slotform's install settings into `pnpm-workspace.yaml`: docs/architecture/consumer-project.md, "Installing Slotform".
 export function pnpmWorkspaceTemplate(
 	existing: string | null,
 	packages: Iterable<SlotformPackage>,

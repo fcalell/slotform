@@ -3,7 +3,6 @@ import { GENERATED_DIR } from "./generated-dir.ts";
 
 export const GUIDE_PATH = `${GENERATED_DIR}/guide.md`;
 
-// The CLI's own pages, beside the plugins' in `cliSlots.guide`.
 export const cliGuide: readonly { page: string; trigger: string }[] = [
 	{
 		page: "provided",
@@ -25,7 +24,6 @@ export const cliGuide: readonly { page: string; trigger: string }[] = [
 	},
 ];
 
-// Renders `.slotform/guide.md`: docs/architecture/consumer-project.md, "The guide".
 export function renderGuide(entries: readonly GuideEntry[]): string {
 	const domains = new Map<string, string[]>();
 	const seen = new Set<string>();

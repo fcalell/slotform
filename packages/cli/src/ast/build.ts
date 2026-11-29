@@ -1,8 +1,5 @@
-// literalToProps, the one authoring helper: docs/architecture/codegen.md, "The AST and its printers".
-
 import type { TsExpression } from "./specs.ts";
 
-// Value to TsExpression, and what throws: docs/architecture/codegen.md, "The AST and its printers".
 function literal(value: unknown): TsExpression {
 	if (value === null) return { kind: "null" };
 	if (value === undefined) return { kind: "undefined" };
@@ -31,7 +28,6 @@ function literal(value: unknown): TsExpression {
 	);
 }
 
-// Record of plain values to a key-to-TsExpression map: docs/architecture/codegen.md, "The AST and its printers".
 export function literalToProps(
 	value: Record<string, unknown>,
 ): Record<string, TsExpression> {

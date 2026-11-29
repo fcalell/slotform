@@ -1,11 +1,10 @@
 import { writeFile as fsWriteFile } from "node:fs/promises";
 import { generateCode, loadFile, type ProxifiedModule } from "magicast";
+import { isRecord } from "./is-record.ts";
 
 interface ConfigAst {
 	mod: ProxifiedModule;
-	/** The object literal passed to `defineConfig({...})`. */
-	// biome-ignore lint/suspicious/noExplicitAny: magicast proxies are dynamically typed
-	config: any;
+	config: Record<string, unknown>;
 }
 
 /**
@@ -39,23 +38,19 @@ function describe(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Magicast/recast emits new nodes with 4-space base indentation on top of
- * parent tab levels. Collapse any leading run of 4-space multiples into tabs
- * so newly-inserted content matches the project's tab-indented style.
- */
 function tabifyLeadingSpaces(code: string): string {
 	return code.replace(/^(\t*)( {4})+/gm, (_, tabs: string, spaces: string) => {
 		return tabs + "\t".repeat(spaces.length / 4);
 	});
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: magicast proxies are dynamically typed
-function getConfigObject(mod: ProxifiedModule, path: string): any {
-	// biome-ignore lint/suspicious/noExplicitAny: magicast proxies are dynamically typed
-	const defaultExport = mod.exports.default as any;
+function getConfigObject(
+	mod: ProxifiedModule,
+	path: string,
+): Record<string, unknown> {
+	const defaultExport: unknown = mod.exports.default;
 
-	if (defaultExport?.$type !== "function-call") {
+	if (!isRecord(defaultExport) || defaultExport.$type !== "function-call") {
 		throw new EditConfigError(
 			path,
 			"expected `export default defineConfig({...})`",
@@ -63,12 +58,12 @@ function getConfigObject(mod: ProxifiedModule, path: string): any {
 	}
 
 	const args = defaultExport.$args;
-	if (!args || args.length === 0) {
+	if (!Array.isArray(args) || args.length === 0) {
 		throw new EditConfigError(path, "defineConfig() has no arguments");
 	}
 
-	const config = args[0];
-	if (config?.$type !== "object") {
+	const config: unknown = args[0];
+	if (!isRecord(config) || config.$type !== "object") {
 		throw new EditConfigError(
 			path,
 			"defineConfig() was not called with an object literal",

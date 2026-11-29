@@ -4,8 +4,6 @@ Plugin-driven CLI and configuration system for the `slotform` framework. Provide
 
 **Binary:** `slotform`
 
-How it is built: [docs/architecture.md](../../docs/architecture.md).
-
 ## Install
 
 ```bash

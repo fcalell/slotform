@@ -2,22 +2,15 @@ import type { ScaffoldSpec } from "../ast/index.ts";
 import type { AppConfig } from "../config.ts";
 import { SlotformError } from "./errors.ts";
 
-// ── Slot identity and kinds ─────────────────────────────────────────
-
 export type SlotKind<T> =
 	| {
 			type: "list";
 			sortBy?: (a: ItemOf<T>, b: ItemOf<T>) => number;
-			// `uniqueBy`: docs/architecture/slot-graph.md, "The four slot kinds".
 			uniqueBy?: (item: ItemOf<T>) => string | undefined;
 	  }
 	| {
 			type: "map";
-			// Identity of a key for the duplicate check (default: the key itself).
-			// Two keys with one identity are one entry; the first-seen spelling is
-			// the key of the result.
 			keyOf?: (key: string) => string;
-			// `merge`: docs/architecture/slot-graph.md, "The four slot kinds".
 			merge?: (a: unknown, b: unknown, key: string) => unknown;
 	  }
 	| {
@@ -48,35 +41,19 @@ export interface Slot<T> {
 	): Contribution<T>;
 }
 
-// Helper: the element type of an array slot (unused by non-list kinds).
 type ItemOf<T> = T extends readonly (infer U)[] ? U : never;
 
-// What a contribution fn may return per slot kind. undefined always skips.
-//
-// `T` is wrapped in a one-tuple on both sides of `extends` to defeat
-// conditional-type distribution. Without it, a naked `T extends readonly
-// (infer U)[] ? ... : ...` distributes over a union `T` member-by-member —
-// so a *value* slot whose value type merely includes an array member (e.g.
-// `readonly string[] | null`, see `api.slots.entities`) would incorrectly
-// match the list-slot branch on that member and decompose it into `U | U[]`
-// instead of leaving it as `T | undefined`. `listSlot`/`mapSlot` are the only
-// builders that actually construct a `T[]`/`Record<string, V>` *slot value
-// type*, so the tuple form only special-cases genuine list/map slots.
 export type ContributionValue<T> = [T] extends [readonly (infer U)[]]
 	? U | U[] | undefined
 	: [T] extends [Record<string, infer V>]
 		? Record<string, V> | undefined
 		: T | undefined;
 
-// ── Contribution ────────────────────────────────────────────────────
-
 export interface Contribution<T> {
 	slot: Slot<T>;
 	plugin: string;
 	fn: (ctx: ContributionCtx) => unknown;
 }
-
-// ── ContributionCtx ─────────────────────────────────────────────────
 
 export interface LogContext {
 	info(msg: string): void;
@@ -85,12 +62,10 @@ export interface LogContext {
 	error(msg: string): void;
 }
 
-// `TOptions` defaults to `unknown`: docs/architecture/plugin-authoring.md, "Options via `schema`".
 export interface ContributionCtx<TOptions = unknown> {
 	app: AppConfig;
 	options: TOptions;
 	cwd: string;
-	// The CLI process's env: docs/architecture/conventions.md, "The environment".
 	env: NodeJS.ProcessEnv;
 	fileExists(path: string): Promise<boolean>;
 	readFile(path: string): Promise<string>;
@@ -99,8 +74,6 @@ export interface ContributionCtx<TOptions = unknown> {
 	scaffold(name: string, target: string): ScaffoldSpec;
 	resolve<T>(slot: Slot<T>): Promise<T>;
 }
-
-// ── Errors ──────────────────────────────────────────────────────────
 
 export class SlotError extends SlotformError {
 	constructor(message: string, code: string) {
@@ -126,8 +99,6 @@ export class SlotConflictError extends SlotError {
 		this.name = "SlotConflictError";
 	}
 }
-
-// ── Builders ────────────────────────────────────────────────────────
 
 interface SlotIdentity {
 	source: string;
@@ -156,8 +127,6 @@ interface DerivedOpts<
 	I extends Record<string, Slot<unknown>>,
 	TOptions = unknown,
 > extends SlotIdentity {
-	// Optional: a derived slot that composes only from `ctx` (options/cwd) and
-	// no other slots omits `inputs` entirely instead of writing `inputs: {}`.
 	inputs?: I;
 	compute: (
 		inputs: { [K in keyof I]: Resolved<I[K]> },
@@ -165,25 +134,16 @@ interface DerivedOpts<
 	) => T | Promise<T>;
 }
 
-// `base` lacks `contribute`, which is assigned below; the compiler cannot see the
-// assignment complete the Slot. A contribution's value type is checked at the
-// `contribute` call, and the graph runs it as `unknown`.
 function attachContribute<T>(base: Omit<Slot<T>, "contribute">): Slot<T> {
 	const slot = base as Slot<T>;
 	(slot as { contribute: Slot<T>["contribute"] }).contribute = (fn) => ({
 		slot,
-		// Placeholder owner. `.contribute()` runs at slot-declaration time and
-		// doesn't know which plugin will own it; `plugin().collect()` stamps the
-		// real contributing-plugin name (and the graph builder enforces it again
-		// for any contribution that reached it without going through collect()).
 		plugin: "",
 		fn: fn as (ctx: ContributionCtx) => unknown,
 	});
 	return slot;
 }
 
-// The builders store the caller's typed callbacks (item, input and options types) under
-// the engine's erased ones; a callback's parameter type does not widen to them for the compiler.
 function listSlot<T>(opts: ListOpts<T>): Slot<T[]> {
 	return attachContribute<T[]>({
 		__brand: "slot",
@@ -258,14 +218,6 @@ export const slot = {
 	derived: derivedSlot,
 };
 
-// ── Composition ─────────────────────────────────────────────────────
-//
-// Compose raw contribution results into the slot's final value. Called by
-// the graph resolver; kept here so slot-kind semantics live next to the
-// type definitions. The graph calls each composer for a slot of its own kind,
-// and contribution values arrive `unknown`: the `kind` and each value are cast
-// to the slot's types, which the compiler cannot relate.
-
 interface ComposeArgs<T> {
 	slot: Slot<T>;
 	results: Array<{ plugin: string; value: unknown }>;
@@ -276,11 +228,6 @@ export function composeList<T>(
 	s: Slot<T[]>,
 	results: Array<{ plugin: string; value: unknown }>,
 ): T[] {
-	// Track per-item plugin attribution so uniqueBy errors can name both
-	// contributing plugins. A list contribution may return an array of items
-	// from a single plugin — every item in that array is attributed to the
-	// same plugin, and uniqueness is checked across the flattened result, not
-	// per call.
 	const out: T[] = [];
 	const owners: string[] = [];
 	for (const { plugin, value } of results) {
@@ -297,10 +244,6 @@ export function composeList<T>(
 	}
 	const kind = s.kind as Extract<SlotKind<T[]>, { type: "list" }>;
 	if (kind.uniqueBy) {
-		// Uniqueness is checked first so a downstream sort cannot mask which
-		// pair of contributions clashed. Items whose key returns `undefined`
-		// opt out — that's how heterogeneous lists (e.g. htmlHead) constrain
-		// only their singleton-shaped items.
 		const seen = new Map<string, string>();
 		for (let i = 0; i < out.length; i++) {
 			const key = (kind.uniqueBy as (item: T) => string | undefined)(
@@ -317,8 +260,6 @@ export function composeList<T>(
 			seen.set(key, owners[i] ?? "(unknown)");
 		}
 	}
-	// Array sort is stable, so equal items keep their contribution order. The
-	// compiler cannot reduce `ItemOf<T[]>` to `T` for a generic `T`.
 	if (kind.sortBy) out.sort(kind.sortBy as unknown as (x: T, y: T) => number);
 	return out;
 }
@@ -332,7 +273,6 @@ export function composeMap<V>(
 		| ((a: V, b: V, key: string) => V | undefined)
 		| undefined;
 	const out: Record<string, V> = {};
-	// identity -> the key `out` holds it under (the first-seen spelling)
 	const spelled = new Map<string, string>();
 	const owners = new Map<string, string>();
 	for (const { plugin, value } of results) {
@@ -389,6 +329,5 @@ export function composeValue<T>({
 		);
 	}
 
-	// Either single contribution, or override:true — last contribution wins.
 	return defined[defined.length - 1]?.value as T;
 }

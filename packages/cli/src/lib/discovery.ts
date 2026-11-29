@@ -11,9 +11,6 @@ import { toCamelCase } from "./naming.ts";
 import { resolveFromApp } from "./package-info.ts";
 import type { Slot } from "./slots.ts";
 
-// A loaded plugin tied to its per-config options. `factory` is the
-// `plugin()` result; the graph builder calls its `cli.collect(ctx)` for the
-// plugin's slots and contributions.
 export interface DiscoveredPlugin {
 	name: string;
 	cli: InternalCliPlugin<unknown, Record<string, Slot<unknown>>, unknown>;
@@ -36,11 +33,6 @@ async function loadPlugin(
 	try {
 		mod = await import(packageName);
 	} catch (cause) {
-		// Fallback: resolve the package from the consumer's cwd. ESM `import()`
-		// resolves relative to this file's location, so when the CLI is run via
-		// its symlinked bin and the plugin lives only in the consumer's
-		// `node_modules` (not the CLI's), the primary import fails. Retrying
-		// via `createRequire(cwd)` follows the consumer's resolution tree.
 		try {
 			const resolved = resolveFromApp(packageName, cwd);
 			mod = await import(pathToFileURL(resolved).href);
@@ -53,7 +45,6 @@ async function loadPlugin(
 		}
 	}
 	const camelName = toCamelCase(name);
-	// A dynamic import types its exports `unknown`; the `.cli` check below confirms the shape.
 	const pluginExport = (mod[camelName] ?? mod[name] ?? mod.default) as
 		| PluginFactory<
 				string,
@@ -72,7 +63,6 @@ async function loadPlugin(
 	return { name, cli: pluginExport.cli, factory: pluginExport, options };
 }
 
-// Never load an absent plugin: docs/architecture/plugin-authoring.md, "Plugin discovery".
 export async function loadInstalledPlugins(
 	names: readonly string[],
 	cwd: string,
@@ -85,13 +75,10 @@ export async function loadInstalledPlugins(
 	return results;
 }
 
-// The plugins any one of which satisfies a requirement.
 export function requirementOptions(req: Requirement): readonly string[] {
 	return typeof req === "string" ? [req] : req.oneOf;
 }
 
-// Picks the plugin that meets a one-of requirement the selection does not;
-// `plugin` is the plugin that declares it.
 export type ChooseRequirement = (
 	req: OneOfRequirement,
 	plugin: string,
@@ -99,7 +86,6 @@ export type ChooseRequirement = (
 
 const chooseFirst: ChooseRequirement = async (req) => req.oneOf[0];
 
-// Transitive `requires` closure, shared by `slotform init` and `slotform add`: docs/architecture/commands.md, "Installing the requires closure".
 export async function resolveRequiresClosure(
 	names: readonly string[],
 	available: readonly DiscoveredPlugin[],
@@ -151,7 +137,6 @@ export async function discoverPlugins(
 	return plugins;
 }
 
-// Presence check only: docs/architecture/slot-graph.md, "`requires`".
 export function validateDependencies(plugins: DiscoveredPlugin[]): void {
 	const available = new Set(plugins.map((p) => p.name));
 

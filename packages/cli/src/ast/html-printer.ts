@@ -2,13 +2,10 @@ import { readFile } from "node:fs/promises";
 import { HTMLElement, parse, TextNode } from "node-html-parser";
 import type { HtmlDocument, HtmlInjection } from "./specs.ts";
 
-// Tags that must not be void-closed in HTML5 output.
 const BLOCK_ELEMENT_TAGS: Record<string, boolean> = {
 	script: true,
 	title: true,
 };
-
-// Untrusted-string boundary: docs/architecture/codegen.md, "HTML printer trust boundary".
 
 const ATTR_ESCAPE_RE = /[&<>"']/g;
 const ATTR_ESCAPE_MAP: Record<string, string> = {
@@ -83,10 +80,6 @@ function buildElement(
 				undefined,
 				{ blockTextElements: BLOCK_ELEMENT_TAGS },
 			);
-			// node-html-parser's TextNode is rawText-only — `toString()`
-			// returns the value verbatim with no encoding. Pre-escape
-			// here so a title value containing `</title>` or `&` can't
-			// break out of RCDATA.
 			el.childNodes = [new TextNode(escapeText(injection.value), el)];
 			return el;
 		}
@@ -105,8 +98,6 @@ function serializeAttrs(attrs: Record<string, string>): string {
 	return parts.join(" ");
 }
 
-// Mirrors the wording of `SlotConflictError` ("received duplicate key
-// 'X' from 'A', 'B'") so plugin authors recognise the failure shape.
 function ensureUniqueHtmlAttr(
 	seen: Map<string, true>,
 	injection: Extract<HtmlInjection, { kind: "html-attr" }>,
@@ -133,8 +124,6 @@ export async function renderHtml(doc: HtmlDocument): Promise<string> {
 		);
 	}
 
-	// Track html-attr names across both head and bodyEnd contributions so
-	// duplicate detection survives split contributors.
 	const seenHtmlAttrs = new Map<string, true>();
 
 	const lists = [
