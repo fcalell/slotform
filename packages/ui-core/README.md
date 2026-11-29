@@ -33,8 +33,7 @@ The subpaths:
   component shares across plugins sit with them: `ContentTone` (`roster/shared`), a glyph's ink;
   `IconFit` (`roster/icon`), the `ICON` matrix's `meta`, `body` or `control`, what an icon sits
   beside, which picks `icon-meta`, `icon` or `icon-control`; `ButtonFit` and `IconButtonFit`
-  (`roster/button`), what an act sits in, read off each matrix's `fit` axis; `ActionBarFit`
-  (`roster/action-bar`), where a native action bar stands, `end` or `full`; `TextRole`
+  (`roster/button`), what an act sits in, read off each matrix's `fit` axis; `TextRole`
   (`roster/text`), the `body` and `meta` roles `Text` draws.
 - `@slotform/ui-core/descriptors`: `IconName`, `Act`, `LinkAct`, `IconAct`, `Run`, `Runs`, `StatusMark`, `ChipMark`, `RowMark`, `Fact`, `RecordFact`,
   `Option`, `OptionLeading`, `OptionGroup`, `OptionPick`, `MultiPick`, `Row` (`RowItem`, `FileItem`), `Band`, `PlaceSpec`, `Hunk`, `FieldBinding`, `Confirmation`, `Decision`,
@@ -122,7 +121,7 @@ The subpaths:
   of several predecessors placed after its last and a cycle cut at its back edge; `backEdges(order,
   edges)`, the ids of the edges whose target is at or before its source; and `HANDOFF_GLYPH`.
 - `@slotform/ui-core/store`: `createStore`, a value held outside React that `useSyncExternalStore` reads through `subscribe` and `get`.
-- `@slotform/ui-core/action-bar`: what an action bar derives from its acts: the button fit by bar fit (`FIT`), the failure line's held text (`NO_FAILURE`), `chosenAbsent` and `kindOf`.
+- `@slotform/ui-core/action-bar`: what an action bar derives from its acts: the failure line's held text (`NO_FAILURE`), `chosenAbsent` and `kindOf`.
 - `@slotform/ui-core/banner`: `GLYPHS` and `TOAST_GLYPHS`, the glyph each banner and toast tone draws.
 - `@slotform/ui-core/controls`: what a control derives from its value: `wordCount` for a text area and `STATES`, a checkbox's state names.
 - `@slotform/ui-core/pick`: what a picker derives from its options and value: the search threshold (`SEARCH_PAST`), the one-or-several split (`Several`), the option groups (`groupsOf`, `Grouped`), the rows a waiting list paints (`paintedOptions`), the current pick (`pickCurrent`) and the tab a location selects (`linkAt`).

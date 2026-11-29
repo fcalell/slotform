@@ -16,7 +16,7 @@ export interface SwitchProps
 	onChange: (checked: boolean) => unknown;
 }
 
-/** A track and its thumb, drawn inside a target-sized hit box. Placed alone it is its field: the label on its line with the switch at the line's end, the description or the error under it. */
+/** A track and its thumb, drawn inside a target-sized hit box. Placed alone it is its field: the label on its line with the switch at the line's end, the description under it. */
 export function Switch({ checked, onChange, label, description }: SwitchProps) {
 	if (use(FieldOwned))
 		return <HeldSwitch checked={checked} onChange={onChange} label={label} />;
