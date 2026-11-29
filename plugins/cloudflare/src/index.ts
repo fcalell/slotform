@@ -30,23 +30,15 @@ import {
 
 const SOURCE = "cloudflare";
 
-// The pinned default compatibility date: docs/architecture/plugins/cloudflare.md, "Compatibility date".
 const DEFAULT_COMPATIBILITY_DATE = "2025-01-01";
 
-// `wrangler dev`'s listen port, passed explicitly so the dev process and the
-// worker's dev origin agree.
 const WRANGLER_DEV_PORT = 8787;
 const DEV_ORIGIN = `http://localhost:${WRANGLER_DEV_PORT}`;
 
 const WRANGLER_CONFIG = `${GENERATED_DIR}/wrangler.toml`;
 const WORKER_TYPES = `${GENERATED_DIR}/worker-configuration.d.ts`;
 
-// Miniflare's state dir, shared with the `db` plugin: docs/architecture/plugins/cloudflare.md, "Local state".
 export const LOCAL_PERSIST = ".wrangler/state";
-
-// ── Slot declarations ──────────────────────────────────────────────
-//
-// Bindings compose into wranglerToml: docs/architecture/plugins/cloudflare.md, "Slots and contributions".
 
 const bindings = slot.list<WranglerBindingSpec>({
 	source: SOURCE,
@@ -58,14 +50,12 @@ const compatibilityFlags = slot.list<string>({
 	name: "compatibilityFlags",
 });
 
-// Seeded from the pinned constant, never the wall clock: docs/architecture/plugins/cloudflare.md, "Compatibility date".
 const compatibilityDate = slot.value<string>({
 	source: SOURCE,
 	name: "compatibilityDate",
 	seed: () => DEFAULT_COMPATIBILITY_DATE,
 });
 
-// The final wrangler.toml source, a pure derivation: docs/architecture/plugins/cloudflare.md, "Slots and contributions".
 const wranglerInputs = {
 	bindings,
 	env: api.slots.env,
@@ -85,7 +75,6 @@ type WranglerInputs = {
 		: never;
 };
 
-// The consumer's root `wrangler.toml`, or null without one.
 async function consumerWrangler(ctx: ContributionCtx): Promise<string | null> {
 	return (await ctx.fileExists("wrangler.toml"))
 		? ctx.readFile("wrangler.toml")
@@ -124,8 +113,6 @@ const wranglerToml = slot.derived({
 		renderWrangler(inp, ctx, await consumerWrangler(ctx), undefined),
 });
 
-// The config of a `slotform screens serve` run: the same toml with the run's own
-// entry and client build, as a function of them.
 const serveWranglerToml = slot.derived({
 	source: SOURCE,
 	name: "serveWranglerToml",
@@ -136,7 +123,6 @@ const serveWranglerToml = slot.derived({
 	},
 });
 
-// The --config and --tsconfig every bundling command reads: docs/architecture/plugins/cloudflare.md, "Wrangler invocation".
 async function wranglerConfigArgs(ctx: ContributionCtx): Promise<string[]> {
 	const tsconfig = await ctx.resolve(cliSlots.workerTsconfig);
 	return ["--config", WRANGLER_CONFIG, "--tsconfig", join(ctx.cwd, tsconfig)];
@@ -145,7 +131,6 @@ async function wranglerConfigArgs(ctx: ContributionCtx): Promise<string[]> {
 const SLOTFORM_DEV_LINE =
 	"# SLOTFORM_DEV marks local dev; never set in production.\nSLOTFORM_DEV=1\n";
 
-// The dev values, and whether the root `.dev.vars` is written: docs/architecture/plugins/cloudflare.md, ".dev.vars".
 async function devVars(
 	ctx: ContributionCtx,
 ): Promise<{ content: string; write: boolean }> {
@@ -197,7 +182,6 @@ export const cloudflare = plugin("cloudflare", {
 	contributes: (self) => [
 		emitArtifact(WRANGLER_CONFIG, self.slots.wranglerToml),
 
-		// The blanket per-IP volume limiter: docs/architecture/plugins/api.md, "Rate limiting".
 		self.slots.bindings.contribute(async (ctx) => {
 			if ((await ctx.resolve(api.slots.routePrefixes)).length === 0) {
 				return undefined;
@@ -209,7 +193,6 @@ export const cloudflare = plugin("cloudflare", {
 			};
 		}),
 
-		// The app's one queue: docs/architecture/plugins/cloudflare.md, "wrangler.toml merge contract".
 		self.slots.bindings.contribute(async (ctx) => {
 			if ((await ctx.resolve(api.slots.queueHandler)) === null) {
 				return undefined;
@@ -222,7 +205,6 @@ export const cloudflare = plugin("cloudflare", {
 			};
 		}),
 
-		// Emit .dev.vars and mirror it into .slotform/: docs/architecture/plugins/cloudflare.md, ".dev.vars".
 		cliSlots.artifactFiles.contribute(async (ctx) => {
 			const { content, write } = await devVars(ctx);
 			return [
@@ -234,27 +216,21 @@ export const cloudflare = plugin("cloudflare", {
 			];
 		}),
 
-		// The global `Env` `wrangler types` declares types the worker's `env`:
-		// `.slotform/worker.ts` and `.slotform/procedure.ts` render `createWorker<Env>(…)`.
 		api.slots.envType.contribute(
 			(): TsTypeRef => ({ kind: "reference", name: "Env" }),
 		),
 
-		// The worker's own dev origin: docs/architecture/plugins/api.md, "Local and dev origins".
 		api.slots.devTargetOrigins.contribute((ctx) =>
 			ctx.app.origins !== undefined ? undefined : DEV_ORIGIN,
 		),
 
-		// Same-origin dev proxy, inert without vite: docs/architecture/plugins/vite.md, "Dev server proxy, file access and watching".
 		vite.slots.serverProxy.contribute(async (ctx) => {
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
 			return prefixes.map((path) => ({ path, target: DEV_ORIGIN }));
 		}),
 
-		// Ignore .slotform/.wrangler so Vite never reloads on it: docs/architecture/plugins/cloudflare.md, "Dev and Vite root".
 		vite.slots.watchIgnored.contribute(() => "**/.wrangler/**"),
 
-		// The shared --config and --persist-to, outside .slotform/: docs/architecture/plugins/cloudflare.md, "Local state".
 		cliSlots.devProcesses.contribute(async (ctx) => ({
 			name: "wrangler",
 			command: "npx",
@@ -271,13 +247,11 @@ export const cloudflare = plugin("cloudflare", {
 			readyPattern: /Ready on/,
 		})),
 
-		// The screens serve target: docs/architecture/plugins/cloudflare.md, "Screens serve".
 		screens.slots.serveTargets.contribute(async (ctx) => {
 			if ((await ctx.resolve(api.slots.workerSource)) === null) {
 				return undefined;
 			}
 			const render = await ctx.resolve(self.slots.serveWranglerToml);
-			// The run's entry sits outside the app, so it names the controls by path.
 			const require = createRequire(join(ctx.cwd, "package.json"));
 			const controls = require.resolve("@slotform/screens/serve");
 			const named = await ctx.resolve(screens.slots.serveControls);
@@ -345,7 +319,6 @@ export const cloudflare = plugin("cloudflare", {
 			},
 		})),
 
-		// The _headers step: docs/architecture/plugins/cloudflare.md, "Client headers".
 		cliSlots.buildSteps.contribute(async (ctx) => {
 			const clientDir = await ctx.resolve(vite.slots.outDir);
 			const headers = await ctx.resolve(vite.slots.clientHeaders);
@@ -367,9 +340,6 @@ export const cloudflare = plugin("cloudflare", {
 			};
 		}),
 
-		// wrangler refuses to start when `assets.directory` is missing, which it
-		// is until the first `slotform build`; an empty one serves nothing and
-		// lets `wrangler dev` run on a fresh clone.
 		cliSlots.postWrite.contribute((ctx) => async () => {
 			const clientDir = await ctx.resolve(vite.slots.outDir);
 			if (clientDir !== null) {
@@ -377,10 +347,7 @@ export const cloudflare = plugin("cloudflare", {
 			}
 		}),
 
-		// wrangler types after the toml is written, non-fatal: docs/architecture/plugins/cloudflare.md, "Wrangler invocation".
 		cliSlots.postWrite.contribute((ctx) => async () => {
-			// A failed removal (a locked file) is a warning of its own, so it
-			// never masks the wrangler error being reported.
 			const removeStaleDts = () => {
 				try {
 					rmSync(join(ctx.cwd, WORKER_TYPES), { force: true });

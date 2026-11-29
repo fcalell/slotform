@@ -1,6 +1,5 @@
 import { SlotformError } from "@slotform/cli/errors";
 
-// The env-name rule: docs/architecture/plugins/cloudflare.md, "Env namespace".
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export function assertEnvName(name: string): void {
@@ -16,9 +15,6 @@ function escapeRegExp(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Whether a `.dev.vars` file already assigns `name` on a line of its own, in
-// any form wrangler's dotenv parser reads: `export ` before it, blanks
-// around `=`, or `NAME: value`.
 export function declaresDevVar(content: string, name: string): boolean {
 	return new RegExp(
 		`^[ \\t]*(?:export[ \\t]+)?${escapeRegExp(name)}(?:[ \\t]*=|:[ \\t])`,

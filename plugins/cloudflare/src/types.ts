@@ -36,20 +36,13 @@ export interface CodegenWranglerPayload {
 	secrets: EnvSpec[];
 	compatibilityDate: string;
 	compatibilityFlags: string[];
-	// The web client's build directory, relative to the project root; null
-	// when no plugin builds one.
 	clientDir: string | null;
 	routePrefixes: string[];
-	// Whether `src/worker/queue.ts` / `src/worker/scheduled.ts` exist: the root
-	// file's `[[queues.consumers]]` and `[triggers] crons` are checked against them.
 	queueHandler: boolean;
 	scheduledHandler: boolean;
 	serve?: ServeConfig;
 }
 
-// A `slotform screens serve` run's config: its own entry, its own copy of the
-// client build (absolute, null without a web client), and the `/fixture`
-// controls on the worker's paths.
 export interface ServeConfig {
 	main: string;
 	clientDir: string | null;

@@ -4,8 +4,6 @@ The Cloudflare Workers target for `slotform`, the alternative to `@slotform/node
 renders the API worker's wrangler config from what the other plugins contribute and runs
 `wrangler` for dev, types and deploy.
 
-How it is built: [docs/architecture/plugins/cloudflare.md](../../docs/architecture/plugins/cloudflare.md).
-
 ## Install
 
 ```bash

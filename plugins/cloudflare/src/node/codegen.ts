@@ -9,14 +9,11 @@ import {
 import { parse as parseToml } from "smol-toml";
 import type { CodegenWranglerPayload, WranglerBindingSpec } from "../types.ts";
 
-// ── Wrangler.toml merge contract ─────────────────────────────────────
-// The merge contract, key by key: docs/architecture/plugins/cloudflare.md, "wrangler.toml merge contract".
-
 const FRAMEWORK_MANAGED = new Set<string>([
 	"d1_databases",
 	"kv_namespaces",
 	"analytics_engine_datasets",
-	"unsafe", // [unsafe.bindings] — rate_limiter
+	"unsafe",
 	"compatibility_flags",
 	"assets",
 ]);
@@ -34,14 +31,8 @@ const GENERATED_MAIN_VALUES = new Set([
 	`./${GENERATED_DIR}/worker.ts`,
 ]);
 
-// YYYY-MM-DD — wrangler accepts only this exact form. Reject anything else
-// at generate time so `wrangler types` doesn't fail later with a less obvious
-// message.
 const COMPATIBILITY_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Wrangler rejects names that aren't lowercase alphanumeric with dashes. Consumer
-// app names (from `slotform init`'s basename) can include dots, underscores, or
-// uppercase — normalize so `wrangler types` succeeds on the generated toml.
 export function sanitizeWranglerName(name: string): string {
 	const slug = name
 		.toLowerCase()
@@ -71,7 +62,6 @@ export function aggregateWrangler(opts: {
 	assertTriggersMatchHandler(consumerParsed, opts.payload.scheduledHandler);
 	assertQueueConsumersMatchHandler(consumerQueues, opts.payload.queueHandler);
 
-	// One namespace check before any TOML renders: docs/architecture/plugins/cloudflare.md, "Env namespace".
 	assertNoNamespaceCollisions(
 		opts.payload,
 		consumerR2.map((e) => String(e.binding)),
@@ -85,15 +75,12 @@ export function aggregateWrangler(opts: {
 		entries: Record<string, TomlValue>;
 	}> = [];
 
-	// Every other consumer key passes through, `[vars]` too: the var bindings
-	// overlay it below.
 	for (const [k, v] of Object.entries(consumerParsed)) {
 		if (FRAMEWORK_MANAGED.has(k)) continue;
 		if (CONSUMER_MERGED_LISTS.has(k)) continue;
 		root[k] = v;
 	}
 
-	// The framework-defaulted scalars the consumer did not set.
 	const fallbackName = sanitizeWranglerName(opts.name ?? "slotform-app");
 	if (root.name === undefined) {
 		root.name = fallbackName;
@@ -125,20 +112,14 @@ export function aggregateWrangler(opts: {
 	}
 	if (opts.payload.serve) root.main = opts.payload.serve.main;
 
-	// The framework-managed sections, which the consumer's file cannot hold
-	// (`rejectFrameworkManagedSections`). `compatibility_flags` is a flat
-	// array, deduped and sorted, omitted when nothing was contributed.
 	if (opts.payload.compatibilityFlags.length > 0) {
 		root.compatibility_flags = [
 			...new Set(opts.payload.compatibilityFlags),
 		].sort();
 	}
 
-	// The web client's build, served for every path the worker does not own.
 	const assetsDir = assetsDirectory(opts.payload);
 	if (assetsDir !== null) {
-		// Each prefix bare and with `/*`: `/mcp/*` alone misses `/mcp`, which
-		// the web client's fallback would answer.
 		const runWorkerFirst = [
 			...new Set(
 				[
@@ -156,14 +137,10 @@ export function aggregateWrangler(opts: {
 
 	appendBindingsToTables(opts.payload.bindings, arrayTables, String(root.name));
 
-	// Consumer r2 entries render after the framework's, verbatim (extra keys
-	// like `jurisdiction` survive). Binding-name collisions were caught by
-	// the namespace check above.
 	for (const entry of consumerR2) {
 		arrayTables.push({ path: ["r2_buckets"], entries: entry });
 	}
 
-	// Consumer queue tables render after the plugin's, verbatim.
 	for (const entry of consumerQueues.producers) {
 		arrayTables.push({ path: ["queues", "producers"], entries: entry });
 	}
@@ -189,8 +166,6 @@ export function aggregateWrangler(opts: {
 	return renderToml(doc);
 }
 
-// `[assets] directory`, which resolves against `.slotform/`, where the config
-// lands; a serve run names its own copy of the client build.
 function assetsDirectory(payload: CodegenWranglerPayload): string | null {
 	if (payload.serve) return payload.serve.clientDir;
 	if (payload.clientDir === null) return null;
@@ -202,7 +177,6 @@ function parseConsumerWrangler(
 ): Record<string, TomlValue> {
 	if (!source) return {};
 	try {
-		// smol-toml types a table's values as unknown; every value it parses is a TomlValue.
 		return parseToml(source) as Record<string, TomlValue>;
 	} catch (err) {
 		const msg = err instanceof Error ? err.message : String(err);
@@ -216,9 +190,6 @@ function rejectFrameworkManagedSections(
 	const offenders: string[] = [];
 	for (const key of FRAMEWORK_MANAGED) {
 		if (parsed[key] !== undefined) {
-			// `unsafe` is the parent of `[unsafe.bindings]`. Only flag it when the
-			// nested `bindings` array is actually present — leaving room for other
-			// `[unsafe.*]` sections wrangler may add later that we don't manage.
 			if (key === "unsafe") {
 				const u = parsed.unsafe;
 				if (
@@ -282,7 +253,6 @@ function extractConsumerRoutes(
 		);
 	}
 	return raw.map((e) => {
-		// wrangler's `routes = ["example.com/*"]` shorthand.
 		if (typeof e === "string") {
 			if (e.length === 0) {
 				throw new Error(
@@ -358,7 +328,6 @@ function extractConsumerQueues(
 	};
 }
 
-// crons and the scheduled handler come together: docs/architecture/plugins/cloudflare.md, "wrangler.toml merge contract".
 function assertTriggersMatchHandler(
 	parsed: Record<string, TomlValue>,
 	hasHandler: boolean,
@@ -402,8 +371,6 @@ function assertQueueConsumersMatchHandler(
 	}
 }
 
-// A queue the plugin consumes cannot be consumed again by the root file: one
-// queue has one consumer.
 function assertNoConsumerQueueCollisions(
 	payload: CodegenWranglerPayload,
 	queues: ConsumerQueues,
@@ -427,7 +394,6 @@ function assertNoConsumerQueueCollisions(
 	}
 }
 
-// `[vars]`: the consumer's keys and the var bindings, each key from one source.
 function overlayVars(
 	root: Record<string, TomlValue>,
 	payload: CodegenWranglerPayload,
@@ -459,9 +425,6 @@ function overlayVars(
 		...Object.fromEntries(varBindings.map((v) => [v.name, v.value])),
 	};
 }
-
-// ── Namespace collision detection ────────────────────────────────────
-// Every env identifier shares one flat namespace: docs/architecture/plugins/cloudflare.md, "Env namespace".
 
 type NamespaceKind =
 	| "d1 binding"
@@ -539,7 +502,6 @@ function assertNoNamespaceCollisions(
 	);
 }
 
-// Rate-limit namespace ids: docs/architecture/plugins/cloudflare.md, "Rate limiters".
 function rateLimitNamespaceId(workerName: string, binding: string): string {
 	const input = `${workerName}/${binding}`;
 	let hash = 0x811c9dc5;
@@ -555,7 +517,6 @@ function appendBindingsToTables(
 	arrayTables: Array<{ path: string[]; entries: Record<string, TomlValue> }>,
 	workerName: string,
 ): void {
-	// Canonical order: docs/architecture/plugins/cloudflare.md, "wrangler.toml determinism".
 	const bindings = [...rawBindings].sort((a, b) =>
 		idFor(a).localeCompare(idFor(b)),
 	);
@@ -566,9 +527,6 @@ function appendBindingsToTables(
 			database_id: b.databaseId,
 			database_name: b.databaseName,
 		};
-		// `migrationsDir` on the spec is consumer-root-relative; wrangler
-		// resolves `migrations_dir` against the config file's directory, and
-		// this aggregator emits the config to `.slotform/wrangler.toml`.
 		if (b.migrationsDir) {
 			entry.migrations_dir = isAbsolute(b.migrationsDir)
 				? b.migrationsDir
@@ -635,13 +593,11 @@ function appendBindingsToTables(
 				`Invalid rate_limiter "${b.binding}": limit must be a positive integer (got limit=${limit}).`,
 			);
 		}
-		// Cloudflare rate-limiter bindings only accept period 10 or 60 (seconds).
 		if (period !== 10 && period !== 60) {
 			throw new Error(
 				`Invalid rate_limiter "${b.binding}": period must be 10 or 60 (got period=${period}).`,
 			);
 		}
-		// The unsafe-binding form: docs/architecture/plugins/cloudflare.md, "Rate limiters".
 		arrayTables.push({
 			path: ["unsafe", "bindings"],
 			entries: {
@@ -664,34 +620,10 @@ export function aggregateDevVars(
 	return `${lines.join("\n")}\n`;
 }
 
-// ── .dev.vars value escaping ─────────────────────────────────────────
-//
-// wrangler/miniflare read `.dev.vars` with dotenv semantics:
-//   KEY=value            (unquoted; trimmed; value ends at EOL)
-//   KEY="value"          (double-quoted; \n \r \t unescaped; \\ \")
-//   KEY='value'          (single-quoted; no escapes; value as-is)
-//
-// Unquoted values cannot contain: newline, carriage return, tab, form-feed,
-// vertical-tab, double or single quote, backslash, equals (some parsers split
-// twice), hash (starts a comment on most parsers), dollar (variable
-// interpolation on some), or leading/trailing whitespace (dotenv trims it).
-// We allowlist a known-safe character class and quote otherwise. Double quotes
-// let us escape whitespace that can't appear literally on a line, so we prefer
-// them; internal `\` and `"` become `\\` / `\"`, and `\n` / `\r` / `\t` /
-// `\f` / `\v` become two-char escapes.
-//
-// `\f` and `\v` are rare but real — encoding them means a value containing a
-// form-feed or vertical-tab survives a round-trip through every dotenv-flavour
-// parser we could plausibly meet, instead of relying on each one to handle a
-// literal control character inside a quoted string.
-//
-// The empty string must also be quoted — bare `KEY=` is ambiguous (dotenv may
-// parse it as null/undefined rather than empty-string).
 const UNQUOTED_SAFE = /^[A-Za-z0-9_./:@+-]*$/;
 
 export function escapeDevVarValue(value: string): string {
 	if (value === "") return '""';
-	// Reject leading/trailing whitespace unquoted — dotenv would trim it.
 	if (UNQUOTED_SAFE.test(value) && value === value.trim()) return value;
 	const escaped = value
 		.replace(/\\/g, "\\\\")
