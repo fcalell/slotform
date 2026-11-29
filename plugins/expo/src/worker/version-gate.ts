@@ -5,16 +5,10 @@ import {
 	VERSION_GATE_METRICS_BINDING,
 } from "../version-gate-shared.ts";
 
-// EAS build numbers are integers. `Number("")` is 0 and `parseInt("1.2.3")`
-// is 1 — both would mis-gate a malformed/absent header — so the whole string
-// must be digits before it's trusted.
 const BUILD_NUMBER_RE = /^\d+$/;
 
-// The auth surface is never walled: plugins/expo/guide/version-gate.md, "What it walls".
 const AUTH_PREFIX = "/api/auth";
 
-// Exact match or a real sub-path (`/rpc/trips.list`), not a mere prefix
-// look-alike like `/rpcX`, which `startsWith("/rpc")` would wrongly match.
 function isWithin(pathname: string, prefix: string): boolean {
 	return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
@@ -27,12 +21,9 @@ function isGatedPath(pathname: string, prefixes: string[]): boolean {
 interface VersionGateOptions {
 	ios: number;
 	android: number;
-	// Only paths inside the worker's prefixes are walled: docs/architecture/plugins/expo.md, "Version gate".
 	prefixes: string[];
 }
 
-// Structural slice of Cloudflare's AnalyticsEngineDataset — the worker types
-// aren't a dependency here, and only writeDataPoint is used.
 interface MetricsDataset {
 	writeDataPoint(point: {
 		blobs?: string[];
@@ -50,10 +41,6 @@ function isMetricsDataset(value: unknown): value is MetricsDataset {
 	);
 }
 
-// Counts walled and fail-open (header-less / malformed) requests in the
-// Analytics Engine dataset bound as `VERSION_GATE_METRICS_BINDING`: the canary
-// that measures how many clients the gate cannot wall. An absent binding is no
-// telemetry, never an error.
 function writeMetric(
 	env: unknown,
 	event: "walled" | "headerless",
@@ -69,12 +56,9 @@ function writeMetric(
 			blobs: [event, platform ?? "", build ?? ""],
 			indexes: [event],
 		});
-	} catch {
-		// Telemetry must never take down the request path.
-	}
+	} catch {}
 }
 
-// The wall fails open: docs/architecture/plugins/expo.md, "Version gate".
 export function versionGate(options: VersionGateOptions): MiddlewareHandler {
 	return async (c, next) => {
 		if (!isGatedPath(c.req.path, options.prefixes)) return next();

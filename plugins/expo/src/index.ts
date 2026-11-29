@@ -45,8 +45,6 @@ const SOURCE = "expo";
 
 const DEFAULT_PORT = 8081;
 const DEFAULT_APP_DIR = "src/app";
-// The `eas.json` `slotform init` writes: the build profiles by name, the eas-cli floor its `cli.version` and
-// the `eas-cli` devDependency share.
 const EAS_CLI_FLOOR = "27.10.0";
 const DEFAULT_EAS_BUILD = {
 	development: { developmentClient: true, distribution: "internal" },
@@ -56,7 +54,6 @@ const DEFAULT_EAS_BUILD = {
 const DEFAULT_EAS_PROFILES = Object.keys(DEFAULT_EAS_BUILD);
 const DEFAULT_UPDATE_CHANNEL = "production";
 
-// Why expo is a dependency and which react it pins: docs/architecture/plugins/expo.md, "Dependencies".
 const require = createRequire(import.meta.url);
 const expoVersion = z
 	.object({ version: z.string() })
@@ -78,8 +75,6 @@ export function sdkVersions(names: readonly string[]): Record<string, string> {
 	);
 }
 
-// The gate is active only when a floor is configured; a dormant gate must
-// not appear in the emitted worker or claim a binding.
 function versionGateFloors(
 	minNativeBuild: { ios?: number; android?: number } | undefined,
 ): { ios: number; android: number } | undefined {
@@ -89,26 +84,11 @@ function versionGateFloors(
 	return { ios, android };
 }
 
-// The generated expo-router custom root. It calls `registerRootComponent` and
-// mounts the provider stack, so it must be the package's `main` to ever run.
 const ENTRY_ARTIFACT = `${GENERATED_DIR}/entry.tsx`;
 
-// Mirrors the `expo-env.d.ts` Expo's own tooling writes at a project root: a
-// single reference that pulls Expo's ambient types into the app's TS program
-// (require.context for the router entry, EXPO_PUBLIC_* env vars, etc.).
-// Emitted into `.slotform/` so the consumer's `tsconfig.app.json` includes it
-// without a hand-managed file.
 const EXPO_ENV_ARTIFACT = `${GENERATED_DIR}/expo-env.d.ts`;
 const ROUTES_ARTIFACT = `${GENERATED_DIR}/routes.d.ts`;
 const EXPO_ENV_DTS = '/// <reference types="expo/types" />\n';
-
-// ── Slot declarations ──────────────────────────────────────────────
-//
-// The `expo` plugin owns the native bootstrap the way the `vite` plugin and the web
-// plugin own the web one: metro config, the Expo app config, the entry, and typed
-// routes. Peer plugins (native-ui, auth/expo) contribute
-// into the list slots; the derived `*Config`/`*Source` slots compose them
-// into the files emitted under `.slotform/`. Ordering is pure dataflow.
 
 const metroConfigImports = slot.list<MetroRequireSpec>({
 	source: SOURCE,
@@ -118,12 +98,9 @@ const metroConfigImports = slot.list<MetroRequireSpec>({
 const metroPluginCalls = slot.list<MetroWrapperSpec>({
 	source: SOURCE,
 	name: "metroPluginCalls",
-	// `callee` names the wrapper applied around the config; two wrappers with
-	// the same name would emit duplicate `config = x(config, …)` lines.
 	uniqueBy: (w) => w.callee,
 });
 
-// Sorted by name: docs/architecture/plugins/expo.md, "Slots and contributions".
 const expoConfigPlugins = slot.list<ExpoConfigPlugin>({
 	source: SOURCE,
 	name: "expoConfigPlugins",
@@ -131,7 +108,6 @@ const expoConfigPlugins = slot.list<ExpoConfigPlugin>({
 	uniqueBy: (p) => p.name,
 });
 
-// Sorted ascending by order: docs/architecture/plugins/expo.md, "Slots and contributions".
 const providers = slot.list<ProviderSpec>({
 	source: SOURCE,
 	name: "providers",
@@ -144,8 +120,6 @@ const entryImports = slot.list<TsImportSpec>({
 	sortBy: (a, b) => a.source.localeCompare(b.source),
 });
 
-// Resolved Metro dev-server port. Defaults to Expo's 8081; flows into the
-// localhost CORS origin contributed to the `api` plugin.
 const devServerPort = slot.value<number, ExpoOptions>({
 	source: SOURCE,
 	name: "devServerPort",
@@ -155,7 +129,6 @@ const devServerPort = slot.value<number, ExpoOptions>({
 	},
 });
 
-// null with `routes: false`: docs/architecture/slot-catalog.md, "`expo.slots.*` (the `expo` plugin)".
 const routesPagesDir = slot.derived({
 	source: SOURCE,
 	name: "routesPagesDir",
@@ -165,7 +138,6 @@ const routesPagesDir = slot.derived({
 	},
 });
 
-// The not-found page contributed by a design system: docs/architecture/plugins/expo.md, "Routes".
 const notFoundRoute = slot.value<string | null>({
 	source: SOURCE,
 	name: "notFoundRoute",
@@ -173,7 +145,6 @@ const notFoundRoute = slot.value<string | null>({
 	seed: () => null,
 });
 
-// The route file for an unmatched address: docs/architecture/plugins/expo.md, "Routes".
 const notFoundFile = slot.derived({
 	source: SOURCE,
 	name: "notFoundFile",
@@ -188,8 +159,6 @@ const notFoundFile = slot.derived({
 	},
 });
 
-// EAS build profile names (`eas build --profile <name>`). Consumed by the
-// `expo build` command to validate the requested profile and pick a default.
 const easBuildProfiles = slot.value<string[], ExpoOptions>({
 	source: SOURCE,
 	name: "easBuildProfiles",
@@ -224,8 +193,6 @@ const expoConfig = slot.derived({
 		const slug = appSlug(ctx.app.name);
 		const routesEnabled = inp.pagesDir !== null;
 		const bundleId = buildBundleId(ctx.app.domain, slug);
-		// expo-router is listed as a config plugin so its native deep-link setup
-		// runs during prebuild; only when routing is enabled.
 		const basePlugins: ExpoConfigPlugin[] = routesEnabled
 			? [{ name: "expo-router" }, ...inp.plugins]
 			: inp.plugins;
@@ -249,12 +216,10 @@ const entrySource = slot.derived({
 		aggregateEntry({
 			imports: inp.imports,
 			providers: inp.providers,
-			// entry.tsx lives in `.slotform/`, so the app dir is one level up.
 			appContextPath: inp.pagesDir === null ? null : `../${inp.pagesDir}`,
 		}),
 });
 
-// The app's typed routes, `.slotform/routes.d.ts`; null when routing is off.
 const routesDtsSource = slot.derived({
 	source: SOURCE,
 	name: "routesDtsSource",
@@ -262,8 +227,6 @@ const routesDtsSource = slot.derived({
 	compute: (inp, ctx): string | null =>
 		inp.pagesDir === null ? null : buildRoutesDts(ctx.cwd, inp.pagesDir),
 });
-
-// ── Command helpers ────────────────────────────────────────────────
 
 interface RunResult {
 	ok: boolean;
@@ -287,33 +250,20 @@ export const expo = plugin("expo", {
 		expo: `~${expoVersion}`,
 		...sdkVersions([
 			"expo-router",
-			// expo-router's required peer.
 			"react-native-screens",
 			"react",
-			// expo and expo-router's optional peer: unnamed, an install takes the
-			// newest, which wants a newer react than the SDK's.
 			"react-dom",
 			"react-native",
-			// expo-application is required for every generated src/lib/api.ts: docs/architecture/plugins/expo.md, "Dependencies".
 			"expo-application",
-			// Android's `userInterfaceStyle` needs it, or the app ignores the light
-			// and dark setting.
 			"expo-system-ui",
-			// The generated entry's `StatusBar`.
 			"expo-status-bar",
 		]),
 	},
 	devDependencies: {
 		"eas-cli": `^${EAS_CLI_FLOOR}`,
-		// React's types back the app's JSX (`react/jsx-runtime`); without it a
-		// consumer's `tsconfig.app.json` can't resolve the automatic runtime.
 		"@types/react": "^19.3.0",
-		// `babel.config.cjs` runs it over the app's code and @slotform/* (Babel
-		// resolves the plugin from the consumer).
 		"babel-plugin-react-compiler": "^1.0.0",
 	},
-	// Expo cache + prebuild outputs (continuous native generation regenerates
-	// ios/ + android/ on demand via `slotform expo prebuild`).
 	gitignore: [".expo", "ios", "android"],
 
 	guide: [
@@ -391,8 +341,6 @@ export const expo = plugin("expo", {
 				const port = await ctx.resolve(devServerPort);
 				const args = ["expo", "start", "--port", String(port)];
 				if (flags.clear) args.push("--clear");
-				// Expo's TypeScript setup rewrites the generated tsconfig.json
-				// (`extends`, `include`), which Slotform owns.
 				const { ok } = runInherit(args, ctx.cwd, {
 					...ctx.env,
 					EXPO_NO_TYPESCRIPT_SETUP: "1",
@@ -485,20 +433,17 @@ export const expo = plugin("expo", {
 	contributes: (self) => [
 		api.slots.nativeScheme.contribute(() => deepLinkScheme(self)),
 
-		// Metro's localhost origin, unless app.origins is set (`!== undefined`, so `[]` stays locked): docs/architecture/plugins/api.md, "Local and dev origins".
 		api.slots.devCorsOrigins.contribute(async (ctx) => {
 			if (ctx.app.origins !== undefined) return undefined;
 			const port = await ctx.resolve(self.slots.devServerPort);
 			return `http://localhost:${port}`;
 		}),
 
-		// The client version gate, dormant without a floor: docs/architecture/plugins/expo.md, "Version gate".
 		api.slots.middlewareEntries.contribute(
 			async (ctx): Promise<MiddlewareSpec | undefined> => {
 				const floors = versionGateFloors(self.options.minNativeBuild);
 				if (!floors) return undefined;
 				const { ios, android } = floors;
-				// Scope, the worker's own prefixes: docs/architecture/plugins/expo.md, "Version gate".
 				const prefixes = await ctx.resolve(api.slots.routePrefixes);
 				return {
 					imports: [
@@ -539,7 +484,6 @@ export const expo = plugin("expo", {
 			},
 		),
 
-		// The gate's telemetry dataset: docs/architecture/plugins/expo.md, "Version gate".
 		cloudflare.slots.bindings.contribute((ctx) => {
 			if (!versionGateFloors(self.options.minNativeBuild)) return undefined;
 			return {
@@ -549,18 +493,15 @@ export const expo = plugin("expo", {
 			};
 		}),
 
-		// The two config files are .cjs: docs/architecture/plugins/expo.md, "Config files are .cjs".
 		emitArtifact(`${GENERATED_DIR}/metro.config.cjs`, self.slots.metroConfig),
 		emitArtifact(`${GENERATED_DIR}/app.config.cjs`, self.slots.expoConfig),
 		emitArtifact(ENTRY_ARTIFACT, self.slots.entrySource),
 		emitArtifact(ROUTES_ARTIFACT, self.slots.routesDtsSource),
 
-		// The page for an unmatched address: docs/architecture/plugins/expo.md, "Routes".
 		cliSlots.artifactFiles.contribute(
 			async (ctx) => (await ctx.resolve(self.slots.notFoundFile)) ?? undefined,
 		),
 
-		// A route file added or removed during `slotform dev` retypes the hrefs.
 		cliSlots.devWatchers.contribute(async (ctx) => {
 			const pagesDir = await ctx.resolve(self.slots.routesPagesDir);
 			if (pagesDir === null) return undefined;
@@ -578,7 +519,6 @@ export const expo = plugin("expo", {
 			};
 		}),
 
-		// Consumer config plugins and their npm dependencies: docs/architecture/plugins/expo.md, "Dependencies".
 		self.slots.expoConfigPlugins.contribute(() =>
 			(self.options.configPlugins ?? []).map((p) => ({
 				name: p.name,
@@ -593,28 +533,23 @@ export const expo = plugin("expo", {
 			return Object.keys(deps).length > 0 ? deps : undefined;
 		}),
 
-		// Always emit the ambient-types reference: harmless without routing and
-		// needed by `tsconfig.app.json` whenever Expo is present.
 		cliSlots.artifactFiles.contribute(() => ({
 			path: EXPO_ENV_ARTIFACT,
 			content: EXPO_ENV_DTS,
 		})),
 
-		// package.json main points at the generated entry, write-once: docs/architecture/plugins/expo.md, "Generated files".
 		cliSlots.packageJsonFields.contribute(async (ctx) => {
 			const pagesDir = await ctx.resolve(self.slots.routesPagesDir);
 			if (pagesDir === null) return undefined;
 			return { main: ENTRY_ARTIFACT };
 		}),
 
-		// The root files the consumer owns: docs/architecture/plugins/expo.md, "Generated files".
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("metro.config.js.template", "metro.config.js"),
 		),
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("app.config.ts.template", "app.config.ts"),
 		),
-		// babel.config is .cjs: docs/architecture/plugins/expo.md, "Config files are .cjs".
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("babel.config.cjs.template", "babel.config.cjs"),
 		),
@@ -634,12 +569,10 @@ export const expo = plugin("expo", {
 			}),
 		),
 
-		// The scaffolded native API client: docs/architecture/plugins/expo.md, "API client".
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("lib-api.ts", "src/lib/api.ts"),
 		),
 
-		// Clean up the scaffolded root config files on `slotform remove expo`.
 		cliSlots.removeFiles.contribute(() => [
 			"metro.config.js",
 			"app.config.ts",

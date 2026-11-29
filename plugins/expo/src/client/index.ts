@@ -6,14 +6,12 @@ import {
 	CLIENT_PLATFORM_HEADER,
 } from "../version-gate-shared.ts";
 
-// The build number comes off the native module: docs/architecture/plugins/expo.md, "Version gate".
 function currentPlatform(): "ios" | "android" | null {
 	return Platform.OS === "ios" || Platform.OS === "android"
 		? Platform.OS
 		: null;
 }
 
-// versionHeaders never throws, the gate fails open: docs/architecture/plugins/expo.md, "Version gate".
 function versionHeaders(): Record<string, string> {
 	const build = Application.nativeBuildVersion;
 	const platform = currentPlatform();
@@ -26,16 +24,10 @@ function versionHeaders(): Record<string, string> {
 
 const updateRequired = createStore(undefined);
 
-// This module only carries the signal; native-ui draws the update wall:
-// docs/architecture/plugins/native-ui.md, "Update wall".
 export function onUpdateRequired(cb: () => void): () => void {
 	return updateRequired.subscribe(cb);
 }
 
-// `input` may already be a `Request` carrying its own headers (the oRPC link
-// used by `@slotform/api/client` constructs one), so this merges
-// rather than replaces, keeping Content-Type and any caller-supplied
-// headers intact.
 export function createVersionGatedFetch(
 	base: typeof fetch = fetch,
 ): typeof fetch {

@@ -4,8 +4,6 @@ The Expo/React Native target for `slotform`. Generates the Metro config, the Exp
 config and the expo-router entry, and mounts a native app on the same worker
 the `api` plugin generates for the web.
 
-How it is built: [docs/architecture/plugins/expo.md](../../docs/architecture/plugins/expo.md).
-
 ## Install
 
 ```bash

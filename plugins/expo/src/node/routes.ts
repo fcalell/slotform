@@ -2,8 +2,6 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { GENERATED_LINE } from "./codegen.ts";
 
-// The app's typed routes: docs/architecture/plugins/expo.md, "Routes".
-
 interface RequireContext {
 	keys(): string[];
 }
@@ -39,8 +37,6 @@ export function buildRoutesDts(root: string, appDir: string): string {
 			{ cause: error },
 		);
 	}
-	// expo-router is the one the generator resolves, so the route files are
-	// read by the rules that generator was built against.
 	const server: RouterServer = serverRequire(
 		"./build/typed-routes/generate.js",
 	);
