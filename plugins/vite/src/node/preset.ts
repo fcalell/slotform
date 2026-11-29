@@ -5,10 +5,6 @@ import type { Plugin } from "vite";
 
 export { excludedImportsPlugin } from "./excluded.ts";
 
-// The generated paths resolve against the working directory, the consumer root
-// every `slotform` command runs Vite from.
-
-// `virtual:slotform-providers` and its pass-through stub: docs/architecture/plugins/vite.md, "Preset".
 export function providersPlugin(): Plugin {
 	const id = "virtual:slotform-providers";
 	const stub = `\0${id}`;
@@ -26,7 +22,6 @@ export function providersPlugin(): Plugin {
 	};
 }
 
-// `virtual:slotform-schema`, which the `api` plugin always writes: docs/architecture/plugins/vite.md, "Preset".
 export function schemaPlugin(): Plugin {
 	const path = resolve(`${GENERATED_DIR}/schema.ts`);
 	return {

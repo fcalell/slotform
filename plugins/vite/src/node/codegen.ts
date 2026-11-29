@@ -9,7 +9,6 @@ import {
 } from "@slotform/cli/ast";
 import type { ViteConfigValues } from "../types.ts";
 
-// Renders a Vite config module from the resolved `vite.slots.*` values: docs/architecture/plugins/vite.md, "How it works".
 export function renderViteConfig(values: ViteConfigValues): string {
 	const imports: TsImportSpec[] = dedupeImports([
 		{ source: "node:url", named: ["fileURLToPath"] },
@@ -49,7 +48,6 @@ export function renderViteConfig(values: ViteConfigValues): string {
 				],
 			},
 		},
-		// Named so `slotform link` clears it: docs/architecture/consumer-project.md, "A linked app".
 		{ key: "cacheDir", value: { kind: "string", value: VITE_CACHE_DIR } },
 		{ key: "publicDir", value: { kind: "string", value: "../public" } },
 		{
@@ -116,7 +114,6 @@ export function renderViteConfig(values: ViteConfigValues): string {
 					key: name,
 					value: {
 						kind: "string",
-						// `name` is a key just read from the object; the index read types it possibly undefined.
 						value: values.clientHeaders[name] as string,
 					},
 				})),
@@ -220,7 +217,6 @@ export function renderViteConfig(values: ViteConfigValues): string {
 			value: { kind: "object", properties: resolveProps },
 		});
 	}
-	// `.tsx` optimizer extension: docs/architecture/plugins/vite.md, "Singletons and the optimizer".
 	const exclude = [...new Set(values.optimizeExclude)];
 	configProps.push({
 		key: "optimizeDeps",

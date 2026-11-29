@@ -4,8 +4,6 @@ Framework-agnostic Vite lifecycle plugin for the `slotform` framework. Renders `
 
 **Stack:** Vite (internal -- consumers don't import it)
 
-How it is built: [docs/architecture/plugins/vite.md](../../docs/architecture/plugins/vite.md).
-
 ## Install
 
 ```bash
