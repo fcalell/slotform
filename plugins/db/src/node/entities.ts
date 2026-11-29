@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The entity vocabulary sweep and what it skips: docs/architecture/plugins/db.md, "Entity vocabulary".
 const VALUE_DECL_RE =
 	/export\s+(?:declare\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/g;
 const EXPORT_LIST_RE =
@@ -11,7 +10,7 @@ function parseExportList(body: string): string[] {
 	const names: string[] = [];
 	for (const rawItem of body.split(",")) {
 		const item = rawItem.trim();
-		if (!item || item.startsWith("type ")) continue; // `export { type Foo, bar }`
+		if (!item || item.startsWith("type ")) continue;
 		const asMatch = item.match(
 			/^[A-Za-z_$][A-Za-z0-9_$]*\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*)$/,
 		);
@@ -26,8 +25,6 @@ function parseExportList(body: string): string[] {
 	return names;
 }
 
-// Returns `null` when the schema file doesn't exist or has no value exports
-// — the caller then contributes no entity names.
 export function extractSchemaEntities(cwd: string): readonly string[] | null {
 	const schemaPath = join(cwd, "src", "schema", "index.ts");
 	if (!existsSync(schemaPath)) return null;

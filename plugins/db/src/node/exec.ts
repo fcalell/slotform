@@ -1,8 +1,5 @@
 import { spawnSync } from "node:child_process";
 
-// Shared synchronous shell-out used by every drizzle-kit / wrangler invocation
-// in the node layer. Throws with combined stderr/stdout on a non-zero exit so
-// callers surface the tool's own error text.
 export function runCommand(
 	command: string,
 	args: string[],

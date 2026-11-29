@@ -1,8 +1,5 @@
 import { z } from "zod";
 
-// `.superRefine` enforces the dialect's required option at parse time, so the
-// input type keeps both `databaseId` and `path` optional: `db({ dialect: "d1" })`
-// type-checks and fails at the runtime check with the option's name.
 export const dbOptionsSchema = z
 	.object({
 		dialect: z.enum(["d1", "sqlite"]),
@@ -31,5 +28,4 @@ export const dbOptionsSchema = z
 
 export type DbOptions = z.input<typeof dbOptionsSchema>;
 
-// The options with their defaults applied, as every command and contribution receives them.
 export type ResolvedDbOptions = z.output<typeof dbOptionsSchema>;

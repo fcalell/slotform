@@ -26,7 +26,6 @@ import {
 } from "./recreate.ts";
 import { executeSql, MIGRATIONS_TABLE, migrationsApply } from "./wrangler.ts";
 
-// The sqlite file a command works on: docs/architecture/plugins/db.md, "Local dev push".
 export function sqliteFile(
 	cwd: string,
 	options: ResolvedDbOptions,
@@ -43,7 +42,6 @@ export function sqliteFile(
 	return resolve(cwd, file);
 }
 
-// The local database a command works on, as its log names it.
 export function localTarget(
 	cwd: string,
 	options: ResolvedDbOptions,
@@ -54,9 +52,6 @@ export function localTarget(
 		: "the local D1";
 }
 
-// drizzle-kit neither creates the file's directory nor fails without it
-// (a push into a missing `./data` reports success and writes nothing), so
-// the directory is made first.
 function sqliteLocalUrl(
 	cwd: string,
 	options: ResolvedDbOptions,
@@ -68,7 +63,6 @@ function sqliteLocalUrl(
 	return url;
 }
 
-// The miniflare D1 filename, derived exactly: docs/architecture/plugins/cloudflare.md, "Local state".
 const MINIFLARE_D1_DIR = `${LOCAL_PERSIST}/v3/d1/miniflare-D1DatabaseObject`;
 
 function miniflareD1Path(cwd: string, databaseId: string): string {
@@ -87,8 +81,6 @@ function miniflareD1Path(cwd: string, databaseId: string): string {
 	return join(cwd, MINIFLARE_D1_DIR, `${id}.sqlite`);
 }
 
-// The sqlite file the running `wrangler dev` worker reads. Miniflare creates
-// it lazily, so a fresh project materializes it with a no-op query first.
 function ensureMiniflareD1(
 	cwd: string,
 	databaseId: string,
@@ -111,28 +103,21 @@ export async function pushSchemaLocal(
 	env: NodeJS.ProcessEnv,
 ): Promise<void> {
 	assertSqliteDriver();
-	// `drizzle-kit push` writes to the dev SQLite file; the lock serializes it
-	// across processes, so SQLite's per-file lock does not surface as "database
-	// is locked" when `slotform db push` runs while `slotform dev`'s schema watcher fires.
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const configDir = join(cwd, DB_KIT_DIR);
 		mkdirSync(configDir, { recursive: true });
 
-		// Push targets the miniflare D1 that wrangler dev reads: docs/architecture/plugins/cloudflare.md, "Local state".
-		// The local database is disposable (`slotform db reset`).
 		const dbUrl =
 			options.dialect === "d1"
 				? ensureMiniflareD1(cwd, options.databaseId ?? "", env)
 				: sqliteLocalUrl(cwd, options, env);
 
 		const configPath = join(configDir, "drizzle.config.ts");
-		// Full-text tables stay out of push's view: docs/architecture/plugins/db.md, "Local dev push".
 		const fts = loadFtsDefinitions(cwd, env);
 		const ftsNames = new Set([
 			...fts.map((d) => d.name),
 			...(await existingFtsNames(resolve(cwd, dbUrl))),
 		]);
-		// Wrangler's migrations table stays out of push's view: docs/architecture/plugins/db.md, "Local dev push".
 		writeDrizzleConfig(configPath, {
 			schema: "./src/schema/index.ts",
 			dbCredentials: { url: dbUrl },
@@ -144,17 +129,12 @@ export async function pushSchemaLocal(
 	});
 }
 
-// `custom` writes an empty migration for hand-written SQL (drizzle-kit's
-// `--custom`) in place of the schema diff, named `name`.
 export async function generateMigrations(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
 	{ custom = false, name }: { custom?: boolean; name?: string } = {},
 ): Promise<Array<{ name: string; sql: string }>> {
-	// The new migrations are the files the directory gains across the run, so
-	// the listing, drizzle-kit generate and the second listing hold the lock
-	// together: no other migration writer adds a file in between.
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const dir = migrationsDir(cwd, options);
 		const existing = new Set(migrationFiles(dir));
@@ -188,8 +168,6 @@ export async function generateMigrations(
 		const before = columnsBefore(dir);
 		runDrizzleKit(cwd, kit, env, { createOnConflict: true });
 
-		// Full-text indexes are not in drizzle's snapshot, so they migrate as
-		// custom migrations of their own, after the tables they read.
 		const fts = loadFtsDefinitions(cwd, env);
 		const after = columnsBefore(dir);
 		for (const entry of newSql()) {
@@ -233,24 +211,17 @@ export async function applyMigrationsRemote(
 		throw new Error("Cannot apply remote migrations: no databaseId configured");
 	}
 
-	// Wrangler reads every file under `migrations_dir` to compute the
-	// pending list. Hold the lock so a concurrent `generateMigrations` can't
-	// write a half-flushed file into the dir while wrangler is enumerating.
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		migrationsApply(cwd, databaseName, "remote", env);
 	});
 }
 
-// `scratch` is a screens-serve run's database: docs/architecture/plugins/db.md, "Seed".
 export async function applyMigrationsLocal(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
 ): Promise<void> {
-	// Both branches read the migrations dir; the sqlite branch additionally
-	// writes journal entries against the local DB. Serialize against any
-	// other migration-writing path under the same lock.
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		if (options.dialect === "sqlite") {
 			assertSqliteDriver();
@@ -275,7 +246,6 @@ export async function applyMigrationsLocal(
 			);
 		}
 
-		// Local migrations share wrangler's --config and --persist-to: docs/architecture/plugins/cloudflare.md, "Local state".
 		migrationsApply(cwd, databaseName, "local", env, scratch);
 	});
 }

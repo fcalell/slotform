@@ -14,9 +14,6 @@ import {
 import { runCommand } from "./exec.ts";
 import { migrationFiles } from "./layout.ts";
 
-// Declared indexes are read in a fresh process: docs/architecture/plugins/db.md, "Full-text indexes".
-// One index exported under two names is one definition; two indexes of one
-// name are two, which `assertUnique` refuses.
 const LOADER = `
 const [file, key] = process.argv.slice(1);
 const mod = await import(file);
@@ -48,7 +45,6 @@ export function loadFtsDefinitions(
 	);
 	const at = stdout.lastIndexOf("@@slotform-fts@@");
 	if (at < 0) return [];
-	// LOADER prints the definitions the schema carries, which ftsTable built.
 	return JSON.parse(
 		stdout.slice(at + "@@slotform-fts@@".length),
 	) as FtsDefinition[];
@@ -64,8 +60,6 @@ function assertUnique(defs: FtsDefinition[]): void {
 	}
 }
 
-// What the committed migrations leave behind, per index: the hash of the
-// newest definition migrated, or gone once a drop migration followed it.
 export function migratedFts(migrationsDir: string): Map<string, string> {
 	const state = new Map<string, string>();
 	for (const file of migrationFiles(migrationsDir)) {
@@ -87,8 +81,6 @@ interface FtsMigration {
 	sql: string;
 }
 
-// The custom migrations the declared indexes still need: one per index that is
-// new, changed or no longer declared.
 export function pendingFtsMigrations(
 	declared: FtsDefinition[],
 	migrated: Map<string, string>,
@@ -112,8 +104,6 @@ export function pendingFtsMigrations(
 	return out;
 }
 
-// Where a migration's SQL rebuilds `table` (SQLite's copy, drop and rename): the
-// index of its `DROP TABLE`, or -1.
 function rebuildAt(sql: string, table: string): number {
 	const name = table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 	return sql.search(
@@ -121,7 +111,6 @@ function rebuildAt(sql: string, table: string): number {
 	);
 }
 
-// Resync after a content-table rebuild: docs/architecture/plugins/db.md, "Full-text indexes".
 export function resyncRecreatedContent(
 	sql: string,
 	declared: FtsDefinition[],
@@ -135,7 +124,6 @@ export function resyncRecreatedContent(
 	return out;
 }
 
-// The trigger check: docs/architecture/plugins/db.md, "Full-text indexes".
 export function deadFtsTriggers(
 	migrationsDir: string,
 	declared: FtsDefinition[],
@@ -167,8 +155,6 @@ interface Row {
 	sql: string | null;
 }
 
-// The full-text indexes a database holds, declared or not: drizzle-kit must
-// not offer to drop them.
 export async function existingFtsNames(file: string): Promise<string[]> {
 	if (!existsSync(file)) return [];
 	const { default: Database } = await import("better-sqlite3");
@@ -189,7 +175,6 @@ export function ftsTablesFilter(names: string[]): string[] {
 	return names.flatMap((n) => [n, ...ftsShadowTables(n)]).map((t) => `!${t}`);
 }
 
-// Push brings the indexes to the declared ones: docs/architecture/plugins/db.md, "Full-text indexes".
 export async function applyFtsLocal(
 	cwd: string,
 	file: string,

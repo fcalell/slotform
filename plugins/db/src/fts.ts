@@ -9,25 +9,17 @@ import {
 	text,
 } from "drizzle-orm/sqlite-core";
 
-// Full-text index, its handle and DDL: docs/architecture/plugins/db.md, "Full-text indexes".
-
 export const FTS_KEY_NAME = "@slotform/db/fts";
 export const FTS_KEY = Symbol.for(FTS_KEY_NAME);
 
 const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
 
-// Everything `slotform db` needs to create, sync and migrate one index.
 export interface FtsDefinition {
-	// The virtual table's name.
 	name: string;
-	// The content table's name.
 	content: string;
-	// The indexed columns' names in the content table, in index order.
 	columns: string[];
-	// The statement that creates the virtual table (no trailing `;`).
 	create: string;
 	triggers: { name: string; sql: string }[];
-	// Identity of the whole definition; a migration carries it as a marker.
 	hash: string;
 }
 
@@ -35,19 +27,10 @@ export interface FtsTableOptions<
 	TContent extends SQLiteTable,
 	TColumn extends keyof TContent["_"]["columns"] & string,
 > {
-	// Content table key: docs/architecture/plugins/db.md, "Full-text indexes".
 	content: TContent;
-	// The content table's columns to index, by property name.
 	columns: readonly [TColumn, ...TColumn[]];
-	// Prefix lengths to index for `term*` queries (search-as-you-type), e.g.
-	// `[2, 3]`. Each length costs index size and write time; none by default.
 	prefix?: readonly number[];
-	// FTS5 tokenizer. The default folds case and diacritics ("Beyonce" finds
-	// "Beyoncé"); `"porter unicode61 remove_diacritics 2"` adds English stemming and
-	// `"trigram"` makes any substring match.
 	tokenize?: string;
-	// The content table's integer column that addresses its rows in the index.
-	// Defaults to its integer primary key.
 	rowid?: keyof TContent["_"]["columns"] & string;
 }
 
@@ -87,9 +70,6 @@ type FtsNumber<TName extends string, TKey extends string> = SQLiteColumn<{
 	generated: undefined;
 }>;
 
-// The index as a selectable: the indexed columns by the content table's property
-// names, `rowid` (the content row's key, to join on) and `rank` (bm25 with equal
-// weights, lower is better).
 export type FtsTable<
 	TName extends string,
 	TColumn extends string,
@@ -120,7 +100,6 @@ export type FtsTable<
 
 const q = (name: string): string => `\`${name.replace(/`/g, "``")}\``;
 
-// An index's triggers, by the event each follows on the content table.
 const TRIGGER_EVENTS = ["ai", "ad", "au"] as const;
 const triggerName = (
 	name: string,
@@ -128,7 +107,6 @@ const triggerName = (
 ): string => `${name}_${event}`;
 const str = (value: string): string => `'${value.replace(/'/g, "''")}'`;
 
-// FNV-1a: a change detector for a definition, not a security hash.
 function fnv1a(input: string): string {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < input.length; i++) {
@@ -161,8 +139,6 @@ function buildFtsDefinition(input: {
 	const target = `${q(name)}(${q(name)}, ${q("rowid")}, ${cols})`;
 	const add = `INSERT INTO ${q(name)}(${q("rowid")}, ${cols}) VALUES (${fresh("new")});`;
 	const remove = `INSERT INTO ${target} VALUES ('delete', ${fresh("old")});`;
-	// Only a write to an indexed column re-indexes the row: a play count or a
-	// rating on a 50k-row table never touches the index.
 	const watched = [rowid, ...columns].map(q).join(", ");
 
 	const body = {
@@ -187,20 +163,16 @@ const dropTriggers = (name: string): string[] =>
 		(event) => `DROP TRIGGER IF EXISTS ${q(triggerName(name, event))};`,
 	);
 
-// The index's triggers and a rebuild of it from the content rows already there.
 const triggersAndRebuild = (def: FtsDefinition): string[] => [
 	...def.triggers.map((t) => `${t.sql};`),
 	`INSERT INTO ${q(def.name)}(${q(def.name)}) VALUES ('rebuild');`,
 ];
 
-// The statements that put a definition in force on a database where the
-// content table exists.
 const creationStatements = (def: FtsDefinition): string[] => [
 	`${def.create};`,
 	...triggersAndRebuild(def),
 ];
 
-// The index's triggers created again, after a copy of its content table took them.
 const resyncStatements = (def: FtsDefinition): string[] => [
 	...dropTriggers(def.name),
 	...triggersAndRebuild(def),
@@ -235,13 +207,10 @@ export function ftsDropMigrationSql(name: string): string {
 	])}`;
 }
 
-// Resync after a table copy: docs/architecture/plugins/db.md, "Full-text indexes".
 export function ftsResyncSql(def: FtsDefinition): string {
 	return join(resyncStatements(def));
 }
 
-// Statements for a live database, run in one transaction: the idempotent
-// converge `slotform dev` runs after each push. `state` is what the database holds.
 export function ftsConvergeStatements(
 	def: FtsDefinition,
 	state: { table: string | null; triggers: Map<string, string> },
@@ -287,15 +256,6 @@ function rowidColumn(
 	return only.name;
 }
 
-// Declares a full-text index over `content`:
-//
-//   export const taskSearch = ftsTable("task_search", {
-//     content: tasks,
-//     columns: ["title", "owner", "notes"],
-//     prefix: [2, 3],
-//   });
-//
-// Generate, push and query: docs/architecture/plugins/db.md, "Full-text indexes".
 export function ftsTable<
 	const TName extends string,
 	TContent extends SQLiteTable,
@@ -304,7 +264,6 @@ export function ftsTable<
 	name: TName,
 	options: FtsTableOptions<TContent, TColumn>,
 ): FtsTable<TName, TColumn> {
-	// getTableColumns is keyed by the table's property names; TContent is generic.
 	const contentColumns = getTableColumns(options.content) as Record<
 		string,
 		SQLiteColumn
@@ -341,8 +300,6 @@ export function ftsTable<
 	selection.rowid = integer("rowid").notNull();
 	selection.rank = real("rank").notNull();
 
-	// The selection is built at runtime from the column list, so the compiler sees
-	// neither its shape nor FtsTable's columns.
 	const view = sqliteView(
 		name,
 		selection as Record<string, never>,
@@ -351,8 +308,6 @@ export function ftsTable<
 	return view;
 }
 
-// `fts MATCH query`, the condition that selects the rows a query finds. The
-// query is FTS5 syntax: pass user-typed text through `ftsQuery` first.
 export function match(
 	fts: { readonly [FTS_KEY]: FtsDefinition },
 	query: string,
@@ -360,9 +315,6 @@ export function match(
 	return sql`${sql.identifier(fts[FTS_KEY].name)} MATCH ${query}`;
 }
 
-// The relevance score, lower is better: `orderBy(bm25(taskSearch))`. Weights
-// per column (default 1) rank a hit in a title above one in an notes:
-// `bm25(taskSearch, { title: 10, owner: 5 })`.
 export function bm25<TName extends string, TColumn extends string>(
 	fts: FtsTable<TName, TColumn>,
 	weights?: Partial<Record<TColumn, number>>,
@@ -370,14 +322,12 @@ export function bm25<TName extends string, TColumn extends string>(
 	const def = fts[FTS_KEY];
 	const name = sql.identifier(def.name);
 	if (!weights) return sql<number>`bm25(${name})`;
-	// FtsTable's columns are keyed by the generic TColumn, which `key` is not.
 	const view = fts as unknown as Record<string, SQLiteColumn>;
 	const values = Object.keys(weights).map((key) => {
 		const column = view[key];
 		if (!column) throw new Error(`bm25: "${def.name}" has no column "${key}"`);
 		return [
 			column.name,
-			// `key` comes from Object.keys, which types it string.
 			(weights as Record<string, number>)[key] ?? 1,
 		] as const;
 	});
@@ -389,7 +339,6 @@ export function bm25<TName extends string, TColumn extends string>(
 	)})`;
 }
 
-// The matched text of one column with each hit wrapped in `open` and `close`.
 export function highlight<TName extends string, TColumn extends string>(
 	fts: FtsTable<TName, TColumn>,
 	column: TColumn,
@@ -397,7 +346,6 @@ export function highlight<TName extends string, TColumn extends string>(
 	close: string,
 ): SQL<string> {
 	const def = fts[FTS_KEY];
-	// FtsTable's columns are keyed by the generic TColumn, which `column` is.
 	const index = def.columns.indexOf(
 		((fts as unknown as Record<string, SQLiteColumn>)[column] as SQLiteColumn)
 			.name,
@@ -405,10 +353,6 @@ export function highlight<TName extends string, TColumn extends string>(
 	return sql<string>`highlight(${sql.identifier(def.name)}, ${sql.raw(String(index))}, ${open}, ${close})`;
 }
 
-// Turns what a person typed into an FTS5 query that cannot be a syntax error:
-// every word must appear, and with `prefix` (the default) the last may be
-// unfinished, so "daft pu" finds "Daft Punk". `null` when nothing searchable
-// was typed, since FTS5 refuses an empty query.
 export function ftsQuery(
 	input: string,
 	{ prefix = true }: { prefix?: boolean } = {},

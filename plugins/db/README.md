@@ -4,8 +4,6 @@ Database plugin for the `slotform` framework. Wraps Drizzle ORM over Cloudflare 
 SQLite file: the worker's `db` client, the `slotform db` commands, the local dev push, the deploy's
 migration checks and steps.
 
-How it is built: [docs/architecture/plugins/db.md](../../docs/architecture/plugins/db.md).
-
 ## Install
 
 ```bash

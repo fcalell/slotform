@@ -10,18 +10,10 @@ import { DB_KIT_DIR } from "./layout.ts";
 import { sqliteFile } from "./push.ts";
 import { executeSqlFile } from "./wrangler.ts";
 
-// D1 caps a single prepared statement at 100 bound parameters. We inline
-// literals (wrangler `d1 execute --file` takes no bound params), so the cap
-// doesn't bind us directly, but we still chunk multi-row inserts by the same
-// budget to keep each statement small and well within D1's limits.
 const MAX_PARAMS_PER_STATEMENT = 100;
 
 type SqlPrimitive = string | number | bigint | boolean | null | Uint8Array;
 
-// A table's seed data, already introspected: DB table/column names and driver
-// values (drizzle's `mapToDriverValue` applied). Rows carry only the columns a
-// consumer provided (omitted columns fall to their SQL DEFAULT); primary-key
-// columns are always present.
 export interface TableSeedSpec {
 	table: string;
 	pkColumns: string[];
@@ -62,11 +54,6 @@ function cell(row: Record<string, SqlPrimitive>, column: string): SqlPrimitive {
 	return value === undefined ? null : value;
 }
 
-// One or more INSERT statements for `rows`, grouped by which columns each row
-// provides (so a row omitting a defaulted column keeps its DEFAULT rather than
-// being forced to NULL). When `pkColumns` is set, each statement upserts on the
-// primary key; otherwise it's a plain insert (the caller has already cleared
-// the table).
 function insertStatements(
 	table: string,
 	rows: Array<Record<string, SqlPrimitive>>,
@@ -117,7 +104,6 @@ function insertStatements(
 	return statements;
 }
 
-// The prune is a DELETE ... NOT IN: docs/architecture/plugins/db.md, "Seed".
 function pruneStatement(
 	table: string,
 	pkColumns: string[],
@@ -135,7 +121,6 @@ function pruneStatement(
 	return `DELETE FROM ${ident(table)} WHERE (${target}) NOT IN (${keep});`;
 }
 
-// The seed SQL builder: docs/architecture/plugins/db.md, "Seed".
 export function buildSeedSql(
 	specs: TableSeedSpec[],
 	{ prune = true }: { prune?: boolean } = {},
@@ -188,10 +173,6 @@ export function describeSeed(
 	});
 }
 
-// Introspect a drizzle table + its seed rows into a `TableSeedSpec`. Maps JS
-// property names to DB column names and applies each column's driver mapping
-// (Date → epoch, boolean → 0/1, json → text). Cross-instance-safe: drizzle keys
-// its internals with `Symbol.for`, so the consumer's tables read correctly here.
 function tableToSpec(
 	table: SQLiteTable,
 	rows: Array<Record<string, unknown>>,
@@ -221,9 +202,7 @@ function tableToSpec(
 					`Seed for table "${tableName}": unknown column "${jsKey}"`,
 				);
 			}
-			// An `undefined` value is an omitted column, as drizzle's insert reads it: its SQL default applies.
 			if (value === undefined) continue;
-			// mapToDriverValue returns unknown; a driver value is one of SqlPrimitive.
 			out[column.name] =
 				value === null
 					? null
@@ -243,21 +222,14 @@ function tableToSpec(
 	return { table: tableName, pkColumns: [...pkNames], rows: specRows };
 }
 
-// Prune on a remote seed is opt-in: plugins/db/guide/seed.md, "When it runs".
 interface LoadedSeed {
 	specs: TableSeedSpec[];
 	prune: boolean;
 }
 
-// Import the consumer's `src/schema/seed.ts` (node strips its types, as it
-// does for `slotform.config.ts`) and introspect it. Returns `null` when no seed file exists.
-// Each load imports a fresh URL: Node's ESM cache would hand a long-running
-// `slotform dev` the file as it was at the first load. The modules it imports
-// (the schema) stay cached.
 export async function loadSeed(cwd: string): Promise<LoadedSeed | null> {
 	const seedPath = join(cwd, "src", "schema", "seed.ts");
 	if (!existsSync(seedPath)) return null;
-	// The consumer's module: `default` and `prune` are checked below.
 	const mod = (await import(
 		`${pathToFileURL(seedPath).href}?t=${Date.now()}`
 	)) as {
@@ -276,14 +248,11 @@ export async function loadSeed(cwd: string): Promise<LoadedSeed | null> {
 		);
 	}
 	return {
-		// `defineSeed` returns SeedEntry[]; Array.isArray cannot see the element type.
 		specs: (entries as SeedEntry[]).map((e) => tableToSpec(e.table, e.rows)),
 		prune: mod.prune === true,
 	};
 }
 
-// `null` when there's no seed file or it produces no statements. `remote` builds
-// what a deploy would run: it prunes only when the seed file opts in.
 async function buildSeedSqlFromCwd(
 	cwd: string,
 	{ remote = false }: { remote?: boolean } = {},
@@ -294,7 +263,6 @@ async function buildSeedSqlFromCwd(
 	return sql.length ? sql : null;
 }
 
-// Where the seed applies: docs/architecture/plugins/db.md, "Seed".
 export async function applySeed(
 	cwd: string,
 	options: ResolvedDbOptions,
@@ -313,7 +281,6 @@ export async function applySeed(
 		const { default: Database } = await import("better-sqlite3");
 		const db = new Database(sqliteFile(cwd, options, env, opts.scratch));
 		try {
-			// The prune relies on the schema's `ON DELETE` actions, which run only with foreign keys on.
 			db.pragma(BUSY_TIMEOUT);
 			db.pragma(FOREIGN_KEYS);
 			db.transaction(() => db.exec(sql))();

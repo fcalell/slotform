@@ -1,6 +1,3 @@
-// Conditions, ordering, aggregates, relations, the SQL template tag, and the
-// table and view introspection a helper reads a table through (its columns,
-// its name, whether a value is one).
 export {
 	and,
 	asc,
@@ -41,8 +38,6 @@ export {
 	sum,
 } from "drizzle-orm";
 
-// Table definition, its introspection (indexes, keys, checks), and a second
-// reference to a table for a self-join or a correlated subquery
 export {
 	alias,
 	blob,
@@ -73,10 +68,6 @@ import {
 	type ViewBuilder,
 } from "drizzle-orm/sqlite-core";
 
-// A view's body with declared columns: raw `sql`, a query builder, or the
-// callback that makes one. drizzle's `ManualViewBuilder.as` takes `sql` only
-// (plugins/db/guide/schema.md), so a builder is turned into its `sql` here; the
-// declared columns stay the view's typed shape.
 type ViewBody =
 	| SQL
 	| TypedQueryBuilder<never>
@@ -90,10 +81,6 @@ export interface ColumnsViewBuilder<
 	as(body: ViewBody): ReturnType<ManualViewBuilder<TName, TColumns>["as"]>;
 }
 
-// A view over a query: `sqliteView("name").as((qb) => qb.select()...)` (the
-// columns are the select's), or with declared columns over `sql` or a builder:
-// `sqliteView("name", { id: text("id") }).as(sql\`select ...\`)`. `.existing()`
-// declares a view the database already holds.
 export function sqliteView<TName extends string>(
 	name: TName,
 ): ViewBuilder<TName>;
@@ -121,7 +108,6 @@ export function sqliteView(
 	};
 }
 
-// Plugin declarations name drizzle types through this module: docs/architecture/plugins/db.md, "Type resolution".
 export type {
 	InferInsertModel,
 	InferSelectModel,
@@ -136,10 +122,6 @@ export type {
 	SQLiteTableWithColumns,
 } from "drizzle-orm/sqlite-core";
 
-// Seed authoring surface for `src/schema/seed.ts`. `seedTable` pins each row to
-// its table's insert model (typed against the schema, no column mapping, no
-// SQL); `defineSeed` collects the entries. `slotform db seed` introspects these
-// into idempotent upsert/prune SQL.
 export interface SeedEntry {
 	table: SQLiteTable;
 	rows: Array<Record<string, unknown>>;
@@ -149,8 +131,6 @@ export function seedTable<T extends SQLiteTable>(
 	table: T,
 	rows: Array<InferInsertModel<T>>,
 ): SeedEntry {
-	// InferInsertModel<T> is a generic object type, which the compiler will not
-	// widen to a string-keyed record.
 	return { table, rows: rows as Array<Record<string, unknown>> };
 }
 
@@ -158,8 +138,5 @@ export function defineSeed(entries: SeedEntry[]): SeedEntry[] {
 	return entries;
 }
 
-// Full-text search (FTS5) over a table: declare the index in the schema with
-// `ftsTable`, query it with `match`, `bm25` and `highlight`, and turn typed
-// text into a safe query with `ftsQuery`. Page: `guide/fts.md`.
 export type { FtsTable } from "./fts.ts";
 export { bm25, ftsQuery, ftsTable, highlight, match } from "./fts.ts";

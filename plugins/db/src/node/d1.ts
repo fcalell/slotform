@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 
-// The placeholder database ID: docs/architecture/plugins/db.md, "Deploy checks".
 export const D1_PLACEHOLDER_ID = "YOUR_D1_DATABASE_ID";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -9,9 +8,6 @@ type D1CreateResult =
 	| { ok: true; id: string; name: string }
 	| { ok: false; error: string };
 
-// Shells `wrangler d1 create` and extracts the new database's id. Returns a
-// discriminated result so the caller owns user-facing messaging (this module
-// stays log-free — it's a pure node helper).
 export function createD1Database(
 	name: string,
 	env: NodeJS.ProcessEnv,
@@ -42,9 +38,7 @@ export function createD1Database(
 		const parsed = JSON.parse(stdout);
 		const id = parsed.uuid ?? parsed.database_id ?? parsed.id;
 		if (id) return { ok: true, id, name };
-	} catch {
-		// Fall back to UUID regex extraction from human-readable output.
-	}
+	} catch {}
 
 	const match = stdout.match(UUID);
 	if (match) return { ok: true, id: match[0], name };
@@ -55,7 +49,6 @@ export function createD1Database(
 	};
 }
 
-// The database ID guard: docs/architecture/plugins/db.md, "Deploy checks".
 export function assertDeployableDatabaseId(
 	databaseId: string | undefined,
 ): void {

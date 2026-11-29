@@ -1,7 +1,5 @@
 import { newestSnapshot } from "./layout.ts";
 
-// The table-copy rewrite: docs/architecture/plugins/db.md, "drizzle-kit".
-
 /** The columns of each table in the newest drizzle snapshot of a migrations dir, or none where there is no snapshot. */
 export function columnsBefore(
 	migrationsDir: string,
@@ -27,7 +25,7 @@ const unquote = (name: string): string =>
 const COPY =
 	/INSERT INTO `__new_(\w+)`\(([^)]*)\) SELECT ([^;]*?) FROM `(\w+)`;/g;
 
-/** The migration with each table copy's column lists cut to the columns the table had before it. Pairs `("a", "b")` and `"a", "b"` stay pairs: the target and the source list are cut together. A migration with no copy, or a copy of a table the snapshot does not hold, is returned as it is. */
+/** The migration with each table copy's column lists cut to the columns the table had before it. */
 export function copyOnlyExisting(
 	sql: string,
 	before: Map<string, ReadonlySet<string>>,
@@ -58,7 +56,7 @@ export function copyOnlyExisting(
 const INDEX =
 	/(CREATE (?:UNIQUE )?INDEX `\w+` ON `(\w+)` \()(.*)(\)(?: WHERE [^\n]*)?;)/g;
 
-/** The migration with an index expression written as the SQL it is. drizzle-kit writes an expression index (``index().on(sql`${t.title} collate nocase`)``) as it is when it creates the table, but when it rebuilds the table it quotes the whole expression as a column name (`` `"title" collate nocase` ``), which SQLite reads as a missing column. An item in an index's list that names no column of its table, in the newest snapshot, is an expression: its quotes come off. */
+/** The migration with an index expression written as the SQL it is. drizzle-kit writes an expression index (``index().on(sql`${t.title} collate nocase`)``) as it is when it creates the table, but when it rebuilds the table it quotes the whole expression as a column name (`` `"title" collate nocase` ``), which SQLite reads as a missing column. */
 export function expressionIndexes(
 	sql: string,
 	columns: Map<string, ReadonlySet<string>>,

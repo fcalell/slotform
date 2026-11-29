@@ -18,10 +18,8 @@ import {
 	type Snapshot,
 } from "./layout.ts";
 
-// The destructive marker: docs/architecture/plugins/db.md, "Deploy checks".
 const ALLOW_DESTRUCTIVE_MARKER = "slotform:allow-destructive";
 
-// Drift paths stay relative to cwd: docs/architecture/plugins/db.md, "drizzle-kit".
 const DRIFT_DIR = `${DB_KIT_DIR}/drift`;
 const DRIFT_CONFIG = `${DB_KIT_DIR}/drift.config.ts`;
 
@@ -31,9 +29,6 @@ interface DropReport {
 	views: string[];
 }
 
-// Drops present in `prev` and gone in `next`. A dropped table subsumes its
-// columns (only the table is reported, not each column). Deterministically
-// ordered so the explainer reads the same across runs.
 function diffSnapshots(prev: Snapshot, next: Snapshot): DropReport {
 	const prevTables = prev.tables ?? {};
 	const nextTables = next.tables ?? {};
@@ -44,7 +39,7 @@ function diffSnapshots(prev: Snapshot, next: Snapshot): DropReport {
 	const columns: { table: string; column: string }[] = [];
 	for (const [table, def] of Object.entries(prevTables)) {
 		const nextTable = nextTables[table];
-		if (!nextTable) continue; // whole-table drop already reported
+		if (!nextTable) continue;
 		const nextColumns = nextTable.columns ?? {};
 		for (const column of Object.keys(def.columns ?? {})) {
 			if (!(column in nextColumns)) columns.push({ table, column });
@@ -88,7 +83,7 @@ function formatDropReport(migration: string, report: DropReport): string {
 	].join("\n");
 }
 
-/** The newest schema change's unacknowledged drops, formatted; null when it drops nothing or carries the marker. The newest schema change is the newest migration whose snapshot differs from its predecessor's: a custom migration (an index, a backfill) after it leaves the snapshot as it was. Docs: docs/architecture/plugins/db.md, "Deploy checks". */
+/** The newest schema change's unacknowledged drops, formatted; null when it drops nothing or carries the marker. */
 export function formatUnacknowledgedDrops(
 	cwd: string,
 	options: ResolvedDbOptions,
@@ -114,7 +109,7 @@ export function formatUnacknowledgedDrops(
 	return null;
 }
 
-/** The drift problem, formatted: the schema, or a full-text index, changed with no committed migration; null when the migrations match. Docs: docs/architecture/plugins/db.md, "Deploy checks". */
+/** The drift problem, formatted: the schema, or a full-text index, changed with no committed migration; null when the migrations match. */
 export function formatDrift(
 	cwd: string,
 	options: ResolvedDbOptions,
@@ -130,7 +125,6 @@ export function formatDrift(
 		if (existsSync(dir)) cpSync(dir, driftAbs, { recursive: true });
 		const before = migrationFiles(driftAbs).length;
 
-		// Config paths stay relative to cwd: docs/architecture/plugins/db.md, "drizzle-kit".
 		writeDrizzleConfig(configAbs, {
 			schema: "./src/schema/index.ts",
 			out: `./${DRIFT_DIR}`,
@@ -176,7 +170,7 @@ export function formatDeadTriggers(
 	].join("\n");
 }
 
-/** The first committed migration that fails to build a database from nothing, applied in order to a scratch in-memory sqlite, as `slotform db apply` and a fresh deploy would; null when all apply. A statement SQLite refuses (a rebuilt table's index on a column it lacks, an empty custom migration) is reported with its migration. */
+/** The first committed migration that fails to build a database from nothing, applied in order to a scratch in-memory sqlite, as `slotform db apply` and a fresh deploy would; null when all apply. */
 export function formatFailedMigration(
 	cwd: string,
 	options: ResolvedDbOptions,

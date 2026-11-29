@@ -3,15 +3,10 @@ import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { BUSY_TIMEOUT, FOREIGN_KEYS, WAL } from "./pragmas.ts";
 
-// One cache serves every TSchema; each caller's schema is its own, so the
-// lookup casts the client back.
 const cache = new Map<string, unknown>();
 
-// How often a long-running process lets SQLite refresh its query-planner
-// statistics (`PRAGMA optimize` is cheap when nothing changed).
 const OPTIMIZE_EVERY_MS = 2 * 60 * 60 * 1000;
 
-// The connection pragmas: docs/architecture/plugins/db.md, "Database on the node target".
 const PRAGMAS = [
 	WAL,
 	"synchronous = NORMAL",
@@ -32,9 +27,6 @@ export function createClient<TSchema extends Record<string, unknown>>(
 
 	const sqlite = new Database(filePath);
 	for (const pragma of PRAGMAS) sqlite.pragma(pragma);
-	// SQLite's recommendation for a long-lived connection: on open, check every
-	// table (0x10000), not just those this connection will touch, and analyze the
-	// stale ones (0x02) from a bounded sample (analysis_limit) so it stays fast.
 	sqlite.pragma("analysis_limit = 400");
 	sqlite.pragma("optimize = 0x10002");
 	keepOptimized(sqlite);
@@ -44,16 +36,11 @@ export function createClient<TSchema extends Record<string, unknown>>(
 	return db;
 }
 
-// Query-planner statistics drift as the data does: `PRAGMA optimize` refreshes
-// the ones that did, periodically while the process runs and once more when
-// it ends. The timer never keeps the process alive.
 function keepOptimized(sqlite: Database.Database): void {
 	const optimize = () => {
 		try {
 			if (sqlite.open) sqlite.pragma("optimize");
-		} catch {
-			// a busy or closing database skips this round
-		}
+		} catch {}
 	};
 	setInterval(optimize, OPTIMIZE_EVERY_MS).unref();
 	process.once("exit", optimize);

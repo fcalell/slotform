@@ -29,21 +29,16 @@ import {
 import { applySeed, describeSeed, loadSeed } from "./node/seed.ts";
 import { dbOptionsSchema } from "./types.ts";
 
-// The schema import, file form: docs/architecture/plugins/db.md, "Schema import".
 const SCHEMA_IMPORT: TsImportSpec = {
 	source: "../src/schema/index.ts",
 	namespace: "schema",
 };
 
-// The modules whose tables the scaffolded schema re-exports: a plugin that
-// owns tables contributes its schema subpath, so they migrate with the app's.
 const schemaModules = slot.list<string>({
 	source: "db",
 	name: "schemaModules",
 });
 
-// The template's first blank line ends its import block; the re-exports
-// stand there, as `guide/schema.md` shows them.
 function withReexports(template: string, modules: string[]): string {
 	if (modules.length === 0) return template;
 	const end = template.indexOf("\n\n");
@@ -51,7 +46,6 @@ function withReexports(template: string, modules: string[]): string {
 	return `${template.slice(0, end)}\n\n${lines}${template.slice(end)}`;
 }
 
-// What the CLI hands an init prompt: `select` and `text` of its prompt API.
 interface InitPromptCtx {
 	prompt: {
 		select: <T>(
@@ -72,8 +66,6 @@ export const db = plugin("db", {
 
 	requires: ["api"],
 
-	// The migrations tool: an optional peer of the plugin, so an install that only
-	// runs the app holds none of it (and none of its esbuilds).
 	devDependencies: {
 		"drizzle-kit": "^0.31.11",
 	},
@@ -209,9 +201,6 @@ export const db = plugin("db", {
 					);
 					if (!ok) return;
 				}
-				// Wipes the local worker state, the local D1 with it. Hold the
-				// lock while we tear down so a concurrent push/generate doesn't
-				// write into a half-deleted directory.
 				await withMigrationLock(migrationLockPath(ctx.cwd), async () => {
 					const { rmSync } = await import("node:fs");
 					rmSync(join(ctx.cwd, LOCAL_PERSIST), {
@@ -296,7 +285,6 @@ export const db = plugin("db", {
 	},
 
 	contributes: (self) => {
-		// One coalescing latch per cwd, scoped to the graph: docs/architecture/plugins/db.md, "Local dev push".
 		const schemaPushes = new Map<string, () => Promise<void>>();
 		const schemaPush = ({
 			cwd,
@@ -309,7 +297,6 @@ export const db = plugin("db", {
 			}
 			return push;
 		};
-		// Read when a slot resolves: the init prompt graph runs contributes over unparsed `{}` options.
 		const migrationsPath = () =>
 			posix.normalize(self.options.migrations).replace(/\/$/, "");
 		const d1 = () => self.options.dialect === "d1";
@@ -318,7 +305,6 @@ export const db = plugin("db", {
 			cliSlots.initPrompts.contribute(() => ({
 				plugin: "db",
 				ask: async (ctx) => {
-					// PromptSpec types its ctx as unknown; the CLI passes its prompt API.
 					const { prompt } = ctx as InitPromptCtx;
 					const dialect = await prompt.select("Database dialect:", [
 						{ label: "D1 (Cloudflare)", value: "d1" as const },
@@ -348,7 +334,6 @@ export const db = plugin("db", {
 				};
 			}),
 
-			// The D1 binding, d1 only, with a required migrationsDir: docs/architecture/plugins/db.md, "Slots and contributions".
 			cloudflare.slots.bindings.contribute(() => {
 				if (!d1()) return undefined;
 				const databaseId = self.options.databaseId;
@@ -362,8 +347,6 @@ export const db = plugin("db", {
 				};
 			}),
 
-			// The sqlite runtime opens the file its env var names; the
-			// configured `path` is that var's dev default.
 			api.slots.env.contribute(() => {
 				if (self.options.dialect !== "sqlite" || !self.options.path) {
 					return undefined;
@@ -371,12 +354,8 @@ export const db = plugin("db", {
 				return { name: self.options.fileVar, devDefault: self.options.path };
 			}),
 
-			// The node server applies the committed migrations before it listens, from
-			// the source or from the copy the bundle (`slotform build`) carries, so the
-			// box needs no CLI.
 			node.slots.bootEntries.contribute(() => {
 				if (self.options.dialect !== "sqlite") return undefined;
-				// The migrations' place beside the bundle.
 				const bundled = "migrations";
 				return {
 					name: "db-migrate",
@@ -409,8 +388,6 @@ export const db = plugin("db", {
 						{
 							from: self.options.migrations,
 							to: bundled,
-							// The journal and the statements; drizzle-kit's snapshots only
-							// diff the next generate.
 							only: (path) =>
 								path.endsWith(".sql") || path === "meta/_journal.json",
 						},
@@ -418,7 +395,6 @@ export const db = plugin("db", {
 				};
 			}),
 
-			// One runtime module per dialect: docs/architecture/plugins/db.md, "Runtime".
 			api.slots.pluginRuntimes.contribute(
 				async (ctx): Promise<PluginRuntimeEntry> => {
 					const hasSchema = await ctx.fileExists("src/schema");
@@ -457,8 +433,6 @@ export const db = plugin("db", {
 				},
 			),
 
-			// Schema namespace import — gated on the schema directory existing,
-			// same as the runtime entry's `schema` option.
 			api.slots.workerImports.contribute(
 				async (ctx): Promise<TsImportSpec | undefined> => {
 					const hasSchema = await ctx.fileExists("src/schema");
@@ -466,7 +440,6 @@ export const db = plugin("db", {
 				},
 			),
 
-			// The entity vocabulary handoff: docs/architecture/plugins/db.md, "Entity vocabulary".
 			api.slots.entities.contribute(async (ctx) => {
 				const hasSchema = await ctx.fileExists("src/schema");
 				if (!hasSchema) return undefined;
@@ -474,8 +447,6 @@ export const db = plugin("db", {
 				return names ? [...names] : undefined;
 			}),
 
-			// The schema push at `slotform dev` Ready time, through the latch the
-			// schema watcher below shares.
 			cliSlots.devReadySetup.contribute((ctx) => {
 				const push = schemaPush(ctx);
 				return {
@@ -488,7 +459,6 @@ export const db = plugin("db", {
 				};
 			}),
 
-			// Seed at Ready, after the schema push: docs/architecture/plugins/db.md, "Seed".
 			cliSlots.devReadySetup.contribute((ctx) => ({
 				name: "db-seed",
 				run: async () => {
@@ -499,7 +469,6 @@ export const db = plugin("db", {
 				},
 			})),
 
-			// A schema save re-pushes into the local database the running worker reads.
 			cliSlots.devWatchers.contribute((ctx) => {
 				const push = schemaPush(ctx);
 				return {
@@ -528,7 +497,6 @@ export const db = plugin("db", {
 				},
 			})),
 
-			// The screens-serve scratch database: docs/architecture/plugins/db.md, "Seed".
 			screens.slots.serveSteps.contribute((ctx) => ({
 				name: "database",
 				run: async (serve) => {
@@ -552,7 +520,6 @@ export const db = plugin("db", {
 				},
 			})),
 
-			// The deploy contributions, d1 only (each reads the dialect when it resolves): docs/architecture/plugins/db.md, "Deploy checks".
 			...[
 				cliSlots.deployChecks.contribute(() => {
 					if (!d1()) return undefined;
@@ -560,8 +527,6 @@ export const db = plugin("db", {
 					return undefined;
 				}),
 
-				// `slotform db check`'s checks, each refusing the deploy before the
-				// build or any migration touches the cloud.
 				...MIGRATION_CHECKS.map((check) =>
 					cliSlots.deployChecks.contribute((ctx) => {
 						if (!d1()) return undefined;
@@ -571,9 +536,6 @@ export const db = plugin("db", {
 					}),
 				),
 
-				// Lists the committed migrations for the deploy plan; the
-				// "Database migrations" step below applies the ones still pending
-				// remotely (wrangler's journal decides), so the action does nothing.
 				cliSlots.deployChecks.contribute((ctx) => {
 					if (!d1()) return undefined;
 					const files = migrationFiles(migrationsDir(ctx.cwd, self.options));
@@ -597,9 +559,6 @@ export const db = plugin("db", {
 						: undefined,
 				),
 
-				// Lists the seeded tables and what the remote seed does to rows
-				// outside the seed, so the deploy plan (printed even where no
-				// confirm runs) states it. The "Database seed" step owns the run.
 				cliSlots.deployChecks.contribute(async (ctx) => {
 					if (!d1()) return undefined;
 					const seed = await loadSeed(ctx.cwd);
@@ -614,7 +573,6 @@ export const db = plugin("db", {
 					};
 				}),
 
-				// The deploy-time seed: docs/architecture/plugins/db.md, "Seed".
 				cliSlots.deploySteps.contribute(async (ctx) => {
 					if (!d1() || !(await ctx.fileExists("src/schema/seed.ts")))
 						return undefined;
@@ -632,8 +590,6 @@ export const db = plugin("db", {
 
 			cliSlots.removeFiles.contribute(() => ["src/schema/", migrationsPath()]),
 
-			// drizzle-kit writes the migrations (snapshots, journal) in its own
-			// format: generated, so Biome skips them.
 			cliSlots.lintIgnore.contribute(() => migrationsPath()),
 		];
 	},
