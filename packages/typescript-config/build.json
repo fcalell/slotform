@@ -13,10 +13,5 @@
 		"verbatimModuleSyntax": true
 	},
 	"include": ["${configDir}/src"],
-	"exclude": [
-		"${configDir}/src/ui",
-		"${configDir}/src/**/*.tsx",
-		"${configDir}/src/**/*.test.ts",
-		"${configDir}/src/**/__fixtures__"
-	]
+	"exclude": ["${configDir}/src/ui", "${configDir}/src/**/*.tsx"]
 }
