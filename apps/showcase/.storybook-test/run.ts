@@ -43,7 +43,9 @@ const files = chosen.flatMap((c) =>
 );
 const states = STATES.filter((state) =>
 	chosen.some((c) =>
-		examples.some((example) => c.examples.get(example)?.includes(state)),
+		examples.some((example) =>
+			c.examples.get(example)?.some((drawn) => drawn.state === state),
+		),
 	),
 );
 const shots = parseShots(values.shots, APP);

@@ -11,6 +11,19 @@ export const examples = {
 				onAct={() => {}}
 			/>
 		),
+		pending: {
+			render: () => (
+				<Button
+					label="Save changes"
+					onAct={() => new Promise<never>(() => {})}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Save changes" }),
+				);
+			},
+		},
 	},
 	download: {
 		rest: () => (

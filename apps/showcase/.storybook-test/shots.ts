@@ -47,7 +47,7 @@ const preview: Preview = {
 				}
 				if (shots)
 					await page.screenshot({
-						element: canvasElement,
+						...(parameters.page ? {} : { element: canvasElement }),
 						path: `${shots}/${String(parameters.shot)}-${width}.png`,
 					});
 			}

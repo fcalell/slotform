@@ -402,11 +402,13 @@ to fix, and a new term enters this page in the change that introduces it.
 
 ## Screens and checks
 
-- **check**: `pnpm check`, the repo's per-change check: type-check, tests and Biome, writing nothing.
+- **check**: `pnpm check`, the repo's per-change check: type-check, Biome and the comment check, writing nothing.
   A change is complete only once it passes. Avoid: gate. conventions
 - **showcase**: The private consumer in `apps/showcase` that shows the web components, holds the roster
-  scenes and is the first user of the screens workbench. showcase
-- **story**: One Storybook entry: a screen in a state.
+  examples and is the first user of the screens workbench. showcase
+- **story**: One Storybook entry: a screen in a state, or an example in a state.
+  showcase
+- **example**: One composition a consumer writes for a roster component, drawn once per state it can take. A state only a press reaches carries the press as a Storybook `play`. Avoid: scene.
   showcase
 - **topic page**: A guide page that holds the props of one group of components (a platform's `containers.md`, `controls.md`, `forms.md`), each component's props on one such page. Avoid: reference page.
   consumer project
