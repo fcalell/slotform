@@ -25,14 +25,29 @@ const MENU_GROUP = matrix({
 });
 export const menuGroup = cva(MENU_GROUP.base, MENU_GROUP);
 
+const DESTRUCTIVE = "text-danger";
+
 const MENU_LABEL = matrix({
 	base: "",
 	variants: {
 		kind: {
 			act: "",
-			destructive: "text-danger",
+			destructive: DESTRUCTIVE,
 		},
 	},
 	defaultVariants: { kind: "act" },
 });
 export const menuLabel = cva(MENU_LABEL.base, MENU_LABEL);
+
+const MENU_GLYPH = matrix({
+	base: "",
+	variants: {
+		kind: {
+			act: "text-ink-meta",
+			destructive: DESTRUCTIVE,
+			blocked: "text-ink-disabled",
+		},
+	},
+	defaultVariants: { kind: "act" },
+});
+export const menuGlyph = cva(MENU_GLYPH.base, MENU_GLYPH);

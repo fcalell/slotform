@@ -4,7 +4,9 @@ import { AvatarBase } from "../../atoms/avatar/base.tsx";
 import type { Closed } from "../../lib/closed.ts";
 
 interface AvatarProps extends Closed {
+	/** The person's name: the accessible name, and the initials of its first two words without an image (a short phrase). A selection paints the circle until its read lands. */
 	name: Datum<string>;
+	/** The image's URL; without it, or when it fails to load, the circle draws the initials. A selection paints the circle like a `name` does. */
 	src?: Datum<string | undefined>;
 }
 

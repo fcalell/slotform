@@ -1,4 +1,5 @@
 import { cva } from "class-variance-authority";
+import type { IconName } from "../icon-name.ts";
 import { COLOR_NAMES, type ColorName } from "../tokens.ts";
 
 const PLATFORMS = ["web", "native"] as const;
@@ -109,6 +110,7 @@ export const CARD = "rounded-card border border-edge bg-surface";
 export const CARD_PART = `p-pad ${CARD}`;
 
 export const IMAGE_FAILED_INK = "text-ink-meta";
+export const IMAGE_FAILED_GLYPH: IconName = "ImageOff";
 
 export const WIDE_SPANS =
 	"[&>[data-wide]]:col-span-full [&>:has([data-wide])]:col-span-full";

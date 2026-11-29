@@ -5,10 +5,12 @@ import { type Datum, dev, paints } from "@slotform/ui-core/read";
 import {
 	QR_CODE,
 	QR_CODE_FAILED,
-	QR_CODE_FAILED_GLYPH,
 	QR_CODE_INK,
 } from "@slotform/ui-core/roster/qr-code";
-import { IMAGE_FAILED_INK } from "@slotform/ui-core/roster/shared";
+import {
+	IMAGE_FAILED_GLYPH,
+	IMAGE_FAILED_INK,
+} from "@slotform/ui-core/roster/shared";
 import { useEffect, useMemo } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { PAINT_BOX } from "../../lib/paint.tsx";
@@ -45,7 +47,7 @@ export function QrCode({ value: given, label }: QrCodeProps) {
 				aria-label={label}
 				className={cn(QR_CODE, QR_CODE_FAILED, IMAGE_FAILED_INK)}
 			>
-				<Icon name={QR_CODE_FAILED_GLYPH} />
+				<Icon name={IMAGE_FAILED_GLYPH} />
 			</div>
 		);
 	return (

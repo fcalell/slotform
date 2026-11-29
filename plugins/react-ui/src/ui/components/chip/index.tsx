@@ -5,8 +5,11 @@ import { ChipBase } from "../../atoms/chip/base.tsx";
 import type { Closed } from "../../lib/closed.ts";
 
 interface ChipProps extends Closed {
+	/** The value (a word; truncates past the short measure). A selection paints the pill, inert, until its read lands. */
 	label: Datum<string>;
+	/** The family of values it belongs to, one hue per family across screens. A selection paints the pill like a `label` does. */
 	family: Datum<ChipFamily>;
+	/** Adds the remove act, a round disc closing the right end of the pill. */
 	onRemove?: () => void;
 }
 

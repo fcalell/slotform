@@ -5,13 +5,16 @@ import { createContext } from "react";
 import type { Act } from "./act.ts";
 
 export interface ToastOptions {
+	/** How the act it reports ended (`done`, the default): its glyph in the tone's ink. */
 	tone?: Tone;
+	/** A route (`{ label, href }`, an anchor) or a retry; never an undo. */
 	act?: Act | LinkAct;
 	/** Called once the toast has left, however it went. */
 	onGone?: () => void;
 }
 
 export interface ToastData extends ToastOptions {
+	/** What happened (a sentence; wraps). */
 	sentence: string;
 }
 

@@ -28,9 +28,13 @@ export function ChipBase({
 	painted,
 	quiet,
 }: {
+	/** The value (a word; truncates past the short measure). */
 	label: string;
+	/** The family of values it belongs to: the dot's hue; `neutral` draws no dot. */
 	family: ChipFamily;
+	/** Adds the remove act, a round disc closing the right end of the pill. */
 	onRemove?: () => void;
+	/** The pill while its value is not here: its box filled at a word's length, inert. */
 	painted?: boolean;
 	/** The label in the meta ink, the quietest a word has: a chip on a dimmed edge. */
 	quiet?: boolean;

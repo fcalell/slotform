@@ -18,8 +18,11 @@ export function AvatarBase({
 	src,
 	painted,
 }: {
+	/** The accessible name and the source of the initials. */
 	name: string;
+	/** The image's URL; without it, or when it fails to load, the initials draw. */
 	src?: string;
+	/** The circle while its person is not here: its box filled, nothing drawn in it. */
 	painted?: boolean;
 }) {
 	const [failed, setFailed] = useState<string>();

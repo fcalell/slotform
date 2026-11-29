@@ -10,7 +10,11 @@ import {
 	image,
 	imagePicture,
 } from "@slotform/ui-core/roster/image";
-import { IMAGE_FAILED_INK, text } from "@slotform/ui-core/roster/shared";
+import {
+	IMAGE_FAILED_GLYPH,
+	IMAGE_FAILED_INK,
+	text,
+} from "@slotform/ui-core/roster/shared";
 import { type CSSProperties, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
@@ -38,10 +42,15 @@ const KEYS = "contents";
 type Status = "pending" | "loaded" | "failed";
 
 interface PictureTileProps {
+	/** The picture's address. A selection paints the tile, inert, until its read lands. */
 	src: Datum<string>;
+	/** What the picture shows: the button's accessible name, the failed shape's words (a sentence; wraps). */
 	alt: string;
+	/** The frame's form: `thumb`, `mini`, `content` or `tile`. */
 	fit: ImageFit;
+	/** The box's aspect, or none for a thumbnail's square. */
 	box: CSSProperties | undefined;
+	/** A press on the loaded or waiting picture, with its address; absent, the tile is a picture to look at, with nothing to press. */
 	onOpen?: (src: string) => void;
 }
 
@@ -56,11 +65,12 @@ export function PictureTile({
 	const [named] = useSelections([given]);
 	const src = named.painted ? "" : named.value;
 	const [seen, setSeen] = useState<{ src: string; status: Status }>();
-	const status =
-		src === "" ? "failed" : seen?.src === src ? seen.status : "pending";
+	const known: Status = seen?.src === src ? seen.status : "pending";
+	const status = src === "" ? "failed" : known;
+	const pending = status === "pending";
 	const settle = (settled: Status) => setSeen({ src, status: settled });
 	const fetched = (node: HTMLImageElement | null) => {
-		if (node?.complete && status === "pending")
+		if (node?.complete && pending)
 			settle(node.naturalWidth > 0 ? "loaded" : "failed");
 	};
 	if (named.painted && !paints(named)) return null;
@@ -80,14 +90,17 @@ export function PictureTile({
 				title={fit === "content" ? undefined : alt}
 				className={cn(image({ fit, state: "error" }), FAILED, IMAGE_FAILED_INK)}
 			>
-				<Icon name="ImageOff" fit={fit === "mini" ? "meta" : undefined} />
+				<Icon
+					name={IMAGE_FAILED_GLYPH}
+					fit={fit === "mini" ? "meta" : undefined}
+				/>
 				{fit === "content" ? (
 					<span className={cn(text({ role: "meta" }), ALT)}>{alt}</span>
 				) : null}
 			</div>
 		);
 	const framed = cn(
-		image({ fit, state: status === "pending" ? "loading" : "rest" }),
+		image({ fit, state: pending ? "loading" : "rest" }),
 		IMAGE_BOX,
 	);
 	const picture = (
@@ -99,7 +112,7 @@ export function PictureTile({
 			onError={() => settle("failed")}
 			className={cn(
 				imagePicture({ fit }),
-				status === "pending" ? FETCHING : PICTURE,
+				pending ? FETCHING : PICTURE,
 				status === "loaded" && box && BOXED,
 				fit === "tile" && TOP,
 			)}
@@ -107,18 +120,14 @@ export function PictureTile({
 	);
 	if (!onOpen)
 		return (
-			<div
-				aria-busy={status === "pending" || undefined}
-				style={box}
-				className={framed}
-			>
+			<div aria-busy={pending || undefined} style={box} className={framed}>
 				{picture}
 			</div>
 		);
 	return (
 		<button
 			type="button"
-			aria-busy={status === "pending" || undefined}
+			aria-busy={pending || undefined}
 			onClick={() => onOpen(src)}
 			style={box}
 			className={cn(framed, PRESS)}
@@ -129,17 +138,23 @@ export function PictureTile({
 }
 
 interface PictureSteps {
+	/** Moves to the previous picture; undefined at the first, where the act is left out. */
 	onPrevious: (() => void) | undefined;
+	/** Moves to the next picture; undefined at the last, where the act is left out. */
 	onNext: (() => void) | undefined;
 }
 
 /** The full picture over the scrim, contain-fit inside the page inset, with a lifted Close act, Escape and a press outside; given steps, a lifted Previous and Next beside it and the arrow keys. */
 export function PictureView(props: {
+	/** Shows the view. */
 	open: boolean;
+	/** Runs when Close, Escape or a press outside asks to shut it. */
 	onClose: () => void;
 	/** The picture's address; a selection still to land draws no picture yet. */
 	src: Datum<string>;
+	/** What the picture shows: the view's name (a sentence). */
 	alt: string;
+	/** Adds a Previous and a Next act and the arrow keys. */
 	steps?: PictureSteps;
 }) {
 	const words = useWords();
@@ -148,12 +163,11 @@ export function PictureView(props: {
 	const src = named.painted ? undefined : named.value;
 	const step = (event: React.KeyboardEvent) => {
 		if (!steps) return;
-		const to =
-			event.key === "ArrowLeft"
-				? steps.onPrevious
-				: event.key === "ArrowRight"
-					? steps.onNext
-					: undefined;
+		const moves: Record<string, (() => void) | undefined> = {
+			ArrowLeft: steps.onPrevious,
+			ArrowRight: steps.onNext,
+		};
+		const to = moves[event.key];
 		if (!to) return;
 		event.preventDefault();
 		to();

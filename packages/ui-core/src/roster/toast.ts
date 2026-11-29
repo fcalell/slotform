@@ -1,26 +1,8 @@
-import { cva } from "class-variance-authority";
 import type { RosterEntry } from "./shared.ts";
-import { matrix } from "./shared.ts";
 
 export const toastEntry: RosterEntry = {
 	states: ["rest"],
 };
-
-const TOAST_STATE = matrix({
-	base: "",
-	variants: {
-		tone: {
-			active: "text-accent-ink",
-			running: "text-accent-ink",
-			waiting: "text-ink-meta",
-			idle: "text-ink-meta",
-			done: "text-ok",
-			attention: "text-warn",
-			failed: "text-danger",
-		},
-	},
-});
-export const toastState = cva(TOAST_STATE.base, TOAST_STATE);
 
 export const TOAST =
 	"w-toast pl-pad pr-gap py-gap gap-gap rounded-card bg-raised border border-edge-raised shadow-float";

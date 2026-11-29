@@ -1,7 +1,12 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu as Control } from "@base-ui/react/menu";
 import { cn } from "@slotform/ui-core/cn";
-import { menu, menuGroup, menuLabel } from "@slotform/ui-core/roster/menu";
+import {
+	menu,
+	menuGlyph,
+	menuGroup,
+	menuLabel,
+} from "@slotform/ui-core/roster/menu";
 import { OPTION_ROW } from "@slotform/ui-core/roster/picker";
 import { row } from "@slotform/ui-core/roster/row";
 import {
@@ -30,17 +35,12 @@ const ITEM = "flex items-center focus-visible:-outline-offset-2";
 const PRESS = "active:bg-wash-press";
 const BUTTON = "text-start focus-visible:bg-wash-hover";
 const GLYPH = "flex shrink-0";
-const GLYPH_INK = {
-	act: "text-ink-meta",
-	destructive: "text-danger",
-	blocked: "text-ink-disabled",
-} as const;
 const LABEL = "min-w-0 grow truncate";
 const LABEL_BLOCKED = "truncate text-ink-disabled";
 const TEXT = "flex flex-col min-w-0 grow";
 
-const blockedOf = (item: MenuEntry) =>
-	"blocked" in item ? item.blocked : undefined;
+const isBlocked = (item: Pick<MenuEntry, "blocked">) =>
+	item.blocked !== undefined;
 const destructiveOf = (item: MenuEntry) =>
 	"destructive" in item && item.destructive === true;
 
@@ -62,12 +62,13 @@ type Line = Pick<Act, "label" | "icon" | "blocked" | "destructive">;
 
 function ItemLine(props: { item: Line }) {
 	const { item } = props;
-	const blocked = item.blocked !== undefined;
+	const blocked = isBlocked(item);
 	const kind = item.destructive === true ? "destructive" : "act";
+	const ink = blocked ? "blocked" : kind;
 	return (
 		<>
 			{item.icon ? (
-				<span className={cn(GLYPH, GLYPH_INK[blocked ? "blocked" : kind])}>
+				<span className={cn(GLYPH, menuGlyph({ kind: ink }))}>
 					<Icon name={item.icon} />
 				</span>
 			) : null}
@@ -151,8 +152,11 @@ function Groups(props: {
 
 /** A pick standing in a menu: its row's words, why it cannot open (a blocked row with the reason under its label), and what opens it, handed the menu's trigger. Outside the package's exports. */
 export interface MenuOpens {
+	/** The row's words (a short phrase; truncates). */
 	label: string;
+	/** Why the pick cannot open (a sentence; wraps under the label): the row draws inert with it. */
 	blocked?: string;
+	/** Runs when the row is chosen, handed the menu's trigger to return focus to. */
 	onOpen: (from: HTMLElement | null) => void;
 }
 
@@ -164,9 +168,13 @@ export function MenuBase({
 	painted,
 	tabIndex,
 }: {
+	/** The trigger's accessible name and the menu's (a short phrase). */
 	label: string;
+	/** The touch sheet's title: the row's name. */
 	title: string;
+	/** The acts that run and the links that go; destructive ones stand last under a hairline. */
 	items: readonly MenuEntry[];
+	/** The trigger painted inert while its data is not here. */
 	painted?: boolean;
 	/** A pick standing in the menu, its row leading the items. */
 	opens?: MenuOpens;
@@ -180,7 +188,7 @@ export function MenuBase({
 	const pending = acting.pending !== undefined;
 	const [open, setOpen] = useState(false);
 	const [sheet] = useState(() => Dialog.createHandle<unknown>());
-	const pickBlocked = opens?.blocked !== undefined;
+	const pickBlocked = opens !== undefined && isBlocked(opens);
 	if (touch) {
 		return (
 			<>
@@ -241,10 +249,7 @@ export function MenuBase({
 											setOpen(false);
 											follow(event);
 										}}
-										className={cn(
-											rowOf(blockedOf(item) !== undefined, false),
-											BUTTON,
-										)}
+										className={cn(rowOf(isBlocked(item), false), BUTTON)}
 									>
 										<ItemLine item={item} />
 									</a>
@@ -253,17 +258,14 @@ export function MenuBase({
 										key={at}
 										type="button"
 										role="menuitem"
-										aria-disabled={item.blocked !== undefined || undefined}
+										aria-disabled={isBlocked(item) || undefined}
 										onClick={() => {
-											if (item.blocked !== undefined) return;
+											if (isBlocked(item)) return;
 											rememberOpener(expandedTrigger());
 											setOpen(false);
 											acting.attempt(at, item);
 										}}
-										className={cn(
-											rowOf(blockedOf(item) !== undefined, false),
-											BUTTON,
-										)}
+										className={cn(rowOf(isBlocked(item), false), BUTTON)}
 									>
 										<ItemLine item={item} />
 									</button>
@@ -328,7 +330,7 @@ export function MenuBase({
 											follow(event);
 										}}
 										className={(state) =>
-											rowOf(blockedOf(item) !== undefined, state.highlighted)
+											rowOf(isBlocked(item), state.highlighted)
 										}
 									>
 										<ItemLine item={item} />
@@ -341,9 +343,9 @@ export function MenuBase({
 											rememberOpener(expandedTrigger());
 											acting.attempt(at, item);
 										}}
-										disabled={item.blocked !== undefined}
+										disabled={isBlocked(item)}
 										className={(state) =>
-											rowOf(blockedOf(item) !== undefined, state.highlighted)
+											rowOf(isBlocked(item), state.highlighted)
 										}
 									>
 										<ItemLine item={item} />

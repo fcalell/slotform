@@ -4,6 +4,7 @@ import { CountBase } from "../../atoms/count/base.tsx";
 import type { Closed } from "../../lib/closed.ts";
 
 interface CountProps extends Closed {
+	/** The number, or its drawn form where it is capped. A selection paints the figure, inert, until its read lands. */
 	value: Datum<number | string>;
 }
 

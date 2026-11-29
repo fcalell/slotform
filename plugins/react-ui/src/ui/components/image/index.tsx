@@ -5,17 +5,23 @@ import type { Closed } from "../../lib/closed.ts";
 import { PictureTile, PictureView } from "./base.tsx";
 
 interface ImageBase extends Closed {
+	/** The picture's address. A selection paints the tile, inert, until its read lands. */
 	src: Datum<string>;
+	/** What the picture shows: the button's accessible name, the failed shape's words and the full view's name (a sentence; wraps in the failed shape). */
 	alt: string;
 }
 
 type ImageSize =
 	| {
+			/** A square tile at the thumbnail size, cover-cropped whatever the picture's shape. */
 			fit: "thumb";
+			/** A thumbnail is a square: it takes no aspect. */
 			aspect?: never;
 	  }
 	| {
+			/** The container's width at the picture's `aspect`, capped in height (the default). */
 			fit?: "content";
+			/** The picture's width over its height (`16 / 9`): its box stands at it in every state. */
 			aspect: number;
 	  };
 
