@@ -16,7 +16,7 @@ import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
 import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
 import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
-import { SheetCard } from "../../atoms/section/card.tsx";
+import { SHEET_CARD } from "../../atoms/section/card.tsx";
 import { type Act, wiringOf } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { useTouch } from "../../lib/media.ts";
@@ -197,10 +197,8 @@ function RuleRow<V extends string | null>({
 			</div>
 		);
 	else tail = <span>{last}</span>;
-	const Row = touch ? "div" : "li";
 	return (
-		<Row
-			role={touch ? "listitem" : undefined}
+		<li
 			className={cn(
 				RULE_ROW,
 				touch ? cn(RULE_CARD, STACKED) : cn(ROW, !onRemove && KEPT),
@@ -210,7 +208,7 @@ function RuleRow<V extends string | null>({
 			<span className={touch ? undefined : TERM}>{first}</span>
 			{middle}
 			{tail}
-		</Row>
+		</li>
 	);
 }
 
@@ -261,14 +259,11 @@ export function Rules<V extends string | null = string>({
 		return (
 			<div ref={hold} className={STACK}>
 				{rules.length > 0 ? (
-					// biome-ignore lint/a11y/useSemanticElements: a `ul` over the sheet's card cannot hold its `div`
-					<div role="list" className={GROUP_REGION}>
-						<SheetCard>
-							{rules.map((rule) => (
-								<Fragment key={rule.id}>{rowOf(rule)}</Fragment>
-							))}
-						</SheetCard>
-					</div>
+					<ul className={cn(GROUP_REGION, SHEET_CARD)}>
+						{rules.map((rule) => (
+							<Fragment key={rule.id}>{rowOf(rule)}</Fragment>
+						))}
+					</ul>
 				) : null}
 				{act ? (
 					<div data-rule-add="" className={ADD_WRAP}>

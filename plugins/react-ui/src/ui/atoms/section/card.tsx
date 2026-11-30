@@ -2,10 +2,10 @@ import { cn } from "@slotform/ui-core/cn";
 import { CARD_ROWS } from "@slotform/ui-core/roster/shared";
 import type { ReactNode, RefObject } from "react";
 
-const BOX = "shrink-0 overflow-hidden";
-
 export const DIVIDER =
 	"[&>:not(:last-child)]:relative [&>:not(:last-child)]:after:absolute [&>:not(:last-child)]:after:inset-x-0 [&>:not(:last-child)]:after:bottom-0 [&>:not(:last-child)]:after:h-px [&>:not(:last-child)]:after:bg-edge";
+
+export const SHEET_CARD = cn(CARD_ROWS, "shrink-0 overflow-hidden", DIVIDER);
 
 export const TREE_DIVIDER =
 	"[&>:not(:last-child)]:relative [&>:not(:last-child)]:after:absolute [&>:not(:last-child)]:after:end-0 [&>:not(:last-child)]:after:start-[calc(min(var(--rule-depth,0),1)*(var(--spacing-pad)-var(--spacing-hairline))+var(--rule-depth,0)*var(--spacing-stack))] [&>:not(:last-child)]:after:bottom-0 [&>:not(:last-child)]:after:h-px [&>:not(:last-child)]:after:bg-edge";
@@ -16,7 +16,7 @@ export function SheetCard(props: {
 	children: ReactNode;
 }) {
 	return (
-		<div ref={props.box} className={cn(CARD_ROWS, BOX, DIVIDER)}>
+		<div ref={props.box} className={SHEET_CARD}>
 			{props.children}
 		</div>
 	);
