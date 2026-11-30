@@ -33,25 +33,36 @@ import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { useLeaveGuard } from "../../lib/leave.ts";
-import { BusyMark, FrameBody, FrameLine, stillOf } from "../../lib/read.tsx";
+import {
+	BusyMark,
+	busyOf,
+	FrameBody,
+	FrameLine,
+	stillOf,
+} from "../../lib/read.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
 import type { ActionBarProps } from "../action-bar/index.tsx";
 import { Button } from "../button/index.tsx";
 import { Text } from "../text/index.tsx";
 
-const BAND = "flex flex-col";
-const AFTER = "flex flex-col";
+const STACK = "flex flex-col";
 const LEGEND = "flex items-center gap-gap";
 const SUMMARY_GLYPH = "flex shrink-0";
 const SUMMARY_TITLE = "min-w-0 truncate";
 const SUMMARY_ANSWERS = "min-w-0 grow truncate";
 
 interface FormGroup {
+	/** The group's name, on its band (a short phrase; wraps); without it the group is a run with no band. */
 	title?: string;
+	/** Under the title on the band (a sentence; wraps). */
 	description?: string;
+	/** The group's `FormField`s, its rows. */
 	fields: ReactNode;
+	/** What the group's fields hold, read once for the group's frame. */
 	read?: Selection<unknown>;
+	/** The fields' sentence when the group's `read` is empty. */
 	empty?: Empty;
+	/** Where a form that asks one step at a time stands at this group. */
 	step?: StepModel;
 }
 
@@ -59,11 +70,17 @@ type FormBar = ActionBarProps &
 	Pick<NonNullable<FormModel<ProcedureCall, Act>["bar"]>, "onBlocked">;
 
 interface FormBase extends Closed {
+	/** The acts that close the form, its last row under a hairline; the bar's filled act submits the form. */
 	bar?: FormBar;
+	/** `field`: each field commits itself, so the form draws no bar and asks nothing when its page is left. */
 	commit?: "submit" | "field";
+	/** What the form's fields hold, read once for the form's frame. */
 	read?: Selection<unknown>;
+	/** The fields' sentence when the `read`'s selection is empty. */
 	empty?: Empty;
+	/** What follows the fields at the card inset, the bar after it. */
 	after?: ReactNode;
+	/** A field holds a value other than its first: the form's leave stands edited. */
 	edited: boolean;
 }
 
@@ -73,9 +90,11 @@ export type FormFrameProps = FormBase &
 		| {
 				/** A flat run of `FormField`s, the form's rows. */
 				children?: ReactNode;
+				/** Not given with `children`. */
 				groups?: never;
 		  }
 		| {
+				/** Not given with `groups`. */
 				children?: never;
 				/** Groups of fields, each a run of the form's rows under its band (the title over the description), a hairline between the runs. */
 				groups: readonly FormGroup[];
@@ -92,12 +111,12 @@ function GroupBox(props: { group: FormGroup; arrived: boolean }) {
 		<div
 			role="group"
 			aria-labelledby={group.title ? id : undefined}
-			aria-busy={(frame.holds && frame.shape === "waiting") || undefined}
+			aria-busy={busyOf(frame)}
 			data-still={stillOf(frame)}
 			className={cn(FORM_GROUP, DIVIDER, fades && BLOCK_IN)}
 		>
 			{group.title || group.description ? (
-				<div className={cn(LIST_BAND, BAND)}>
+				<div className={cn(LIST_BAND, STACK)}>
 					{group.title ? (
 						<span id={id} className={cn(text({ role: "heading" }), LEGEND)}>
 							{group.title}
@@ -187,7 +206,7 @@ export function FormRows({
 				</FrameBody>
 			</div>
 			{after ? (
-				<div className={cn(SHEET_PARTS, AFTER, DIVIDER)}>{after}</div>
+				<div className={cn(SHEET_PARTS, STACK, DIVIDER)}>{after}</div>
 			) : null}
 		</>
 	);
@@ -234,7 +253,7 @@ export function FormShell(props: {
 			<form
 				onSubmit={(event) => event.preventDefault()}
 				onChange={touch.touch}
-				aria-busy={(frame.holds && frame.shape === "waiting") || undefined}
+				aria-busy={busyOf(frame)}
 				data-still={stillOf(frame)}
 				className={props.className}
 			>

@@ -138,6 +138,23 @@ export function SectionHead(props: {
 	const touch = useTouch();
 	const [lead, last] =
 		heading === undefined ? [[], []] : lastCharacter(partRuns(heading));
+	const drawnTitle = () => {
+		if (heading === undefined) {
+			return paints(named) ? <Painted role="title" /> : null;
+		}
+		if (touch && tally !== null) {
+			return (
+				<>
+					<RunText runs={lead} fit="name" bound wraps />
+					<span className={LAST}>
+						<RunText runs={last} fit="name" bound wraps />
+						<span className={LAST_COUNT}>{tally}</span>
+					</span>
+				</>
+			);
+		}
+		return <RunText runs={lead.concat(last)} fit="name" bound wraps />;
+	};
 	const shown = (
 		<>
 			<span
@@ -148,23 +165,7 @@ export function SectionHead(props: {
 					NAME,
 				)}
 			>
-				<span className={TITLE}>
-					{heading !== undefined ? (
-						touch && tally !== null ? (
-							<>
-								<RunText runs={lead} fit="name" bound wraps />
-								<span className={LAST}>
-									<RunText runs={last} fit="name" bound wraps />
-									<span className={LAST_COUNT}>{tally}</span>
-								</span>
-							</>
-						) : (
-							<RunText runs={lead.concat(last)} fit="name" bound wraps />
-						)
-					) : paints(named) ? (
-						<Painted role="title" />
-					) : null}
-				</span>
+				<span className={TITLE}>{drawnTitle()}</span>
 				{touch && heading !== undefined ? null : tally}
 			</span>
 			<BusyMark frame={frame} />

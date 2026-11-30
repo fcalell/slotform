@@ -1,6 +1,5 @@
-import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
-import type { IconLinkAct, Run } from "@slotform/ui-core/descriptors";
+import type { Run } from "@slotform/ui-core/descriptors";
 import type { ProcedureCall } from "@slotform/ui-core/form";
 import {
 	FrameHolds,
@@ -22,8 +21,8 @@ import {
 	PAGE_HEAD_SPACE,
 	ROWS_MEASURED,
 } from "@slotform/ui-core/roster/pane";
+import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
 import { type TrailPart, trailEnds } from "@slotform/ui-core/route";
-import type { Tone } from "@slotform/ui-core/tokens";
 import {
 	type ReactNode,
 	use,
@@ -32,7 +31,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { IconAct, MenuEntry } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import {
 	BackRoute,
@@ -47,19 +45,18 @@ import { useFootFocus, usePaneFocus } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { DistanceContext } from "../../lib/media.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
-import { FrameBody, stillOf } from "../../lib/read.tsx";
+import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { ItemHeaderBase, type ItemHeaderParts } from "../item-header/base.tsx";
-import type { PickOneProps } from "../picker/index.tsx";
 import { SheetDocked } from "../sheet/docked.tsx";
 import type { SheetProps } from "../sheet/index.tsx";
-import { PaneHead } from "./head.tsx";
+import { type PaneBar, PaneHead } from "./head.tsx";
 
 const PANE =
 	"@container/page group/pane flex flex-col min-h-0 grow basis-0 min-w-0";
 const RECORD_SCOPE = "record-scope";
-const BODY = "grow min-h-0 overflow-y-auto focus-visible:-outline-offset-2";
+const BODY = `grow min-h-0 ${SCROLL_Y}`;
 const GRID = "auto-rows-max content-start";
 const FLEX = "flex flex-col";
 const MEASURED =
@@ -76,24 +73,28 @@ export type RecordHead<V extends string | null = string> = ItemHeaderParts<V>;
 
 type PaneKindProps<V extends string | null> =
 	| {
+			/** Not given with `record`: the place's own Pane is titled by the place. */
 			title?: never;
+			/** Not given with `title`. */
 			record?: undefined;
 	  }
 	| {
+			/** The record's name, in the bar and over its head (a short phrase; wraps). */
 			title: Datum<Run>;
+			/** The parts of the record's head under the bar, given with `title`. */
 			record: RecordHead<V>;
 	  };
 
-interface PaneBase<P extends ProcedureCall> extends Closed {
-	noun?: string;
+interface PaneBase<P extends ProcedureCall> extends Closed, PaneBar {
+	/** The sentence the Pane's page says when its read answers not found, in place of the one `noun` words (a sentence, ending in a full stop). */
 	missing?: string;
-	acts?: readonly Offered<IconAct | IconLinkAct>[];
-	more?: Offered<readonly MenuEntry[]>;
-	context?: Omit<PickOneProps<string | null>, "fit">;
-	state?: Tone;
+	/** What docks at the Pane's foot, the body scrolling under it: a `Table`'s chosen bar, or a `Thread`'s composer. */
 	foot?: ReactNode;
+	/** A task over the foot: while it is `open` the sheet docks there in the foot's place. */
 	sheet?: SheetProps<P>;
+	/** The body's one child is a filler (a `Thread` or a `Canvas`) that takes the body's free height; without it the body is the two-column grid every Section's definition rows align to. */
 	fill?: boolean;
+	/** The Pane's sections, a sections gap apart; none stand while the `read` is empty and the Pane declares an `empty`. */
 	children?: ReactNode;
 }
 
@@ -105,7 +106,9 @@ export type PaneProps<
 	PaneKindProps<V> &
 	(
 		| {
+				/** Not given with `empty`. */
 				read?: undefined;
+				/** Not given without a `read`. */
 				empty?: never;
 		  }
 		| {
@@ -201,9 +204,7 @@ export function Pane<
 						<section
 							ref={setPaneNode}
 							aria-labelledby={named}
-							aria-busy={
-								(frame.holds && frame.shape === "waiting") || undefined
-							}
+							aria-busy={busyOf(frame)}
 							data-still={stillOf(frame)}
 							data-page=""
 							data-expanded={expanded ? "" : undefined}

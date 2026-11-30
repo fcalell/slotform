@@ -58,31 +58,26 @@ export function useDerivedForm<P extends ProcedureCall>(
 	);
 	const { bar, commit, read } = model;
 	const after = props.after?.(model.sent);
+	const standing = {
+		bar,
+		commit,
+		after,
+		read,
+		edited: model.edited,
+		empty: props.empty,
+	};
 	return {
 		outer: model.outer,
 		clear: model.clear,
 		frame: model.groups
 			? {
-					bar,
-					commit,
-					after,
-					read,
-					edited: model.edited,
-					empty: props.empty,
+					...standing,
 					groups: model.groups.map((group) => ({
 						...group,
 						fields: group.fields.map(drawn),
 					})),
 				}
-			: {
-					bar,
-					commit,
-					after,
-					read,
-					edited: model.edited,
-					empty: props.empty,
-					children: model.fields.map(drawn),
-				},
+			: { ...standing, children: model.fields.map(drawn) },
 	};
 }
 
@@ -92,6 +87,7 @@ function controlOf(field: FieldModel) {
 	const onText = (next: string) => set(next);
 	const onCommit = commit && ((next: string) => commit(next));
 	const done = commit ?? set;
+	const typed = { value: text, onChange: onText, onCommit };
 	switch (derived.control) {
 		case "switch":
 			return {
@@ -127,21 +123,11 @@ function controlOf(field: FieldModel) {
 			};
 		case "mono":
 			return {
-				input: {
-					kind: "source" as const,
-					value: text,
-					onChange: onText,
-					onCommit,
-				},
+				input: { kind: "source" as const, ...typed },
 			};
 		case "number":
 			return {
-				input: {
-					kind: "number" as const,
-					value: text,
-					onChange: onText,
-					onCommit,
-				},
+				input: { kind: "number" as const, ...typed },
 			};
 		case "secret":
 			if (saved && !saved.replacing)
@@ -158,20 +144,13 @@ function controlOf(field: FieldModel) {
 			return {
 				input: {
 					kind: "secret" as const,
-					value: text,
-					onChange: onText,
-					onCommit,
+					...typed,
 					autoFocus: saved?.replacing,
 				},
 			};
 		case "date":
 			return {
-				input: {
-					kind: "date" as const,
-					value: text,
-					onChange: onText,
-					onCommit,
-				},
+				input: { kind: "date" as const, ...typed },
 			};
 		case "file":
 			return {
@@ -216,7 +195,7 @@ function controlOf(field: FieldModel) {
 							: heldPick(value)) as Datum<string | null>,
 					)
 				: {
-						input: { value: text, onChange: onText, onCommit },
+						input: typed,
 					};
 	}
 }
@@ -252,5 +231,5 @@ export function useStandingForm<P extends ProcedureCall>(props: FormProps<P>) {
 	const frame = useFrame(form.read);
 	const [touch] = useTouchState();
 	const bar = useFormBar(form.bar, frame, outer);
-	return { form, frame, touch, bar };
+	return { form, frame, touch, bar, guards: form.commit !== "field" };
 }

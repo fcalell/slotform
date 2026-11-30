@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import { GROUP } from "@slotform/ui-core/roster/section";
+import { CARD_ROWS } from "@slotform/ui-core/roster/shared";
 import type { ReactNode, RefObject } from "react";
 
 const BOX = "shrink-0 overflow-hidden";
@@ -16,7 +16,7 @@ export function SheetCard(props: {
 	children: ReactNode;
 }) {
 	return (
-		<div ref={props.box} className={cn(GROUP, BOX, DIVIDER)}>
+		<div ref={props.box} className={cn(CARD_ROWS, BOX, DIVIDER)}>
 			{props.children}
 		</div>
 	);

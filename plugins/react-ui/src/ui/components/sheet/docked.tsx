@@ -7,7 +7,7 @@ import {
 	useTouchState,
 } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
-import { BLOCK_IN, text } from "@slotform/ui-core/roster/shared";
+import { BLOCK_IN, SCROLL_Y, text } from "@slotform/ui-core/roster/shared";
 import {
 	DOCKED_FLOOR_ROWS,
 	SHEET_DOCKED_BODY,
@@ -42,8 +42,7 @@ const HEAD = "flex items-start shrink-0";
 const HEAD_MAIN = "flex flex-col grow min-w-0";
 const FIRST_LINE = "flex shrink-0 items-center h-lh";
 const TITLE = "min-w-0";
-const BODY =
-	"min-h-0 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2";
+const BODY = `min-h-0 overscroll-contain ${SCROLL_Y}`;
 const CONTENT = "flex flex-col";
 const FOOT = "shrink-0";
 const FOOT_ROW =

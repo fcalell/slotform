@@ -17,7 +17,9 @@ const PILL = "hidden context-whole:flex min-w-0";
 
 /** More's part in the folded form: the pick's row and the acts that lead the menu's own (the options read's Retry). */
 export interface Folded {
+	/** What More's trigger opens the context's list against, and the row's label and reason. */
 	opens: MenuOpens;
+	/** The acts that lead More's own menu. */
 	lead: readonly MenuEntry[];
 }
 

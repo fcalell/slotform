@@ -117,6 +117,12 @@ export const IMAGE_FAILED_GLYPH: IconName = "ImageOff";
 export const WIDE_SPANS =
 	"[&>[data-wide]]:col-span-full [&>:has([data-wide])]:col-span-full";
 export const ROWS = `${ROWS_HOST} grid-cols-[fit-content(var(--container-measure-short))_minmax(0,1fr)] [.rows-host>&]:grid-cols-subgrid col-span-2 *:col-span-2 ${WIDE_SPANS} gap-x-0`;
+export const CARD_ROWS = `${CARD} ${ROWS}`;
+export const BAR_HEIGHT =
+	"min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
+export const CAPTION_LABEL =
+	"text-caption leading-caption tracking-label font-medium uppercase text-ink-meta";
+export const SCROLL_Y = "overflow-y-auto focus-visible:-outline-offset-2";
 
 const COLOR_SET: ReadonlySet<string> = new Set(COLOR_NAMES);
 

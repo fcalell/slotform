@@ -27,7 +27,6 @@ import {
 	PAGE_TOP_BAR,
 	PAGE_WITHIN,
 	PAGE_WITHIN_SEP,
-	TITLE_CODE,
 } from "@slotform/ui-core/roster/pane";
 import { text } from "@slotform/ui-core/roster/shared";
 import type { TrailPart } from "@slotform/ui-core/route";
@@ -45,7 +44,7 @@ import { TrailLine } from "../../lib/parts-line.tsx";
 import { BusyMark, FrameLine } from "../../lib/read.tsx";
 import { IconActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
-import { drawsNoName } from "../item-header/base.tsx";
+import { codeName, drawsNoName } from "../item-header/base.tsx";
 import { MenuBase } from "../menu/base.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
 import { ContextPick, type Folded } from "./context.tsx";
@@ -66,8 +65,7 @@ const HEADING = "flex min-w-0 grow items-center gap-gap";
 const OVERLINE = "hidden touch:[display:var(--pane-trail,flex)]";
 const NAME = "min-w-0 truncate";
 const NAME_WAITS = "touch:record-name-waits";
-const WITHIN =
-	"[display:var(--pane-trail,flex)] shrink-0 items-center max-w-3/5";
+const WITHIN = "[display:var(--pane-trail,flex)] shrink-0 items-center";
 const WITHIN_WIDE = "touch:hidden";
 const WITHIN_SEP = "shrink-0";
 const TRAIL_WHOLE = "hidden trail-whole:contents";
@@ -75,35 +73,43 @@ const TRAIL_FOLDED = "contents trail-whole:hidden";
 const CRUMB = "min-w-0 truncate";
 const CRUMB_LINK = "hover:text-ink-body active:text-ink-body";
 
-/** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. */
-export function PaneHead(props: {
-	/** The places above the Pane's own, the top first: on the desktop each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text), the top standing and the rest standing where the Pane is `trailWhole` wide or more, below it folded into one act whose menu lists the pages among them; on touch a place's Pane draws them as an overline over its title, cut at its start; the Panes says which Pane draws it (`--pane-trail`). */
-	trail?: readonly TrailPart[];
-	/** Where a record lives, drawn after the trail and before its name, parted from it by a slash, on the desktop; on touch the bar holds the name alone, the trail and the place standing at the start of the head's overline, and in the bar only once the record's read ended. */
-	within?: TrailPart;
-	/** The id of the heading the title stands in, which names the Pane while the title is no filler. */
-	titleId?: string;
-	/** What the bar draws: the Pane's title, or the place of a record. */
-	title: Datum<Run>;
-	/** A record's way back, to the place's Pane as it stood: Back or Close. The place's Pane has none. */
-	back?: Route;
-	/** A record's Expand act, which folds the place's Pane away and, `expanded`, stands as Collapse. */
-	expand?: { expanded: boolean; onAct: () => void };
-	/** The Pane stands in a room Panes, alone. */
-	far?: boolean;
+/** What a Pane gives its bar and its body: the acts, the context and the kind of record it shows. */
+export interface PaneBar {
+	/** Icon acts after the title, the primary first: those that do not fit beside the title fold into the bar's more menu, the last first. */
 	acts?: readonly Offered<IconAct | IconLinkAct>[];
+	/** The acts past the acts, in a menu under the more act. */
 	more?: Offered<readonly MenuEntry[]>;
-	/** The context the page reads in, drawn as a pill after the title. */
+	/** The scope the page reads in, picked in the bar: an outlined pill after the title, folding into the first row of More where the Pane is too narrow. */
 	context?: Omit<PickOneProps<string | null>, "fit">;
-	/** The tone of the context the page reads in, the dot before the pick's label. */
+	/** The tone of the scope the page reads in: a dot in the state's colour before the context pick's label. */
 	state?: Tone;
-	/** The Pane's frame, whose busy mark and state line the bar draws. */
-	frame: Frame;
-	/** The body's head shows the record's name: on touch the bar's waits until the head's scrolls up under the bar. */
-	headed?: boolean;
-	/** The kind of record the Pane shows, which a missing read's bar names. */
+	/** The kind of record the Pane shows (a short lowercase noun: "project"), which a read answering not found words its sentence with and the bar names. */
 	noun?: string;
-}) {
+}
+
+/** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. */
+export function PaneHead(
+	props: PaneBar & {
+		/** The places above the Pane's own, the top first: on the desktop each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text), the top standing and the rest standing where the Pane is `trailWhole` wide or more, below it folded into one act whose menu lists the pages among them; on touch a place's Pane draws them as an overline over its title, cut at its start; the Panes says which Pane draws it (`--pane-trail`). */
+		trail?: readonly TrailPart[];
+		/** Where a record lives, drawn after the trail and before its name, parted from it by a slash, on the desktop; on touch the bar holds the name alone, the trail and the place standing at the start of the head's overline, and in the bar only once the record's read ended. */
+		within?: TrailPart;
+		/** The id of the heading the title stands in, which names the Pane while the title is no filler. */
+		titleId?: string;
+		/** What the bar draws: the Pane's title, or the place of a record. */
+		title: Datum<Run>;
+		/** A record's way back, to the place's Pane as it stood: Back or Close. The place's Pane has none. */
+		back?: Route;
+		/** A record's Expand act, which folds the place's Pane away and, `expanded`, stands as Collapse. */
+		expand?: { expanded: boolean; onAct: () => void };
+		/** The Pane stands in a room Panes, alone. */
+		far?: boolean;
+		/** The Pane's frame, whose busy mark and state line the bar draws. */
+		frame: Frame;
+		/** The body's head shows the record's name: on touch the bar's waits until the head's scrolls up under the bar. */
+		headed?: boolean;
+	},
+) {
 	const {
 		trail = [],
 		within,
@@ -168,11 +174,8 @@ export function PaneHead(props: {
 	const overflowEnded = overflowAt.painted
 		? endedReason(words, overflowAt.phase)
 		: undefined;
-	const own = overflowEnded
-		? endedItems(words, overflowEnded)
-		: overflowAt.painted
-			? []
-			: (overflowAt.value ?? []);
+	const held = overflowAt.painted ? [] : (overflowAt.value ?? []);
+	const own = overflowEnded ? endedItems(words, overflowEnded) : held;
 	const { standing } = actsSplit(built);
 	const folded = actsSplit(actionAt).folded.flatMap(
 		(one): readonly MenuEntry[] => {
@@ -240,6 +243,12 @@ export function PaneHead(props: {
 		nameless && (within !== undefined || frame.shape === "missing")
 			? kindWord(noun, frame, words)
 			: undefined;
+	const drawnName = () => {
+		if (paints(name)) return <Painted role="title" />;
+		if (name.painted || kind !== undefined) return kind;
+		if (isCode(name.value)) return codeName(name.value.code);
+		return <RunText runs={partRuns(name.value)} fit="name" />;
+	};
 	const holds = titleId !== undefined && (!headed || nameless);
 	const Title =
 		holds && (!nameless || kind !== undefined) ? ("h2" as const) : "p";
@@ -303,15 +312,7 @@ export function PaneHead(props: {
 						className={cn(text({ role: "heading" }), HEADING)}
 					>
 						<span className={cn(NAME, headed && NAME_WAITS)}>
-							{paints(name) ? (
-								<Painted role="title" />
-							) : name.painted || kind !== undefined ? (
-								kind
-							) : isCode(name.value) ? (
-								<code className={TITLE_CODE}>{name.value.code}</code>
-							) : (
-								<RunText runs={partRuns(name.value)} fit="name" />
-							)}
+							{drawnName()}
 						</span>
 						<BusyMark frame={frame} />
 					</Title>

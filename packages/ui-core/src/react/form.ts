@@ -55,15 +55,25 @@ type Edits = Readonly<Record<string, Held>>;
 type Values = Readonly<Record<string, unknown>>;
 
 interface FormModelBase<P extends ProcedureCall, A> {
+	/** The procedure the form submits: its input schema gives every field its control, its optionality and its issue line. */
 	act: P;
+	/** The input keys the screen supplies (a scope id, a record id): sent with the input, never drawn. */
 	given?: Partial<InputOf<P>>;
+	/** The fields' first values (a form about a record), a selection paints the controls until its read lands. */
 	values?: Datum<Partial<InputOf<P>>>;
+	/** How the form commits: `submit` (the default) sends every field from the bar, `field` has no bar and each field sends itself. */
 	commit?: "submit" | "field";
+	/** The submit act's words and what follows it. */
 	submit?: FormSubmit;
+	/** Called with the output once the procedure resolves and the input it was sent; a promise it returns keeps the submit pending until it settles. */
 	onDone?: (output: OutputOf<P>, input: InputOf<P>) => unknown;
+	/** Other acts standing in the form's bar before the filled submit, such as a Cancel. */
 	acts?: readonly A[];
+	/** What the caller must be allowed to do to submit, as an ability's `[action, subject]`: a caller who may not stands the fields disabled and the submit blocked. */
 	can?: Can;
+	/** What the form's fields hold, read once for the form's frame. */
 	read?: Selection<unknown>;
+	/** The form asks one step at a time, a group (or a field when there are no groups) each, and its last step's act submits. */
 	steps?: true;
 }
 
@@ -74,9 +84,16 @@ export type FormModelProps<
 	E = never,
 > = FormModelBase<P, A> &
 	(
-		| { fields: FormFields<InputOf<P>, Options, Datum<string>>; groups?: never }
 		| {
+				/** The fields the form draws, keyed by the input's keys in the order they stand. */
+				fields: FormFields<InputOf<P>, Options, Datum<string>>;
+				/** Not given with `fields`. */
+				groups?: never;
+		  }
+		| {
+				/** Not given with `groups`. */
 				fields?: never;
+				/** Titled runs of fields, each under its band. */
 				groups: readonly FormGroupOf<InputOf<P>, Options, Datum<string>, E>[];
 		  }
 	);

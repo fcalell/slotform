@@ -10,6 +10,7 @@ import {
 } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import type { Selection } from "@slotform/ui-core/read";
+import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
 import {
 	SHEET_FOOT,
 	SHEET_PARTS,
@@ -29,8 +30,7 @@ import { ActionBarBase } from "../action-bar/base.tsx";
 import { SheetHead } from "./head.tsx";
 import { SheetLayer } from "./layer.tsx";
 
-const BODY =
-	"flex flex-col grow min-h-0 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2";
+const BODY = `flex flex-col grow min-h-0 overscroll-contain ${SCROLL_Y}`;
 const PARTS = "flex flex-col";
 const FOOT =
 	"flex items-center rounded-b-sheet touch:flex-col touch:items-stretch touch:rounded-b-none";

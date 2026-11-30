@@ -50,7 +50,9 @@ interface RowsInternal {
 
 const PAINTED: RowItemData = { key: "", title: "", facts: [""] };
 
-const isList = (item: Row): item is RowItemData => !("path" in item);
+export const isList = <V extends string | null, Q>(
+	item: Row<V, Q>,
+): item is RowItemData<V, Q> => !("path" in item);
 /** A row's key in its sheet: its `key`, else its label's text, else its title's words. */
 export const keyOf = (item: Row) => {
 	if (item.key !== undefined) return item.key;
@@ -146,7 +148,7 @@ export function Rows(props: RowsInternal) {
 			"item" | "id" | "painted" | "arrived"
 		>,
 	) => {
-		if ("path" in item)
+		if (!isList(item))
 			return (
 				<FileRowItem key={key} item={item} index={index} painted={painted} />
 			);

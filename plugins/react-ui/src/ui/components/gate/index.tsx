@@ -7,7 +7,12 @@ import {
 	GATE_LOCKUP_ROW,
 	GATE_STEP,
 } from "@slotform/ui-core/roster/gate";
-import { BLOCK_IN, CARD, ROWS, text } from "@slotform/ui-core/roster/shared";
+import {
+	BLOCK_IN,
+	CARD_ROWS,
+	SCROLL_Y,
+	text,
+} from "@slotform/ui-core/roster/shared";
 import { runsOf } from "@slotform/ui-core/runs";
 import { Children, type ReactNode, use, useId, useState } from "react";
 import type { Act } from "../../lib/act.ts";
@@ -29,12 +34,10 @@ import { ContainerHost, ContainerMain } from "../shell/host.tsx";
 import { StepCount } from "../step-count/index.tsx";
 
 const BOX = "flex flex-col grow min-w-0 h-dvh overflow-hidden";
-const PAGE =
-	"flex flex-col items-center grow min-h-0 overflow-y-auto focus-visible:-outline-offset-2";
+const PAGE = `flex flex-col items-center grow min-h-0 ${SCROLL_Y}`;
 const COLUMN = GATE_CENTRED;
 const COLUMN_TOUCH = "touch:my-0";
 const STEP = "flex flex-col";
-const FORM = "flex flex-col";
 
 /** A page outside the shell: what the product is, where the flow stands, what this step is. */
 export interface GateProps<P extends ProcedureCall = ProcedureCall>
@@ -46,7 +49,12 @@ export interface GateProps<P extends ProcedureCall = ProcedureCall>
 	/** A meta line under the title, a sentence or runs: `{ strong }` runs draw at weight 500 (the address the step names) (a sentence; wraps). */
 	description?: Run | Runs;
 	/** Where an onboarding flow stands, a `StepCount` between the mark and the title. */
-	step?: { at: number; of: number };
+	step?: {
+		/** The step this page is, counting from 1. */
+		at: number;
+		/** How many steps the flow has. */
+		of: number;
+	};
 	/** The step's body, ahead of the `form`: a `PickerList`, `Section`s of rows, a first run's `Button`s, or the step's controls drawn directly when it holds only local state. */
 	children?: ReactNode;
 	/** The step's acts in reading order, the filled act last (a first run's "Connect", a consent's Decline then Allow, a Back then a Continue, a way home as a `LinkAct`), drawn as an `ActionBar` under the body, as a form's bar stands: across the column, the filled act on top, a blocked act's reason under them. */
@@ -68,7 +76,7 @@ function GateStep(props: { fresh: boolean; children: ReactNode }) {
 }
 
 function GateForm<P extends ProcedureCall>(props: { form: FormProps<P> }) {
-	const { form, frame, touch, bar } = useStandingForm(props.form);
+	const { form, frame, touch, bar, guards } = useStandingForm(props.form);
 	const fieldless =
 		form.groups === undefined &&
 		Children.count(form.children) === 0 &&
@@ -78,12 +86,12 @@ function GateForm<P extends ProcedureCall>(props: { form: FormProps<P> }) {
 		<FormShell
 			frame={frame}
 			touch={touch}
-			guards={form.commit !== "field"}
+			guards={guards}
 			edited={form.edited}
-			className={cn(GATE_STEP, FORM)}
+			className={cn(GATE_STEP, STEP)}
 		>
 			{fieldless ? null : (
-				<div className={cn(CARD, ROWS)}>
+				<div className={CARD_ROWS}>
 					<FormRows
 						frame={frame}
 						groups={form.groups}

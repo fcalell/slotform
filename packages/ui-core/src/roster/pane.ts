@@ -1,6 +1,6 @@
 import type { Fact, OptionPick, Route, Run } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { FIGURES, ROWS_HOST, TEXT, WIDE_SPANS } from "./shared.ts";
+import { BAR_HEIGHT, FIGURES, ROWS_HOST, TEXT, WIDE_SPANS } from "./shared.ts";
 
 export const paneEntry: RosterEntry = {
 	states: ["rest", "loading", "empty", "error", "busy", "stale", "paused"],
@@ -42,11 +42,11 @@ export const TITLE_CODE = "font-mono";
 
 export const PAGE_HEAD = "px-page border-b border-edge bg-surface";
 export const PAGE_HEAD_SPACE = "pt-pad";
-export const PAGE_TOP_BAR =
-	"gap-gap py-gap min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
-export const PAGE_WITHIN = "text-ink-meta";
+export const PAGE_TOP_BAR = `gap-gap py-gap ${BAR_HEIGHT}`;
+const THREE_FIFTHS = "max-w-3/5";
+export const PAGE_WITHIN = `text-ink-meta ${THREE_FIFTHS}`;
 export const PAGE_WITHIN_SEP = "text-ink-mark px-gap before:content-['/']";
-export const PAGE_CONTEXT = "max-w-3/5";
+export const PAGE_CONTEXT = THREE_FIFTHS;
 export const PAGE_BODY = "gap-section p-page";
 
 export const PAGE_BODY_OVER_FOOT = "pb-section";

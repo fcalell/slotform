@@ -41,10 +41,16 @@ import type { Act, IconAct, MenuEntry, Sheeted } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { DEEPER, HeadingContext } from "../../lib/heading.ts";
-import { FrameBody, FrameLine, StateLine, stillOf } from "../../lib/read.tsx";
+import {
+	busyOf,
+	FrameBody,
+	FrameLine,
+	StateLine,
+	stillOf,
+} from "../../lib/read.tsx";
 import { useMovable } from "../../lib/reorder.ts";
 import { SectionHead } from "./head.tsx";
-import { keyOf, Rows } from "./rows.tsx";
+import { isList, keyOf, Rows } from "./rows.tsx";
 
 const BOX = "min-w-0";
 const BODY = ROWS;
@@ -82,41 +88,62 @@ export type RowItem<V extends string | null = string, Q = unknown> = WithReads<
 >;
 
 interface SectionHeadProps extends Closed {
+	/** Under the title (a sentence; wraps); `""` and an undefined one draw no line. */
 	description?: Datum<string>;
+	/** Set, the title folds the body, and this is its initial fold: `true` starts folded, `false` open. */
 	folded?: boolean;
+	/** Called as a foldable section opens or closes, with whether it is now open. */
 	onToggle?: (open: boolean) => void;
+	/** The section's one act, at the head's end: an icon act, or an icon link to a route. */
 	act?: Offered<IconAct | IconLinkAct>;
+	/** The section's other acts, in a menu under the more act after its act. */
 	more?: Offered<readonly MenuEntry[]>;
 }
 
 type Parts = SectionHeadProps & {
+	/** The heading (a short phrase; truncates on the desktop and wraps on touch); a title whose read ended draws no head. */
 	title: Datum<Run>;
+	/** The body's parts, each a card of its own: a Form, a Table, a Stats, a BarChart, or a `Card` around anything else. */
 	children?: ReactNode;
+	/** Not given on a parts Section. */
 	items?: never;
+	/** Not given on a parts Section. */
 	groups?: never;
 } & (
 		| {
+				/** Not given with `empty`. */
 				read?: undefined;
+				/** Not given without a `read`. */
 				empty?: never;
 		  }
 		| {
+				/** What the section's body holds, read once for the frame: its failure and a missing record stand in the body's place. */
 				read: Selection<unknown>;
+				/** Not given with a `description`. */
 				description?: undefined;
+				/** What the body says when the `read` is empty: the sentence and the act after it, standing in the body's place. */
 				empty?: Empty;
 		  }
 		| {
 				read: Selection<unknown>;
 				description: Datum<string>;
+				/** The act the body offers when the `read` is empty, alone in a hairline frame, the description saying what the section holds. */
 				empty?: { act: Act | LinkAct };
 		  }
 	);
 
 type Sheet<V extends string | null, Q> = SectionHeadProps & {
+	/** The heading (a short phrase; truncates); a Section with no title is the sheet alone. */
 	title?: Datum<Run>;
+	/** The sheet's rows: constants, or a selection that paints as many rows as it last loaded until its read lands; one row given alone is a value, no list. */
 	items: Datum<readonly Row<V, Q>[]> | Row<V, Q>;
+	/** The sheet's bands, in order, each over the rows whose `group` is its `key`; a selection is the section's own read as `items` is. */
 	groups?: Datum<readonly Band[]>;
+	/** The sheet's rows can be moved by a drag, by Alt with the arrow keys and from each row's more menu; a flat sheet only. */
 	reorder?: Reorder;
+	/** Not given on a sheet: its rows are the body. */
 	children?: never;
+	/** What the sheet says when its `items` are empty: the sentence and the act that makes the first one, in place of the generic sentence. */
 	empty?: Empty;
 };
 
@@ -141,7 +168,7 @@ function paintOf<V extends string | null, Q>(
 ): Row | undefined {
 	if (!isSelection(items)) return undefined;
 	const one = sampleOf(items);
-	if (one === undefined || "path" in one) return one;
+	if (one === undefined || !isList(one)) return one;
 	const row = one as RowItem;
 	return typeof row.facts === "string" ? { ...row, facts: [""] } : row;
 }
@@ -184,14 +211,13 @@ function SheetSection<V extends string | null, Q>(props: Sheet<V, Q>) {
 	>;
 	const words = useWords();
 	const together = [items, groups].filter(isSelection);
+	const lone = isSelection(items) && together.length === 1;
 	const whole =
-		isSelection(items) && together.length === 1
+		lone || together.length === 0
 			? items
-			: together.length > 0
-				? combine(together as [Selection<unknown>], (...values) =>
-						isSelection(items) ? values[0] : items,
-					)
-				: items;
+			: combine(together as [Selection<unknown>], (...values) =>
+					isSelection(items) ? values[0] : items,
+				);
 	const collection = useCollection(whole as Datum<readonly Row<V, Q>[]>);
 	const { drawn } = collection;
 	const [bands] = useSelections([groups] as const);
@@ -315,7 +341,7 @@ function Titled(
 				setOpen(next);
 				onToggle?.(next);
 			}}
-			aria-busy={(frame.holds && frame.shape === "waiting") || undefined}
+			aria-busy={busyOf(frame)}
 			data-still={stillOf(frame)}
 			className={cn(SECTION, ROWS, BOX)}
 		>

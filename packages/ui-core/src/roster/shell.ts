@@ -2,7 +2,14 @@ import { cva } from "class-variance-authority";
 import type { IconName } from "../icon-name.ts";
 import type { Drop, OptionPick, Route } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, matrix, NAME_GROUND, PRESS } from "./shared.ts";
+import {
+	ANSWER,
+	BAR_HEIGHT,
+	CAPTION_LABEL,
+	matrix,
+	NAME_GROUND,
+	PRESS,
+} from "./shared.ts";
 
 export const shellEntry: RosterEntry = {
 	states: [...PRESS, "selected"],
@@ -58,8 +65,7 @@ export const SHELL_SIDEBAR = "dark w-sidebar bg-surface";
 export const SHELL_INSET = "px-gap pb-gap";
 export const SHELL_COLUMN = "bg-canvas";
 export const SHELL_BANNER = "p-page";
-export const SWITCHER_REGION =
-	"py-gap min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
+export const SWITCHER_REGION = `py-gap ${BAR_HEIGHT}`;
 export const SWITCHER_ROOM =
 	"pt-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
 export const SHELL_LOCKUP = "size-icon object-contain";
@@ -86,8 +92,7 @@ export const SHELL_COLUMN_MOTION =
 export const SHELL_COLUMN_FLOAT = "border-e border-edge";
 export const SHELL_PAGE_SLIDE =
 	"in-data-[slide=dock]:[--page-from:calc(var(--dir)*-1*var(--sidebar-travel))] in-data-[slide=fold]:[--page-from:calc(var(--dir)*var(--sidebar-travel))] in-data-slide:animate-[page-slide_var(--transition-duration-base)_var(--ease-out)]";
-export const SHELL_GROUP_LABEL =
-	"px-pad pb-gap text-caption leading-caption tracking-label font-medium uppercase text-ink-meta";
+export const SHELL_GROUP_LABEL = `px-pad pb-gap ${CAPTION_LABEL}`;
 export const PLACE_NEST =
 	"shrink-0 self-stretch w-[calc(var(--level)*var(--spacing-stack)-var(--spacing-gap))] bg-[image:repeating-linear-gradient(to_right,transparent_0,transparent_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2),transparent_calc(var(--spacing-icon)/2),transparent_var(--spacing-stack))]";
 export const SHELL_LAYER = "dark bg-surface pt-safe pb-safe";

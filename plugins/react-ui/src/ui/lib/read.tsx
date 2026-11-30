@@ -30,6 +30,10 @@ import { type Empty, EmptyBase, type EmptyFit } from "./empty.tsx";
 export const stillOf = (frame: Frame): "" | undefined =>
 	frame.holds && frame.shape === "still" ? "" : undefined;
 
+/** The `aria-busy` a frame's own box carries while its held read waits. */
+export const busyOf = (frame: Frame): true | undefined =>
+	frame.holds && frame.shape === "waiting" ? true : undefined;
+
 const ENDED_MARKS = "flex shrink-0 items-center";
 const FAILED_MARK = "inline-flex shrink-0 items-center text-danger";
 const RETRY_MARK =

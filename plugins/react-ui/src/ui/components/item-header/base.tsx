@@ -81,6 +81,11 @@ const COLUMN = "min-w-0 grow";
 const WORDS = cn("truncate", FIGURES);
 const PICK = "inline-flex min-w-0 max-w-full";
 
+/** A record's name that is a code, in the mono. Outside the package's exports. */
+export const codeName = (code: string) => (
+	<code className={TITLE_CODE}>{code}</code>
+);
+
 /** What a record's head holds besides its name: the parts that place the record and its facts. */
 export interface ItemHeaderParts<V extends string | null = string> {
 	/** The parts that place the record (its project, key, cycle), a text line joined by a middle dot (each a short phrase; the line breaks after a dot, never inside a part). */
@@ -90,7 +95,12 @@ export interface ItemHeaderParts<V extends string | null = string> {
 	/** The record's description, under the facts at the reading measure (a sentence or a short paragraph; wraps); a `{ code }` run draws in the mono. */
 	description?: Datum<Run | Runs>;
 	/** A picture of the record (a photo, a product shot), a square tile beside the head's text; `alt` is its tooltip. */
-	image?: { src: Datum<string>; alt: string };
+	image?: {
+		/** The picture's address. */
+		src: Datum<string>;
+		/** The picture's tooltip, which names it. */
+		alt: string;
+	};
 }
 
 function FactPart<V extends string | null>({
@@ -279,8 +289,7 @@ export function ItemHeaderBase<V extends string | null = string>({
 	const words = useWords();
 	let headingText: ReactNode;
 	if (name.painted) headingText = <Painted role="title" />;
-	else if (isCode(name.value))
-		headingText = <code className={TITLE_CODE}>{name.value.code}</code>;
+	else if (isCode(name.value)) headingText = codeName(name.value.code);
 	else headingText = <RunText runs={partRuns(name.value)} wraps fit="name" />;
 	const heading = named ? (
 		<h2

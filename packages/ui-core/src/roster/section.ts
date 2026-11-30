@@ -20,7 +20,7 @@ import type {
 	StatusMark,
 } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, CARD, matrix, ROWS } from "./shared.ts";
+import { ANSWER, CAPTION_LABEL, matrix } from "./shared.ts";
 
 export const sectionEntry: RosterEntry = {
 	states: [
@@ -178,15 +178,12 @@ export const FILE_COUNT_YIELD = "basis-figures shrink-100000 min-w-min";
 
 export const SECTION = "gap-gap";
 export const SECTION_HEAD = "gap-gap";
-export const SECTION_LABEL =
-	"text-caption leading-caption tracking-label font-medium uppercase text-ink-meta";
+export const SECTION_LABEL = CAPTION_LABEL;
 export const SECTION_HEAD_ROW = "gap-stack";
 export const SECTION_ACTS = "gap-gap";
 
 export const SECTION_BODY = "gap-stack";
 export const SECTION_TITLE = "gap-gap";
 export const SECTION_TOGGLE = `gap-gap min-h-target px-gap rounded-row ${ANSWER}`;
-
-export const GROUP = `${CARD} ${ROWS}`;
 
 export const LIST_BAND = "py-gap px-pad gap-gap bg-band border-b border-edge";
