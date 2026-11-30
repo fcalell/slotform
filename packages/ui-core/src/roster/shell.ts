@@ -83,7 +83,7 @@ export const SHELL_LOCKUP = "size-icon object-contain";
 export const SHELL_PLACES = "grow min-h-0 overflow-y-auto gap-stack";
 export const SHELL_FOOT = "shrink-0 pt-stack";
 export const SHELL_CONTAINER =
-	"[--dir:1] rtl:[--dir:-1] [--rail-region:calc(var(--spacing-control)+2*var(--spacing-gap)+var(--spacing-hairline))] [--rail-open:calc(var(--container-measure-short)+2*var(--spacing-gap))] [--sidebar-travel:calc(var(--rail-open)+var(--container-sidebar)-var(--rail-region))]";
+	"[--rail-region:calc(var(--spacing-control)+2*var(--spacing-gap)+var(--spacing-hairline))] [--rail-open:calc(var(--container-measure-short)+2*var(--spacing-gap))] [--sidebar-travel:calc(var(--rail-open)+var(--container-sidebar)-var(--rail-region))]";
 export const SHELL_RAIL_REGION = "w-(--rail-region)";
 export const SHELL_SIDEBAR_REGION =
 	"w-[calc(var(--rail-open)+var(--container-sidebar))]";
@@ -97,12 +97,12 @@ export const SHELL_RAIL_ENTRY =
 export const SHELL_RAIL_GLYPH =
 	"flex size-control shrink-0 items-center justify-center";
 export const SHELL_RAIL_MOTION =
-	"[clip-path:inset(0_calc(max(0,var(--dir))*(100%-var(--rail-region)))_0_calc(max(0,-1*var(--dir))*(100%-var(--rail-region))))] data-expanded:[clip-path:inset(0)] data-expanded:border-e-transparent [transition:clip-path_var(--transition-duration-base)_var(--ease-out),width_0s_var(--transition-duration-base),border-color_0s_var(--transition-duration-base)] data-expanded:[transition:clip-path_var(--transition-duration-base)_var(--ease-out),width_0s,border-color_0s] motion-reduce:transition-none";
+	"[clip-path:inset(0_calc(100%-var(--rail-region))_0_0)] data-expanded:[clip-path:inset(0)] data-expanded:border-e-transparent [transition:clip-path_var(--transition-duration-base)_var(--ease-out),width_0s_var(--transition-duration-base),border-color_0s_var(--transition-duration-base)] data-expanded:[transition:clip-path_var(--transition-duration-base)_var(--ease-out),width_0s,border-color_0s] motion-reduce:transition-none";
 export const SHELL_COLUMN_MOTION =
-	"invisible translate-x-[calc(var(--dir)*-1*var(--sidebar-travel))] [clip-path:inset(0_calc(max(0,-1*var(--dir))*(100%-var(--spacing-hairline)))_0_calc(max(0,var(--dir))*(100%-var(--spacing-hairline))))] transition-[translate,clip-path,visibility] duration-base ease-out data-expanded:visible data-expanded:translate-x-0 data-expanded:[clip-path:inset(0_calc(max(0,-1*var(--dir))*-1*var(--spacing-hairline))_0_calc(max(0,var(--dir))*-1*var(--spacing-hairline)))] data-expanded:pointer-events-auto before:absolute before:inset-y-0 before:start-0 before:w-hairline before:bg-edge before:translate-x-[calc(var(--dir)*var(--container-sidebar))] data-expanded:before:translate-x-0 before:transition-[translate] before:duration-base before:ease-out motion-reduce:transition-none motion-reduce:before:transition-none";
+	"invisible translate-x-[calc(-1*var(--sidebar-travel))] [clip-path:inset(0_0_0_calc(100%-var(--spacing-hairline)))] transition-[translate,clip-path,visibility] duration-base ease-out data-expanded:visible data-expanded:translate-x-0 data-expanded:[clip-path:inset(0_0_0_calc(-1*var(--spacing-hairline)))] data-expanded:pointer-events-auto before:absolute before:inset-y-0 before:start-0 before:w-hairline before:bg-edge before:translate-x-(--container-sidebar) data-expanded:before:translate-x-0 before:transition-[translate] before:duration-base before:ease-out motion-reduce:transition-none motion-reduce:before:transition-none";
 export const SHELL_COLUMN_FLOAT = "border-e border-edge";
 export const SHELL_PAGE_SLIDE =
-	"in-data-[slide=dock]:[--page-from:calc(var(--dir)*-1*var(--sidebar-travel))] in-data-[slide=fold]:[--page-from:calc(var(--dir)*var(--sidebar-travel))] in-data-slide:animate-[page-slide_var(--transition-duration-base)_var(--ease-out)]";
+	"in-data-[slide=dock]:[--page-from:calc(-1*var(--sidebar-travel))] in-data-[slide=fold]:[--page-from:var(--sidebar-travel)] in-data-slide:animate-[page-slide_var(--transition-duration-base)_var(--ease-out)]";
 export const SHELL_GROUP_LABEL = `px-pad pb-gap ${CAPTION_LABEL}`;
 export const PLACE_NEST =
 	"shrink-0 self-stretch w-[calc(var(--level)*var(--spacing-stack)-var(--spacing-gap))] bg-[image:repeating-linear-gradient(to_right,transparent_0,transparent_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2),transparent_calc(var(--spacing-icon)/2),transparent_var(--spacing-stack))]";

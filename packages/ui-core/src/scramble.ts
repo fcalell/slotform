@@ -54,7 +54,7 @@ export function frame(
 	kind: LoadingRegion,
 	shape: string,
 	tick: number,
-	seed = 0,
+	seed: number,
 ): string {
 	return Array.from(shape, (char, at) =>
 		DIGIT.test(char) || LETTER.test(char) ? pick(kind, seed, at, tick) : char,
@@ -76,13 +76,11 @@ export function decode(
 	locked: number,
 	tick: number,
 	seed = 0,
-	rtl = false,
 ): string {
 	const chars = Array.from(value);
 	return chars
 		.map((char, at) => {
-			const reached = rtl ? chars.length - 1 - at : at;
-			if (reached < locked) return char;
+			if (at < locked) return char;
 			if (DIGIT.test(char)) return pick("figure", seed, at, tick);
 			if (LETTER.test(char)) return pick("id", seed, at, tick);
 			return char;

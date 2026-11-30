@@ -61,3 +61,7 @@ Every plugin, first-party or third-party, is built with `plugin()`, declares typ
 contributes typed payloads, and speaks the same AST-spec vocabulary. A third-party plugin
 (`@acme/slotform-plugin-widget`) composes with the official ones: same factory, same slot system, same
 dependency rules. Extending the framework extends that shared interface; it never ships a new one.
+
+## Text runs left to right
+
+The UI is drawn for left-to-right text only. No component reads the page's direction, so a right-to-left page draws as a left-to-right one.

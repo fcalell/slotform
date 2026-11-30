@@ -165,9 +165,8 @@ function aiming(path: readonly Point[], places: HTMLElement) {
 	if (!then || !now || then === now) return false;
 	const box = places.getBoundingClientRect();
 	const foot = places.lastElementChild?.getBoundingClientRect().bottom;
-	const rtl = getComputedStyle(places).direction === "rtl";
-	const edge = rtl ? box.right : box.left;
-	if (rtl ? now.x <= edge : now.x >= edge) return false;
+	const edge = box.left;
+	if (now.x >= edge) return false;
 	const top = { x: edge, y: box.top };
 	const bottom = { x: edge, y: Math.min(box.bottom, foot ?? box.top) };
 	const side = (a: Spot, b: Spot) =>

@@ -92,14 +92,13 @@ export function Decoding(props: { text: string; onDone: () => void }) {
 	useLayoutEffect(() => {
 		const el = node.current;
 		if (!el) return;
-		const rtl = el.closest("[dir]")?.getAttribute("dir") === "rtl";
 		const length = Array.from(text).length;
 		const start = performance.now();
 		let frameId = 0;
 		const off = ticker.subscribe(NOOP);
 		const draw = () => {
 			const locked = lockedAt(performance.now() - start, length, tuned.slow);
-			el.textContent = decode(text, locked, ticker.now(), seed, rtl);
+			el.textContent = decode(text, locked, ticker.now(), seed);
 			if (locked >= length) onDone();
 			else frameId = requestAnimationFrame(draw);
 		};

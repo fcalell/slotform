@@ -279,15 +279,6 @@
 			#000 calc(100% - var(--fade-end)),
 			transparent
 		);
-		&:dir(rtl) {
-			mask-image: linear-gradient(
-				to left,
-				transparent,
-				#000 var(--fade-start),
-				#000 calc(100% - var(--fade-end)),
-				transparent
-			);
-		}
 		--fade-animation: fade-start linear both, fade-end linear both;
 		--fade-range:
 			0px var(--spacing-control), calc(100% - var(--spacing-control)) 100%;
