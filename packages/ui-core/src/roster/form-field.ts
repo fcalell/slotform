@@ -13,6 +13,12 @@ export const FIELD_OPTIONAL_NAME = "items-start pt-gap touch:pt-0";
 
 export const FIELD_OPTIONAL_LABEL = "row-span-2";
 
+export const DEFINITION_STACKED =
+	"definitions-stacked:flex definitions-stacked:flex-col definitions-stacked:items-stretch";
+export const DEFINITION_ASIDE =
+	"touch:flex-row touch:items-center definitions-stacked:flex-row definitions-stacked:items-center";
+export const DEFINITION_ASIDE_LABEL = "min-w-min shrink-3";
+export const DEFINITION_ASIDE_LINE = "touch:grow definitions-stacked:grow";
 export const DEFINITION_BOX = `min-h-control ${SUBGRID} gap-x-stack items-center touch:flex touch:flex-col touch:items-stretch`;
 
 export const DEFINITION_LINE = "gap-gap";

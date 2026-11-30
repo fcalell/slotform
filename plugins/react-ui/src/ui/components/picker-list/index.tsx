@@ -1,4 +1,4 @@
-import { Field } from "@base-ui/react/field";
+import { Field as Base } from "@base-ui/react/field";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { cn } from "@slotform/ui-core/cn";
@@ -55,7 +55,7 @@ import { GroupName } from "../../lib/field.ts";
 import { PAINT_CONTROL, Painted } from "../../lib/paint.tsx";
 import { OptionsLine } from "../../lib/read.tsx";
 import { Window } from "../../lib/window.tsx";
-import { FieldBody } from "../form-field/index.tsx";
+import { Field, type FieldFacts } from "../form-field/index.tsx";
 import { GROUP_LABEL, type Picked } from "../picker/body.tsx";
 
 const FIELDSET = "min-w-0";
@@ -242,7 +242,7 @@ function OptionRow<V extends string>(props: RowProps<V>) {
 								<Radio.Indicator className={OPTION_RADIO_DOT} />
 							</Radio.Root>
 						) : (
-							<Field.Root disabled={blocked !== undefined}>
+							<Base.Root disabled={blocked !== undefined}>
 								<HeldCheckbox
 									target={{ labelledBy }}
 									checked={chosen}
@@ -250,7 +250,7 @@ function OptionRow<V extends string>(props: RowProps<V>) {
 									label={option.label}
 									painted={painted}
 								/>
-							</Field.Root>
+							</Base.Root>
 						)}
 					</span>
 					{leading ? (
@@ -395,6 +395,26 @@ export function PickerListBase<V extends string = string, T = unknown>(
 	);
 }
 
+type Listing<V extends string, T> = PickerListBody<V, T> & {
+	value: Datum<V | null | readonly V[]>;
+	onChange: Picked<V>["onChange"];
+};
+
+/** A list in its field, the label naming its group of rows, the field hosting its draft. Outside the package's exports. */
+export function ListField<V extends string = string, T = unknown>({
+	field,
+	value,
+	...body
+}: Listing<V, T> & { field: FieldFacts }) {
+	return (
+		<Field<V | null | readonly V[]> {...field} saved={value} layout="group">
+			{({ draft, label }) => (
+				<PickerListBase<V, T> {...body} label={label} draft={draft} />
+			)}
+		</Field>
+	);
+}
+
 /** The options standing in the page as radio rows (one) or check rows (several); alone it stands under its label, `headed` under the heading that names it, in a form field it fills the value. */
 export function PickerList<V extends string = string, T = unknown>(
 	props: PickerListOneProps<V, T>,
@@ -409,11 +429,11 @@ export function PickerList<V extends string = string, T = unknown>(
 	const { label, description, headed, value, onChange, ...body } = props;
 	if (!owned && !headed)
 		return (
-			<FieldBody
-				label={label}
-				description={description}
-				alone
-				list={{ ...body, value, onChange } as never}
+			<ListField<V, T>
+				field={{ label, description, alone: true }}
+				{...body}
+				value={value}
+				onChange={onChange}
 			/>
 		);
 	return (
@@ -422,11 +442,7 @@ export function PickerList<V extends string = string, T = unknown>(
 }
 
 function HeldList<V extends string, T>(
-	props: PickerListBody<V, T> & {
-		label: string;
-		value: Datum<V | null | readonly V[]>;
-		onChange: Picked<V>["onChange"];
-	},
+	props: Listing<V, T> & { label: string },
 ) {
 	const { value, ...body } = props;
 	return (

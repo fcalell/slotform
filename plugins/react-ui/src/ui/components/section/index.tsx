@@ -119,13 +119,15 @@ type Parts = SectionHeadProps & {
 		| {
 				/** What the section's body holds, read once for the frame: its failure and a missing record stand in the body's place. */
 				read: Selection<unknown>;
-				/** Not given with a `description`. */
+				/** Left out when `empty` says its own sentence. */
 				description?: undefined;
 				/** What the body says when the `read` is empty: the sentence and the act after it, standing in the body's place. */
 				empty?: Empty;
 		  }
 		| {
+				/** What the section's body holds, read once for the frame: its failure and a missing record stand in the body's place. */
 				read: Selection<unknown>;
+				/** What the section holds, under its title (a sentence; wraps). */
 				description: Datum<string>;
 				/** The act the body offers when the `read` is empty, alone in a hairline frame, the description saying what the section holds. */
 				empty?: { act: Act | LinkAct };

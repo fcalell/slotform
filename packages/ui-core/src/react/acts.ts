@@ -108,7 +108,7 @@ export function blocked<T>(
 	};
 }
 
-/** The draft a `FormField` hosts for its control's save, and the line the save's rejection draws in: the latest save's alone, cleared by the next change. */
+/** The draft a field hosts for its control's save, and the line the save's rejection draws in: the latest save's alone, cleared by the next change. */
 export function useFieldDraft<T>(value: Datum<T>): {
 	draft: Draft<T>;
 	refused: string | undefined;

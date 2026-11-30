@@ -309,7 +309,6 @@ These are not visible to the import check. Search for each.
 | `Picker` | `<Picker fit="segments">` over links (`{ label, href }`), `PickerTabsProps` | removed: a place's tabs are a `Toolbar`'s `tabs` |
 | `Picker`, `PickerList`, `PickerSegments` | `optional`, `error`; `fit` `row` and `pill`; `PickerMenuProps`, `PickerProps` over every fit | removed; `PickerProps` is the menu pick of one (`PickOneProps`) or several (`PickSeveralProps`) |
 | `PickerList`'s `option` map (`OptionRegions`, `@slotform/ui-core/list-state`) | `blocked`, `group` | removed: `optionsOf` returns a flat list |
-| `FormField` | the `options` control (a list of rows) | `list` |
 | `@slotform/ui-core/pick` | `linked`, `scrollEdges`, `paintedGroups` | `linked` and `scrollEdges` removed; `paintedOptions()` |
 | `@slotform/ui-core/list-state` | `choose`, `chosenOf`, `OneChoice`, `OptionChoice` | removed |
 | `@slotform/ui-core/roster/picker` | `picker` (its `fit` matrix), `PickerFit` | `PICKER_BAR` (the bar and row face), `PICKER_PILL_FACE` |

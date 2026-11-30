@@ -25,7 +25,7 @@ import { spacing } from "../../lib/measure.ts";
 import { useTouch } from "../../lib/media.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { ButtonBase } from "../button/base.tsx";
-import { FormField } from "../form-field/index.tsx";
+import { PickerField } from "../picker/index.tsx";
 import { SheetBase } from "../sheet/base.tsx";
 
 type Readable<F> = F extends { options: infer O }
@@ -66,16 +66,12 @@ function Fields(props: { filters: readonly FilterProp[]; set: number }) {
 		<div ref={panel} className={cn(TOOLBAR_FILTERS, PANEL)}>
 			{props.filters.map(({ label, ...picker }) =>
 				picker.several ? (
-					<FormField<unknown, string>
-						key={label}
-						label={label}
-						picker={picker}
-					/>
+					<PickerField<string> key={label} field={{ label }} {...picker} />
 				) : (
-					<FormField<unknown, string | null>
+					<PickerField<string | null>
 						key={label}
-						label={label}
-						picker={picker}
+						field={{ label }}
+						{...picker}
 					/>
 				),
 			)}

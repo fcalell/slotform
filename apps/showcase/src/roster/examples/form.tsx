@@ -1,5 +1,6 @@
 import { Form } from "@slotform/react-ui/components/form";
 import type { Option } from "@slotform/ui-core/descriptors";
+import type { ProcedureCall } from "@slotform/ui-core/form";
 import type { State } from "@slotform/ui-core/roster";
 import { orpc } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
@@ -28,6 +29,43 @@ const REGIONS: Option<Workspace["region"]>[] = [
 const ENDPOINTS = [
 	{ id: "hook-1", name: "Deploy bot", url: "https://hooks.acme.app/deploys" },
 ];
+
+const unanswered = {
+	...orpc.forms.submit,
+	mutationOptions: () => ({
+		...orpc.forms.submit.mutationOptions(),
+		mutationFn: () => new Promise<never>(() => {}),
+	}),
+};
+
+const request = (
+	act: ProcedureCall & Pick<typeof orpc.forms.submit, "call"> = orpc.forms
+		.submit,
+) => (
+	<Form
+		act={act}
+		given={{ workspaceId: "acme" }}
+		values={{
+			title: "Raise the checkout timeout",
+			why: "Checkout times out under the Friday peak.",
+			kind: "change",
+			density: "full",
+			seats: 4,
+			urgent: true,
+			channels: ["email"],
+		}}
+		fields={{
+			title: { label: "Title" },
+			why: { label: "Why", control: "prose" },
+			kind: { label: "Kind", control: "segments" },
+			density: { label: "Density", control: "list" },
+			seats: { label: "Seats" },
+			urgent: { label: "Urgent" },
+			channels: { label: "Channels" },
+		}}
+		submit={{ label: "Send request", done: "Request sent" }}
+	/>
+);
 
 const OWNERS_ONLY = "Only owners change workspace settings.";
 
@@ -111,6 +149,28 @@ export const examples = {
 				submit={{ label: "Create key", done: "Key created" }}
 			/>
 		),
+	},
+	request: {
+		rest: () => request(),
+		error: {
+			render: () => request(),
+			play: async ({ canvas, userEvent }) => {
+				const seats = await canvas.findByRole("textbox", { name: "Seats" });
+				await userEvent.clear(seats);
+				await userEvent.type(seats, "4.5");
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Send request" }),
+				);
+			},
+		},
+		pending: {
+			render: () => request(unanswered),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(
+					await canvas.findByRole("button", { name: "Send request" }),
+				);
+			},
+		},
 	},
 	workspace: {
 		rest: () => workspace("rest"),

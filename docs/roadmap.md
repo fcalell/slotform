@@ -84,7 +84,7 @@ The UI is cut back to what a consumer uses and rebuilt on that. The baseline is 
    - A rebuild only for a public name with disjoint props shapes, as Picker was. A branch on data is one component and no reason to rebuild.
    - A prop no consumer passes is deleted. Cutting a feature a consumer uses is the owner's call. The three consumers (stead, martechthings, trackvault) are updated after each layer.
    - Table's grid is hand-written. TanStack Table is worth taking when Table gains resizable or reorderable columns, grouping or filtering: it holds sort, visibility and selection state, about 150 lines here, and none of the drawing.
-   - The form field and the three pickers import each other: a control placed alone wraps itself in the field, and the field draws controls by key. The field taking its control as a child breaks the cycle and removes three `as never` casts; it belongs to the form field's pass.
+   - The derived form narrows each field's value with a cast, ten in `form/derive.tsx`: the form model holds every field's value as one untyped union. A field model keyed by control kind in `ui-core` removes them.
    - The picker's touch sheet keeps a hand-written list (arrow keys, filter), about 250 lines: Base UI's inline list takes arrow keys only through a search input, which the short list has none of. It is on the Base UI swap list to be checked against the docs.
    - Class sets stay in `ui-core`, one roster file per part: `native-ui` shared 287 of the web's 434 names through uniwind and will again.
    - A rebuild gets one structure audit by an agent that did not build it, as a layer's pass does. A mechanical rename across consumers gets none.

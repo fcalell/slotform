@@ -17,10 +17,14 @@ import { useWords } from "@slotform/ui-core/react/words";
 import { endedSentence, paints } from "@slotform/ui-core/read";
 import { CODE_NAME } from "@slotform/ui-core/roster/code";
 import {
+	DEFINITION_ASIDE,
+	DEFINITION_ASIDE_LABEL,
+	DEFINITION_ASIDE_LINE,
 	DEFINITION_BOX,
 	DEFINITION_LABEL,
 	DEFINITION_LINE,
 	DEFINITION_NAME,
+	DEFINITION_STACKED,
 	FIELD_ERROR_LINE,
 } from "@slotform/ui-core/roster/form-field";
 import {
@@ -123,14 +127,8 @@ import { RowProgress } from "./progress.tsx";
 import { RowStatusDot, RowStatusWord, StatusValue } from "./status.tsx";
 import { TITLE_ADAPTS, TITLE_COMPACT } from "./title.ts";
 
-export const STACKED_BOX =
-	"definitions-stacked:flex definitions-stacked:flex-col definitions-stacked:items-stretch";
 const ROW_WHOLE = "relative flex items-start min-h-row";
 const ROW_LABELLED = "relative";
-export const ASIDE =
-	"touch:flex-row touch:items-center definitions-stacked:flex-row definitions-stacked:items-center";
-export const ASIDE_LABEL = "min-w-min shrink-3";
-export const ASIDE_LINE = "touch:grow definitions-stacked:grow";
 const LINE_WRAPS = "flex-wrap gap-y-gap";
 const TEXT_READS = "basis-[min(100%,var(--container-measure-short))]";
 const LINE_FIRST = "items-start self-stretch";
@@ -981,10 +979,10 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				labelled
 					? cn(
 							DEFINITION_BOX,
-							STACKED_BOX,
+							DEFINITION_STACKED,
 							ROW_LABELLED,
 							(twoLined || onFirst) && "items-start",
-							aside && ASIDE,
+							aside && DEFINITION_ASIDE,
 						)
 					: cn(top ? ROW_WHOLE : ROW_BOX, contained && CONTAINED),
 				fades && BLOCK_IN,
@@ -1006,7 +1004,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			{hit}
 			{labelled ? (
 				<>
-					<span className={cn(DEFINITION_LABEL, aside && ASIDE_LABEL)}>
+					<span
+						className={cn(DEFINITION_LABEL, aside && DEFINITION_ASIDE_LABEL)}
+					>
 						<span
 							className={cn(
 								text({ role: typeof label === "object" ? "code" : "body" }),
@@ -1024,7 +1024,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 							reads && LINE_WRAPS,
 							onFirst ? LINE_FIRST : "items-center",
 							contained && CONTAINED,
-							aside && ASIDE_LINE,
+							aside && DEFINITION_ASIDE_LINE,
 						)}
 					>
 						{body}

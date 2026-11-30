@@ -183,10 +183,6 @@ export interface FieldControl<V> {
 	onCommit?: (value: V) => unknown;
 }
 
-export interface FieldBinding<V> extends FieldControl<V> {
-	readonly error: Run | Runs | undefined;
-}
-
 export interface ConfirmName {
 	/** The name to type, compared with the typed text and never drawn (text). */
 	value: string;

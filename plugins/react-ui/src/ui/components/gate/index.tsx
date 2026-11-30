@@ -37,7 +37,7 @@ const BOX = "flex flex-col grow min-w-0 h-dvh overflow-hidden";
 const PAGE = `flex flex-col items-center grow min-h-0 ${SCROLL_Y}`;
 const COLUMN = GATE_CENTRED;
 const COLUMN_TOUCH = "touch:my-0";
-const STEP = "flex flex-col";
+const STACK = "flex flex-col";
 
 /** A page outside the shell: what the product is, where the flow stands, what this step is. */
 export interface GateProps<P extends ProcedureCall = ProcedureCall>
@@ -69,7 +69,7 @@ const opens = (step: HTMLDivElement | null) => {
 
 function GateStep(props: { fresh: boolean; children: ReactNode }) {
 	return (
-		<div ref={opens} className={cn(GATE_STEP, STEP, props.fresh && BLOCK_IN)}>
+		<div ref={opens} className={cn(GATE_STEP, STACK, props.fresh && BLOCK_IN)}>
 			{props.children}
 		</div>
 	);
@@ -88,7 +88,7 @@ function GateForm<P extends ProcedureCall>(props: { form: FormProps<P> }) {
 			touch={touch}
 			guards={guards}
 			edited={form.edited}
-			className={cn(GATE_STEP, STEP)}
+			className={cn(GATE_STEP, STACK)}
 		>
 			{fieldless ? null : (
 				<div className={CARD_ROWS}>

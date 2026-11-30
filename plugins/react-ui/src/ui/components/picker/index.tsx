@@ -4,13 +4,14 @@ import type {
 	OptionGroup,
 } from "@slotform/ui-core/descriptors";
 import { FieldOwned } from "@slotform/ui-core/react/field";
+import { useOptions } from "@slotform/ui-core/react/read";
 import type { Datum, Fielded } from "@slotform/ui-core/read";
 import type { OptionText } from "@slotform/ui-core/reason";
 import { use } from "react";
 import type { IconAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
-import { FieldBody } from "../form-field/index.tsx";
-import { HeldPick, labelThenValue } from "./body.tsx";
+import { Field, type FieldFacts } from "../form-field/index.tsx";
+import { HeldPick, labelThenValue, PickBody, type Picked } from "./body.tsx";
 import { FieldTrigger } from "./field.tsx";
 
 interface Shared<V extends string | null> extends Closed {
@@ -54,6 +55,48 @@ export type PickerProps<V extends string | null = string> =
 	| PickOneProps<V>
 	| PickSeveralProps<V>;
 
+/** A pick in its field, the label beside its trigger, the field hosting its draft. Outside the package's exports. */
+export function PickerField<V extends string | null = string>({
+	field,
+	options,
+	placeholder,
+	act,
+	value,
+	onChange,
+}: Pick<PickOneProps<V>, "options" | "placeholder" | "act"> &
+	Picked<V> & { field: FieldFacts }) {
+	const listed = useOptions(options);
+	return (
+		<Field<V | readonly V[] | undefined>
+			{...field}
+			saved={value}
+			layout="beside"
+			nativeLabel={false}
+		>
+			{({ draft, label, disabled, error }) => (
+				<PickBody<V>
+					label={label}
+					act={act}
+					draft={draft}
+					onChange={onChange}
+					listed={listed}
+					line="lone"
+					trigger={(face) => (
+						<FieldTrigger
+							face={face}
+							label={label}
+							fit="field"
+							hint={placeholder}
+							invalid={Boolean(error)}
+							disabled={disabled === true}
+						/>
+					)}
+				/>
+			)}
+		</Field>
+	);
+}
+
 /** The menu pick of one option or of several: a trigger that opens the options in a popover on desktop and in a sheet on touch. */
 export function Picker<V extends string | null = string>(
 	props: PickerProps<V>,
@@ -62,11 +105,10 @@ export function Picker<V extends string | null = string>(
 	const { fit = "field", label, description, placeholder, ...pick } = props;
 	if (fit === "field" && !owned)
 		return (
-			<FieldBody
-				label={label}
-				description={description}
-				alone
-				picker={{ ...pick, placeholder } as never}
+			<PickerField<V>
+				field={{ label, description, alone: true }}
+				placeholder={placeholder}
+				{...pick}
 			/>
 		);
 	return (

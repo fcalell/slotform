@@ -17,7 +17,7 @@ import { useHeldDraft } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { GroupName } from "../../lib/field.ts";
 import { PAINT_CONTROL_HIDDEN } from "../../lib/paint.tsx";
-import { FieldBody } from "../form-field/index.tsx";
+import { Field, type FieldFacts } from "../form-field/index.tsx";
 
 /** A segment track's frame: one line that scrolls sideways where its segments do not fit. Outside the package's exports. */
 export const TRACK = cn(
@@ -132,6 +132,29 @@ export interface PickerSegmentsProps<V extends string = string> extends Closed {
 	onChange: (value: NoInfer<V>) => unknown;
 }
 
+/** Segments in their field, the label naming their group, the field hosting the draft. Outside the package's exports. */
+export function SegmentsField<V extends string = string>({
+	field,
+	value,
+	options,
+	onChange,
+}: Omit<PickerSegmentsProps<V>, "label" | "description"> & {
+	field: FieldFacts;
+}) {
+	return (
+		<Field {...field} saved={value} layout="group">
+			{({ draft, label }) => (
+				<SegmentsBase<V>
+					label={label}
+					options={options}
+					draft={draft}
+					onChange={onChange}
+				/>
+			)}
+		</Field>
+	);
+}
+
 /** Segments over a few choices, one chosen: a view switch; alone it stands under its label, in a form field it fills the value. */
 export function PickerSegments<V extends string = string>(
 	props: PickerSegmentsProps<V>,
@@ -140,11 +163,11 @@ export function PickerSegments<V extends string = string>(
 	const { label, description, value, options, onChange } = props;
 	if (!owned)
 		return (
-			<FieldBody
-				label={label}
-				description={description}
-				alone
-				segments={{ value, options, onChange } as never}
+			<SegmentsField<V>
+				field={{ label, description, alone: true }}
+				value={value}
+				options={options}
+				onChange={onChange}
 			/>
 		);
 	return (

@@ -56,7 +56,7 @@ interface FormGroup {
 	title?: string;
 	/** Under the title on the band (a sentence; wraps). */
 	description?: string;
-	/** The group's `FormField`s, its rows. */
+	/** The group's fields, its rows. */
 	fields: ReactNode;
 	/** What the group's fields hold, read once for the group's frame. */
 	read?: Selection<unknown>;
@@ -88,7 +88,7 @@ interface FormBase extends Closed {
 export type FormFrameProps = FormBase &
 	(
 		| {
-				/** A flat run of `FormField`s, the form's rows. */
+				/** A flat run of fields, the form's rows. */
 				children?: ReactNode;
 				/** Not given with `children`. */
 				groups?: never;

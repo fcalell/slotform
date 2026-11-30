@@ -36,7 +36,7 @@ The subpaths:
   (`roster/button`), what an act sits in, read off each matrix's `fit` axis; `TextRole`
   (`roster/text`), the `body` and `meta` roles `Text` draws.
 - `@slotform/ui-core/descriptors`: `IconName`, `Act`, `LinkAct`, `IconAct`, `Run`, `Runs`, `StatusMark`, `ChipMark`, `RowMark`, `Fact`, `RecordFact`,
-  `Option`, `OptionLeading`, `OptionGroup`, `OptionPick`, `MultiPick`, `Row` (`RowItem`, `FileItem`), `Band`, `PlaceSpec`, `Hunk`, `FieldBinding`, `Confirmation`, `Decision`,
+  `Option`, `OptionLeading`, `OptionGroup`, `OptionPick`, `MultiPick`, `Row` (`RowItem`, `FileItem`), `Band`, `PlaceSpec`, `Hunk`, `Confirmation`, `Decision`,
   `RowEntry`, `Lock`, `TableColumn`, `TableRowRegions`, `Stage`,
   `StageEnd` and the other framework-free types a prop carries.
 - `@slotform/ui-core/rules`: what the Rules editor and the Picker decide before they draw, free of

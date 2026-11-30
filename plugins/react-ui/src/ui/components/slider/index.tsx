@@ -4,7 +4,7 @@ import { use } from "react";
 import { useHeldDraft } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import type { Fielded } from "../../lib/field.ts";
-import { FieldBody } from "../form-field/index.tsx";
+import { Field } from "../form-field/index.tsx";
 import { SliderBase } from "./base.tsx";
 
 /** A number picked along a range, its label over the track. */
@@ -32,12 +32,15 @@ export function Slider({ label, description, value, ...range }: SliderProps) {
 	if (use(FieldOwned))
 		return <OwnedSlider label={label} value={value} {...range} />;
 	return (
-		<FieldBody
-			alone
+		<Field
 			label={label}
 			description={description}
-			slider={{ value, ...range }}
-		/>
+			alone
+			saved={value}
+			layout="own"
+		>
+			{({ draft }) => <SliderBase {...range} draft={draft} label={label} />}
+		</Field>
 	);
 }
 

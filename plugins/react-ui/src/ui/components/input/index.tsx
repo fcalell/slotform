@@ -5,11 +5,11 @@ import { use } from "react";
 import type { IconAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import type { Fielded } from "../../lib/field.ts";
-import { FieldBody } from "../form-field/index.tsx";
-import { HeldInput } from "./base.tsx";
+import { Field, FieldAround, type FieldFacts } from "../form-field/index.tsx";
+import { HeldInput, InputBase } from "./base.tsx";
 import { CodeField } from "./code.tsx";
 import { FileField } from "./file.tsx";
-import { HeldProse } from "./prose.tsx";
+import { HeldProse, ProseBase } from "./prose.tsx";
 
 export type InputKind =
 	| "text"
@@ -102,6 +102,30 @@ function Bare({ props, label }: { props: InputProps; label: string }) {
 	}
 }
 
+/** A line of typing in its field, the label beside it, the field hosting its draft. Outside the package's exports. */
+export function InputField({
+	field,
+	...input
+}: TextInputProps & { field: FieldFacts }) {
+	return (
+		<Field {...field} saved={input.value} layout="beside">
+			{({ draft }) => <InputBase {...input} draft={draft} />}
+		</Field>
+	);
+}
+
+/** Prose in its field, the label at the top of its box, the field hosting its draft. Outside the package's exports. */
+export function ProseField({
+	field,
+	...prose
+}: ProseProps & { field: FieldFacts }) {
+	return (
+		<Field {...field} saved={prose.value} layout="top">
+			{({ draft }) => <ProseBase {...prose} draft={draft} />}
+		</Field>
+	);
+}
+
 /** A field, named by its `label`: placed alone it draws its label over the box and its `description`, or its `error` (a refused save's reason too, until the next change), under it; in a `Form`'s field or a `Toolbar` the owner names it and nothing is drawn around it, and a `search` names itself. */
 export function Input(allProps: InputProps) {
 	const { label, description, optional, error, ...props } = allProps;
@@ -113,16 +137,16 @@ export function Input(allProps: InputProps) {
 	switch (control.kind) {
 		case "prose": {
 			const { kind: _, ...prose } = control;
-			return <FieldBody {...field} textArea={prose} />;
+			return <ProseField field={field} {...prose} />;
 		}
 		case "code":
 		case "file":
 			return (
-				<FieldBody {...field}>
+				<FieldAround field={field}>
 					<Bare props={control} label={label} />
-				</FieldBody>
+				</FieldAround>
 			);
 		default:
-			return <FieldBody {...field} input={control} />;
+			return <InputField field={field} {...control} />;
 	}
 }

@@ -6,7 +6,7 @@ import {
 } from "@slotform/ui-core/react/confirm";
 import { useWords } from "@slotform/ui-core/react/words";
 import { useState } from "react";
-import { FormField } from "../form-field/index.tsx";
+import { FieldAround } from "../form-field/index.tsx";
 import { Input } from "../input/index.tsx";
 import { SheetBase } from "./base.tsx";
 
@@ -48,9 +48,9 @@ function ConfirmSheet(props: {
 			]}
 		>
 			{name ? (
-				<FormField label={name.label}>
+				<FieldAround field={{ label: name.label }}>
 					<Input label={name.label} value={typed} onChange={setTyped} />
-				</FormField>
+				</FieldAround>
 			) : null}
 		</SheetBase>
 	);

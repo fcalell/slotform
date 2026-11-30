@@ -7,8 +7,12 @@ import { type Datum, isSelection } from "@slotform/ui-core/read";
 import type { Act } from "../../lib/act.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { toast } from "../../lib/toast.ts";
-import { FieldBody } from "../form-field/index.tsx";
-import { Input } from "../input/index.tsx";
+import { FieldAround, type FieldFacts } from "../form-field/index.tsx";
+import { Input, InputField, ProseField } from "../input/index.tsx";
+import { PickerField } from "../picker/index.tsx";
+import { ListField } from "../picker-list/index.tsx";
+import { SegmentsField } from "../picker-segments/index.tsx";
+import { SwitchField } from "../switch/index.tsx";
 import { type FormFrameProps, useFormBar } from "./base.tsx";
 import type { FormProps } from "./index.tsx";
 import { SavedSecret } from "./saved.tsx";
@@ -42,18 +46,20 @@ export function useDerivedForm<P extends ProcedureCall>(
 	if (!props || model.fields === undefined) return { clear: model.clear };
 	const byField = model.commit === "field";
 	const drawn = (field: FieldModel) => (
-		<FieldBody
+		<DerivedField
 			key={field.key}
-			label={field.spec.label}
-			description={field.description}
-			error={field.error}
-			optional={field.optional}
-			change={field.change}
-			split={byField}
-			disabled={field.disabled}
-			seek={field.seek}
-			onLeave={field.leave}
-			{...(controlOf(field) as object)}
+			model={field}
+			field={{
+				label: field.spec.label,
+				description: field.description,
+				error: field.error,
+				optional: field.optional,
+				change: field.change,
+				split: byField,
+				disabled: field.disabled,
+				seek: field.seek,
+				onLeave: field.leave,
+			}}
 		/>
 	);
 	const { bar, commit, read } = model;
@@ -81,8 +87,14 @@ export function useDerivedForm<P extends ProcedureCall>(
 	};
 }
 
-function controlOf(field: FieldModel) {
-	const { derived, spec, value, options, set, commit, said, saved } = field;
+function DerivedField({
+	model,
+	field,
+}: {
+	model: FieldModel;
+	field: FieldFacts;
+}) {
+	const { derived, spec, value, options, set, commit, said, saved } = model;
 	const text = (value ?? "") as Datum<string>;
 	const onText = (next: string) => set(next);
 	const onCommit = commit && ((next: string) => commit(next));
@@ -90,27 +102,27 @@ function controlOf(field: FieldModel) {
 	const typed = { value: text, onChange: onText, onCommit };
 	switch (derived.control) {
 		case "switch":
-			return {
-				switch: {
-					checked: (value ?? false) as Datum<boolean>,
-					onChange: (next: boolean) => done(next),
-				},
-			};
+			return (
+				<SwitchField
+					field={field}
+					checked={(value ?? false) as Datum<boolean>}
+					onChange={(next) => done(next)}
+				/>
+			);
 		case "prose":
 		case "source":
 		case "lines":
 		case "json":
-			return {
-				textArea: {
-					value: text,
-					onChange: onText,
-					onCommit,
-					source: derived.control === "source" || derived.control === "json",
-				},
-			};
+			return (
+				<ProseField
+					field={field}
+					{...typed}
+					source={derived.control === "source" || derived.control === "json"}
+				/>
+			);
 		case "code":
-			return {
-				children: (
+			return (
+				<FieldAround field={field}>
 					<Input
 						label={spec.label}
 						kind="code"
@@ -119,42 +131,37 @@ function controlOf(field: FieldModel) {
 						onChange={set}
 						onComplete={onCommit}
 					/>
-				),
-			};
+				</FieldAround>
+			);
 		case "mono":
-			return {
-				input: { kind: "source" as const, ...typed },
-			};
+			return <InputField field={field} kind="source" {...typed} />;
 		case "number":
-			return {
-				input: { kind: "number" as const, ...typed },
-			};
+			return <InputField field={field} kind="number" {...typed} />;
 		case "secret":
 			if (saved && !saved.replacing)
-				return {
-					children: (
+				return (
+					<FieldAround field={field}>
 						<SavedSecret
 							tail={saved.tail}
 							label={saved.label}
 							onReplace={saved.replace}
 							onRemove={saved.remove}
 						/>
-					),
-				};
-			return {
-				input: {
-					kind: "secret" as const,
-					...typed,
-					autoFocus: saved?.replacing,
-				},
-			};
+					</FieldAround>
+				);
+			return (
+				<InputField
+					field={field}
+					kind="secret"
+					{...typed}
+					autoFocus={saved?.replacing}
+				/>
+			);
 		case "date":
-			return {
-				input: { kind: "date" as const, ...typed },
-			};
+			return <InputField field={field} kind="date" {...typed} />;
 		case "file":
-			return {
-				children: (
+			return (
+				<FieldAround field={field}>
 					<Input
 						label={spec.label}
 						kind="file"
@@ -165,64 +172,85 @@ function controlOf(field: FieldModel) {
 						}}
 						accept={spec.accept ?? []}
 					/>
-				),
-			};
+				</FieldAround>
+			);
 		case "several":
 			if (spec.control === "list")
-				return {
-					list: {
-						options: listedOf(options),
-						value: value as Datum<readonly string[]>,
-						onChange: (next: string[]) => done(next),
-					},
-				};
-			return {
-				picker: {
-					options,
-					placeholder: said.several,
-					value: value as Datum<readonly string[]>,
-					onChange: (next: string[]) => done(next),
-				},
-			};
+				return (
+					<ListField
+						field={field}
+						options={listedOf(options)}
+						value={value as Datum<readonly string[]>}
+						onChange={(next: string[]) => done(next)}
+					/>
+				);
+			return (
+				<PickerField
+					field={field}
+					options={listedOf(options)}
+					placeholder={said.several}
+					value={value as Datum<readonly string[]>}
+					onChange={(next: string[]) => done(next)}
+				/>
+			);
 		case "pick":
-			return pickOf(field, value as Datum<string | null>);
+			return pickOf(model, field, value as Datum<string | null>);
 		default:
-			return spec.options
-				? pickOf(
-						field,
-						(isSelection(value)
-							? value.at(heldPick)
-							: heldPick(value)) as Datum<string | null>,
-					)
-				: {
-						input: typed,
-					};
+			return spec.options ? (
+				pickOf(
+					model,
+					field,
+					(isSelection(value) ? value.at(heldPick) : heldPick(value)) as Datum<
+						string | null
+					>,
+				)
+			) : (
+				<InputField field={field} {...typed} />
+			);
 	}
 }
 
 const listedOf = (options: FieldModel["options"]) =>
 	options as readonly Option<string>[];
 
-function pickOf(field: FieldModel, value: Datum<string | null>) {
-	const { spec, options, said, set, commit } = field;
+function pickOf(
+	model: FieldModel,
+	field: FieldFacts,
+	value: Datum<string | null>,
+) {
+	const { spec, options, said, set, commit } = model;
 	const done = commit ?? set;
 	const onChange = (next: string | null) => done(next);
 	if (spec.control === "list")
-		return {
-			list: { options: listedOf(options), value, onChange },
-		};
+		return (
+			<ListField
+				field={field}
+				options={listedOf(options)}
+				value={value}
+				onChange={onChange}
+			/>
+		);
 	if (spec.control === "segments")
-		return {
-			segments: {
-				options: listedOf(options).map(({ value, label }) => ({
+		return (
+			<SegmentsField
+				field={field}
+				options={listedOf(options).map(({ value, label }) => ({
 					value,
 					label,
-				})),
-				value: value as Datum<string>,
-				onChange,
-			},
-		};
-	return { picker: { options, placeholder: said.one, value, onChange } };
+				}))}
+				value={value as Datum<string>}
+				onChange={onChange}
+			/>
+		);
+	return (
+		<PickerField<string | null>
+			field={field}
+			options={options}
+			placeholder={said.one}
+			value={value}
+			onChange={onChange}
+		/>
+	);
 }
 
 /** A form that stands on its page (a `Form`, a `Gate`'s): its derivation, its frame over its read, its own touch state and its bar. Outside the package's exports. */

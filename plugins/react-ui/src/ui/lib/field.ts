@@ -18,9 +18,6 @@ export interface Fielded {
 	error?: Run | Runs;
 }
 
-/** The keys a `FormField` supplies to the control it draws. */
-export type FieldedKey = keyof Fielded;
-
 export const GroupName = createContext<{ labelledBy: string } | undefined>(
 	undefined,
 );
