@@ -98,6 +98,7 @@ export function timeSpace(index: number, count: number): number | undefined {
 	return Math.min(stride, count - 1 - index);
 }
 
+/** What a chart's values count: one word (`requests`), `{ one, other }` for a unit that takes a plural, or `{ currency }` for money. */
 export type ChartUnit =
 	| string
 	| { readonly one: string; readonly other: string }
