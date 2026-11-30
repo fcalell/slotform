@@ -2,6 +2,7 @@ import { cn } from "@slotform/ui-core/cn";
 import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import {
 	decodeHTML,
+	isTop,
 	keyed,
 	type Part,
 	parts,
@@ -29,7 +30,11 @@ import { type ReactNode, use, useMemo } from "react";
 import { ButtonLink } from "../../atoms/button/link.tsx";
 import { PaintedProse } from "../../atoms/prose/painted.tsx";
 import type { Closed } from "../../lib/closed.ts";
-import { HeadingContext } from "../../lib/heading.ts";
+import {
+	DEEPER,
+	HeadingContext,
+	type HeadingLevel,
+} from "../../lib/heading.ts";
 import { Code } from "../code/index.tsx";
 
 const COLUMN = "flex flex-col min-w-0";
@@ -55,31 +60,30 @@ function run(token: Token, key: string): ReactNode {
 		case "strong":
 			return (
 				<strong key={key} className={textStrong({ role: "body" })}>
-					{inline((token as Tokens.Strong).tokens, key)}
+					{inline(token.tokens, key)}
 				</strong>
 			);
 		case "em":
 			return (
 				<em key={key} className={PROSE_EMPHASIS}>
-					{inline((token as Tokens.Em).tokens, key)}
+					{inline(token.tokens, key)}
 				</em>
 			);
 		case "del":
 			return (
 				<del key={key} className={PROSE_STRIKE}>
-					{inline((token as Tokens.Del).tokens, key)}
+					{inline(token.tokens, key)}
 				</del>
 			);
 		case "codespan":
 			return (
 				<code key={key} className={cn(PROSE_CODESPAN, CODESPAN)}>
-					{(token as Tokens.Codespan).text}
+					{token.text}
 				</code>
 			);
 		case "link": {
-			const link = token as Tokens.Link;
-			const href = safeHref(link.href);
-			const words = inline(link.tokens, key);
+			const href = safeHref(token.href);
+			const words = inline(token.tokens, key);
 			return href ? (
 				<ButtonLink key={key} href={href} fit="inline">
 					{words}
@@ -91,13 +95,12 @@ function run(token: Token, key: string): ReactNode {
 		case "br":
 			return <br key={key} />;
 		case "image":
-			return (token as Tokens.Image).text;
+			return token.text;
 		case "text": {
-			const words = token as Tokens.Text;
-			return words.tokens ? inline(words.tokens, key) : decodeHTML(words.text);
+			return token.tokens ? inline(token.tokens, key) : decodeHTML(token.text);
 		}
 		case "escape":
-			return (token as Tokens.Escape).text;
+			return token.text;
 		default:
 			return token.raw;
 	}
@@ -143,21 +146,17 @@ function List(props: { list: Tokens.List; quoted: boolean; id: string }) {
 
 function blocks(tokens: readonly Token[], quoted: boolean, parent: string) {
 	return keyed(tokens, parent).map(([token, key]) => {
+		const paragraph = (tokens: Token[]) => (
+			<Paragraph key={key} tokens={tokens} quoted={quoted} id={key} />
+		);
 		switch (token.type) {
 			case "space":
 				return null;
 			case "paragraph":
 			case "text":
-				return (
-					<Paragraph
-						key={key}
-						tokens={(token as Tokens.Paragraph).tokens ?? [token]}
-						quoted={quoted}
-						id={key}
-					/>
-				);
+				return paragraph(token.tokens ?? [token]);
 			case "code":
-				return <Code key={key} text={(token as Tokens.Code).text} copy />;
+				return <Code key={key} text={token.text} copy />;
 			case "blockquote":
 				return (
 					<blockquote key={key} className={cn(PROSE_QUOTE, STACK)}>
@@ -176,19 +175,12 @@ function blocks(tokens: readonly Token[], quoted: boolean, parent: string) {
 			case "hr":
 				return <hr key={key} className={PROSE_RULE} />;
 			default:
-				return (
-					<Paragraph
-						key={key}
-						tokens={[{ type: "text", raw: token.raw, text: token.raw }]}
-						quoted={quoted}
-						id={key}
-					/>
-				);
+				return paragraph([{ type: "text", raw: token.raw, text: token.raw }]);
 		}
 	});
 }
 
-function Blocks(props: { part: Part; level: number }) {
+function Blocks(props: { part: Part; level: HeadingLevel }) {
 	const { part } = props;
 	const nested = new Map(part.parts.map((each) => [each.key, each]));
 	const shown = keyed(part.blocks, part.key).map(([token, key]) => {
@@ -202,23 +194,22 @@ function Blocks(props: { part: Part; level: number }) {
 	return <div className={cn(PROSE_BLOCKS, STACK)}>{shown}</div>;
 }
 
-function Headed(props: { part: Part; level: number }) {
+function Headed(props: { part: Part; level: HeadingLevel }) {
 	const { part, level } = props;
 	const heading = part.heading;
-	const top = (heading?.depth ?? 1) <= 2;
-	const Tag = `h${Math.min(level, 6)}` as "h2";
+	const Tag = `h${level}` as const;
 	return (
 		<div className={cn(PROSE_PART, STACK)}>
 			<Tag
 				className={
-					top
+					isTop(heading)
 						? text({ role: "heading" })
 						: cn(text({ role: "body" }), textStrong({ role: "body" }))
 				}
 			>
 				{inline(heading?.tokens, part.key)}
 			</Tag>
-			<Blocks part={part} level={level + 1} />
+			<Blocks part={part} level={DEEPER[level]} />
 		</div>
 	);
 }
@@ -237,7 +228,7 @@ export function Prose({ markdown }: ProseProps) {
 		<div className={cn(PROSE, COLUMN)}>
 			{root.blocks.length > 0 ? <Blocks part={root} level={level} /> : null}
 			{root.parts
-				.filter((part) => (part.heading?.depth ?? 1) <= 2)
+				.filter((part) => isTop(part.heading))
 				.map((part) => (
 					<Headed key={part.key} part={part} level={level} />
 				))}

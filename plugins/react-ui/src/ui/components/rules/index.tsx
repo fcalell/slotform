@@ -14,7 +14,7 @@ import {
 } from "@slotform/ui-core/roster/rules";
 import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
 import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { SheetCard } from "../../atoms/section/card.tsx";
 import { type Act, wiringOf } from "../../lib/act.ts";
@@ -139,27 +139,38 @@ function RuleRow<V extends string | null>({
 	const words = useWords();
 	const [fades] = useState(arrived);
 	const { terms } = rule;
-	const middle = terms.from ? (
-		<span
-			className={cn(
-				ruleArrow({ state: pairSet(terms) ? "set" : "unset" }),
-				MARK,
-				!touch && MIDDLE,
-			)}
-		>
-			{touch ? (
-				<Icon name="ArrowDown" fit="meta" />
-			) : (
-				<span className={TURN}>
-					<Icon name="ArrowRight" fit="meta" />
-				</span>
-			)}
-		</span>
-	) : (
-		<span className={cn(MARK, !touch && MIDDLE)}>
-			<Text kind="meta">{terms.operator}</Text>
-		</span>
-	);
+	const centred = cn(MARK, !touch && MIDDLE);
+	let first: ReactNode;
+	let middle: ReactNode;
+	let last: ReactNode;
+	if (terms.from) {
+		first = <Term value={terms.from} />;
+		middle = (
+			<span
+				className={cn(
+					ruleArrow({ state: pairSet(terms) ? "set" : "unset" }),
+					centred,
+				)}
+			>
+				{touch ? (
+					<Icon name="ArrowDown" fit="meta" />
+				) : (
+					<span className={TURN}>
+						<Icon name="ArrowRight" fit="meta" />
+					</span>
+				)}
+			</span>
+		);
+		last = <Term value={terms.to} />;
+	} else {
+		first = <TermPick {...terms.field} />;
+		middle = (
+			<span className={centred}>
+				<Text kind="meta">{terms.operator}</Text>
+			</span>
+		);
+		last = <Term value={terms.value} />;
+	}
 	const remove = onRemove ? (
 		<span data-rule-remove="" className={MARK}>
 			<Button
@@ -170,7 +181,22 @@ function RuleRow<V extends string | null>({
 			/>
 		</span>
 	) : null;
-	const last = <Term value={terms.from ? terms.to : terms.value} />;
+	let tail: ReactNode;
+	if (!touch)
+		tail = (
+			<span className={TAIL}>
+				<span className={TERM}>{last}</span>
+				{remove}
+			</span>
+		);
+	else if (remove)
+		tail = (
+			<div className={cn(RULE_ROW, LAST)}>
+				<span className={LAST_TERM}>{last}</span>
+				{remove}
+			</div>
+		);
+	else tail = <span>{last}</span>;
 	const Row = touch ? "div" : "li";
 	return (
 		<Row
@@ -181,27 +207,9 @@ function RuleRow<V extends string | null>({
 				fades && BLOCK_IN,
 			)}
 		>
-			<span className={touch ? undefined : TERM}>
-				{terms.from ? (
-					<Term value={terms.from} />
-				) : (
-					<TermPick {...terms.field} />
-				)}
-			</span>
+			<span className={touch ? undefined : TERM}>{first}</span>
 			{middle}
-			{!touch ? (
-				<span className={TAIL}>
-					<span className={TERM}>{last}</span>
-					{remove}
-				</span>
-			) : remove ? (
-				<div className={cn(RULE_ROW, LAST)}>
-					<span className={LAST_TERM}>{last}</span>
-					{remove}
-				</div>
-			) : (
-				<span>{last}</span>
-			)}
+			{tail}
 		</Row>
 	);
 }

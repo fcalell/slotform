@@ -9,11 +9,27 @@ export const stagesEntry: RosterEntry = {
 export type StepState = "done" | "current" | "later";
 
 export type Stage =
-	| { label: string; state: Exclude<StepState, "later">; at?: string }
-	| { label: string; state: "later"; at?: never };
+	| {
+			/** The stage's name, a short phrase that wraps. */
+			label: string;
+			/** Where the rail stands at this stage: "done" or "current". */
+			state: Exclude<StepState, "later">;
+			/** The ISO moment the stage was reached or began; drawn under its label. */
+			at?: string;
+	  }
+	| {
+			/** The stage's name, a short phrase that wraps. */
+			label: string;
+			/** "later" for a stage still to come. */
+			state: "later";
+			/** A later stage has no moment to give. */
+			at?: never;
+	  };
 
 export interface StageEnd {
+	/** The terminal row's text, a short phrase that wraps. */
 	label: string;
+	/** A sentence under the label saying why the rail ended; empty or absent, the row draws its label alone. */
 	reason?: string;
 }
 

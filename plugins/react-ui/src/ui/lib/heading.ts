@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-type HeadingLevel = 2 | 3 | 4 | 5 | 6;
+export type HeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export const HeadingContext = createContext<HeadingLevel>(2);
 

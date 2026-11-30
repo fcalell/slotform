@@ -7,9 +7,13 @@ export const diffEntry: RosterEntry = {
 };
 
 export interface DiffLine {
+	/** Whether the line is unchanged, added or removed. */
 	kind: "context" | "added" | "removed";
+	/** The line's code, without its newline; wraps under itself. */
 	text: string;
+	/** The line's number in the old text; absent for an added line. */
 	before?: number;
+	/** The line's number in the new text; absent for a removed line. */
 	after?: number;
 }
 
@@ -20,7 +24,9 @@ export const DIFF_MARKS: Readonly<Record<DiffLine["kind"], string>> = {
 };
 
 export interface Hunk {
+	/** The hunk's header in git's form (`@@ -12,7 +12,9 @@ export function total`); only the function after the ranges is drawn. */
 	header?: string;
+	/** The hunk's lines in order. */
 	lines: DiffLine[];
 }
 

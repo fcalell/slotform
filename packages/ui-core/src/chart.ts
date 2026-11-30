@@ -130,6 +130,8 @@ interface HeadBar {
 	readonly parts?: Readonly<Record<string, number>>;
 }
 
+export const partOf = (bar: HeadBar, key: string) => bar.parts?.[key] ?? 0;
+
 export interface ChartSpan {
 	readonly low: number;
 	readonly high: number;
@@ -152,16 +154,15 @@ export function chartHead(
 	keys: readonly string[],
 	level: boolean,
 ): ChartHead {
-	const part = (bar: HeadBar, key: string) => bar.parts?.[key] ?? 0;
 	if (level)
 		return {
 			total: spanOf(series.map((bar) => bar.value)),
-			parts: keys.map((key) => spanOf(series.map((bar) => part(bar, key)))),
+			parts: keys.map((key) => spanOf(series.map((bar) => partOf(bar, key)))),
 		};
 	return {
 		total: one(series.reduce((sum, bar) => sum + bar.value, 0)),
 		parts: keys.map((key) =>
-			one(series.reduce((sum, bar) => sum + part(bar, key), 0)),
+			one(series.reduce((sum, bar) => sum + partOf(bar, key), 0)),
 		),
 	};
 }

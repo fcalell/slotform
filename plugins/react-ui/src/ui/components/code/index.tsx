@@ -1,7 +1,6 @@
 import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import type { Run, Runs } from "@slotform/ui-core/descriptors";
-import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, paints } from "@slotform/ui-core/read";
@@ -12,33 +11,30 @@ import {
 	CODE_UNDER_HEAD,
 	codeText,
 } from "@slotform/ui-core/roster/code";
-import { CARD, PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
+import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import { lineBox } from "@slotform/ui-core/roster/text";
 import { partRuns, partText } from "@slotform/ui-core/runs";
 import { counted, named } from "@slotform/ui-core/tokens";
-import { Fragment, useId, useState } from "react";
+import { useId, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { CodeWhole, RunText } from "../../lib/code.tsx";
 import { useCopy } from "../../lib/copy.ts";
-import { Painted } from "../../lib/paint.tsx";
-import { CODE_FRAME } from "./frame.ts";
+import { PaintedLines } from "../../lib/paint.tsx";
+import { CODE_CARD } from "./frame.ts";
 
 const HEAD = "flex items-center";
 const TITLE = "grow min-w-0 truncate";
 const BODY = "flex min-w-0";
-const TEXT =
-	"whitespace-pre-wrap in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+const FOCUS =
+	"in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+const TEXT = cn("whitespace-pre-wrap", FOCUS);
 const TEXT_BESIDE = "grow min-w-0";
 const ACT = "shrink-0";
 const LINE = "flex items-center h-lh";
 const ACTS = "gap-gap";
-const FOLD = cn(
-	"flex items-center w-full",
-	PRESS_WASH,
-	"in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-);
+const FOLD = cn("flex items-center w-full", PRESS_WASH, FOCUS);
 
 /** Text a machine reads, in mono, whole. */
 export interface CodeProps extends Closed {
@@ -55,7 +51,7 @@ export interface CodeProps extends Closed {
 }
 
 function DownloadAct(props: {
-	name: string;
+	name?: string;
 	text: string;
 	file: string;
 	painted: boolean;
@@ -119,7 +115,7 @@ export function Code({
 			{copy ? <CopyAct name={actName} text={source} painted={painted} /> : null}
 			{download ? (
 				<DownloadAct
-					name={title ?? download}
+					name={actName}
 					text={source}
 					file={download}
 					painted={painted}
@@ -140,6 +136,7 @@ export function Code({
 	const hidden =
 		tail !== undefined && !unfolded ? Math.max(0, lines.length - tail) : 0;
 	const shown = hidden > 0 ? lines.slice(hidden) : lines;
+	const underHead = title && CODE_UNDER_HEAD;
 	const beside = (copy === true || download !== undefined) && !title;
 	const fold =
 		hidden > 0 ? (
@@ -150,7 +147,7 @@ export function Code({
 					textNode?.focus();
 					setUnfolded(true);
 				}}
-				className={cn(CODE_FOLD, title && CODE_UNDER_HEAD, FOLD)}
+				className={cn(CODE_FOLD, underHead, FOLD)}
 			>
 				<Icon name="ChevronUp" fit="meta" />
 				<span className={text({ role: "meta" })}>
@@ -169,19 +166,14 @@ export function Code({
 			className={cn(
 				text({ role: "code" }),
 				codeText({ act: beside ? "beside" : "none" }),
-				title && !fold && CODE_UNDER_HEAD,
+				!fold && underHead,
 				TEXT,
 				beside && TEXT_BESIDE,
 			)}
 		>
 			<code>
 				{painted ? (
-					Array.from({ length: PAINT_ROWS }, (_, at) => (
-						<Fragment key={at}>
-							{at > 0 ? "\n" : null}
-							<Painted role="sentence" at={at} />
-						</Fragment>
-					))
+					<PaintedLines between={"\n"} />
 				) : (
 					<CodeWhole code={shown.join("\n")} />
 				)}
@@ -190,11 +182,7 @@ export function Code({
 	);
 	if (drawn.painted && !painted) return null;
 	return (
-		<div
-			data-wide=""
-			inert={painted || undefined}
-			className={cn(CARD, CODE_FRAME)}
-		>
+		<div data-wide="" inert={painted || undefined} className={CODE_CARD}>
 			{head}
 			{fold}
 			{beside ? (

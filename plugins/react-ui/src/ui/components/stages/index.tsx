@@ -36,6 +36,7 @@ const GLYPH = "flex shrink-0";
 const RAIL = "grow w-0";
 const LEAD = "h-gap w-0 shrink-0";
 const WORDS = "flex flex-col min-w-0";
+const HOLLOW = cn(stageMark({ state: "later" }), SHAPE);
 
 /** A rail of fixed states. */
 export interface StagesProps extends Closed {
@@ -51,30 +52,24 @@ function Row(props: {
 	last: boolean;
 	painted?: boolean;
 	above?: RailState;
-	current?: boolean;
 	block?: boolean;
 	children: ReactNode;
 }) {
 	const role = props.state === "later" ? "meta" : "body";
+	const above = props.above && stageRail({ state: props.above });
 	const below = props.last
 		? undefined
 		: stageRail({ state: railBelow(props.state) });
+	const belowRail = cn(below, RAIL);
 	return (
 		<li
-			aria-current={props.current ? "step" : undefined}
+			aria-current={props.state === "current" ? "step" : undefined}
 			className={cn(STAGE_ROW, ROW, props.block && BLOCK_IN)}
 		>
 			<span className={MARKS}>
-				<span
-					className={cn(props.above && stageRail({ state: props.above }), LEAD)}
-				/>
+				<span className={cn(above, LEAD)} />
 				<span className={cn(lineBox({ role }), MARK)}>
-					<span
-						className={cn(
-							props.above && stageRail({ state: props.above }),
-							RAIL,
-						)}
-					/>
+					<span className={cn(above, RAIL)} />
 					{props.painted ? (
 						props.mark
 					) : (
@@ -82,9 +77,9 @@ function Row(props: {
 							{props.mark}
 						</Swap>
 					)}
-					<span className={cn(below, RAIL)} />
+					<span className={belowRail} />
 				</span>
-				{props.last ? null : <span className={cn(below, RAIL)} />}
+				{props.last ? null : <span className={belowRail} />}
 			</span>
 			<span className={cn(props.last ? undefined : STAGE_WORDS, WORDS)}>
 				{props.children}
@@ -107,23 +102,9 @@ export function Stages({ steps, ended }: StagesProps) {
 			{shown.map((step, at) => {
 				const last = ended === undefined && at === shown.length - 1;
 				const before = shown[at - 1];
-				let mark = (
-					<span
-						aria-hidden
-						className={cn(stageMark({ state: "later" }), SHAPE)}
-					/>
-				);
+				let mark = <span aria-hidden className={HOLLOW} />;
 				if (waits)
-					mark = (
-						<span
-							aria-hidden
-							className={cn(
-								stageMark({ state: "later" }),
-								SHAPE,
-								PAINT_CONTROL,
-							)}
-						/>
-					);
+					mark = <span aria-hidden className={cn(HOLLOW, PAINT_CONTROL)} />;
 				else if (step.state === "done")
 					mark = (
 						<span
@@ -148,7 +129,6 @@ export function Stages({ steps, ended }: StagesProps) {
 						painted={waits}
 						last={last}
 						above={before && railBelow(before.state)}
-						current={step.state === "current"}
 					>
 						<span className={stage({ state: step.state })}>
 							{waits ? <Painted role="name" at={at} /> : step.label}

@@ -13,6 +13,7 @@ import {
 	levelUnit,
 	lifts,
 	mark,
+	partOf,
 	spanFlat,
 	spanText,
 	spanUnit,
@@ -107,6 +108,13 @@ const CATEGORY =
 const CATEGORY_REGION =
 	"flex justify-center min-w-0 w-[calc(100%/var(--span))]";
 const CATEGORY_NAME = "whitespace-nowrap";
+const META_FIGURES = cn(text({ role: "meta" }), FIGURES);
+
+const percent = (share: number) => `${share * 100}%`;
+const sum = (values: readonly number[]) =>
+	values.reduce((total, one) => total + one, 0);
+const partValues = (bar: Bar, keys: readonly string[]) =>
+	keys.map((key) => partOf(bar, key));
 
 function usePlotWidth(
 	ref: { readonly current: HTMLElement | null },
@@ -160,21 +168,18 @@ function formatters(
 		return { figure: plain, tick: plain };
 	}
 	const money = { style: "currency", currency } as const;
-	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+	let rounding: Intl.NumberFormatOptions = {};
+	if (compact)
+		rounding = {
+			notation: "compact",
+			minimumFractionDigits: 0,
+			maximumFractionDigits: 1,
+		};
+	else if (Number.isInteger(step))
+		rounding = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
 	return {
 		figure: formatterFor("number", undefined, money),
-		tick: formatterFor("number", undefined, {
-			...money,
-			...(compact
-				? {
-						notation: "compact",
-						minimumFractionDigits: 0,
-						maximumFractionDigits: 1,
-					}
-				: Number.isInteger(step)
-					? whole
-					: {}),
-		}),
+		tick: formatterFor("number", undefined, { ...money, ...rounding }),
 	};
 }
 
@@ -214,8 +219,6 @@ export type BarChartProps<T = unknown> = Closed & {
 
 const NONE: readonly never[] = [];
 
-const part = (bar: Bar, key: string) => bar.parts?.[key] ?? 0;
-
 const BarRegion = memo(function BarRegion(props: {
 	bar: Bar;
 	keys: readonly string[] | undefined;
@@ -227,13 +230,46 @@ const BarRegion = memo(function BarRegion(props: {
 	const { bar, keys, top, floor, level } = props;
 	const fill = (value: number, under: number, gap: number): VarStyle => ({
 		"--fill": value / top,
-		"--stack": `calc(${(under / top) * 100}% + ${gap} * var(--spacing-hairline))`,
+		"--stack": `calc(${percent(under / top)} + ${gap} * var(--spacing-hairline))`,
 	});
-	const values = keys?.map((key) => part(bar, key)) ?? [];
+	const values = keys ? partValues(bar, keys) : [];
 	const gaps = lifts(values);
 	const travel = (value: number): VarStyle => ({
-		"--travel": `${(1 - chartShare(value, { floor, top })) * 100}%`,
+		"--travel": percent(1 - chartShare(value, { floor, top })),
 	});
+	let columns: ReactNode;
+	if (level)
+		columns = (keys ?? [undefined]).map((key, at) => (
+			<div
+				key={key ?? ""}
+				className={CHART_LEVEL}
+				style={travel(key === undefined ? bar.value : (values[at] ?? 0))}
+			>
+				<div
+					className={cn(
+						chartFill({
+							series: key === undefined ? CHART_SERIES[0] : mark(at),
+						}),
+						CHART_DOT,
+					)}
+				/>
+			</div>
+		));
+	else if (keys)
+		columns = keys.map((key, at) => (
+			<div
+				key={key}
+				className={cn(chartFill({ series: mark(at) }), CHART_BAR)}
+				style={fill(values[at] ?? 0, sum(values.slice(0, at)), gaps[at] ?? 0)}
+			/>
+		));
+	else
+		columns = (
+			<div
+				className={cn(chartFill({ series: CHART_SERIES[0] }), CHART_BAR)}
+				style={fill(bar.value, 0, 0)}
+			/>
+		);
 	return (
 		<div
 			className={cn(
@@ -244,41 +280,7 @@ const BarRegion = memo(function BarRegion(props: {
 			)}
 		>
 			<div className={cn(COLUMN, bar.partial && !level && CHART_PARTIAL)}>
-				{level ? (
-					(keys ?? [undefined]).map((key, at) => (
-						<div
-							key={key ?? ""}
-							className={CHART_LEVEL}
-							style={travel(key === undefined ? bar.value : (values[at] ?? 0))}
-						>
-							<div
-								className={cn(
-									chartFill({
-										series: key === undefined ? CHART_SERIES[0] : mark(at),
-									}),
-									CHART_DOT,
-								)}
-							/>
-						</div>
-					))
-				) : keys ? (
-					keys.map((key, at) => (
-						<div
-							key={key}
-							className={cn(chartFill({ series: mark(at) }), CHART_BAR)}
-							style={fill(
-								values[at] ?? 0,
-								values.slice(0, at).reduce((sum, one) => sum + one, 0),
-								gaps[at] ?? 0,
-							)}
-						/>
-					))
-				) : (
-					<div
-						className={cn(chartFill({ series: CHART_SERIES[0] }), CHART_BAR)}
-						style={fill(bar.value, 0, 0)}
-					/>
-				)}
+				{columns}
 			</div>
 		</div>
 	);
@@ -325,36 +327,36 @@ export function BarChart<T>(props: BarChartProps<T>) {
 			: NONE;
 	const labels = keys ?? [];
 	const peaks = series.map((bar) =>
-		keys ? keys.reduce((sum, key) => sum + part(bar, key), 0) : bar.value,
+		keys ? sum(partValues(bar, keys)) : bar.value,
 	);
 	const peak = Math.max(0, ...peaks);
 	const leveled = level ?? levelUnit(unit);
 	const scale = leveled
 		? levelScale(
 				keys
-					? series.flatMap((bar) => keys.map((key) => part(bar, key)))
+					? series.flatMap((bar) => partValues(bar, keys))
 					: series.map((bar) => bar.value),
 			)
 		: chartScale(
 				peaks,
-				series.flatMap((bar) => [
-					bar.value,
-					...labels.map((key) => part(bar, key)),
-				]),
+				series.flatMap((bar) => [bar.value, ...partValues(bar, labels)]),
 			);
 	const { step, top, bands, floor } = scale;
 	const { figure, tick } = formatters(top, step, unit);
 	const head = chartHead(series, labels, leveled);
 	const { total } = head;
 	const said = (span: { low: number; high: number }) =>
-		painted || !leveled || !spanFlat(span, (value) => figure.format(value));
+		painted || !leveled || !spanFlat(span, figure.format);
+	const edge = (kind: "axis" | "grid", index: number) =>
+		chartBand({ kind, rule: band(index, bands) });
+	const barAt = (index: number) => series[index] as Bar;
 	const regionCount = chartRegions(series.length);
 	const regions: VarStyle = { "--regions": regionCount };
 	const spanned = (span: number): VarStyle => ({ "--span": span });
 	const timed: VarStyle = { "--time": TIME_SPACE * longest };
 	const spaceAt = (index: number, space: number | undefined): VarStyle => ({
 		"--space": space,
-		insetInlineStart: `${((index + 0.5) / regionCount) * 100}%`,
+		insetInlineStart: percent((index + 0.5) / regionCount),
 	});
 	const word = unit ? spanUnit(unit, total) : undefined;
 	const keyTotals = labels.map((label, at) => ({
@@ -373,10 +375,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 				<Decoded
 					role="figure"
 					painted={painted}
-					text={
-						spanText(total, (value) => figure.format(value)) +
-						(unitSymbol(unit) ?? "")
-					}
+					text={spanText(total, figure.format) + (unitSymbol(unit) ?? "")}
 					of={total.high}
 				/>
 			</span>
@@ -395,6 +394,70 @@ export function BarChart<T>(props: BarChartProps<T>) {
 		Math.max(0, ...categories.map((name) => name.length)),
 		measured.meta,
 	);
+	let under: ReactNode = null;
+	if (!painted && categories.length > 0)
+		under = (
+			<div aria-hidden className={CATEGORIES}>
+				{categoryGroups(categories.length, stride).map(({ from, span }) => {
+					const name = categories[from];
+					return (
+						<span
+							key={series[from]?.key}
+							style={spanned(span)}
+							className={cn(META_FIGURES, CATEGORY)}
+						>
+							{name ? (
+								<span className={CATEGORY_REGION}>
+									<span className={CATEGORY_NAME}>{name}</span>
+								</span>
+							) : null}
+						</span>
+					);
+				})}
+			</div>
+		);
+	else if (painted)
+		under = (
+			<div aria-hidden className={PAINTED_TIMES}>
+				{[0, 1].map((at) => (
+					<span
+						key={at}
+						className={cn(META_FIGURES, at === 1 && PAINTED_TIME_END)}
+					>
+						<Painted role="word" at={at} />
+					</span>
+				))}
+			</div>
+		);
+	else if (start || end || between.length > 0)
+		under = (
+			<div aria-hidden style={timed} className={TIMES}>
+				{start ? (
+					<span className={cn(META_FIGURES, TIME, TIME_FIRST)}>
+						<span className={TIME_TEXT}>{start}</span>
+					</span>
+				) : null}
+				{end ? (
+					<span
+						style={{
+							insetInlineStart: percent((series.length - 1) / regionCount),
+						}}
+						className={cn(META_FIGURES, TIME, TIME_LAST)}
+					>
+						<span className={TIME_TEXT}>{end}</span>
+					</span>
+				) : null}
+				{between.map(({ index, time, space }) => (
+					<span
+						key={index}
+						style={spaceAt(index, space)}
+						className={cn(META_FIGURES, TIME_SPACE_BOX)}
+					>
+						<span className={TIME_MID}>{time}</span>
+					</span>
+				))}
+			</div>
+		);
 	return (
 		<FrameBody frame={frame}>
 			<FrameLine frame={frame} />
@@ -411,14 +474,12 @@ export function BarChart<T>(props: BarChartProps<T>) {
 							{keyTotals.map((key, at) => (
 								<Key key={key.label} name={key.label} at={at}>
 									{said(key.value) ? (
-										<span className={cn(text({ role: "meta" }), FIGURES)}>
+										<span className={META_FIGURES}>
 											<Decoded
 												role="figure"
 												at={at}
 												painted={painted}
-												text={spanText(key.value, (value) =>
-													figure.format(value),
-												)}
+												text={spanText(key.value, figure.format)}
 												of={key.value.high}
 											/>
 										</span>
@@ -441,20 +502,14 @@ export function BarChart<T>(props: BarChartProps<T>) {
 					{ticks ? (
 						<div aria-hidden className={cn(CHART_GRID, CHART_TICK_LANE, AXIS)}>
 							{Array.from({ length: bands }, (_, index) => (
-								<div
-									key={index}
-									className={cn(
-										chartBand({ kind: "axis", rule: band(index, bands) }),
-										AXIS_BAND,
-									)}
-								>
-									<span className={cn(text({ role: "meta" }), FIGURES, TICK)}>
+								<div key={index} className={cn(edge("axis", index), AXIS_BAND)}>
+									<span className={cn(META_FIGURES, TICK)}>
 										<Swap id={tick.format(top - step * index)}>
 											{tick.format(top - step * index)}
 										</Swap>
 									</span>
 									{index === bands - 1 ? (
-										<span className={cn(text({ role: "meta" }), FIGURES, ZERO)}>
+										<span className={cn(META_FIGURES, ZERO)}>
 											{tick.format(floor)}
 										</span>
 									) : null}
@@ -483,13 +538,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 											{Array.from({ length: bands }, (_, index) => (
 												<div
 													key={index}
-													className={cn(
-														chartBand({
-															kind: "grid",
-															rule: band(index, bands),
-														}),
-														GRID_BAND,
-													)}
+													className={cn(edge("grid", index), GRID_BAND)}
 												/>
 											))}
 										</div>
@@ -497,11 +546,11 @@ export function BarChart<T>(props: BarChartProps<T>) {
 											<Window
 												horizontal
 												count={series.length}
-												keyOf={(index) => (series[index] as Bar).key}
+												keyOf={(index) => barAt(index).key}
 												row={(index) => (
 													<BarRegion
-														key={(series[index] as Bar).key}
-														bar={series[index] as Bar}
+														key={barAt(index).key}
+														bar={barAt(index)}
 														keys={keys}
 														top={top}
 														floor={floor}
@@ -514,90 +563,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 										</div>
 									</div>
 								)}
-								{!painted && categories.length > 0 ? (
-									<div aria-hidden className={CATEGORIES}>
-										{categoryGroups(categories.length, stride).map(
-											({ from, span }) => {
-												const name = categories[from];
-												return (
-													<span
-														key={series[from]?.key}
-														style={spanned(span)}
-														className={cn(
-															text({ role: "meta" }),
-															FIGURES,
-															CATEGORY,
-														)}
-													>
-														{name ? (
-															<span className={CATEGORY_REGION}>
-																<span className={CATEGORY_NAME}>{name}</span>
-															</span>
-														) : null}
-													</span>
-												);
-											},
-										)}
-									</div>
-								) : painted ? (
-									<div aria-hidden className={PAINTED_TIMES}>
-										{[0, 1].map((at) => (
-											<span
-												key={at}
-												className={cn(
-													text({ role: "meta" }),
-													FIGURES,
-													at === 1 && PAINTED_TIME_END,
-												)}
-											>
-												<Painted role="word" at={at} />
-											</span>
-										))}
-									</div>
-								) : start || end || between.length > 0 ? (
-									<div aria-hidden style={timed} className={TIMES}>
-										{start ? (
-											<span
-												className={cn(
-													text({ role: "meta" }),
-													FIGURES,
-													TIME,
-													TIME_FIRST,
-												)}
-											>
-												<span className={TIME_TEXT}>{start}</span>
-											</span>
-										) : null}
-										{end ? (
-											<span
-												style={{
-													insetInlineStart: `${((series.length - 1) / regionCount) * 100}%`,
-												}}
-												className={cn(
-													text({ role: "meta" }),
-													FIGURES,
-													TIME,
-													TIME_LAST,
-												)}
-											>
-												<span className={TIME_TEXT}>{end}</span>
-											</span>
-										) : null}
-										{between.map(({ index, time, space }) => (
-											<span
-												key={index}
-												style={spaceAt(index, space)}
-												className={cn(
-													text({ role: "meta" }),
-													FIGURES,
-													TIME_SPACE_BOX,
-												)}
-											>
-												<span className={TIME_MID}>{time}</span>
-											</span>
-										))}
-									</div>
-								) : null}
+								{under}
 							</div>
 						</Scroller>
 					</div>

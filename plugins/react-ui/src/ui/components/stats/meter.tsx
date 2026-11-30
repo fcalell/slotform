@@ -1,4 +1,3 @@
-import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import type { CountLink, MeterMark } from "@slotform/ui-core/descriptors";
 import { formatterFor } from "@slotform/ui-core/format";
@@ -6,12 +5,7 @@ import { levelOf } from "@slotform/ui-core/list-state";
 import { type PaintRole, paintText } from "@slotform/ui-core/paint";
 import { useRow, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
-import {
-	type Datum,
-	endedSentence,
-	isEnded,
-	shownText,
-} from "@slotform/ui-core/read";
+import { type Datum, isEnded, shownText } from "@slotform/ui-core/read";
 import { text } from "@slotform/ui-core/roster/shared";
 import {
 	METER,
@@ -21,12 +15,13 @@ import {
 	STATS_FIGURE,
 	TRAVEL_X,
 } from "@slotform/ui-core/roster/stats";
+import type { ReactNode } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { PAINT_BOX, Painted } from "../../lib/paint.tsx";
-import { FailedMark, RetryMark } from "../../lib/read.tsx";
+import { EndedLine, FailedRetry, RetryButton } from "../../lib/read.tsx";
 import { Decoded } from "../../lib/region.tsx";
 import type { VarStyle } from "../../lib/style.ts";
-import { CountLinks } from "./count-links.tsx";
+import { CountLinks, Said } from "./count-links.tsx";
 import { FIGURE, FIGURE_DIGITS, LABEL } from "./parts.ts";
 
 const STACK = "flex flex-col min-w-0";
@@ -79,8 +74,8 @@ export function Meter({
 	const ended = [l, v, m].some((one) => one.painted && isEnded(one.phase));
 	const absent = l.painted || v.painted || m.painted;
 	const painted = absent && !ended;
-	const used = absent ? 0 : (v.value as number);
-	const limit = absent ? 0 : (m.value as number);
+	const used = absent ? 0 : v.value;
+	const limit = absent ? 0 : m.value;
 	const share = limit > 0 ? used / limit : 0;
 	const markShare = mark && limit > 0 ? mark.value / limit : undefined;
 	const fill: VarStyle = {
@@ -95,36 +90,32 @@ export function Meter({
 		maximumFractionDigits: 0,
 	}).format(share);
 	const reads = absent
-		? painted
-			? { "aria-hidden": true }
-			: {}
+		? { "aria-hidden": painted || undefined }
 		: {
 				role: "meter",
-				"aria-label": l.value as string,
+				"aria-label": l.value,
 				"aria-valuemin": 0,
 				"aria-valuemax": limit,
 				"aria-valuenow": Math.min(used, limit),
 			};
-	const said = shownText(n);
 	const name = cn(text({ role: "meta" }), LABEL);
-	const named = painted ? (
-		<Painted role="name" at={at} />
-	) : l.painted ? (
-		<Blank role="name" at={at} />
-	) : (
-		l.value
-	);
+	let named: ReactNode = null;
+	if (painted) named = <Painted role="name" at={at} />;
+	else if (l.painted) named = <Blank role="name" at={at} />;
+	else named = l.value;
+	const links = counts ? (
+		<CountLinks counts={counts} painted={painted} />
+	) : null;
 	const title =
 		held === "failed" ? (
-			<BaseButton
-				onClick={() => {
-					if (!busy) void retry();
-				}}
+			<RetryButton
+				busy={busy}
+				retry={retry}
 				aria-label={`${words.retry} ${l.painted ? "" : l.value}`.trim()}
 				className={cn(name, RETRY)}
 			>
 				{named}
-			</BaseButton>
+			</RetryButton>
 		) : (
 			<span className={name}>{named}</span>
 		);
@@ -135,8 +126,7 @@ export function Meter({
 				<p className={cn(STATS_FIGURE, FIGURE)}>
 					{held ? (
 						<span className={FAILED}>
-							<FailedMark />
-							{held === "failed" ? <RetryMark busy={busy} /> : null}
+							<FailedRetry held={held} busy={busy} />
 						</span>
 					) : (
 						<span className={cn(text({ role: "figure" }), FIGURE_DIGITS)}>
@@ -172,16 +162,8 @@ export function Meter({
 					) : null}
 				</div>
 			</div>
-			{held ? (
-				<p className={text({ role: "meta" })}>{endedSentence(words, held)}</p>
-			) : counts ? (
-				<CountLinks counts={counts} painted={painted} />
-			) : null}
-			{!held && said ? (
-				<p className={text({ role: "meta" })}>
-					{said.painted ? <Painted role="phrase" at={at} /> : said.text}
-				</p>
-			) : null}
+			{held ? <EndedLine held={held} /> : links}
+			{held ? null : <Said line={shownText(n)} at={at} />}
 		</div>
 	);
 }

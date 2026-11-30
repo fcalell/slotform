@@ -93,7 +93,7 @@ import { press, useDrop, useOffers, useTouchHold } from "../../lib/drag.ts";
 import { DistanceContext, useTouch } from "../../lib/media.ts";
 import { follow, navigate, useRoute } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
-import { FailedMark, RetryMark } from "../../lib/read.tsx";
+import { FailedMark, RetryButton, RetryMark } from "../../lib/read.tsx";
 import {
 	type Edge,
 	type Movable,
@@ -683,12 +683,11 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	let hit = null;
 	if (failed)
 		hit = (
-			<BaseButton
+			<RetryButton
 				data-hit=""
+				busy={busy}
+				retry={retry}
 				aria-label={`${words.retry} ${named}`}
-				onClick={() => {
-					if (!busy) void retry();
-				}}
 				className={HIT}
 			/>
 		);

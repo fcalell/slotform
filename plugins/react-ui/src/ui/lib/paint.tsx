@@ -1,6 +1,12 @@
 import { cn } from "@slotform/ui-core/cn";
-import { type PaintRole, paintText, scrambled } from "@slotform/ui-core/paint";
+import {
+	PAINT_ROWS,
+	type PaintRole,
+	paintText,
+	scrambled,
+} from "@slotform/ui-core/paint";
 import { PULSE, paint } from "@slotform/ui-core/roster/shared";
+import { Fragment, type ReactNode } from "react";
 import { ScrambledGlyphs } from "./scramble.tsx";
 
 if (typeof document !== "undefined") {
@@ -48,4 +54,14 @@ export function Painted({ role, at = 0 }: { role: PaintRole; at?: number }) {
 			{paintText(role, at)}
 		</span>
 	);
+}
+
+/** `PAINT_ROWS` sentences of paint in a text region, `between` set between them. */
+export function PaintedLines({ between }: { between: ReactNode }) {
+	return Array.from({ length: PAINT_ROWS }, (_, at) => (
+		<Fragment key={at}>
+			{at > 0 ? between : null}
+			<Painted role="sentence" at={at} />
+		</Fragment>
+	));
 }

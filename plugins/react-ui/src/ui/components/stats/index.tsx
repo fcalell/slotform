@@ -1,16 +1,8 @@
-import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import type { StatSpec } from "@slotform/ui-core/descriptors";
-import { formatterFor } from "@slotform/ui-core/format";
 import { useRow, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
-import {
-	type Datum,
-	endedSentence,
-	isEnded,
-	paints,
-	shownText,
-} from "@slotform/ui-core/read";
+import { type Datum, isEnded, paints, shownText } from "@slotform/ui-core/read";
 import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import {
 	STATS,
@@ -23,12 +15,11 @@ import { lineBox } from "@slotform/ui-core/roster/text";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { follow } from "../../lib/navigate.ts";
-import { Painted } from "../../lib/paint.tsx";
-import { FailedMark, RetryMark } from "../../lib/read.tsx";
+import { EndedLine, FailedRetry, RetryButton } from "../../lib/read.tsx";
 import { Decoded } from "../../lib/region.tsx";
-import { CountLinks } from "./count-links.tsx";
+import { CountLinks, Said } from "./count-links.tsx";
 import { Meter } from "./meter.tsx";
-import { FIGURE, FIGURE_DIGITS, LABEL } from "./parts.ts";
+import { FIGURE, FIGURE_DIGITS, LABEL, NUMBER } from "./parts.ts";
 
 const CLIP = "shrink-0 overflow-hidden";
 const CELLS = "flex flex-wrap";
@@ -44,11 +35,23 @@ const UNIT = "shrink-0 whitespace-nowrap";
 export type StatsItem = StatSpec extends infer S
 	? S extends StatSpec
 		? Omit<S, "value" | "bound" | "label" | "line"> & {
+				/** The figure: a constant or a selection, which paints until its read lands. */
 				value: Datum<number>;
+				/** A sentence under the figure: a constant or a selection. */
 				line?: Datum<string>;
 			} & (S extends { bound: number }
-					? { label: Datum<string>; bound: Datum<number> }
-					: { label: string; bound?: never })
+					? {
+							/** What the figure counts: a constant or a selection. */
+							label: Datum<string>;
+							/** The limit the value is a share of: a constant or a selection. */
+							bound: Datum<number>;
+						}
+					: {
+							/** What the figure counts: a short phrase that wraps. */
+							label: string;
+							/** Not with a plain count. */
+							bound?: never;
+						})
 		: never
 	: never;
 
@@ -88,7 +91,7 @@ function Cell({
 					role="figure"
 					at={at}
 					painted={painted}
-					text={figure.painted ? undefined : number.format(figure.value)}
+					text={figure.painted ? undefined : NUMBER.format(figure.value)}
 					of={figure.painted ? undefined : figure.value}
 				/>
 			)}
@@ -122,16 +125,14 @@ function Cell({
 				) : null}
 			</span>
 			{held ? (
-				<BaseButton
-					onClick={() => {
-						if (!busy) void retry();
-					}}
+				<RetryButton
+					busy={busy}
+					retry={retry}
 					aria-label={`${words.retry} ${item.label}`}
 					className={cn(STATS_FIGURE, RETRY)}
 				>
-					<FailedMark />
-					{held === "failed" ? <RetryMark busy={busy} /> : null}
-				</BaseButton>
+					<FailedRetry held={held} busy={busy} />
+				</RetryButton>
 			) : (
 				<p className={cn(STATS_FIGURE, FIGURE)}>
 					{digits}
@@ -139,22 +140,16 @@ function Cell({
 				</p>
 			)}
 			{held ? (
-				<p className={text({ role: "meta" })}>{endedSentence(words, held)}</p>
+				<EndedLine held={held} />
 			) : (
 				<>
-					{line ? (
-						<p className={text({ role: "meta" })}>
-							{line.painted ? <Painted role="phrase" at={at} /> : line.text}
-						</p>
-					) : null}
+					<Said line={line} at={at} />
 					{item.counts ? <CountLinks counts={item.counts} /> : null}
 				</>
 			)}
 		</li>
 	);
 }
-
-const number = formatterFor("number");
 
 /** One hairline card of counts split by hairlines, each cell its label in meta over its figure in tabular figures (its unit muted beside it), then a `line` or sub-counts as links, or the whole cell a link to its list, a chevron at its label's end. */
 export function Stats({ items }: StatsProps) {

@@ -7,6 +7,10 @@ export function safeHref(href: string): string | undefined {
 	return /^(?:javascript|vbscript|data):/.test(scheme) ? undefined : href;
 }
 
+export function isTop(heading: Tokens.Heading | undefined): boolean {
+	return (heading?.depth ?? 1) <= 2;
+}
+
 export function keyed<T extends { raw?: string }>(
 	tokens: readonly T[],
 	parent: string,
@@ -36,7 +40,7 @@ export function parts(tokens: readonly Token[]): Part {
 		if (token.type === "heading") {
 			const heading = token as Tokens.Heading;
 			const part: Part = { heading, key, blocks: [], parts: [] };
-			if (heading.depth <= 2) {
+			if (isTop(heading)) {
 				root.parts.push(part);
 				top = part;
 				deep = undefined;

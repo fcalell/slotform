@@ -27,14 +27,13 @@ import {
 	DIFF_MARKS,
 	diffLine,
 } from "@slotform/ui-core/roster/diff";
-import { CARD } from "@slotform/ui-core/roster/shared";
 import { counted } from "@slotform/ui-core/tokens";
-import { Fragment, useMemo } from "react";
+import { Fragment, type ReactNode, useMemo } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { useTouch } from "../../lib/media.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { FrameBody, FrameLine, stillOf } from "../../lib/read.tsx";
-import { CODE_FRAME } from "../code/frame.ts";
+import { CODE_CARD } from "../code/frame.ts";
 import { WordDiff } from "./word.tsx";
 
 const TABLE = "w-full border-collapse";
@@ -48,6 +47,7 @@ const MARK = "align-top";
 const CODE = "w-full align-top";
 
 interface DiffBase extends Closed {
+	/** The diff's accessible name, a short phrase. */
 	label: string;
 }
 
@@ -56,11 +56,15 @@ export type DiffProps =
 	| (DiffBase & {
 			/** The hunks, each its lines (a `header`'s ranges are never drawn: an elided mark parts two hunks, and stands before a first that starts past line 1, with the function git names after the ranges). */
 			hunks: Datum<readonly Hunk[]>;
+			/** Not with `hunks`. */
 			before?: never;
+			/** Not with `hunks`. */
 			after?: never;
+			/** Not with `hunks`. */
 			by?: never;
 	  })
 	| (DiffBase & {
+			/** Not with `before` and `after`. */
 			hunks?: never;
 			/** How the two texts are compared: by line (the default), as a unified diff of code, or by word, as body text that keeps its line breaks with its edit marked in place, a removed run struck through and an added run underlined dotted in the `ok` ink (a cue besides its ground's hue, never a link's line), in a card at the measure. */
 			by?: "line" | "word";
@@ -83,6 +87,19 @@ function Gutters(props: { line?: DiffLine; numbers: Numbers }) {
 				{DIFF_MARKS[props.line?.kind ?? "context"]}
 			</td>
 		</>
+	);
+}
+
+function Row(props: {
+	line?: DiffLine;
+	numbers: Numbers;
+	children: ReactNode;
+}) {
+	return (
+		<tr className={diffLine({ kind: props.line?.kind })}>
+			<Gutters line={props.line} numbers={props.numbers} />
+			<td className={cn(DIFF_CODE, CODE)}>{props.children}</td>
+		</tr>
 	);
 }
 
@@ -152,52 +169,38 @@ function LineDiff({ label, hunks, before, after }: DiffProps) {
 	const frame = useFrame(isSelection(hunks) ? hunks : undefined);
 	const painted = h.painted || b.painted || a.painted;
 	const shown = useMemo(() => {
-		if (h.painted || b.painted || a.painted) return [];
+		if (painted) return [];
 		return h.value ?? lineHunks(b.value as string, a.value as string);
-	}, [h.painted, b.painted, a.painted, h.value, b.value, a.value]);
+	}, [painted, h.value, b.value, a.value]);
 	const touch = useTouch();
 	const numbers = numbersAt(numbersOf(shown), touch);
 	const body = painted ? (
-		<div
-			data-wide=""
-			inert
-			data-still={stillOf(frame)}
-			className={cn(CARD, CODE_FRAME)}
-		>
+		<div data-wide="" inert data-still={stillOf(frame)} className={CODE_CARD}>
 			<table className={TABLE}>
 				<tbody>
 					{Array.from({ length: PAINT_ROWS }, (_, at) => (
-						<tr key={at} className={diffLine({ kind: "context" })}>
-							<Gutters numbers={numbersAt(BOTH, touch)} />
-							<td className={cn(DIFF_CODE, CODE)}>
-								<div className={LINE}>
-									<span className={cn(DIFF_HANG, HANG)}>
-										<Painted role="sentence" at={at} />
-									</span>
-								</div>
-							</td>
-						</tr>
+						<Row key={at} numbers={numbersAt(BOTH, touch)}>
+							<div className={LINE}>
+								<span className={cn(DIFF_HANG, HANG)}>
+									<Painted role="sentence" at={at} />
+								</span>
+							</div>
+						</Row>
 					))}
 				</tbody>
 			</table>
 		</div>
 	) : (
-		<div data-wide="" className={cn(CARD, CODE_FRAME)}>
+		<div data-wide="" className={CODE_CARD}>
 			<table aria-label={label} className={TABLE}>
 				<tbody>
 					{shown.map((hunk, at) => (
 						<Fragment key={hunkKey(hunk, at)}>
 							<ElidedBefore hunks={shown} at={at} numbers={numbers} />
 							{hunk.lines.map((line) => (
-								<tr
-									key={lineKey(line)}
-									className={diffLine({ kind: line.kind })}
-								>
-									<Gutters line={line} numbers={numbers} />
-									<td className={cn(DIFF_CODE, CODE)}>
-										<Code text={line.text} />
-									</td>
-								</tr>
+								<Row key={lineKey(line)} line={line} numbers={numbers}>
+									<Code text={line.text} />
+								</Row>
 							))}
 						</Fragment>
 					))}

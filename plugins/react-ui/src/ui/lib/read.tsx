@@ -1,3 +1,4 @@
+import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import {
 	type Frame,
@@ -5,9 +6,16 @@ import {
 	useSelections,
 } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
-import { type Datum, type Drawn, isEnded, lift } from "@slotform/ui-core/read";
+import {
+	type Datum,
+	type Drawn,
+	endedSentence,
+	isEnded,
+	lift,
+} from "@slotform/ui-core/read";
 import { ROW_RETRY, row } from "@slotform/ui-core/roster/row";
-import type { ReactNode } from "react";
+import { text } from "@slotform/ui-core/roster/shared";
+import type { ComponentProps, ReactNode } from "react";
 import { IconButtonBase } from "../atoms/button/glyph.tsx";
 import { Icon } from "../atoms/icon/index.tsx";
 import { Spinner } from "../atoms/spinner/index.tsx";
@@ -39,6 +47,44 @@ export function FailedMark({ label }: { label?: string }) {
 		<span role="img" aria-label={label} className={FAILED_MARK}>
 			{mark}
 		</span>
+	);
+}
+
+/** A button that retries a failed read; a press while the retry runs does nothing. */
+export function RetryButton({
+	busy,
+	retry,
+	...rest
+}: ComponentProps<typeof BaseButton> & {
+	busy: boolean;
+	retry: () => Promise<unknown>;
+}) {
+	return (
+		<BaseButton
+			{...rest}
+			onClick={() => {
+				if (!busy) void retry();
+			}}
+		/>
+	);
+}
+
+/** The sentence a read that ended says, in meta. */
+export function EndedLine({ held }: { held: "failed" | "missing" }) {
+	const words = useWords();
+	return <p className={text({ role: "meta" })}>{endedSentence(words, held)}</p>;
+}
+
+/** What a failed cell draws in its value region: the alert, and the retry icon once the read failed (not once it went missing). */
+export function FailedRetry(props: {
+	held: "failed" | "missing";
+	busy: boolean;
+}) {
+	return (
+		<>
+			<FailedMark />
+			{props.held === "failed" ? <RetryMark busy={props.busy} /> : null}
+		</>
 	);
 }
 

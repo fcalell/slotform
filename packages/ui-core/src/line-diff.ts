@@ -4,7 +4,7 @@ import type { DiffLine, Hunk } from "./descriptors.ts";
 const CONTEXT = 3;
 
 interface Op {
-	kind: "context" | "added" | "removed";
+	kind: DiffLine["kind"];
 	raw: string;
 }
 

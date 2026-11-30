@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { RosterEntry } from "./shared.ts";
-import { CARD_PART, matrix } from "./shared.ts";
+import { CARD_PART, matrix, TRAVEL } from "./shared.ts";
 
 export const barChartEntry: RosterEntry = {
 	states: ["rest", "loading", "empty", "error"],
@@ -9,8 +9,7 @@ export const barChartEntry: RosterEntry = {
 const FILL_Y =
 	"origin-bottom scale-y-(--fill) -translate-y-(--stack) starting:scale-y-0 transition-[scale,translate,background-color] [transition-duration:var(--transition-duration-slow),var(--transition-duration-slow),var(--transition-duration-base)] ease-in-out";
 
-const TRAVEL_Y =
-	"translate-y-(--travel) transition-[translate] duration-slow ease-in-out";
+const TRAVEL_Y = `translate-y-(--travel) ${TRAVEL}`;
 
 const CHART_BAND = matrix({
 	base: "",

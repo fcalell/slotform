@@ -61,6 +61,8 @@ export const GIVE = "active:scale-(--scale-press)";
 export const FILL_X =
 	"origin-left rtl:origin-right scale-x-(--fill) starting:scale-x-0 transition-[scale,background-color] [transition-duration:var(--transition-duration-slow),var(--transition-duration-base)] ease-in-out";
 
+export const TRAVEL = "transition-[translate] duration-slow ease-in-out";
+
 export const TEXT = matrix({
 	base: "",
 	variants: {
