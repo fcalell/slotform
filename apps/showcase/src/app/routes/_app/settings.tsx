@@ -6,7 +6,6 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { toast } from "@slotform/react-ui/lib/toast";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { act } from "../../lib/act.ts";
 import { orpc } from "../../lib/api.ts";
 import { REGIONS } from "../../lib/regions.ts";
@@ -41,8 +40,6 @@ const IMAGES = [
 function Settings() {
 	const queryClient = useQueryClient();
 	const workspace = orpc.settings.general.read();
-	const [domain, setDomain] = useState("");
-	const [fallback, setFallback] = useState("https://status.acme.app");
 	const endpoints = orpc.webhooks.list.read();
 	const paired = orpc.devices.list.read();
 	const unpair = useMutation(
@@ -94,37 +91,6 @@ function Settings() {
 					sentence: "No endpoint is set up. Add one to get deploy events.",
 					act: { label: "Add endpoint", onAct: act },
 				}}
-			/>
-			<Section
-				title="Status page"
-				description="Where your customers read whether Acme is up."
-				items={[
-					{
-						key: "domain",
-						leading: { icon: "Globe" },
-						title: "Custom domain",
-						entry: {
-							label: "Status page domain",
-							field: { value: domain, onChange: setDomain },
-							placeholder: "status.acme.app",
-							act: { label: "Use this custom domain", onAct: act },
-						},
-					},
-					{
-						key: "fallback",
-						leading: { icon: "Globe" },
-						title: "Fallback domain",
-						entry: {
-							label: "Fallback status page domain",
-							field: { value: fallback, onChange: setFallback },
-							placeholder: "status.acme.app",
-							act: { label: "Use this fallback domain", onAct: act },
-							error: /^https?:\/\//.test(fallback)
-								? "Enter the domain alone, with no https://."
-								: undefined,
-						},
-					},
-				]}
 			/>
 			<Section
 				title="General"

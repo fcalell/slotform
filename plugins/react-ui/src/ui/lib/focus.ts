@@ -70,10 +70,16 @@ export function rememberOpener(element: HTMLElement | null) {
 	opener = { element, at: Date.now() };
 }
 
+export function pendingOpener(): HTMLElement | null {
+	return opener && Date.now() - opener.at <= OPENER_WINDOW
+		? opener.element
+		: null;
+}
+
 function claimOpener(): HTMLElement | null {
-	const held = opener;
+	const held = pendingOpener();
 	opener = undefined;
-	return held && Date.now() - held.at <= OPENER_WINDOW ? held.element : null;
+	return held;
 }
 
 function focusPage(): void {

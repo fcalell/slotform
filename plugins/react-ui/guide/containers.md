@@ -53,7 +53,7 @@ A banner that stands only with its data is always placed, its `sentence` a selec
 
 ## Columns
 
-Sections side by side. `fit`: `board` (the default) stands each at the column width in a row that scrolls sideways; `half` stands two to a row from the Pane's desktop width and stacks them below it.
+Sections two to a row from the Pane's desktop width, stacked below it.
 
 ## Card
 

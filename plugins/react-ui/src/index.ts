@@ -126,7 +126,7 @@ export const reactUi = plugin("react-ui", {
 		{
 			page: "density",
 			trigger:
-				"Reasoning about density, a screen read from across a room, the page container or a phone's safe areas",
+				"Reasoning about density, the page container or a phone's safe areas",
 		},
 		{
 			page: "shots",

@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import type { CountLink, MeterMark } from "@slotform/ui-core/descriptors";
+import type { MeterMark } from "@slotform/ui-core/descriptors";
 import { formatterFor } from "@slotform/ui-core/format";
 import { levelOf } from "@slotform/ui-core/list-state";
 import { type PaintRole, paintText } from "@slotform/ui-core/paint";
@@ -21,8 +21,7 @@ import { PAINT_BOX, Painted } from "../../lib/paint.tsx";
 import { EndedLine, FailedRetry, RetryButton } from "../../lib/read.tsx";
 import { Decoded } from "../../lib/region.tsx";
 import type { VarStyle } from "../../lib/style.ts";
-import { CountLinks, Said } from "./count-links.tsx";
-import { FIGURE, FIGURE_DIGITS, LABEL } from "./parts.ts";
+import { FIGURE, FIGURE_DIGITS, LABEL, Said } from "./parts.tsx";
 
 const STACK = "flex flex-col min-w-0";
 const ROOT = "relative";
@@ -34,20 +33,14 @@ const TRACK = "overflow-hidden";
 const TICK = "absolute";
 const TRAVEL = "absolute inset-y-0 left-0 w-0";
 
-interface MeterBase extends Closed {
+interface MeterProps extends Closed {
 	label: Datum<string>;
 	value: Datum<number>;
 	max: Datum<number>;
+	line?: Datum<string>;
 	mark?: MeterMark;
 	goal?: true;
 }
-
-interface MeterLine {
-	line?: Datum<string>;
-	counts?: readonly CountLink[];
-}
-
-type MeterProps = MeterBase & MeterLine;
 
 function Blank({ role, at }: { role: PaintRole; at: number }) {
 	return (
@@ -57,13 +50,12 @@ function Blank({ role, at }: { role: PaintRole; at: number }) {
 	);
 }
 
-/** The meter form of a bound stat, a cell like the plain one: the label in meta (it wraps at its words), the share in percent as its figure under it, the bar under them filling by the share in the meta ink, amber once near full (at its `mark` when it has one) and `danger` once over, or, for a `goal` (tests passing of all of them), the meta ink short of it and the good tone once reached, never amber or `danger`; the line under the bar: the `line`, or the counts as links. */
+/** The meter form of a bound stat, a cell like the plain one: the label in meta (it wraps at its words), the share in percent as its figure under it, the bar under them filling by the share in the meta ink, amber once near full (at its `mark` when it has one) and `danger` once over, or, for a `goal` (tests passing of all of them), the meta ink short of it and the good tone once reached, never amber or `danger`; the `line` under the bar. */
 export function Meter({
 	label,
 	value,
 	max,
 	line,
-	counts,
 	mark,
 	goal,
 	at,
@@ -103,9 +95,6 @@ export function Meter({
 	if (painted) named = <Painted role="name" at={at} />;
 	else if (l.painted) named = <Blank role="name" at={at} />;
 	else named = l.value;
-	const links = counts ? (
-		<CountLinks counts={counts} painted={painted} />
-	) : null;
 	const title =
 		held === "failed" ? (
 			<RetryButton
@@ -162,8 +151,7 @@ export function Meter({
 					) : null}
 				</div>
 			</div>
-			{held ? <EndedLine held={held} /> : links}
-			{held ? null : <Said line={shownText(n)} at={at} />}
+			{held ? <EndedLine held={held} /> : <Said line={shownText(n)} at={at} />}
 		</div>
 	);
 }

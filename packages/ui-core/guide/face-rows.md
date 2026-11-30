@@ -12,10 +12,7 @@ order, an age or a count, a switch or a pick, the act (one icon, the rest in the
 first act stands, wherever acts stand side by side), and a branch's fold chevron. The facts
 (a state's dot and word, the lock, the warning, a chip, the required ring, a flag, plain words)
 are [badges](./face-badges.md#badges), in the order given, under the name, so a row with a mark is two lines;
-a row with only words puts them after the name where it is wide enough for one line. In a room (read
-from across it, the board holding as many rows as the canvas gives) a row whose only mark is a
-status is one line: the name, its meta after it, the status's dot and word at the end group's
-start before the age. A quiet fact (where the content came from, a kind) is no badge:
+a row with only words puts them after the name where it is wide enough for one line. A quiet fact (where the content came from, a kind) is no badge:
 its glyph stands alone in the end group, named by its label, so it takes no line and a row with
 only such facts is as tall as one with none. In a record's head it stands at the end of the name's
 first line, so the facts line holds the badges and wraps by them alone, the same

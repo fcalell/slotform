@@ -54,7 +54,6 @@ Put the act used most first.
 
 ## Acts that stay functions
 
-A `Sheet`'s submit, a `Form`'s submit, a `Rules` add, a chosen bar's acts, an `Input`'s act and a
-`RowEntry`'s act stay function acts: each runs something over the surface it stands on (the task, the
+A `Sheet`'s submit, a `Form`'s submit, a `Rules` add, a chosen bar's acts and an `Input`'s act stay function acts: each runs something over the surface it stands on (the task, the
 selection, the typed value) or must pend it, which a way to a route does not. Whether an
 `ActionBar`'s `acts` take a `LinkAct` is each platform's `acts.md`.

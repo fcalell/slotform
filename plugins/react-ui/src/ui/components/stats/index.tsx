@@ -17,9 +17,8 @@ import type { Closed } from "../../lib/closed.ts";
 import { follow } from "../../lib/navigate.ts";
 import { EndedLine, FailedRetry, RetryButton } from "../../lib/read.tsx";
 import { Decoded } from "../../lib/region.tsx";
-import { CountLinks, Said } from "./count-links.tsx";
 import { Meter } from "./meter.tsx";
-import { FIGURE, FIGURE_DIGITS, LABEL, NUMBER } from "./parts.ts";
+import { FIGURE, FIGURE_DIGITS, LABEL, NUMBER, Said } from "./parts.tsx";
 
 const CLIP = "shrink-0 overflow-hidden";
 const CELLS = "flex flex-wrap";
@@ -138,19 +137,12 @@ function Cell({
 					{unit}
 				</p>
 			)}
-			{held ? (
-				<EndedLine held={held} />
-			) : (
-				<>
-					<Said line={line} at={at} />
-					{item.counts ? <CountLinks counts={item.counts} /> : null}
-				</>
-			)}
+			{held ? <EndedLine held={held} /> : <Said line={line} at={at} />}
 		</li>
 	);
 }
 
-/** One hairline card of counts split by hairlines, each cell its label in meta over its figure in tabular figures (its unit muted beside it), then a `line` or sub-counts as links, or the whole cell a link to its list, a chevron at its label's end. */
+/** One hairline card of counts split by hairlines, each cell its label in meta over its figure in tabular figures (its unit muted beside it), then a `line`, or the whole cell a link to its list, a chevron at its label's end. */
 export function Stats({ items }: StatsProps) {
 	return (
 		<div className={cn(STATS, CLIP)}>
@@ -165,7 +157,6 @@ export function Stats({ items }: StatsProps) {
 								mark={item.mark}
 								goal={item.goal}
 								line={item.line}
-								counts={item.counts}
 								at={at}
 							/>
 						</li>

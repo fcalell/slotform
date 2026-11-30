@@ -8,8 +8,8 @@ columns over time or over buckets. The other blocks are [blocks](./blocks.md).
 Figures in cells. `items` are cells `{ label, value, line? }`, the `line` a sentence under the figure (a selection paints until its read lands). A cell whose `value` is a selection is the frame of that read, as a meter is: given no `Pane` `read` to hold it, a failed cell draws the failure mark, "This didn't load." and a retry on its own. Each cell is one of:
 
 - plain, with a `unit` after the figure's last digit (the spare space stands after the pair).
-- a link: `href` makes the whole cell a link; `counts` makes sub-counts links of their own. Never both.
-- a meter: `bound` is the limit, so `value` is drawn as a share of it, with sub-counts (`counts`) but no `unit` or `href`. `mark` is a tick on the track where the fill turns amber; `goal` makes the bound a target reached, not a limit.
+- a link: `href` makes the whole cell a link.
+- a meter: `bound` is the limit, so `value` is drawn as a share of it, with no `unit` or `href`. `mark` is a tick on the track where the fill turns amber; `goal` makes the bound a target reached, not a limit.
 
 ## BarChart
 

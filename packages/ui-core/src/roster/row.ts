@@ -39,18 +39,6 @@ const ROW_MARK = matrix({
 });
 export const rowMark = cva(ROW_MARK.base, ROW_MARK);
 
-const ROW_STEP = matrix({
-	base: "gap-gap text-meta leading-meta font-normal",
-	variants: {
-		state: {
-			running: "text-ink-body",
-			rest: "text-ink-meta",
-		},
-	},
-	defaultVariants: { state: "rest" },
-});
-export const rowStep = cva(ROW_STEP.base, ROW_STEP);
-
 export const ROW_BOX = "relative flex items-center min-h-row";
 
 export const ROW_LEADING =
@@ -64,8 +52,6 @@ export const ROW_INLINE = "gap-gap";
 
 export const ROW_TRAILING =
 	"tabular-nums text-meta leading-meta font-normal text-ink-meta";
-
-export const ROW_META_LINE = "gap-x-gap";
 
 export const ROW_CURRENT_BAR =
 	"shadow-[inset_calc(3*var(--spacing-hairline))_0_0_var(--color-accent)] rounded-s-none";
@@ -101,10 +87,6 @@ export const BADGE_RING =
 	"size-[calc(2*var(--spacing-badge))] shrink-0 items-center justify-center rounded-full border border-ink-meta";
 
 export const BADGE_RING_CENTRE = "size-badge rounded-full bg-ink-meta";
-
-export const ROW_STEPS = "gap-gap";
-
-export const ROW_ENTRY = "gap-gap";
 
 export const DEFINITION_ABSENT = "text-ink-meta";
 

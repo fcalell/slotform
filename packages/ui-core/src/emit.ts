@@ -1,15 +1,8 @@
 import type { ResolvedTheme } from "./derive.ts";
 import {
-	leadingOf,
-	nativeMeasurePx,
-	sizeOf,
-	sizePx,
-	spacingOf,
-	widthPx,
-} from "./scales.ts";
-import {
 	BREAKPOINTS,
 	COLOR_NAMES,
+	type Density,
 	DURATIONS,
 	EASINGS,
 	FONT_ROLES,
@@ -20,15 +13,11 @@ import {
 	MOTION_KNOBS,
 	type Mode,
 	type MotionKnobName,
-	type PixelDensity,
 	PULSE_LOW,
-	PX_WIDTHS,
 	RADIUS_ROLES,
 	RING_EDGE_OFFSET_PX,
 	RING_OFFSET_PX,
 	RING_PX,
-	ROOM_CANVAS,
-	radiusPx,
 	SHADOW_ELEVATIONS,
 	type ShadowElevation,
 	SIZES,
@@ -99,7 +88,7 @@ export function rootTokens(resolved: ResolvedTheme): Record<string, string> {
 
 export function densityTokens(
 	resolved: ResolvedTheme,
-	density: PixelDensity,
+	density: Density,
 ): Record<string, string> {
 	const tokens: Record<string, string> = {};
 	for (const role of TYPE_ROLES) {
@@ -128,72 +117,6 @@ function ringTokens<T>(scale: (px: number) => T): Record<string, T> {
 		"--focus-ring": scale(RING_PX),
 		"--focus-ring-offset": scale(RING_OFFSET_PX),
 		"--focus-ring-edge-offset": scale(RING_EDGE_OFFSET_PX),
-	};
-}
-
-const ROOM_UNIT = "--room-unit";
-
-function roomUnit(): string {
-	const { width, height } = ROOM_CANVAS;
-	return `max(1px, min(100vw / ${width}, 100dvh / ${height}))`;
-}
-
-export function roomUnitFor(width: number, height: number): number {
-	return Math.max(
-		1,
-		Math.min(width / ROOM_CANVAS.width, height / ROOM_CANVAS.height),
-	);
-}
-
-export function roomTokens<T>(
-	scale: (units: number) => T,
-	radius: number,
-	size: number,
-): Record<string, T> {
-	const tokens: Record<string, T> = {};
-	for (const role of TYPE_ROLES) {
-		const leading = scale(leadingOf("room", role, size));
-		Object.assign(
-			tokens,
-			typeTokens(role, scale(sizeOf("room", role, size)), leading),
-		);
-	}
-	for (const role of SPACING_ROLES) {
-		tokens[`--spacing-${role}`] = scale(spacingOf("room", role, size));
-	}
-	for (const name of SIZES) {
-		tokens[`--spacing-${name}`] = scale(sizePx("room", name, size));
-	}
-	for (const role of RADIUS_ROLES) {
-		tokens[`--radius-${role}`] = scale(radiusPx(role, radius));
-	}
-	for (const width of PX_WIDTHS) {
-		tokens[`--container-${width}`] = scale(widthPx(width, size));
-	}
-	tokens["--hairline"] = scale(HAIRLINE_PX);
-	return tokens;
-}
-
-export function roomMeasureTokens(
-	scale: (units: number) => number,
-	size: number,
-): Record<string, number> {
-	const tokens: Record<string, number> = {};
-	for (const measure of MEASURES) {
-		tokens[`--container-${measure}`] = scale(nativeMeasurePx(measure, size));
-	}
-	return tokens;
-}
-
-export function roomScope(
-	radius: number,
-	size: number,
-): Record<string, string> {
-	const scale = (units: number) => `calc(${units} * var(${ROOM_UNIT}))`;
-	return {
-		[ROOM_UNIT]: roomUnit(),
-		...roomTokens(scale, radius, size),
-		...ringTokens(scale),
 	};
 }
 

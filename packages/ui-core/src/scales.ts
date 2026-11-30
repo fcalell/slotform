@@ -9,7 +9,6 @@ import {
 	type Measure,
 	MONO_ADVANCE,
 	type PxWidth,
-	ROOM_TYPE_SIZE,
 	SANS_ADVANCE,
 	SIZES,
 	type Size,
@@ -42,10 +41,7 @@ export function sizeOf(
 	role: TypeRole,
 	size = KNOB_DEFAULTS.size,
 ): number {
-	const ratio =
-		(density === "room" ? ROOM_TYPE_SIZE[role] : undefined) ??
-		TYPE_SCALE[role].size;
-	return Math.round(bodyOf(density, size) * ratio);
+	return Math.round(bodyOf(density, size) * TYPE_SCALE[role].size);
 }
 
 export function leadingOf(

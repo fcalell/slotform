@@ -177,12 +177,6 @@ export type RowTitle =
 	| { absent: string }
 	| StatusMark;
 
-export interface FieldControl<V> {
-	readonly value: V;
-	onChange: (value: V) => unknown;
-	onCommit?: (value: V) => unknown;
-}
-
 export interface ConfirmName {
 	/** The name to type, compared with the typed text and never drawn (text). */
 	value: string;

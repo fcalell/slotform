@@ -10,13 +10,8 @@ import { type Datum, isSelection } from "@slotform/ui-core/read";
 import { pressStands } from "@slotform/ui-core/reason";
 import { useMemo } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
-import { Reason, type useReasonLine } from "../../atoms/button/reason.tsx";
-import {
-	type Act,
-	type IconAct,
-	type MenuEntry,
-	wiringOf,
-} from "../../lib/act.ts";
+import { Reason } from "../../atoms/button/reason.tsx";
+import type { IconAct, MenuEntry } from "../../lib/act.ts";
 import { ButtonBase } from "../button/base.tsx";
 import { IconActFace } from "../button/face.tsx";
 import { MenuBase } from "../menu/base.tsx";
@@ -104,26 +99,5 @@ export function RowMore(props: {
 			items={all}
 			tabIndex={props.tabIndex}
 		/>
-	);
-}
-
-export function ActButton(props: {
-	act: Act;
-	host: ReturnType<typeof useReasonLine>["host"];
-	painted: boolean;
-	at: number;
-}) {
-	const { act, host, painted, at } = props;
-	if (painted) return <PaintedAct at={at} />;
-	return (
-		<ReasonHostContext value={host}>
-			<ButtonBase
-				act={act.destructive ? "destructive" : "secondary"}
-				label={act.label}
-				onAct={act.onAct}
-				blocked={act.blocked}
-				{...wiringOf(act)}
-			/>
-		</ReasonHostContext>
 	);
 }

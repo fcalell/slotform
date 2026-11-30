@@ -38,12 +38,12 @@ render at 320 and 1920 in dark.
 - **Disabled.** A disabled control's text (`ink-disabled`) stands under the text floor, at about 3:1,
   which WCAG exempts.
 - **Strong edge.** `edge-strong` holds 3:1 on every soft ground in both modes.
-- **Body.** On touch and in a room the `body` (16 px on touch, at the default `size`) is the size
+- **Body.** On touch the `body` (16 px on touch, at the default `size`) is the size
   below which iOS Safari zooms a field on focus, and no `size` knob lowers it.
 - **Row and control.** A row and a control are at least `row` and `control` (32 px, 44 px on touch, at the default `size`) tall; a
   control is never under the hit target.
 - **Hit target.** Every control is a target of 24 px, and the design's
-  hit target `TARGET_PX` (28 px on desktop, 44 px on touch, 44 room units in a room, the room unit being `u`).
+  hit target `TARGET_PX` (28 px on desktop, 44 px on touch).
 - **Overflow.** None, at 320 and at 1920 in dark.
 - **Keys.** Tab reaches every control with a visible ring; Escape closes a layer and returns focus;
   there is no console error.

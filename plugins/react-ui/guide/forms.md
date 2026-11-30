@@ -73,10 +73,6 @@ A shape no control draws (an object or a list of objects without `json`, a list 
 
 A field whose value differs from its first draws its change mark at its value line's start: `added` where it was empty and holds a value, `removed` where it held one and is empty (a switch's off is its empty), `changed` otherwise. The mark follows the same by-value edit the leave asks about, so a value put back drops it; the app passes nothing.
 
-## Steps
-
-`steps` asks one step at a time: a step is a group, or a field when the form has no groups. The open step's fields stand over the bar, whose filled act is Continue, blocked with its reason until every field in the step holds a value its schema accepts; the last step's act is the submit, and a step not reached yet is not drawn. Continue folds the step to one summary row (a check, the group's title or the field's label, then each answer in field order a middle dot apart, cut with an ellipsis, and an Edit act that unfolds the step and focuses its first control) and opens the next, whose first control takes focus. A refusal of a field in a folded step unfolds it. A form that commits by field takes no `steps`.
-
 ## The bar
 
 A `Form`'s submit is always the bar's filled act, and a `Form` has no quiet form of it. The bar is an `ActionBar` the form draws itself ([acts](./acts.md#actionbar)). A submit that waits for a change is the blocked submit (`blocked`, a reason the viewer can act on).

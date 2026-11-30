@@ -3,13 +3,8 @@ export const LABEL = "@slotform/ui-core";
 export const MODES = ["light", "dark"] as const;
 export type Mode = (typeof MODES)[number];
 
-export const DENSITIES = ["touch", "desktop", "room"] as const;
+export const DENSITIES = ["touch", "desktop"] as const;
 export type Density = (typeof DENSITIES)[number];
-
-export const PIXEL_DENSITIES = ["touch", "desktop"] as const;
-export type PixelDensity = (typeof PIXEL_DENSITIES)[number];
-
-export const ROOM_CANVAS = { width: 960, height: 540 } as const;
 
 export const FONT_ROLES = ["sans", "mono"] as const;
 export type FontRole = (typeof FONT_ROLES)[number];
@@ -550,11 +545,6 @@ export type FontWeight = "regular" | "medium";
 export const BODY_SIZE: Record<Density, number> = {
 	desktop: 13,
 	touch: 16,
-	room: 16,
-};
-
-export const ROOM_TYPE_SIZE: Partial<Record<TypeRole, number>> = {
-	display: 5,
 };
 
 export interface TypeRoleSpec {
@@ -660,19 +650,9 @@ export const SPACING_ROLES = [
 ] as const;
 export type SpacingRole = (typeof SPACING_ROLES)[number];
 
-const TOUCH_SPACING: Record<SpacingRole, number> = {
-	gap: 2,
-	badge: 1,
-	pad: 4,
-	stack: 4,
-	section: 6,
-	page: 4,
-};
-
 export const SPACING_RATIO: Record<Density, Record<SpacingRole, number>> = {
 	desktop: { gap: 1.5, badge: 1, pad: 3, stack: 4, section: 6, page: 6 },
-	touch: TOUCH_SPACING,
-	room: { ...TOUCH_SPACING, page: 12 },
+	touch: { gap: 2, badge: 1, pad: 4, stack: 4, section: 6, page: 4 },
 };
 
 export const SIZES = [
@@ -693,7 +673,6 @@ export type Size = (typeof SIZES)[number];
 export const TARGET_PX: Record<Density, number> = {
 	desktop: 28,
 	touch: 44,
-	room: 44,
 };
 
 export const ICON_RATIO = 7 / 6;
@@ -755,7 +734,6 @@ export const PX_WIDTHS = [
 	"list",
 	"region-min",
 	"reading",
-	"column",
 	"auth",
 	"empty",
 	"node",
@@ -771,7 +749,6 @@ export const WIDTH_VALUE: Record<PxWidth, number> = {
 	list: 130,
 	"region-min": 85,
 	reading: 180,
-	column: 75,
 	auth: 100,
 	empty: 80,
 	node: 60,
@@ -1109,8 +1086,6 @@ export const WORD_KEYS = [
 	"retry",
 	"add",
 	"remove",
-	"edit",
-	"continue",
 	"save",
 	"details",
 	"places",
@@ -1267,8 +1242,6 @@ export const ENGLISH: Words = {
 	retry: "Retry",
 	add: "Add",
 	remove: "Remove",
-	edit: "Edit",
-	continue: "Continue",
 	save: "Save",
 	details: "Details",
 	places: "Places",

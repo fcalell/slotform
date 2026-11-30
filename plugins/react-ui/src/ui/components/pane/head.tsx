@@ -50,7 +50,6 @@ import type { PickOneProps } from "../picker/index.tsx";
 import { ContextPick, type Folded } from "./context.tsx";
 
 const ALONE = "[display:var(--pane-back,flex)]";
-const SPACE_BACK = "flex";
 const BESIDE = "[display:var(--pane-close,none)]";
 const EXPAND = "[display:var(--pane-expand,none)]";
 const HEAD = "flex flex-col";
@@ -102,8 +101,6 @@ export function PaneHead(
 		back?: Route;
 		/** A record's Expand act, which folds the place's Pane away and, `expanded`, stands as Collapse. */
 		expand?: { expanded: boolean; onAct: () => void };
-		/** The Pane stands in a room Panes, alone. */
-		far?: boolean;
 		/** The Pane's frame, whose busy mark and state line the bar draws. */
 		frame: Frame;
 		/** The body's head shows the record's name: on touch the bar's waits until the head's scrolls up under the bar. */
@@ -117,7 +114,6 @@ export function PaneHead(
 		title,
 		back,
 		expand,
-		far,
 		acts,
 		more,
 		context,
@@ -140,7 +136,7 @@ export function PaneHead(
 	useDrawsFailure([moreOf, ...actsOf]);
 	const goBack =
 		back === undefined ? null : (
-			<span className={cn(far ? SPACE_BACK : ALONE, START)}>
+			<span className={cn(ALONE, START)}>
 				<IconButtonLink icon={BACK_GLYPH} label={words.back} href={back} />
 			</span>
 		);
@@ -187,13 +183,13 @@ export function PaneHead(
 	const items: readonly MenuEntry[] = [...folded, ...own];
 	const named = name.painted ? "" : partText(name.value);
 	const close =
-		far || back === undefined || frame.shape === "missing" ? null : (
+		back === undefined || frame.shape === "missing" ? null : (
 			<span className={BESIDE}>
 				<IconButtonLink icon="X" label={words.close} href={back} />
 			</span>
 		);
 	const widen =
-		far || expand === undefined || gone ? null : (
+		expand === undefined || gone ? null : (
 			<span className={EXPAND}>
 				<IconButtonBase
 					icon={expand.expanded ? "Minimize2" : "Maximize2"}
@@ -227,7 +223,6 @@ export function PaneHead(
 							label={words.more}
 							title={sheetTitle}
 							items={[...folded.lead, ...(gone ? [] : items)]}
-							opens={folded.opens}
 						/>
 					</span>
 				</>

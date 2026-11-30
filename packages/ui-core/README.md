@@ -23,7 +23,7 @@ The subpaths:
 - `@slotform/ui-core/derive`: `deriveTheme(theme)` resolves the knobs into final values, one string
   per token, plus the motion scale as numbers.
 - `@slotform/ui-core/emit`: the token records a plugin renders, `themeTokens`, `rootTokens`,
-  `modeTokens`, `densityTokens`, `roomTokens`, `roomScope`, `roomMeasureTokens`, `roomUnitFor`,
+  `modeTokens`, `densityTokens`,
   `nativeMeasureTokens`, `reducedMotionTokens`, `shadowUtilities`, `RAISED_GROUND_TOKENS` and
   `SOFT_GROUND_TOKENS`.
 - `@slotform/ui-core/cn`: `cn()`, the class merger, taught the contract's scales.
@@ -37,7 +37,7 @@ The subpaths:
   (`roster/text`), the `body` and `meta` roles `Text` draws.
 - `@slotform/ui-core/descriptors`: `IconName`, `Act`, `LinkAct`, `IconAct`, `Run`, `Runs`, `StatusMark`, `ChipMark`, `RowMark`, `Fact`, `RecordFact`,
   `Option`, `OptionLeading`, `OptionGroup`, `OptionPick`, `MultiPick`, `Row` (`RowItem`, `FileItem`), `Band`, `PlaceSpec`, `Hunk`, `Confirmation`, `Decision`,
-  `RowEntry`, `Lock`, `TableColumn`, `TableRowRegions`, `Stage`,
+  `Lock`, `TableColumn`, `TableRowRegions`, `Stage`,
   `StageEnd` and the other framework-free types a prop carries.
 - `@slotform/ui-core/rules`: what the Rules editor and the Picker decide before they draw, free of
   any framework: `pairSet`, `isTyped` and `marked`.

@@ -8,17 +8,15 @@ import type { Tone } from "@slotform/ui-core/tokens";
 import { type ReactNode, useState } from "react";
 import { StatusDot } from "../../atoms/status/dot.tsx";
 import { type MenuEntry, useHeldDraft } from "../../lib/act.ts";
-import type { MenuOpens } from "../menu/base.tsx";
+import { pendingOpener } from "../../lib/focus.ts";
 import { isSet, labelThenValue, PickBody } from "../picker/body.tsx";
 import { FieldTrigger } from "../picker/field.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
 
 const PILL = "hidden context-whole:flex min-w-0";
 
-/** More's part in the folded form: the pick's row and the acts that lead the menu's own (the options read's Retry). */
+/** More's part in the folded form: the acts that lead the menu's own, the pick's row ("label: chosen", opening the context's list against More's trigger, blocked with the reason) and the options read's Retry. */
 export interface Folded {
-	/** What More's trigger opens the context's list against, and the row's label and reason. */
-	opens: MenuOpens;
 	/** The acts that lead More's own menu. */
 	lead: readonly MenuEntry[];
 }
@@ -49,15 +47,22 @@ export function ContextPick(props: {
 	const blocked =
 		endedReason(words, optionsEnded) ?? endedReason(words, draft.endedBy);
 	const folded: Folded = {
-		opens: {
-			label: chosen ? labelThenValue(context.label, chosen) : context.label,
-			blocked,
-			onOpen: (from) => setPicking({ from: from ?? undefined }),
-		},
-		lead:
-			optionsEnded === "failed"
-				? [{ label: words.retry, icon: "RotateCw", onAct: listed.retry }]
-				: [],
+		lead: [
+			{
+				label: chosen ? labelThenValue(context.label, chosen) : context.label,
+				blocked,
+				onAct: () => setPicking({ from: pendingOpener() ?? undefined }),
+			},
+			...(optionsEnded === "failed"
+				? [
+						{
+							label: words.retry,
+							icon: "RotateCw" as const,
+							onAct: listed.retry,
+						},
+					]
+				: []),
+		],
 	};
 	return (
 		<>

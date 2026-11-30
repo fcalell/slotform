@@ -234,7 +234,7 @@ field. `options` (TanStack's query options) appears on `Read` only in a program 
 | `@slotform/ui-core/read` | `FrameForm` | same | `FrameShape` |
 | `@slotform/ui-core/window` | `Slot` | same | `WindowEntry` |
 | `@slotform/ui-core/variants` | every other name | `@slotform/ui-core/roster/<part>`, the file of the part it styles, or `@slotform/ui-core/roster/shared` for a set no one part owns | same |
-| `@slotform/ui-core/variants` | `PAGE_HEAD_ROOM` | `@slotform/ui-core/roster/pane` | `PAGE_HEAD_SPACE` |
+| `@slotform/ui-core/variants` | `PAGE_HEAD_ROOM` | removed with the room density | drop it |
 | `@slotform/ui-core/variants` | `LINE_IN` | `@slotform/ui-core/roster/shared` | `FLOW_IN` |
 | `@slotform/ui-core/chart` | `TIME_ROOM` | same | `TIME_SPACE` |
 | `@slotform/ui-core/drag` | `DRAG_HOLD` | same | `DRAG_DELAY` |
@@ -296,7 +296,7 @@ These are not visible to the import check. Search for each.
 | A plugin contributing a node boot task | `node.slots.bundleEntries`, type `BundleEntry`, `boot` an expression | `node.slots.bootEntries`, type `BootEntry`, `boot` a function of `copied(to)` returning the expression: a file the task reads is `copied(<its copy's to>)`, in place of a `new URL("./<to>", import.meta.url)`; the task now also runs from the source entry |
 | `Draft` (`@slotform/ui-core/react/acts`) | `ended` (`"failed" \| "missing" \| undefined`) | `ended` is a boolean; the reason is `endedBy` |
 | `splitFacts` (`@slotform/ui-core/list-state`) | `{ status, warnings, chips, marks, words }` | `{ facts, quiet }`: every fact in order, tagged by `kind`, every status kept |
-| `@slotform/ui-core/roster/form`, `@slotform/ui-core/roster/row` | `summaryContentTone()`, `rowWarningContentTone()` | `toneOf(FORM_FIELD_SUMMARY_GLYPH)`, `toneOf(ROW_WARNING)` (`toneOf` from `@slotform/ui-core/roster/shared`) |
+| `@slotform/ui-core/roster/form`, `@slotform/ui-core/roster/row` | `summaryContentTone()`, `rowWarningContentTone()` | `summaryContentTone()` is removed with Form's `steps`; `toneOf(ROW_WARNING)` (`toneOf` from `@slotform/ui-core/roster/shared`) |
 | `Leave` (`@slotform/ui-core/leave`) | `press()` then `settle(failed)` | `run(fn)` |
 | `useReasonShown` result | none | `{ host, reason }` |
 | Guide pages | one `rules.md`, `containers.md`, `content.md`, `canvas.md`, `screens.md` per plugin; ui-core `voice.md` whole | split by topic, each under 600 words; `.slotform/guide.md` lists the new pages after `slotform generate`, and a consumer's own link to a moved section follows its page |
@@ -319,6 +319,13 @@ These are not visible to the import check. Search for each.
 | `FileItem` (`@slotform/ui-core/descriptors`) | `change`, `onOpen` | removed: a file row is opened by its `href` |
 | `@slotform/ui-core/descriptors` | `FieldBinding` | removed: nothing draws a field from a binding |
 | `@slotform/ui-core/descriptors` | `ToolbarFilter<V>` | `ToolbarFilter`, with no type parameter: a pick of one over `string \| null` or of several over `string` |
+| `Form` (`@slotform/react-ui/components/form`) | `steps`, `StepModel`, the `step` of a group model, `stepStates`, `answerOf`, `summaryOf` (`@slotform/ui-core/form`), `words.continue`, `words.edit`, `FORM_FIELD_SUMMARY_GLYPH` (`@slotform/ui-core/roster/form`) | removed: a form asks all its groups at once; no consumer passes `steps` |
+| `Columns` (`@slotform/react-ui/components/columns`) | `fit`, the `board` layout, `ColumnsFit` and the `column` width | removed: `Columns` stands two to a row; drop `fit="half"` in martechthings (`projects/$project/index.tsx` 2 sites, `-components/home-counts.tsx` 2, `pages/-components/facet-screenshots.tsx` 1) |
+| `Stats` cell and meter (`@slotform/react-ui/components/stats`) | `counts`, `CountLink` (`@slotform/ui-core/descriptors`), `COUNT_LINKS` (`@slotform/ui-core/roster/stats`) | removed: say the counts in the cell's `line`; no consumer passes `counts` |
+| `Row` item (`@slotform/ui-core/descriptors`) | `entry`, `RowEntry`, `FieldControl` | removed: add a value with the row's `act` opening a `sheet` with a `Form`; no consumer passes `entry` |
+| `Row` item (`@slotform/ui-core/descriptors`) | `steps` | removed: say the steps in the row's `line` or its facts; no consumer passes `steps` |
+| `Panes` (`@slotform/react-ui/components/shell`) | `distance="room"`, the `room` density (`"room"` in `DENSITIES`, `ROOM_CANVAS`, `ROOM_TYPE_SIZE`, `roomTokens`, `roomScope`, `roomMeasureTokens`, `roomUnitFor` in `@slotform/ui-core/emit` and `tokens`, `ROOM_SCOPE`, `data-density="room"`) | removed: drop the prop; stead's TV screens draw at touch density (`packages/server/src/app/routes/tv/-components/frame.tsx`, 3 sites) |
+| `@slotform/ui-core/tokens` | `PIXEL_DENSITIES`, `PixelDensity` | `DENSITIES`, `Density`: with the room gone they are the same two values |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's
 `#/*` means renaming every `#src/` import in the app.

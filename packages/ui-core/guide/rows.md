@@ -46,8 +46,6 @@ selection.
 | `line` | the one sentence under the title, runs that wrap whole |
 | `trailing` | a value in the end group: `{ age, beside? }` (an ISO moment, worded short and ticking; `beside` a short value beside it, a size or a cost, whole or gone with it), `{ count }` or `{ value }` (a word, whole or gone on the web, whole on the phone) |
 | `lock` | why the row cannot change here, a phrase or `{ reason, href }` ([the lock](./facts.md#the-lock)) |
-| `entry` | `{ label, field, placeholder?, act, error? }`: an input and its act under the title, in the facts' place; give `facts` back once the act settles |
-| `steps` | the steps of the work the row's act pends on, a `StatusMark` a line |
 | `progress` | `{ value, max }`: a running task's bar ([progress](#a-running-tasks-progress)) |
 | `dim` | the row stands off a highlighted path: its title in the meta ink, still a hit |
 | `wrap` | the title is read whole: it wraps instead of truncating |

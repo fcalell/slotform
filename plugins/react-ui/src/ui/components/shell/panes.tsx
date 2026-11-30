@@ -1,11 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
-import { type ReactNode, use, useMemo, useState } from "react";
-import {
-	type PaneKind,
-	PanesContainer,
-	ShellMenu,
-} from "../../lib/container.ts";
-import { DistanceContext } from "../../lib/media.ts";
+import { type ReactNode, useMemo, useState } from "react";
+import { type PaneKind, PanesContainer } from "../../lib/container.ts";
 
 const PLACE = "@container/place flex grow min-h-0 min-w-0";
 const SHARE =
@@ -17,39 +12,27 @@ const FOLD =
 const ACTS =
 	"[&>[data-page]]:[--pane-back:none] [&>[data-page]]:[--pane-close:flex] [&>[data-page]]:[--pane-expand:none] [&>[data-page]:not(:first-of-type)]:[--pane-expand:flex] place-max-tablet:[&>[data-page]]:[--pane-back:flex] place-max-tablet:[&>[data-page]]:[--pane-close:none] place-max-tablet:[&>[data-page]:not(:first-of-type)]:[--pane-expand:none]";
 const TRAIL = "[&>[data-page]:not(:last-of-type)]:[--pane-trail:none]";
-const ROOM = "[&>[data-page]:not(:last-of-type)]:hidden";
 
 const NAME = "sr-only";
 
 export function Panes(props: {
-	/** `"room"`: the page stands apart from the places, so only its last Pane shows and the Shell's menu act is cleared. */
-	distance?: "room";
 	/** The page's `h1`, the name of where you are, drawn apart from sight; the place's Pane takes it as its title and a record's Pane draws it before the record's name. */
 	title?: string;
 	/** The route's Panes, in order. */
 	children?: ReactNode;
 }) {
-	const far = props.distance === "room";
-	const menu = use(ShellMenu);
 	const [stand] = useState(standing);
 	const frame = useMemo(
 		() => ({ name: props.title, stand }),
 		[props.title, stand],
 	);
 	return (
-		<DistanceContext value={far}>
-			<ShellMenu value={far ? undefined : menu}>
-				<PanesContainer value={frame}>
-					<div
-						data-density={far ? "room" : undefined}
-						className={cn(PLACE, SHARE, CANVAS, FOLD, ACTS, TRAIL, far && ROOM)}
-					>
-						{props.title ? <h1 className={NAME}>{props.title}</h1> : null}
-						{props.children}
-					</div>
-				</PanesContainer>
-			</ShellMenu>
-		</DistanceContext>
+		<PanesContainer value={frame}>
+			<div className={cn(PLACE, SHARE, CANVAS, FOLD, ACTS, TRAIL)}>
+				{props.title ? <h1 className={NAME}>{props.title}</h1> : null}
+				{props.children}
+			</div>
+		</PanesContainer>
 	);
 }
 

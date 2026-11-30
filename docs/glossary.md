@@ -176,8 +176,6 @@ to fix, and a new term enters this page in the change that introduces it.
 - **density rule**: The one query that picks a screen's density: `desktop` where the primary pointer
   is fine and the viewport is at least `tablet` wide, `touch` everywhere else.
   react-ui plugin
-- **room**: The density set a screen read from a distance declares (a television, a wall display):
-  the touch set scaled to the screen. tokens
 - **type role**: A named text style (body, title, meta and the rest) carrying its size, ink and family;
   the only way a part sets type. tokens
 - **measure**: A width counted in characters, which follows the type it is read in.
@@ -380,9 +378,6 @@ to fix, and a new term enters this page in the change that introduces it.
   having changed it. acts
 - **Form**: A component made from the procedure it submits and its field labels; its fields, controls
   and checks are derived from the procedure's input schema. acts
-- **step**: One part of a Form that asks one step at a time, a group or a field of a form with no
-  groups, folded to its summary row once answered. Avoid: stage, which is a rail's fixed state; page.
-  acts
 - **leave**: The question a Form asks when a viewer leaves it edited: discard the edit or keep
   editing. acts
 - **ActionBar**: The row of acts that closes a form, a Sheet or a decision, or applies to the chosen

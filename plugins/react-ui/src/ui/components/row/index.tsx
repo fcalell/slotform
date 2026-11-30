@@ -1,5 +1,4 @@
 import { Button as BaseButton } from "@base-ui/react/button";
-import { Field } from "@base-ui/react/field";
 import { cn } from "@slotform/ui-core/cn";
 import type { RowTitle, RowTrailing, Run } from "@slotform/ui-core/descriptors";
 import { stepOf } from "@slotform/ui-core/drag";
@@ -25,7 +24,6 @@ import {
 	DEFINITION_LINE,
 	DEFINITION_NAME,
 	DEFINITION_STACKED,
-	FIELD_ERROR_LINE,
 } from "@slotform/ui-core/roster/form-field";
 import {
 	DEFINITION_ABSENT,
@@ -33,17 +31,13 @@ import {
 	ROW_BOX,
 	ROW_CURRENT_BAR,
 	ROW_END,
-	ROW_ENTRY,
 	ROW_INLINE,
 	ROW_LEADING,
 	ROW_LEADING_STATUS,
-	ROW_META_LINE,
-	ROW_STEPS,
 	ROW_TEXT_FLOOR,
 	ROW_TITLE_LINE,
 	ROW_TRAILING,
 	row,
-	rowStep,
 	rowTitle,
 	rowTitleLines,
 } from "@slotform/ui-core/roster/row";
@@ -54,12 +48,10 @@ import {
 	COVER_HIT,
 	DROP_ON,
 	FIGURES,
-	FLOW_IN,
 	PRESS_WASH,
 	text,
 	YIELDS_FIRST,
 } from "@slotform/ui-core/roster/shared";
-import { STATUS } from "@slotform/ui-core/roster/status";
 import { isCurrent } from "@slotform/ui-core/route";
 import { filled, isCode, META_TAIL, runsOf } from "@slotform/ui-core/runs";
 import { sameBy } from "@slotform/ui-core/same-by";
@@ -68,11 +60,9 @@ import {
 	memo,
 	type PointerEvent,
 	type ReactNode,
-	use,
 	useState,
 } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
-import { useReasonLine } from "../../atoms/button/reason.tsx";
 import {
 	Badge,
 	BadgesLine,
@@ -93,11 +83,10 @@ import {
 import { EndMark } from "../../atoms/row/marks.tsx";
 import { StatusBase } from "../../atoms/status/base.tsx";
 import { ChangeMark } from "../../atoms/status/change.tsx";
-import { StatusDot } from "../../atoms/status/dot.tsx";
 import { ageShort } from "../../lib/age.ts";
 import { CodeCut, CodeWhole, RunText, Soft } from "../../lib/code.tsx";
 import { press, useDrop, useOffers, useTouchHold } from "../../lib/drag.ts";
-import { DistanceContext, useTouch } from "../../lib/media.ts";
+import { useTouch } from "../../lib/media.ts";
 import { follow, navigate, useRoute } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { FailedMark, RetryButton, RetryMark } from "../../lib/read.tsx";
@@ -108,13 +97,11 @@ import {
 	stepKey,
 } from "../../lib/reorder.ts";
 import type { VarStyle } from "../../lib/style.ts";
-import { HeldInput } from "../input/base.tsx";
 import { HeldPick } from "../picker/body.tsx";
 import { RowTrigger } from "../picker/row.tsx";
 import type { RowItem as RowItemData } from "../section/index.tsx";
 import { HeldSwitch } from "../switch/base.tsx";
 import {
-	ActButton,
 	ActLine,
 	hasMore,
 	PaintedAct,
@@ -124,7 +111,7 @@ import {
 } from "./acts.tsx";
 import { CopyAct, IdValue, WHOLE } from "./fact.tsx";
 import { RowProgress } from "./progress.tsx";
-import { RowStatusDot, RowStatusWord, StatusValue } from "./status.tsx";
+import { StatusValue } from "./status.tsx";
 import { TITLE_ADAPTS, TITLE_COMPACT } from "./title.ts";
 
 const ROW_WHOLE = "relative flex items-start min-h-row";
@@ -172,7 +159,6 @@ const END_WHOLE = "shrink-0";
 const HEAD = "flex flex-wrap items-start min-w-0";
 const HEAD_END = "self-start";
 const HEAD_TEXT = "flex flex-col grow max-w-full";
-const HEAD_ROOMY = "min-w-0";
 const HEAD_WORDS = "min-w-min";
 const TRAILING = "min-w-0 max-w-measure-short truncate";
 const TRAILING_WHOLE = "shrink-0";
@@ -186,16 +172,7 @@ const INLINE_ADAPTS =
 const INLINE_TITLE = "shrink-0 max-w-full";
 const LINE_TEXT = WHOLE;
 const LINE_BELOW = "mt-badge";
-const STEPS = "flex flex-col min-w-0";
-const STEP = "flex items-center min-w-0 h-line-body";
-const STEP_LABEL = "truncate";
 const ACTS = "flex shrink-0 items-center pointer-events-auto";
-const ENTRY = "relative flex flex-wrap items-start min-w-0 gap-y-gap";
-const ENTRY_FIELD =
-	"flex flex-col grow min-w-0 gap-gap basis-[min(100%,var(--container-measure-short))]";
-const ENTRY_ACT = "flex shrink-0 max-w-full ms-auto";
-const STATE = "flex items-center min-w-0 shrink-100";
-const STATE_WORD = "min-w-0 truncate";
 const VALUE_STATUS = "flex items-center h-line-body pointer-events-none";
 
 const NO_FACTS: readonly unknown[] = [];
@@ -248,8 +225,6 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		line,
 		trailing,
 		lock: lockGiven,
-		entry,
-		steps,
 		progress,
 		dim = false,
 		wrap: wraps = false,
@@ -318,7 +293,6 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const moreActs = hasMore(more);
 	const ticks = leading !== undefined && "check" in leading;
 	const blocked = ticks && !painted ? leading.check.blocked : undefined;
-	const listed = steps?.length ? steps : undefined;
 	const change = painted ? undefined : kind;
 	const lockReason =
 		typeof lockGiven === "object" ? lockGiven.reason : lockGiven;
@@ -357,47 +331,19 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const metaFacts = painted
 		? []
 		: split.facts.filter((part) => part.kind === "mark");
-	const marking =
-		entry === undefined &&
-		!listed &&
-		(status !== undefined ||
-			warnings.length > 0 ||
-			lock !== undefined ||
-			chips.length > 0 ||
-			metaFacts.length > 0);
-	const far = use(DistanceContext);
-	const stated =
-		far &&
-		marking &&
-		!ended &&
-		status !== undefined &&
-		warnings.length === 0 &&
-		lock === undefined &&
-		chips.length === 0 &&
-		metaFacts.length === 0 &&
-		!wrap &&
-		!labelled;
-	const marked = marking && !stated;
-	const quiet =
-		far &&
-		!marking &&
-		entry === undefined &&
-		listed === undefined &&
-		!wrap &&
-		!labelled;
-	const roomy = stated || quiet;
+	const marked =
+		status !== undefined ||
+		warnings.length > 0 ||
+		lock !== undefined ||
+		chips.length > 0 ||
+		metaFacts.length > 0;
 	const touch = useTouch();
-	const twoLined =
-		entry !== undefined ||
-		listed !== undefined ||
-		marked ||
-		(touch && (hasMeta || hasLine) && !roomy);
+	const twoLined = marked || (touch && (hasMeta || hasLine));
 	const adapts = !twoLined && !wrap && hasMeta;
 	const oneLine = !wrap && !twoLined;
-	const contained = (!touch || roomy) && (adapts || marked);
-	const top = wrap || entry !== undefined;
+	const contained = !touch && (adapts || marked);
 	const onFirst =
-		top || (labelled && !touch && (hasMeta || hasLine || twoLined));
+		wrap || (labelled && !touch && (hasMeta || hasLine || twoLined));
 	const dotFirst =
 		(!oneLine || hasLine) &&
 		!onFirst &&
@@ -414,17 +360,15 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const controlled = !labelled && (pick !== undefined || toggle !== undefined);
 	const wordsWhole = !wrap && !quotedWraps;
 	let form: keyof typeof TEXT_LISTS = "plain";
-	if (wordsWhole && touch && !roomy) form = "whole";
+	if (wordsWhole && touch) form = "whole";
 	else if (reads) form = "reads";
 	else if (controlled) form = "controlled";
 	const bar =
 		progress && !painted ? <RowProgress {...progress} name={named} /> : null;
 	const column = cn(
 		textGroup(form, wordsWhole && contained),
-		onFirst && !top && TEXT_FIRST,
+		onFirst && !wrap && TEXT_FIRST,
 	);
-	const inline = { label: entry?.label ?? "" };
-	const entryReason = useReasonLine(painted ? undefined : entry?.act.blocked);
 	const [stood, stand] = useState<string>();
 	const actLine =
 		act === undefined || painted ? null : <ActLine act={act} stood={stood} />;
@@ -452,8 +396,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		if (blocked !== undefined)
 			badges.push(<WordsBadge key="blocked" fact={blocked} />);
 		let locked = lockBadge === null;
-		const lockAfterStatus = status !== undefined && !stated;
-		if (!locked && !lockAfterStatus) {
+		if (!locked && status === undefined) {
 			badges.push(lockBadge);
 			locked = true;
 		}
@@ -470,7 +413,6 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 					return;
 				}
 				led = true;
-				if (stated) return;
 				badges.push(badge);
 				if (!locked) badges.push(lockBadge);
 				locked = true;
@@ -494,11 +436,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			rowTitle({ lines: rowTitleLines(dim) }),
 			whole
 				? TITLE_WHOLE
-				: cn(
-						TITLE,
-						touch && !roomy && TITLE_COMPACT,
-						contained && TITLE_ADAPTS,
-					),
+				: cn(TITLE, touch && TITLE_COMPACT, contained && TITLE_ADAPTS),
 			FIGURES,
 			oneLine && hasMeta && INLINE_TITLE,
 		);
@@ -601,7 +539,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				adapts={adapts}
 				className={cn(
 					oneLine && BADGES_INLINE,
-					wordsWhole && touch && !roomy && BADGES_APART,
+					wordsWhole && touch && BADGES_APART,
 					wordsWhole && contained && BADGES_APART_ADAPTS,
 				)}
 			>
@@ -609,13 +547,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			</BadgesLine>
 		);
 	const lineNode: ReactNode = hasLine ? (
-		<span
-			className={cn(
-				partRole,
-				LINE_TEXT,
-				metaNode !== null && !entry && !listed && LINE_BELOW,
-			)}
-		>
+		<span className={cn(partRole, LINE_TEXT, metaNode !== null && LINE_BELOW)}>
 			{waitsLine || toldLine === undefined ? (
 				<Painted role="sentence" at={at} />
 			) : (
@@ -623,15 +555,6 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			)}
 		</span>
 	) : null;
-	const state =
-		stated && status !== undefined ? (
-			<span className={cn(STATUS, STATE)}>
-				<RowStatusDot status={status} painted={painted} />
-				<span className={cn(text({ role: "meta" }), STATE_WORD)}>
-					<RowStatusWord status={status} painted={painted} />
-				</span>
-			</span>
-		) : null;
 	let control: ReactNode = null;
 	if (ended)
 		control = (
@@ -661,20 +584,12 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const folding = tree ? treeFold(tree, named, words) : null;
 	const hasEnd =
 		folding !== null ||
-		state !== null ||
 		endFacts.length > 0 ||
 		trailed !== null ||
 		control !== null ||
 		pick !== undefined ||
 		acting;
-	const headed =
-		touch &&
-		twoLined &&
-		!labelled &&
-		entry === undefined &&
-		listed === undefined &&
-		hasEnd &&
-		titleLine !== null;
+	const headed = touch && twoLined && !labelled && hasEnd && titleLine !== null;
 	const pointed = tree ? -1 : undefined;
 	const rove = tree && !tree.tabbable ? (-1 as const) : undefined;
 	let hit = null;
@@ -770,10 +685,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				END,
 				headed ? HEAD_END : END_SELF,
 				END_LINE,
-				pick === undefined && state === null && END_WHOLE,
+				pick === undefined && END_WHOLE,
 			)}
 		>
-			{state}
 			{endFacts.map((mark) => (
 				<EndMark key={mark.label} mark={mark} />
 			))}
@@ -812,94 +726,11 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	) : null;
 	const blank = titleLine === null && metaNode === null && lineNode === null;
 	let textNode: ReactNode = null;
-	if (!blank && entry)
-		textNode = (
-			<Field.Root
-				invalid={!painted && Boolean(entry.error)}
-				className={cn(ROW_ENTRY, column)}
-			>
-				{titleLine}
-				{lineNode}
-				<span className={cn(ROW_META_LINE, ENTRY)}>
-					<span className={ENTRY_FIELD}>
-						<HeldInput
-							inline={inline}
-							value={entry.field.value}
-							onChange={entry.field.onChange}
-							onCommit={entry.field.onCommit}
-							placeholder={entry.placeholder}
-							painted={painted}
-						/>
-						{entry.error && !painted ? (
-							<Field.Error
-								key={entry.error}
-								match
-								className={cn(FIELD_ERROR_LINE, FLOW_IN)}
-							>
-								{entry.error}
-							</Field.Error>
-						) : null}
-					</span>
-					<span className={ENTRY_ACT}>
-						<ActButton
-							act={entry.act}
-							host={entryReason.host}
-							painted={painted}
-							at={at}
-						/>
-					</span>
-				</span>
-				{entryReason.line}
-				{actLine}
-				{bar}
-			</Field.Root>
-		);
-	else if (!blank && listed)
-		textNode = (
-			<span className={column}>
-				{titleLine}
-				{lineNode}
-				<span className={cn(ROW_STEPS, STEPS)}>
-					{listed.map((step, index) => (
-						<span
-							key={step.label}
-							className={cn(
-								rowStep({
-									state:
-										!painted && step.tone === "running" ? "running" : "rest",
-								}),
-								STEP,
-							)}
-						>
-							<StatusDot
-								tone={painted ? "done" : step.tone}
-								painted={painted}
-							/>
-							<span className={STEP_LABEL}>
-								{painted ? (
-									<Painted role="phrase" at={at + index} />
-								) : (
-									step.label
-								)}
-							</span>
-						</span>
-					))}
-				</span>
-				{actLine}
-				{bar}
-			</span>
-		);
-	else if (!blank && headed)
+	if (!blank && headed)
 		textNode = (
 			<span className={column}>
 				<span className={cn(ROW_TITLE_LINE, HEAD)}>
-					<span
-						className={cn(
-							HEAD_TEXT,
-							TEXT_READS,
-							roomy ? HEAD_ROOMY : HEAD_WORDS,
-						)}
-					>
+					<span className={cn(HEAD_TEXT, TEXT_READS, HEAD_WORDS)}>
 						{titleLine}
 					</span>
 					{endGroup}
@@ -934,14 +765,14 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		<>
 			{tree ? <TreeLead tree={tree} /> : null}
 			{change ? (
-				<First on={onFirst || headed} top={headed && !top}>
+				<First on={onFirst || headed} top={headed && !wrap}>
 					<ChangeMark kind={change} />
 				</First>
 			) : null}
 			{leading ? (
 				<First
 					on={onFirst || dotFirst || headed}
-					top={(dotFirst || headed) && !top}
+					top={(dotFirst || headed) && !wrap}
 				>
 					<span
 						className={cn(
@@ -984,7 +815,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 							(twoLined || onFirst) && "items-start",
 							aside && DEFINITION_ASIDE,
 						)
-					: cn(top ? ROW_WHOLE : ROW_BOX, contained && CONTAINED),
+					: cn(wrap ? ROW_WHOLE : ROW_BOX, contained && CONTAINED),
 				fades && BLOCK_IN,
 				child
 					? cn(

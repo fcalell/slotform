@@ -4,10 +4,8 @@ import type {
 	PickedFile,
 	Run,
 	Runs,
-	StepState,
 } from "./descriptors.ts";
-import { type Datum, isSelection } from "./read.ts";
-import { META_TAIL } from "./runs.ts";
+import type { Datum } from "./read.ts";
 import { filled, type Words } from "./tokens.ts";
 
 /** The subset of JSON Schema (draft 2020-12) a procedure's input is made of. */
@@ -749,44 +747,9 @@ export function changeOf(
 	return "changed";
 }
 
-/** Where a form that asks one step at a time stands at each step: one the viewer answered is `done`, folded to its summary row, unless a refusal names one of its fields (`refused`), which unfolds it; the first step not answered is `current`; any other is `later` and not drawn. */
-export function stepStates(
-	steps: readonly { answered: boolean; refused: boolean }[],
-): StepState[] {
-	const reach = steps.findIndex((step) => !step.answered);
-	return steps.map((step, at) => {
-		if (step.refused || at === reach) return "current";
-		return step.answered ? "done" : "later";
-	});
-}
-
-/** A field's answer in its step's summary row, `undefined` where it holds nothing (the control's empty, as `sameHeld` reads it) or a secret: a chosen option's label (its value where the options are no list in hand), several labels a comma apart, a switch that is on its own label, a file's name, and a typed value on one line. */
-export function answerOf(
-	derived: Derived,
-	held: Held | undefined,
-	options: Datum<readonly Option<string | null>[]>,
-	label: string,
-): string | undefined {
-	if (derived.control === "secret" || sameHeld(derived, held, undefined))
-		return undefined;
-	const named = (value: string) =>
-		(isSelection(options)
-			? undefined
-			: options.find((option) => option.value === value)?.label) ?? value;
-	if (typeof held === "boolean") return label;
-	if (typeof held === "string") return named(held).replace(/\s+/g, " ").trim();
-	if (!held) return undefined;
-	return "name" in held ? held.name : held.map(named).join(", ");
-}
-
 /** A group's identity among a form's groups: its title, else its place. */
 export function groupKey(group: { title?: string }, index: number): string {
 	return group.title ?? String(index);
-}
-
-/** A step's summary: its fields' answers in order, a middle dot apart, a field that holds nothing left out. */
-export function summaryOf(answers: readonly (string | undefined)[]): string {
-	return answers.filter((answer) => answer !== undefined).join(META_TAIL);
 }
 
 /** The fields whose held value differs between two drafts: what the viewer changed since `before` (a submit's send). A field one draft lacks holds nothing there. */

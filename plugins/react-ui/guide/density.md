@@ -1,6 +1,6 @@
 # Density and the page
 
-Which set of sizes draws where (desktop, touch and room), the page container a `Pane` reads its width
+Which set of sizes draws where (desktop and touch), the page container a `Pane` reads its width
 from, and the safe areas on a phone. The options and the mode are [reference](./reference.md).
 
 ## Density
@@ -18,21 +18,6 @@ A desktop window narrower than `tablet` with a fine pointer (a browser extension
 lint rejects the attribute as JSX, so it is never on an element of the app's own). The page
 does not use the `Shell`, whose desktop form is a 220 px sidebar that a 420 px window cannot hold
 beside a page: a pinned page is a `Gate` alone.
-
-A screen read from across a room is the one set a page states, `distance="room"` on the `Panes` it
-draws outside the `Shell` ([shell](./shell.md#panes); the
-showcase's `/tv` page; the `Shell` takes none): that place sets `data-density="room"` on
-itself, so the touch set at a 960 × 540 canvas scaled to the window draws inside it (`--room-unit`
-holds the scale), with the touch structure. A layer that portals (a menu, a picker, a sheet) draws
-outside that scope, which is why a room place's `Pane` takes no `more` or `foot`. A room page with
-no data to show (signed out, the server not answering) draws its `Gate` inside the same `Panes`, so
-the Gate fills it at the room set and stands its step in the middle of the screen (the showcase's
-`/tv-offline`). Inside a room place the board takes the room's own forms: a `Pane`'s head stands a
-`pad` off the top, on the table, over a bar of its own; a row whose only mark is a status fact draws
-one line, the status after the facts at the end group's start, whole whatever its word, the facts taking
-the space it leaves; a `Stats` strip is the rows' width, its cells sharing it in proportion, so it
-reads as one column with the rows under it. The showcase's `/tv` draws the strips and `/tv-board`
-thirty rows at 960 × 540.
 
 ## The page container
 

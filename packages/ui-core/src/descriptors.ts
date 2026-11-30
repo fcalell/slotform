@@ -25,12 +25,11 @@ export type {
 	FileItem,
 	Lock,
 	Row,
-	RowEntry,
 	RowItem,
 } from "./roster/section.ts";
 export type { GroupSpec, PlaceSpec } from "./roster/shell.ts";
 export type { Stage, StageEnd, StepState } from "./roster/stages.ts";
-export type { CountLink, MeterMark, StatSpec } from "./roster/stats.ts";
+export type { MeterMark, StatSpec } from "./roster/stats.ts";
 export type {
 	ChangeCell,
 	ChoiceRegions,

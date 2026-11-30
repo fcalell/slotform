@@ -16,7 +16,7 @@ An `Input` is every typed or picked value, chosen by `kind`: a line of text (`te
 one-time code, `file` for a file. A line of text scrolls inside its box and is cut with an ellipsis
 at rest. A `source` line (a command, a path) at the field's own fit (placed alone, in a `Form`'s
 field) wraps at any character instead, the box growing by its lines and Enter never starting a
-second, so a command wider than a phone is read to its end. A `source` in a row's entry, a `Rules`
+second, so a command wider than a phone is read to its end. A `source` in a `Rules`
 term or a `Table` cell stands at the bar fit, one line.
 
 A `Switch` is every boolean. A choice among others in a `Table` or a list is the owner's selection,

@@ -18,7 +18,6 @@ import {
 	PAGE_BODY,
 	PAGE_BODY_OVER_FOOT,
 	PAGE_BODY_UNDER_TOAST,
-	PAGE_HEAD_SPACE,
 	ROWS_MEASURED,
 } from "@slotform/ui-core/roster/pane";
 import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
@@ -43,7 +42,6 @@ import {
 import type { Empty } from "../../lib/empty.tsx";
 import { useFootFocus, usePaneFocus } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
-import { DistanceContext } from "../../lib/media.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
@@ -140,7 +138,6 @@ export function Pane<
 	children,
 }: PaneProps<V, P>) {
 	const titleId = useId();
-	const far = use(DistanceContext);
 	const place = use(PanesContainer);
 	const kind = record === undefined ? "place" : "record";
 	useLayoutEffect(() => place?.stand(kind), [place?.stand, kind]);
@@ -209,11 +206,7 @@ export function Pane<
 							data-page=""
 							data-expanded={expanded ? "" : undefined}
 							data-fill={fill ? "" : undefined}
-							className={cn(
-								PANE,
-								far && PAGE_HEAD_SPACE,
-								record && RECORD_SCOPE,
-							)}
+							className={cn(PANE, record && RECORD_SCOPE)}
 						>
 							<PaneHead
 								trail={above}
@@ -226,7 +219,6 @@ export function Pane<
 										? { expanded, onAct: () => setExpanded((was) => !was) }
 										: undefined
 								}
-								far={far}
 								acts={acts}
 								more={more}
 								context={context}

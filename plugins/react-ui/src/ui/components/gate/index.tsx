@@ -14,7 +14,7 @@ import {
 	text,
 } from "@slotform/ui-core/roster/shared";
 import { runsOf } from "@slotform/ui-core/runs";
-import { Children, type ReactNode, use, useId, useState } from "react";
+import { Children, type ReactNode, useId, useState } from "react";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";
@@ -22,7 +22,6 @@ import { PageTitle } from "../../lib/container.ts";
 import { focusFirst } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { Lockup, useLockup } from "../../lib/lockup.tsx";
-import { DistanceContext } from "../../lib/media.ts";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { GATE_CENTRED } from "../../lib/walk-classes.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
@@ -118,7 +117,6 @@ export function Gate<P extends ProcedureCall = ProcedureCall>({
 	children,
 }: GateProps<P>) {
 	const lockup = useLockup();
-	const far = use(DistanceContext);
 	const titleId = useId();
 	const [opened] = useState(title);
 	const scroll = useScroller();
@@ -131,9 +129,7 @@ export function Gate<P extends ProcedureCall = ProcedureCall>({
 						<ContainerMain>
 							<div ref={scroll.ref} className={cn(GATE, PAGE)}>
 								<Scroller value={scroll}>
-									<div
-										className={cn(GATE_COLUMN, COLUMN, !far && COLUMN_TOUCH)}
-									>
+									<div className={cn(GATE_COLUMN, COLUMN, COLUMN_TOUCH)}>
 										<GateStep key={title} fresh={title !== opened}>
 											{lockup ? (
 												<Lockup lockup={lockup} className={GATE_LOCKUP_ROW} />

@@ -127,19 +127,14 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 function Groups(props: {
 	items: readonly MenuEntry[];
 	item: (item: MenuEntry, at: number) => ReactNode;
-	lead?: ReactNode;
 }) {
-	const { lead } = props;
 	return (
 		<>
-			{lead ? (
-				<div className={cn(menuGroup({ place: "first" }), GROUP)}>{lead}</div>
-			) : null}
 			{groupsOf(props.items).map((group, index) => (
 				<div
 					key={group.kind}
 					className={cn(
-						menuGroup({ place: index === 0 && !lead ? "first" : "after" }),
+						menuGroup({ place: index === 0 ? "first" : "after" }),
 						GROUP,
 					)}
 				>
@@ -150,21 +145,10 @@ function Groups(props: {
 	);
 }
 
-/** A pick standing in a menu: its row's words, why it cannot open (a blocked row with the reason under its label), and what opens it, handed the menu's trigger. Outside the package's exports. */
-export interface MenuOpens {
-	/** The row's words (a short phrase; truncates). */
-	label: string;
-	/** Why the pick cannot open (a sentence; wraps under the label): the row draws inert with it. */
-	blocked?: string;
-	/** Runs when the row is chosen, handed the menu's trigger to return focus to. */
-	onOpen: (from: HTMLElement | null) => void;
-}
-
 export function MenuBase({
 	label,
 	title,
 	items,
-	opens,
 	painted,
 	tabIndex,
 }: {
@@ -176,8 +160,6 @@ export function MenuBase({
 	items: readonly MenuEntry[];
 	/** The trigger painted inert while its data is not here. */
 	painted?: boolean;
-	/** A pick standing in the menu, its row leading the items. */
-	opens?: MenuOpens;
 	/** `-1` where the trigger's host holds the tab stop (a tree's row); absent, the trigger keeps its own. */
 	tabIndex?: -1;
 }) {
@@ -188,7 +170,6 @@ export function MenuBase({
 	const pending = acting.pending !== undefined;
 	const [open, setOpen] = useState(false);
 	const [sheet] = useState(() => Dialog.createHandle<unknown>());
-	const pickBlocked = opens !== undefined && isBlocked(opens);
 	if (touch) {
 		return (
 			<>
@@ -219,25 +200,6 @@ export function MenuBase({
 					>
 						<Groups
 							items={items}
-							lead={
-								opens ? (
-									<button
-										type="button"
-										role="menuitem"
-										aria-disabled={pickBlocked || undefined}
-										onClick={() => {
-											if (pickBlocked) return;
-											const from = expandedTrigger();
-											rememberOpener(from);
-											setOpen(false);
-											opens.onOpen(from);
-										}}
-										className={cn(rowOf(pickBlocked, false), BUTTON)}
-									>
-										<ItemLine item={opens} />
-									</button>
-								) : undefined
-							}
 							item={(item, at) =>
 								"href" in item ? (
 									<a
@@ -306,18 +268,6 @@ export function MenuBase({
 					>
 						<Groups
 							items={items}
-							lead={
-								opens ? (
-									<Control.Item
-										label={opens.label}
-										onClick={() => opens.onOpen(expandedTrigger())}
-										disabled={pickBlocked}
-										className={(state) => rowOf(pickBlocked, state.highlighted)}
-									>
-										<ItemLine item={opens} />
-									</Control.Item>
-								) : undefined
-							}
 							item={(item, at) =>
 								"href" in item ? (
 									<Control.LinkItem

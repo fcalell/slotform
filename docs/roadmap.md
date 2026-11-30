@@ -84,52 +84,9 @@ The UI is cut back to what a consumer uses and rebuilt on that. The baseline is 
    - Table's grid is hand-written. TanStack Table is worth taking when Table gains resizable or reorderable columns, grouping or filtering: it holds sort, visibility and selection state and none of the drawing.
    - Class sets stay in `ui-core`, one roster file per part: `native-ui` shared 287 of the web's 434 names through uniwind and will again.
    - Ten hand-written jobs stay because Base UI 1.9 cannot do them: Menu's touch menu (`Menu.Popup` needs a positioner), Toast's swipe (fixed threshold, no fling), Slider's fill, Stats' meter (its role is conditional), Input's refusal line, the file drop, Shell's column preview, the cut-text tooltip's trigger, one part for sheet-or-popover, and the form group as a fieldset (it cannot subgrid the form's columns). Each is checked again on a Base UI upgrade.
-5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor, and decides the cuts below. The passes judged no special case: most are the component's job, and the ones that are not are features, which only the owner cuts. Use counts are searches of the three consumers (stead / martechthings / trackvault) and are upper bounds.
-
-   Features to keep or cut:
-
-   | Candidate | Who uses it | A cut loses |
-   | --- | --- | --- |
-   | Form's `steps` (groups shown one at a time, with a summary) | no consumer | stepped forms |
-   | Gate's `commit: "field"` | no consumer | a gate that saves per field |
-   | Columns' default board | no consumer; all 5 martechthings sites pass `half` | sideways-scrolling columns |
-   | Slider's `bare` and `said`, Image's `mini` fit | the parked Dock only | nothing outside the player |
-   | QrCode | stead, 2 sites | the component |
-   | Gallery, and Image's previous and next stepping with it | stead, 1 site | a set of pictures opened full size |
-   | BarChart's `level` chart | stead, 1 site | a reading over time, drawn as its span |
-   | Stats' `mark`; Stats' `counts` links | stead 1; martechthings 1 | a tick on a meter; linked counts under a figure |
-   | Stats' bounded cell (the meter) | stead 3, martechthings 4 | a figure against its limit |
-   | Diff's word form | stead 5, martechthings 1 | a prose diff by word |
-   | Code's `download` act | stead, 2 sites | downloading the shown text |
-   | Row's `progress` | stead, 1 site | a task's share on its row |
-   | Row's inline `entry` field | stead 2, martechthings up to 45 | adding a row by typing in the list |
-   | Row's `steps` list | stead up to 33, martechthings 6, trackvault 1 | a run's steps in a row |
-   | Section rows with `children` (the tree and its keyboard) | 25 / 41 / 5 | nested rows |
-   | Section's `reorder` | trackvault, 1 site | rows moved by hand |
-   | Pane's docked `sheet` | stead, 1 site | a sheet standing in the pane's foot |
-   | Pane's `context` pick, whole and folded | martechthings, 13 sites | switching the record's context from its head |
-   | Room distance (`Panes distance="room"`): Row's status as dot and word, Pane's `far` branches, Shell's and Gate's reads of it | stead, 3 pane sets | the across-the-room density |
-   | Shell's rail (`groups`): a second sidebar, a second touch body and the hover column preview | stead 1 file, martechthings 3, trackvault 2 | grouped places with a column |
-   | A control placed alone, outside a form | Input, Picker, PickerList, PickerSegments, Slider, Switch in any consumer | a labelled control without a Form |
-   | The form field's `split` row | every Form with `commit="field"`: martechthings 32, trackvault 10 | label and value side by side on a per-field form |
-   | Button's `fit="inline"` | martechthings' sign-in | an act inside a sentence |
-   | ActionBar's `ghost` acts | stead, 4 sites | an act that holds its place without drawing |
-   | Menu's `opens` lead row | the pane head only | the record's open act leading its menu |
-
-   Swaps to a Base UI or platform part that drop a behaviour built on purpose:
-
-   | Swap | It drops |
-   | --- | --- |
-   | Input's press-to-focus box as a `<label>` (removes an ignore directive) | focus without a blur, so a press in the padding can save early; a second label inside a field |
-   | The picker's touch list as an inline Combobox | real focus on option rows, and keyboard reach of blocked rows; arrow keys with no search input are untested |
-   | Sheet's focus return as `finalFocus` | the retry onto the page head while a route still draws; leaving focus alone after a scrim press |
-   | Sheet's pull-to-dismiss as Drawer | the head-only, touch-only gesture; adds a second root beside Dialog |
-   | The confirm sheet as AlertDialog | cancelling a decision by a press on the scrim |
-   | One-time-code boxes as `otp-field` | one input becomes one per digit; the single ring on the next digit |
-   | Row's progress as `Progress.Root` | nothing drawn; adds a spoken percent and a hidden span |
-   | Prose list markers as `::marker` | the marker's own region, its width and alignment |
-
-   Two questions on the process: the Form's pending story stubs its procedure, since Form has no public way to stay pending; and the per-layer structure audit found no code defect in five runs, so whether it stays is open.
+5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor.
+   - The sidebar (Shell's flat list and its rail of groups) is redesigned as a whole.
+   - Decided and not yet built: the touch sheet becomes Base UI's Drawer behind the one `SheetLayer`, with its swipe in place of the pull by the head; Toast takes Base UI's swipe; a sheet returns focus through `finalFocus`; the picker's touch list is Combobox drawn inline; the one-time-code input is OTPField; Row's progress takes `Progress.Root`; Gallery's full view catches its arrow keys without an ignore directive; Input's box no longer forwards a press to its field.
 6. Canvas, Thread (with Message and MessageInput) and the player family (Dock, Waveform, `player.ts`) are parked: 7,492 lines for 10 consumer call sites. They get no examples and no rebuild, and are judged again once the rest is right.
 7. `native-ui` and the phone app are rebuilt from the web model after step 4. Until then trackvault stays on the published 0.2.0, and the phone guides under `plugins/expo/guide/` still describe it.
 8. A design critique returns as a skill run on demand.

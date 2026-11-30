@@ -3,54 +3,9 @@ import { Section } from "@slotform/react-ui/components/section";
 import type { Examples } from "../example.ts";
 
 export const examples = {
-	stages: {
-		rest: () => (
-			<Columns>
-				<Section
-					title="Building"
-					items={[
-						{
-							key: "billing-api",
-							leading: { icon: "Folder" },
-							title: "billing-api",
-							facts: ["main", "Ana Ruiz"],
-						},
-					]}
-				/>
-				<Section
-					title="Preview"
-					items={[
-						{
-							key: "docs-site",
-							leading: { icon: "Folder" },
-							title: "docs-site",
-							facts: ["fix/search", "Lee Park"],
-						},
-						{
-							key: "dashboard",
-							leading: { icon: "Folder" },
-							title: "dashboard",
-							facts: ["feat/usage", "Sam Okafor"],
-						},
-					]}
-				/>
-				<Section
-					title="Production"
-					items={[
-						{
-							key: "marketing",
-							leading: { icon: "Folder" },
-							title: "marketing",
-							facts: ["main", "Ana Ruiz"],
-						},
-					]}
-				/>
-			</Columns>
-		),
-	},
 	overview: {
 		rest: () => (
-			<Columns fit="half">
+			<Columns>
 				<Section
 					title="Domains"
 					items={[

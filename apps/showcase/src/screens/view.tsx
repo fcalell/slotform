@@ -5,16 +5,16 @@ import {
 	segmentLabel,
 } from "@slotform/ui-core/roster/picker";
 import {
+	DENSITIES,
+	type Density,
 	MODES,
 	type Mode,
-	PIXEL_DENSITIES,
-	type PixelDensity,
 } from "@slotform/ui-core/tokens";
 import { useLayoutEffect, useState } from "react";
 
 export interface View {
 	mode: Mode;
-	density: PixelDensity;
+	density: Density;
 }
 
 function pick<T extends string>(
@@ -25,12 +25,12 @@ function pick<T extends string>(
 	return options.find((option) => option === value) ?? fallback;
 }
 
-export function askedMode(fallback: Mode): Mode {
+function askedMode(fallback: Mode): Mode {
 	const asked = new URLSearchParams(window.location.search).get("mode");
 	return pick(asked, MODES, fallback);
 }
 
-export function applyMode(mode: Mode): void {
+function applyMode(mode: Mode): void {
 	document.documentElement.classList.toggle("dark", mode === "dark");
 }
 
@@ -41,7 +41,7 @@ function readView(): View {
 		: "light";
 	return {
 		mode: askedMode(current),
-		density: pick(params.get("density"), PIXEL_DENSITIES, "desktop"),
+		density: pick(params.get("density"), DENSITIES, "desktop"),
 	};
 }
 
@@ -80,7 +80,7 @@ export function ViewBar(props: { view: View; onChange: (next: View) => void }) {
 			/>
 			<Toggle
 				label="Density"
-				options={PIXEL_DENSITIES}
+				options={DENSITIES}
 				value={view.density}
 				onChange={(density) => onChange({ ...view, density })}
 			/>

@@ -105,10 +105,6 @@ export const examples = {
 					{
 						label: "Open tasks",
 						value: 27,
-						counts: [
-							{ label: "Overdue", value: 4, href: "/tasks" },
-							{ label: "Unassigned", value: 9, href: "/tasks" },
-						],
 					},
 					{ label: "Median time to close", value: 3.5, unit: "days" },
 				]}

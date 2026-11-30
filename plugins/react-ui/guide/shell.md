@@ -17,10 +17,9 @@ The container of the app: a sidebar of places on the desktop, the column alone o
 
 | Prop | Is |
 | --- | --- |
-| `distance` | `"room"`: the place is read from across a room and draws the room set ([density](./density.md)); only its last Pane stands |
-| `title` | the page's `h1`, drawn apart from sight; a room page with no `Shell` states it once (`<Panes distance="room" title="Deploys">`) |
+| `title` | the page's `h1`, drawn apart from sight; a page with no `Shell` states it once |
 | `children` | the place's Pane, then a record's |
 
 The place holds two Panes at most, the place's own, then a record's, and throws on a second of a kind. The place's Pane alone fills the place; with a record open it holds `list` (520 px at the default theme `size`) and the record takes the rest. A place's Pane that fills with a `Canvas` is the place's main object: it takes the spare space and the record holds `list`. Below `tablet` of the place only the last Pane stands.
 
-The page's one `h1` is the Panes's, the label of the place the sidebar marks current (the app's name where none is). Every `Pane`'s title is an `h2` and its `Section`s start at `h3`, whether the `Pane` stands alone or beside others, so a route passes no level. A `Gate` in a room `Panes` is its own `h1`.
+The page's one `h1` is the Panes's, the label of the place the sidebar marks current (the app's name where none is). Every `Pane`'s title is an `h2` and its `Section`s start at `h3`, whether the `Pane` stands alone or beside others, so a route passes no level.

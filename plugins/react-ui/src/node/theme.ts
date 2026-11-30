@@ -4,7 +4,6 @@ import {
 	modeTokens,
 	RAISED_GROUND_TOKENS,
 	reducedMotionTokens,
-	roomScope,
 	rootTokens,
 	SOFT_GROUND_TOKENS,
 	shadowUtilities,
@@ -36,7 +35,7 @@ import {
 	TYPE_ROLES,
 	WIDTHS,
 } from "@slotform/ui-core/tokens";
-import { DESKTOP_MEDIA, ROOM_SCOPE, TOUCH_MEDIA } from "../density.ts";
+import { DESKTOP_MEDIA, TOUCH_MEDIA } from "../density.ts";
 import type { CssBlock, CssLayer, CssSourceInline } from "../types.ts";
 import { renderMediaRule, renderRule } from "./codegen.ts";
 
@@ -95,10 +94,6 @@ export function densityLayer(resolved: ResolvedTheme): CssLayer {
 			renderRule(PINNED_TOUCH, densityTokens(resolved, "touch")),
 		),
 		renderRule(PINNED_DESKTOP, desktop),
-		renderRule(
-			ROOM_SCOPE,
-			roomScope(resolved.knobs.radius, resolved.knobs.size),
-		),
 	];
 	return { name: "base", content: rules.join("\n") };
 }
@@ -111,7 +106,6 @@ export function touchVariant(): CssBlock {
 		name: "touch",
 		content: [
 			slot(PINNED_TOUCH),
-			slot(ROOM_SCOPE),
 			renderMediaRule(TOUCH_MEDIA, slot(':root:not([data-density="desktop"])')),
 		].join("\n"),
 	};

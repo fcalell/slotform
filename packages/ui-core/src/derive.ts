@@ -27,6 +27,8 @@ import {
 	type ColorName,
 	type ColorValue,
 	type ContrastGrounds,
+	DENSITIES,
+	type Density,
 	DURATIONS,
 	type Duration,
 	EASING,
@@ -48,8 +50,6 @@ import {
 	MOTION_KNOBS,
 	type Mode,
 	type MotionKnobName,
-	PIXEL_DENSITIES,
-	type PixelDensity,
 	PX_WIDTHS,
 	RADIUS_ROLES,
 	type RadiusRole,
@@ -73,13 +73,10 @@ export interface ResolvedTheme {
 	knobs: Knobs;
 	colors: Record<Mode, Record<ColorName, string>>;
 	shadows: Record<Mode, Record<ShadowElevation, string>>;
-	type: Record<
-		PixelDensity,
-		Record<TypeRole, { size: string; leading: string }>
-	>;
+	type: Record<Density, Record<TypeRole, { size: string; leading: string }>>;
 	tracking: Record<TrackedRole, string>;
-	spacing: Record<PixelDensity, Record<SpacingRole, string>>;
-	sizes: Record<PixelDensity, Record<Size, string>>;
+	spacing: Record<Density, Record<SpacingRole, string>>;
+	sizes: Record<Density, Record<Size, string>>;
 	radii: Record<RadiusRole, string>;
 	widths: Record<Width, string>;
 	nativeMeasures: Record<Measure, string>;
@@ -274,12 +271,10 @@ export function deriveTheme(theme: Theme = {}): ResolvedTheme {
 		knobs,
 		colors,
 		shadows,
-		type: record(PIXEL_DENSITIES, (density) => typeFor(density, knobs.size)),
+		type: record(DENSITIES, (density) => typeFor(density, knobs.size)),
 		tracking: record(TRACKED_ROLES, (role) => TYPE_TRACKING[role]),
-		spacing: record(PIXEL_DENSITIES, (density) =>
-			spacingFor(density, knobs.size),
-		),
-		sizes: record(PIXEL_DENSITIES, (density) => sizesFor(density, knobs.size)),
+		spacing: record(DENSITIES, (density) => spacingFor(density, knobs.size)),
+		sizes: record(DENSITIES, (density) => sizesFor(density, knobs.size)),
 		radii: record(RADIUS_ROLES, (role) => `${radiusPx(role, knobs.radius)}px`),
 		widths: {
 			...record(MEASURES, (width) => `${MEASURE_CHARACTERS[width]}ch`),

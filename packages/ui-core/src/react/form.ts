@@ -7,10 +7,8 @@ import type {
 	PickedFile,
 	Run,
 	Runs,
-	StepState,
 } from "../descriptors.ts";
 import {
-	answerOf,
 	type Can,
 	changedSince,
 	changeOf,
@@ -36,8 +34,6 @@ import {
 	pickWords,
 	readPicked,
 	requiredReason,
-	stepStates,
-	summaryOf,
 	toInput,
 	toShown,
 } from "../form.ts";
@@ -73,8 +69,6 @@ interface FormModelBase<P extends ProcedureCall, A> {
 	can?: Can;
 	/** What the form's fields hold, read once for the form's frame. */
 	read?: Selection<unknown>;
-	/** The form asks one step at a time, a group (or a field when there are no groups) each, and its last step's act submits. */
-	steps?: true;
 }
 
 /** What the form model reads of a form's props: its procedure and its field labels (`fields` or `groups`, never both), `A` the platform's act in its bar and `E` its empty state, which a group takes. */
@@ -142,19 +136,7 @@ export interface FieldModel {
 		| undefined;
 }
 
-/** One step of a form that asks one step at a time. */
-export interface StepModel {
-	/** Folded to its summary row (`done`), open (`current`), or not reached and not drawn (`later`). */
-	state: StepState;
-	/** The summary row's title: the group's, or the field's label. */
-	title: string;
-	/** The summary row's answers, a middle dot apart. */
-	summary: string;
-	/** Unfolds the step; its first control takes focus. */
-	edit: () => void;
-}
-
-/** One run of a form's fields: a group of the props, or a field that is a step of its own (untitled). */
+/** One run of a form's fields: a group of the props. */
 export interface GroupModel<E> {
 	title: string | undefined;
 	description: string | undefined;
@@ -163,15 +145,13 @@ export interface GroupModel<E> {
 	read: Selection<unknown> | undefined;
 	/** The fields' sentence when that read is empty. */
 	empty: E | undefined;
-	/** Where the form stands at this step; undefined on a form that asks all at once. */
-	step: StepModel | undefined;
 }
 
 /** A form's model: its fields, its bar, its read, the input the fields make now, the reads the bar paints under besides the form's own, and `clear`, which drops the viewer's edits and the refusals they drew. */
 export interface FormModel<P extends ProcedureCall, A, E = never> {
 	/** Every field in the order it stands. */
 	fields: readonly FieldModel[];
-	/** The props' groups, each with its fields, or each field a group of its own on a form of `fields` that asks one step at a time; undefined on any other form of `fields`. */
+	/** The props' groups, each with its fields; undefined on a form of `fields`. */
 	groups: readonly GroupModel<E>[] | undefined;
 	/** How the form commits. */
 	commit: "submit" | "field" | undefined;
@@ -221,7 +201,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	const [seek, setSeek] = useState<{ key: string }>();
 	const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
 	const [replacing, setReplacing] = useState<readonly string[]>([]);
-	const [answered, setAnswered] = useState<ReadonlySet<number>>(new Set());
 	const startOver = (kept: ReadonlySet<string>) => {
 		setDraft((all) =>
 			Object.fromEntries(Object.entries(all).filter(([key]) => kept.has(key))),
@@ -230,7 +209,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		setReplacing([]);
 		setLeft(new Set());
 		setSeek(undefined);
-		setAnswered(new Set());
 	};
 	const clear = () => startOver(new Set());
 	const can = props?.can;
@@ -263,9 +241,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		throw new Error(`Form: ${path} is not a mutation over an object`);
 	}
 	const input = entry.input;
-	if (props.steps && byField) {
-		throw new Error(`Form: ${path} commits by field, so it takes no steps`);
-	}
 	const groupOf = new Map<string, number>();
 	props.groups?.forEach((group, at) => {
 		if (group.values === undefined) return;
@@ -439,8 +414,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		return { reasons, sent, wrong, choices };
 	};
 	const { reasons, sent, wrong, choices } = make(draft);
-	const blockedOver = (keys: readonly string[]) =>
-		denied ?? keys.map((key) => reasons.get(key)).find(Boolean);
 	const change = (key: string, next: Held) => {
 		const held = { ...draft, [key]: next };
 		setDraft(held);
@@ -608,17 +581,15 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	};
 	const fields = specs.flatMap(([key, spec]) => field(key, spec));
 
-	const shownFirst = (keys: readonly string[]) => {
-		const key = keys.find((one) => wrong.has(one) && !left.has(one));
-		if (key === undefined) return;
-		press();
-		const error = new Error(wrong.get(key));
-		placed(error);
-		throw error;
-	};
 	const onAct = async () => {
 		const snapshot = draft;
-		shownFirst(order);
+		const unseen = order.find((one) => wrong.has(one) && !left.has(one));
+		if (unseen !== undefined) {
+			press();
+			const error = new Error(wrong.get(unseen));
+			placed(error);
+			throw error;
+		}
 		try {
 			const input = await wire(sent);
 			const output = await send(input);
@@ -643,56 +614,16 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		}
 	};
 
-	const runs =
-		props.groups?.map((group) => ({
-			group,
-			keys: Object.keys(group.fields),
-		})) ??
-		(props.steps
-			? order.map((key) => ({ group: undefined, keys: [key] }))
-			: undefined);
 	const fieldsOf = (keys: readonly string[]) =>
 		fields.filter((one) => keys.includes(one.key));
-	const states =
-		props.steps && runs
-			? stepStates(
-					runs.map(({ keys }, at) => ({
-						answered: answered.has(at),
-						refused: fieldsOf(keys).some((one) => one.error !== undefined),
-					})),
-				)
-			: undefined;
-	const current = states?.indexOf("current");
-	const at = current === -1 ? undefined : current;
-	const keysAt = (step: number | undefined) =>
-		(step === undefined ? undefined : runs?.[step]?.keys) ?? [];
-	const opens = (run: { keys: readonly string[] } | undefined) => {
-		const key = run?.keys[0];
-		if (key !== undefined) setSeek({ key });
-	};
-	const onContinue = async () => {
-		if (at === undefined) return;
-		shownFirst(keysAt(at));
-		const after = new Set([...answered, at]);
-		setAnswered(after);
-		opens(runs?.find((_, step) => !after.has(step)));
-	};
-	const stepped =
-		runs !== undefined && at !== undefined && at < runs.length - 1;
 
 	const others = props.acts ?? [];
-	const submitAct = stepped
-		? {
-				label: words.continue,
-				blocked: blockedOver(keysAt(at)),
-				onAct: onContinue,
-			}
-		: {
-				...submit,
-				label: submit?.label ?? words.save,
-				blocked: blockedOver(order),
-				onAct,
-			};
+	const submitAct = {
+		...submit,
+		label: submit?.label ?? words.save,
+		blocked: denied ?? order.map((key) => reasons.get(key)).find(Boolean),
+		onAct,
+	};
 	const bar =
 		byField && others.length === 0
 			? undefined
@@ -702,36 +633,13 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 				};
 	return {
 		fields,
-		groups: runs?.map(({ group, keys }, step) => {
-			const run = fieldsOf(keys);
-			return {
-				title: group?.title,
-				description: group?.description,
-				fields: run,
-				read: isSelection(group?.values) ? group.values : undefined,
-				empty: group?.empty,
-				step: states?.[step] && {
-					state: states[step],
-					title: group?.title ?? run[0]?.spec.label ?? "",
-					summary: summaryOf(
-						run.map((one) =>
-							answerOf(
-								one.derived,
-								holds(one.key, draft),
-								one.options,
-								one.spec.label,
-							),
-						),
-					),
-					edit: () => {
-						setAnswered(
-							(all) => new Set([...all].filter((each) => each !== step)),
-						);
-						opens(runs?.[step]);
-					},
-				},
-			};
-		}),
+		groups: props.groups?.map((group) => ({
+			title: group.title,
+			description: group.description,
+			fields: fieldsOf(Object.keys(group.fields)),
+			read: isSelection(group.values) ? group.values : undefined,
+			empty: group.empty,
+		})),
 		commit: props.commit,
 		bar,
 		read: read ?? (isSelection(values) ? values : undefined),

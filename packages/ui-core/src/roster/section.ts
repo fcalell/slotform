@@ -1,12 +1,10 @@
 import { cva } from "class-variance-authority";
 import type {
-	Act,
 	ChangeKind,
 	ChipMark,
 	Dragged,
 	Drop,
 	Fact,
-	FieldControl,
 	IconAct,
 	IconLinkAct,
 	MenuEntry,
@@ -17,7 +15,6 @@ import type {
 	RowTrailing,
 	Run,
 	Runs,
-	StatusMark,
 } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
 import { ANSWER, CAPTION_LABEL, matrix } from "./shared.ts";
@@ -39,19 +36,6 @@ export const sectionEntry: RosterEntry = {
 		"selected",
 	],
 };
-
-export interface RowEntry {
-	/** The input's accessible name (a short phrase). */
-	label: string;
-	/** The input's value, its change and its commit. */
-	field: FieldControl<string>;
-	/** The words in the input while it is empty. */
-	placeholder?: string;
-	/** The act pressed to apply the input. */
-	act: Act;
-	/** The message under the input, the input drawn in error (a sentence). */
-	error?: string;
-}
 
 export interface Lock {
 	/** What holds the fact (a short phrase), the lock mark's tooltip. */
@@ -85,10 +69,6 @@ export interface RowItem<V extends string | null = string, Q = unknown> {
 	trailing?: RowTrailing;
 	/** What the row holds or why it cannot change here, a lock mark among the marks after the status and the warning (a short phrase); with an `href` the lock links to what holds the fact. */
 	lock?: string | Lock;
-	/** An input and its act under the title, in the facts' place; give `facts` back once the act settles. */
-	entry?: RowEntry;
-	/** The steps of the work the row's act pends on, one line each in the facts' place. */
-	steps?: readonly StatusMark[];
 	/** How far a running task has got, as a bar along the row's foot, in the padding under its text, so the row's height is the same with it and without: `value` of `max` (a `max` of 0 or under draws none; a `value` past it is full). */
 	progress?: { value: number; max: number };
 	/** The row stands off a highlighted path: its title in the meta ink, still a hit and focusable. */

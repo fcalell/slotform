@@ -2,7 +2,7 @@ import { cn } from "@slotform/ui-core/cn";
 import { groupKey, type ProcedureCall } from "@slotform/ui-core/form";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
-import type { FormModel, StepModel } from "@slotform/ui-core/react/form";
+import type { FormModel } from "@slotform/ui-core/react/form";
 import {
 	type Frame,
 	submitOf,
@@ -16,18 +16,12 @@ import {
 } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import type { Selection } from "@slotform/ui-core/read";
-import {
-	FORM_FIELD_SUMMARY_GLYPH,
-	FORM_GROUP,
-} from "@slotform/ui-core/roster/form";
-import { row } from "@slotform/ui-core/roster/row";
+import { FORM_GROUP } from "@slotform/ui-core/roster/form";
 import { LIST_BAND } from "@slotform/ui-core/roster/section";
-import { BLOCK_IN, CENTRED, text } from "@slotform/ui-core/roster/shared";
+import { BLOCK_IN, text } from "@slotform/ui-core/roster/shared";
 import { SHEET_PARTS } from "@slotform/ui-core/roster/sheet";
-import { textStrong } from "@slotform/ui-core/roster/text";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
-import { Icon } from "../../atoms/icon/index.tsx";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
@@ -42,14 +36,10 @@ import {
 } from "../../lib/read.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
 import type { ActionBarProps } from "../action-bar/index.tsx";
-import { Button } from "../button/index.tsx";
 import { Text } from "../text/index.tsx";
 
 const STACK = "flex flex-col";
 const LEGEND = "flex items-center gap-gap";
-const SUMMARY_GLYPH = "flex shrink-0";
-const SUMMARY_TITLE = "min-w-0 truncate";
-const SUMMARY_ANSWERS = "min-w-0 grow truncate";
 
 interface FormGroup {
 	/** The group's name, on its band (a short phrase; wraps); without it the group is a run with no band. */
@@ -62,8 +52,6 @@ interface FormGroup {
 	read?: Selection<unknown>;
 	/** The fields' sentence when the group's `read` is empty. */
 	empty?: Empty;
-	/** Where a form that asks one step at a time stands at this group. */
-	step?: StepModel;
 }
 
 type FormBar = ActionBarProps &
@@ -136,48 +124,6 @@ function GroupBox(props: { group: FormGroup; arrived: boolean }) {
 	);
 }
 
-function StepSummary(props: { step: StepModel }) {
-	const { step } = props;
-	const words = useWords();
-	return (
-		<div className={cn(row({ state: "rest" }), CENTRED)}>
-			<span className={cn(FORM_FIELD_SUMMARY_GLYPH, SUMMARY_GLYPH)}>
-				<Icon name="Check" />
-			</span>
-			<p
-				className={cn(
-					text({ role: "body" }),
-					textStrong({ role: "body" }),
-					SUMMARY_TITLE,
-				)}
-			>
-				{step.title}
-			</p>
-			<p className={cn(text({ role: "meta" }), SUMMARY_ANSWERS)}>
-				{step.summary}
-			</p>
-			<Button
-				glyph
-				icon="Pencil"
-				label={`${words.edit} ${step.title}`}
-				onAct={step.edit}
-			/>
-		</div>
-	);
-}
-
-function drawnGroup(
-	group: FormGroup,
-	index: number,
-	arrived: ReadonlySet<string>,
-) {
-	const key = groupKey(group, index);
-	if (group.step?.state === "later") return null;
-	if (group.step?.state === "done")
-		return <StepSummary key={key} step={group.step} />;
-	return <GroupBox key={key} group={group} arrived={arrived.has(key)} />;
-}
-
 /** A form's rows: its fields (`children`, or `groups` each under its band) in the frame of the form's own `read`, then what follows them (`after`) at the card inset. */
 export function FormRows({
 	children,
@@ -201,7 +147,16 @@ export function FormRows({
 				<FrameLine frame={frame} flow />
 				<FrameBody frame={frame} fit="part" empty={empty}>
 					{groups
-						? groups.map((group, index) => drawnGroup(group, index, arrived))
+						? groups.map((group, index) => {
+								const key = groupKey(group, index);
+								return (
+									<GroupBox
+										key={key}
+										group={group}
+										arrived={arrived.has(key)}
+									/>
+								);
+							})
 						: children}
 				</FrameBody>
 			</div>
