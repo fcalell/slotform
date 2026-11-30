@@ -4,7 +4,7 @@ import type { ProcedureCall } from "@slotform/ui-core/form";
 import type { State } from "@slotform/ui-core/roster";
 import { orpc } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
-import { readIn } from "../reads.ts";
+import { never, readIn } from "../reads.ts";
 
 interface Workspace {
 	name: string;
@@ -34,7 +34,7 @@ const unanswered = {
 	...orpc.forms.submit,
 	mutationOptions: () => ({
 		...orpc.forms.submit.mutationOptions(),
-		mutationFn: () => new Promise<never>(() => {}),
+		mutationFn: never,
 	}),
 };
 

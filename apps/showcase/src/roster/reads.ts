@@ -3,7 +3,7 @@ import type { Read } from "@slotform/ui-core/read";
 import type { State } from "@slotform/ui-core/roster";
 
 const HELD: readonly State[] = ["busy", "stale", "paused"];
-const never = () => new Promise<never>(() => {});
+export const never = () => new Promise<never>(() => {});
 
 export function readIn<T>(
 	key: string,
