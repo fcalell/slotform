@@ -1,4 +1,4 @@
-import { Input as Control } from "@base-ui/react/input";
+import { OTPField } from "@base-ui/react/otp-field";
 import { drew, isThenable } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import { useAttempt } from "@slotform/ui-core/react/acts";
@@ -12,15 +12,12 @@ import type { CodeInputProps } from "./index.tsx";
 import { useRefusal } from "./refusal.tsx";
 
 const STACK = "flex flex-col gap-gap";
-const ROW = "relative flex items-center";
-const INPUT = "peer absolute inset-0 opacity-0";
-const BOX = "flex items-center justify-center";
-const BOX_FOCUS =
-	"peer-focus-visible:in-data-[modality=keyboard]:outline-2 peer-focus-visible:in-data-[modality=keyboard]:outline-offset-(--focus-ring-edge-offset) peer-focus-visible:in-data-[modality=keyboard]:outline-ring";
-const DIGIT = "text-center";
+const ROW = "flex items-center";
+const SLOT =
+	"text-center outline-none in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:outline-offset-(--focus-ring-edge-offset) focus-visible:outline-ring";
 const LINE = "flex items-center gap-gap";
 
-/** The row of digit boxes over one input a `code` Input draws; the box the next digit lands in rings on focus. Outside the package's exports. */
+/** The row of digit boxes a `code` Input draws, one input each, named by the field's label; the box that holds focus rings. Outside the package's exports. */
 export function CodeField({
 	length,
 	value,
@@ -33,7 +30,6 @@ export function CodeField({
 	const port = usePort();
 	const { refused, refuse, wired, line } = useRefusal();
 	const checking = acting.pending !== undefined;
-	const active = Math.min(value.length, length - 1);
 	const attempt = (code: string): unknown => {
 		const result = onComplete?.(code);
 		if (!isThenable(result)) return result;
@@ -42,53 +38,42 @@ export function CodeField({
 			refuse(port.refusal(error) ?? words.actFailed);
 		});
 	};
-	const complete = (code: string) => acting.attempt(true, () => attempt(code));
 	return (
-		<Control
-			value={value}
-			onValueChange={(raw) => {
-				const next = raw.replace(/\D/g, "").slice(0, length);
-				if (next === value) return;
-				refuse(undefined);
-				onChange(next);
-				if (next.length === length) complete(next);
-			}}
-			inputMode="numeric"
-			autoComplete="one-time-code"
-			maxLength={length}
-			readOnly={checking}
-			render={(control, state) => (
-				<div className={STACK}>
-					<div className={cn(OTP, ROW)}>
-						<input {...control} {...wired(control)} className={INPUT} />
-						{Array.from({ length }, (_, index) => (
-							<span
-								key={index}
-								aria-hidden
-								className={cn(
-									otpBox({
-										state: state.valid === false || refused ? "error" : "rest",
-									}),
-									BOX,
-									index === active && !checking && BOX_FOCUS,
-								)}
-							>
-								<span className={cn(OTP_DIGIT, DIGIT)}>{value[index]}</span>
-							</span>
-						))}
-					</div>
-					{checking ? (
-						<p
-							role="status"
-							className={cn(text({ role: "meta" }), LINE, FLOW_IN)}
-						>
-							<Spinner />
-							<span>{words.checking}</span>
-						</p>
-					) : null}
-					{line}
-				</div>
-			)}
-		/>
+		<div className={STACK}>
+			<OTPField.Root
+				length={length}
+				value={value}
+				onValueChange={(next) => {
+					refuse(undefined);
+					onChange(next);
+				}}
+				onValueComplete={(code) => acting.attempt(true, () => attempt(code))}
+				readOnly={checking}
+				className={cn(OTP, ROW)}
+			>
+				{Array.from({ length }, (_, index) => (
+					<OTPField.Input
+						key={index}
+						render={(slot) => <input {...slot} {...wired(slot)} />}
+						className={(state) =>
+							cn(
+								otpBox({
+									state: state.valid === false || refused ? "error" : "rest",
+								}),
+								OTP_DIGIT,
+								SLOT,
+							)
+						}
+					/>
+				))}
+			</OTPField.Root>
+			{checking ? (
+				<p role="status" className={cn(text({ role: "meta" }), LINE, FLOW_IN)}>
+					<Spinner />
+					<span>{words.checking}</span>
+				</p>
+			) : null}
+			{line}
+		</div>
 	);
 }

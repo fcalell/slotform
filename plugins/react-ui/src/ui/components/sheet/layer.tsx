@@ -12,6 +12,7 @@ import {
 } from "@slotform/ui-core/roster/sheet";
 import {
 	createContext,
+	type KeyboardEvent,
 	type ReactNode,
 	type RefObject,
 	use,
@@ -50,6 +51,7 @@ export function SheetLayer({
 	label,
 	focus,
 	onChange,
+	onKeyDown,
 	nested,
 	children,
 }: {
@@ -72,6 +74,8 @@ export function SheetLayer({
 		| ((popup: HTMLDivElement | null) => HTMLElement | true);
 	/** Hears a field inside taking input. */
 	onChange?: () => void;
+	/** Hears a key pressed anywhere inside, bubbling from the focused element. */
+	onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 	/** A sheet opened over this one, drawn in this dialog's tree and outside its popup, so it takes none of the popup's contexts. */
 	nested?: ReactNode;
 	children?: ReactNode;
@@ -126,6 +130,7 @@ export function SheetLayer({
 						aria-label={label}
 						aria-labelledby={named}
 						onChange={onChange}
+						onKeyDown={onKeyDown}
 						className={boxOf()}
 					>
 						<SheetLayerContext value={titleId}>

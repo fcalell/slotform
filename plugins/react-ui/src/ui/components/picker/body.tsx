@@ -47,8 +47,6 @@ import { textStrong } from "@slotform/ui-core/roster/text";
 import { VIRTUAL_FROM } from "@slotform/ui-core/window";
 import {
 	type ComponentProps,
-	type FocusEvent,
-	type KeyboardEvent,
 	memo,
 	type ReactElement,
 	type ReactNode,
@@ -73,17 +71,15 @@ import { OptionsLine } from "../../lib/read.tsx";
 import { Scroller, useScroller, Window } from "../../lib/window.tsx";
 import { Avatar } from "../avatar/index.tsx";
 import { Chip } from "../chip/index.tsx";
-import { Input } from "../input/index.tsx";
 import { SheetHead } from "../sheet/head.tsx";
 import { SheetLayer } from "../sheet/layer.tsx";
 
 const POPUP = "flex flex-col max-h-(--available-height) min-w-(--anchor-width)";
-const LIST = "flex flex-col gap-gap min-h-0 overflow-y-auto overscroll-contain";
+const LIST =
+	"flex flex-col gap-gap min-h-0 overflow-y-auto overscroll-contain outline-none";
 const PRESS = "active:bg-wash-press";
 const OPTION_NO_FOCUS = "outline-none";
 const KEYBOARD_RING = "outline-2 -outline-offset-2 outline-ring";
-const OPTION_BUTTON = "text-start focus-visible:-outline-offset-2";
-const OPTION_FOCUS_WASH = "focus-visible:bg-wash-hover";
 const OPTION_TEXT = "flex flex-col min-w-0 grow";
 const LINE = "truncate";
 const TICK = "flex shrink-0 text-ink-body";
@@ -95,7 +91,6 @@ const SEARCH_VALUE =
 	"min-w-0 grow truncate outline-none placeholder:text-ink-meta";
 const SEARCH_REGION = "flex px-pad";
 const SHEET_ROWS = "flex flex-col gap-gap pt-gap pb-pad min-h-0";
-const LISTBOX = "flex flex-col min-h-0 overflow-y-auto overscroll-contain";
 const ACT_REGION = "flex flex-col border-t pt-gap";
 const ACT_ROW = cn(
 	"flex items-center text-start",
@@ -249,10 +244,16 @@ export function PickBody<V extends string | null>(props: BodyProps<V>) {
 		from: props.opens?.from,
 	};
 	let view = <PickList {...parts} value={value} />;
-	if (searching)
-		view = <PickSearch {...parts} current={current} chosen={chosen} />;
-	if (touch)
-		view = <PickSheet {...parts} value={value} searching={searching} />;
+	if (searching || touch)
+		view = (
+			<PickCombobox
+				{...parts}
+				current={current}
+				chosen={chosen}
+				searching={searching}
+				touch={touch}
+			/>
+		);
 	const lone = line === "lone" && waiting.painted && isEnded(waiting.phase);
 	return (
 		<>
@@ -435,7 +436,12 @@ function useKeyed(trigger: PickParts<string | null>["trigger"]) {
 	return {
 		keyed,
 		landed,
-		input: { onKeyDown: () => setLanded(true) },
+		input: {
+			onKeyDown: () => {
+				keys();
+				setLanded(true);
+			},
+		},
 		trigger: (handed: Handed) =>
 			trigger({
 				...handed,
@@ -448,7 +454,7 @@ function useKeyed(trigger: PickParts<string | null>["trigger"]) {
 					handed.onPointerDown?.(event);
 				},
 			}),
-		popup: { onKeyDown: keys, onPointerMove: pointer },
+		within: { onKeyDown: keys, onPointerMove: pointer },
 		leave: pointer,
 	};
 }
@@ -500,8 +506,8 @@ function PickList<V extends string | null>(
 				>
 					<Select.Popup
 						finalFocus={props.from ? () => props.from : undefined}
-						onKeyDown={keyboard.popup.onKeyDown}
-						onPointerMove={keyboard.popup.onPointerMove}
+						onKeyDown={keyboard.within.onKeyDown}
+						onPointerMove={keyboard.within.onPointerMove}
 						className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
 					>
 						<Select.List aria-label={props.label} className={LIST}>
@@ -668,10 +674,12 @@ interface SearchGroup<V extends string | null> {
 	items: readonly Option<V>[];
 }
 
-function PickSearch<V extends string | null>(
+function PickCombobox<V extends string | null>(
 	props: PickParts<V> & {
 		current: Option<V> | undefined;
 		chosen: readonly Option<V>[];
+		searching: boolean;
+		touch: boolean;
 	},
 ) {
 	const container = use(PortalContainer);
@@ -684,12 +692,89 @@ function PickSearch<V extends string | null>(
 		(group): SearchGroup<V> => ({ label: group.label, items: group.options }),
 	);
 	const scroll = useScroller();
+	const [sheet] = useState(() => Drawer.createHandle<unknown>());
 	const [highlight, setHighlight] = useState<{
 		index: number;
 		reveal: boolean;
 	}>();
+	const search = (
+		<div className={cn(field({}), FIELD_GLYPH, SEARCH)}>
+			<Icon name="Search" fit="control" />
+			<Combobox.Input
+				onKeyDown={keyboard.input.onKeyDown}
+				placeholder={words.search}
+				aria-label={words.search}
+				className={cn(fieldValue({ kind: "search" }), SEARCH_VALUE)}
+			/>
+		</div>
+	);
+	const rows = virtual ? (
+		<Scroller value={scroll}>
+			<SearchRows<V>
+				groups={props.groups}
+				highlight={highlight}
+				several={props.several}
+				current={props.current?.value}
+				keyed={keyboard.keyed}
+				landed={keyboard.landed}
+			/>
+		</Scroller>
+	) : (
+		(group: SearchGroup<V>) => (
+			<Combobox.Group
+				key={group.label ?? ""}
+				items={group.items}
+				className={OPTION_STACK}
+			>
+				{group.label ? (
+					<Combobox.GroupLabel
+						render={<GroupLabel>{group.label}</GroupLabel>}
+					/>
+				) : null}
+				<Combobox.Collection>
+					{(option: Option<V>) => (
+						<SearchItem
+							key={String(option.value)}
+							option={option}
+							chosen={inValue(
+								props.several,
+								props.current?.value,
+								option.value,
+							)}
+							keyed={keyboard.keyed}
+							landed={keyboard.landed}
+						/>
+					)}
+				</Combobox.Collection>
+			</Combobox.Group>
+		)
+	);
+	const options = (
+		<>
+			<Combobox.List
+				ref={scroll.ref}
+				aria-label={props.label}
+				{...keyboard.within}
+				className={LIST}
+			>
+				{rows}
+			</Combobox.List>
+			<Combobox.Empty>
+				<NoMatches>{flat.length ? words.noMatches : words.noOptions}</NoMatches>
+			</Combobox.Empty>
+			{props.act ? (
+				<PickAct
+					act={props.act}
+					acting={props.acting}
+					done={() => props.setOpen(false)}
+					onFocus={keyboard.leave}
+				/>
+			) : null}
+		</>
+	);
 	return (
 		<Combobox.Root
+			inline={props.touch}
 			modal={false}
 			items={virtual ? flat : grouped}
 			virtualized={virtual}
@@ -720,342 +805,51 @@ function PickSearch<V extends string | null>(
 			open={props.open}
 			onOpenChange={props.setOpen}
 		>
-			<Combobox.Trigger render={(handed) => keyboard.trigger(handed)} />
-			<Combobox.Portal container={container}>
-				<Combobox.Positioner
-					className={POPOVER_POSITIONER}
-					anchor={props.anchor ?? props.from}
-					align="start"
-					sideOffset={() => spacing("gap")}
-				>
-					<Combobox.Popup
-						finalFocus={props.from ? () => props.from : undefined}
-						onKeyDown={keyboard.popup.onKeyDown}
-						onPointerMove={keyboard.popup.onPointerMove}
-						aria-label={props.label}
-						className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
-					>
-						<div className={cn(field({}), FIELD_GLYPH, SEARCH)}>
-							<Icon name="Search" fit="control" />
-							<Combobox.Input
-								onKeyDown={keyboard.input.onKeyDown}
-								placeholder={words.search}
-								aria-label={words.search}
-								className={cn(fieldValue({ kind: "search" }), SEARCH_VALUE)}
-							/>
-						</div>
-						{virtual ? (
-							<Combobox.List ref={scroll.ref} className={LIST}>
-								<Scroller value={scroll}>
-									<SearchRows<V>
-										groups={props.groups}
-										highlight={highlight}
-										several={props.several}
-										current={props.current?.value}
-										keyed={keyboard.keyed}
-										landed={keyboard.landed}
-									/>
-								</Scroller>
-							</Combobox.List>
-						) : (
-							<Combobox.List className={LIST}>
-								{(group: SearchGroup<V>) => (
-									<Combobox.Group
-										key={group.label ?? ""}
-										items={group.items}
-										className={OPTION_STACK}
-									>
-										{group.label ? (
-											<Combobox.GroupLabel
-												render={<GroupLabel>{group.label}</GroupLabel>}
-											/>
-										) : null}
-										<Combobox.Collection>
-											{(option: Option<V>) => (
-												<SearchItem
-													key={String(option.value)}
-													option={option}
-													chosen={inValue(
-														props.several,
-														props.current?.value,
-														option.value,
-													)}
-													keyed={keyboard.keyed}
-													landed={keyboard.landed}
-												/>
-											)}
-										</Combobox.Collection>
-									</Combobox.Group>
-								)}
-							</Combobox.List>
-						)}
-						<Combobox.Empty>
-							<NoMatches>{words.noMatches}</NoMatches>
-						</Combobox.Empty>
-						{props.act ? (
-							<PickAct
-								act={props.act}
-								acting={props.acting}
-								done={() => props.setOpen(false)}
-								onFocus={keyboard.leave}
-							/>
-						) : null}
-					</Combobox.Popup>
-				</Combobox.Positioner>
-			</Combobox.Portal>
-		</Combobox.Root>
-	);
-}
-
-type SheetParts<V extends string | null> = PickParts<V> & {
-	value: V | undefined;
-	searching: boolean;
-};
-
-function PickSheet<V extends string | null>(props: SheetParts<V>) {
-	const [sheet] = useState(() => Drawer.createHandle<unknown>());
-	const first = useRef<HTMLButtonElement>(null);
-	return (
-		<>
-			<Drawer.Trigger
-				handle={sheet}
-				render={(handed) => props.trigger(handed)}
-			/>
-			<SheetLayer
-				tall={props.searching}
-				handle={sheet}
-				open={props.open}
-				onOpen={() => props.setOpen(true)}
-				onClose={() => props.setOpen(false)}
-				focus={first}
-			>
-				<SheetHead title={props.label} />
-				<PickRows
-					label={props.label}
-					groups={props.groups}
-					value={props.value}
-					several={props.several}
-					searching={props.searching}
-					setOpen={props.setOpen}
-					pick={props.pick}
-					act={props.act}
-					acting={props.acting}
-					first={first}
-				/>
-			</SheetLayer>
-		</>
-	);
-}
-
-interface PickOptionProps<V extends string | null> {
-	option: Option<V>;
-	place: number;
-	size: number;
-	flat: number;
-	chosen: boolean;
-	stands: boolean;
-	first: RefObject<HTMLButtonElement | null>;
-	pick: (value: V) => void;
-}
-
-function PickOptionBase<V extends string | null>(props: PickOptionProps<V>) {
-	const { option, chosen, stands } = props;
-	const blocked = optionBlocked(option, chosen);
-	return (
-		<button
-			ref={stands ? props.first : undefined}
-			type="button"
-			role="option"
-			aria-selected={chosen}
-			aria-disabled={blocked !== undefined || undefined}
-			aria-setsize={props.size}
-			aria-posinset={props.place + 1}
-			data-index={props.flat}
-			tabIndex={stands ? 0 : -1}
-			onClick={() => {
-				if (blocked === undefined) props.pick(option.value);
-			}}
-			className={cn(
-				optionLook(blocked),
-				OPTION_BUTTON,
-				blocked === undefined && OPTION_FOCUS_WASH,
-			)}
-		>
-			<OptionFace option={option} chosen={chosen} />
-			{chosen ? (
-				<span className={TICK}>
-					<Icon name="Check" fit="body" />
-				</span>
-			) : null}
-		</button>
-	);
-}
-
-const PickOption = memo(PickOptionBase) as typeof PickOptionBase;
-
-function PickGroupBox<V extends string | null>(props: {
-	group: Grouped<V>;
-	before: number;
-	stop: V | undefined;
-	first: RefObject<HTMLButtonElement | null>;
-	several?: Several<V>;
-	value: V | undefined;
-	pick: (value: V) => void;
-}) {
-	const { group, before, stop } = props;
-	const box = useRef<HTMLDivElement>(null);
-	const { options: items } = group;
-	const kept = items.findIndex((option) => option.value === stop);
-	return (
-		// biome-ignore lint/a11y/useSemanticElements: a listbox's group of options
-		<div role="group" className={OPTION_STACK}>
-			{group.label ? <GroupLabel>{group.label}</GroupLabel> : null}
-			<div ref={box} className={OPTION_STACK}>
-				<Window
-					count={items.length}
-					keyOf={(place) => String(items[place]?.value)}
-					row={(place) => {
-						const option = items[place] as Option<V>;
-						return (
-							<PickOption
-								key={String(option.value)}
-								option={option}
-								place={place}
-								size={items.length}
-								flat={before + place}
-								chosen={inValue(props.several, props.value, option.value)}
-								stands={place === kept}
-								first={props.first}
-								pick={props.pick}
-							/>
-						);
-					}}
-					box={box}
-					keep={kept < 0 ? undefined : kept}
-				/>
-			</div>
-		</div>
-	);
-}
-
-function PickRows<V extends string | null>(
-	props: Omit<SheetParts<V>, "open" | "trigger"> & {
-		first: RefObject<HTMLButtonElement | null>;
-	},
-) {
-	const words = useWords();
-	const [search, setSearch] = useState("");
-	const typed = search.trim().toLowerCase();
-	const shown = props.groups
-		.map((group) => ({
-			...group,
-			options: group.options.filter((option) =>
-				option.label.toLowerCase().includes(typed),
-			),
-		}))
-		.filter((group) => group.options.length > 0);
-	const listed = shown.flatMap((group) => group.options);
-	const isChosen = (one: V) => inValue(props.several, props.value, one);
-	const [active, setActive] = useState<V>();
-	const kept = listed.find((option) => isChosen(option.value));
-	const free = listed.find(
-		(option) => optionBlocked(option, false) === undefined,
-	);
-	const stop = (
-		listed.find((option) => option.value === active) ??
-		kept ??
-		free ??
-		listed[0]
-	)?.value;
-	const latest = useRef(props.pick);
-	latest.current = props.pick;
-	const [pick] = useState(() => (value: V) => latest.current(value));
-	const scroll = useScroller();
-	const [wanted, setWanted] = useState<{ index: number }>();
-	useLayoutEffect(() => {
-		if (!wanted) return;
-		scroll.holder.current
-			?.querySelector<HTMLElement>(`[data-index="${wanted.index}"]`)
-			?.focus();
-	}, [wanted]);
-	const indexOf = (target: HTMLElement) =>
-		Number(target.closest<HTMLElement>('[role="option"]')?.dataset.index);
-	const optionOf = (target: EventTarget) =>
-		target instanceof HTMLElement && target.getAttribute("role") === "option"
-			? target
-			: undefined;
-	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-		const target = optionOf(event.target);
-		if (!target) return;
-		const at = indexOf(target);
-		const size = listed.length;
-		const steps: Record<string, number | undefined> = {
-			ArrowDown: (at + 1) % size,
-			ArrowUp: (at - 1 + size) % size,
-			Home: 0,
-			End: size - 1,
-		};
-		const next = steps[event.key];
-		if (next === undefined) return;
-		event.preventDefault();
-		setActive(listed[next]?.value);
-		setWanted({ index: next });
-	};
-	const onFocus = (event: FocusEvent<HTMLDivElement>) => {
-		const target = optionOf(event.target);
-		if (target) setActive(listed[indexOf(target)]?.value);
-	};
-	let before = 0;
-	const boxes = shown.map((group, at) => {
-		const box = (
-			<PickGroupBox<V>
-				key={group.label ?? at}
-				group={group}
-				before={before}
-				stop={stop}
-				first={props.first}
-				several={props.several}
-				value={props.value}
-				pick={pick}
-			/>
-		);
-		before += group.options.length;
-		return box;
-	});
-	const none = props.groups.some((group) => group.options.length > 0)
-		? words.noMatches
-		: words.noOptions;
-	return (
-		<div className={SHEET_ROWS}>
-			{props.searching ? (
-				<div className={SEARCH_REGION}>
-					<Input
-						label={words.search}
-						kind="search"
-						value={search}
-						onChange={setSearch}
+			{props.touch ? (
+				<>
+					<Drawer.Trigger
+						handle={sheet}
+						render={(handed) => props.trigger(handed)}
 					/>
-				</div>
-			) : null}
-			<div
-				ref={scroll.ref}
-				role="listbox"
-				aria-multiselectable={props.several ? true : undefined}
-				aria-label={props.label}
-				onKeyDown={onKeyDown}
-				onFocus={onFocus}
-				className={LISTBOX}
-			>
-				<Scroller value={scroll}>{boxes}</Scroller>
-			</div>
-			{shown.length === 0 ? <NoMatches>{none}</NoMatches> : null}
-			{props.act ? (
-				<PickAct
-					act={props.act}
-					acting={props.acting}
-					done={() => props.setOpen(false)}
-				/>
-			) : null}
-		</div>
+					<SheetLayer
+						tall={props.searching}
+						handle={sheet}
+						open={props.open}
+						onOpen={() => props.setOpen(true)}
+						onClose={() => props.setOpen(false)}
+						focus={scroll.holder}
+					>
+						<SheetHead title={props.label} />
+						<div className={SHEET_ROWS}>
+							{props.searching ? (
+								<div className={SEARCH_REGION}>{search}</div>
+							) : null}
+							{options}
+						</div>
+					</SheetLayer>
+				</>
+			) : (
+				<>
+					<Combobox.Trigger render={(handed) => keyboard.trigger(handed)} />
+					<Combobox.Portal container={container}>
+						<Combobox.Positioner
+							className={POPOVER_POSITIONER}
+							anchor={props.anchor ?? props.from}
+							align="start"
+							sideOffset={() => spacing("gap")}
+						>
+							<Combobox.Popup
+								finalFocus={props.from ? () => props.from : undefined}
+								aria-label={props.label}
+								className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
+							>
+								{search}
+								{options}
+							</Combobox.Popup>
+						</Combobox.Positioner>
+					</Combobox.Portal>
+				</>
+			)}
+		</Combobox.Root>
 	);
 }

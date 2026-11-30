@@ -1,5 +1,6 @@
 import { Picker } from "@slotform/react-ui/components/picker";
 import type { Option, OptionGroup } from "@slotform/ui-core/descriptors";
+import { expect, screen, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
 
@@ -119,6 +120,26 @@ export const examples = {
 			),
 			play: async ({ canvas, userEvent }) => {
 				await userEvent.click(canvas.getByLabelText(/^Owner/));
+			},
+		},
+	},
+	ownerArrow: {
+		rest: {
+			render: () => (
+				<Picker
+					label="Owner"
+					placeholder="Choose an owner"
+					options={OWNERS}
+					value="ada"
+					onChange={() => {}}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(canvas.getByLabelText(/^Owner/));
+				await screen.findByRole("listbox", { name: "Owner" });
+				await userEvent.keyboard("{ArrowDown}");
+				const second = screen.getByRole("option", { name: /Lucas Moreau/ });
+				await waitFor(() => expect(second).toHaveAttribute("data-highlighted"));
 			},
 		},
 	},

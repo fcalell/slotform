@@ -15,7 +15,7 @@ import {
 	IMAGE_FAILED_INK,
 	text,
 } from "@slotform/ui-core/roster/shared";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { PAINT_BOX } from "../../lib/paint.tsx";
@@ -37,7 +37,6 @@ const CLOSE_LAYER =
 const STEP_LAYER =
 	"absolute inset-0 flex items-center justify-between pointer-events-none";
 const HIT = "flex pointer-events-auto";
-const KEYS = "contents";
 
 type Status = "pending" | "loaded" | "failed";
 
@@ -161,7 +160,7 @@ export function PictureView(props: {
 	const { steps } = props;
 	const [named] = useSelections([props.src]);
 	const src = named.painted ? undefined : named.value;
-	const step = (event: React.KeyboardEvent) => {
+	const step = (event: KeyboardEvent) => {
 		if (!steps) return;
 		const moves: Record<string, (() => void) | undefined> = {
 			ArrowLeft: steps.onPrevious,
@@ -178,35 +177,33 @@ export function PictureView(props: {
 			onClose={props.onClose}
 			label={props.alt}
 			place="view"
+			onKeyDown={step}
 		>
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: catches the arrow keys bubbling from the view's buttons */}
-			<div className={KEYS} onKeyDown={step}>
-				<div className={cn(IMAGE_FULL, VIEW)}>
-					{src ? (
-						<img src={src} alt={props.alt} className={FULL_PICTURE} />
-					) : null}
-				</div>
-				{steps ? (
-					<div className={cn(IMAGE_FULL, STEP_LAYER)}>
-						<StepAct
-							icon="ChevronLeft"
-							label={words.previous}
-							onAct={steps.onPrevious}
-						/>
-						<StepAct
-							icon="ChevronRight"
-							label={words.next}
-							onAct={steps.onNext}
-						/>
-					</div>
+			<div className={cn(IMAGE_FULL, VIEW)}>
+				{src ? (
+					<img src={src} alt={props.alt} className={FULL_PICTURE} />
 				) : null}
-				<div className={cn(IMAGE_FULL, CLOSE_LAYER)}>
-					<span className={cn(IMAGE_CLOSE, HIT)}>
-						<Dialog.Close
-							render={<IconButtonBase icon="X" label={words.close} />}
-						/>
-					</span>
+			</div>
+			{steps ? (
+				<div className={cn(IMAGE_FULL, STEP_LAYER)}>
+					<StepAct
+						icon="ChevronLeft"
+						label={words.previous}
+						onAct={steps.onPrevious}
+					/>
+					<StepAct
+						icon="ChevronRight"
+						label={words.next}
+						onAct={steps.onNext}
+					/>
 				</div>
+			) : null}
+			<div className={cn(IMAGE_FULL, CLOSE_LAYER)}>
+				<span className={cn(IMAGE_CLOSE, HIT)}>
+					<Dialog.Close
+						render={<IconButtonBase icon="X" label={words.close} />}
+					/>
+				</span>
 			</div>
 		</SheetLayer>
 	);

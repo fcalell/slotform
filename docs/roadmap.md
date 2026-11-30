@@ -86,7 +86,6 @@ The UI is cut back to what a consumer uses and rebuilt on that. The baseline is 
    - Nine hand-written jobs stay because Base UI 1.9 cannot do them: Menu's touch menu (`Menu.Popup` needs a positioner), Slider's fill, Stats' meter (its role is conditional), Input's refusal line, the file drop, Shell's column preview, the cut-text tooltip's trigger, one part for sheet-or-popover, and the form group as a fieldset (it cannot subgrid the form's columns). Each is checked again on a Base UI upgrade.
 5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor.
    - The sidebar (Shell's flat list and its rail of groups) is redesigned as a whole.
-   - Decided and not yet built: the picker's touch list is Combobox drawn inline; the one-time-code input is OTPField; Row's progress takes `Progress.Root`; Gallery's full view catches its arrow keys without an ignore directive; Input's box no longer forwards a press to its field.
 6. Canvas, Thread (with Message and MessageInput) and the player family (Dock, Waveform, `player.ts`) are parked: 7,492 lines for 10 consumer call sites. They get no examples and no rebuild, and are judged again once the rest is right.
 7. `native-ui` and the phone app are rebuilt from the web model after step 4. Until then trackvault stays on the published 0.2.0, and the phone guides under `plugins/expo/guide/` still describe it.
 8. A design critique returns as a skill run on demand.

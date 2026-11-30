@@ -10,7 +10,7 @@ import {
 	field,
 	fieldValue,
 } from "@slotform/ui-core/roster/input";
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { useAct, useHeldDraft } from "../../lib/act.ts";
@@ -36,16 +36,6 @@ const WRAPPED = cn(
 const SEARCH_BOX = "grow";
 const UNIT = "shrink-0 truncate";
 const UNIT_DISABLED = "text-ink-disabled";
-
-function focusValue(event: MouseEvent<HTMLDivElement>) {
-	if (
-		event.target instanceof Element &&
-		event.target.closest("input, textarea, button")
-	)
-		return;
-	event.preventDefault();
-	event.currentTarget.querySelector<HTMLElement>("input, textarea")?.focus();
-}
 
 const KINDS: Record<InputKind, { type: string; surface: FieldKind }> = {
 	text: { type: "text", surface: "text" },
@@ -123,9 +113,7 @@ export function InputBase({
 			autoFocus={autoFocus ?? inline?.focus}
 			ref={autoFocus ? caretAtEnd : undefined}
 			render={(control, state) => (
-				// biome-ignore lint/a11y/noStaticElementInteractions: a press forwards focus to the input, which the keyboard reaches itself
 				<div
-					onMouseDown={focusValue}
 					aria-disabled={state.disabled || ended || undefined}
 					inert={painted || undefined}
 					className={cn(

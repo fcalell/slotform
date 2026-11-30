@@ -1,3 +1,4 @@
+import { Progress } from "@base-ui/react/progress";
 import { cn } from "@slotform/ui-core/cn";
 import { levelOf } from "@slotform/ui-core/list-state";
 import { ROW_PROGRESS } from "@slotform/ui-core/roster/row";
@@ -16,19 +17,17 @@ export function RowProgress(props: {
 	const fill: VarStyle = { "--fill": share };
 	return (
 		<div className={ROW_PROGRESS}>
-			<div
-				role="progressbar"
+			<Progress.Root
+				value={value}
+				max={max}
 				aria-label={name}
-				aria-valuemin={0}
-				aria-valuemax={max}
-				aria-valuenow={Math.min(Math.max(value, 0), max)}
 				className={cn(METER_TRACK, "pointer-events-none")}
 			>
 				<div
 					className={meterFill({ level: levelOf(share, undefined, true) })}
 					style={fill}
 				/>
-			</div>
+			</Progress.Root>
 		</div>
 	);
 }
