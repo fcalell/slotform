@@ -326,6 +326,10 @@ These are not visible to the import check. Search for each.
 | `Row` item (`@slotform/ui-core/descriptors`) | `steps` | removed: say the steps in the row's `line` or its facts; no consumer passes `steps` |
 | `Panes` (`@slotform/react-ui/components/shell`) | `distance="room"`, the `room` density (`"room"` in `DENSITIES`, `ROOM_CANVAS`, `ROOM_TYPE_SIZE`, `roomTokens`, `roomScope`, `roomMeasureTokens`, `roomUnitFor` in `@slotform/ui-core/emit` and `tokens`, `ROOM_SCOPE`, `data-density="room"`) | removed: drop the prop; stead's TV screens draw at touch density (`packages/server/src/app/routes/tv/-components/frame.tsx`, 3 sites) |
 | `@slotform/ui-core/tokens` | `PIXEL_DENSITIES`, `PixelDensity` | `DENSITIES`, `Density`: with the room gone they are the same two values |
+| `PlaceSpec` (`@slotform/ui-core/descriptors`) | `group` | removed: a group holds its places, `groups={[{ label, places }]}` on the `Shell`; move each place that names a group into that group's `places` (martechthings' 34 places, trackvault hub's `place()` helper) |
+| `Shell`'s `groups` (`ShellGroup`, `@slotform/react-ui/components/shell`) | `GroupSpec` (`@slotform/ui-core/descriptors`), a group's `icon` and `switcher` | `ShellGroup` is `{ label, places }` or a switched group `{ label, options, value, placeholder, act, places: (option) => PlaceSpec[] }`: the switcher's fields stand on the group without `onChange`, and the Shell keeps the viewer on the same place when the option changes. martechthings moves Project, Data layer, Report suite and CDP instance to it, and its `assetGroup` and kept-place code go |
+| `Words` (`@slotform/ui-core/tokens`) | `dockSidebar`, `foldSidebar` | `showSidebar`, `hideSidebar` |
+| `@slotform/ui-core/roster/shell` | `SHELL_RAIL`, `SHELL_RAIL_REGION`, `SHELL_RAIL_PANEL`, `SHELL_RAIL_ENTRY`, `SHELL_RAIL_GLYPH`, `SHELL_RAIL_MOTION`, `SHELL_COLUMN_AT`, `SHELL_COLUMN_MOTION`, `SHELL_COLUMN_FLOAT`, `SHELL_CONTAINER`, `SHELL_SIDEBAR_REGION`, `SWITCHER_ROOM`, `SHELL_PAGE_SLIDE` | removed with the rail; the hidden sidebar's peek and the touch drawer draw from `SHELL_PEEK_EDGE`, `SHELL_PEEK` and `SHELL_DRAWER` |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's
 `#/*` means renaming every `#src/` import in the app.
@@ -438,6 +442,9 @@ Each bullet is what the consumer does.
 
 **Components**
 
+- The sidebar is one tree: the plain places, then each group in `groups`' order, then the footer places. A plain place listed after a group's places now stands with the plain places (martechthings' Notes stands with Home and Projects).
+- A place's `count` of `0` draws nothing. Drop the app's own zero checks (martechthings' `waiting`).
+- The desktop sidebar hides in place of folding to a rail: hovering the window's start edge floats it over the page, and the place's Pane bar carries the act that shows it. On touch the places open in a drawer from the start edge.
 - `planFrame`'s `enclosing` is required, and the cli css
   helpers' `label` is required.
 - `Badge` takes `hit` in place of `underlined` plus `className`.

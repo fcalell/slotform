@@ -36,24 +36,27 @@ A place the `Shell` lists is a `PlaceSpec` from `@slotform/ui-core/descriptors`:
 | `route` | the place's address |
 | `label` | its name (a word; truncates): the sidebar's or the tab's label and the place's `Pane`'s title |
 | `icon` | an `IconName`, a Lucide glyph's PascalCase name |
-| `count` | a figure beside the label |
-| `group` | the group it stands in, a `GroupSpec`'s `label` |
-| `end` | the footer group |
+| `count` | a figure beside the label; `0` draws nothing |
+| `end` | stands in the sidebar's footer, under the groups |
 | `drop` | the drop the place is: a drag of a kind it accepts, released on it, runs its `onDrop` |
 | `children` | the places under it, which make it a branch |
 
 `PlaceSpec<Q>` takes the read's query as `Q`, so a `drop`'s `drag.picked` is the `Picked<Q>` a
-`selector()` mutation takes whole. A group's `places` and a switcher's `options` are constants or
-selections. A branch is a place of its own (route, count, `drop`) and nests to any depth. The web
-sidebar draws the tree; the phone's tab bar draws the top level, and its rules page says how a nested
-place is reached there.
+`selector()` mutation takes whole. A place belongs to a group by standing in the group's `places`
+(the web `shell.md`); a group's `places` and a switcher's `options` are constants or selections. A
+branch is a place of its own (route, count, `drop`) and nests to any depth. The web sidebar draws
+the tree; the phone's tab bar draws the top level, and its rules page says how a nested place is
+reached there.
 
 ```tsx
 const places: PlaceSpec[] = [
-  { label: "Boards", icon: "ListChecks", route: "/boards", children: [
-    { label: "Teams", icon: "Folder", route: "#teams", children: [   // a folder: no page, folds and opens
-      { label: "Web", icon: "ListChecks", route: "/boards/web", count: 12, drop },
-    ] },
+  { label: "Home", icon: "House", route: "/home" },
+  { label: "Settings", icon: "Settings", route: "/settings", end: true },   // the footer
+];
+const boards: PlaceSpec[] = [
+  { label: "Teams", icon: "Folder", route: "#teams", children: [   // a folder: no page, folds and opens
+    { label: "Web", icon: "ListChecks", route: "/boards/web", count: 12, drop },
   ] },
 ];
+<Shell places={places} groups={[{ label: "Boards", places: boards }]} />
 ```

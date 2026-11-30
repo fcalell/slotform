@@ -28,20 +28,17 @@ const BOARDS: PlaceSpec[] = [
 		icon: "ListChecks",
 		route: "/boards/launch",
 		count: 8,
-		group: "Boards",
 	},
 	{
 		label: "Bugs",
 		icon: "ListChecks",
 		route: "/boards/bugs",
 		count: 23,
-		group: "Boards",
 	},
 	{
 		label: "Platform",
 		icon: "Folder",
 		route: "/boards/platform",
-		group: "Boards",
 		children: [
 			{ label: "Runtime", icon: "ListChecks", route: "/boards/runtime" },
 			{ label: "Billing", icon: "ListChecks", route: "/boards/billing" },
@@ -98,8 +95,8 @@ export const examples = {
 	boards: {
 		rest: () => (
 			<Shell
-				places={[...PLACES, ...BOARDS]}
-				groups={[{ label: "Boards", icon: "ListChecks" }]}
+				places={PLACES}
+				groups={[{ label: "Boards", places: BOARDS }]}
 				switcher={SWITCHER}
 			>
 				{home}

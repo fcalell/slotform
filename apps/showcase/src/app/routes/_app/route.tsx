@@ -1,6 +1,6 @@
-import { Shell } from "@slotform/react-ui/components/shell";
+import { Shell, type ShellGroup } from "@slotform/react-ui/components/shell";
 import type { OptionPick, PlaceSpec } from "@slotform/ui-core/descriptors";
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { BOARD_TREE, type BoardNode } from "../../fixtures/tasks.ts";
 import { act } from "../../lib/act.ts";
 import { addToBoard, useWork } from "../../lib/tasks.ts";
@@ -66,8 +66,25 @@ const SWITCHER: OptionPick = {
 	act: { label: "New workspace", icon: "Plus", onAct: act },
 };
 
+const ENVIRONMENTS = [
+	{ value: "production", label: "Production", leading: { icon: "Globe" } },
+	{ value: "staging", label: "Staging", leading: { icon: "FlaskConical" } },
+] as const;
+
+const environmentPlaces = (environment: string): PlaceSpec[] => [
+	{
+		label: "Deploys",
+		icon: "Rocket",
+		route: `/deploys?environment=${environment}`,
+	},
+	{ label: "Logs", icon: "Logs", route: `/logs?environment=${environment}` },
+];
+
 function App() {
 	const work = useWork();
+	const environment = useLocation({
+		select: (at) => new URLSearchParams(at.searchStr).get("environment"),
+	});
 	const place = (node: BoardNode): PlaceSpec => {
 		if (node.folder) {
 			const children = node.folder.map(place);
@@ -91,16 +108,17 @@ function App() {
 			},
 		};
 	};
-	const boards: PlaceSpec[] = BOARD_TREE.map((node) => ({
-		...place(node),
-		group: "Boards",
-	}));
+	const groups: ShellGroup[] = [
+		{
+			label: "Environment",
+			options: ENVIRONMENTS,
+			value: environment ?? "production",
+			places: environmentPlaces,
+		},
+		{ label: "Boards", places: BOARD_TREE.map(place) },
+	];
 	return (
-		<Shell
-			places={[...PLACES, ...boards]}
-			groups={[{ label: "Boards", icon: "ListChecks" }]}
-			switcher={SWITCHER}
-		>
+		<Shell places={PLACES} groups={groups} switcher={SWITCHER}>
 			<Outlet />
 		</Shell>
 	);

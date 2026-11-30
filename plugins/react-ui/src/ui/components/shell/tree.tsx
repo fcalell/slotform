@@ -205,11 +205,11 @@ function TreeRow(props: {
 					<Icon name={spec.icon} />
 				</span>
 				<span className={placeLabel(ink)}>{spec.label}</span>
-				{spec.count === undefined ? null : (
+				{spec.count ? (
 					<span className={cn(text({ role: "caption" }), PLACE_COUNT)}>
 						{spec.count}
 					</span>
-				)}
+				) : null}
 			</a>
 			{branch ? (
 				<IconButtonBase

@@ -37,7 +37,6 @@ import { IconButtonBase, IconButtonLink } from "../../atoms/button/glyph.tsx";
 import { type IconAct, type MenuEntry, wiringOf } from "../../lib/act.ts";
 import { RunText } from "../../lib/code.tsx";
 import { ShellMenu } from "../../lib/container.ts";
-import { useTouch } from "../../lib/media.ts";
 import { follow, isPage } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { TrailLine } from "../../lib/parts-line.tsx";
@@ -123,7 +122,6 @@ export function PaneHead(
 		noun,
 	} = props;
 	const gone = isEnded(frame.shape);
-	const touch = useTouch();
 	const words = useWords();
 	const menu = use(ShellMenu);
 	const moreOf = offered<readonly MenuEntry[]>(more);
@@ -141,7 +139,7 @@ export function PaneHead(
 			</span>
 		);
 	const pick =
-		touch && menu && back === undefined ? (
+		menu && back === undefined ? (
 			<span className={START}>
 				<Button
 					glyph

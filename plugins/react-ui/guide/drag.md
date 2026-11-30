@@ -18,7 +18,7 @@ A drag is data: a row says what it carries, a place or a row says what it takes,
 // A place in the sidebar takes them. `drag.picked` is a `Picked`: the ids, or the query less the ids
 // unticked, which `selector()` of `@slotform/api` takes whole.
 const places: PlaceSpec[] = boards.map((p) => ({
-  label: p.name, icon: "ListChecks", route: `#${p.id}`, group: "Boards",
+  label: p.name, icon: "ListChecks", route: `#${p.id}`,
   drop: {
     accepts: "task",
     label: `Add to ${p.name}`,

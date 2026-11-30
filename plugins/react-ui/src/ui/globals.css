@@ -75,12 +75,6 @@
 	}
 }
 
-@keyframes page-slide {
-	from {
-		translate: var(--page-from);
-	}
-}
-
 @keyframes stream-in {
 	from {
 		opacity: 0;

@@ -83,9 +83,8 @@ The UI is cut back to what a consumer uses and rebuilt on that. The baseline is 
    - A field's `own` layout (the control draws its own label) is only right for a control placed alone; only Slider states it. Inside a form row the label would draw twice.
    - Table's grid is hand-written. TanStack Table is worth taking when Table gains resizable or reorderable columns, grouping or filtering: it holds sort, visibility and selection state and none of the drawing.
    - Class sets stay in `ui-core`, one roster file per part: `native-ui` shared 287 of the web's 434 names through uniwind and will again.
-   - Nine hand-written jobs stay because Base UI 1.9 cannot do them: Menu's touch menu (`Menu.Popup` needs a positioner), Slider's fill, Stats' meter (its role is conditional), Input's refusal line, the file drop, Shell's column preview, the cut-text tooltip's trigger, one part for sheet-or-popover, and the form group as a fieldset (it cannot subgrid the form's columns). Each is checked again on a Base UI upgrade.
+   - Eight hand-written jobs stay because Base UI 1.9 cannot do them: Menu's touch menu (`Menu.Popup` needs a positioner), Slider's fill, Stats' meter (its role is conditional), Input's refusal line, the file drop, the cut-text tooltip's trigger, one part for sheet-or-popover, and the form group as a fieldset (it cannot subgrid the form's columns). Each is checked again on a Base UI upgrade.
 5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor.
-   - The sidebar (Shell's flat list and its rail of groups) is redesigned as a whole.
 6. Canvas, Thread (with Message and MessageInput) and the player family (Dock, Waveform, `player.ts`) are parked: 7,492 lines for 10 consumer call sites. They get no examples and no rebuild, and are judged again once the rest is right.
 7. `native-ui` and the phone app are rebuilt from the web model after step 4. Until then trackvault stays on the published 0.2.0, and the phone guides under `plugins/expo/guide/` still describe it.
 8. A design critique returns as a skill run on demand.

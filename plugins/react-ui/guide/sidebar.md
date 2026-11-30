@@ -1,16 +1,24 @@
 # The sidebar
 
-How the `Shell`'s sidebar draws: the rail of groups and the places' tree. What the `Shell` takes is [shell](./shell.md).
+How the `Shell`'s sidebar draws: one tree of places, its sections, how it hides and peeks on the desktop, the drawer on touch. What the `Shell` takes is [shell](./shell.md).
 
-## The rail of groups
+## Order and sections
 
-The rail leads with the app's switcher (or its mark) and the column with the group's, each at a Pane bar's height, so the column's switcher stands level with the app's and its first place level with the rail's first entry, whichever side has none. A group whose places landed empty keeps its switcher, so its act can make the first, and the switcher draws its `placeholder` while it has nothing to switch to.
+The sidebar leads with the app's switcher (or its mark) at a Pane bar's height. Under it stand the plain places, then each group as a section in `groups`' order, then the footer places (`end`) with the act that hides the sidebar. The plain places and the sections scroll; the lead and the footer stay fixed.
 
-The rail's first entry is the ungrouped places, named and drawn by their first place; the others follow in `groups`' order. A press on an entry goes to its group's first place. Docked (the default), the rail stands with its labels and the column of the current place's group beside it, until the viewer folds it to the icons with the act at the rail's foot; the choice holds from one visit to the next, and the same act docks it again. As it docks or folds, the page takes its new space at once and slides from where it stood, its edge on the sidebar's end.
+A group's section is a labelled region headed by its caption. Pressing the caption folds the section and pressing it again opens it; the browser keeps the choice from one visit to the next, and a section the viewer never folded stands open. A group whose places land empty keeps its caption.
 
-Hovering or focusing an entry shows its group's column: docked, in the column's place at once; folded, after a short dwell (so a sweep across the rail changes nothing), by opening the sidebar over the page, the rail's labels uncovered and the column sliding out from behind it, another entry's group then showing at once. The sidebar opens and shuts as one body on `base` `out`, by clip and transform alone, snapping under reduced motion. A pointer heading for the column keeps the group shown while it crosses other entries (a menu aim: the switch waits until the pointer rests or turns away). The column goes back (to the current place's group, or to the rail) once the pointer and the focus have left the rail and the column a moment, on Escape, or when the route changes. A menu the column opened (a switcher's), or a sheet one of its acts opened, holds it open, so a project can be switched, or an asset made, from the hover. A footer place's entry and the dock act expand nothing: on the folded rail each shows its label as a tooltip, and a footer place's entry goes to its place.
+A switched group's section is headed by its switcher, which stands where the caption would and holds no fold, so a switched group always stands open. The section shows the places of the option the switcher shows. Picking another option goes to the same place under it, or to the option's first page when the viewer stands on none of the group's places. A switched group whose places landed empty keeps its switcher, so its act can make the first, and the switcher draws its `placeholder` while it has nothing to switch to.
 
-On touch the places layer lists the groups first; a tap shows that group's places with a way back to the list.
+## Hidden and the peek
+
+On the desktop the sidebar stands beside the column until the viewer hides it with the act at its foot; the choice holds from one visit to the next. Showing or hiding it lands at once: the column takes its new width with no slide.
+
+While it is hidden, a thin strip at the window's start edge stands over the page. Hovering it floats the sidebar over the page at full height (the **peek**), and leaving the sidebar closes it after a short delay. The peek slides in from the start edge and out again, snapping under reduced motion. Its foot carries the act that shows the sidebar. The strip is for the pointer alone: the keyboard reaches the sidebar through the place's Pane bar, whose first act shows the sidebar while it is hidden.
+
+## Touch
+
+On touch no sidebar stands. The menu act in the place's Pane bar opens the places in a drawer from the start edge, at the sidebar's width over the scrim; a swipe toward the start edge, a press on the scrim, Escape, the close act or a press on a place closes it, and a change of route closes it too.
 
 ## The tree
 

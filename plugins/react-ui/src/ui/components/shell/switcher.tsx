@@ -10,11 +10,7 @@ import { useSelections } from "@slotform/ui-core/react/read";
 import { type Datum, paints } from "@slotform/ui-core/read";
 import { FIELD_PLACEHOLDER } from "@slotform/ui-core/roster/input";
 import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
-import {
-	placeRow,
-	SHELL_RAIL_ENTRY,
-	SHELL_RAIL_GLYPH,
-} from "@slotform/ui-core/roster/shell";
+import { placeRow } from "@slotform/ui-core/roster/shell";
 import { textStrong } from "@slotform/ui-core/roster/text";
 import type { ReactNode } from "react";
 import { AvatarBase } from "../../atoms/avatar/base.tsx";
@@ -49,13 +45,8 @@ function flatten(
 	);
 }
 
-export function SwitcherPick(props: {
-	switcher: Switcher;
-	glyph?: ReactNode;
-	onExpand?: (wait: boolean) => void;
-}) {
-	const { switcher, glyph, onExpand } = props;
-	const rail = onExpand !== undefined;
+export function SwitcherPick(props: { switcher: Switcher; glyph?: ReactNode }) {
+	const { switcher, glyph } = props;
 	const [options, value] = useSelections([
 		switcher.options,
 		switcher.value,
@@ -82,28 +73,16 @@ export function SwitcherPick(props: {
 			trigger={({ handed, open }) => (
 				<button
 					{...handed}
-					onPointerEnter={(event) => {
-						handed.onPointerEnter?.(event);
-						if (event.pointerType !== "touch") onExpand?.(true);
-					}}
-					onFocus={(event) => {
-						handed.onFocus?.(event);
-						onExpand?.(false);
-					}}
 					type="button"
 					inert={pending || undefined}
 					aria-label={name ? `${switcher.label}, ${name}` : switcher.label}
 					className={cn(
 						placeRow({ state: open ? "active" : "rest" }),
 						TRIGGER,
-						rail && SHELL_RAIL_ENTRY,
 						!open && !pending && PRESS_WASH,
 					)}
 				>
-					<span
-						aria-hidden
-						className={cn(placeGlyph(), rail && SHELL_RAIL_GLYPH)}
-					>
+					<span aria-hidden className={placeGlyph()}>
 						{glyph ?? face}
 					</span>
 					<span

@@ -1,11 +1,7 @@
-import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
+import { Popover } from "@base-ui/react/popover";
 import { cn } from "@slotform/ui-core/cn";
-import type {
-	GroupSpec,
-	IconName,
-	PlaceSpec,
-} from "@slotform/ui-core/descriptors";
-import { BACK_GLYPH } from "@slotform/ui-core/list-state";
+import type { PlaceSpec } from "@slotform/ui-core/descriptors";
 import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { ShellHome } from "@slotform/ui-core/react/frame";
 import {
@@ -20,51 +16,44 @@ import {
 	isSelection,
 	paints,
 } from "@slotform/ui-core/read";
-import { LAYER_CARD, text } from "@slotform/ui-core/roster/shared";
+import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
+import { LAYER_SCRIM, SCRIM } from "@slotform/ui-core/roster/sheet";
 import {
 	placeRow,
 	SHELL_BANNER,
 	SHELL_COLUMN,
-	SHELL_COLUMN_AT,
-	SHELL_COLUMN_FLOAT,
-	SHELL_COLUMN_MOTION,
-	SHELL_CONTAINER,
+	SHELL_DRAWER,
 	SHELL_FOOT,
 	SHELL_GROUP_LABEL,
 	SHELL_INSET,
 	SHELL_LAYER,
 	SHELL_LOCKUP,
-	SHELL_PAGE_SLIDE,
+	SHELL_PEEK,
+	SHELL_PEEK_EDGE,
+	SHELL_PEEK_LAYER,
 	SHELL_PLACES,
-	SHELL_RAIL,
-	SHELL_RAIL_ENTRY,
-	SHELL_RAIL_GLYPH,
-	SHELL_RAIL_MOTION,
-	SHELL_RAIL_PANEL,
-	SHELL_RAIL_REGION,
 	SHELL_SIDEBAR,
-	SHELL_SIDEBAR_REGION,
 	SWITCHER_REGION,
-	SWITCHER_ROOM,
 } from "@slotform/ui-core/roster/shell";
 import { textStrong } from "@slotform/ui-core/roster/text";
 import { flatPlaces, placeTrail, trailEnds } from "@slotform/ui-core/route";
-import { type ReactNode, type Ref, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
+import { Turn } from "../../atoms/turn.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { PlaceTrail, ShellMenu } from "../../lib/container.ts";
-import { useDocked } from "../../lib/folds.ts";
+import { useDocked, useFolds } from "../../lib/folds.ts";
 import { type AppLockup, useLockup } from "../../lib/lockup.tsx";
 import { useTouch } from "../../lib/media.ts";
-import { isRoute, useRoute } from "../../lib/navigate.ts";
+import { isPage, navigate, useRoute } from "../../lib/navigate.ts";
 import { PAINT_BOX, Painted } from "../../lib/paint.tsx";
+import { PortalContainer } from "../../lib/portal.ts";
 import { FrameBody } from "../../lib/read.tsx";
+import { SHEET_BACKDROP } from "../../lib/walk-classes.ts";
 import { Button } from "../button/index.tsx";
 import { ContainerHost, ContainerMain } from "./host.tsx";
 import { Panes } from "./panes.tsx";
-import { usePreview } from "./preview.ts";
-import { GroupRow, RailEntry } from "./rail.tsx";
-import { LABEL, NAV_ROW_BOX, placeGlyph } from "./row.ts";
+import { LABEL, NAV_ROW_BOX, placeGlyph, placeLabel } from "./row.ts";
 import { type Switcher, SwitcherPick } from "./switcher.tsx";
 import { PlaceTree } from "./tree.tsx";
 
@@ -75,33 +64,41 @@ const SIDEBAR = "relative flex flex-col shrink-0 min-h-0";
 const REGION = "flex shrink-0 items-center gap-gap";
 const PLACES = "flex flex-col";
 const GROUP = "flex flex-col";
-const SPLIT = "relative flex shrink-0 min-h-0";
-const RAIL_ENTRIES = "flex flex-col gap-gap grow min-h-0 overflow-y-auto";
-const RAIL_HIT = "pointer-events-auto";
-const COLUMN_BODY = "flex flex-col min-h-0";
 const PAGE = "flex flex-col grow min-h-0 min-w-0";
 const FOOT = "shrink-0";
-const RAIL_FOOT = "flex flex-col gap-gap shrink-0 pt-gap";
-const BACK = "flex items-center gap-gap";
 const COLUMN = "relative flex flex-col min-w-0 grow pt-safe";
 const BANNER_REGION = "flex flex-col";
 const NAME = "truncate";
-const LAYER = "fixed inset-0 z-(--layer-sheet) flex flex-col";
 const CLOSE = "ms-auto";
+const PEEK = "flex";
+const DRAWER = "flex focus-visible:outline-none";
+const HEADING =
+	"flex items-center gap-gap w-full text-start rounded-row focus-visible:-outline-offset-2";
+const ACT = "w-full text-start";
+const PEEK_LEAVE = 300;
 
-/** A group of places the sidebar names: its label (beside its icon on the docked or open rail, and the heading of its places on the touch layer), its icon (its entry on the rail), its switcher when it is a scope, and its places when a read gives them. */
-export interface ShellGroup extends Omit<GroupSpec, "switcher"> {
-	/** The scope the group's places follow: it leads the group's column level with the app's switcher, and on the touch layer it stands under the heading. */
-	switcher?: Switcher;
-	/** The group's places, constants or a selection: the group stands where it stands in `groups`, whose order is the rail's: before the first plain group of places whose group `groups` lists after it, else after the plain ones. */
-	places?: Datum<readonly PlaceSpec[]>;
+/** A group of places under its caption, which folds it. */
+export interface ShellPlainGroup {
+	/** The group's caption (a word; truncates), its section's name. */
+	label: string;
+	/** The group's places, constants or a selection that returns the whole tree. */
+	places: Datum<readonly PlaceSpec[]>;
 }
+
+/** A group of places that follow what its switcher shows: the switcher is its heading, and a switch keeps the viewer on the same place of the new option. */
+export interface ShellSwitchedGroup extends Omit<Switcher, "onChange"> {
+	/** The places of an option, by its `value`: every option's places follow the same template, so the place at one index is the same place under each. */
+	places: (option: string) => readonly PlaceSpec[];
+}
+
+/** A section of the sidebar, after the plain places: a group under its caption, or a switched group under its switcher. */
+export type ShellGroup = ShellPlainGroup | ShellSwitchedGroup;
 
 /** The app's frame. */
 export interface ShellProps extends Closed {
-	/** The places, in order; the one at the current route is selected. */
+	/** The plain places, in order, over the groups, and the footer places (`end`); the one at the current route is selected. */
 	places: readonly PlaceSpec[];
-	/** The groups, in the rail's order: every group a place names, which a place naming one `groups` does not list throws for, and the ones that carry a switcher or a read of their own (a group of its own stands before the plain group listed after it). */
+	/** The sections after the plain places, in order. */
 	groups?: readonly ShellGroup[];
 	/** A `Banner` over the column, at the page inset. */
 	banner?: ReactNode;
@@ -111,6 +108,13 @@ export interface ShellProps extends Closed {
 	foot?: ReactNode;
 	/** The route's Panes, in order: each deeper one a step into what the one before it lists. */
 	children?: ReactNode;
+}
+
+function placesOf(group: ShellGroup): Datum<readonly PlaceSpec[]> {
+	if (!("options" in group)) return group.places;
+	const { value, places } = group;
+	if (isSelection(value)) return value.at(places);
+	return value === undefined ? [] : places(value);
 }
 
 /** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing. */
@@ -126,263 +130,183 @@ export function Shell({
 	const words = useWords();
 	const at = useRoute();
 	const [openAt, setOpenAt] = useState<string>();
-	const open = openAt === at;
+	const [peeking, setPeeking] = useState<HTMLElement | null>(null);
+	const [docked, dock] = useDocked();
+	const listed = useMemo(() => (groups ?? []).map(placesOf), [groups]);
 	const owned = useMemo(
-		() =>
-			(groups ?? []).map((group) =>
-				isSelection(group.places) ? group.places.or([]) : (group.places ?? []),
-			),
-		[groups],
+		() => listed.map((one) => (isSelection(one) ? one.or([]) : one)),
+		[listed],
 	);
 	const drawn = useSelections(owned);
-	const grouped = drawn.flatMap((each) => (each.painted ? [] : each.value));
-	const spec = [...places, ...grouped];
-	const trail = placeTrail(spec, at);
+	const held = drawn.map((each) => (each.painted ? [] : each.value));
+	const trail = placeTrail([...places, ...held.flat()], at);
 	const { here } = trailEnds(trail);
 	const route = here?.route;
 	const lockup = useLockup();
-	const first = places.find((spec) => isRoute(spec.route));
+	const first = places.find((spec) => isPage(spec.route));
 	const home = first && { label: first.label, href: first.route };
+	const plain = places.filter((one) => !one.end);
+	const ends = places.filter((one) => one.end);
 	const close = () => setOpenAt(undefined);
 	const lead = leadOf(switcher, lockup);
-	const rows = groupsOf(places, groups);
-	const railed = (groups?.length ?? 0) > 0 || places.some((one) => one.group);
-	const entries = railed ? rail(rows, groups) : [];
-	const ends = places.filter((one) => one.end);
-	const owner = railed ? ownerOf(places, groups, drawn, route) : undefined;
-	const [docked, dock] = useDocked();
-	const firstOf = (entry: Entry) => {
-		const first = entry.groups[0];
-		const at = (groups ?? []).findIndex((one) => one.label === first?.group);
-		const read = first?.read ? drawn[at] : undefined;
-		let specs: readonly PlaceSpec[] = first?.places ?? [];
-		if (read) specs = read.painted ? [] : read.value;
-		return specs.find((one) => isRoute(one.route))?.route;
-	};
-	const [slide, setSlide] = useState<"dock" | "fold">();
-	const preview = usePreview({
-		at,
-		docked,
-		owner,
-		entries: entries.map((one) => one.key),
-	});
-	const shown = entries.find((one) => one.key === preview.shown);
-	const held = entries.find((one) => one.key === preview.held);
-	const expanded = docked || shown !== undefined ? "" : undefined;
-	const [viewed, setViewed] = useState<string>();
-	const viewing = entries.find((one) => one.key === viewed);
-	const common = {
-		route,
-		trail,
-		onPlace: touch ? close : undefined,
+	const onPlace = touch ? close : undefined;
+	const holds = (spec: PlaceSpec) =>
+		flatPlaces([spec]).some((one) => one.route === route);
+	const keep = (index: number, group: ShellSwitchedGroup) => (next: string) => {
+		const kept = (held[index] ?? []).findIndex(holds);
+		const then = group.places(next);
+		const target = [then[kept], ...then].find((one) => isPage(one?.route));
+		return target && navigate(target.route);
 	};
 	const closer = touch ? (
 		<span className={CLOSE}>
 			<Button glyph icon="X" label={words.close} onAct={close} />
 		</span>
-	) : undefined;
-	const plain = (
-		<PlacesBody lead={lead} ends={ends} end={closer} {...common}>
-			<Groups rows={rows} {...common} />
-		</PlacesBody>
-	);
-	const listed = (
-		<PlacesBody lead={lead} ends={ends} end={closer} {...common}>
-			{viewing === undefined ? (
-				<div className={cn(SHELL_PLACES, PLACES)}>
-					{entries.map((one) => (
-						<GroupRow
-							key={one.key}
-							icon={one.icon}
-							label={one.label}
-							current={one.key === owner}
-							onPress={() => setViewed(one.key)}
-						/>
-					))}
-				</div>
-			) : (
-				<>
-					<div className={BACK}>
-						<Button
-							glyph
-							icon={BACK_GLYPH}
-							label={words.back}
-							onAct={() => setViewed(undefined)}
-						/>
-						{viewing.group === undefined ? null : (
-							<Heading label={viewing.label} />
-						)}
-					</div>
-					{viewing.switcher ? (
-						<SwitcherPick switcher={viewing.switcher} />
-					) : null}
-					<Groups rows={viewing.groups} {...common} />
-				</>
-			)}
-		</PlacesBody>
-	);
-	const current = owner ?? entries[0]?.key;
-	const railLead = railed
-		? leadOf(switcher, lockup, (wait) => {
-				if (current !== undefined) preview.point(current, wait);
-			})
-		: null;
-	const led = railLead !== null || entries.some((one) => one.switcher);
-	const named = expanded === undefined;
-	const railing = (
-		<nav
-			aria-label={words.places}
-			className={cn(SPLIT, docked ? SHELL_SIDEBAR_REGION : SHELL_RAIL_REGION)}
-			{...preview.nav}
-		>
-			<div className={SHELL_RAIL_PANEL}>
-				<div
-					data-expanded={expanded}
-					className={cn(
-						SHELL_RAIL,
-						SHELL_INSET,
-						SIDEBAR,
-						SHELL_RAIL_MOTION,
-						RAIL_HIT,
-						railLead === null && led && SWITCHER_ROOM,
-					)}
-				>
-					{railLead === null ? null : (
-						<div className={cn(SWITCHER_REGION, REGION)}>{railLead}</div>
-					)}
-					<div className={RAIL_ENTRIES}>
-						{entries.map((one) => (
-							<RailEntry
-								key={one.key}
-								icon={one.icon}
-								label={one.label}
-								current={one.key === owner ? "true" : undefined}
-								shown={one === shown}
-								href={firstOf(one)}
-								onExpand={(wait) => preview.point(one.key, wait)}
-								onLeave={preview.hold}
-							/>
-						))}
-					</div>
-					<div className={RAIL_FOOT}>
-						{ends.map((one) => (
-							<RailEntry
-								key={one.route}
-								icon={one.icon}
-								label={one.label}
-								current={one.route === route ? "page" : undefined}
-								href={one.route}
-								named={named}
-								onExpand={preview.hold}
-							/>
-						))}
-						<RailEntry
-							icon={docked ? "PanelLeftClose" : "PanelLeftOpen"}
-							label={docked ? words.foldSidebar : words.dockSidebar}
-							named={named}
-							onExpand={preview.hold}
-							onPress={() => {
-								if (docked) preview.back();
-								setSlide(docked ? "fold" : "dock");
-								dock(!docked);
-							}}
-						/>
-					</div>
-				</div>
-				{held ? (
-					<div
-						data-expanded={expanded}
-						className={cn(
-							SHELL_SIDEBAR,
-							SHELL_INSET,
-							SHELL_COLUMN_AT,
-							COLUMN_BODY,
-							SHELL_COLUMN_MOTION,
-							!docked && SHELL_COLUMN_FLOAT,
-							!held.switcher && led && SWITCHER_ROOM,
-						)}
-						onPointerEnter={preview.column.onPointerEnter}
-					>
-						{held.switcher ? (
-							<div className={cn(SWITCHER_REGION, REGION)}>
-								<SwitcherPick switcher={held.switcher} />
-							</div>
-						) : null}
-						<Groups
-							ref={preview.column.places}
-							rows={held.groups}
-							{...common}
-						/>
-					</div>
-				) : null}
-			</div>
-		</nav>
-	);
-	const body = railed ? listed : plain;
-	const flat = (
+	) : null;
+	const flip = docked
+		? {
+				icon: "PanelLeftClose" as const,
+				label: words.hideSidebar,
+				onAct: () => dock(false),
+			}
+		: {
+				icon: "PanelLeftOpen" as const,
+				label: words.showSidebar,
+				onAct: () => dock(true),
+			};
+	const toggle = touch ? null : <SidebarAct {...flip} />;
+	const sections = (groups ?? []).map((group, index) => {
+		const tree = (
+			<GroupPlaces
+				label={group.label}
+				places={listed[index] ?? []}
+				route={route}
+				trail={trail}
+				onPlace={onPlace}
+			/>
+		);
+		if (!("options" in group))
+			return (
+				<FoldedGroup key={group.label} label={group.label}>
+					{tree}
+				</FoldedGroup>
+			);
+		return (
+			<section key={group.label} aria-label={group.label} className={GROUP}>
+				<SwitcherPick switcher={{ ...group, onChange: keep(index, group) }} />
+				{tree}
+			</section>
+		);
+	});
+	const sidebar = (
 		<nav
 			aria-label={words.places}
 			className={cn(SHELL_SIDEBAR, SHELL_INSET, SIDEBAR)}
 		>
-			{body}
+			{lead || closer ? (
+				<div className={cn(SWITCHER_REGION, REGION)}>
+					{lead}
+					{closer}
+				</div>
+			) : null}
+			<div className={cn(SHELL_PLACES, PLACES)}>
+				{plain.length > 0 ? (
+					<PlaceTree
+						specs={plain}
+						label={words.places}
+						route={route}
+						trail={trail}
+						onPlace={onPlace}
+					/>
+				) : null}
+				{sections}
+			</div>
+			{ends.length > 0 || toggle ? (
+				<div className={cn(SHELL_FOOT, GROUP)}>
+					{ends.length > 0 ? (
+						<PlaceTree
+							specs={ends}
+							label={words.places}
+							route={route}
+							trail={trail}
+							onPlace={onPlace}
+						/>
+					) : null}
+					{toggle}
+				</div>
+			) : null}
 		</nav>
 	);
-	const standing = railed ? railing : flat;
-	const sidebar = touch ? null : standing;
-	const layer = touch ? (
-		<Dialog.Root
-			open={open}
+	const peek = (
+		<Popover.Root>
+			<Popover.Trigger
+				openOnHover
+				closeDelay={PEEK_LEAVE}
+				nativeButton={false}
+				render={<div />}
+				tabIndex={-1}
+				aria-hidden
+				className={SHELL_PEEK_EDGE}
+			/>
+			<Popover.Portal>
+				<Popover.Positioner
+					side="inline-end"
+					align="start"
+					sideOffset={({ anchor }) => -anchor.width}
+					positionMethod="fixed"
+					collisionAvoidance={{ side: "none", align: "none" }}
+					className={SHELL_PEEK_LAYER}
+				>
+					<Popover.Popup
+						ref={setPeeking}
+						aria-label={words.places}
+						className={cn(PEEK, SHELL_PEEK)}
+					>
+						<PortalContainer value={peeking}>{sidebar}</PortalContainer>
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
+	);
+	const drawer = (
+		<Drawer.Root
+			swipeDirection="left"
+			open={openAt === at}
 			onOpenChange={(next) => {
 				if (!next) close();
 			}}
-			modal
 		>
-			<Dialog.Portal>
-				<Dialog.Popup
-					aria-label={words.places}
-					className={cn(SHELL_LAYER, LAYER, LAYER_CARD)}
-				>
-					<nav
+			<Drawer.Portal>
+				<Drawer.Backdrop className={cn(SCRIM, SHEET_BACKDROP, LAYER_SCRIM)} />
+				<Drawer.Viewport className={SHEET_BACKDROP}>
+					<Drawer.Popup
 						aria-label={words.places}
-						className={cn(SHELL_INSET, SIDEBAR, "grow")}
+						className={cn(SHELL_LAYER, SHELL_DRAWER, DRAWER)}
 					>
-						{body}
-					</nav>
-				</Dialog.Popup>
-			</Dialog.Portal>
-		</Dialog.Root>
-	) : null;
+						{sidebar}
+					</Drawer.Popup>
+				</Drawer.Viewport>
+			</Drawer.Portal>
+		</Drawer.Root>
+	);
+	const standing = docked ? sidebar : peek;
 	const menu = touch
-		? {
-				icon: "Menu" as const,
-				label: words.places,
-				onAct: () => {
-					setOpenAt(at);
-					setViewed(undefined);
-				},
-			}
+		? { icon: "Menu" as const, label: words.places, onAct: () => setOpenAt(at) }
 		: undefined;
+	const shown = docked ? undefined : flip;
 	return (
 		<ContainerHost>
-			<div
-				data-slide={slide}
-				className={cn(BOX, SHELL_CONTAINER)}
-				onAnimationEnd={(event) => {
-					if (event.animationName === "page-slide") setSlide(undefined);
-				}}
-			>
-				{sidebar}
+			<div className={BOX}>
+				{touch ? drawer : standing}
 				<div className={cn(SHELL_COLUMN, COLUMN)}>
 					{banner ? (
-						<div className={cn(SHELL_BANNER, BANNER_REGION, SHELL_PAGE_SLIDE)}>
-							{banner}
-						</div>
+						<div className={cn(SHELL_BANNER, BANNER_REGION)}>{banner}</div>
 					) : null}
 					<ContainerMain>
 						<ShellHome value={home}>
-							<ShellMenu value={menu}>
+							<ShellMenu value={menu ?? shown}>
 								<PlaceTrail value={trail}>
-									<div className={cn(PAGE, SHELL_PAGE_SLIDE)}>
+									<div className={PAGE}>
 										<Panes title={here?.label ?? lockup?.name}>
 											{children}
 										</Panes>
@@ -391,10 +315,7 @@ export function Shell({
 							</ShellMenu>
 						</ShellHome>
 					</ContainerMain>
-					{foot ? (
-						<div className={cn(FOOT, SHELL_PAGE_SLIDE)}>{foot}</div>
-					) : null}
-					{layer}
+					{foot ? <div className={FOOT}>{foot}</div> : null}
 				</div>
 			</div>
 		</ContainerHost>
@@ -404,20 +325,15 @@ export function Shell({
 function leadOf(
 	switcher: Switcher | undefined,
 	lockup: AppLockup | null,
-	onRail?: (wait: boolean) => void,
 ): ReactNode {
-	const rail = onRail !== undefined;
 	const glyph = lockup ? (
 		<img src={lockup.dark ?? lockup.src} alt="" className={SHELL_LOCKUP} />
 	) : undefined;
-	if (switcher)
-		return <SwitcherPick switcher={switcher} glyph={glyph} onExpand={onRail} />;
+	if (switcher) return <SwitcherPick switcher={switcher} glyph={glyph} />;
 	if (!lockup) return null;
 	return (
-		<span className={cn(placeRow(), NAV_ROW_BOX, rail && SHELL_RAIL_ENTRY)}>
-			<span className={cn(placeGlyph(), rail && SHELL_RAIL_GLYPH)}>
-				{glyph}
-			</span>
+		<span className={cn(placeRow(), NAV_ROW_BOX)}>
+			<span className={placeGlyph()}>{glyph}</span>
 			<span
 				className={cn(
 					text({ role: "body" }),
@@ -431,194 +347,60 @@ function leadOf(
 	);
 }
 
-function PlacesBody(props: {
-	lead?: ReactNode;
-	ends: readonly PlaceSpec[];
-	route: string | undefined;
-	trail: readonly PlaceSpec[];
-	end?: ReactNode;
-	onPlace?: () => void;
-	children?: ReactNode;
-}) {
-	const { lead, ends, route, trail, end, onPlace, children } = props;
-	const words = useWords();
-	return (
-		<>
-			{lead || end ? (
-				<div className={cn(SWITCHER_REGION, REGION)}>
-					{lead}
-					{end}
-				</div>
-			) : null}
-			{children}
-			{ends.length > 0 ? (
-				<div className={cn(SHELL_FOOT, GROUP)}>
-					<PlaceTree
-						specs={ends}
-						label={words.places}
-						route={route}
-						trail={trail}
-						onPlace={onPlace}
-					/>
-				</div>
-			) : null}
-		</>
-	);
-}
-
-function Groups(props: {
-	ref?: Ref<HTMLDivElement>;
-	rows: readonly Group[];
-	route: string | undefined;
-	trail: readonly PlaceSpec[];
-	onPlace?: () => void;
-}) {
-	const { ref, rows, route, trail, onPlace } = props;
-	return (
-		<div ref={ref} className={cn(SHELL_PLACES, PLACES)}>
-			{rows.map((one) => (
-				<GroupPlaces
-					key={one.key}
-					label={one.group}
-					places={one.read ?? one.places}
-					route={route}
-					trail={trail}
-					onPlace={onPlace}
-				/>
-			))}
-		</div>
-	);
-}
-
-function Heading({ label }: { label: string }) {
-	return (
-		<span className={cn(text({ role: "caption" }), SHELL_GROUP_LABEL)}>
-			{label}
-		</span>
-	);
-}
-
-type Group = {
-	key: string;
-	group?: string;
-	name: string;
-	icon: IconName;
-	places: PlaceSpec[];
-	read?: Datum<readonly PlaceSpec[]>;
-};
-
-function groupsOf(
-	places: readonly PlaceSpec[],
-	groups: readonly ShellGroup[] | undefined,
-) {
-	const out: Group[] = [];
-	const listed = groups ?? [];
-	for (const spec of places) {
-		if (spec.end) continue;
-		const last = out.at(-1);
-		if (last && last.group === spec.group) {
-			last.places.push(spec);
-			continue;
-		}
-		const group = listed.find((one) => one.label === spec.group);
-		if (spec.group !== undefined && !group)
-			throw new Error(
-				`Shell: the group "${spec.group}" of the place "${spec.label}" is not in \`groups\``,
-			);
-		out.push({
-			key: spec.route,
-			group: spec.group,
-			name: group?.label ?? spec.label,
-			icon: group?.icon ?? spec.icon,
-			places: [spec],
-		});
-	}
-	listed.forEach((spec, at) => {
-		if (!spec.places) return;
-		const after = listed.slice(at + 1).map((one) => one.label);
-		const before = out.findIndex(
-			(one) => one.group !== undefined && after.includes(one.group),
-		);
-		out.splice(before < 0 ? out.length : before, 0, {
-			key: entryKey(spec.label),
-			group: spec.label,
-			name: spec.label,
-			icon: spec.icon,
-			places: [],
-			read: spec.places,
-		});
-	});
-	return out;
-}
-
-interface Entry {
-	key: string;
-	group: string | undefined;
+function SidebarAct(props: {
+	icon: "PanelLeftClose" | "PanelLeftOpen";
 	label: string;
-	icon: IconName;
-	switcher: Switcher | undefined;
-	groups: Group[];
+	onAct: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			onClick={props.onAct}
+			className={cn(placeRow(), NAV_ROW_BOX, PRESS_WASH, ACT)}
+		>
+			<span className={placeGlyph()}>
+				<Icon name={props.icon} />
+			</span>
+			<span className={placeLabel()}>{props.label}</span>
+		</button>
+	);
 }
 
-const UNGROUPED = "";
-const entryKey = (group: string | undefined) =>
-	group === undefined ? UNGROUPED : `group:${group}`;
-
-function rail(
-	rows: readonly Group[],
-	groups: readonly ShellGroup[] | undefined,
-): Entry[] {
-	const out: Entry[] = [];
-	for (const each of rows) {
-		let entry = out.find((one) => one.group === each.group);
-		if (!entry) {
-			entry = {
-				key: entryKey(each.group),
-				group: each.group,
-				label: each.name,
-				icon: each.icon,
-				switcher: groups?.find((one) => one.label === each.group)?.switcher,
-				groups: [],
-			};
-			out.push(entry);
-		}
-		entry.groups.push(each);
-	}
-	return [
-		...out.filter((one) => one.group === undefined),
-		...out.filter((one) => one.group !== undefined),
-	];
-}
-
-function ownerOf(
-	places: readonly PlaceSpec[],
-	groups: readonly ShellGroup[] | undefined,
-	drawn: readonly (
-		| { painted: true }
-		| { painted: false; value: readonly PlaceSpec[] }
-	)[],
-	route: string | undefined,
-): string | undefined {
-	const holds = (specs: readonly PlaceSpec[]) =>
-		flatPlaces(specs).some((one) => one.route === route);
-	const own = places.find((one) => !one.end && holds([one]));
-	if (own) return entryKey(own.group);
-	const read = drawn.findIndex((each) => !each.painted && holds(each.value));
-	const group = groups?.[read]?.label;
-	return group === undefined ? undefined : entryKey(group);
+function FoldedGroup(props: { label: string; children: ReactNode }) {
+	const { label, children } = props;
+	const id = useId();
+	const { chosen, choose } = useFolds();
+	const key = `group:${label}`;
+	const open = chosen[key] ?? true;
+	return (
+		<section aria-labelledby={id} className={GROUP}>
+			<button
+				id={id}
+				type="button"
+				aria-expanded={open}
+				onClick={() => choose(key, !open)}
+				className={cn(text({ role: "caption" }), SHELL_GROUP_LABEL, HEADING)}
+			>
+				<span className={NAME}>{label}</span>
+				<span aria-hidden>
+					<Turn name="ChevronDown" turned={!open} by="quarter" />
+				</span>
+			</button>
+			{open ? children : null}
+		</section>
+	);
 }
 
 const PAINTED_PLACES = Array.from({ length: PAINT_ROWS }, (_, at) => at);
 
 function GroupPlaces(props: {
-	label: string | undefined;
+	label: string;
 	places: Datum<readonly PlaceSpec[]>;
 	route: string | undefined;
 	trail: readonly PlaceSpec[];
 	onPlace?: () => void;
 }) {
 	const { label, route, trail, onPlace } = props;
-	const words = useWords();
 	const [drawn] = useSelections([props.places] as const);
 	const frame = useFrame(isSelection(props.places) ? props.places : undefined);
 	const waits = paints(drawn);
@@ -630,7 +412,7 @@ function GroupPlaces(props: {
 	) : (
 		<PlaceTree
 			specs={specs}
-			label={label ?? words.places}
+			label={label}
 			route={route}
 			trail={trail}
 			onPlace={onPlace}

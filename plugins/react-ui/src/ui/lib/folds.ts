@@ -28,20 +28,20 @@ function parse(raw: string | null): Readonly<Record<string, boolean>> {
 	return {};
 }
 
-function write(route: string, open: boolean): void {
-	saveChoice(KEY, JSON.stringify({ ...read(), [route]: open }));
+function write(key: string, open: boolean): void {
+	saveChoice(KEY, JSON.stringify({ ...read(), [key]: open }));
 }
 
 const NONE: Readonly<Record<string, boolean>> = {};
 
-/** The branches the viewer opened or folded (by route) and the act that records a choice. Outside the package's exports. */
+/** The branches and groups the viewer opened or folded (by route, or by a key no route takes) and the act that records a choice. Outside the package's exports. */
 export function useFolds(): {
 	chosen: Readonly<Record<string, boolean>>;
-	choose: (route: string, open: boolean) => void;
+	choose: (key: string, open: boolean) => void;
 } {
 	const chosen = useSyncExternalStore(subscribeSaved, read, () => NONE);
 	const choose = useCallback(
-		(route: string, open: boolean) => write(route, open),
+		(key: string, open: boolean) => write(key, open),
 		[],
 	);
 	return { chosen, choose };
@@ -49,7 +49,7 @@ export function useFolds(): {
 
 const COLUMN = "column";
 
-/** Whether the sidebar's column stands docked beside the rail (docked until the viewer folds it to the rail) and the act that records the choice. Outside the package's exports. */
+/** Whether the sidebar stands on the desktop (shown until the viewer hides it) and the act that records the choice. Outside the package's exports. */
 export function useDocked(): [
 	docked: boolean,
 	dock: (docked: boolean) => void,

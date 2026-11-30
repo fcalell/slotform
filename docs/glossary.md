@@ -251,10 +251,14 @@ to fix, and a new term enters this page in the change that introduces it.
 - **container**: A layout part that stands around the content of a page or a task and holds it in its
   column (a Shell, Gate, Pane or Sheet). Avoid: frame, which is the part that draws a read.
   layout
-- **Shell**: The root container of an app's signed-in pages: the sidebar on the desktop, the tab bar on
-  touch, and a column that holds the current place. layout
-- **place**: A destination the Shell lists: a route with its name, icon and group, on the sidebar and
-  the tab bar. layout
+- **Shell**: The root container of an app's signed-in pages: the sidebar on the desktop, a drawer of
+  places on a touch screen, the tab bar on the phone, and a column that holds the current place. layout
+- **place**: A destination the Shell lists: a route with its name and icon, on the sidebar and the tab
+  bar. layout
+- **switched group**: A group of the sidebar whose places follow what its switcher shows; switching
+  keeps the viewer on the same place under the new choice. layout
+- **peek**: The sidebar floating over the page while it is hidden, shown by hovering the window's
+  start edge. layout
 - **branch**: A place with places under it, which opens and folds in the sidebar.
   layout
 - **trail**: The places from the top of the Shell's tree down to the current place, which the last Pane's

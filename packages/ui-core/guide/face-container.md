@@ -17,14 +17,13 @@ The `sidebar` is 55 units of the space base wide (220 px at the default `size`).
 app's lockup in the glyph region, then the switcher (name at 500, an up-down glyph), so the
 organization's name and the page title stand on one line. Items are `control` rows (32 px at the default `size`) at the body
 size; groups carry a section label ([type](./face-type.md#type)); a group
-that is a scope (the project) carries its own switcher as the row under its label, its places
+that is a scope (the project) carries its own switcher as its heading in place of the label, its places
 following the pick; the places scroll between the bar and the footer group, which stay in
 place, so none is ever clipped; settings and exits stand in the footer group. The current place carries the
-current bar ([current](./face-surfaces.md#current)) and a 6 percent white wash. The mark stands on the Gates as a lockup. A sidebar
-whose places name groups is a rail of `control` squares (a group's icon; the ungrouped places first, the footer places at its foot,
-each with its label beside it, a press going to the group's first place) beside the column of the current place's group, which needs no heading of its own,
-the app's switcher leading the rail; the rail's current entry takes the row's bar and wash. Hover or focus on an entry shows its group in the column; folded to its icons by
-the act at its foot (each label then its tooltip), the sidebar opens over the page on hover or focus instead, each entry's label uncovered and that column sliding out beside it.
+current bar ([current](./face-surfaces.md#current)) and a 6 percent white wash. The mark stands on the Gates as a lockup. The sidebar
+is one tree: the plain places, then each group under its section label, which folds it, then the footer group. Hidden by the act at its foot, the
+sidebar leaves the page the whole width, and hovering the window's start edge floats it over the page at full height, raised on a hairline and a shadow; on touch
+the places open in a drawer from the start edge at the sidebar's width over the scrim.
 
 ## Context
 
