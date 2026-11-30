@@ -26,6 +26,7 @@ import {
 import {
 	DEFINITION_ABSENT,
 	ROW_ACTS,
+	ROW_BOX,
 	ROW_CURRENT_BAR,
 	ROW_END,
 	ROW_ENTRY,
@@ -44,7 +45,9 @@ import {
 } from "@slotform/ui-core/roster/row";
 import {
 	BLOCK_IN,
+	CENTRED,
 	CHOSEN_PRESS_WASH,
+	COVER_HIT,
 	DROP_ON,
 	FIGURES,
 	FLOW_IN,
@@ -102,7 +105,6 @@ import {
 } from "../../lib/reorder.ts";
 import type { VarStyle } from "../../lib/style.ts";
 import { HeldInput } from "../input/base.tsx";
-import { MenuBase } from "../menu/base.tsx";
 import { HeldPick } from "../picker/body.tsx";
 import { RowTrigger } from "../picker/row.tsx";
 import type { RowItem as RowItemData } from "../section/index.tsx";
@@ -112,6 +114,7 @@ import {
 	ActLine,
 	hasMore,
 	PaintedAct,
+	PaintedMore,
 	RowAct,
 	RowMore,
 } from "./acts.tsx";
@@ -120,12 +123,10 @@ import { RowProgress } from "./progress.tsx";
 import { RowStatusDot, RowStatusWord, StatusValue } from "./status.tsx";
 import { TITLE_ADAPTS, TITLE_COMPACT } from "./title.ts";
 
-const ROW = "relative flex items-center min-h-row";
 export const STACKED_BOX =
 	"definitions-stacked:flex definitions-stacked:flex-col definitions-stacked:items-stretch";
 const ROW_WHOLE = "relative flex items-start min-h-row";
 const ROW_LABELLED = "relative";
-const LINE = "flex items-center min-w-0";
 export const ASIDE =
 	"touch:flex-row touch:items-center definitions-stacked:flex-row definitions-stacked:items-center";
 export const ASIDE_LABEL = "min-w-min shrink-3";
@@ -135,7 +136,6 @@ const TEXT_READS = "basis-[min(100%,var(--container-measure-short))]";
 const LINE_FIRST = "items-start self-stretch";
 const TEXT_FIRST = "min-h-line-body justify-center";
 const LABEL = "wrap-normal text-start";
-const HIT = "absolute inset-0 focus-visible:-outline-offset-2";
 const TREE_ITEM = "focus-visible:-outline-offset-2";
 const TREE_WASH =
 	"isolate before:absolute before:inset-y-0 before:end-0 before:start-[calc(var(--spacing-pad)+var(--tree-depth)*var(--spacing-stack))] before:-z-1 before:rounded-[inherit] before:[transition:inherit]";
@@ -164,7 +164,7 @@ function textGroup(form: keyof typeof TEXT_LISTS, adapts: boolean): string {
 }
 const TITLE = "truncate";
 const TITLE_WHOLE = "min-w-0";
-const TITLE_CODE = "flex items-center min-w-0 overflow-hidden";
+const TITLE_CODE_BOX = "flex items-center min-w-0 overflow-hidden";
 const CODE_WHOLE = "wrap-anywhere";
 const END = "relative flex items-center min-w-0 ms-auto pointer-events-none";
 const POINTED = "pointer-events-auto";
@@ -183,7 +183,6 @@ const PICK = "flex min-w-0";
 const META_CODE = "flex min-w-0";
 const META_FREE = "break-words";
 const BADGES_INLINE = "min-w-0 shrink";
-const INLINE = "flex items-center min-w-0";
 const INLINE_ADAPTS =
 	"row-two-line:flex-col row-two-line:items-stretch row-two-line:gap-badge";
 const INLINE_TITLE = "shrink-0 max-w-full";
@@ -308,8 +307,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		ended || painted || lineRead.painted ? undefined : lineRead.value;
 	const hasLine =
 		waitsLine || (toldLine !== undefined && runsOf(toldLine).some(filled));
-	const plain =
-		painted || read.painted ? undefined : (read.value as RowTitle | undefined);
+	const plain = painted || read.painted ? undefined : read.value;
 	const named = painted
 		? ""
 		: (labelText ?? (plain === undefined ? "" : titleWords(plain)));
@@ -324,11 +322,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const blocked = ticks && !painted ? leading.check.blocked : undefined;
 	const listed = steps?.length ? steps : undefined;
 	const change = painted ? undefined : kind;
-	const lock = ended
-		? undefined
-		: typeof lockGiven === "object"
-			? lockGiven.reason
-			: lockGiven;
+	const lockReason =
+		typeof lockGiven === "object" ? lockGiven.reason : lockGiven;
+	const lock = ended ? undefined : lockReason;
 	const lockHref =
 		ended || typeof lockGiven !== "object" ? undefined : lockGiven.href;
 	const copied = isCopy(plain) ? plain.code : undefined;
@@ -336,10 +332,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		| RowTitle
 		| undefined;
 	const wrap = wraps || (label !== undefined && isCopy(shape));
+	const sketched = paints(said) ? [""] : [];
 	const drawn = said.painted
-		? paints(said)
-			? [""]
-			: []
+		? sketched
 		: each
 				.filter((fact) => !fact.painted || paints(fact))
 				.map((fact) => fact.value);
@@ -400,8 +395,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		marked ||
 		(touch && (hasMeta || hasLine) && !roomy);
 	const adapts = !twoLined && !wrap && hasMeta;
-	const lines = wrap ? "whole" : twoLined ? "two" : "one";
-	const oneLine = lines === "one";
+	const oneLine = !wrap && !twoLined;
 	const contained = (!touch || roomy) && (adapts || marked);
 	const top = wrap || entry !== undefined;
 	const onFirst =
@@ -421,14 +415,10 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		labelled && hasMeta && (pick !== undefined || toggle !== undefined);
 	const controlled = !labelled && (pick !== undefined || toggle !== undefined);
 	const wordsWhole = !wrap && !quotedWraps;
-	const form =
-		wordsWhole && touch && !roomy
-			? "whole"
-			: reads
-				? "reads"
-				: controlled
-					? "controlled"
-					: "plain";
+	let form: keyof typeof TEXT_LISTS = "plain";
+	if (wordsWhole && touch && !roomy) form = "whole";
+	else if (reads) form = "reads";
+	else if (controlled) form = "controlled";
 	const bar =
 		progress && !painted ? <RowProgress {...progress} name={named} /> : null;
 	const column = cn(
@@ -557,7 +547,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				<span
 					className={cn(
 						rowTitle({ lines: rowTitleLines(dim) }),
-						TITLE_CODE,
+						TITLE_CODE_BOX,
 						oneLine && hasMeta && INLINE_TITLE,
 					)}
 				>
@@ -582,8 +572,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		}
 	}
 	const partRole = cn(text({ role: "meta" }), FIGURES);
-	const metaNode: ReactNode =
-		ended && told[0] !== undefined ? (
+	let metaNode: ReactNode = null;
+	if (ended && told[0] !== undefined)
+		metaNode = (
 			<span
 				className={cn(
 					partRole,
@@ -592,7 +583,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			>
 				<RunText runs={runsOf(told[0])} whole wraps={!oneLine} fit="name" />
 			</span>
-		) : coded && !marked ? (
+		);
+	else if (coded && !marked)
+		metaNode = (
 			<span className={cn(partRole, oneLine ? META_CODE : META_FREE)}>
 				{oneLine ? (
 					<CodeCut code={coded.code} />
@@ -602,7 +595,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 					</code>
 				)}
 			</span>
-		) : badges.length > 0 ? (
+		);
+	else if (badges.length > 0)
+		metaNode = (
 			<BadgesLine
 				wrap={!oneLine}
 				adapts={adapts}
@@ -614,7 +609,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			>
 				{badges}
 			</BadgesLine>
-		) : null;
+		);
 	const lineNode: ReactNode = hasLine ? (
 		<span
 			className={cn(
@@ -639,26 +634,30 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				</span>
 			</span>
 		) : null;
-	const control = ended ? (
-		<span className={cn("flex items-center", ROW_END, POINTED)}>
-			<FailedMark />
-			{failed ? <RetryMark busy={busy} /> : null}
-		</span>
-	) : toggle ? (
-		<span className={cn(CONTROL, POINTED)}>
-			<HeldSwitch
-				{...toggle}
-				label={painted ? "" : named}
-				painted={inert}
-				disabled={lock !== undefined}
-			/>
-		</span>
-	) : null;
-	const copyAct = ended ? null : waitsTitle && isCopy(shape) ? (
-		<IconButtonBase icon="Copy" label="" painted />
-	) : copied === undefined ? null : (
-		<CopyAct label={labelText ?? copied} value={copied} />
-	);
+	let control: ReactNode = null;
+	if (ended)
+		control = (
+			<span className={cn("flex items-center", ROW_END, POINTED)}>
+				<FailedMark />
+				{failed ? <RetryMark busy={busy} /> : null}
+			</span>
+		);
+	else if (toggle)
+		control = (
+			<span className={cn(CONTROL, POINTED)}>
+				<HeldSwitch
+					{...toggle}
+					label={painted ? "" : named}
+					painted={inert}
+					disabled={lock !== undefined}
+				/>
+			</span>
+		);
+	let copyAct: ReactNode = null;
+	if (!ended && waitsTitle && isCopy(shape))
+		copyAct = <IconButtonBase icon="Copy" label="" painted />;
+	else if (!ended && copied !== undefined)
+		copyAct = <CopyAct label={labelText ?? copied} value={copied} />;
 	const acted = act !== undefined || moreActs || extra.length > 0;
 	const acting = acted || copyAct !== null;
 	const folding = tree ? treeFold(tree, named, words) : null;
@@ -688,7 +687,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				busy={busy}
 				retry={retry}
 				aria-label={`${words.retry} ${named}`}
-				className={HIT}
+				className={COVER_HIT}
 			/>
 		);
 	else if (opens && href !== undefined)
@@ -701,7 +700,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				aria-label={named}
 				aria-current={!tree && current ? "page" : undefined}
 				tabIndex={pointed}
-				className={HIT}
+				className={COVER_HIT}
 			/>
 		);
 	else if (opens && onOpen)
@@ -712,7 +711,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				onClick={onOpen}
 				aria-current={!tree && current ? "true" : undefined}
 				tabIndex={pointed}
-				className={HIT}
+				className={COVER_HIT}
 			/>
 		);
 	const openOnEnter = (event: KeyboardEvent<HTMLElement>) => {
@@ -753,6 +752,19 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				onKeyDown: opens ? openOnEnter : undefined,
 			}
 		: {};
+	let actNode: ReactNode = null;
+	if (act) {
+		if (painted) actNode = <PaintedAct at={at} icon />;
+		else actNode = <RowAct act={act} stand={stand} at={at} />;
+	}
+	let moreNode: ReactNode = null;
+	if ((more !== undefined && hasMore(more)) || extra.length > 0) {
+		if (painted) moreNode = <PaintedMore named={named} />;
+		else
+			moreNode = (
+				<RowMore more={more} extra={extra} named={named} tabIndex={rove} />
+			);
+	}
 	const endGroup = hasEnd ? (
 		<span
 			className={cn(
@@ -792,40 +804,18 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			) : null}
 			{acting ? (
 				<span className={cn(ROW_ACTS, ACTS)}>
-					{act ? (
-						painted ? (
-							<PaintedAct at={at} icon />
-						) : (
-							<RowAct act={act} stand={stand} at={at} />
-						)
-					) : null}
+					{actNode}
 					{copyAct}
-					{(more !== undefined && hasMore(more)) || extra.length > 0 ? (
-						painted ? (
-							<MenuBase
-								label={`${words.more} ${named}`}
-								title={named}
-								items={[]}
-								painted
-							/>
-						) : (
-							<RowMore
-								more={more}
-								extra={extra}
-								named={named}
-								tabIndex={rove}
-							/>
-						)
-					) : null}
+					{moreNode}
 				</span>
 			) : null}
 			{folding ? <span className={cn("flex", POINTED)}>{folding}</span> : null}
 		</span>
 	) : null;
-	const textNode =
-		titleLine === null &&
-		metaNode === null &&
-		lineNode === null ? null : entry ? (
+	const blank = titleLine === null && metaNode === null && lineNode === null;
+	let textNode: ReactNode = null;
+	if (!blank && entry)
+		textNode = (
 			<Field.Root
 				invalid={!painted && Boolean(entry.error)}
 				className={cn(ROW_ENTRY, column)}
@@ -865,7 +855,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				{actLine}
 				{bar}
 			</Field.Root>
-		) : listed ? (
+		);
+	else if (!blank && listed)
+		textNode = (
 			<span className={column}>
 				{titleLine}
 				{lineNode}
@@ -898,7 +890,9 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				{actLine}
 				{bar}
 			</span>
-		) : headed ? (
+		);
+	else if (!blank && headed)
+		textNode = (
 			<span className={column}>
 				<span className={cn(ROW_TITLE_LINE, HEAD)}>
 					<span
@@ -917,10 +911,12 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				{actLine}
 				{bar}
 			</span>
-		) : (
+		);
+	else if (!blank)
+		textNode = (
 			<span className={column}>
 				{oneLine && titleLine !== null && metaNode !== null ? (
-					<span className={cn(ROW_INLINE, INLINE, adapts && INLINE_ADAPTS)}>
+					<span className={cn(ROW_INLINE, CENTRED, adapts && INLINE_ADAPTS)}>
 						{titleLine}
 						{metaNode}
 					</span>
@@ -990,7 +986,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 							(twoLined || onFirst) && "items-start",
 							aside && ASIDE,
 						)
-					: cn(top ? ROW_WHOLE : ROW, contained && CONTAINED),
+					: cn(top ? ROW_WHOLE : ROW_BOX, contained && CONTAINED),
 				fades && BLOCK_IN,
 				child
 					? cn(
@@ -1024,7 +1020,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 					<div
 						className={cn(
 							DEFINITION_LINE,
-							LINE,
+							CENTRED,
 							reads && LINE_WRAPS,
 							onFirst ? LINE_FIRST : "items-center",
 							contained && CONTAINED,

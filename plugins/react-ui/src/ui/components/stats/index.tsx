@@ -3,7 +3,7 @@ import type { StatSpec } from "@slotform/ui-core/descriptors";
 import { useRow, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, isEnded, paints, shownText } from "@slotform/ui-core/read";
-import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
+import { COVER_HIT, PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import {
 	STATS,
 	STATS_CELL,
@@ -28,7 +28,6 @@ const CELL =
 	"relative flex flex-col min-w-min grow basis-1/2 page-tablet:basis-0";
 const LABEL_LINE = "flex items-start gap-gap";
 const GLYPH = "flex items-center h-[1lh]";
-const HIT = "absolute inset-0 focus-visible:-outline-offset-2";
 const UNIT = "shrink-0 whitespace-nowrap";
 
 /** A cell: a `StatSpec` whose figure and line are each a constant or a selection. */
@@ -108,7 +107,7 @@ function Cell({
 					href={item.href}
 					onClick={follow}
 					aria-label={item.label}
-					className={HIT}
+					className={COVER_HIT}
 				/>
 			) : null}
 			<span className={LABEL_LINE}>

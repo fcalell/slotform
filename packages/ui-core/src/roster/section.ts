@@ -41,15 +41,22 @@ export const sectionEntry: RosterEntry = {
 };
 
 export interface RowEntry {
+	/** The input's accessible name (a short phrase). */
 	label: string;
+	/** The input's value, its change and its commit. */
 	field: FieldControl<string>;
+	/** The words in the input while it is empty. */
 	placeholder?: string;
+	/** The act pressed to apply the input. */
 	act: Act;
+	/** The message under the input, the input drawn in error (a sentence). */
 	error?: string;
 }
 
 export interface Lock {
+	/** What holds the fact (a short phrase), the lock mark's tooltip. */
 	reason: string;
+	/** Where the lock links to, what holds the fact. */
 	href?: Route;
 }
 
@@ -68,9 +75,9 @@ export interface RowItem<V extends string | null = string, Q = unknown> {
 	label?: string | { code: string };
 	/** The row's leading mark: a glyph, a status, an avatar, a type's mark (its `label` names it) or a tick that chooses the row. */
 	leading?: RowLeading;
-	/** What the row names (a short phrase; truncates at its end, wraps whole while `wrap`, whether the row has a `label` or not); runs of words and `{ code }` draw the code bare in the mono, as a machine name in a row stands (`guide/face-type.md`, "Type"); the platform widens it to a `Datum`. */
+	/** What the row names (a short phrase; truncates, or wraps whole while `wrap`); a `{ code }` run is a machine name in the mono; the platform widens it to a `Datum`. */
 	title?: RowTitle;
-	/** What the row says of itself, in the order given: its facts (`Fact`), each one fact and each drawn as one badge, a box that never breaks inside, whole badges wrapping to the next line with no separator between them (`guide/face-badges.md`, "Badges"). */
+	/** What the row says of itself, in the order given: each fact is one badge, and whole badges wrap to the next line. */
 	facts?: readonly Fact[];
 	/** The one sentence under the title: a remedy, a schedule, an error, what a setting does. */
 	line?: Run | Runs;
@@ -98,7 +105,7 @@ export interface RowItem<V extends string | null = string, Q = unknown> {
 	more?: readonly MenuEntry[];
 	/** Where the row goes when opened; the row is current at it and at every address below it (`isCurrent`). */
 	href?: string;
-	/** Whether the row is current, whatever its `href`: `true` for the open record, or a place whose page has opened a record at an address outside its own; `false` for a second row of the open record's address (one listed twice, as a kind's page and again among the stale ones), so the record is current once. */
+	/** Whether the row is current, whatever its `href`: `true` for the open record's row, `false` for a second row at the same address, so the record is current once. */
 	selected?: boolean;
 	/** Opens what the row names. */
 	onOpen?: () => void;
@@ -136,14 +143,10 @@ export interface FileItem {
 	removed: number;
 	/** Whether the reviewer has seen the file: a tick when seen, a ring when not; absent, the file glyph leads. */
 	seen?: boolean;
-	/** Where the file stands in a change set: the change mark at the row's start. */
-	change?: ChangeKind;
 	/** Why the file is listed, a data value's chip between the path and the counts. */
 	chip?: ChipMark;
 	/** Where the row goes when opened; the row is selected at it. */
 	href?: string;
-	/** Opens the file. */
-	onOpen?: () => void;
 }
 
 const FILE_PATH_PART = matrix({

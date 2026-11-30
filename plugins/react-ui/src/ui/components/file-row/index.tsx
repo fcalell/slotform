@@ -1,4 +1,3 @@
-import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
 import type { FileItem } from "@slotform/ui-core/descriptors";
 import {
@@ -8,7 +7,7 @@ import {
 	split,
 } from "@slotform/ui-core/list-state";
 import { DIFF_MARKS } from "@slotform/ui-core/roster/diff";
-import { ROW_LEADING, row } from "@slotform/ui-core/roster/row";
+import { ROW_BOX, ROW_LEADING, row } from "@slotform/ui-core/roster/row";
 import {
 	FILE_COUNT_YIELD,
 	FILE_COUNTS,
@@ -18,24 +17,21 @@ import {
 } from "@slotform/ui-core/roster/section";
 import {
 	CHOSEN_PRESS_WASH,
+	COVER_HIT,
 	PRESS_WASH,
 	YIELDS_FIRST,
 } from "@slotform/ui-core/roster/shared";
 import { isCurrent } from "@slotform/ui-core/route";
 import { sameBy } from "@slotform/ui-core/same-by";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { ChipBase } from "../../atoms/chip/base.tsx";
 import { IconBase } from "../../atoms/icon/index.tsx";
-import { ChangeMark } from "../../atoms/status/change.tsx";
 import { follow, useRoute } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { Roll, Swap } from "../../lib/swap.tsx";
 
-const ROW = "relative flex items-center min-h-row";
-const HIT = "absolute inset-0 focus-visible:-outline-offset-2";
-const MARK = "flex shrink-0";
 const LEADING = "flex shrink-0 items-center justify-center text-ink-meta";
-const PATH = `flex grow ${YIELDS_FIRST} overflow-hidden`;
+const PATH = `${FILE_PATH} flex grow ${YIELDS_FIRST} overflow-hidden`;
 const DIRECTORY = "shrink-10000 truncate";
 const NAME = "flex min-w-0 shrink";
 const STEM = "min-w-0 truncate";
@@ -56,7 +52,7 @@ function Path(props: { path: string }) {
 	const space = `round(up, ${floor}ch, 1px)`;
 	return (
 		<span
-			className={cn(FILE_PATH, PATH)}
+			className={PATH}
 			style={{ minWidth: dir ? `calc(${space} + ${lead})` : space }}
 		>
 			{dir ? (
@@ -75,20 +71,35 @@ function Path(props: { path: string }) {
 	);
 }
 
+function Tally(props: {
+	kind: "added" | "removed";
+	count: number;
+	painted: boolean;
+	at: number;
+}) {
+	const { kind, count, painted, at } = props;
+	let drawn: ReactNode = null;
+	if (painted) drawn = <Painted role="figure" at={at} />;
+	else if (count > 0)
+		drawn = <Roll text={`${DIFF_MARKS[kind]}${count}`} of={count} />;
+	return (
+		<span className={cn(fileCount({ kind }), FILE_COUNT_YIELD, COUNT)}>
+			{drawn}
+		</span>
+	);
+}
+
 function FileRowBase({
 	path,
 	added,
 	removed,
 	seen,
-	change: kind,
 	chip: given,
 	href,
-	onOpen,
 	painted = false,
 	at = 0,
 }: Omit<FileItem, "key"> & FileRowInternal) {
 	const chip = painted ? undefined : given;
-	const change = painted ? undefined : kind;
 	const route = useRoute();
 	const current = !painted && href !== undefined && isCurrent(href, route);
 	let hit = null;
@@ -100,26 +111,19 @@ function FileRowBase({
 				onClick={follow}
 				aria-label={path}
 				aria-current={current ? "page" : undefined}
-				className={HIT}
+				className={COVER_HIT}
 			/>
 		);
-	else if (!painted && onOpen)
-		hit = <BaseButton aria-label={path} onClick={onOpen} className={HIT} />;
 	return (
 		<div
 			inert={painted || undefined}
 			className={cn(
 				row({ state: current ? "selected" : "rest" }),
-				ROW,
+				ROW_BOX,
 				hit && (current ? CHOSEN_PRESS_WASH : PRESS_WASH),
 			)}
 		>
 			{hit}
-			{change ? (
-				<span className={MARK}>
-					<ChangeMark kind={change} />
-				</span>
-			) : null}
 			<span className={cn(ROW_LEADING, LEADING)}>
 				{painted ? (
 					<IconBase name={glyph(seen)} stroke="line" painted />
@@ -130,7 +134,7 @@ function FileRowBase({
 				)}
 			</span>
 			{painted ? (
-				<span className={cn(FILE_PATH, PATH)}>
+				<span className={PATH}>
 					<span className={cn(filePathPart({ part: "name" }), STEM)}>
 						<Painted role="phrase" at={at} />
 					</span>
@@ -144,28 +148,8 @@ function FileRowBase({
 				</span>
 			) : null}
 			<span className={cn(FILE_COUNTS, COUNTS)}>
-				<span
-					className={cn(fileCount({ kind: "added" }), FILE_COUNT_YIELD, COUNT)}
-				>
-					{painted ? (
-						<Painted role="figure" at={at} />
-					) : added > 0 ? (
-						<Roll text={`+${added}`} of={added} />
-					) : null}
-				</span>
-				<span
-					className={cn(
-						fileCount({ kind: "removed" }),
-						FILE_COUNT_YIELD,
-						COUNT,
-					)}
-				>
-					{painted ? (
-						<Painted role="figure" at={at + 1} />
-					) : removed > 0 ? (
-						<Roll text={`${DIFF_MARKS.removed}${removed}`} of={removed} />
-					) : null}
-				</span>
+				<Tally kind="added" count={added} painted={painted} at={at} />
+				<Tally kind="removed" count={removed} painted={painted} at={at + 1} />
 			</span>
 		</div>
 	);

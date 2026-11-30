@@ -37,6 +37,18 @@ export function PaintedAct({
 	return <ButtonBase act="secondary" label={paintText("word", at)} painted />;
 }
 
+export function PaintedMore({ named }: { named: string }) {
+	const words = useWords();
+	return (
+		<MenuBase
+			label={`${words.more} ${named}`}
+			title={named}
+			items={[]}
+			painted
+		/>
+	);
+}
+
 export function RowAct(props: {
 	act: Datum<IconAct | IconLinkAct | undefined>;
 	stand: (reason: string) => void;
@@ -82,14 +94,12 @@ export function RowMore(props: {
 	const [offer] = useSelections([props.more]);
 	const words = useWords();
 	const { painted, items } = moreMenu(words, offer);
-	const label = `${words.more} ${props.named}`;
-	if (painted)
-		return <MenuBase label={label} title={props.named} items={[]} painted />;
+	if (painted) return <PaintedMore named={props.named} />;
 	const all = props.extra?.length ? [...items, ...props.extra] : items;
 	if (!all.length) return null;
 	return (
 		<MenuBase
-			label={label}
+			label={`${words.more} ${props.named}`}
 			title={props.named}
 			items={all}
 			tabIndex={props.tabIndex}

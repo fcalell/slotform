@@ -14,7 +14,11 @@ import {
 	PICKER_VALUE,
 	WORD_ACT,
 } from "@slotform/ui-core/roster/picker";
-import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
+import {
+	CENTRED_INLINE,
+	PRESS_WASH,
+	text,
+} from "@slotform/ui-core/roster/shared";
 import { STATE_CHIP_LABEL, stateChip } from "@slotform/ui-core/roster/status";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { StatusDot } from "../../atoms/status/dot.tsx";
@@ -29,7 +33,6 @@ const ROW_TRIGGER = cn(
 );
 const ROW_OPEN = "bg-wash-press text-ink-body";
 const ROW_VALUE = "truncate";
-const PILL_BOX = "inline-flex items-center min-w-0 max-w-full";
 const PILL_VALUE = "truncate text-ink-body";
 const PILL_STATE_VALUE = "truncate";
 const PILL_CHEVRON = "flex shrink-0";
@@ -87,13 +90,16 @@ export function RowTrigger<V extends string | null>(props: {
 		? cn(STATE_CHIP_LABEL, PILL_STATE_VALUE)
 		: cn(PILL_VALUE, current === undefined && FIELD_PLACEHOLDER);
 	return (
-		<button {...press} className={cn(fact?.hit ?? ITEM_PILL_HIT, PILL_BOX)}>
+		<button
+			{...press}
+			className={cn(fact?.hit ?? ITEM_PILL_HIT, CENTRED_INLINE)}
+		>
 			<span
 				className={cn(
 					text({ role: "caption" }),
 					chip,
 					fact?.look,
-					PILL_BOX,
+					CENTRED_INLINE,
 					face.painted && PAINT_CONTROL_HIDDEN,
 				)}
 			>

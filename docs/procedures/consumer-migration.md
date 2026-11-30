@@ -317,6 +317,7 @@ These are not visible to the import check. Search for each.
 | `Switch`, `Slider` | `optional`, `error` | removed: each takes the field's `label` and `description` |
 | `@slotform/ui-core/action-bar`, `@slotform/ui-core/roster/action-bar` | `FIT`, `ActionBarFit` | removed: an `ActionBar` has no fit |
 | `@slotform/ui-core/list-state` | `filterEmpty` | removed |
+| `FileItem` (`@slotform/ui-core/descriptors`) | `change`, `onOpen` | removed: a file row is opened by its `href` |
 | `@slotform/ui-core/descriptors` | `ToolbarFilter<V>` | `ToolbarFilter`, with no type parameter: a pick of one over `string \| null` or of several over `string` |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's

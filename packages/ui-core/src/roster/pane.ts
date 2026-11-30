@@ -6,12 +6,33 @@ export const paneEntry: RosterEntry = {
 	states: ["rest", "loading", "empty", "error", "busy", "stale", "paused"],
 };
 
+/** A record head's fact: the base kinds and what only a head acts on. */
 export type RecordFact<V extends string | null = string> =
 	| Fact
-	| { label: Run; onOpen: () => void }
-	| { label: Run; href: Route; onOpen?: never }
-	| { pick: OptionPick<V> }
-	| { count: number; label: string };
+	| {
+			/** The words of the pill (a short phrase). */
+			label: Run;
+			/** Opens a sheet; the fact is an outlined pill with a chevron. */
+			onOpen: () => void;
+	  }
+	| {
+			/** The words of the linked badge (a short phrase). */
+			label: Run;
+			/** Where the badge goes. */
+			href: Route;
+			/** Not given with `href`. */
+			onOpen?: never;
+	  }
+	| {
+			/** A status that moves: a pick whose options carry states, drawn as its own control pill. */
+			pick: OptionPick<V>;
+	  }
+	| {
+			/** The number drawn beside the label. */
+			count: number;
+			/** The word the count stands beside (a short phrase). */
+			label: string;
+	  };
 
 export const ITEM_HEADER = "gap-gap";
 export const ITEM_HEADER_PICTURE = "gap-stack";

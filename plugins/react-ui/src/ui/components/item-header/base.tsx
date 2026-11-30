@@ -34,7 +34,12 @@ import {
 } from "@slotform/ui-core/roster/pane";
 import { ITEM_PILL_HEAD } from "@slotform/ui-core/roster/picker";
 import { BADGE_LINE } from "@slotform/ui-core/roster/row";
-import { BLOCK_IN, FIGURES, text } from "@slotform/ui-core/roster/shared";
+import {
+	BLOCK_IN,
+	CENTRED_INLINE,
+	FIGURES,
+	text,
+} from "@slotform/ui-core/roster/shared";
 import {
 	factParts,
 	filled,
@@ -42,7 +47,7 @@ import {
 	partRuns,
 	partText,
 } from "@slotform/ui-core/runs";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import {
 	Badge,
@@ -73,19 +78,18 @@ const FACTS = "flex flex-wrap items-center";
 const DESCRIPTION = "max-w-measure";
 const PICTURED = "flex items-start";
 const COLUMN = "min-w-0 grow";
-const PILL = "inline-flex items-center min-w-0 max-w-full";
 const WORDS = cn("truncate", FIGURES);
 const PICK = "inline-flex min-w-0 max-w-full";
 
 /** What a record's head holds besides its name: the parts that place the record and its facts. */
 export interface ItemHeaderParts<V extends string | null = string> {
-	/** The parts that place the record (its project, key, cycle), a text line, not badges, joined by a middle dot (each a short phrase, a dot inside one no more than its text; each part whole while it fits the line, the line breaking after a dot, never cut, on touch as on the desktop). */
+	/** The parts that place the record (its project, key, cycle), a text line joined by a middle dot (each a short phrase; the line breaks after a dot, never inside a part). */
 	overline?: readonly Datum<Run>[];
-	/** The facts in a wrapping line of badges under the overline, each one fact (`RecordFact`: words, a status, a chip, what is wrong as `{ warning }`, a boolean mark, words that go to a route (a linked badge), words that open a sheet (an outlined pill with its chevron, since it acts), a status that moves as a pick whose options carry states (its own control pill), a count beside its word; a boolean mark with `words: false` is its glyph alone, named by the label and, on a pointer, its tooltip, standing at the end of the name's first line, so a quiet fact such as where the content came from takes no width and no line of the facts) (each string a short phrase; the facts line wraps between badges, none breaking inside, a fact too long for the line cut with an ellipsis inside its badge, a `{ quoted }` part whole, cut by its badge, a `{ code }` run in the mono). */
+	/** The facts in a wrapping line of badges under the overline, each one `RecordFact` (a short phrase; a boolean mark with `words: false` is its glyph alone, beside the name). */
 	facts?: readonly Datum<RecordFact<V>>[];
-	/** The record's description, under the facts at the reading measure (a sentence or a short paragraph; wraps): plain text, or runs of one text, so a machine name inside it is a `{ code }` run boxed in the mono (`["The server at ", { code: "10.0.0.4:8790" }, " lists routes that differ."]`). */
+	/** The record's description, under the facts at the reading measure (a sentence or a short paragraph; wraps); a `{ code }` run draws in the mono. */
 	description?: Datum<Run | Runs>;
-	/** A picture of the record (a person's photo, a product shot), a square tile beside the head's text, at its top: painted while its `src` is a selection still to land, a skeleton while the bytes come, an `ImageOff` glyph in the meta ink where it failed or the address is empty (the `alt` its tooltip). */
+	/** A picture of the record (a photo, a product shot), a square tile beside the head's text; `alt` is its tooltip. */
 	image?: { src: Datum<string>; alt: string };
 }
 
@@ -102,7 +106,7 @@ function FactPart<V extends string | null>({
 			<a
 				href={fact.href}
 				onClick={follow}
-				className={cn(ITEM_FACT_HIT, PILL, fades && BLOCK_IN)}
+				className={cn(ITEM_FACT_HIT, CENTRED_INLINE, fades && BLOCK_IN)}
 			>
 				<Badge hit>
 					<RunText runs={partRuns(fact.label)} fit="name" />
@@ -114,7 +118,7 @@ function FactPart<V extends string | null>({
 			<BaseButton
 				onClick={fact.onOpen}
 				aria-haspopup="dialog"
-				className={cn(ITEM_FACT_HIT, PILL, fades && BLOCK_IN)}
+				className={cn(ITEM_FACT_HIT, CENTRED_INLINE, fades && BLOCK_IN)}
 			>
 				<OpenPill label={fact.label} />
 			</BaseButton>
@@ -181,7 +185,12 @@ function AsideMark({ mark, arrived }: { mark: RowMark; arrived: boolean }) {
 function OpenPill({ label }: { label: Run }) {
 	return (
 		<span
-			className={cn(text({ role: "caption" }), ITEM_PILL, ITEM_PILL_ACT, PILL)}
+			className={cn(
+				text({ role: "caption" }),
+				ITEM_PILL,
+				ITEM_PILL_ACT,
+				CENTRED_INLINE,
+			)}
 		>
 			<span className={WORDS}>
 				<RunText runs={partRuns(label)} fit="name" />
@@ -238,36 +247,41 @@ export function ItemHeaderBase<V extends string | null = string>({
 	const touch = useTouch();
 	const named = !drawsNoName(name);
 	const led = touch && named && trail.length > 0;
-	const drawn = useSelections([...given, ...facts]);
+	const givenDrawn = useSelections(given);
+	const factDrawn = useSelections(facts);
 	const [about] = useSelections([description]);
-	const draws = (each: (typeof drawn)[number]) => !each.painted || paints(each);
-	const placed = drawn
-		.slice(0, given.length)
-		.filter(
-			(each) => draws(each) && (each.painted || filled(each.value as Run)),
-		);
-	const stood = drawn
-		.slice(given.length)
-		.filter(
-			(each) =>
-				draws(each) &&
-				(each.painted ||
-					typeof each.value !== "string" ||
-					filled(each.value as Run)) &&
-				(each.painted || !isMarkFact(each.value) || says(each.value)),
-		);
-	const painted = drawn.some(paints) || paints(name) || paints(about);
-	const aside = (each: (typeof stood)[number]) =>
+	const draws = (each: Drawn<unknown>) => !each.painted || paints(each);
+	const placed = givenDrawn.filter(
+		(each) => draws(each) && (each.painted || filled(each.value)),
+	);
+	const stood = factDrawn.filter(
+		(each) =>
+			draws(each) &&
+			(each.painted || typeof each.value !== "string" || filled(each.value)) &&
+			(each.painted || !isMarkFact(each.value) || says(each.value)),
+	);
+	const painted =
+		givenDrawn.some(paints) ||
+		factDrawn.some(paints) ||
+		paints(name) ||
+		paints(about);
+	type Stood = (typeof stood)[number];
+	const aside = (
+		each: Stood,
+	): each is Stood & { painted: false; value: RowMark } =>
 		named && !each.painted && isMarkFact(each.value) && wordless(each.value);
 	const quiet = stood.filter(aside);
 	const line = stood.filter((each) => !aside(each));
 	const arrived = useArrivals(
-		stood.flatMap((fact) =>
-			fact.painted ? [] : [factKey(fact.value as RecordFact<V>)],
-		),
+		stood.flatMap((fact) => (fact.painted ? [] : [factKey(fact.value)])),
 		!painted,
 	);
 	const words = useWords();
+	let headingText: ReactNode;
+	if (name.painted) headingText = <Painted role="title" />;
+	else if (isCode(name.value))
+		headingText = <code className={TITLE_CODE}>{name.value.code}</code>;
+	else headingText = <RunText runs={partRuns(name.value)} wraps fit="name" />;
 	const heading = named ? (
 		<h2
 			id={nameId}
@@ -279,19 +293,21 @@ export function ItemHeaderBase<V extends string | null = string>({
 				quiet.length > 0 && "grow",
 			)}
 		>
-			{name.painted ? (
-				<Painted role="title" />
-			) : isCode(name.value) ? (
-				<code className={TITLE_CODE}>{name.value.code}</code>
-			) : (
-				<RunText runs={partRuns(name.value)} wraps fit="name" />
-			)}
+			{headingText}
 		</h2>
 	) : null;
+	let described: ReactNode = null;
+	if (paints(about)) described = <Painted role="sentence" />;
+	else if (
+		!about.painted &&
+		about.value !== undefined &&
+		partText(about.value) !== ""
+	)
+		described = <RunText runs={partRuns(about.value)} whole />;
 	const parts = placed.flatMap((part, at) =>
 		part.painted
 			? [<Painted key={at} role="word" at={at} />]
-			: factParts([part.value as Run]).map((runs, within) => (
+			: factParts([part.value]).map((runs, within) => (
 					<RunText key={`${at}.${within}`} runs={runs} whole wraps fit="name" />
 				)),
 	);
@@ -309,9 +325,9 @@ export function ItemHeaderBase<V extends string | null = string>({
 					<span className={cn(text({ role: "title" }), ASIDE)}>
 						{quiet.map((fact) => (
 							<AsideMark
-								key={factKey(fact.value as RecordFact<V>)}
-								mark={fact.value as RowMark}
-								arrived={arrived.has(factKey(fact.value as RecordFact<V>))}
+								key={factKey(fact.value)}
+								mark={fact.value}
+								arrived={arrived.has(factKey(fact.value))}
 							/>
 						))}
 					</span>
@@ -326,25 +342,17 @@ export function ItemHeaderBase<V extends string | null = string>({
 							<PaintedFact key={at} fact={fact.value} at={at} />
 						) : (
 							<FactPart
-								key={factKey(fact.value as RecordFact<V>)}
-								fact={fact.value as RecordFact<V>}
-								arrived={arrived.has(factKey(fact.value as RecordFact<V>))}
+								key={factKey(fact.value)}
+								fact={fact.value}
+								arrived={arrived.has(factKey(fact.value))}
 							/>
 						),
 					)}
 				</div>
 			) : null}
-			{paints(about) ? (
-				<p className={cn(text({ role: "body" }), DESCRIPTION)}>
-					<Painted role="sentence" />
-				</p>
-			) : !about.painted &&
-				about.value !== undefined &&
-				partText(about.value) !== "" ? (
-				<p className={cn(text({ role: "body" }), DESCRIPTION)}>
-					<RunText runs={partRuns(about.value)} whole />
-				</p>
-			) : null}
+			{described === null ? null : (
+				<p className={cn(text({ role: "body" }), DESCRIPTION)}>{described}</p>
+			)}
 		</div>
 	);
 	return image === undefined ? (

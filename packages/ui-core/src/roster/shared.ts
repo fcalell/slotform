@@ -162,6 +162,12 @@ export const PRESS_WASH = "hover:bg-wash-hover active:bg-wash-press";
 export const CHOSEN_PRESS_WASH =
 	"hover:bg-wash-selected-hover active:bg-wash-press";
 
+export const COVER_HIT = "absolute inset-0 focus-visible:-outline-offset-2";
+
+export const CENTRED = "flex items-center min-w-0";
+
+export const CENTRED_INLINE = "inline-flex items-center min-w-0 max-w-full";
+
 export const EMPTY_LINE = "flex flex-col items-center text-center gap-gap";
 
 export const EMPTY_PART = "p-pad";

@@ -14,6 +14,7 @@ import {
 import { useWords } from "@slotform/ui-core/react/words";
 import { ROW_ACTS, ROW_CURRENT_BAR } from "@slotform/ui-core/roster/row";
 import {
+	CENTRED,
 	CHOSEN_PRESS_WASH,
 	FIGURES,
 	PRESS_WASH,
@@ -39,7 +40,7 @@ import { Painted } from "../../lib/paint.tsx";
 import { type Edge, type Movable, movesOf } from "../../lib/reorder.ts";
 import { IconActFace } from "../button/face.tsx";
 import { MenuBase } from "../menu/base.tsx";
-import { CHANGE, kindOf, shown, VALUE } from "./kinds.tsx";
+import { kindOf, shown, VALUE } from "./kinds.tsx";
 
 export type Entry = TableRecord<IconAct | IconLinkAct, MenuEntry>;
 
@@ -265,7 +266,7 @@ function Name(props: { row: Entry; name: string }) {
 		row.warning === undefined ? (
 			name
 		) : (
-			<span className={cn(TABLE_NAME, CHANGE)}>
+			<span className={cn(TABLE_NAME, CENTRED)}>
 				{name}
 				<WarningMark label={row.warning} />
 			</span>

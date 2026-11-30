@@ -2,6 +2,7 @@ import type { Run, Runs } from "@slotform/ui-core/descriptors";
 import { createContext } from "react";
 
 export interface LabelFit {
+	/** The id of the element that names the control. */
 	labelledBy?: string;
 }
 
@@ -25,6 +26,8 @@ export const GroupName = createContext<{ labelledBy: string } | undefined>(
 );
 
 export interface InlineFit {
+	/** The control's accessible name (a short phrase). */
 	label: string;
+	/** Focuses the control as it mounts. */
 	focus?: boolean;
 }

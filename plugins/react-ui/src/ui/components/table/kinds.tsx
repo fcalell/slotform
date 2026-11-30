@@ -9,7 +9,7 @@ import {
 } from "@slotform/ui-core/list-state";
 import type { PaintRole } from "@slotform/ui-core/paint";
 import { useClock } from "@slotform/ui-core/react/clock";
-import { text } from "@slotform/ui-core/roster/shared";
+import { CENTRED, text } from "@slotform/ui-core/roster/shared";
 import { TABLE_CHANGE, tableChangeValue } from "@slotform/ui-core/roster/table";
 import type { ReactNode } from "react";
 import { ChipBase } from "../../atoms/chip/base.tsx";
@@ -19,7 +19,6 @@ import { age } from "../../lib/age.ts";
 import { Painted } from "../../lib/paint.tsx";
 
 export const VALUE = "truncate";
-export const CHANGE = "flex items-center min-w-0";
 const WRAP = "break-words hyphens-auto";
 const CHANGE_WRAP = cn("flex-1 basis-0 min-w-0", WRAP);
 
@@ -69,7 +68,7 @@ function ChangeValue(props: { column: TableColumn; cell: TableCell }) {
 	if (kind === undefined) return null;
 	const fit = column.wrap ? CHANGE_WRAP : VALUE;
 	return (
-		<span className={cn(CHANGE, TABLE_CHANGE)}>
+		<span className={cn(CENTRED, TABLE_CHANGE)}>
 			{cell.before !== null && (
 				<span
 					className={cn(

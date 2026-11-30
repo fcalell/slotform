@@ -51,6 +51,8 @@ const ROW_STEP = matrix({
 });
 export const rowStep = cva(ROW_STEP.base, ROW_STEP);
 
+export const ROW_BOX = "relative flex items-center min-h-row";
+
 export const ROW_LEADING =
 	"shrink-0 me-[calc(var(--spacing-pad)-var(--spacing-gap))]";
 

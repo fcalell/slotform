@@ -24,7 +24,7 @@ import {
 	SECTION_TITLE,
 	SECTION_TOGGLE,
 } from "@slotform/ui-core/roster/section";
-import { text } from "@slotform/ui-core/roster/shared";
+import { CENTRED, text } from "@slotform/ui-core/roster/shared";
 import { partRuns, partText } from "@slotform/ui-core/runs";
 import { type ReactNode, use } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
@@ -45,7 +45,6 @@ const PAINTED_LINE = "block overflow-hidden whitespace-nowrap";
 const HEAD = "flex flex-col";
 const HEAD_ROW = "flex items-center";
 const TITLE_BLOCK = "flex flex-col grow min-w-0";
-const TITLE_LINE = "flex items-center min-w-0";
 const TITLE_FOLD = "flex min-w-0";
 const TITLE = "truncate touch:whitespace-normal touch:break-words";
 const NAME =
@@ -187,7 +186,7 @@ export function SectionHead(props: {
 							</Collapsible.Trigger>
 						</Heading>
 					) : (
-						<Heading className={cn(SECTION_TITLE, TITLE_LINE)} {...waiting}>
+						<Heading className={cn(SECTION_TITLE, CENTRED)} {...waiting}>
 							{shown}
 						</Heading>
 					)}

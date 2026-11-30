@@ -67,7 +67,7 @@ selection.
 | Shape | Fields |
 | --- | --- |
 | a band of `groups` | `{ key, label, act? }`, its `act` an icon act at its end |
-| `FileItem`, a changed file of a review | `{ key, path, added, removed, seen?, change?, chip?, href?, onOpen? }`: its path, its line counts, whether the reviewer has seen it |
+| `FileItem`, a changed file of a review | `{ key, path, added, removed, seen?, chip?, href? }`: its path, its line counts, whether the reviewer has seen it |
 
 ## A value is no list
 

@@ -4,8 +4,6 @@ import type {
 	ChangeKind,
 	FieldBinding,
 	FieldControl,
-	Run,
-	Runs,
 } from "@slotform/ui-core/descriptors";
 import { markedRuns } from "@slotform/ui-core/form";
 import { type Draft, useFieldDraft } from "@slotform/ui-core/react/acts";
@@ -40,7 +38,7 @@ import {
 	FIELD_SPLIT_VALUE,
 } from "@slotform/ui-core/roster/form-field";
 import { ROW_END, row } from "@slotform/ui-core/roster/row";
-import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
+import { CENTRED, FLOW_IN, text } from "@slotform/ui-core/roster/shared";
 import { partRuns, partText } from "@slotform/ui-core/runs";
 import {
 	type FocusEvent,
@@ -53,7 +51,7 @@ import {
 import { ChangeMark } from "../../atoms/status/change.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";
-import { type FieldedKey, GroupName } from "../../lib/field.ts";
+import { type Fielded, type FieldedKey, GroupName } from "../../lib/field.ts";
 import { focusFirst } from "../../lib/focus.ts";
 import { InputBase } from "../input/base.tsx";
 import type { ProseProps, TextInputProps } from "../input/index.tsx";
@@ -84,7 +82,6 @@ const STACKED_ALONE_ROW_AREA =
 	"[.rows-host>&]:definitions-stacked:items-stretch";
 const STACKED_ALONE_LINE_AREA = "[.rows-host>*>&]:definitions-stacked:mt-0";
 const STACKED_ALONE_UNDER = "[.rows-host>*>&]:definitions-stacked:col-start-1";
-const VALUE_LINE = "flex items-center min-w-0";
 const END_GROUP = "flex shrink-0 items-center ms-auto h-line-body";
 const DISABLED = "text-ink-disabled";
 const LABEL = "wrap-normal";
@@ -93,11 +90,8 @@ const TOGGLE_GRID =
 	"touch:grid touch:grid-cols-subgrid definitions-stacked:grid definitions-stacked:grid-cols-subgrid";
 const TOGGLE_UNDER =
 	"touch:col-start-1 touch:col-span-2 definitions-stacked:col-start-1 definitions-stacked:col-span-2";
-interface FormFieldBase extends Closed {
+interface FormFieldBase extends Closed, Fielded {
 	change?: ChangeKind;
-	label: string;
-	description?: string;
-	optional?: boolean;
 	split?: boolean;
 	disabled?: boolean;
 }
@@ -130,14 +124,12 @@ type FormFieldProps<
 	(
 		| (OneOf<Controls<S, O, T>> & {
 				field?: never;
-				error?: Run | Runs;
 				children?: never;
 		  })
 		| (Never<Controls<S, O, T>> &
 				(
 					| {
 							field?: never;
-							error?: Run | Runs;
 							children?: ReactNode;
 					  }
 					| {
@@ -150,7 +142,6 @@ type FormFieldProps<
 
 type Body = FormFieldBase & {
 	field?: FieldBinding<unknown>;
-	error?: Run | Runs;
 	children?: ReactNode | ((control: FieldControl<unknown>) => ReactNode);
 	alone?: boolean;
 	seek?: object;
@@ -312,12 +303,8 @@ export function FieldBody(props: Body) {
 	const { draft, refused } = useFieldDraft(
 		kind === undefined ? undefined : CONTROLS[kind].saved(props),
 	);
-	const given =
-		refused === undefined
-			? props.field
-				? props.field.error
-				: props.error
-			: markedRuns(refused);
+	const bound = props.field ? props.field.error : props.error;
+	const given = refused === undefined ? bound : markedRuns(refused);
 	const worded = given === undefined ? "" : partText(given);
 	const error = worded === "" ? undefined : worded;
 	const errorLine =
@@ -377,37 +364,41 @@ export function FieldBody(props: Body) {
 			{labelled}
 		</Field.Label>
 	);
-	const under = alone
-		? cn(FIELD_ALONE_UNDER, STACKED_ALONE_UNDER)
-		: splits
-			? undefined
-			: cn(DEFINITION_UNDER, atEnd && TOGGLE_UNDER);
-	const said = error ? (
-		<Field.Error
-			key={error}
-			match
-			className={cn(FIELD_ERROR_LINE, FLOW_IN, under)}
-		>
-			{errorLine}
-		</Field.Error>
-	) : description ? (
-		<Field.Description className={cn(text({ role: "meta" }), under)}>
-			{description}
-		</Field.Description>
-	) : null;
+	let under: string | undefined;
+	if (alone) under = cn(FIELD_ALONE_UNDER, STACKED_ALONE_UNDER);
+	else if (!splits) under = cn(DEFINITION_UNDER, atEnd && TOGGLE_UNDER);
+	const line = error ? cn(FIELD_ERROR_LINE, FLOW_IN) : text({ role: "meta" });
+	let said: ReactNode = null;
+	if (error)
+		said = (
+			<Field.Error key={error} match className={cn(line, under)}>
+				{errorLine}
+			</Field.Error>
+		);
+	else if (description)
+		said = (
+			<Field.Description className={cn(line, under)}>
+				{description}
+			</Field.Description>
+		);
 	const mark = change ? <ChangeMark kind={change} /> : null;
 	const groupLine = (place?: string) =>
 		error || description ? (
-			<p
-				key={error}
-				className={cn(
-					error ? cn(FIELD_ERROR_LINE, FLOW_IN) : text({ role: "meta" }),
-					place,
-				)}
-			>
+			<p key={error} className={cn(line, place)}>
 				{error ? errorLine : description}
 			</p>
 		) : null;
+	const groupTitle = (
+		<p id={labelId} className={name}>
+			{labelled}
+		</p>
+	);
+	const rooted = {
+		onBlur,
+		ref: root,
+		invalid: Boolean(error),
+		disabled,
+	};
 	if (alone) {
 		const group = form === "list" || form === "segments";
 		const lined = !atEnd && !group && form !== "slider";
@@ -422,23 +413,15 @@ export function FieldBody(props: Body) {
 					)}
 				>
 					{mark}
-					{group ? (
-						<p id={labelId} className={name}>
-							{labelled}
-						</p>
-					) : (
-						named
-					)}
+					{group ? groupTitle : named}
 					{atEnd ? (
 						<span className={cn(ROW_END, END_GROUP)}>{control}</span>
 					) : null}
 				</div>
 			);
-		const body = group ? (
-			<GroupName value={groupName}>{control}</GroupName>
-		) : atEnd ? null : (
-			control
-		);
+		let body: ReactNode = control;
+		if (group) body = <GroupName value={groupName}>{control}</GroupName>;
+		else if (atEnd) body = null;
 		if (group)
 			return (
 				<div ref={root} className={FIELD_ALONE}>
@@ -449,10 +432,7 @@ export function FieldBody(props: Body) {
 			);
 		return (
 			<Field.Root
-				onBlur={onBlur}
-				ref={root}
-				invalid={Boolean(error)}
-				disabled={disabled}
+				{...rooted}
 				className={cn(
 					FIELD_ALONE,
 					lined && cn(FIELD_ALONE_ROW, STACKED_ALONE_ROW),
@@ -466,11 +446,6 @@ export function FieldBody(props: Body) {
 		);
 	}
 	if (form === "list" || form === "segments") {
-		const title = (
-			<p id={labelId} className={name}>
-				{labelled}
-			</p>
-		);
 		return (
 			<div
 				ref={root}
@@ -481,11 +456,11 @@ export function FieldBody(props: Body) {
 					stacked && FIELD_OPTIONAL_BOX,
 				)}
 			>
-				<span className={DEFINITION_LABEL}>{title}</span>
+				<span className={DEFINITION_LABEL}>{groupTitle}</span>
 				<div
 					className={cn(
 						DEFINITION_LINE,
-						VALUE_LINE,
+						CENTRED,
 						stacked && FIELD_OPTIONAL_LINE,
 					)}
 				>
@@ -498,13 +473,14 @@ export function FieldBody(props: Body) {
 			</div>
 		);
 	}
+	let valueBox = cn(FIELD_SPLIT_VALUE, STACKED_SPLIT_VALUE);
+	if (atEnd) valueBox = cn(ROW_END, END_GROUP);
+	else if (form === "field")
+		valueBox = cn(FIELD_SPLIT_FREE, STACKED_SPLIT_FREE);
 	if (splits)
 		return (
 			<Field.Root
-				onBlur={onBlur}
-				ref={root}
-				invalid={Boolean(error)}
-				disabled={disabled}
+				{...rooted}
 				className={cn(row({ state: "rest" }), FIELD_SPLIT, STACKED_SPLIT)}
 			>
 				<div className={FIELD_SPLIT_TEXT}>
@@ -514,25 +490,12 @@ export function FieldBody(props: Body) {
 					</div>
 					{said}
 				</div>
-				<div
-					className={
-						atEnd
-							? cn(ROW_END, END_GROUP)
-							: form === "field"
-								? cn(FIELD_SPLIT_FREE, STACKED_SPLIT_FREE)
-								: cn(FIELD_SPLIT_VALUE, STACKED_SPLIT_VALUE)
-					}
-				>
-					{control}
-				</div>
+				<div className={valueBox}>{control}</div>
 			</Field.Root>
 		);
 	return (
 		<Field.Root
-			onBlur={onBlur}
-			ref={root}
-			invalid={Boolean(error)}
-			disabled={disabled}
+			{...rooted}
 			className={cn(
 				row({ state: "rest" }),
 				DEFINITION_BOX,
@@ -554,7 +517,7 @@ export function FieldBody(props: Body) {
 			<div
 				className={cn(
 					DEFINITION_LINE,
-					VALUE_LINE,
+					CENTRED,
 					stacked && FIELD_OPTIONAL_LINE,
 					atEnd && ASIDE_LINE,
 				)}

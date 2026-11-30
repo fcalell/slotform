@@ -22,7 +22,7 @@ import {
 } from "@slotform/ui-core/roster/form";
 import { row } from "@slotform/ui-core/roster/row";
 import { LIST_BAND } from "@slotform/ui-core/roster/section";
-import { BLOCK_IN, text } from "@slotform/ui-core/roster/shared";
+import { BLOCK_IN, CENTRED, text } from "@slotform/ui-core/roster/shared";
 import { SHEET_PARTS } from "@slotform/ui-core/roster/sheet";
 import { textStrong } from "@slotform/ui-core/roster/text";
 import type { ReactNode } from "react";
@@ -42,7 +42,6 @@ import { Text } from "../text/index.tsx";
 const BAND = "flex flex-col";
 const AFTER = "flex flex-col";
 const LEGEND = "flex items-center gap-gap";
-const SUMMARY = "flex items-center min-w-0";
 const SUMMARY_GLYPH = "flex shrink-0";
 const SUMMARY_TITLE = "min-w-0 truncate";
 const SUMMARY_ANSWERS = "min-w-0 grow truncate";
@@ -122,7 +121,7 @@ function StepSummary(props: { step: StepModel }) {
 	const { step } = props;
 	const words = useWords();
 	return (
-		<div className={cn(row({ state: "rest" }), SUMMARY)}>
+		<div className={cn(row({ state: "rest" }), CENTRED)}>
 			<span className={cn(FORM_FIELD_SUMMARY_GLYPH, SUMMARY_GLYPH)}>
 				<Icon name="Check" />
 			</span>
