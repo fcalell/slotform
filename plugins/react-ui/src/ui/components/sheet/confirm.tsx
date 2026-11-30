@@ -10,8 +10,7 @@ import { FormField } from "../form-field/index.tsx";
 import { Input } from "../input/index.tsx";
 import { SheetBase } from "./base.tsx";
 
-/** One decision: centred on the desktop, a bottom sheet on touch, the sentence under the title and the act after the way out, Cancel unless the decision names it (a destructive act the danger fill). */
-export function ConfirmSheet(props: {
+function ConfirmSheet(props: {
 	entry: ConfirmEntry;
 	open: boolean;
 	onDone: () => void;

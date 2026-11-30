@@ -85,15 +85,15 @@ export function SheetLayer({
 	const centred = place === "centred" && !touch;
 	const view = place === "view";
 	const named = label === undefined ? titleId : undefined;
-	const box = view
-		? cn(BOX_VIEW, LAYER_CARD)
-		: touch
-			? cn(SHEET, BOX, BOX_BOTTOM, tall && BOX_TALL, LAYER_SHEET_BOTTOM)
-			: centred
-				? cn(SHEET_CENTERED, BOX, BOX_FLOAT, LAYER_CARD)
-				: cn(SHEET_DESKTOP, BOX, BOX_FLOAT, BOX_CARD, LAYER_CARD);
-	const layer =
-		view || centred ? LAYER_CENTRED : touch ? LAYER_BOTTOM : LAYER_DESKTOP;
+	const boxOf = () => {
+		if (view) return cn(BOX_VIEW, LAYER_CARD);
+		if (touch)
+			return cn(SHEET, BOX, BOX_BOTTOM, tall && BOX_TALL, LAYER_SHEET_BOTTOM);
+		if (centred) return cn(SHEET_CENTERED, BOX, BOX_FLOAT, LAYER_CARD);
+		return cn(SHEET_DESKTOP, BOX, BOX_FLOAT, BOX_CARD, LAYER_CARD);
+	};
+	const edge = touch ? LAYER_BOTTOM : LAYER_DESKTOP;
+	const layer = view || centred ? LAYER_CENTRED : edge;
 	return (
 		<Dialog.Root
 			handle={handle}
@@ -121,7 +121,7 @@ export function SheetLayer({
 						aria-label={label}
 						aria-labelledby={named}
 						onChange={onChange}
-						className={box}
+						className={boxOf()}
 					>
 						<SheetLayerContext value={{ popup, titleId }}>
 							<PageTitle value={named}>

@@ -22,9 +22,11 @@ const ROOM = "[&>[data-page]:not(:last-of-type)]:hidden";
 const NAME = "sr-only";
 
 export function Panes(props: {
+	/** `"room"`: the page stands apart from the places, so only its last Pane shows and the Shell's menu act is cleared. */
 	distance?: "room";
 	/** The page's `h1`, the name of where you are, drawn apart from sight; the place's Pane takes it as its title and a record's Pane draws it before the record's name. */
 	title?: string;
+	/** The route's Panes, in order. */
 	children?: ReactNode;
 }) {
 	const far = props.distance === "room";

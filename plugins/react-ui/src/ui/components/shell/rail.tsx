@@ -1,9 +1,8 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { IconName } from "@slotform/ui-core/descriptors";
-import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
+import { PRESS_WASH } from "@slotform/ui-core/roster/shared";
 import {
 	placeRow,
-	placeRowGlyph,
 	SHELL_RAIL_ENTRY,
 	SHELL_RAIL_GLYPH,
 } from "@slotform/ui-core/roster/shell";
@@ -11,24 +10,26 @@ import type { PointerEvent } from "react";
 import { Named } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { follow } from "../../lib/navigate.ts";
-import { GLYPH, LABEL, ROW_BOX, ROW_SELECTED_PRESS } from "./row.ts";
+import {
+	NAV_ROW_BOX,
+	placeGlyph,
+	placeLabel,
+	ROW_SELECTED_PRESS,
+} from "./row.ts";
 
 function look(current: boolean) {
 	return cn(
 		placeRow({ state: current ? "selected" : "rest" }),
-		ROW_BOX,
+		NAV_ROW_BOX,
 		current ? ROW_SELECTED_PRESS : PRESS_WASH,
 	);
 }
 
+const inkOf = (inked: boolean) => (inked ? "selected" : "rest");
+
 function glyph(icon: IconName, inked: boolean) {
 	return (
-		<span
-			className={cn(
-				placeRowGlyph({ state: inked ? "selected" : "rest" }),
-				GLYPH,
-			)}
-		>
+		<span className={placeGlyph(inkOf(inked))}>
 			<Icon name={icon} />
 		</span>
 	);
@@ -38,15 +39,7 @@ function railFace(icon: IconName, label: string, inked: boolean) {
 	return (
 		<>
 			<span className={SHELL_RAIL_GLYPH}>{glyph(icon, inked)}</span>
-			<span
-				className={cn(
-					text({ role: "body" }),
-					placeRowGlyph({ state: inked ? "selected" : "rest" }),
-					LABEL,
-				)}
-			>
-				{label}
-			</span>
+			<span className={placeLabel(inkOf(inked))}>{label}</span>
 		</>
 	);
 }
@@ -121,16 +114,8 @@ export function GroupRow(props: {
 			className={cn(look(props.current), "w-full text-start")}
 		>
 			{glyph(props.icon, props.current)}
-			<span
-				className={cn(
-					text({ role: "body" }),
-					placeRowGlyph({ state: props.current ? "selected" : "rest" }),
-					LABEL,
-				)}
-			>
-				{props.label}
-			</span>
-			<span className={cn(placeRowGlyph(), GLYPH)}>
+			<span className={placeLabel(inkOf(props.current))}>{props.label}</span>
+			<span className={placeGlyph()}>
 				<Icon name="ChevronRight" />
 			</span>
 		</button>

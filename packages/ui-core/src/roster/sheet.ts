@@ -14,12 +14,11 @@ export const sheetEntry: RosterEntry = {
 	],
 };
 
-export const SHEET =
-	"bg-raised border-t border-edge-raised rounded-t-sheet shadow-modal";
-export const SHEET_DESKTOP =
-	"w-sheet bg-raised border border-edge-raised rounded-sheet shadow-modal";
-export const SHEET_CENTERED =
-	"gap-stack w-dialog p-pad bg-raised border border-edge-raised rounded-sheet shadow-modal";
+const RAISED = "bg-raised border-edge-raised shadow-modal";
+
+export const SHEET = `${RAISED} border-t rounded-t-sheet`;
+export const SHEET_DESKTOP = `w-sheet ${RAISED} border rounded-sheet`;
+export const SHEET_CENTERED = `gap-stack w-dialog p-pad ${RAISED} border rounded-sheet`;
 
 export const SHEET_HEAD = "gap-gap px-pad py-gap border-b border-edge";
 export const SHEET_PARTS = "gap-section p-pad";

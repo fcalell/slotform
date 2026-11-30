@@ -4,11 +4,7 @@ import { accepts } from "@slotform/ui-core/drag";
 import { treeMove, treeRows, treeStop } from "@slotform/ui-core/list-state";
 import { useWords } from "@slotform/ui-core/react/words";
 import { DROP_ON, PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
-import {
-	PLACE_NEST,
-	placeRow,
-	placeRowGlyph,
-} from "@slotform/ui-core/roster/shell";
+import { PLACE_NEST, placeRow } from "@slotform/ui-core/roster/shell";
 import { placesFolded } from "@slotform/ui-core/route";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
@@ -18,10 +14,10 @@ import { useFolds } from "../../lib/folds.ts";
 import { follow, isPage } from "../../lib/navigate.ts";
 import type { VarStyle } from "../../lib/style.ts";
 import {
-	GLYPH,
-	LABEL,
+	NAV_ROW_BOX,
 	PLACE_COUNT,
-	ROW_BOX,
+	placeGlyph,
+	placeLabel,
 	ROW_SELECTED_PRESS,
 } from "./row.ts";
 
@@ -83,7 +79,8 @@ export function PlaceTree(props: {
 	const stop = treeStop(rows, active ?? route);
 	const box = useRef<HTMLDivElement>(null);
 	const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-		const target = event.target as HTMLElement;
+		const { target } = event;
+		if (!(target instanceof HTMLElement)) return;
 		if (target.getAttribute("role") !== "treeitem") return;
 		if (event.key === " ") {
 			event.preventDefault();
@@ -164,6 +161,7 @@ function TreeRow(props: {
 	);
 	const state = current ? "selected" : "rest";
 	const ink = current || onPath ? "selected" : "rest";
+	const stepped = onPath ? "true" : undefined;
 	const folder = branch && !isPage(spec.route);
 	const level: VarStyle = { "--level": props.depth };
 	return (
@@ -174,14 +172,14 @@ function TreeRow(props: {
 			aria-setsize={props.size}
 			aria-posinset={props.place}
 			aria-expanded={branch ? open : undefined}
-			aria-current={current ? "page" : onPath ? "true" : undefined}
+			aria-current={current ? "page" : stepped}
 			data-key={spec.route}
 			{...mark}
 			{...hold}
 			style={level}
 			className={cn(
 				placeRow({ state }),
-				ROW_BOX,
+				NAV_ROW_BOX,
 				current ? ROW_SELECTED_PRESS : PRESS_WASH,
 				over && DROP_ON,
 			)}
@@ -203,18 +201,10 @@ function TreeRow(props: {
 				}}
 				className={HIT}
 			>
-				<span className={cn(placeRowGlyph({ state: ink }), GLYPH)}>
+				<span className={placeGlyph(ink)}>
 					<Icon name={spec.icon} />
 				</span>
-				<span
-					className={cn(
-						text({ role: "body" }),
-						placeRowGlyph({ state: ink }),
-						LABEL,
-					)}
-				>
-					{spec.label}
-				</span>
+				<span className={placeLabel(ink)}>{spec.label}</span>
 				{spec.count === undefined ? null : (
 					<span className={cn(text({ role: "caption" }), PLACE_COUNT)}>
 						{spec.count}

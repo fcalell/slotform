@@ -31,7 +31,7 @@ function SheetForm(props: {
 			touch={touch}
 			guards={false}
 			edited={form.edited}
-			className={cn(ROWS)}
+			className={ROWS}
 		>
 			<FormRows
 				frame={frame}

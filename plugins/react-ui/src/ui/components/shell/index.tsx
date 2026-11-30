@@ -23,7 +23,6 @@ import {
 import { LAYER_CARD, text } from "@slotform/ui-core/roster/shared";
 import {
 	placeRow,
-	placeRowGlyph,
 	SHELL_BANNER,
 	SHELL_COLUMN,
 	SHELL_COLUMN_AT,
@@ -65,7 +64,7 @@ import { ContainerHost, ContainerMain } from "./host.tsx";
 import { Panes } from "./panes.tsx";
 import { usePreview } from "./preview.ts";
 import { GroupRow, RailEntry } from "./rail.tsx";
-import { GLYPH, LABEL, ROW_BOX } from "./row.ts";
+import { LABEL, NAV_ROW_BOX, placeGlyph } from "./row.ts";
 import { type Switcher, SwitcherPick } from "./switcher.tsx";
 import { PlaceTree } from "./tree.tsx";
 
@@ -156,11 +155,8 @@ export function Shell({
 		const first = entry.groups[0];
 		const at = (groups ?? []).findIndex((one) => one.label === first?.group);
 		const read = first?.read ? drawn[at] : undefined;
-		const specs = read
-			? read.painted
-				? []
-				: read.value
-			: (first?.places ?? []);
+		let specs: readonly PlaceSpec[] = first?.places ?? [];
+		if (read) specs = read.painted ? [] : read.value;
 		return specs.find((one) => isRoute(one.route))?.route;
 	};
 	const [slide, setSlide] = useState<"dock" | "fold">();
@@ -323,9 +319,7 @@ export function Shell({
 		</nav>
 	);
 	const body = railed ? listed : plain;
-	const sidebar = touch ? null : railed ? (
-		railing
-	) : (
+	const flat = (
 		<nav
 			aria-label={words.places}
 			className={cn(SHELL_SIDEBAR, SHELL_INSET, SIDEBAR)}
@@ -333,6 +327,8 @@ export function Shell({
 			{body}
 		</nav>
 	);
+	const standing = railed ? railing : flat;
+	const sidebar = touch ? null : standing;
 	const layer = touch ? (
 		<Dialog.Root
 			open={open}
@@ -418,8 +414,8 @@ function leadOf(
 		return <SwitcherPick switcher={switcher} glyph={glyph} onExpand={onRail} />;
 	if (!lockup) return null;
 	return (
-		<span className={cn(placeRow(), ROW_BOX, rail && SHELL_RAIL_ENTRY)}>
-			<span className={cn(placeRowGlyph(), GLYPH, rail && SHELL_RAIL_GLYPH)}>
+		<span className={cn(placeRow(), NAV_ROW_BOX, rail && SHELL_RAIL_ENTRY)}>
+			<span className={cn(placeGlyph(), rail && SHELL_RAIL_GLYPH)}>
 				{glyph}
 			</span>
 			<span
@@ -544,7 +540,7 @@ function groupsOf(
 			(one) => one.group !== undefined && after.includes(one.group),
 		);
 		out.splice(before < 0 ? out.length : before, 0, {
-			key: `group:${spec.label}`,
+			key: entryKey(spec.label),
 			group: spec.label,
 			name: spec.label,
 			icon: spec.icon,
@@ -629,24 +625,21 @@ function GroupPlaces(props: {
 	const specs = drawn.painted ? [] : drawn.value;
 	const ended = isEnded(frame.shape);
 	if (!(waits || ended) && specs.length === 0) return null;
+	const places = waits ? (
+		PAINTED_PLACES.map((at) => <PaintedPlace key={`painted:${at}`} at={at} />)
+	) : (
+		<PlaceTree
+			specs={specs}
+			label={label ?? words.places}
+			route={route}
+			trail={trail}
+			onPlace={onPlace}
+		/>
+	);
 	return (
 		<FrameHolds holds={frame.held}>
 			<div className={GROUP} aria-busy={(waits && frame.holds) || undefined}>
-				{ended ? (
-					<FrameBody frame={frame} fit="part" />
-				) : waits ? (
-					PAINTED_PLACES.map((at) => (
-						<PaintedPlace key={`painted:${at}`} at={at} />
-					))
-				) : (
-					<PlaceTree
-						specs={specs}
-						label={label ?? words.places}
-						route={route}
-						trail={trail}
-						onPlace={onPlace}
-					/>
-				)}
+				{ended ? <FrameBody frame={frame} fit="part" /> : places}
 			</div>
 		</FrameHolds>
 	);
@@ -654,8 +647,8 @@ function GroupPlaces(props: {
 
 function PaintedPlace({ at }: { at: number }) {
 	return (
-		<span inert aria-hidden className={cn(placeRow(), ROW_BOX)}>
-			<span className={cn(placeRowGlyph(), GLYPH)}>
+		<span inert aria-hidden className={cn(placeRow(), NAV_ROW_BOX)}>
+			<span className={placeGlyph()}>
 				<span className={cn(PAINT_BOX, "*:invisible")}>
 					<Icon name="Square" />
 				</span>

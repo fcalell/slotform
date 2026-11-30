@@ -9,7 +9,6 @@ import {
 	useTouchState,
 } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
-import type { Selection } from "@slotform/ui-core/read";
 import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
 import {
 	SHEET_FOOT,
@@ -20,14 +19,14 @@ import type { ReactNode } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { Act } from "../../lib/act.ts";
 import { useAct } from "../../lib/act.ts";
-import type { Empty } from "../../lib/empty.tsx";
 import { FIELDS, firstTabbable } from "../../lib/focus.ts";
 import { useTouch } from "../../lib/media.ts";
-import { FrameBody, stillOf } from "../../lib/read.tsx";
+import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
 import { SheetHead } from "./head.tsx";
+import type { SheetProps } from "./index.tsx";
 import { SheetLayer } from "./layer.tsx";
 
 const BODY = `flex flex-col grow min-h-0 overscroll-contain ${SCROLL_Y}`;
@@ -40,7 +39,9 @@ const END_ONLY = "justify-end";
 export interface Acknowledge {
 	/** The acknowledgement's words (a short phrase; truncates). */
 	label: string;
+	/** Never set: an acknowledgement runs nothing. */
 	onAct?: never;
+	/** Never set: an acknowledgement opens no sheet. */
 	sheet?: never;
 }
 
@@ -56,18 +57,21 @@ export function submitAct(submit: SheetSubmit, close: () => void): Act {
 	return acknowledges(submit) ? { label: submit.label, onAct: close } : submit;
 }
 
-interface SheetBaseProps {
-	open: boolean;
-	onClose: () => void;
+interface SheetBaseProps
+	extends Pick<
+		SheetProps,
+		| "open"
+		| "onClose"
+		| "title"
+		| "description"
+		| "back"
+		| "submit"
+		| "read"
+		| "empty"
+	> {
 	onOpen?: () => void;
-	title: string;
-	description?: string;
-	back?: () => void;
-	submit?: SheetSubmit;
 	acts?: Act[];
 	centred?: boolean;
-	read?: Selection<unknown>;
-	empty?: Empty;
 	acting?: Acting<number>;
 	focus?: "field";
 	handle?: Dialog.Handle<unknown>;
@@ -152,11 +156,24 @@ export function SheetBase({
 	);
 	const bar =
 		acts ??
-		(offered
-			? touch || acknowledging
+		(offered &&
+			(touch || acknowledging
 				? [offered]
-				: [{ label: words.cancel, onAct: dismiss }, offered]
-			: undefined);
+				: [{ label: words.cancel, onAct: dismiss }, offered]));
+	const actFocus =
+		acts &&
+		((popup: HTMLDivElement | null) =>
+			[...(popup?.querySelectorAll("button") ?? [])].find(
+				(act) => act.textContent === acts[0]?.label,
+			) ?? true);
+	const opens =
+		focus === "field"
+			? (popup: HTMLDivElement | null) => popup?.querySelector("input") ?? true
+			: (actFocus ??
+				(() =>
+					firstTabbable(scroll.holder.current, FIELDS) ??
+					firstTabbable(scroll.holder.current) ??
+					true));
 	const actionBar = bar ? (
 		<ActionBarBase
 			acts={bar}
@@ -180,7 +197,7 @@ export function SheetBase({
 			{body ? (
 				<div
 					ref={scroll.ref}
-					aria-busy={(frame.holds && frame.shape === "waiting") || undefined}
+					aria-busy={busyOf(frame)}
 					data-still={stillOf(frame)}
 					className={cn(BODY, DIVIDER)}
 				>
@@ -199,19 +216,7 @@ export function SheetBase({
 				if (!acting.holds) dismiss();
 			}}
 			place={decision ? "centred" : undefined}
-			focus={
-				focus === "field"
-					? (popup) => popup?.querySelector("input") ?? true
-					: acts
-						? (popup) =>
-								[...(popup?.querySelectorAll("button") ?? [])].find(
-									(act) => act.textContent === acts[0]?.label,
-								) ?? true
-						: () =>
-								firstTabbable(scroll.holder.current, FIELDS) ??
-								firstTabbable(scroll.holder.current) ??
-								true
-			}
+			focus={opens}
 			onChange={() => setTouched(true)}
 			nested={nested}
 		>

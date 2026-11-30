@@ -33,9 +33,9 @@ import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
 import { Button } from "../button/index.tsx";
-import type { FormProps } from "../form/index.tsx";
-import { type SheetSubmit, submitAct } from "./base.tsx";
+import { submitAct } from "./base.tsx";
 import { useSheetForm } from "./form.tsx";
+import type { SheetProps } from "./index.tsx";
 
 const ROOT = "flex flex-col w-full min-h-0";
 const HEAD = "flex items-start shrink-0";
@@ -49,14 +49,11 @@ const FOOT_ROW =
 	"flex items-center justify-end touch:flex-col touch:items-stretch";
 const COLUMN = "max-w-measure touch:max-w-none";
 
-interface SheetDockedProps<P extends ProcedureCall = ProcedureCall> {
-	open: boolean;
-	onClose: () => void;
-	title: string;
-	description?: string;
-	back?: () => void;
-	submit?: SheetSubmit;
-	form?: FormProps<P>;
+interface SheetDockedProps<P extends ProcedureCall = ProcedureCall>
+	extends Pick<
+		SheetProps<P>,
+		"open" | "onClose" | "title" | "description" | "back" | "submit" | "form"
+	> {
 	region: FootRegionValue;
 	children?: ReactNode;
 }

@@ -16,19 +16,30 @@ export const shellEntry: RosterEntry = {
 };
 
 export interface PlaceSpec<Q = unknown> {
+	/** Where the place goes; the place is selected while the route is its own or one of its children's. */
 	route: Route;
+	/** The place's name (a word; truncates). */
 	label: string;
+	/** The place's glyph, beside its label and its entry on the rail. */
 	icon: IconName;
+	/** A number drawn after the label, such as the items waiting there. */
 	count?: number;
+	/** The `label` of the group this place stands under, which the Shell's `groups` lists; absent, the plain places. */
 	group?: string;
+	/** Stands in the sidebar's foot, under the groups, instead of in its list. */
 	end?: boolean;
+	/** Makes the place a drop: a drag of a kind it accepts, released on it, runs its `onDrop`. */
 	drop?: Drop<Q>;
+	/** The places nested under this one, which open and fold under it. */
 	children?: readonly PlaceSpec<Q>[];
 }
 
 export interface GroupSpec {
+	/** The group's name (a word; truncates), as the places' `group` names it. */
 	label: string;
+	/** The group's entry on the rail. */
 	icon: IconName;
+	/** Makes the group a scope: its pick stands as a row before the group's places. */
 	switcher?: OptionPick;
 }
 

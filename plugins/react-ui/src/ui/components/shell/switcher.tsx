@@ -12,7 +12,6 @@ import { FIELD_PLACEHOLDER } from "@slotform/ui-core/roster/input";
 import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import {
 	placeRow,
-	placeRowGlyph,
 	SHELL_RAIL_ENTRY,
 	SHELL_RAIL_GLYPH,
 } from "@slotform/ui-core/roster/shell";
@@ -24,7 +23,7 @@ import type { IconAct } from "../../lib/act.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { Avatar } from "../avatar/index.tsx";
 import { HeldPick } from "../picker/body.tsx";
-import { GLYPH } from "./row.ts";
+import { placeGlyph } from "./row.ts";
 
 const END = "flex shrink-0 text-ink-mark";
 const TRIGGER = "flex items-center w-full focus-visible:-outline-offset-2";
@@ -33,7 +32,9 @@ const NAME = "truncate grow text-left";
 /** What the app is looking at and can switch to: an `OptionPick` whose `options` and `value` may be selections. */
 export interface Switcher
 	extends Omit<OptionPick, "options" | "value" | "act"> {
+	/** What the app can switch to, constants or a selection; one that waits paints the trigger and holds it inert, and one that lands empty draws the `placeholder`. */
 	options: Datum<readonly Option[] | readonly OptionGroup[]>;
+	/** The `value` of the option the app is looking at, constant or a selection; a value no option matches draws no name. */
 	value?: Datum<string>;
 	/** The act that makes a new option, ending the list under a hairline: an act that runs, a sheet it opens, or a link to where it is made. */
 	act?: IconAct | IconLinkAct;
@@ -67,6 +68,9 @@ export function SwitcherPick(props: {
 	const name = current?.label;
 	const hint = listed?.length === 0 ? switcher.placeholder : undefined;
 	const lead = optionLeading(current);
+	const avatar = name ? <Avatar name={name} src={lead.avatar?.src} /> : null;
+	const leading = lead.icon ? <Icon name={lead.icon} /> : avatar;
+	const face = pending ? <AvatarBase name="" painted /> : leading;
 	return (
 		<HeldPick
 			label={switcher.label}
@@ -98,16 +102,9 @@ export function SwitcherPick(props: {
 				>
 					<span
 						aria-hidden
-						className={cn(placeRowGlyph(), GLYPH, rail && SHELL_RAIL_GLYPH)}
+						className={cn(placeGlyph(), rail && SHELL_RAIL_GLYPH)}
 					>
-						{glyph ??
-							(pending ? (
-								<AvatarBase name="" painted />
-							) : lead.icon ? (
-								<Icon name={lead.icon} />
-							) : name ? (
-								<Avatar name={name} src={lead.avatar?.src} />
-							) : null)}
+						{glyph ?? face}
 					</span>
 					<span
 						className={cn(
