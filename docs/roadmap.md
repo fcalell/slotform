@@ -77,18 +77,59 @@ The UI is cut back to what a consumer uses and rebuilt on that. The baseline is 
 1. The viewer: a Storybook of one story per example and state, and one command that shoots one component in one state (`--component`, `--example`, `--state`, `--mode`, `--width`, `--shots`).
 2. The census: per roster component, its lines, public props, the props a consumer uses, call sites per consumer, branches keyed to one caller, facts written twice, and jobs a library already does.
 3. The roster sitting: each component kept, simplified, rebuilt or cut, with a size target; each decision page reconfirmed or deleted; the rule pages under `packages/ui-core/guide/` judged as usage guides.
-4. Each component is treated by what its census row shows. Progress is reported as census counts before and after, never as lines: rebuilding Table, whose features are all in use, moved its lines by 6%, while cutting one feature and deleting unread code moved thousands.
-   - A narrow pass on every component whose census row is above zero, one layer at a time (controls, content, rows and parts, frames), with one structure audit per layer: repeated facts get one home, props and exports nothing uses go, nested ternaries and removable casts go, and every public prop gets its hover hint. A prop is deleted only when a search of the three consumers and react-ui finds no use and it is not an arm of a shared type.
-   - Special cases are not judged in a pass: on the first eight controls a full pass moved 5 of 86, since most are the component's job. Each layer hands the owner its remaining special cases with who uses each, as candidates to cut at the look pass.
-   - A hand-written job that Base UI has a part for is swapped as its own commit, checked against Base UI's docs first. Where the Base UI part was switched off on purpose, the reason is found first; if it still holds, the hand-written job stays.
-   - A rebuild only for a public name with disjoint props shapes, as Picker was. A branch on data is one component and no reason to rebuild.
-   - A prop no consumer passes is deleted. Cutting a feature a consumer uses is the owner's call. The three consumers (stead, martechthings, trackvault) are updated after each layer.
-   - Table's grid is hand-written. TanStack Table is worth taking when Table gains resizable or reorderable columns, grouping or filtering: it holds sort, visibility and selection state, about 150 lines here, and none of the drawing.
+4. What the passes left open. Every in-scope component has had its repeated facts given one home, its unused props and exports removed, and a hover hint written on each public prop; Table, Picker and the form field were rebuilt.
+   - The three consumers (stead, martechthings, trackvault) are not yet moved: every rename and removal is in [consumer migration](procedures/consumer-migration.md). No changeset records the breaking changes, and `pnpm release:check` has not run on them.
    - The derived form narrows each field's value with a cast, ten in `form/derive.tsx`: the form model holds every field's value as one untyped union. A field model keyed by control kind in `ui-core` removes them.
-   - The picker's touch sheet keeps a hand-written list (arrow keys, filter), about 250 lines: Base UI's inline list takes arrow keys only through a search input, which the short list has none of. It is on the Base UI swap list to be checked against the docs.
+   - A field's `own` layout (the control draws its own label) is only right for a control placed alone; only Slider states it. Inside a form row the label would draw twice.
+   - Table's grid is hand-written. TanStack Table is worth taking when Table gains resizable or reorderable columns, grouping or filtering: it holds sort, visibility and selection state and none of the drawing.
    - Class sets stay in `ui-core`, one roster file per part: `native-ui` shared 287 of the web's 434 names through uniwind and will again.
-   - A rebuild gets one structure audit by an agent that did not build it, as a layer's pass does. A mechanical rename across consumers gets none.
-5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor.
+   - Ten hand-written jobs stay because Base UI 1.9 cannot do them: Menu's touch menu (`Menu.Popup` needs a positioner), Toast's swipe (fixed threshold, no fling), Slider's fill, Stats' meter (its role is conditional), Input's refusal line, the file drop, Shell's column preview, the cut-text tooltip's trigger, one part for sheet-or-popover, and the form group as a fieldset (it cannot subgrid the form's columns). Each is checked again on a Base UI upgrade.
+5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor, and decides the cuts below. The passes judged no special case: most are the component's job, and the ones that are not are features, which only the owner cuts. Use counts are searches of the three consumers (stead / martechthings / trackvault) and are upper bounds.
+
+   Features to keep or cut:
+
+   | Candidate | Who uses it | A cut loses |
+   | --- | --- | --- |
+   | Form's `steps` (groups shown one at a time, with a summary) | no consumer | stepped forms |
+   | Gate's `commit: "field"` | no consumer | a gate that saves per field |
+   | Columns' default board | no consumer; all 5 martechthings sites pass `half` | sideways-scrolling columns |
+   | Slider's `bare` and `said`, Image's `mini` fit | the parked Dock only | nothing outside the player |
+   | QrCode | stead, 2 sites | the component |
+   | Gallery, and Image's previous and next stepping with it | stead, 1 site | a set of pictures opened full size |
+   | BarChart's `level` chart | stead, 1 site | a reading over time, drawn as its span |
+   | Stats' `mark`; Stats' `counts` links | stead 1; martechthings 1 | a tick on a meter; linked counts under a figure |
+   | Stats' bounded cell (the meter) | stead 3, martechthings 4 | a figure against its limit |
+   | Diff's word form | stead 5, martechthings 1 | a prose diff by word |
+   | Code's `download` act | stead, 2 sites | downloading the shown text |
+   | Row's `progress` | stead, 1 site | a task's share on its row |
+   | Row's inline `entry` field | stead 2, martechthings up to 45 | adding a row by typing in the list |
+   | Row's `steps` list | stead up to 33, martechthings 6, trackvault 1 | a run's steps in a row |
+   | Section rows with `children` (the tree and its keyboard) | 25 / 41 / 5 | nested rows |
+   | Section's `reorder` | trackvault, 1 site | rows moved by hand |
+   | Pane's docked `sheet` | stead, 1 site | a sheet standing in the pane's foot |
+   | Pane's `context` pick, whole and folded | martechthings, 13 sites | switching the record's context from its head |
+   | Room distance (`Panes distance="room"`): Row's status as dot and word, Pane's `far` branches, Shell's and Gate's reads of it | stead, 3 pane sets | the across-the-room density |
+   | Shell's rail (`groups`): a second sidebar, a second touch body and the hover column preview | stead 1 file, martechthings 3, trackvault 2 | grouped places with a column |
+   | A control placed alone, outside a form | Input, Picker, PickerList, PickerSegments, Slider, Switch in any consumer | a labelled control without a Form |
+   | The form field's `split` row | every Form with `commit="field"`: martechthings 32, trackvault 10 | label and value side by side on a per-field form |
+   | Button's `fit="inline"` | martechthings' sign-in | an act inside a sentence |
+   | ActionBar's `ghost` acts | stead, 4 sites | an act that holds its place without drawing |
+   | Menu's `opens` lead row | the pane head only | the record's open act leading its menu |
+
+   Swaps to a Base UI or platform part that drop a behaviour built on purpose:
+
+   | Swap | It drops |
+   | --- | --- |
+   | Input's press-to-focus box as a `<label>` (removes an ignore directive) | focus without a blur, so a press in the padding can save early; a second label inside a field |
+   | The picker's touch list as an inline Combobox | real focus on option rows, and keyboard reach of blocked rows; arrow keys with no search input are untested |
+   | Sheet's focus return as `finalFocus` | the retry onto the page head while a route still draws; leaving focus alone after a scrim press |
+   | Sheet's pull-to-dismiss as Drawer | the head-only, touch-only gesture; adds a second root beside Dialog |
+   | The confirm sheet as AlertDialog | cancelling a decision by a press on the scrim |
+   | One-time-code boxes as `otp-field` | one input becomes one per digit; the single ring on the next digit |
+   | Row's progress as `Progress.Root` | nothing drawn; adds a spoken percent and a hidden span |
+   | Prose list markers as `::marker` | the marker's own region, its width and alignment |
+
+   Two questions on the process: the Form's pending story stubs its procedure, since Form has no public way to stay pending; and the per-layer structure audit found no code defect in five runs, so whether it stays is open.
 6. Canvas, Thread (with Message and MessageInput) and the player family (Dock, Waveform, `player.ts`) are parked: 7,492 lines for 10 consumer call sites. They get no examples and no rebuild, and are judged again once the rest is right.
 7. `native-ui` and the phone app are rebuilt from the web model after step 4. Until then trackvault stays on the published 0.2.0, and the phone guides under `plugins/expo/guide/` still describe it.
 8. A design critique returns as a skill run on demand.
