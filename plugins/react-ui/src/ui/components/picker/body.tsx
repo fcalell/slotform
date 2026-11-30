@@ -1,5 +1,5 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
 import { Select } from "@base-ui/react/select";
 import { cn } from "@slotform/ui-core/cn";
 import type { IconLinkAct, Option } from "@slotform/ui-core/descriptors";
@@ -813,11 +813,11 @@ type SheetParts<V extends string | null> = PickParts<V> & {
 };
 
 function PickSheet<V extends string | null>(props: SheetParts<V>) {
-	const [sheet] = useState(() => Dialog.createHandle<unknown>());
+	const [sheet] = useState(() => Drawer.createHandle<unknown>());
 	const first = useRef<HTMLButtonElement>(null);
 	return (
 		<>
-			<Dialog.Trigger
+			<Drawer.Trigger
 				handle={sheet}
 				render={(handed) => props.trigger(handed)}
 			/>
@@ -829,7 +829,7 @@ function PickSheet<V extends string | null>(props: SheetParts<V>) {
 				onClose={() => props.setOpen(false)}
 				focus={first}
 			>
-				<SheetHead title={props.label} onClose={() => props.setOpen(false)} />
+				<SheetHead title={props.label} />
 				<PickRows
 					label={props.label}
 					groups={props.groups}

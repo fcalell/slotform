@@ -820,8 +820,6 @@ const MOTION_DEFAULTS = {
 	tick: 70,
 	press: 0.97,
 	lift: 1.02,
-	fling: 0.5,
-	reach: 0.4,
 	waitDelay: 400,
 	actDelay: 300,
 	waitMin: 0,
@@ -845,9 +843,6 @@ export const TICK_MS = MOTION_DEFAULTS.tick;
 export const PRESS_SCALE = MOTION_DEFAULTS.press;
 export const LIFT_SCALE = MOTION_DEFAULTS.lift;
 
-export const FOLLOW_FLING = MOTION_DEFAULTS.fling;
-export const FOLLOW_REACH = MOTION_DEFAULTS.reach;
-
 export const PULSE_LOW = 0.55;
 
 export type MotionKnobName =
@@ -857,8 +852,6 @@ export type MotionKnobName =
 	| "tick"
 	| "press"
 	| "lift"
-	| "fling"
-	| "reach"
 	| "waitDelay"
 	| "actDelay"
 	| "waitMin";
@@ -954,24 +947,6 @@ export const MOTION_KNOBS: readonly MotionKnob[] = [
 		min: 1,
 		max: 1.1,
 		step: 0.01,
-	},
-	{
-		name: "fling",
-		cssVar: "--follow-fling",
-		default: MOTION_DEFAULTS.fling,
-		unit: "",
-		min: 0.2,
-		max: 1,
-		step: 0.05,
-	},
-	{
-		name: "reach",
-		cssVar: "--follow-reach",
-		default: MOTION_DEFAULTS.reach,
-		unit: "",
-		min: 0.2,
-		max: 0.6,
-		step: 0.05,
 	},
 	{
 		name: "waitDelay",

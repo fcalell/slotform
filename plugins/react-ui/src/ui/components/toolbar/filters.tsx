@@ -1,4 +1,4 @@
-import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
 import { Popover } from "@base-ui/react/popover";
 import { cn } from "@slotform/ui-core/cn";
 import type { ToolbarFilter } from "@slotform/ui-core/descriptors";
@@ -94,7 +94,7 @@ export function FiltersAct(props: {
 	const container = use(PortalContainer);
 	useQuietGuards();
 	const [open, setOpen] = useState(false);
-	const [sheet] = useState(() => Dialog.createHandle<unknown>());
+	const [sheet] = useState(() => Drawer.createHandle<unknown>());
 	const act = touch ? (
 		<IconButtonBase icon="ListFilter" label={words.filters} pending={false} />
 	) : (
@@ -110,7 +110,7 @@ export function FiltersAct(props: {
 	if (touch)
 		return (
 			<>
-				<Dialog.Trigger handle={sheet} render={act} />
+				<Drawer.Trigger handle={sheet} render={act} />
 				<SheetBase
 					handle={sheet}
 					open={open}

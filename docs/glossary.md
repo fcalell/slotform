@@ -386,7 +386,6 @@ to fix, and a new term enters this page in the change that introduces it.
   drag
 - **reorder**: A collection moving one of its rows to a new position.
   drag
-- **follow**: What a finger or pointer carries, moving 1:1 with it until its release eases.
   drag
 - **edge band**: The strip inside a scroller's or a pane's edge where a drag carries it, faster the
   deeper the pointer stands. drag

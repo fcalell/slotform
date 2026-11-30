@@ -76,68 +76,10 @@ export function pendingOpener(): HTMLElement | null {
 		: null;
 }
 
-function claimOpener(): HTMLElement | null {
+export function claimOpener(): HTMLElement | null {
 	const held = pendingOpener();
 	opener = undefined;
 	return held;
-}
-
-function focusPage(): void {
-	let moved = false;
-	const note = () => {
-		moved = true;
-	};
-	document.addEventListener("focusin", note, true);
-	const attempt = (left: number) => {
-		if (!moved) {
-			for (const page of document.querySelectorAll<HTMLElement>("[data-page]"))
-				if (focusFirst(page)) break;
-			if (!moved && left > 0) {
-				setTimeout(() => attempt(left - 1), 100);
-				return;
-			}
-		}
-		document.removeEventListener("focusin", note, true);
-	};
-	attempt(5);
-}
-
-export function useReturnFocus(
-	open: boolean,
-	region: RefObject<HTMLElement | null>,
-) {
-	const held = useRef(false);
-	const turn = useRef(0);
-	useEffect(() => trackHold(() => region.current, held), [region]);
-	useEffect(() => {
-		if (!open) return;
-		const mine = ++turn.current;
-		const active = document.activeElement;
-		held.current =
-			active === document.body || (region.current?.contains(active) ?? false);
-		const from =
-			claimOpener() ??
-			(active instanceof HTMLElement &&
-			active !== document.body &&
-			!region.current?.contains(active)
-				? active
-				: null);
-		let frames = 0;
-		const settle = () => {
-			if (turn.current !== mine) return;
-			if (region.current && frames++ < 120) {
-				requestAnimationFrame(settle);
-				return;
-			}
-			if (!held.current || document.activeElement !== document.body) return;
-			held.current = false;
-			if (from?.isConnected && isTabbable(from)) from.focus();
-			else focusPage();
-		};
-		return () => {
-			setTimeout(settle, 0);
-		};
-	}, [open, region]);
 }
 
 export function usePaneFocus(pane: HTMLElement | null) {

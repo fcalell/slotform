@@ -7,8 +7,8 @@ Unbuilt work, one item each; an item moves into the built docs when it lands.
 Each item adds, renames or moves a public name, which a consumer's import follows, or changes a stored shape.
 
 - Name clashes: `accepts` (`ui-core/src/file.ts` and `drag.ts`), `STATES` (`controls.ts` and `roster/shared.ts`), `Band` (`drag.ts` and `roster/section.ts`), `Held` (read and form) and `Fielded` each name two things. One of each pair is renamed.
-- The motion knobs: `tuned`, `tune` and `subscribeMotion` live in `@slotform/ui-core/paint` and move to a `motion` module; `release()` in `follow.ts` reads `tuned.fling` and `tuned.reach` and takes them as arguments instead.
-- Density pins: the pin names `room`, `touch` and `desktop` are literals in react-ui `src/ui/lib/media.ts` beside `ROOM_SCOPE` in the public `./density`; they become one exported set.
+- The motion knobs: `tuned`, `tune` and `subscribeMotion` live in `@slotform/ui-core/paint` and move to a `motion` module.
+- Density pins: the pin names `touch` and `desktop` are literals in react-ui `src/ui/lib/media.ts`; they read ui-core's `DENSITIES` instead.
 - `isDevMode` is written in `plugins/api/src/worker/index.ts` and exported from `plugins/auth/src/worker/listener.ts`, and `tooManyRequests` lives in auth's `worker/oauth.ts`; `@slotform/api` exports both.
 - The drawn row types (`WithReads`, `Row`, `RowItem`) move from react-ui `components/section` to a row types module; the section subpath re-exports them or consumers import from the new place.
 - react-ui's `lib/read.tsx`, `lib/more.tsx` and `lib/not-found.tsx` import components; `FrameBody`, `StateLine`, `OptionsLine`, `FrameLine`, `MoreRow` and `NotFound` move into component folders, which moves the public `./lib/not-found` and about 19 importers.
@@ -83,10 +83,10 @@ The UI is cut back to what a consumer uses and rebuilt on that. The baseline is 
    - A field's `own` layout (the control draws its own label) is only right for a control placed alone; only Slider states it. Inside a form row the label would draw twice.
    - Table's grid is hand-written. TanStack Table is worth taking when Table gains resizable or reorderable columns, grouping or filtering: it holds sort, visibility and selection state and none of the drawing.
    - Class sets stay in `ui-core`, one roster file per part: `native-ui` shared 287 of the web's 434 names through uniwind and will again.
-   - Ten hand-written jobs stay because Base UI 1.9 cannot do them: Menu's touch menu (`Menu.Popup` needs a positioner), Toast's swipe (fixed threshold, no fling), Slider's fill, Stats' meter (its role is conditional), Input's refusal line, the file drop, Shell's column preview, the cut-text tooltip's trigger, one part for sheet-or-popover, and the form group as a fieldset (it cannot subgrid the form's columns). Each is checked again on a Base UI upgrade.
+   - Nine hand-written jobs stay because Base UI 1.9 cannot do them: Menu's touch menu (`Menu.Popup` needs a positioner), Slider's fill, Stats' meter (its role is conditional), Input's refusal line, the file drop, Shell's column preview, the cut-text tooltip's trigger, one part for sheet-or-popover, and the form group as a fieldset (it cannot subgrid the form's columns). Each is checked again on a Base UI upgrade.
 5. The look pass: the owner looks at each component in the viewer and at the consumer screens beside the anchor.
    - The sidebar (Shell's flat list and its rail of groups) is redesigned as a whole.
-   - Decided and not yet built: the touch sheet becomes Base UI's Drawer behind the one `SheetLayer`, with its swipe in place of the pull by the head; Toast takes Base UI's swipe; a sheet returns focus through `finalFocus`; the picker's touch list is Combobox drawn inline; the one-time-code input is OTPField; Row's progress takes `Progress.Root`; Gallery's full view catches its arrow keys without an ignore directive; Input's box no longer forwards a press to its field.
+   - Decided and not yet built: the picker's touch list is Combobox drawn inline; the one-time-code input is OTPField; Row's progress takes `Progress.Root`; Gallery's full view catches its arrow keys without an ignore directive; Input's box no longer forwards a press to its field.
 6. Canvas, Thread (with Message and MessageInput) and the player family (Dock, Waveform, `player.ts`) are parked: 7,492 lines for 10 consumer call sites. They get no examples and no rebuild, and are judged again once the rest is right.
 7. `native-ui` and the phone app are rebuilt from the web model after step 4. Until then trackvault stays on the published 0.2.0, and the phone guides under `plugins/expo/guide/` still describe it.
 8. A design critique returns as a skill run on demand.

@@ -1,4 +1,4 @@
-import type { Dialog } from "@base-ui/react/dialog";
+import type { Drawer } from "@base-ui/react/drawer";
 import { cn } from "@slotform/ui-core/cn";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { askDiscard } from "@slotform/ui-core/react/confirm";
@@ -74,7 +74,7 @@ interface SheetBaseProps
 	centred?: boolean;
 	acting?: Acting<number>;
 	focus?: "field";
-	handle?: Dialog.Handle<unknown>;
+	handle?: Drawer.Handle<unknown>;
 	children?: ReactNode;
 	fields?: ReactNode;
 	nested?: ReactNode;
@@ -150,8 +150,6 @@ export function SheetBase({
 			centred={centred}
 			close={!acts}
 			holds={acting.holds}
-			asks={asks}
-			onClose={onClose}
 		/>
 	);
 	const bar =

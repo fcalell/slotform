@@ -130,7 +130,7 @@ The subpaths:
 - `@slotform/ui-core/stages`: the rail below a stage (`railBelow`, `RailState`) and the painted rail's stages (`WAITING`).
 - `@slotform/ui-core/runs`: the words of a part and a line of parts, free of any view: `runsOf`, `partRuns`, `partText`, `factParts`, `flowRuns`, `filled`, `isRun` and `isCode`.
 - `@slotform/ui-core/overflow`: the one overflow rule for acts that stand side by side: `actsSplit`, `rowOneLine`, `rulesOneRow`, `definitionsOneRow`, `actsStackedMax` and `ROW_TITLE_LINES`.
-- `@slotform/ui-core/follow`: what a finger or pointer carries moves 1:1 with it and only its release eases: `position`, `velocity`, `release`, `eased` and `mix`.
+- `@slotform/ui-core/follow`: the easing a scripted move takes frame by frame: `eased` (a named curve at a share of the move) and `mix`.
 - `@slotform/ui-core/roll`: how a figure that changes while shown moves: `rollOf` and `rollShift`.
 - `@slotform/ui-core/scramble`: the glyph region's scramble, pure over the tick it is given: `frame`, `decode`, `lockedAt`, `seedOf`, `busy` and `createTicker`, the one ticker every region of a page shares.
 - `@slotform/ui-core/window`: how a long collection windows: `windowEntries`, `ranged`, `pagesCovering`, `VIRTUAL_FROM` and `OVERSCAN`.

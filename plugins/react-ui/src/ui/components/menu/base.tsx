@@ -1,4 +1,4 @@
-import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
 import { Menu as Control } from "@base-ui/react/menu";
 import { cn } from "@slotform/ui-core/cn";
 import {
@@ -169,11 +169,11 @@ export function MenuBase({
 	const acting = useAct<number>("toast");
 	const pending = acting.pending !== undefined;
 	const [open, setOpen] = useState(false);
-	const [sheet] = useState(() => Dialog.createHandle<unknown>());
+	const [sheet] = useState(() => Drawer.createHandle<unknown>());
 	if (touch) {
 		return (
 			<>
-				<Dialog.Trigger
+				<Drawer.Trigger
 					handle={sheet}
 					render={
 						<IconButtonBase
@@ -191,7 +191,7 @@ export function MenuBase({
 					onOpen={() => setOpen(true)}
 					onClose={() => setOpen(false)}
 				>
-					<SheetHead title={title} onClose={() => setOpen(false)} />
+					<SheetHead title={title} />
 					<div
 						role="menu"
 						aria-label={label}

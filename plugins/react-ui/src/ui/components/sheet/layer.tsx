@@ -1,4 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
 import { cn } from "@slotform/ui-core/cn";
 import { LAYER_CARD } from "@slotform/ui-core/roster/shared";
 import {
@@ -14,11 +15,12 @@ import {
 	type ReactNode,
 	type RefObject,
 	use,
+	useEffect,
 	useId,
 	useRef,
 } from "react";
 import { PageTitle } from "../../lib/container.ts";
-import { useReturnFocus } from "../../lib/focus.ts";
+import { claimOpener } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { useTouch } from "../../lib/media.ts";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -34,13 +36,10 @@ const BOX_BOTTOM = "max-h-full pb-safe [anchor-name:--docked-foot]";
 const BOX_TALL = "grow";
 const BOX_FLOAT = "max-w-full";
 
-/** The layer's popup and the id of the title that names it, which its `SheetHead` draws. Outside the package's exports. */
-export const SheetLayerContext = createContext<{
-	popup: RefObject<HTMLDivElement | null>;
-	titleId: string;
-}>({ popup: { current: null }, titleId: "" });
+/** The id of the title that names the layer, which its `SheetHead` draws. Outside the package's exports. */
+export const SheetLayerContext = createContext("");
 
-/** A modal layer over the scrim: on touch a box raised from the bottom edge, on the desktop a card under a static top inset, a decision's card centred, a view over the whole layer. */
+/** A modal layer over the scrim: on touch a box raised from the bottom edge that a swipe down dismisses, on the desktop a card under a static top inset, a decision's card centred, a view over the whole layer. */
 export function SheetLayer({
 	open,
 	onOpen,
@@ -57,10 +56,10 @@ export function SheetLayer({
 	open: boolean;
 	/** Hears a trigger tied by `handle` opening the layer. */
 	onOpen?: () => void;
-	/** Hears Escape and a press outside. */
+	/** Hears Escape, a press outside and a swipe down; while it leaves the layer open, the layer stays. */
 	onClose: () => void;
-	/** Ties a trigger elsewhere (a `Dialog.Trigger`) to the layer. */
-	handle?: Dialog.Handle<unknown>;
+	/** Ties a trigger elsewhere (a `Drawer.Trigger`) to the layer. */
+	handle?: Drawer.Handle<unknown>;
 	/** A decision is an alert, centred on the desktop; a view (an image's full size) is its children over the whole layer. */
 	place?: "centred" | "view";
 	/** A menu that searches stands the whole viewport height from its first frame, so its list does not jump as the filter narrows. */
@@ -81,21 +80,26 @@ export function SheetLayer({
 	const container = use(PortalContainer);
 	const titleId = useId();
 	const popup = useRef<HTMLDivElement | null>(null);
-	useReturnFocus(open, popup);
+	const opener = useRef<HTMLElement | null>(null);
+	useEffect(() => {
+		if (open) opener.current = claimOpener();
+	}, [open]);
 	const centred = place === "centred" && !touch;
 	const view = place === "view";
+	const bottom = touch && !view;
+	const Layer = bottom ? Drawer : Dialog;
 	const named = label === undefined ? titleId : undefined;
 	const boxOf = () => {
 		if (view) return cn(BOX_VIEW, LAYER_CARD);
-		if (touch)
+		if (bottom)
 			return cn(SHEET, BOX, BOX_BOTTOM, tall && BOX_TALL, LAYER_SHEET_BOTTOM);
 		if (centred) return cn(SHEET_CENTERED, BOX, BOX_FLOAT, LAYER_CARD);
 		return cn(SHEET_DESKTOP, BOX, BOX_FLOAT, BOX_CARD, LAYER_CARD);
 	};
-	const edge = touch ? LAYER_BOTTOM : LAYER_DESKTOP;
+	const edge = bottom ? LAYER_BOTTOM : LAYER_DESKTOP;
 	const layer = view || centred ? LAYER_CENTRED : edge;
 	return (
-		<Dialog.Root
+		<Layer.Root
 			handle={handle}
 			open={open}
 			onOpenChange={(next) => {
@@ -103,19 +107,20 @@ export function SheetLayer({
 				else onClose();
 			}}
 		>
-			<Dialog.Portal container={container}>
-				<Dialog.Backdrop className={cn(SCRIM, SHEET_BACKDROP, LAYER_SCRIM)} />
-				<Dialog.Viewport
+			<Layer.Portal container={container}>
+				<Layer.Backdrop className={cn(SCRIM, SHEET_BACKDROP, LAYER_SCRIM)} />
+				<Layer.Viewport
 					onMouseDown={(event) => {
 						if (event.target === event.currentTarget) event.preventDefault();
 					}}
 					className={layer}
 				>
-					<Dialog.Popup
+					<Layer.Popup
 						ref={popup}
 						initialFocus={
 							typeof focus === "function" ? () => focus(popup.current) : focus
 						}
+						finalFocus={() => opener.current ?? true}
 						role={place === "centred" ? "alertdialog" : "dialog"}
 						aria-modal
 						aria-label={label}
@@ -123,15 +128,15 @@ export function SheetLayer({
 						onChange={onChange}
 						className={boxOf()}
 					>
-						<SheetLayerContext value={{ popup, titleId }}>
+						<SheetLayerContext value={titleId}>
 							<PageTitle value={named}>
 								<HeadingContext value={3}>{children}</HeadingContext>
 							</PageTitle>
 						</SheetLayerContext>
-					</Dialog.Popup>
-				</Dialog.Viewport>
-			</Dialog.Portal>
+					</Layer.Popup>
+				</Layer.Viewport>
+			</Layer.Portal>
 			{nested}
-		</Dialog.Root>
+		</Layer.Root>
 	);
 }

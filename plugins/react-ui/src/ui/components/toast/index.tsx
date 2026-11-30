@@ -5,11 +5,10 @@ import { useWords } from "@slotform/ui-core/react/words";
 import { bannerGlyph } from "@slotform/ui-core/roster/banner";
 import { text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
 import { LAYER_TOAST, TOAST } from "@slotform/ui-core/roster/toast";
-import { use, useRef } from "react";
+import { use } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Closed } from "../../lib/closed.ts";
-import { useFollow } from "../../lib/follow.ts";
 import { type ToastData, ToastEntry } from "../../lib/toast.ts";
 import { ActFace } from "../button/face.tsx";
 
@@ -27,15 +26,6 @@ type ToastProps = Closed & Pick<ToastData, "sentence" | "tone" | "act">;
 export function Toast({ sentence, tone = "done", act }: ToastProps) {
 	const words = useWords();
 	const entry = use(ToastEntry);
-	const { close } = Control.useToastManager();
-	const root = useRef<HTMLDivElement>(null);
-	const swipe = useFollow({
-		target: root,
-		axis: "x",
-		away: "inline-end",
-		enabled: true,
-		onAway: () => entry && close(entry.id),
-	});
 	if (!entry)
 		throw new Error(
 			"a Toast stands in the Shell's toasts layer, queued by toast()",
@@ -43,13 +33,8 @@ export function Toast({ sentence, tone = "done", act }: ToastProps) {
 	const alerted = tone === "failed";
 	return (
 		<Control.Root
-			ref={root}
 			toast={entry}
-			swipeDirection={[]}
-			onPointerDown={swipe.onPointerDown}
-			onPointerMove={swipe.onPointerMove}
-			onPointerUp={swipe.onPointerUp}
-			onPointerCancel={swipe.onPointerCancel}
+			swipeDirection="right"
 			aria-hidden={alerted ? false : undefined}
 			aria-live={alerted ? "off" : undefined}
 			data-toast=""

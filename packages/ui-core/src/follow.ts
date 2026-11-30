@@ -1,38 +1,4 @@
-import { tuned } from "./paint.ts";
 import { EASING, type Easing } from "./tokens.ts";
-
-const WINDOW = 100;
-
-export interface Sample {
-	at: number;
-	value: number;
-}
-
-export function position(delta: number, away: 1 | -1): number {
-	return Math.max(0, delta * away);
-}
-
-export function velocity(
-	samples: readonly Sample[],
-	away: 1 | -1,
-	now: number,
-): number {
-	const recent = samples.filter((sample) => now - sample.at <= WINDOW);
-	const first = recent[0];
-	const last = recent.at(-1);
-	if (!first || !last || last.at === first.at) return 0;
-	return ((last.value - first.value) * away) / (last.at - first.at);
-}
-
-export function release(
-	position: number,
-	speed: number,
-	extent: number,
-): "away" | "back" {
-	if (speed >= tuned.fling) return "away";
-	if (speed <= -tuned.fling) return "back";
-	return position >= extent * tuned.reach ? "away" : "back";
-}
 
 function bezier(
 	[x1, y1, x2, y2]: readonly [number, number, number, number],
