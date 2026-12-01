@@ -7,7 +7,7 @@ import { FieldOwned } from "@slotform/ui-core/react/field";
 import { useOptions } from "@slotform/ui-core/react/read";
 import type { Datum, Fielded } from "@slotform/ui-core/read";
 import type { OptionText } from "@slotform/ui-core/reason";
-import { use } from "react";
+import { type ReactElement, use } from "react";
 import type { IconAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { Field, type FieldFacts } from "../form-field/index.tsx";
@@ -98,6 +98,12 @@ export function PickerField<V extends string | null = string>({
 }
 
 /** The menu pick of one option or of several: a trigger that opens the options in a popover on desktop and in a sheet on touch. */
+export function Picker<V extends string | null = string>(
+	props: PickOneProps<V>,
+): ReactElement;
+export function Picker<V extends string | null = string>(
+	props: PickSeveralProps<V>,
+): ReactElement;
 export function Picker<V extends string | null = string>(
 	props: PickerProps<V>,
 ) {

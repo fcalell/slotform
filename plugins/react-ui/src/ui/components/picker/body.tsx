@@ -151,7 +151,7 @@ export function labelThenValue<V extends string | null>(
 
 /** The chosen value or values of a pick and what hears them, as a public pick takes them. */
 export interface Picked<V extends string | null> {
-	value?: Datum<V | readonly V[]>;
+	value?: Datum<V | readonly V[] | undefined>;
 	onChange: ((value: V) => unknown) | ((value: V[]) => unknown);
 }
 

@@ -30,8 +30,8 @@ export interface Switcher
 	extends Omit<OptionPick, "options" | "value" | "act"> {
 	/** What the app can switch to, constants or a selection; one that waits paints the trigger and holds it inert, and one that lands empty draws the `placeholder`. */
 	options: Datum<readonly Option[] | readonly OptionGroup[]>;
-	/** The `value` of the option the app is looking at, constant or a selection; a value no option matches draws no name. */
-	value?: Datum<string>;
+	/** The `value` of the option the app is looking at, constant or a selection; `undefined` or a value no option matches draws no name. */
+	value?: Datum<string | undefined>;
 	/** The act that makes a new option, ending the list under a hairline: an act that runs, a sheet it opens, or a link to where it is made. */
 	act?: IconAct | IconLinkAct;
 }

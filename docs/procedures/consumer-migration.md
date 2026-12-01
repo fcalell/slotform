@@ -322,8 +322,8 @@ These are not visible to the import check. Search for each.
 | `Form` (`@slotform/react-ui/components/form`) | `steps`, `StepModel`, the `step` of a group model, `stepStates`, `answerOf`, `summaryOf` (`@slotform/ui-core/form`), `words.continue`, `words.edit`, `FORM_FIELD_SUMMARY_GLYPH` (`@slotform/ui-core/roster/form`) | removed: a form asks all its groups at once; no consumer passes `steps` |
 | `Columns` (`@slotform/react-ui/components/columns`) | `fit`, the `board` layout, `ColumnsFit` and the `column` width | removed: `Columns` stands two to a row; drop `fit="half"` in martechthings (`projects/$project/index.tsx` 2 sites, `-components/home-counts.tsx` 2, `pages/-components/facet-screenshots.tsx` 1) |
 | `Stats` cell and meter (`@slotform/react-ui/components/stats`) | `counts`, `CountLink` (`@slotform/ui-core/descriptors`), `COUNT_LINKS` (`@slotform/ui-core/roster/stats`) | removed: say the counts in the cell's `line`; no consumer passes `counts` |
-| `Row` item (`@slotform/ui-core/descriptors`) | `entry`, `RowEntry`, `FieldControl` | removed: add a value with the row's `act` opening a `sheet` with a `Form`; no consumer passes `entry` |
-| `Row` item (`@slotform/ui-core/descriptors`) | `steps` | removed: say the steps in the row's `line` or its facts; no consumer passes `steps` |
+| `Row` item (`@slotform/ui-core/descriptors`) | `entry`, `RowEntry`, `FieldControl` | removed: add a value with the row's `act` opening a `sheet` with a `Form`; martechthings' sitemap row (`onboarding/-components/import-step.tsx`) opens its `ImportSheet` |
+| `Row` item (`@slotform/ui-core/descriptors`) | `steps` | removed: say the steps in the row's `line` or its facts; martechthings' sitemap row drops them with its `entry` |
 | `Panes` (`@slotform/react-ui/components/shell`) | `distance="room"`, the `room` density (`"room"` in `DENSITIES`, `ROOM_CANVAS`, `ROOM_TYPE_SIZE`, `roomTokens`, `roomScope`, `roomMeasureTokens`, `roomUnitFor` in `@slotform/ui-core/emit` and `tokens`, `ROOM_SCOPE`, `data-density="room"`) | removed: drop the prop; stead's TV screens draw at touch density (`packages/server/src/app/routes/tv/-components/frame.tsx`, 3 sites) |
 | `@slotform/ui-core/tokens` | `PIXEL_DENSITIES`, `PixelDensity` | `DENSITIES`, `Density`: with the room gone they are the same two values |
 | `PlaceSpec` (`@slotform/ui-core/descriptors`) | `group` | removed: a group holds its places, `groups={[{ label, places }]}` on the `Shell`; move each place that names a group into that group's `places` (martechthings' 34 places, trackvault hub's `place()` helper) |
@@ -351,6 +351,10 @@ Each bullet is what the consumer does.
   sentence. Delete workarounds for either.
 - Every `read(..., { kind: "stream" })` returns `StreamRead<T>` with `stop()`. An app that wrote its
   own streaming reducer uses `streamRead` from `@slotform/query/read`.
+- A read's `options` is `ReadOptions`: query options, or a pages read's infinite-query options
+  tagged `_type: "infinite"`. Code that hands `read.options` to the client narrows first with
+  `isPagesOptions` from `@slotform/query/read`, then calls `ensureInfiniteQueryData` or
+  `ensureQueryData` (stead's `outline`).
 - A phone app with `nativeUi()` draws the update wall on the version gate's `426` by itself. Delete
   the app's own `onUpdateRequired` subscription and the screen it routed to, and set `expo({
   appStoreId })` for the iOS store link.
