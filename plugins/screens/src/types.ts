@@ -1,5 +1,5 @@
 import type { TsImportSpec } from "@slotform/cli/ast";
-import type { RouterOptions } from "@slotform/react";
+import type { NamedImport, RouterOptions } from "@slotform/react";
 import type { ViteConfigValues } from "@slotform/vite/node";
 
 export interface PreviewGlobal {
@@ -17,6 +17,7 @@ export interface ScreensConfigValues extends ViteConfigValues {
 	routerOptions: RouterOptions;
 	entryImports: TsImportSpec[];
 	routerBindings: TsImportSpec[];
+	routerContext: NamedImport | null;
 	prefixes: string[];
 	rpcPrefix: string;
 	handlerModules: string[];

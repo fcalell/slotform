@@ -23,7 +23,7 @@ src/app/routes/
 
 | Name | Means |
 | --- | --- |
-| `__root.tsx` | The one root route. `slotform init` writes it rendering `<Outlet />`, with the query client as its router context; app-wide providers and the app's frame go here |
+| `__root.tsx` | The one root route. `slotform init` writes it rendering `<Outlet />`; with `query` its router context is `query`'s `useRouterContext` result, `{ queryClient }`; app-wide providers and the app's frame go here |
 | `index.tsx` | The directory's own URL |
 | `route.tsx` | The directory's layout: it renders `<Outlet />` where its children go |
 | `$name` | A path parameter, read with `Route.useParams()` |

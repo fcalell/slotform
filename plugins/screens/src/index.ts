@@ -112,6 +112,7 @@ const viteConfig = slot.derived({
 		routerOptions: react.slots.routerOptions,
 		entryImports: react.slots.entryImports,
 		routerBindings: react.slots.routerBindings,
+		routerContext: react.slots.routerContext,
 		prefixes: api.slots.routePrefixes,
 		rpcPrefix: api.slots.rpcPrefix,
 		handlerModules,

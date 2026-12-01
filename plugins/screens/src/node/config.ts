@@ -71,6 +71,7 @@ export function renderScreensConfig(values: ScreensConfigValues): string {
 					}))
 				: [],
 		),
+		routerContext: values.routerContext,
 		prefixes: values.prefixes,
 		rpcPrefix: values.rpcPrefix,
 		handlerModules: values.handlerModules,

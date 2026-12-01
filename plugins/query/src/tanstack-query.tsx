@@ -65,6 +65,7 @@ import {
 	useMutation,
 	useQueries,
 	useQuery,
+	useQueryClient,
 } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
@@ -296,6 +297,11 @@ export function QueryProvider(props: QueryProviderProps) {
 			<PortProvider port={port}>{props.children}</PortProvider>
 		</QueryClientProvider>
 	);
+}
+
+/** The router's context under `QueryProvider`: `{ queryClient }`, which a route's `loader` hands to `preload`. */
+export function useRouterContext(): { queryClient: QueryClient } {
+	return { queryClient: useQueryClient() };
 }
 
 export function useRead<T>(selection: Selection<T>): T | undefined {

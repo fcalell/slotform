@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve, sep } from "node:path";
+import type { NamedImport } from "@slotform/react";
 import type { Plugin, ViteDevServer } from "vite";
 import type { PreviewGlobal } from "../types.ts";
 import { syncStories } from "./stories.ts";
@@ -9,7 +10,8 @@ export interface ScreensModuleOptions {
 	slotformDir: string;
 	fixtures: string;
 	entryImports: string[];
-	routerBindings: Array<{ source: string; name: string }>;
+	routerBindings: NamedImport[];
+	routerContext: NamedImport | null;
 	prefixes: string[];
 	rpcPrefix: string;
 	handlerModules: string[];
@@ -24,7 +26,7 @@ function fromSlotform(slotformDir: string, specifier: string): string {
 }
 
 function screensModule(options: ScreensModuleOptions): string {
-	const { slotformDir } = options;
+	const { slotformDir, routerContext } = options;
 	const fixtures = join(slotformDir, options.fixtures);
 	const bindings = options.routerBindings.map(
 		(binding, index) =>
@@ -58,6 +60,9 @@ function screensModule(options: ScreensModuleOptions): string {
 		`export const pluginFixtures = [${options.fixtureModules.map((_, index) => `tree${index}`).join(", ")}];`,
 		`export const handlers = [${options.handlerModules.map((_, index) => `...handlers${index}`).join(", ")}];`,
 		`export function bindRouter(router) { ${options.routerBindings.map((_, index) => `bind${index}(router);`).join(" ")} }`,
+		routerContext
+			? `export { ${routerContext.name} as useRouterContext } from ${JSON.stringify(fromSlotform(slotformDir, routerContext.source))};`
+			: "export function useRouterContext() { return undefined; }",
 		"",
 	].join("\n");
 }

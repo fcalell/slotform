@@ -36,6 +36,14 @@ export interface RouterOptions {
 	generatedRouteTree: TsExpression;
 }
 
+/** One named export of a module, as a generated file imports it. */
+export interface NamedImport {
+	/** The module specifier. */
+	source: string;
+	/** The export's name. */
+	name: string;
+}
+
 export interface Mount {
 	imports: TsImportSpec[];
 	body: string;

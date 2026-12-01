@@ -14,7 +14,11 @@ import {
 	OTHER_DEPENDENCY,
 } from "@slotform/cli/compiled-source";
 import { type AppPlugin, vite } from "@slotform/vite";
-import { aggregateEntry, aggregateProviders } from "./node/codegen.ts";
+import {
+	aggregateEntry,
+	aggregateProviders,
+	rootRoute,
+} from "./node/codegen.ts";
 import { routerPluginFor } from "./node/router-plugin.ts";
 import {
 	generateRouteTree,
@@ -25,6 +29,7 @@ import {
 import {
 	type AppIcon,
 	type Mount,
+	type NamedImport,
 	type ReactOptions,
 	type RouterOptions,
 	reactOptionsSchema,
@@ -58,6 +63,13 @@ const routerBindings = slot.list<TsImportSpec>({
 	source: SOURCE,
 	name: "routerBindings",
 	sortBy: (a, b) => a.source.localeCompare(b.source),
+});
+
+const routerContext = slot.value<NamedImport | null>({
+	source: SOURCE,
+	name: "routerContext",
+	override: true,
+	seed: () => null,
 });
 
 const mountExpression = slot.value<Mount | null>({
@@ -216,7 +228,6 @@ export const react = plugin("react", {
 	requires: ["vite"],
 
 	dependencies: {
-		"@tanstack/react-query": "^5.107.1",
 		"@tanstack/react-router": "^1.170.46",
 	},
 	devDependencies: {
@@ -232,6 +243,7 @@ export const react = plugin("react", {
 		providers,
 		entryImports,
 		routerBindings,
+		routerContext,
 		mountExpression,
 		htmlShell,
 		htmlHead,
@@ -353,7 +365,6 @@ export const react = plugin("react", {
 		vite.slots.resolveDedupe.contribute(() => [
 			"react",
 			"react-dom",
-			"@tanstack/react-query",
 			"@tanstack/react-router",
 		]),
 
@@ -362,6 +373,7 @@ export const react = plugin("react", {
 				if ((await ctx.resolve(self.slots.routesDir)) === null)
 					return undefined;
 				const bindings = await ctx.resolve(self.slots.routerBindings);
+				const context = await ctx.resolve(self.slots.routerContext);
 				const calls = bindings.flatMap((spec) =>
 					"named" in spec
 						? spec.named.map(
@@ -374,7 +386,9 @@ export const react = plugin("react", {
 						...bindings,
 						{ source: "react", named: ["StrictMode"] },
 						{ source: "react-dom/client", named: ["createRoot"] },
-						{ source: "@tanstack/react-query", named: ["useQueryClient"] },
+						...(context
+							? [{ source: context.source, named: [context.name] }]
+							: []),
 						{
 							source: "@tanstack/react-router",
 							named: ["createRouter", "RouterProvider"],
@@ -386,13 +400,12 @@ export const react = plugin("react", {
 						"const router = createRouter({",
 						"\trouteTree,",
 						"\tdefaultPreloadStaleTime: 0,",
-						"\tcontext: { queryClient: undefined as never },",
+						"\tcontext: undefined as never,",
 						"});",
 						...calls,
 						"",
 						"function App() {",
-						"\tconst queryClient = useQueryClient();",
-						"\treturn <RouterProvider router={router} context={{ queryClient }} />;",
+						`\treturn <RouterProvider router={router}${context ? ` context={${context.name}()}` : ""} />;`,
 						"}",
 						"",
 						'createRoot(document.getElementById("app") as HTMLElement).render(',
@@ -466,7 +479,11 @@ export const react = plugin("react", {
 		cliSlots.initScaffolds.contribute(async (ctx) => {
 			const dir = await ctx.resolve(self.slots.routesDir);
 			if (dir === null) return undefined;
-			return ctx.scaffold("root.tsx", `${dir}/__root.tsx`);
+			return {
+				content: rootRoute(await ctx.resolve(self.slots.routerContext)),
+				target: `${dir}/__root.tsx`,
+				plugin: SOURCE,
+			};
 		}),
 		cliSlots.initScaffolds.contribute(async (ctx) => {
 			return (await ctx.resolve(self.slots.homeScaffold)) ?? undefined;
@@ -476,4 +493,4 @@ export const react = plugin("react", {
 	],
 });
 
-export type { Mount, RouterOptions } from "./types.ts";
+export type { Mount, NamedImport, RouterOptions } from "./types.ts";

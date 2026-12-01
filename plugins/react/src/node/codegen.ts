@@ -5,7 +5,7 @@ import {
 	type TsExpression,
 	type TsSourceFile,
 } from "@slotform/cli/ast";
-import type { CodegenEntryPayload } from "../types.ts";
+import type { CodegenEntryPayload, NamedImport } from "../types.ts";
 
 export function aggregateEntry(payload: CodegenEntryPayload): string | null {
 	if (!payload.mount) return null;
@@ -74,4 +74,23 @@ export function aggregateProviders(providers: ProviderSpec[]): string | null {
 	};
 
 	return renderTsSourceFile(spec);
+}
+
+export function rootRoute(context: NamedImport | null): string {
+	if (context === null)
+		return [
+			'import { createRootRoute, Outlet } from "@tanstack/react-router";',
+			"",
+			"export const Route = createRootRoute({ component: Outlet });",
+			"",
+		].join("\n");
+	return [
+		`import type { ${context.name} } from ${JSON.stringify(context.source)};`,
+		'import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";',
+		"",
+		`export const Route = createRootRouteWithContext<ReturnType<typeof ${context.name}>>()({`,
+		"\tcomponent: Outlet,",
+		"});",
+		"",
+	].join("\n");
 }

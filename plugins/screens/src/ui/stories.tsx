@@ -7,8 +7,8 @@ import {
 	prefixes,
 	routeTree,
 	rpcPrefix,
+	useRouterContext,
 } from "virtual:slotform-screens";
-import { useQueryClient } from "@slotform/query/tanstack-query";
 import type { StoryObj } from "@storybook/react-vite";
 import {
 	createMemoryHistory,
@@ -22,8 +22,6 @@ import { paramsFor, routeUrl, withSearch } from "./route.ts";
 
 type Story = { state: ScreenState; params: Record<string, string> };
 
-const standIn = { queryClient: undefined as never };
-
 const searchOverride = (
 	import.meta as { env?: Record<string, string | undefined> }
 ).env?.SLOTFORM_SCREENS_SEARCH;
@@ -32,7 +30,7 @@ function routerAt(routeId: string) {
 	const probe = createRouter({
 		routeTree,
 		history: createMemoryHistory(),
-		context: standIn,
+		context: undefined as never,
 	});
 	const route = (
 		probe.routesById as Record<string, { fullPath: string } | undefined>
@@ -45,7 +43,7 @@ function routerAt(routeId: string) {
 	const router = createRouter({
 		routeTree,
 		history: createMemoryHistory({ initialEntries: [url] }),
-		context: standIn,
+		context: undefined as never,
 	});
 	bindRouter(router);
 	return router;
@@ -56,8 +54,7 @@ function Screen({ routeId, story }: { routeId: string; story: Story }) {
 		setStory({ channels: fixtures?.channels, ...story });
 		return routerAt(routeId);
 	});
-	const queryClient = useQueryClient();
-	return <RouterProvider router={router} context={{ queryClient }} />;
+	return <RouterProvider router={router} context={useRouterContext()} />;
 }
 
 export function screenStory(

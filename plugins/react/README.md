@@ -10,7 +10,7 @@ React framework plugin for the `slotform` framework: React on Vite with the Reac
 slotform add react
 ```
 
-The consumer declares `react`, `react-dom`, `@types/react` and `@types/react-dom` (`slotform init` writes them), `@tanstack/react-router` and `@tanstack/react-query` (the plugin's `dependencies`), and `@vitejs/plugin-react`, `@tanstack/router-plugin`, `@tanstack/router-generator` (an optional peer of the plugin, which `slotform generate` writes the route tree with), `@rolldown/plugin-babel`, `@babel/core` and `babel-plugin-react-compiler` (its `devDependencies`), since the generated vite config imports them and the React Compiler preset resolves the compiler from the consumer.
+The consumer declares `react`, `react-dom`, `@types/react` and `@types/react-dom` (`slotform init` writes them), `@tanstack/react-router` (the plugin's `dependencies`; `query` adds `@tanstack/react-query`), and `@vitejs/plugin-react`, `@tanstack/router-plugin`, `@tanstack/router-generator` (an optional peer of the plugin, which `slotform generate` writes the route tree with), `@rolldown/plugin-babel`, `@babel/core` and `babel-plugin-react-compiler` (its `devDependencies`), since the generated vite config imports them and the React Compiler preset resolves the compiler from the consumer.
 
 ## Guide
 

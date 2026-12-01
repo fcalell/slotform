@@ -10,6 +10,7 @@ export const query = plugin("query", {
 
 	dependencies: {
 		"@orpc/tanstack-query": "^1.16.2",
+		"@tanstack/react-query": "^5.107.1",
 	},
 
 	guide: [
@@ -66,8 +67,13 @@ export const query = plugin("query", {
 				order: 2,
 			}),
 		),
+		react.slots.routerContext.contribute(() => ({
+			source: "@slotform/query/tanstack-query",
+			name: "useRouterContext",
+		})),
 		vite.slots.optimizeExclude.contribute(() => [
 			"@slotform/query/tanstack-query",
 		]),
+		vite.slots.resolveDedupe.contribute(() => ["@tanstack/react-query"]),
 	],
 });

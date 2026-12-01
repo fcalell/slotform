@@ -12,6 +12,7 @@ declare module "virtual:slotform-screens" {
 	export const previewGlobals: PreviewGlobal[];
 	export const handlers: (RequestHandler | WebSocketHandler)[];
 	export function bindRouter(router: unknown): void;
+	export function useRouterContext(): object | undefined;
 }
 
 declare module "virtual:slotform-providers" {
