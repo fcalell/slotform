@@ -97,7 +97,7 @@ export type ShellGroup = ShellPlainGroup | ShellSwitchedGroup;
 /** The app's frame. */
 export interface ShellProps extends Closed {
 	/** The plain places, in order, over the groups, and the footer places (`end`); the one at the current route is selected. */
-	places: readonly PlaceSpec[];
+	places?: readonly PlaceSpec[];
 	/** The sections after the plain places, in order. */
 	groups?: readonly ShellGroup[];
 	/** A `Banner` over the column, at the page inset. */
@@ -120,7 +120,7 @@ function placesOf(group: ShellGroup): Datum<readonly PlaceSpec[]> {
 
 /** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing. */
 export function Shell({
-	places,
+	places = [],
 	groups,
 	banner,
 	switcher,
@@ -140,14 +140,15 @@ export function Shell({
 	);
 	const drawn = useSelections(owned);
 	const held = drawn.map((each) => (each.painted ? [] : each.value));
-	const trail = placeTrail([...places, ...held.flat()], at);
+	const plain = places.filter((one) => !one.end);
+	const ends = places.filter((one) => one.end);
+	const tree = [...plain, ...held.flat(), ...ends];
+	const trail = placeTrail(tree, at);
 	const { here } = trailEnds(trail);
 	const route = here?.route;
 	const lockup = useLockup();
-	const first = places.find((spec) => isPage(spec.route));
+	const first = tree.find((spec) => isPage(spec.route));
 	const home = first && { label: first.label, href: first.route };
-	const plain = places.filter((one) => !one.end);
-	const ends = places.filter((one) => one.end);
 	const close = () => setOpenAt(undefined);
 	const lead = leadOf(switcher, lockup);
 	const onPlace = touch ? close : undefined;
