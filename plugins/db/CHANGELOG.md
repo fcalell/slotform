@@ -1,5 +1,16 @@
 # @slotform/db
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [8d60035]
+  - @slotform/screens@0.3.0
+  - @slotform/node@0.3.0
+  - @slotform/cloudflare@0.3.0
+  - @slotform/cli@0.3.0
+  - @slotform/api@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
