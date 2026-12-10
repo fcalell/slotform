@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
 	existsSync,
 	mkdirSync,
@@ -13,9 +14,10 @@ import { pathToFileURL } from "node:url";
 import { GENERATED_DIR } from "@slotform/cli";
 import { FIXTURE_PREFIX } from "../serve/controls.ts";
 import type { ServeEnv, ServeRun, ServeStep, ServeTarget } from "../types.ts";
-import { startServer } from "./serve-process.ts";
+import { nodeWatchArgs, startServer } from "./serve-process.ts";
 
 const SEED_FILE = "src/app/seed.ts";
+const INTERRUPTED = new Error("slotform screens serve: interrupted");
 
 interface ServeInputs {
 	cwd: string;
@@ -68,6 +70,47 @@ function buildClient(
 		);
 }
 
+async function watchClient(
+	serve: ServeRun,
+	vite: string,
+	port: number,
+	env: NodeJS.ProcessEnv,
+): Promise<() => Promise<void>> {
+	const config = join(GENERATED_DIR, `serve-${port}.vite.config.mjs`);
+	const file = join(serve.cwd, config);
+	const target = `http://127.0.0.1:${serve.port}`;
+	const listen = { port, strictPort: true, host: "127.0.0.1" };
+	writeFileSync(
+		file,
+		[
+			'import { mergeConfig } from "vite";',
+			'import base from "./vite.config.ts";',
+			`const target = ${JSON.stringify(target)};`,
+			`const paths = [...Object.entries(base.server?.proxy ?? {}), [${JSON.stringify(FIXTURE_PREFIX)}, {}]];`,
+			"const proxy = Object.fromEntries(paths.map(([path, entry]) => [path, { ...entry, target }]));",
+			`export default mergeConfig(base, { server: { ...${JSON.stringify(listen)}, proxy } });`,
+			"",
+		].join("\n"),
+	);
+	try {
+		const stop = await startServer(
+			serve,
+			"vite",
+			process.execPath,
+			[vite, "dev", "--config", config],
+			env,
+			port,
+		);
+		return async () => {
+			await stop();
+			rmSync(file, { force: true });
+		};
+	} catch (error) {
+		rmSync(file, { force: true });
+		throw error;
+	}
+}
+
 async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
 	const link = `${FIXTURE_PREFIX}/link`;
 	const answer = await fetch(`${serve.url}${link}`, { redirect: "manual" });
@@ -95,60 +138,69 @@ async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
 
 export async function serve(inputs: ServeInputs): Promise<void> {
 	const { cwd, flags, steps, envs, controls, targets, rpc, vite } = inputs;
+	const watch = flags.watch === true;
+	const dev = watch ? vite : null;
+	const build = watch ? null : vite;
+	if (watch && !dev)
+		throw new Error("slotform screens serve --watch needs the vite plugin");
 	const dir = mkdtempSync(join(tmpdir(), "slotform-serve-"));
 	const state = join(dir, "state");
 	mkdirSync(state);
-	let stop: (() => Promise<void>) | null = null;
+	const stops: Array<() => Promise<void>> = [];
 	let cleaning: Promise<void> | undefined;
 	const cleanup = () =>
 		(cleaning ??= (async () => {
-			await stop?.();
+			await Promise.all(stops.map((stop) => stop()));
 			if (flags.keep === true)
 				console.log(`slotform screens serve: kept ${dir}`);
 			else rmSync(dir, { recursive: true, force: true });
 		})());
 
+	const ending = new AbortController();
+	const ended = once(ending.signal, "abort");
 	for (const signal of ["SIGINT", "SIGTERM"] as const)
-		process.on(signal, () =>
-			cleanup().then(
-				() => process.exit(0),
-				(error) => {
-					console.error(error);
-					process.exit(1);
-				},
-			),
-		);
+		process.on(signal, () => ending.abort(INTERRUPTED));
 
 	try {
-		const port = typeof flags.port === "number" ? flags.port : await freePort();
-		const url = `http://localhost:${port}`;
+		const open = typeof flags.port === "number" ? flags.port : await freePort();
+		const port = watch ? await freePort() : open;
+		const url = `http://localhost:${open}`;
 		const run: ServeRun = {
 			cwd,
 			dir,
 			state,
-			client: vite ? join(dir, "client") : null,
+			client: build ? join(dir, "client") : null,
 			port,
 			url,
-			env: { SLOTFORM_SERVE_DIR: dir, SLOTFORM_SERVE_PORT: String(port) },
+			env: {
+				SLOTFORM_SERVE_DIR: dir,
+				SLOTFORM_SERVE_PORT: String(port),
+				SLOTFORM_SERVE_URL: url,
+			},
 			controls,
+			watch,
+			ending,
 		};
-		if (vite) buildClient(run, vite, inputs.env);
+		if (build) buildClient(run, build, inputs.env);
 		for (const env of envs) Object.assign(run.env, env({ url }));
 		for (const step of steps) await step.run(run);
 
 		if (typeof flags.entry === "string") {
-			stop = await startServer(
-				run,
-				"server",
-				process.execPath,
-				[flags.entry],
-				inputs.env,
+			stops.push(
+				await startServer(
+					run,
+					"server",
+					process.execPath,
+					[...nodeWatchArgs(run), flags.entry],
+					inputs.env,
+				),
 			);
 		} else {
 			const target = targets[0];
 			if (!target) throw new Error("no deploy target in the config to serve");
-			stop = await target.start(run);
+			stops.push(await target.start(run));
 		}
+		if (dev) stops.push(await watchClient(run, dev, open, inputs.env));
 
 		const seedFile = join(cwd, SEED_FILE);
 		if (existsSync(seedFile)) {
@@ -167,7 +219,10 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 			JSON.stringify({ url, pid: process.pid }),
 		);
 		console.log(`slotform screens serve: ${url}`);
-		await new Promise<void>(() => {});
+		await ended;
+		throw ending.signal.reason;
+	} catch (error) {
+		if (error !== INTERRUPTED) throw error;
 	} finally {
 		await cleanup();
 	}

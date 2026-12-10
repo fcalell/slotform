@@ -6,7 +6,7 @@ import type { ContributionCtx, Slot } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { screens } from "@slotform/screens";
-import { startServer } from "@slotform/screens/node";
+import { nodeWatchArgs, startServer } from "@slotform/screens/node";
 import { FIXTURE_PREFIX } from "@slotform/screens/serve";
 import { vite } from "@slotform/vite";
 import { generateServiceBarrel, hasServiceFiles } from "./node/barrel.ts";
@@ -328,7 +328,7 @@ export const node = plugin("node", {
 						serve,
 						"node",
 						process.execPath,
-						[join(GENERATED_DIR, server)],
+						[...nodeWatchArgs(serve), join(GENERATED_DIR, server)],
 						{ ...ctx.env, ...devEnv(declared, ctx.env) },
 					);
 					return async () => {

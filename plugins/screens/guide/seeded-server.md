@@ -19,7 +19,18 @@ from `src/schema/seed.ts` as every database is, starts the server on a free port
 prints the one line and stays in the foreground. Ctrl-C (or SIGTERM) stops it and deletes its
 scratch directory in the OS tmp dir, which `--keep` leaves; `{ url, pid }` is `serve.json` in it.
 Two runs at once never collide. A database without a committed migration fails the run: `slotform db
-generate` first.
+generate` first. A server that stops ends the run with the last lines of its log.
+
+## Working on the app
+
+`--watch` is the same run for someone editing the app: Vite's dev server answers on the printed
+port, so a saved screen reloads in the browser, and it passes the worker's paths, `/ws` and
+`/fixture` to the server, which runs under `node --watch` on a second port and restarts on a saved
+server file, on the same scratch state. Both write to the terminal. `--port` fixes the printed port.
+
+```bash
+slotform screens serve --watch --port 8790
+```
 
 ## The app's seed
 
@@ -59,6 +70,6 @@ worker: `fixtureControls(worker, ...extra)` from `@slotform/screens/serve`, wher
 
 `--entry <file>` is for a server that needs fakes injected (its own `startNodeServer`, given `env: process.env`, a fake
 adapter). The command still owns the directory, the port and the printed line, and runs the file
-with `SLOTFORM_SERVE_DIR` and `SLOTFORM_SERVE_PORT` set; the file puts its state in that directory,
-listens on that port, and wraps its worker with `fixtureControls` (passing `link` from `@slotform/auth/serve` for an app with email codes; a Node server lists
+with `SLOTFORM_SERVE_DIR`, `SLOTFORM_SERVE_PORT` and `SLOTFORM_SERVE_URL` set; the file puts its state in that directory,
+listens on that port, admits that URL as its origin (under `--watch` it is Vite's, on another port), and wraps its worker with `fixtureControls` (passing `link` from `@slotform/auth/serve` for an app with email codes; a Node server lists
 `fixtureSockets` of `@slotform/node/serve` in its `services` for the socket control).

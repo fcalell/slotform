@@ -25,29 +25,39 @@ export async function startServer(
 	command: string,
 	args: string[],
 	env: NodeJS.ProcessEnv,
+	port = serve.port,
 ): Promise<() => Promise<void>> {
 	const logFile = join(serve.dir, `${name}.log`);
 	const log = openSync(logFile, "a");
 	const child: ChildProcess = spawn(command, args, {
 		cwd: serve.cwd,
-		stdio: ["ignore", log, log],
+		stdio: serve.watch ? "inherit" : ["ignore", log, log],
 		env: { ...env, ...serve.env },
 		detached: true,
 	});
 	closeSync(log);
+	const tail = () =>
+		readFileSync(logFile, "utf8").trim().split("\n").slice(-20).join("\n");
 	let exited = false;
+	let stopping = false;
+	let answered = false;
 	const done = new Promise<void>((resolve) => {
-		child.once("exit", () => {
+		const end = () => {
 			exited = true;
 			resolve();
-		});
-		child.once("error", () => {
-			exited = true;
-			resolve();
-		});
+			if (answered && !stopping) {
+				const last = tail();
+				serve.ending.abort(
+					new Error(`${name} stopped${last ? `:\n${last}` : ""}`),
+				);
+			}
+		};
+		child.once("exit", end);
+		child.once("error", end);
 	});
 	const { pid } = child;
 	const stop = async () => {
+		stopping = true;
 		if (exited || pid === undefined) return;
 		const group = (signal: NodeJS.Signals) => {
 			try {
@@ -61,15 +71,23 @@ export async function startServer(
 	};
 
 	const deadline = Date.now() + READY_MS;
-	while (!(await listening(serve.port))) {
+	while (!(await listening(port))) {
+		const { signal } = serve.ending;
+		if (signal.aborted) {
+			await stop();
+			throw signal.reason;
+		}
 		if (exited || Date.now() > deadline) {
 			await stop();
-			const tail = readFileSync(logFile, "utf8").trim().split("\n").slice(-20);
 			throw new Error(
-				`${name} ${exited ? "stopped" : "did not answer"} on port ${serve.port}:\n${tail.join("\n")}`,
+				`${name} ${exited ? "stopped" : "did not answer"} on port ${port}:\n${tail()}`,
 			);
 		}
 		await sleep(150);
 	}
+	answered = true;
 	return stop;
 }
+
+export const nodeWatchArgs = (serve: ServeRun): string[] =>
+	serve.watch ? ["--watch", "--watch-preserve-output"] : [];

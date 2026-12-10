@@ -36,6 +36,8 @@ export interface ServeRun {
 	url: string;
 	env: Record<string, string>;
 	controls: string[];
+	watch: boolean;
+	ending: AbortController;
 }
 
 export interface ServeStep {

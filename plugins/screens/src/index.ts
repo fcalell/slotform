@@ -432,6 +432,12 @@ export const screens = plugin("screens", {
 					description: "Leave the scratch directory when the run ends",
 					default: false,
 				},
+				watch: {
+					type: "boolean" as const,
+					description:
+						"Serve the web client from Vite's dev server and restart the server on an edit, for working on the app",
+					default: false,
+				},
 			},
 			handler: async (ctx, flags) => {
 				await ctx.generate();
