@@ -125,4 +125,4 @@ export const STREAM_IN =
 export const STREAM_LATEST =
 	"transition-[opacity,translate] duration-fast ease-out starting:opacity-0 starting:translate-y-gap data-[leaving]:ease-in data-[leaving]:opacity-0 data-[leaving]:translate-y-gap";
 
-export const THREAD_COLUMN = "w-full max-w-measure";
+export const THREAD_COLUMN = "w-full max-w-reading self-center";

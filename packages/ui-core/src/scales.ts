@@ -29,11 +29,7 @@ function roundEven(value: number): number {
 }
 
 function bodyOf(density: Density, size = KNOB_DEFAULTS.size): number {
-	if (density === "desktop") return size;
-	return Math.max(
-		BODY_SIZE.touch,
-		Math.round((size * BODY_SIZE[density]) / BODY_SIZE.desktop),
-	);
+	return density === "desktop" ? size : Math.max(BODY_SIZE.touch, size);
 }
 
 export function sizeOf(

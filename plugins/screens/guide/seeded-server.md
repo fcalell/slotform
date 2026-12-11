@@ -32,6 +32,15 @@ server file, on the same scratch state. Both write to the terminal. `--port` fix
 slotform screens serve --watch --port 8790
 ```
 
+`--server <url>` puts the same Vite in front of a server that already runs, for working on the app
+against real state: no server is started, built or seeded, and the worker's paths and `/ws` go to
+that URL. The server has to admit the printed address as an origin, a [listener](../../node/guide/server.md#hosts-and-listeners)
+of its own, say.
+
+```bash
+slotform screens serve --watch --port 8791 --server http://127.0.0.1:8792
+```
+
 ## The app's seed
 
 The app's seed is `src/app/seed.ts`, run once the server answers. `client` is the app's typed API

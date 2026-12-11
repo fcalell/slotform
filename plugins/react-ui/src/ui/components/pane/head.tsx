@@ -49,7 +49,6 @@ import type { PickOneProps } from "../picker/index.tsx";
 import { ContextPick, type Folded } from "./context.tsx";
 
 const ALONE = "[display:var(--pane-back,flex)]";
-const BESIDE = "[display:var(--pane-close,none)]";
 const EXPAND = "[display:var(--pane-expand,none)]";
 const HEAD = "flex flex-col";
 const ROW = "flex items-center";
@@ -96,9 +95,9 @@ export function PaneHead(
 		titleId?: string;
 		/** What the bar draws: the Pane's title, or the place of a record. */
 		title: Datum<Run>;
-		/** A record's way back, to the place's Pane as it stood: Back or Close. The place's Pane has none. */
+		/** A record's way back, to the place's Pane as it stood, drawn as Back where the record's Pane stands alone. The place's Pane has none. */
 		back?: Route;
-		/** A record's Expand act, which folds the place's Pane away and, `expanded`, stands as Collapse. */
+		/** A record's Expand act, before the acts, which folds the place's Pane away and, `expanded`, stands as Collapse; given for a record's Pane that asks for it. */
 		expand?: { expanded: boolean; onAct: () => void };
 		/** The Pane's frame, whose busy mark and state line the bar draws. */
 		frame: Frame;
@@ -180,12 +179,6 @@ export function PaneHead(
 	);
 	const items: readonly MenuEntry[] = [...folded, ...own];
 	const named = name.painted ? "" : partText(name.value);
-	const close =
-		back === undefined || frame.shape === "missing" ? null : (
-			<span className={BESIDE}>
-				<IconButtonLink icon="X" label={words.close} href={back} />
-			</span>
-		);
 	const widen =
 		expand === undefined || gone ? null : (
 			<span className={EXPAND}>
@@ -212,6 +205,7 @@ export function PaneHead(
 		) : null;
 	const end = (folded?: Folded) => (
 		<span className={ACTS}>
+			{widen}
 			{gone ? null : standing}
 			{folded ? (
 				<>
@@ -227,8 +221,6 @@ export function PaneHead(
 			) : (
 				overflow
 			)}
-			{widen}
-			{close}
 		</span>
 	);
 	const nameless = drawsNoName(name);

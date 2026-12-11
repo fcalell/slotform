@@ -97,7 +97,7 @@ function parentOf(): string | undefined {
 	const matches = bound?.state.matches;
 	const routes = bound?.routesById;
 	if (!matches || !routes) return undefined;
-	const page = matches.at(-1)?.pathname;
+	const page = matches.at(-1)?.pathname.replace(/(?<=.)\/$/, "");
 	for (let at = matches.length - 2; at >= 0; at--) {
 		const match = matches[at];
 		if (!match || match.pathname === page) continue;

@@ -118,6 +118,7 @@ export const WIDE_SPANS =
 	"[&>[data-wide]]:col-span-full [&>:has([data-wide])]:col-span-full";
 export const ROWS = `${ROWS_HOST} grid-cols-[fit-content(var(--container-measure-short))_minmax(0,1fr)] [.rows-host>&]:grid-cols-subgrid col-span-2 *:col-span-2 ${WIDE_SPANS} gap-x-0`;
 export const CARD_ROWS = `${CARD} ${ROWS}`;
+export const CARD_CLIPS = "card-clips overflow-hidden";
 export const BAR_HEIGHT =
 	"min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
 export const CAPTION_LABEL =

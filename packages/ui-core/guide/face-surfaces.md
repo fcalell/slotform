@@ -19,7 +19,7 @@ sheet, toast), soft, never offset.
 
 ## Corners
 
-`rounded-control` (6 px at the default `radius`) on a control, a pill and a row's wash; `rounded-sheet` (8 px at the default `radius`) on a sheet, a card, a popover
+`rounded-control` (6 px at the default `radius`) on a control, a pill and a row's wash (square in a section's card, whose own corners cut it); `rounded-sheet` (8 px at the default `radius`) on a sheet, a card, a popover
 and a centred sheet; a dot and an avatar are round. No pill is fully rounded.
 
 ## Controls

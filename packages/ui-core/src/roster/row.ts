@@ -3,7 +3,7 @@ import type { ChipFamily } from "../tokens.ts";
 import { ANSWER, matrix, ROW_WASH } from "./shared.ts";
 
 const ROW = matrix({
-	base: `gap-gap px-pad py-gap rounded-row ${ANSWER}`,
+	base: `gap-gap px-pad py-gap rounded-row in-[.card-clips]:rounded-none ${ANSWER}`,
 	variants: {
 		state: ROW_WASH,
 	},

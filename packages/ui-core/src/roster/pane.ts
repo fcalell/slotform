@@ -56,5 +56,10 @@ export const ROWS_MEASURED = `${ROWS_HOST} [grid-template-columns:fit-content(va
 
 export const PAGE_TITLE_FLOOR = "min-w-2/5 basis-0";
 
+export const PAGE_BODY_UNDER_FLOAT =
+	"place-max-tablet:pb-[calc(var(--spacing-control)+2*var(--spacing-page))]";
+export const PAGE_FLOAT = "p-page";
+export const PAGE_FLOAT_ACT = "rounded-control shadow-float";
+
 export const FOOT_DOCKED =
 	"border-t border-edge-raised bg-raised px-page py-gap max-h-full min-h-0";

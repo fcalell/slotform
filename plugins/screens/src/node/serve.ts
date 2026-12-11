@@ -74,11 +74,11 @@ async function watchClient(
 	serve: ServeRun,
 	vite: string,
 	port: number,
+	target: string,
 	env: NodeJS.ProcessEnv,
 ): Promise<() => Promise<void>> {
 	const config = join(GENERATED_DIR, `serve-${port}.vite.config.mjs`);
 	const file = join(serve.cwd, config);
-	const target = `http://127.0.0.1:${serve.port}`;
 	const listen = { port, strictPort: true, host: "127.0.0.1" };
 	writeFileSync(
 		file,
@@ -111,6 +111,39 @@ async function watchClient(
 	}
 }
 
+async function startSeeded(
+	run: ServeRun,
+	inputs: ServeInputs,
+	build: string | null,
+): Promise<() => Promise<void>> {
+	const { flags, steps, envs, targets } = inputs;
+	if (build) buildClient(run, build, inputs.env);
+	for (const env of envs) Object.assign(run.env, env({ url: run.url }));
+	for (const step of steps) await step.run(run);
+	if (typeof flags.entry === "string")
+		return startServer(
+			run,
+			"server",
+			process.execPath,
+			[...nodeWatchArgs(run), flags.entry],
+			inputs.env,
+		);
+	const target = targets[0];
+	if (!target) throw new Error("no deploy target in the config to serve");
+	return target.start(run);
+}
+
+async function seed(run: ServeRun, rpc: string | null): Promise<void> {
+	const seedFile = join(run.cwd, SEED_FILE);
+	if (!existsSync(seedFile)) return;
+	const { default: fill }: { default: unknown } = await import(
+		pathToFileURL(seedFile).href
+	);
+	if (typeof fill !== "function")
+		throw new Error(`${SEED_FILE} must export default defineServeSeed(...)`);
+	await fill(await seedContext(run, rpc, run.dir));
+}
+
 async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
 	const link = `${FIXTURE_PREFIX}/link`;
 	const answer = await fetch(`${serve.url}${link}`, { redirect: "manual" });
@@ -137,8 +170,12 @@ async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
 }
 
 export async function serve(inputs: ServeInputs): Promise<void> {
-	const { cwd, flags, steps, envs, controls, targets, rpc, vite } = inputs;
+	const { cwd, flags, controls, rpc, vite } = inputs;
 	const watch = flags.watch === true;
+	const server =
+		typeof flags.server === "string" ? new URL(flags.server).origin : null;
+	if (server && !watch)
+		throw new Error("slotform screens serve --server needs --watch");
 	const dev = watch ? vite : null;
 	const build = watch ? null : vite;
 	if (watch && !dev)
@@ -181,38 +218,18 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 			watch,
 			ending,
 		};
-		if (build) buildClient(run, build, inputs.env);
-		for (const env of envs) Object.assign(run.env, env({ url }));
-		for (const step of steps) await step.run(run);
-
-		if (typeof flags.entry === "string") {
+		if (!server) stops.push(await startSeeded(run, inputs, build));
+		if (dev)
 			stops.push(
-				await startServer(
+				await watchClient(
 					run,
-					"server",
-					process.execPath,
-					[...nodeWatchArgs(run), flags.entry],
+					dev,
+					open,
+					server ?? `http://127.0.0.1:${port}`,
 					inputs.env,
 				),
 			);
-		} else {
-			const target = targets[0];
-			if (!target) throw new Error("no deploy target in the config to serve");
-			stops.push(await target.start(run));
-		}
-		if (dev) stops.push(await watchClient(run, dev, open, inputs.env));
-
-		const seedFile = join(cwd, SEED_FILE);
-		if (existsSync(seedFile)) {
-			const { default: seed }: { default: unknown } = await import(
-				pathToFileURL(seedFile).href
-			);
-			if (typeof seed !== "function")
-				throw new Error(
-					`${SEED_FILE} must export default defineServeSeed(...)`,
-				);
-			await seed(await seedContext(run, rpc, dir));
-		}
+		if (!server) await seed(run, rpc);
 
 		writeFileSync(
 			join(dir, "serve.json"),

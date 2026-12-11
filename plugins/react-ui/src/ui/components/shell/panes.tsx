@@ -4,13 +4,15 @@ import { type PaneKind, PanesContainer } from "../../lib/container.ts";
 
 const PLACE = "@container/place flex grow min-h-0 min-w-0";
 const SHARE =
-	"[&>[data-page]:not(:last-of-type)]:w-list [&>[data-page]:not(:last-of-type)]:min-w-region-min [&>[data-page]:not(:last-of-type)]:shrink [&>[data-page]:not(:last-of-type)]:grow-0 [&>[data-page]:not(:last-of-type)]:basis-auto [&>[data-page]:not(:last-of-type)]:border-e [&>[data-page]:not(:last-of-type)]:border-edge place-tablet:[&>[data-page]:last-of-type:not(:first-of-type)]:min-w-[min(var(--container-list),calc(100%-var(--container-region-min)))]";
+	"[&>[data-page]:not(:last-of-type)]:w-[calc(var(--container-reading)+2*var(--spacing-page))] [&>[data-page]:not(:last-of-type)]:min-w-region-min [&>[data-page]:not(:last-of-type)]:shrink [&>[data-page]:not(:last-of-type)]:grow-0 [&>[data-page]:not(:last-of-type)]:basis-auto [&>[data-page]:not(:last-of-type)]:border-e [&>[data-page]:not(:last-of-type)]:border-edge place-tablet:[&>[data-page]:last-of-type:not(:first-of-type)]:basis-[calc(var(--container-reading)+2*var(--spacing-page))] place-tablet:[&>[data-page]:last-of-type:not(:first-of-type)]:min-w-[min(var(--container-list),calc(100%-var(--container-region-min)))]";
 const CANVAS =
 	"[&>[data-page][data-fill]:not(:last-of-type):has([data-wide])]:grow [&>[data-page][data-fill]:not(:last-of-type):has([data-wide])]:basis-0 place-tablet:[&>[data-fill]:has([data-wide])+[data-page]:last-of-type:not([data-expanded])]:grow-0 place-tablet:[&>[data-fill]:has([data-wide])+[data-page]:last-of-type:not([data-expanded])]:basis-auto place-tablet:[&>[data-fill]:has([data-wide])+[data-page]:last-of-type:not([data-expanded])]:w-list";
 const FOLD =
-	"place-max-tablet:[&>[data-page]:not(:last-of-type)]:hidden [&>[data-page]:has(~[data-expanded])]:hidden";
+	"place-max-tablet:[&>[data-page]:not(:last-of-type):not(:has(~[data-standing]))]:hidden [&>[data-page]:has(~[data-expanded])]:hidden";
 const ACTS =
-	"[&>[data-page]]:[--pane-back:none] [&>[data-page]]:[--pane-close:flex] [&>[data-page]]:[--pane-expand:none] [&>[data-page]:not(:first-of-type)]:[--pane-expand:flex] place-max-tablet:[&>[data-page]]:[--pane-back:flex] place-max-tablet:[&>[data-page]]:[--pane-close:none] place-max-tablet:[&>[data-page]:not(:first-of-type)]:[--pane-expand:none]";
+	"[&>[data-page]]:[--pane-back:none] [&>[data-page]]:[--pane-expand:none] [&>[data-page]:not(:first-of-type)]:[--pane-expand:flex] place-max-tablet:[&>[data-page]]:[--pane-back:flex] place-max-tablet:[&>[data-page]:not(:first-of-type)]:[--pane-expand:none]";
+const STANDING =
+	"place-max-tablet:[&>[data-page]:not(:last-of-type):has(~[data-standing])]:w-full place-max-tablet:[&>[data-page]:not(:last-of-type):has(~[data-standing])]:grow place-max-tablet:[&>[data-page]:not(:last-of-type):has(~[data-standing])]:border-e-0 place-max-tablet:[&>[data-standing]:not(:first-of-type)]:hidden";
 const TRAIL = "[&>[data-page]:not(:last-of-type)]:[--pane-trail:none]";
 
 const NAME = "sr-only";
@@ -28,7 +30,7 @@ export function Panes(props: {
 	);
 	return (
 		<PanesContainer value={frame}>
-			<div className={cn(PLACE, SHARE, CANVAS, FOLD, ACTS, TRAIL)}>
+			<div className={cn(PLACE, SHARE, CANVAS, FOLD, STANDING, ACTS, TRAIL)}>
 				{props.title ? <h1 className={NAME}>{props.title}</h1> : null}
 				{props.children}
 			</div>

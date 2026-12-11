@@ -438,6 +438,11 @@ export const screens = plugin("screens", {
 						"Serve the web client from Vite's dev server and restart the server on an edit, for working on the app",
 					default: false,
 				},
+				server: {
+					type: "string" as const,
+					description:
+						"With --watch, a server already running, as its URL: Vite passes the worker's paths to it, and no server is started or seeded",
+				},
 			},
 			handler: async (ctx, flags) => {
 				await ctx.generate();

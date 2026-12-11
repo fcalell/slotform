@@ -22,7 +22,10 @@ import {
 } from "./row.ts";
 
 const TREE = "flex flex-col";
-const HIT = "flex items-center gap-gap grow min-w-0";
+const ROW = "relative";
+const HIT =
+	"flex items-center gap-gap grow min-w-0 after:absolute after:inset-0";
+const OVER_HIT = "relative flex";
 
 const childrenOf = (spec: PlaceSpec) => spec.children;
 const keyOf = (spec: PlaceSpec) => spec.route;
@@ -180,6 +183,7 @@ function TreeRow(props: {
 			className={cn(
 				placeRow({ state }),
 				NAV_ROW_BOX,
+				ROW,
 				current ? ROW_SELECTED_PRESS : PRESS_WASH,
 				over && DROP_ON,
 			)}
@@ -212,13 +216,15 @@ function TreeRow(props: {
 				) : null}
 			</a>
 			{branch ? (
-				<IconButtonBase
-					icon="ChevronDown"
-					open={open}
-					label={`${open ? words.collapse : words.expand} ${spec.label}`}
-					tabIndex={-1}
-					onClick={onToggle}
-				/>
+				<span className={OVER_HIT}>
+					<IconButtonBase
+						icon="ChevronDown"
+						open={open}
+						label={`${open ? words.collapse : words.expand} ${spec.label}`}
+						tabIndex={-1}
+						onClick={onToggle}
+					/>
+				</span>
 			) : null}
 		</div>
 	);

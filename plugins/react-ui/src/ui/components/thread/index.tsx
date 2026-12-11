@@ -297,6 +297,7 @@ export function Thread<T, P extends ProcedureCall = ProcedureCall>(
 		<div
 			ref={foot ? region.ref : undefined}
 			data-still={stillOf(frame)}
+			data-thread=""
 			className={cn(FILL, THREAD)}
 		>
 			<div className={REGION}>

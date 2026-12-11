@@ -6,12 +6,14 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 | --- | --- |
 | `title` | the record's name, a short phrase or a selection of its read, on a record's Pane; the place's Pane takes none, the place's name titles it |
 | `record` | `{ overline, facts, description, image }`, the record's head, given with `title` |
+| `expand` | on a record's Pane: its bar leads the acts with Expand, which folds the place's Pane away so the record takes the Panes, and Collapse, which brings it back; for a record that wants the width (a Canvas) |
 | `noun` | the record's kind ("project"), for "Couldn't find this project." and the failed bar's name |
 | `missing` | the sentence in place of the one `noun` words, when the read answers not found |
 | `acts` | icon acts (`IconAct`, `IconLinkAct`) in the bar, the one used most first |
 | `more` | the acts past them, in the bar's menu |
 | `context` | a `Picker`'s props but `fit`, for a page read in a context the viewer picks (Live, a change set, a version), drawn as a pill after the title |
 | `state` | the context's tone, a dot before the pick's label: `active` for Live, `attention` for a draft, `idle` for a version |
+| `float` | the place's one act that floats over the bottom end of the body, a link with an icon and a label, drawn only where the Pane stands alone below `tablet`: the way to what stands beside it on a wider screen |
 | `foot` | what docks under the body, the body scrolling under it |
 | `sheet` | a task that docks in the foot's place while it is `open`; closing hands focus back to the foot's input |
 | `read` | the frame's read (`node_modules/@slotform/ui-core/guide/frames.md`) |

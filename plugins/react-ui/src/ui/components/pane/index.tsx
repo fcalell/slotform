@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import type { Run } from "@slotform/ui-core/descriptors";
+import type { IconLinkAct, Run } from "@slotform/ui-core/descriptors";
 import type { ProcedureCall } from "@slotform/ui-core/form";
 import {
 	FrameHolds,
@@ -17,7 +17,10 @@ import {
 	FOOT_DOCKED,
 	PAGE_BODY,
 	PAGE_BODY_OVER_FOOT,
+	PAGE_BODY_UNDER_FLOAT,
 	PAGE_BODY_UNDER_TOAST,
+	PAGE_FLOAT,
+	PAGE_FLOAT_ACT,
 	ROWS_MEASURED,
 } from "@slotform/ui-core/roster/pane";
 import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
@@ -46,6 +49,7 @@ import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
+import { Button } from "../button/index.tsx";
 import { ItemHeaderBase, type ItemHeaderParts } from "../item-header/base.tsx";
 import { SheetDocked } from "../sheet/docked.tsx";
 import type { SheetProps } from "../sheet/index.tsx";
@@ -58,10 +62,13 @@ const BODY = `grow min-h-0 ${SCROLL_Y}`;
 const GRID = "auto-rows-max content-start";
 const FLEX = "flex flex-col";
 const MEASURED =
-	"*:max-w-reading [&>[data-wide]]:max-w-none [&>:has([data-wide])]:max-w-none";
+	"*:max-w-reading [&>[data-wide]]:max-w-none [&>:has([data-wide])]:max-w-none [&>[data-thread]]:max-w-none";
 const REGION = "flex flex-col grow min-h-0";
 const DOCKED =
 	"flex flex-col items-center shrink-0 empty:hidden [anchor-name:--docked-foot]";
+const FLOAT_ANCHOR = "relative h-0 shrink-0 hidden place-max-tablet:block";
+const FLOAT = "absolute bottom-0 end-0 flex";
+const FLOAT_ACT = "flex";
 const FOOT_WIDE = "has-[[data-wide]]:[--foot-column:100%]";
 
 export type { RecordFact } from "@slotform/ui-core/descriptors";
@@ -75,17 +82,23 @@ type PaneKindProps<V extends string | null> =
 			title?: never;
 			/** Not given with `title`. */
 			record?: undefined;
+			/** Not given without `record`. */
+			expand?: never;
 	  }
 	| {
 			/** The record's name, in the bar and over its head (a short phrase; wraps). */
 			title: Datum<Run>;
 			/** The parts of the record's head under the bar, given with `title`. */
 			record: RecordHead<V>;
+			/** The record's bar leads its acts with Expand, which folds the place's Pane away so the record takes the Panes, and Collapse, which brings it back: for a record that wants the width (a Canvas, a wide Table). */
+			expand?: boolean;
 	  };
 
 interface PaneBase<P extends ProcedureCall> extends Closed, PaneBar {
 	/** The sentence the Pane's page says when its read answers not found, in place of the one `noun` words (a sentence, ending in a full stop). */
 	missing?: string;
+	/** The place's one act that floats over the bottom end of the body where the Pane stands alone below `tablet`: the way to what stands beside it on a wider screen. */
+	float?: IconLinkAct;
 	/** What docks at the Pane's foot, the body scrolling under it: a `Table`'s chosen bar, or a `Thread`'s composer. */
 	foot?: ReactNode;
 	/** A task over the foot: while it is `open` the sheet docks there in the foot's place. */
@@ -124,12 +137,14 @@ export function Pane<
 >({
 	title: name,
 	record,
+	expand,
 	noun,
 	missing,
 	acts,
 	more,
 	context,
 	state,
+	float,
 	foot,
 	sheet,
 	read,
@@ -205,6 +220,7 @@ export function Pane<
 							data-still={stillOf(frame)}
 							data-page=""
 							data-expanded={expanded ? "" : undefined}
+							data-standing={record && toward === undefined ? "" : undefined}
 							data-fill={fill ? "" : undefined}
 							className={cn(PANE, record && RECORD_SCOPE)}
 						>
@@ -215,7 +231,7 @@ export function Pane<
 								title={title}
 								back={record ? toward : undefined}
 								expand={
-									record
+									expand
 										? { expanded, onAct: () => setExpanded((was) => !was) }
 										: undefined
 								}
@@ -241,6 +257,7 @@ export function Pane<
 												BODY,
 												MEASURED,
 												footed ? PAGE_BODY_OVER_FOOT : PAGE_BODY_UNDER_TOAST,
+												float && PAGE_BODY_UNDER_FLOAT,
 											)}
 										>
 											<Scroller value={scroll}>
@@ -255,6 +272,21 @@ export function Pane<
 													{content}
 												</FrameBody>
 											</Scroller>
+										</div>
+									) : null}
+									{bodied && float ? (
+										<div className={FLOAT_ANCHOR}>
+											<div
+												className={cn(
+													FLOAT,
+													PAGE_FLOAT,
+													!footed && PAGE_BODY_UNDER_TOAST,
+												)}
+											>
+												<span className={cn(FLOAT_ACT, PAGE_FLOAT_ACT)}>
+													<Button act="primary" {...float} />
+												</span>
+											</div>
 										</div>
 									) : null}
 									{footed ? (
