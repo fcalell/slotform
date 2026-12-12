@@ -21,8 +21,7 @@ const HIT =
 	"group/toggle flex shrink-0 items-center justify-center size-target outline-none";
 const IN_LABEL =
 	"group/toggle flex shrink-0 items-center justify-center outline-none";
-const RING =
-	"in-data-[modality=keyboard]:group-focus-visible/toggle:outline-2 group-focus-visible/toggle:outline-offset-2 group-focus-visible/toggle:outline-ring";
+const RING = "group-focus-visible/toggle:focus-ring";
 const UNCHECKED =
 	"relative inline-flex shrink-0 items-center justify-center overflow-hidden group-data-disabled/toggle:border-edge group-data-disabled/toggle:bg-fill-disabled";
 const FILLED =

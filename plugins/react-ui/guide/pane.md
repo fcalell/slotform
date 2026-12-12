@@ -4,8 +4,8 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 
 | Prop | Is |
 | --- | --- |
-| `title` | the record's name, a short phrase or a selection of its read, on a record's Pane; the place's Pane takes none, the place's name titles it |
-| `record` | `{ overline, facts, description, image }`, the record's head, given with `title` |
+| `title` | the record's name, a short phrase or a selection of its read, drawn in the bar of a record's Pane; the place's Pane takes none, the place's name titles it |
+| `record` | `{ title, facts, description, image }`, the record's head, given with `title` |
 | `expand` | on a record's Pane: its bar leads the acts with Expand, which folds the place's Pane away so the record takes the Panes, and Collapse, which brings it back; for a record that wants the width (a Canvas) |
 | `noun` | the record's kind ("project"), for "Couldn't find this project." and the failed bar's name |
 | `missing` | the sentence in place of the one `noun` words, when the read answers not found |
@@ -15,7 +15,7 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 | `state` | the context's tone, a dot before the pick's label: `active` for Live, `attention` for a draft, `idle` for a version |
 | `float` | the place's one act that floats over the bottom end of the body, a link with an icon and a label, drawn only where the Pane stands alone below `tablet`: the way to what stands beside it on a wider screen |
 | `foot` | what docks under the body, the body scrolling under it |
-| `sheet` | a task that docks in the foot's place while it is `open`; closing hands focus back to the foot's input |
+| `sheet` | a task that docks in the foot's place while it is `open` |
 | `read` | the frame's read (`node_modules/@slotform/ui-core/guide/frames.md`) |
 | `empty` | what the page says when the `read` is empty, in place of the body; given only with `read` |
 | `fill` | the body's one child is a filler, a `Thread` or a `Canvas`, that takes the free height |
@@ -27,7 +27,7 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 
 ## The record's head
 
-The body opens with the record's name, whole and wrapping, between `overline` (the parts that place it, joined by a middle dot; never a place of the trail, which the bar holds) and `facts`, a `RecordFact` list (`node_modules/@slotform/ui-core/guide/facts.md#a-record-heads-facts`); the `description` stands as plain text under them, and the `image` (`{ src, alt }`: a person's photo, a product shot) is a square tile beside all of it at the top, painted while its `src` is a read, an `ImageOff` glyph where it failed or the address is empty. The overline is never cut, each part whole while it fits the line (`node_modules/@slotform/ui-core/guide/facts.md#a-record-heads-facts`); on touch the trail's places lead its parts.
+The bar holds the record's name, so the head draws none. The body opens with `facts`, a `RecordFact` list (`node_modules/@slotform/ui-core/guide/facts.md#a-record-heads-facts`); the `description` stands as plain text under them, and the `image` (`{ src, alt }`: a person's photo, a product shot) is a square tile beside all of it at the top, painted while its `src` is a read, an `ImageOff` glyph where it failed or the address is empty. A record that says more than its name gives the head a `title` of its own, a heading whole and wrapping over the facts.
 
 ## The body
 

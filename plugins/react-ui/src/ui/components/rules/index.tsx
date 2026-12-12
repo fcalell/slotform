@@ -14,7 +14,7 @@ import {
 } from "@slotform/ui-core/roster/rules";
 import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
 import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
-import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { SHEET_CARD } from "../../atoms/section/card.tsx";
 import { type Act, wiringOf } from "../../lib/act.ts";
@@ -172,7 +172,7 @@ function RuleRow<V extends string | null>({
 		last = <Term value={terms.value} />;
 	}
 	const remove = onRemove ? (
-		<span data-rule-remove="" className={MARK}>
+		<span className={MARK}>
 			<Button
 				glyph
 				icon="X"
@@ -218,21 +218,6 @@ export function Rules<V extends string | null = string>({
 	add,
 }: RulesProps<V>) {
 	const touch = useTouch();
-	const list = useRef<HTMLElement | null>(null);
-	const hold = (element: HTMLElement | null) => {
-		list.current = element;
-	};
-	const removable = rules.filter((rule) => rule.onRemove);
-	const removeRule = (rule: Rule<V>) => () => {
-		const acts = list.current?.querySelectorAll("[data-rule-remove] button");
-		const at = removable.indexOf(rule);
-		const next =
-			acts?.[at + 1] ??
-			acts?.[at - 1] ??
-			list.current?.querySelector("[data-rule-add] button");
-		rule.onRemove?.();
-		if (next instanceof HTMLElement) next.focus();
-	};
 	const arrived = useArrivals(
 		rules.map((rule) => rule.id),
 		true,
@@ -240,7 +225,7 @@ export function Rules<V extends string | null = string>({
 	const rowOf = (rule: Rule<V>) => (
 		<RuleRow
 			rule={rule}
-			onRemove={rule.onRemove && removeRule(rule)}
+			onRemove={rule.onRemove}
 			touch={touch}
 			arrived={arrived.has(rule.id)}
 		/>
@@ -257,7 +242,7 @@ export function Rules<V extends string | null = string>({
 	) : null;
 	if (touch)
 		return (
-			<div ref={hold} className={STACK}>
+			<div className={STACK}>
 				{rules.length > 0 ? (
 					<ul className={cn(GROUP_REGION, SHEET_CARD)}>
 						{rules.map((rule) => (
@@ -265,23 +250,15 @@ export function Rules<V extends string | null = string>({
 						))}
 					</ul>
 				) : null}
-				{act ? (
-					<div data-rule-add="" className={ADD_WRAP}>
-						{act}
-					</div>
-				) : null}
+				{act ? <div className={ADD_WRAP}>{act}</div> : null}
 			</div>
 		);
 	return (
-		<ul ref={hold} className={cn(RULES, LIST)}>
+		<ul className={cn(RULES, LIST)}>
 			{rules.map((rule) => (
 				<Fragment key={rule.id}>{rowOf(rule)}</Fragment>
 			))}
-			{act ? (
-				<li data-rule-add="" className={ADD}>
-					{act}
-				</li>
-			) : null}
+			{act ? <li className={ADD}>{act}</li> : null}
 		</ul>
 	);
 }

@@ -61,7 +61,6 @@ import { Icon } from "../../atoms/icon/index.tsx";
 import { StatusDot } from "../../atoms/status/dot.tsx";
 import type { IconAct } from "../../lib/act.ts";
 import { useAct, useHeldDraft } from "../../lib/act.ts";
-import { expandedTrigger, rememberOpener } from "../../lib/focus.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
 import { useTouch } from "../../lib/media.ts";
@@ -78,8 +77,8 @@ const POPUP = "flex flex-col max-h-(--available-height) min-w-(--anchor-width)";
 const LIST =
 	"flex flex-col gap-gap min-h-0 overflow-y-auto overscroll-contain outline-none";
 const PRESS = "active:bg-wash-press";
-const OPTION_NO_FOCUS = "outline-none";
-const KEYBOARD_RING = "outline-2 -outline-offset-2 outline-ring";
+const OPTION_RING =
+	"outline-none focus-ring-inside keyboard:data-highlighted:not-[:hover]:[:is([role=listbox]:focus-within,:root:has(input[role=combobox]:focus)_[role=listbox])_&]:focus-ring";
 const OPTION_TEXT = "flex flex-col min-w-0 grow";
 const LINE = "truncate";
 const TICK = "flex shrink-0 text-ink-body";
@@ -95,7 +94,7 @@ const ACT_REGION = "flex flex-col border-t pt-gap";
 const ACT_ROW = cn(
 	"flex items-center text-start",
 	PRESS_WASH,
-	"focus-visible:-outline-offset-2",
+	"focus-ring-inside",
 );
 const ACT_GLYPH = "flex shrink-0 text-ink-meta";
 const NO_MATCHES = "flex items-center";
@@ -360,7 +359,6 @@ function PickAct(props: {
 	act: IconAct | IconLinkAct;
 	acting: Acting<true>;
 	done: () => void;
-	onFocus?: () => void;
 }) {
 	const { act, acting } = props;
 	const look = cn(row(), OPTION_ROW, ACT_ROW);
@@ -377,9 +375,7 @@ function PickAct(props: {
 			{"href" in act && act.blocked === undefined ? (
 				<a
 					href={act.href}
-					onFocus={props.onFocus}
 					onClick={(event) => {
-						rememberOpener(expandedTrigger());
 						props.done();
 						follow(event);
 					}}
@@ -390,11 +386,9 @@ function PickAct(props: {
 			) : (
 				<button
 					type="button"
-					onFocus={props.onFocus}
 					aria-disabled={act.blocked !== undefined || undefined}
 					onClick={() => {
 						if (act.blocked !== undefined) return;
-						rememberOpener(expandedTrigger());
 						props.done();
 						acting.attempt(true, act);
 					}}
@@ -425,43 +419,6 @@ export const GROUP_LABEL = cn(
 function GroupLabel(props: ComponentProps<"div">) {
 	return <div {...props} className={GROUP_LABEL} />;
 }
-function useKeyed(trigger: PickParts<string | null>["trigger"]) {
-	const [keyed, setKeyed] = useState(false);
-	const [landed, setLanded] = useState(false);
-	const keys = () => setKeyed(true);
-	const pointer = () => {
-		setKeyed(false);
-		setLanded(false);
-	};
-	return {
-		keyed,
-		landed,
-		input: {
-			onKeyDown: () => {
-				keys();
-				setLanded(true);
-			},
-		},
-		trigger: (handed: Handed) =>
-			trigger({
-				...handed,
-				onKeyDown: (event) => {
-					keys();
-					handed.onKeyDown?.(event);
-				},
-				onPointerDown: (event) => {
-					pointer();
-					handed.onPointerDown?.(event);
-				},
-			}),
-		within: { onKeyDown: keys, onPointerMove: pointer },
-		leave: pointer,
-	};
-}
-
-const optionFocus = (highlighted: boolean, keyed: boolean) =>
-	highlighted && keyed ? KEYBOARD_RING : OPTION_NO_FOCUS;
-
 interface PickParts<V extends string | null> {
 	label: string;
 	groups: readonly Grouped<V>[];
@@ -482,7 +439,6 @@ function PickList<V extends string | null>(
 	const container = use(PortalContainer);
 	useQuietGuards();
 	const words = useWords();
-	const keyboard = useKeyed(props.trigger);
 	return (
 		<Select.Root
 			modal={false}
@@ -495,7 +451,7 @@ function PickList<V extends string | null>(
 			open={props.open}
 			onOpenChange={props.setOpen}
 		>
-			<Select.Trigger render={(handed) => keyboard.trigger(handed)} />
+			<Select.Trigger render={props.trigger} />
 			<Select.Portal container={container}>
 				<Select.Positioner
 					className={POPOVER_POSITIONER}
@@ -505,9 +461,6 @@ function PickList<V extends string | null>(
 					sideOffset={() => spacing("gap")}
 				>
 					<Select.Popup
-						finalFocus={props.from ? () => props.from : undefined}
-						onKeyDown={keyboard.within.onKeyDown}
-						onPointerMove={keyboard.within.onPointerMove}
 						className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
 					>
 						<Select.List aria-label={props.label} className={LIST}>
@@ -534,7 +487,7 @@ function PickList<V extends string | null>(
 												className={(state) =>
 													cn(
 														optionLook(blocked, state.highlighted),
-														optionFocus(state.highlighted, keyboard.keyed),
+														OPTION_RING,
 													)
 												}
 											>
@@ -556,7 +509,6 @@ function PickList<V extends string | null>(
 								act={props.act}
 								acting={props.acting}
 								done={() => props.setOpen(false)}
-								onFocus={keyboard.leave}
 							/>
 						) : null}
 					</Select.Popup>
@@ -570,8 +522,6 @@ interface SearchItemProps<V extends string | null> {
 	option: Option<V>;
 	index?: number;
 	chosen: boolean;
-	keyed: boolean;
-	landed: boolean;
 	size?: number;
 	place?: number;
 }
@@ -588,13 +538,7 @@ function SearchItemBase<V extends string | null>(props: SearchItemProps<V>) {
 			aria-posinset={props.place}
 			disabled={blocked !== undefined}
 			className={(state) =>
-				cn(
-					optionLook(blocked, state.highlighted),
-					optionFocus(
-						state.highlighted,
-						blocked === undefined ? props.keyed : props.landed,
-					),
-				)
+				cn(optionLook(blocked, state.highlighted), OPTION_RING)
 			}
 		>
 			<OptionFace option={option} chosen={chosen} />
@@ -612,8 +556,6 @@ function SearchRows<V extends string | null>(props: {
 	highlight: { index: number; reveal: boolean } | undefined;
 	several?: Several<V>;
 	current: V | undefined;
-	keyed: boolean;
-	landed: boolean;
 }) {
 	const matches = Combobox.useFilteredItems<Option<V>>();
 	const box = useRef<HTMLDivElement>(null);
@@ -657,8 +599,6 @@ function SearchRows<V extends string | null>(props: {
 							size={matches.length}
 							place={row.index + 1}
 							chosen={inValue(props.several, props.current, option.value)}
-							keyed={props.keyed}
-							landed={props.landed}
 						/>
 					);
 				}}
@@ -685,7 +625,6 @@ function PickCombobox<V extends string | null>(
 	const container = use(PortalContainer);
 	useQuietGuards();
 	const words = useWords();
-	const keyboard = useKeyed(props.trigger);
 	const flat = props.groups.flatMap((group) => group.options);
 	const virtual = flat.length >= VIRTUAL_FROM;
 	const grouped = props.groups.map(
@@ -701,7 +640,6 @@ function PickCombobox<V extends string | null>(
 		<div className={cn(field({}), FIELD_GLYPH, SEARCH)}>
 			<Icon name="Search" fit="control" />
 			<Combobox.Input
-				onKeyDown={keyboard.input.onKeyDown}
 				placeholder={words.search}
 				aria-label={words.search}
 				className={cn(fieldValue({ kind: "search" }), SEARCH_VALUE)}
@@ -715,8 +653,6 @@ function PickCombobox<V extends string | null>(
 				highlight={highlight}
 				several={props.several}
 				current={props.current?.value}
-				keyed={keyboard.keyed}
-				landed={keyboard.landed}
 			/>
 		</Scroller>
 	) : (
@@ -741,8 +677,6 @@ function PickCombobox<V extends string | null>(
 								props.current?.value,
 								option.value,
 							)}
-							keyed={keyboard.keyed}
-							landed={keyboard.landed}
 						/>
 					)}
 				</Combobox.Collection>
@@ -751,12 +685,7 @@ function PickCombobox<V extends string | null>(
 	);
 	const options = (
 		<>
-			<Combobox.List
-				ref={scroll.ref}
-				aria-label={props.label}
-				{...keyboard.within}
-				className={LIST}
-			>
+			<Combobox.List ref={scroll.ref} aria-label={props.label} className={LIST}>
 				{rows}
 			</Combobox.List>
 			<Combobox.Empty>
@@ -767,7 +696,6 @@ function PickCombobox<V extends string | null>(
 					act={props.act}
 					acting={props.acting}
 					done={() => props.setOpen(false)}
-					onFocus={keyboard.leave}
 				/>
 			) : null}
 		</>
@@ -830,7 +758,7 @@ function PickCombobox<V extends string | null>(
 				</>
 			) : (
 				<>
-					<Combobox.Trigger render={(handed) => keyboard.trigger(handed)} />
+					<Combobox.Trigger render={props.trigger} />
 					<Combobox.Portal container={container}>
 						<Combobox.Positioner
 							className={POPOVER_POSITIONER}
@@ -839,7 +767,6 @@ function PickCombobox<V extends string | null>(
 							sideOffset={() => spacing("gap")}
 						>
 							<Combobox.Popup
-								finalFocus={props.from ? () => props.from : undefined}
 								aria-label={props.label}
 								className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
 							>

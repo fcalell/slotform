@@ -40,7 +40,6 @@ import { WaitingReply } from "../../atoms/message/waiting.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { PageTitle, useFootRegion } from "../../lib/container.ts";
 import type { Empty } from "../../lib/empty.tsx";
-import { useFootFocus } from "../../lib/focus.ts";
 import { useTouch } from "../../lib/media.ts";
 import { FrameBody, FrameLine, StateLine, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
@@ -65,8 +64,7 @@ export function Composer(props: ComposerProps) {
 const STACK = "flex flex-col";
 const FILL = "flex flex-col grow min-h-0";
 const REGION = "relative flex flex-col grow min-h-0 overflow-y-clip";
-const SCROLLS =
-	"flex flex-col grow min-h-0 overflow-y-auto focus-visible:-outline-offset-2";
+const SCROLLS = "flex flex-col grow min-h-0 overflow-y-auto focus-ring-inside";
 const FOOT = "flex flex-col shrink-0 min-h-0";
 const AT_END = 1;
 const EMPTY = "grow justify-center";
@@ -106,7 +104,7 @@ export type ThreadProps<
 	message: MessageRegions<T>;
 	/** The input under the messages, where a message is written and sent: what is written, its attachments, the notice under it, and the sending and stopping of an answer. */
 	composer?: ComposerProps;
-	/** A task over the input: while it is `open` it docks in the foot in the input's place, the log keeping two rows above it, and closing hands focus back to the input. Where the input is the Pane's foot, the sheet is the Pane's too. */
+	/** A task over the input: while it is `open` it docks in the foot in the input's place, the log keeping two rows above it. Where the input is the Pane's foot, the sheet is the Pane's too. */
 	sheet?: SheetProps<P>;
 	/** A reply from the other author is on its way: the loaded log ends on one waiting message of theirs, until it is cleared. */
 	replying?: boolean;
@@ -286,7 +284,6 @@ export function Thread<T, P extends ProcedureCall = ProcedureCall>(
 	const regions = useRef(props.message);
 	regions.current = props.message;
 	const dock = useRef<HTMLDivElement>(null);
-	useFootFocus(dock);
 	const region = useFootRegion(sheet?.open === true, dock);
 	const foot = sheet?.open ? (
 		<SheetDocked {...sheet} region={region.value} />
@@ -374,7 +371,6 @@ function Log<T>(props: {
 		atEnd.current = true;
 		setAway(false);
 		scroller.scrollTop = scroller.scrollHeight;
-		scroller.focus({ preventScroll: true });
 	};
 	return (
 		<>

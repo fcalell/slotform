@@ -440,7 +440,7 @@ function States() {
 						className={cn(
 							"flex items-center justify-center",
 							button(),
-							"outline-2 outline-offset-2 outline-ring",
+							"[--focus-ring-style:solid] focus-ring",
 						)}
 					>
 						<p className={buttonLabel()}>focus</p>
@@ -450,7 +450,7 @@ function States() {
 						className={cn(
 							"flex flex-1 items-center",
 							field(),
-							"outline-2 outline-offset-2 outline-ring",
+							"[--focus-ring-style:solid] focus-ring focus-ring-inside",
 						)}
 					>
 						<p className={text({ role: "body" })}>focus</p>

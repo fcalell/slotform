@@ -17,9 +17,9 @@ per page, unlayered:
 ```
 
 That rule does not reach an animation that carries state rather than motion. One is a scroll-driven
-animation that decides whether something stands (a record's touch-bar name, `touch:record-name-waits`,
-hidden until the head's name has scrolled under the bar): it has no duration for reduced motion to
-zero, and a shot with it off would show only its fallback, the name always standing. Such an
+animation that draws where a scroller stands (a row's edge fade, `scroll-fade-x`, which fades the
+edge content runs past): it has no duration for reduced motion to
+zero, and a shot with it off would show only its fallback, no fade. Such an
 animation is written `!important` in a cascade layer (the component's utility is in `utilities`), and
 an important declaration in a layer beats an unlayered important one, so the setup above leaves it
 running without knowing its name. A driver injects its rule unlayered, never into a `@layer`, and a part

@@ -230,8 +230,8 @@ to fix, and a new term enters this page in the change that introduces it.
   words
 - **text run**: A piece of a part's text: plain words, a quoted name, a span of code or strong words.
   Avoid: run, on its own. words
-- **parts line**: One text of parts a middle dot apart, which never breaks at a separator: a record
-  head's overline, a message's provenance. react-ui plugin
+- **parts line**: One text of parts a middle dot apart, which never breaks at a separator: a
+  message's provenance. react-ui plugin
 - **move**: One motion a component may make, named in its roster entry.
   motion
 - **flow line**: A line of text that appears in flow (a blocked act's reason, a field's error, a notice): it
@@ -261,7 +261,7 @@ to fix, and a new term enters this page in the change that introduces it.
   start edge. layout
 - **branch**: A place with places under it, which opens and folds in the sidebar.
   layout
-- **trail**: The places from the top of the Shell's tree down to the current place, which the last Pane's
+- **trail**: The places from the top of the Shell's tree down to the current place, which a Pane's
   bar draws before its title and a sidebar draws as the current place's path. Avoid: breadcrumb,
   except as the word that names the trail's landmark; path, which is a route's pathname.
   layout

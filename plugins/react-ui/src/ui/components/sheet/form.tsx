@@ -51,9 +51,10 @@ export function useSheetForm<P extends ProcedureCall>(
 	form: FormProps<P> | undefined,
 	open: boolean,
 	outer: readonly unknown[],
+	opens: boolean,
 ): { acting: Acting<number>; fields: ReactNode } {
 	const acting = useAct<number>("line");
-	const derived = useDerivedForm(form, false);
+	const derived = useDerivedForm(form, false, opens);
 	const [wasOpen, setWasOpen] = useState(open);
 	if (open !== wasOpen) {
 		setWasOpen(open);

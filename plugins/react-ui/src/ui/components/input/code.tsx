@@ -13,8 +13,7 @@ import { useRefusal } from "./refusal.tsx";
 
 const STACK = "flex flex-col gap-gap";
 const ROW = "flex items-center";
-const SLOT =
-	"text-center outline-none in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:outline-offset-(--focus-ring-edge-offset) focus-visible:outline-ring";
+const SLOT = "text-center focus-ring-inside";
 const LINE = "flex items-center gap-gap";
 
 /** The row of digit boxes a `code` Input draws, one input each, named by the field's label; the box that holds focus rings. Outside the package's exports. */

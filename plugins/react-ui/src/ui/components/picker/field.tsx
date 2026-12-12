@@ -18,7 +18,7 @@ import {
 	PICKER_PILL_FACE,
 } from "@slotform/ui-core/roster/picker";
 import { nounOf } from "@slotform/ui-core/rules";
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { Named } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { StatusBase } from "../../atoms/status/base.tsx";
@@ -30,9 +30,8 @@ import { BOX_DISABLED, BOX_HOVER } from "../input/base.tsx";
 import { CHIP_AFTER, type Face, labelled, pressOf, shownOf } from "./body.tsx";
 
 const FIELD_TRIGGER =
-	"flex min-w-0 max-w-full items-center text-start focus-visible:outline-offset-(--focus-ring-edge-offset)";
-const FIELD_OPEN =
-	"in-data-[modality=keyboard]:outline-2 outline-offset-(--focus-ring-edge-offset) outline-ring";
+	"flex min-w-0 max-w-full items-center text-start focus-ring-inside";
+const FIELD_OPEN = "focus-ring";
 const OPEN_EDGE = "border-accent";
 const FIELD_VALUE = "min-w-0 grow truncate";
 const SEVERAL_BOX = "flex items-stretch min-w-0";
@@ -127,7 +126,6 @@ export function FieldTrigger<V extends string | null>(props: {
 		fit.tip ? (shown ?? label) : labelled(label, shown);
 	const { open, current, chosen } = face;
 	const words = useWords();
-	const run = useRef<HTMLDivElement>(null);
 	const box = (...laid: (string | false | undefined)[]) =>
 		cn(
 			field({ state: invalid ? "error" : "rest" }),
@@ -164,14 +162,6 @@ export function FieldTrigger<V extends string | null>(props: {
 	const count = `${chosen.length} ${nounOf(label)}`;
 	const shown = chosen.length === 0 ? (hint ?? words.none) : undefined;
 	const named = folded ? count : shown;
-	const remove = (option: Option<V>, at: number) => {
-		const chips = run.current?.children;
-		const near = chips?.[at + 1] ?? chips?.[at - 1];
-		const next =
-			near?.querySelector("button") ?? face.box.current?.lastElementChild;
-		face.pick(option.value);
-		if (next instanceof HTMLElement) next.focus();
-	};
 	return (
 		<div
 			ref={face.box}
@@ -180,19 +170,18 @@ export function FieldTrigger<V extends string | null>(props: {
 		>
 			{chosen.length > 0 && !folded ? (
 				<div
-					ref={run}
 					className={cn(
 						CHIPS_RUN,
 						SEVERAL_RUN,
 						!props.fold && cn(WRAPS, CHIP_LINES),
 					)}
 				>
-					{chosen.map((option, at) => (
+					{chosen.map((option) => (
 						<Chip
 							key={String(option.value)}
 							family="neutral"
 							label={option.label}
-							onRemove={() => remove(option, at)}
+							onRemove={() => face.pick(option.value)}
 						/>
 					))}
 				</div>

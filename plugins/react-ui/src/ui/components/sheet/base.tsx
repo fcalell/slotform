@@ -1,7 +1,6 @@
 import type { Drawer } from "@base-ui/react/drawer";
 import { cn } from "@slotform/ui-core/cn";
 import type { Acting } from "@slotform/ui-core/react/acts";
-import { askDiscard } from "@slotform/ui-core/react/confirm";
 import { hasBody, submitOf, useFrame } from "@slotform/ui-core/react/read";
 import {
 	TouchedContext,
@@ -19,7 +18,7 @@ import type { ReactNode } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { Act } from "../../lib/act.ts";
 import { useAct } from "../../lib/act.ts";
-import { FIELDS, firstTabbable } from "../../lib/focus.ts";
+import { useLeaving } from "../../lib/leave.ts";
 import { useTouch } from "../../lib/media.ts";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
@@ -73,7 +72,6 @@ interface SheetBaseProps
 	acts?: Act[];
 	centred?: boolean;
 	acting?: Acting<number>;
-	focus?: "field";
 	handle?: Drawer.Handle<unknown>;
 	children?: ReactNode;
 	fields?: ReactNode;
@@ -93,7 +91,6 @@ export function SheetBase({
 	centred: decision,
 	handle,
 	acting: holder,
-	focus,
 	read,
 	empty,
 	children,
@@ -130,15 +127,8 @@ export function SheetBase({
 	const { leave } = touchedValue;
 	const scroll = useScroller();
 	useScrolls(scroll.node);
-	const asks = !decision && leave.asks();
-	const dismiss = () => {
-		if (!asks) return onClose();
-		void leave
-			.attempt(() => askDiscard(words))
-			.then((discard) => {
-				if (discard) onClose();
-			});
-	};
+	const leaving = useLeaving(leave, onClose);
+	const dismiss = decision ? onClose : leaving;
 	const centred = decision === true && !touch;
 	usePageTurn(open, title, description, () => setTouched(false));
 	const head = (
@@ -158,20 +148,6 @@ export function SheetBase({
 			(touch || acknowledging
 				? [offered]
 				: [{ label: words.cancel, onAct: dismiss }, offered]));
-	const actFocus =
-		acts &&
-		((popup: HTMLDivElement | null) =>
-			[...(popup?.querySelectorAll("button") ?? [])].find(
-				(act) => act.textContent === acts[0]?.label,
-			) ?? true);
-	const opens =
-		focus === "field"
-			? (popup: HTMLDivElement | null) => popup?.querySelector("input") ?? true
-			: (actFocus ??
-				(() =>
-					firstTabbable(scroll.holder.current, FIELDS) ??
-					firstTabbable(scroll.holder.current) ??
-					true));
 	const actionBar = bar ? (
 		<ActionBarBase
 			acts={bar}
@@ -214,7 +190,6 @@ export function SheetBase({
 				if (!acting.holds) dismiss();
 			}}
 			place={decision ? "centred" : undefined}
-			focus={opens}
 			onChange={() => setTouched(true)}
 			nested={nested}
 		>

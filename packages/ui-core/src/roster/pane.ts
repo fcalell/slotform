@@ -1,6 +1,6 @@
 import type { Fact, OptionPick, Route, Run } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { BAR_HEIGHT, FIGURES, ROWS_HOST, TEXT, WIDE_SPANS } from "./shared.ts";
+import { BAR_HEIGHT, ROWS_HOST, WIDE_SPANS } from "./shared.ts";
 
 export const paneEntry: RosterEntry = {
 	states: ["rest", "loading", "empty", "error", "busy", "stale", "paused"],
@@ -36,7 +36,6 @@ export type RecordFact<V extends string | null = string> =
 
 export const ITEM_HEADER = "gap-gap";
 export const ITEM_HEADER_PICTURE = "gap-stack";
-export const ITEM_OVERLINE = `${TEXT.variants.role.meta} ${FIGURES}`;
 
 export const TITLE_CODE = "font-mono";
 

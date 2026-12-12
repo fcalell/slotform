@@ -25,7 +25,7 @@ export const TRACK = cn(
 	"relative inline-flex shrink-0 min-w-0 max-w-full! items-center w-fit overflow-x-auto scrollbar-none scroll-fade-x",
 );
 const SEGMENT =
-	"group relative inline-flex shrink-0 items-center justify-center focus-visible:-outline-offset-2";
+	"group relative inline-flex shrink-0 items-center justify-center focus-ring-inside";
 const IDLE_LABEL = "group-hover:text-ink-body";
 const LABEL = "truncate max-w-measure-short";
 

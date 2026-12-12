@@ -16,7 +16,7 @@ import {
 	TOOLBAR_FILTERS,
 	TOOLBAR_FILTERS_POPOVER,
 } from "@slotform/ui-core/roster/toolbar";
-import { use, useRef, useState } from "react";
+import { use, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { ChipBase } from "../../atoms/chip/base.tsx";
 import { useAct } from "../../lib/act.ts";
@@ -57,13 +57,9 @@ export function FilterChip({ filter }: { filter: FilterProp }) {
 
 function Fields(props: { filters: readonly FilterProp[]; set: number }) {
 	const words = useWords();
-	const panel = useRef<HTMLDivElement>(null);
-	const clearAll = () => {
-		panel.current?.querySelector("button")?.focus();
-		return Promise.all(props.filters.map(clear));
-	};
+	const clearAll = () => Promise.all(props.filters.map(clear));
 	return (
-		<div ref={panel} className={cn(TOOLBAR_FILTERS, PANEL)}>
+		<div className={cn(TOOLBAR_FILTERS, PANEL)}>
 			{props.filters.map(({ label, ...picker }) =>
 				picker.several ? (
 					<PickerField<string> key={label} field={{ label }} {...picker} />

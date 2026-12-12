@@ -12,7 +12,7 @@ a `Table` takes, its columns and row regions, the rows a viewer ticks, its keys 
 | `empty` | what the table says in its own box when its `items` selection answers none, `{ sentence, act? }` (`act` an act that runs, or a `{ label, href }`): a constant from the parent, so a screen with a filter on gives the sentence for it; the `Toolbar` and the `Pane` above stand through it, and without it the generic sentence stands |
 | `selected` | the open record's id, washed as selected |
 | `current` | the id of the current row, apart from the open record (what is playing, the step a run is at): the current bar at the row's start and `aria-current`, never a fill; on touch the bar and the wash |
-| `onOpen` | opens a record: a press on its row, or Enter on any of its cells |
+| `onOpen` | opens a record: a press on its row, or Enter on one of its data cells |
 | `choose` | the rows the viewer ticks ([choosing rows](#choosing-rows)) |
 | `drag`, `reorder` | rows dragged onto a drop, or moved within the grid while it is unsorted ([drag, drop and reorder](./drag.md)) |
 
@@ -105,15 +105,15 @@ const reach = rows.filter((row) => !held(row)).map((row) => row.id);
 
 ## Keys
 
-The grid is one Tab stop and its keyboard is a cell cursor: the arrows move by a cell, PageUp and PageDown by a page of rows (a row off the loaded window scrolls into view and its page loads), Home and End along the row and Ctrl with them to the first and last cell; the active row washes along its width.
+The grid is one Tab stop and its keyboard is a cell cursor: the arrows move by a cell, PageUp and PageDown by a page of rows (a row off the loaded window scrolls into view and its page loads), Home and End along the row and Ctrl with them to the first and last cell; the active row washes along its width while the keyboard drives.
 
 | Key | Does |
 | --- | --- |
-| Enter | opens the active row from any cell (its `href` or `onOpen`); where the row opens nothing it runs the row's `act` |
+| Enter | opens the active row from a data cell (its `href` or `onOpen`); where the row opens nothing it runs the row's `act` |
 | Shift+Enter | runs the row's `act` from any cell |
 | Context Menu, Shift+F10 | opens the row's `more` |
 | Enter or Space on the acts cell | presses its act, else its menu |
-| Space, `x` | with `choose`, ticks the active row |
+| Space, `x`, or Enter on the tick cell | with `choose`, ticks the active row |
 | Shift+Up, Shift+Down | with `choose`, ticks the loaded rows the cursor crosses; turning back unticks them |
 | Alt+Up, Down, Home, End | with `reorder`, moves the active row |
 

@@ -19,7 +19,6 @@ import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";
 import { PageTitle } from "../../lib/container.ts";
-import { focusFirst } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { Lockup, useLockup } from "../../lib/lockup.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
@@ -62,13 +61,9 @@ export interface GateProps<P extends ProcedureCall = ProcedureCall>
 	form?: FormProps<P>;
 }
 
-const opens = (step: HTMLDivElement | null) => {
-	if (step) focusFirst(step, "input, textarea");
-};
-
 function GateStep(props: { fresh: boolean; children: ReactNode }) {
 	return (
-		<div ref={opens} className={cn(GATE_STEP, STACK, props.fresh && BLOCK_IN)}>
+		<div className={cn(GATE_STEP, STACK, props.fresh && BLOCK_IN)}>
 			{props.children}
 		</div>
 	);

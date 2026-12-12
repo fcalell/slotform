@@ -80,8 +80,7 @@ const deploy = (state: State) => {
 				noun="deploy"
 				title={read.at((each) => each.message)}
 				record={{
-					overline: ["acme-web", "Production"],
-					facts: [{ tone: "done", label: "Ready" }, "$0.86"],
+					facts: [{ tone: "done", label: "Ready" }, "Production", "$0.86"],
 				}}
 				acts={[{ icon: "RotateCw", label: "Redeploy", onAct: () => {} }]}
 				more={[

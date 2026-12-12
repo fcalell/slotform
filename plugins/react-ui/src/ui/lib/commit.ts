@@ -15,6 +15,7 @@ export function useCommit(
 		onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
 			if (enter && event.key === "Enter") moment.commit(value, commit);
 			if (onCommit && event.key === "Escape") {
+				event.preventDefault();
 				moment.cancel(value, onChange);
 				event.currentTarget.blur();
 			}

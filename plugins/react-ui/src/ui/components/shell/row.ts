@@ -3,7 +3,7 @@ import { text } from "@slotform/ui-core/roster/shared";
 import { placeRowGlyph } from "@slotform/ui-core/roster/shell";
 
 export const PLACE_COUNT = "text-ink-meta tabular-nums";
-export const NAV_ROW_BOX = "flex items-center focus-visible:-outline-offset-2";
+export const NAV_ROW_BOX = "flex items-center focus-ring-inside";
 export const ROW_SELECTED_PRESS = "hover:bg-ink-body/10";
 export const LABEL = "truncate grow";
 const GLYPH = "flex shrink-0";

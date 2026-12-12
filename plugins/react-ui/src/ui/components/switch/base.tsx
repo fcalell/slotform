@@ -8,8 +8,7 @@ import type { SwitchProps } from "./index.tsx";
 
 const HIT =
 	"group/toggle inline-flex shrink-0 items-center justify-center min-h-target min-w-target outline-none";
-const RING =
-	"in-data-[modality=keyboard]:group-focus-visible/toggle:outline-2 group-focus-visible/toggle:outline-offset-2 group-focus-visible/toggle:outline-ring";
+const RING = "group-focus-visible/toggle:focus-ring";
 const TRACK =
 	"inline-flex shrink-0 items-center justify-start group-data-disabled/toggle:bg-fill-disabled";
 const HOVER = {

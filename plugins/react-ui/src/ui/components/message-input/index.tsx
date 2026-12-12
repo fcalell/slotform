@@ -27,8 +27,8 @@ import {
 	type ChangeEvent,
 	type ClipboardEvent,
 	type KeyboardEvent,
-	type MouseEvent,
 	type ReactNode,
+	useId,
 	useRef,
 	useState,
 } from "react";
@@ -108,19 +108,17 @@ export function MessageInput({
 	const column = !touch && THREAD_COLUMN;
 	const empty = value.trim() === "";
 	const sendable = !empty && !disabled;
-	const textField = useRef<HTMLTextAreaElement>(null);
 	const chooser = useRef<HTMLInputElement>(null);
+	const textId = useId();
 	const [over, setOver] = useState(false);
 	const acting = useAct<"send" | "stop">("toast");
 	const sending = acting.pending === "send";
 	const stopping = acting.pending === "stop";
 	const send = () => {
 		acting.attempt("send", { onAct: onSend });
-		textField.current?.focus();
 	};
 	const stop = () => {
 		acting.attempt("stop", { onAct: () => onStop?.() });
-		textField.current?.focus();
 	};
 	const take = (files: ArrayLike<File>) => {
 		if (files.length > 0) onAttach?.(Array.from(files, attachedFrom));
@@ -137,15 +135,6 @@ export function MessageInput({
 		take(event.clipboardData.files);
 	};
 	const dropping = onAttach && !disabled ? fileDrop(setOver, take) : undefined;
-	const focusText = (event: MouseEvent<HTMLDivElement>) => {
-		const area = textField.current;
-		if (!area || event.target === area) return;
-		if (event.target instanceof Element && event.target.closest("button, a"))
-			return;
-		event.preventDefault();
-		area.focus();
-		area.setSelectionRange(area.value.length, area.value.length);
-	};
 	const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
 		if (touch || event.key !== "Enter" || event.shiftKey) return;
 		if (event.nativeEvent.isComposing) return;
@@ -169,15 +158,11 @@ export function MessageInput({
 	) : null;
 	const chips =
 		attachments && attachments.length > 0 ? (
-			<Attachments
-				attachments={attachments}
-				onRemove={onDetach}
-				fallback={textField}
-			/>
+			<Attachments attachments={attachments} onRemove={onDetach} />
 		) : null;
 	const textarea = (
 		<textarea
-			ref={textField}
+			id={textId}
 			value={value}
 			onChange={(event) => onChange(event.target.value)}
 			onKeyDown={keyDown}
@@ -265,12 +250,11 @@ export function MessageInput({
 		input = (
 			<div className={cn(MESSAGE_INPUT_ROW, ROW)}>
 				{attach}
-				{/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer shortcut to the text; the keyboard reaches the text itself */}
-				<div
+				<label
+					htmlFor={textId}
 					onDragOver={dropping?.onDragOver}
 					onDragLeave={dropping?.onDragLeave}
 					onDrop={dropping?.onDrop}
-					onMouseDown={focusText}
 					className={cn(
 						field({ trailing: "none", state: "rest" }),
 						FIELD_BOX,
@@ -281,7 +265,7 @@ export function MessageInput({
 						<div className={MESSAGE_INPUT_FIELD_CHIPS}>{chips}</div>
 					) : null}
 					{textarea}
-				</div>
+				</label>
 				{acts}
 			</div>
 		);
@@ -308,12 +292,11 @@ export function MessageInput({
 			);
 	} else {
 		input = (
-			// biome-ignore lint/a11y/noStaticElementInteractions: a pointer shortcut to the text; the keyboard reaches the text itself
-			<div
+			<label
+				htmlFor={textId}
 				onDragOver={dropping?.onDragOver}
 				onDragLeave={dropping?.onDragLeave}
 				onDrop={dropping?.onDrop}
-				onMouseDown={focusText}
 				className={cn(MESSAGE_INPUT_BOX, STACK, box)}
 			>
 				{chips ? <div className={MESSAGE_INPUT_CHIPS}>{chips}</div> : null}
@@ -323,7 +306,7 @@ export function MessageInput({
 					<span className={SPACER} />
 					{acts}
 				</div>
-			</div>
+			</label>
 		);
 		if (notice)
 			under = (

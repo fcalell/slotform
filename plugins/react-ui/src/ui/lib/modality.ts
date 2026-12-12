@@ -3,8 +3,7 @@ import { useEffect } from "react";
 let mounted = 0;
 let remove: (() => void) | undefined;
 
-const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
-const LEAVES_FIELD = new Set(["Tab", "Escape"]);
+const KEEPS_MODE = new Set(["Shift", "Control", "Alt", "Meta", "Escape"]);
 const UNTYPED = new Set([
 	"checkbox",
 	"radio",
@@ -17,16 +16,26 @@ const UNTYPED = new Set([
 	"reset",
 ]);
 
-function typesInto(target: EventTarget | null): boolean {
+export function typesInto(target: EventTarget | null): boolean {
 	if (target instanceof HTMLTextAreaElement) return true;
 	if (target instanceof HTMLInputElement) return !UNTYPED.has(target.type);
 	return target instanceof HTMLElement && target.isContentEditable;
 }
 
+const WALKS_LIST = new Set(["ArrowUp", "ArrowDown"]);
+
+function walksList(event: KeyboardEvent): boolean {
+	return (
+		WALKS_LIST.has(event.key) &&
+		event.target instanceof HTMLElement &&
+		event.target.role === "combobox"
+	);
+}
+
 function moves(event: KeyboardEvent): boolean {
 	if (event.metaKey || event.ctrlKey || event.altKey) return false;
-	if (MODIFIERS.has(event.key)) return false;
-	return !typesInto(event.target) || LEAVES_FIELD.has(event.key);
+	if (KEEPS_MODE.has(event.key)) return false;
+	return !typesInto(event.target) || event.key === "Tab" || walksList(event);
 }
 
 function install(): () => void {
@@ -37,16 +46,22 @@ function install(): () => void {
 	const keyboard = (event: KeyboardEvent) => {
 		if (moves(event)) root.dataset.modality = "keyboard";
 	};
+	const release = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || event.defaultPrevented || event.isComposing)
+			return;
+		pointer();
+		const focused = document.activeElement;
+		if (focused instanceof HTMLElement && focused !== document.body)
+			focused.blur();
+	};
 	document.addEventListener("pointerdown", pointer, true);
 	document.addEventListener("keydown", keyboard, true);
+	window.addEventListener("keydown", release);
 	return () => {
 		document.removeEventListener("pointerdown", pointer, true);
 		document.removeEventListener("keydown", keyboard, true);
+		window.removeEventListener("keydown", release);
 	};
-}
-
-export function keyed(): boolean {
-	return document.documentElement.dataset.modality === "keyboard";
 }
 
 export function useModality() {
@@ -62,4 +77,4 @@ export function useModality() {
 }
 
 export const BOX_FOCUS =
-	"not-has-[button:focus-visible]:in-data-[modality=keyboard]:has-focus-visible:outline-2 not-has-[button:focus-visible]:in-data-[modality=keyboard]:has-focus-visible:outline-offset-(--focus-ring-edge-offset) not-has-[button:focus-visible]:in-data-[modality=keyboard]:has-focus-visible:outline-ring";
+	"not-has-[button:focus-visible]:has-focus-visible:focus-ring focus-ring-inside";

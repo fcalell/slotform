@@ -71,7 +71,7 @@ const NAME = "absolute start-full top-1/2 -translate-y-1/2 ms-gap";
 function useSize(
 	id: string,
 	report: (id: string, size: Size) => void,
-): [HTMLElement | null, (element: HTMLElement | null) => void] {
+): (element: HTMLElement | null) => void {
 	const [element, setElement] = useState<HTMLElement | null>(null);
 	useLayoutEffect(() => {
 		if (!element) return;
@@ -83,7 +83,7 @@ function useSize(
 		watch.observe(element);
 		return () => watch.disconnect();
 	}, [element, id, report]);
-	return [element, setElement];
+	return setElement;
 }
 
 interface Placed {
@@ -165,7 +165,7 @@ export function NodeView({
 		about,
 	} = edit;
 	const { id } = node;
-	const [full, measure] = useSize(id, onSize);
+	const measure = useSize(id, onSize);
 	const arrived = useLanded(landing);
 	const words = useWords();
 	const lift = useLift({
@@ -190,7 +190,6 @@ export function NodeView({
 		[viewport],
 	);
 	const armed = useRef(false);
-	const refocus = useRef(false);
 	const figure = node.number ?? node.count;
 	const lines = { line: node.line, off: words.off, warning: node.warning };
 	const body = lines[look.shows];
@@ -229,12 +228,6 @@ export function NodeView({
 		arrived && !landing && BLOCK_IN,
 	);
 	const place = { left: box.x, top: box.y };
-
-	useEffect(() => {
-		if (below || !refocus.current) return;
-		refocus.current = false;
-		full?.focus();
-	}, [below, full]);
 
 	const unpan = (element: HTMLElement) => {
 		if (touch) element.removeAttribute("data-no-pan");
@@ -503,10 +496,7 @@ export function NodeView({
 					look.shows === "off" ? `${node.title}, ${words.off}` : node.title
 				}
 				data-focus={id}
-				onClick={(event) => {
-					refocus.current = event.detail === 0;
-					viewport.zoomTo(about(id));
-				}}
+				onClick={() => viewport.zoomTo(about(id))}
 				onFocus={focused}
 				onPointerDown={lift.bind.onPointerDown}
 				onPointerMove={lift.bind.onPointerMove}

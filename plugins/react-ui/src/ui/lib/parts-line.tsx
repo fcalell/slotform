@@ -15,24 +15,3 @@ export function PartsLine(props: {
 		</Fragment>
 	));
 }
-
-const LINE = "flex min-w-0";
-const TRAIL = "min-w-0 truncate [direction:rtl]";
-const TRAIL_TEXT = "[direction:ltr] [unicode-bidi:isolate]";
-
-/** A trail as one line: its labels a middle dot apart, cut at the start with an ellipsis so the last stands. `className` is the line's text role. Outside the package's exports. */
-export function TrailLine(props: {
-	trail: readonly string[];
-	className?: string;
-}) {
-	const { trail, className } = props;
-	return (
-		<p className={cn(LINE, className)}>
-			<span className={TRAIL}>
-				<span className={TRAIL_TEXT}>
-					<PartsLine parts={trail} />
-				</span>
-			</span>
-		</p>
-	);
-}

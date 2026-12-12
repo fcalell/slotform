@@ -27,7 +27,7 @@ import { Turn } from "../turn.tsx";
 import { FADE_IN, FADE_OUT, type Handed, LOOK } from "./look.ts";
 
 const BOX = "relative inline-flex items-center justify-center shrink-0";
-const INSET = "focus-visible:-outline-offset-2";
+const INSET = "focus-ring-inside";
 const GLYPH_PRESS =
 	"hover:bg-wash-hover hover:text-ink-body active:bg-wash-press active:text-ink-body aria-expanded:bg-wash-press aria-expanded:text-ink-body";
 const DISCLOSE =

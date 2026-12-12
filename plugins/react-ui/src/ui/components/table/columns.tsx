@@ -25,7 +25,7 @@ import { PortalContainer } from "../../lib/portal.ts";
 
 const POPUP = "flex flex-col max-h-(--available-height) overflow-y-auto";
 const GROUP = "flex flex-col";
-const ITEM = "flex items-center focus-visible:-outline-offset-2";
+const ITEM = "flex items-center focus-ring-inside";
 const PRESS = "active:bg-wash-press";
 const LABEL = "min-w-0 grow truncate";
 const MARK = "flex shrink-0 text-ink-body";

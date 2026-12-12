@@ -34,7 +34,6 @@ function ConfirmSheet(props: {
 			centred
 			open={open}
 			onClose={onDone}
-			focus={name ? "field" : undefined}
 			title={entry.title}
 			description={entry.sentence}
 			acts={[

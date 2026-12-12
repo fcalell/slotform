@@ -22,7 +22,7 @@ import { HeldPick } from "../picker/body.tsx";
 import { placeGlyph } from "./row.ts";
 
 const END = "flex shrink-0 text-ink-mark";
-const TRIGGER = "flex items-center w-full focus-visible:-outline-offset-2";
+const TRIGGER = "flex items-center w-full focus-ring-inside";
 const NAME = "truncate grow text-left";
 
 /** What the app is looking at and can switch to: an `OptionPick` whose `options` and `value` may be selections. */

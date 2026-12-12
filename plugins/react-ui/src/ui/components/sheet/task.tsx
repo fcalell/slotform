@@ -16,7 +16,7 @@ export function TaskSheet<P extends ProcedureCall>(
 	const { title, description, back, submit, read, empty, form, children } = open
 		? given
 		: shown;
-	const { acting, fields } = useSheetForm(form, open, [read]);
+	const { acting, fields } = useSheetForm(form, open, [read], false);
 	return (
 		<FrameHolds holds={NO_HOLDS}>
 			<SheetBase

@@ -14,9 +14,9 @@ first act stands, wherever acts stand side by side), and a branch's fold chevron
 are [badges](./face-badges.md#badges), in the order given, under the name, so a row with a mark is two lines;
 a row with only words puts them after the name where it is wide enough for one line. A quiet fact (where the content came from, a kind) is no badge:
 its glyph stands alone in the end group, named by its label, so it takes no line and a row with
-only such facts is as tall as one with none. In a record's head it stands at the end of the name's
+only such facts is as tall as one with none. In a record's head that gives a heading of its own it stands at the end of the heading's
 first line, so the facts line holds the badges and wraps by them alone, the same
-waiting and loaded.
+waiting and loaded; a head with no heading keeps it in the facts line.
 A fact and a thing are one row: a row with a label puts it in a column ahead of the text, in the
 body role in the meta ink, as wide as the widest label of the Pane up to one short measure, a longer one wrapping at its words; its title truncates,
 its meta stands after it or under it, and its end group stands, as any row's, on the row's centre. A row that

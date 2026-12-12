@@ -16,14 +16,14 @@ import {
 	type ReactNode,
 	type RefObject,
 	use,
-	useEffect,
 	useId,
 	useRef,
 } from "react";
 import { PageTitle } from "../../lib/container.ts";
-import { claimOpener } from "../../lib/focus.ts";
+import { firstTabbable } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { useTouch } from "../../lib/media.ts";
+import { typesInto } from "../../lib/modality.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { SHEET_BACKDROP } from "../../lib/walk-classes.ts";
 
@@ -49,9 +49,9 @@ export function SheetLayer({
 	place,
 	tall,
 	label,
-	focus,
 	onChange,
 	onKeyDown,
+	focus,
 	nested,
 	children,
 }: {
@@ -68,14 +68,12 @@ export function SheetLayer({
 	tall?: boolean;
 	/** The layer's name where no `SheetHead` titles it (a view). */
 	label?: string;
-	/** What the layer opens focused on: the element a ref holds, or the one a function finds in the popup. */
-	focus?:
-		| RefObject<HTMLElement | null>
-		| ((popup: HTMLDivElement | null) => HTMLElement | true);
 	/** Hears a field inside taking input. */
 	onChange?: () => void;
 	/** Hears a key pressed anywhere inside, bubbling from the focused element. */
 	onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+	/** What the layer opens focused on, in place of its first text field: a list the arrow keys walk. */
+	focus?: RefObject<HTMLElement | null>;
 	/** A sheet opened over this one, drawn in this dialog's tree and outside its popup, so it takes none of the popup's contexts. */
 	nested?: ReactNode;
 	children?: ReactNode;
@@ -83,11 +81,8 @@ export function SheetLayer({
 	const touch = useTouch();
 	const container = use(PortalContainer);
 	const titleId = useId();
-	const popup = useRef<HTMLDivElement | null>(null);
-	const opener = useRef<HTMLElement | null>(null);
-	useEffect(() => {
-		if (open) opener.current = claimOpener();
-	}, [open]);
+	const popup = useRef<HTMLDivElement>(null);
+	const firstField = () => firstTabbable(popup.current, typesInto) ?? true;
 	const centred = place === "centred" && !touch;
 	const view = place === "view";
 	const bottom = touch && !view;
@@ -120,16 +115,13 @@ export function SheetLayer({
 					className={layer}
 				>
 					<Layer.Popup
-						ref={popup}
-						initialFocus={
-							typeof focus === "function" ? () => focus(popup.current) : focus
-						}
-						finalFocus={() => opener.current ?? true}
 						role={place === "centred" ? "alertdialog" : "dialog"}
 						aria-modal
 						aria-label={label}
 						aria-labelledby={named}
 						onChange={onChange}
+						ref={popup}
+						initialFocus={focus ?? firstField}
 						onKeyDown={onKeyDown}
 						className={boxOf()}
 					>

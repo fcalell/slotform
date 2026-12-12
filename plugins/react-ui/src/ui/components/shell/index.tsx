@@ -22,6 +22,7 @@ import {
 	placeRow,
 	SHELL_BANNER,
 	SHELL_COLUMN,
+	SHELL_COLUMN_BESIDE,
 	SHELL_DRAWER,
 	SHELL_FOOT,
 	SHELL_GROUP_LABEL,
@@ -73,7 +74,7 @@ const CLOSE = "ms-auto";
 const PEEK = "flex";
 const DRAWER = "flex focus-visible:outline-none";
 const HEADING =
-	"flex items-center gap-gap w-full text-start rounded-row focus-visible:-outline-offset-2";
+	"flex items-center gap-gap w-full text-start rounded-row focus-ring-inside";
 const ACT = "w-full text-start";
 const PEEK_LEAVE = 300;
 
@@ -296,11 +297,16 @@ export function Shell({
 		? { icon: "Menu" as const, label: words.places, onAct: () => setOpenAt(at) }
 		: undefined;
 	const shown = docked ? undefined : flip;
+	const column = cn(
+		SHELL_COLUMN,
+		COLUMN,
+		!touch && docked && SHELL_COLUMN_BESIDE,
+	);
 	return (
 		<ContainerHost>
 			<div className={BOX}>
 				{touch ? drawer : standing}
-				<div className={cn(SHELL_COLUMN, COLUMN)}>
+				<div className={column}>
 					{banner ? (
 						<div className={cn(SHELL_BANNER, BANNER_REGION)}>{banner}</div>
 					) : null}

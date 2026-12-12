@@ -3,6 +3,22 @@
 @source "../../../ui-core/src";
 @source "../../../../packages/ui-core/src";
 
+@custom-variant keyboard (:root[data-modality="keyboard"] &);
+
+@property --focus-ring-at {
+	syntax: "*";
+	inherits: false;
+}
+
+@utility focus-ring {
+	outline: var(--focus-ring) var(--focus-ring-style, none) var(--color-ring);
+	outline-offset: var(--focus-ring-at, var(--focus-ring-offset));
+}
+
+@utility focus-ring-inside {
+	--focus-ring-at: calc(var(--focus-ring) * -1);
+}
+
 @layer base {
 	:root {
 		color-scheme: light;
@@ -47,9 +63,18 @@
 		text-wrap: pretty;
 	}
 
-	:root[data-modality="keyboard"] :focus-visible {
-		outline: var(--focus-ring) solid var(--color-ring);
-		outline-offset: var(--focus-ring-offset);
+	body {
+		@variant keyboard {
+			--focus-ring-style: solid;
+		}
+	}
+
+	:focus {
+		outline: none;
+	}
+
+	:focus-visible {
+		@apply focus-ring;
 	}
 }
 
@@ -207,31 +232,6 @@
 	> span[class=""]
 	> [data-painted][data-flush] {
 	line-height: inherit;
-}
-
-@keyframes name-stands {
-	from {
-		visibility: hidden;
-	}
-	to {
-		visibility: visible;
-	}
-}
-
-@utility record-name {
-	view-timeline: --record-name block;
-}
-
-@utility record-scope {
-	timeline-scope: --record-name;
-}
-
-@utility record-name-waits {
-	@supports (animation-timeline: view()) {
-		animation: name-stands linear both !important;
-		animation-timeline: --record-name !important;
-		animation-range: exit 99% exit 100% !important;
-	}
 }
 
 @property --fade-start {

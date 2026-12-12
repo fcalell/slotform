@@ -15,12 +15,11 @@ import {
 	POPOVER_POSITIONER,
 	text,
 } from "@slotform/ui-core/roster/shared";
-import { type KeyboardEvent, type ReactNode, use, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Act, MenuEntry } from "../../lib/act.ts";
 import { useAct } from "../../lib/act.ts";
-import { expandedTrigger, rememberOpener } from "../../lib/focus.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
 import { useTouch } from "../../lib/media.ts";
@@ -31,7 +30,7 @@ import { SheetLayer } from "../sheet/layer.tsx";
 
 const POPUP = "flex flex-col outline-none";
 const GROUP = "flex flex-col";
-const ITEM = "flex items-center focus-visible:-outline-offset-2";
+const ITEM = "flex items-center focus-ring-inside";
 const PRESS = "active:bg-wash-press";
 const BUTTON = "text-start focus-visible:bg-wash-hover";
 const GLYPH = "flex shrink-0";
@@ -105,25 +104,6 @@ function rowOf(blocked: boolean, highlighted: boolean): string {
 	);
 }
 
-const MOVES: Record<string, (at: number, count: number) => number> = {
-	ArrowDown: (at, count) => (at + 1) % count,
-	ArrowUp: (at, count) => (at <= 0 ? count : at) - 1,
-	Home: () => 0,
-	End: (_, count) => count - 1,
-};
-
-function moveFocus(event: KeyboardEvent<HTMLElement>): void {
-	const move = MOVES[event.key];
-	if (!move) return;
-	const rows = [
-		...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-	];
-	const focused = document.activeElement;
-	const at = focused instanceof HTMLElement ? rows.indexOf(focused) : -1;
-	event.preventDefault();
-	rows[move(at, rows.length)]?.focus();
-}
-
 function Groups(props: {
 	items: readonly MenuEntry[];
 	item: (item: MenuEntry, at: number) => ReactNode;
@@ -192,12 +172,7 @@ export function MenuBase({
 					onClose={() => setOpen(false)}
 				>
 					<SheetHead title={title} />
-					<div
-						role="menu"
-						aria-label={label}
-						onKeyDown={moveFocus}
-						className={cn(menu({ lines: "sheet" }), POPUP)}
-					>
+					<div data-nodrag="" className={cn(menu({ lines: "sheet" }), POPUP)}>
 						<Groups
 							items={items}
 							item={(item, at) =>
@@ -205,9 +180,7 @@ export function MenuBase({
 									<a
 										key={at}
 										href={item.href}
-										role="menuitem"
 										onClick={(event) => {
-											rememberOpener(expandedTrigger());
 											setOpen(false);
 											follow(event);
 										}}
@@ -219,11 +192,9 @@ export function MenuBase({
 									<button
 										key={at}
 										type="button"
-										role="menuitem"
 										aria-disabled={isBlocked(item) || undefined}
 										onClick={() => {
 											if (isBlocked(item)) return;
-											rememberOpener(expandedTrigger());
 											setOpen(false);
 											acting.attempt(at, item);
 										}}
@@ -275,10 +246,7 @@ export function MenuBase({
 										label={item.label}
 										href={item.href}
 										closeOnClick
-										onClick={(event) => {
-											rememberOpener(expandedTrigger());
-											follow(event);
-										}}
+										onClick={follow}
 										className={(state) =>
 											rowOf(isBlocked(item), state.highlighted)
 										}
@@ -290,7 +258,6 @@ export function MenuBase({
 										key={at}
 										label={item.label}
 										onClick={() => {
-											rememberOpener(expandedTrigger());
 											acting.attempt(at, item);
 										}}
 										disabled={isBlocked(item)}

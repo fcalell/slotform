@@ -18,7 +18,7 @@ const LABEL = "truncate";
 const REMOVE =
 	"group inline-flex items-center justify-center shrink-0 min-h-target min-w-target -m-[calc((var(--spacing-target)-1lh)/2)] text-caption leading-caption focus-visible:outline-none";
 const DISC =
-	"h-lh w-lh group-hover:bg-wash-hover group-active:bg-wash-press in-data-[modality=keyboard]:group-focus-visible:outline-2 group-focus-visible:-outline-offset-2 group-focus-visible:outline-ring";
+	"h-lh w-lh group-hover:bg-wash-hover group-active:bg-wash-press group-focus-visible:focus-ring focus-ring-inside";
 
 /** The pill every Chip renders: outlined on the surface, a dot in the family's hue, then the label in the body ink; the neutral family, which has no hue, draws the label alone on its soft ground with no edge, so a dotless box never reads as a control. */
 export function ChipBase({

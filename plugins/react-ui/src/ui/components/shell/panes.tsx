@@ -13,7 +13,8 @@ const ACTS =
 	"[&>[data-page]]:[--pane-back:none] [&>[data-page]]:[--pane-expand:none] [&>[data-page]:not(:first-of-type)]:[--pane-expand:flex] place-max-tablet:[&>[data-page]]:[--pane-back:flex] place-max-tablet:[&>[data-page]:not(:first-of-type)]:[--pane-expand:none]";
 const STANDING =
 	"place-max-tablet:[&>[data-page]:not(:last-of-type):has(~[data-standing])]:w-full place-max-tablet:[&>[data-page]:not(:last-of-type):has(~[data-standing])]:grow place-max-tablet:[&>[data-page]:not(:last-of-type):has(~[data-standing])]:border-e-0 place-max-tablet:[&>[data-standing]:not(:first-of-type)]:hidden";
-const TRAIL = "[&>[data-page]:not(:last-of-type)]:[--pane-trail:none]";
+const TRAIL =
+	"place-tablet:[&>[data-page]:not(:first-of-type):not([data-expanded])]:[--pane-trail:none]";
 
 const NAME = "sr-only";
 

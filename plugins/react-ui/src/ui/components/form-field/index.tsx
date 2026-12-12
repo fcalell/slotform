@@ -51,7 +51,7 @@ import { ChangeMark } from "../../atoms/status/change.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";
 import { type Fielded, GroupName } from "../../lib/field.ts";
-import { focusFirst } from "../../lib/focus.ts";
+import { firstTabbable } from "../../lib/focus.ts";
 
 const STACKED_OPTIONAL_NAME = "definitions-stacked:pt-0";
 const STACKED_NAME_AREA = "definitions-stacked:mt-0";
@@ -126,7 +126,7 @@ export function Field<T>(props: FieldProps<T>) {
 	const root = useRef<HTMLDivElement>(null);
 	const { seek, onLeave } = props;
 	useEffect(() => {
-		if (seek) focusFirst(root.current);
+		if (seek) firstTabbable(root.current)?.focus();
 	}, [seek]);
 	const onBlur =
 		onLeave &&

@@ -307,7 +307,9 @@ export function press(
 		if (mine(next)) cleanup(false);
 	};
 	const key = (event: KeyboardEvent) => {
-		if (event.key === "Escape") cleanup(false);
+		if (event.key !== "Escape") return;
+		event.preventDefault();
+		cleanup(false);
 	};
 
 	function cleanup(commit: boolean) {

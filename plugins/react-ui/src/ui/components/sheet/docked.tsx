@@ -20,7 +20,6 @@ import { lineBox } from "@slotform/ui-core/roster/text";
 import { dockedBodyMax } from "@slotform/ui-core/tokens";
 import {
 	type ReactNode,
-	useEffect,
 	useId,
 	useLayoutEffect,
 	useRef,
@@ -28,7 +27,7 @@ import {
 } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { FootRegionValue } from "../../lib/container.ts";
-import { FIELDS, focusFirst } from "../../lib/focus.ts";
+import { useLeaving } from "../../lib/leave.ts";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
@@ -70,7 +69,7 @@ export function SheetDocked<P extends ProcedureCall>({
 	region,
 	children,
 }: SheetDockedProps<P>) {
-	const { acting, fields } = useSheetForm(form, open, []);
+	const { acting, fields } = useSheetForm(form, open, [], true);
 	const words = useWords();
 	const titleId = useId();
 	const root = useRef<HTMLElement>(null);
@@ -80,6 +79,7 @@ export function SheetDocked<P extends ProcedureCall>({
 	useScrolls(body);
 	const [touchedValue, setTouched] = useTouchState();
 	const page = usePageTurn(open, title, description, () => setTouched(false));
+	const leaving = useLeaving(touchedValue.leave, onClose);
 	useLayoutEffect(() => {
 		const sheet = root.current;
 		if (!sheet || !body) return;
@@ -103,14 +103,6 @@ export function SheetDocked<P extends ProcedureCall>({
 		resize.observe(body);
 		return () => resize.disconnect();
 	}, [body]);
-	useEffect(() => {
-		if (!open || !body) return;
-		const frame = requestAnimationFrame(() => {
-			if (!focusFirst(body, FIELDS)) focusFirst(body);
-			if (document.activeElement === document.body) focusFirst(root.current);
-		});
-		return () => cancelAnimationFrame(frame);
-	}, [open, page, body]);
 	if (!open) return null;
 	const maxHeight =
 		region.height > 0
@@ -125,7 +117,7 @@ export function SheetDocked<P extends ProcedureCall>({
 		<ActionBarBase acts={[submitAct(submit, onClose)]} acting={acting} kept />
 	) : null;
 	const close = () => {
-		if (!acting.holds) onClose();
+		if (!acting.holds) leaving();
 	};
 	return (
 		<TouchedContext value={touchedValue}>

@@ -21,7 +21,6 @@ import {
 	paints,
 } from "@slotform/ui-core/read";
 import {
-	ITEM_OVERLINE,
 	PAGE_HEAD,
 	PAGE_TITLE_FLOOR,
 	PAGE_TOP_BAR,
@@ -39,7 +38,6 @@ import { RunText } from "../../lib/code.tsx";
 import { ShellMenu } from "../../lib/container.ts";
 import { follow, isPage } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
-import { TrailLine } from "../../lib/parts-line.tsx";
 import { BusyMark, FrameLine } from "../../lib/read.tsx";
 import { IconActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
@@ -57,17 +55,15 @@ const MORE_WHOLE = "hidden context-whole:contents";
 const MORE_FOLDED = "contents context-whole:hidden";
 const ACTS = "flex shrink-0 items-center gap-gap ms-auto touch:-me-icon-inset";
 const TITLE = "flex grow items-center gap-gap";
-const TITLE_UNDER = "touch:flex-col touch:items-stretch touch:gap-0";
 const HEADING = "flex min-w-0 grow items-center gap-gap";
-const OVERLINE = "hidden touch:[display:var(--pane-trail,flex)]";
 const NAME = "min-w-0 truncate";
-const NAME_WAITS = "touch:record-name-waits";
-const WITHIN = "[display:var(--pane-trail,flex)] shrink-0 items-center";
-const WITHIN_WIDE = "touch:hidden";
+const WITHIN = "flex shrink-0 items-center";
+const ABOVE = "[display:var(--pane-trail,contents)]";
 const WITHIN_SEP = "shrink-0";
 const TRAIL_WHOLE = "hidden trail-whole:contents";
 const TRAIL_FOLDED = "contents trail-whole:hidden";
-const CRUMB = "min-w-0 truncate";
+const CRUMB = "shrink-0 whitespace-nowrap";
+const CRUMB_NEAR = "min-w-0 truncate";
 const CRUMB_LINK = "hover:text-ink-body active:text-ink-body";
 
 /** What a Pane gives its bar and its body: the acts, the context and the kind of record it shows. */
@@ -87,12 +83,12 @@ export interface PaneBar {
 /** A Pane's bar: the back act, the title, the context pick, the acts and more, and the line of its read's state. */
 export function PaneHead(
 	props: PaneBar & {
-		/** The places above the Pane's own, the top first: on the desktop each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text), the top standing and the rest standing where the Pane is `trailWhole` wide or more, below it folded into one act whose menu lists the pages among them; on touch a place's Pane draws them as an overline over its title, cut at its start; the Panes says which Pane draws it (`--pane-trail`). */
+		/** The places above the Pane's own, the top first: each drawn before the title in the meta ink, a slash apart (a place that is a page a link to it, a folder text). Where the Pane is narrower than `trailWhole` the nearest stands and those above it fold into one act whose menu lists the pages among them; the Panes says which Pane draws the places above the nearest (`--pane-trail`). */
 		trail?: readonly TrailPart[];
-		/** Where a record lives, drawn after the trail and before its name, parted from it by a slash, on the desktop; on touch the bar holds the name alone, the trail and the place standing at the start of the head's overline, and in the bar only once the record's read ended. */
+		/** Where a record lives: the nearest place of its trail, drawn before its name, parted from it by a slash. */
 		within?: TrailPart;
-		/** The id of the heading the title stands in, which names the Pane while the title is no filler. */
-		titleId?: string;
+		/** The id of the heading the title stands in, which names the Pane. */
+		titleId: string;
 		/** What the bar draws: the Pane's title, or the place of a record. */
 		title: Datum<Run>;
 		/** A record's way back, to the place's Pane as it stood, drawn as Back where the record's Pane stands alone. The place's Pane has none. */
@@ -101,8 +97,6 @@ export function PaneHead(
 		expand?: { expanded: boolean; onAct: () => void };
 		/** The Pane's frame, whose busy mark and state line the bar draws. */
 		frame: Frame;
-		/** The body's head shows the record's name: on touch the bar's waits until the head's scrolls up under the bar. */
-		headed?: boolean;
 	},
 ) {
 	const {
@@ -117,7 +111,6 @@ export function PaneHead(
 		context,
 		state,
 		frame,
-		headed,
 		noun,
 	} = props;
 	const gone = isEnded(frame.shape);
@@ -234,71 +227,60 @@ export function PaneHead(
 		if (isCode(name.value)) return codeName(name.value.code);
 		return <RunText runs={partRuns(name.value)} fit="name" />;
 	};
-	const holds = titleId !== undefined && (!headed || nameless);
-	const Title =
-		holds && (!nameless || kind !== undefined) ? ("h2" as const) : "p";
-	const waits = holds && paints(name);
-	const { top, between } = trailSplit(trail);
-	const pages = between.flatMap((one): readonly LinkAct[] =>
+	const Title = !nameless || kind !== undefined ? ("h2" as const) : "p";
+	const { folds, near } = trailSplit(within ? [...trail, within] : trail);
+	const pages = folds.flatMap((one): readonly LinkAct[] =>
 		isPage(one.route) ? [{ label: one.label, href: one.route }] : [],
 	);
-	const overlined = within === undefined && trail.length > 0;
 	const sep = <span aria-hidden className={cn(PAGE_WITHIN_SEP, WITHIN_SEP)} />;
-	const crumb = (part: TrailPart, at: number) => (
+	const crumb = (part: TrailPart, at: number, cut: string) => (
 		<Fragment key={part.route ?? at}>
-			<Crumb part={part} />
+			<Crumb part={part} className={cut} />
 			{sep}
 		</Fragment>
 	);
-	const nav =
-		trail.length > 0 || within ? (
-			<nav
-				aria-label={words.breadcrumb}
-				className={cn(
-					text({ role: "body" }),
-					PAGE_WITHIN,
-					WITHIN,
-					(within === undefined || !(gone || nameless)) && WITHIN_WIDE,
-				)}
-			>
-				{top.map(crumb)}
-				{between.length > 0 ? (
-					<span className={TRAIL_WHOLE}>{between.map(crumb)}</span>
-				) : null}
-				{pages.length > 0 ? (
+	const nav = near ? (
+		<nav
+			aria-label={words.breadcrumb}
+			className={cn(text({ role: "body" }), PAGE_WITHIN, WITHIN)}
+		>
+			{folds.length > 0 ? (
+				<span className={ABOVE}>
+					<span className={TRAIL_WHOLE}>
+						{folds.map((part, at) => crumb(part, at, CRUMB))}
+					</span>
 					<span className={TRAIL_FOLDED}>
-						<MenuBase
-							label={words.morePlaces}
-							title={words.morePlaces}
-							items={pages}
-						/>
+						{pages.length > 0 ? (
+							<MenuBase
+								label={words.morePlaces}
+								title={words.morePlaces}
+								items={pages}
+							/>
+						) : (
+							<span aria-hidden className={CRUMB}>
+								…
+							</span>
+						)}
 						{sep}
 					</span>
-				) : null}
-				{within ? crumb(within, trail.length) : null}
-			</nav>
-		) : null;
+				</span>
+			) : null}
+			{near ? crumb(near, folds.length, CRUMB_NEAR) : null}
+		</nav>
+	) : null;
 	return (
 		<header className={cn(PAGE_HEAD, HEAD)}>
 			<div className={cn(PAGE_TOP_BAR, ROW)}>
 				{goBack}
 				{pick}
-				<div className={cn(PAGE_TITLE_FLOOR, TITLE, overlined && TITLE_UNDER)}>
+				<div className={cn(PAGE_TITLE_FLOOR, TITLE)}>
 					{nav}
-					{overlined ? (
-						<TrailLine
-							trail={trail.map((one) => one.label)}
-							className={cn(ITEM_OVERLINE, OVERLINE)}
-						/>
-					) : null}
 					<Title
-						id={holds ? titleId : undefined}
-						aria-label={waits ? words.waiting : undefined}
+						id={titleId}
+						aria-label={paints(name) ? words.waiting : undefined}
 						className={cn(text({ role: "heading" }), HEADING)}
 					>
-						<span className={cn(NAME, headed && NAME_WAITS)}>
-							{drawnName()}
-						</span>
+						<span className={NAME}>{drawnName()}</span>
 						<BusyMark frame={frame} />
 					</Title>
 				</div>
@@ -326,13 +308,13 @@ function kindWord(
 	return words.notFound;
 }
 
-function Crumb({ part }: { part: TrailPart }) {
+function Crumb({ part, className }: { part: TrailPart; className: string }) {
 	const label = <RunText runs={partRuns(part.label)} fit="name" />;
 	return isPage(part.route) ? (
-		<a href={part.route} onClick={follow} className={cn(CRUMB, CRUMB_LINK)}>
+		<a href={part.route} onClick={follow} className={cn(className, CRUMB_LINK)}>
 			{label}
 		</a>
 	) : (
-		<span className={CRUMB}>{label}</span>
+		<span className={className}>{label}</span>
 	);
 }

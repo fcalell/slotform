@@ -32,7 +32,7 @@ const STEM = `min-w-0 truncate ${YIELDS_FIRST}`;
 const END = "min-w-0 truncate";
 const SIZE = "shrink-0 max-w-measure-short truncate";
 const DISABLED = "text-ink-disabled";
-const OVER = "outline-2 outline-offset-(--focus-ring-edge-offset) outline-ring";
+const OVER = "outline-2 -outline-offset-2 outline-ring";
 
 function Name(props: { name: string }) {
 	const { stem, tail } = pathCut(props.name);

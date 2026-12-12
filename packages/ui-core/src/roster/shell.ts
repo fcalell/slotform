@@ -64,6 +64,7 @@ export const DRAG_GHOST = `${NAME_GROUND} max-w-measure-short truncate`;
 export const SHELL_SIDEBAR = "dark w-sidebar bg-surface";
 export const SHELL_INSET = "px-gap pb-gap";
 export const SHELL_COLUMN = "bg-canvas";
+export const SHELL_COLUMN_BESIDE = "border-s border-edge";
 export const SHELL_BANNER = "p-page";
 export const SWITCHER_REGION = `py-gap ${BAR_HEIGHT}`;
 export const SHELL_LOCKUP = "size-icon object-contain";

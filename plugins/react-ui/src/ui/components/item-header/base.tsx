@@ -29,7 +29,6 @@ import {
 import {
 	ITEM_HEADER,
 	ITEM_HEADER_PICTURE,
-	ITEM_OVERLINE,
 	TITLE_CODE,
 } from "@slotform/ui-core/roster/pane";
 import { ITEM_PILL_HEAD } from "@slotform/ui-core/roster/picker";
@@ -40,13 +39,7 @@ import {
 	FIGURES,
 	text,
 } from "@slotform/ui-core/roster/shared";
-import {
-	factParts,
-	filled,
-	isCode,
-	partRuns,
-	partText,
-} from "@slotform/ui-core/runs";
+import { filled, isCode, partRuns, partText } from "@slotform/ui-core/runs";
 import { type ReactNode, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import {
@@ -59,21 +52,17 @@ import {
 } from "../../atoms/row/badges.tsx";
 import { EndMark } from "../../atoms/row/marks.tsx";
 import { RunText } from "../../lib/code.tsx";
-import { useTouch } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
-import { PartsLine } from "../../lib/parts-line.tsx";
 import { Count } from "../count/index.tsx";
 import { PictureTile } from "../image/base.tsx";
 import { HeldPick } from "../picker/body.tsx";
 import { RowTrigger } from "../picker/row.tsx";
 
 const HEAD = "flex flex-col";
-const PART = "inline-block max-w-full";
 const NAME = "min-w-0";
 const NAME_ROW = "flex items-start gap-gap";
 const ASIDE = "flex items-center shrink-0 h-lh";
-const NAME_TIMELINE = "record-name";
 const FACTS = "flex flex-wrap items-center";
 const DESCRIPTION = "max-w-measure";
 const PICTURED = "flex items-start";
@@ -86,11 +75,11 @@ export const codeName = (code: string) => (
 	<code className={TITLE_CODE}>{code}</code>
 );
 
-/** What a record's head holds besides its name: the parts that place the record and its facts. */
+/** What a record's head holds: a heading of its own, its facts, its description and its picture. */
 export interface ItemHeaderParts<V extends string | null = string> {
-	/** The parts that place the record (its project, key, cycle), a text line joined by a middle dot (each a short phrase; the line breaks after a dot, never inside a part). */
-	overline?: readonly Datum<Run>[];
-	/** The facts in a wrapping line of badges under the overline, each one `RecordFact` (a short phrase; a boolean mark with `words: false` is its glyph alone, beside the name). */
+	/** A heading of the record's own over its facts (a short phrase; wraps), for a record that says more than its name, which the Pane's bar holds. */
+	title?: Datum<Run>;
+	/** The facts in a wrapping line of badges, each one `RecordFact` (a short phrase; a boolean mark with `words: false` is its glyph alone, beside the head's `title` where it gives one). */
 	facts?: readonly Datum<RecordFact<V>>[];
 	/** The record's description, under the facts at the reading measure (a sentence or a short paragraph; wraps); a `{ code }` run draws in the mono. */
 	description?: Datum<Run | Runs>;
@@ -236,45 +225,25 @@ export function drawsNoName(name: Drawn<Run>): boolean {
 	return name.painted ? !paints(name) : partText(name.value) === "";
 }
 
-/** A record's head: its place (the overline, led on touch by the trail of places the record lives in, which the bar holds on the desktop), its name and its facts, a pair apart; the bar holds the acts, so the head holds none. */
+/** A record's head: its heading where it gives one, its facts and its description, a pair apart; the bar holds the record's name and the acts, so the head holds neither. */
 export function ItemHeaderBase<V extends string | null = string>({
-	name: title,
-	nameId,
-	trail = [],
-	overline: given = [],
+	title = "",
 	facts = [],
 	description,
 	image,
-}: ItemHeaderParts<V> & {
-	/** The labels of the places the record lives in, the nearest last: on touch, where the bar holds the name alone, they lead the overline's parts, so the trail stands once at every density. */
-	trail?: readonly string[];
-	/** The record's name: the Pane's title. */
-	name: Datum<Run>;
-	/** The id the name carries, which names the Pane. */
-	nameId?: string;
-}) {
+}: ItemHeaderParts<V>) {
 	const [name] = useSelections([title]);
-	const touch = useTouch();
 	const named = !drawsNoName(name);
-	const led = touch && named && trail.length > 0;
-	const givenDrawn = useSelections(given);
 	const factDrawn = useSelections(facts);
 	const [about] = useSelections([description]);
 	const draws = (each: Drawn<unknown>) => !each.painted || paints(each);
-	const placed = givenDrawn.filter(
-		(each) => draws(each) && (each.painted || filled(each.value)),
-	);
 	const stood = factDrawn.filter(
 		(each) =>
 			draws(each) &&
 			(each.painted || typeof each.value !== "string" || filled(each.value)) &&
 			(each.painted || !isMarkFact(each.value) || says(each.value)),
 	);
-	const painted =
-		givenDrawn.some(paints) ||
-		factDrawn.some(paints) ||
-		paints(name) ||
-		paints(about);
+	const painted = factDrawn.some(paints) || paints(name) || paints(about);
 	type Stood = (typeof stood)[number];
 	const aside = (
 		each: Stood,
@@ -287,22 +256,17 @@ export function ItemHeaderBase<V extends string | null = string>({
 		!painted,
 	);
 	const words = useWords();
-	let headingText: ReactNode;
-	if (name.painted) headingText = <Painted role="title" />;
-	else if (isCode(name.value)) headingText = codeName(name.value.code);
-	else headingText = <RunText runs={partRuns(name.value)} wraps fit="name" />;
+	const headingText = () => {
+		if (name.painted) return <Painted role="title" />;
+		if (isCode(name.value)) return codeName(name.value.code);
+		return <RunText runs={partRuns(name.value)} wraps fit="name" />;
+	};
 	const heading = named ? (
 		<h2
-			id={nameId}
 			aria-label={name.painted ? words.waiting : undefined}
-			className={cn(
-				text({ role: "title" }),
-				NAME,
-				NAME_TIMELINE,
-				quiet.length > 0 && "grow",
-			)}
+			className={cn(text({ role: "title" }), NAME, quiet.length > 0 && "grow")}
 		>
-			{headingText}
+			{headingText()}
 		</h2>
 	) : null;
 	let described: ReactNode = null;
@@ -313,21 +277,8 @@ export function ItemHeaderBase<V extends string | null = string>({
 		partText(about.value) !== ""
 	)
 		described = <RunText runs={partRuns(about.value)} whole />;
-	const parts = placed.flatMap((part, at) =>
-		part.painted
-			? [<Painted key={at} role="word" at={at} />]
-			: factParts([part.value]).map((runs, within) => (
-					<RunText key={`${at}.${within}`} runs={runs} whole wraps fit="name" />
-				)),
-	);
-	const overline = led ? [...trail, ...parts] : parts;
 	const column = (
 		<div className={cn(ITEM_HEADER, HEAD, image && COLUMN)}>
-			{overline.length > 0 ? (
-				<p className={ITEM_OVERLINE}>
-					<PartsLine parts={overline} className={PART} />
-				</p>
-			) : null}
 			{quiet.length > 0 ? (
 				<div className={NAME_ROW}>
 					{heading}

@@ -26,7 +26,7 @@ import { FIGURE, FIGURE_DIGITS, LABEL, Said } from "./parts.tsx";
 const STACK = "flex flex-col min-w-0";
 const ROOT = "relative";
 const RETRY =
-	"text-left after:absolute after:inset-0 focus-visible:outline-none in-data-[modality=keyboard]:focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring";
+	"text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:focus-ring after:focus-ring-inside";
 const FAILED = "flex min-w-0 items-center min-h-target";
 const BAR = "relative @container";
 const TRACK = "overflow-hidden";

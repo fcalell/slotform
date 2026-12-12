@@ -123,7 +123,7 @@ export const BAR_HEIGHT =
 	"min-h-[calc(var(--spacing-control)+2*var(--spacing-gap))]";
 export const CAPTION_LABEL =
 	"text-caption leading-caption tracking-label font-medium uppercase text-ink-meta";
-export const SCROLL_Y = "overflow-y-auto focus-visible:-outline-offset-2";
+export const SCROLL_Y = "overflow-y-auto focus-ring-inside";
 
 const COLOR_SET: ReadonlySet<string> = new Set(COLOR_NAMES);
 
@@ -169,7 +169,7 @@ export const PRESS_WASH = "hover:bg-wash-hover active:bg-wash-press";
 export const CHOSEN_PRESS_WASH =
 	"hover:bg-wash-selected-hover active:bg-wash-press";
 
-export const COVER_HIT = "absolute inset-0 focus-visible:-outline-offset-2";
+export const COVER_HIT = "absolute inset-0 focus-ring-inside";
 
 export const CENTRED = "flex items-center min-w-0";
 

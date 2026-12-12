@@ -15,7 +15,6 @@ import {
 	type MotionKnobName,
 	PULSE_LOW,
 	RADIUS_ROLES,
-	RING_EDGE_OFFSET_PX,
 	RING_OFFSET_PX,
 	RING_PX,
 	SHADOW_ELEVATIONS,
@@ -116,7 +115,6 @@ function ringTokens<T>(scale: (px: number) => T): Record<string, T> {
 	return {
 		"--focus-ring": scale(RING_PX),
 		"--focus-ring-offset": scale(RING_OFFSET_PX),
-		"--focus-ring-edge-offset": scale(RING_EDGE_OFFSET_PX),
 	};
 }
 

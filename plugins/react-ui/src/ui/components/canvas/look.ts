@@ -15,8 +15,7 @@ type Surface =
 	| "dimmed";
 
 export const HOVERED = "hover:border-edge-hover";
-export const FOCUSED =
-	"in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:outline-ring";
+export const FOCUSED = "keyboard:focus-visible:focus-ring";
 
 const ROLE_SURFACE: Record<CanvasRole, Surface> = {
 	step: "plain",

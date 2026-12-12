@@ -9,8 +9,7 @@ import {
 	IMAGE_REMOVE_DISC,
 	MESSAGE_ATTACHMENTS,
 } from "@slotform/ui-core/roster/thread";
-import type { ReactNode, RefObject } from "react";
-import { useRef } from "react";
+import type { ReactNode } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { CHIP_LINES } from "../../lib/chip-lines.ts";
 import { Chip } from "../chip/index.tsx";
@@ -20,7 +19,7 @@ const ROW = "flex flex-wrap items-start max-w-full";
 const END = "justify-end";
 const ITEM = "relative flex min-w-0";
 const HIT =
-	"group absolute top-0 end-0 flex items-center justify-center focus-visible:-outline-offset-2";
+	"group absolute top-0 end-0 flex items-center justify-center focus-ring-inside";
 const DISC = "flex overflow-hidden";
 const WASH = `flex grow items-center justify-center text-ink-meta ${ANSWER} group-hover:bg-wash-hover group-active:bg-wash-press`;
 
@@ -36,24 +35,12 @@ export function Attachments(props: {
 	attachments: readonly Attachment[];
 	end?: boolean;
 	onRemove?: (id: string) => void;
-	fallback?: RefObject<HTMLElement | null>;
 }) {
-	const { attachments, end, onRemove, fallback } = props;
+	const { attachments, end, onRemove } = props;
 	const words = useWords();
-	const row = useRef<HTMLDivElement>(null);
-	const remove = (id: string, index: number) => {
-		const items = row.current?.children;
-		const near = items?.[index + 1] ?? items?.[index - 1];
-		const next = [...(near?.querySelectorAll("button") ?? [])].at(-1);
-		onRemove?.(id);
-		(next ?? fallback?.current)?.focus();
-	};
 	return (
-		<div
-			ref={row}
-			className={cn(MESSAGE_ATTACHMENTS, ROW, CHIP_LINES, end && END)}
-		>
-			{attachments.map((attachment, index) => (
+		<div className={cn(MESSAGE_ATTACHMENTS, ROW, CHIP_LINES, end && END)}>
+			{attachments.map((attachment) => (
 				<Item key={attachment.id} removable={onRemove !== undefined}>
 					{attachment.src ? (
 						<>
@@ -61,7 +48,7 @@ export function Attachments(props: {
 							{onRemove ? (
 								<BaseButton
 									aria-label={`${words.remove} ${attachment.name}`}
-									onClick={() => remove(attachment.id, index)}
+									onClick={() => onRemove(attachment.id)}
 									className={cn(IMAGE_REMOVE, HIT)}
 								>
 									<span className={cn(REMOVE_HIT, IMAGE_REMOVE_DISC, DISC)}>
@@ -76,7 +63,7 @@ export function Attachments(props: {
 						<Chip
 							family="neutral"
 							label={attachment.name}
-							onRemove={onRemove && (() => remove(attachment.id, index))}
+							onRemove={onRemove && (() => onRemove(attachment.id))}
 						/>
 					)}
 				</Item>

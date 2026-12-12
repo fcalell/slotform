@@ -84,7 +84,7 @@ export const PICKER_PILL = `max-w-${PILL_WIDTH} hover:bg-wash-hover`;
 
 export const ITEM_PILL_HIT = `group min-h-target min-w-target -my-[calc((var(--spacing-target)-1lh)/2-var(--spacing-hairline))] focus-visible:outline-none ${text({ role: "caption" })}`;
 
-export const ITEM_PILL_STATE_ACT = `gap-gap group-hover:border-current group-active:border-current in-data-[modality=keyboard]:group-focus-visible:outline-2 group-focus-visible:outline-ring ${ANSWER}`;
+export const ITEM_PILL_STATE_ACT = `gap-gap group-hover:border-current group-active:border-current group-focus-visible:focus-ring ${ANSWER}`;
 export const ITEM_PILL_HEAD = "h-lh";
 
 export const OPTION_LIST =

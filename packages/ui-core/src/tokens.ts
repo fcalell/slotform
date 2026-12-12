@@ -711,7 +711,6 @@ export function radiusPx(role: RadiusRole, radius: number): number {
 export const HAIRLINE_PX = 1;
 export const RING_PX = 2;
 export const RING_OFFSET_PX = 2;
-export const RING_EDGE_OFFSET_PX = -1;
 
 export const ICON_STROKE = { line: 2, mark: 3.5 } as const;
 export type IconStroke = keyof typeof ICON_STROKE;

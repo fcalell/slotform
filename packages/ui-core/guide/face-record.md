@@ -6,7 +6,7 @@ How a record reads, and the pill: its three looks and where each stands. Part of
 
 The bar shows where the record stands in the meta ink, a slash in the mark ink, then the name at
 the heading role, with its acts at the end. The body
-opens with the name at 20 (a machine name in the mono, a human name in the sans, as
+opens with the record's own heading at 20 where it gives one (a machine name in the mono, a human name in the sans, as
 [type](./face-type.md#type) sets them), then the facts as [badges](./face-badges.md#badges), then the description as plain
 text; sections follow under hairlines: rows with a label (the label in the body role and the meta ink in a column as wide
 as the widest label of every list in the Pane, so the lists read as one grid, the value

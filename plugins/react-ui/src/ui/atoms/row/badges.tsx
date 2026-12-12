@@ -30,7 +30,7 @@ import { flagGlyph, warnGlyph } from "./marks.tsx";
 
 const FACE = "flex items-center";
 const GLYPH = "flex shrink-0 items-center";
-const LINKED = "relative pointer-events-auto focus-visible:-outline-offset-2";
+const LINKED = "relative pointer-events-auto focus-ring-inside";
 const UNSEEN = "invisible select-none";
 const LINK_WORDS = "underline decoration-ink-mark";
 

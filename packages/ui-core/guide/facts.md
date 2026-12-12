@@ -63,9 +63,6 @@ acts on.
 
 The pills stand at the badge's height, their hit boxes reaching the target past the line, so the
 facts line is one height whichever kinds of fact a head holds, waiting or loaded. A mark with
-`words: false` stands at the end of the name's first line, as a row's stands in its end group, and
-takes no place in the facts line; a head with no name keeps it in the facts line. A `{ code }` run in a
+`words: false` stands in the facts line; in a head that gives a heading of its own it stands at the end
+of the heading's first line, as a row's stands in its end group, and takes no place in the facts line. A `{ code }` run in a
 head's fact is the mono inside its badge.
-
-The head's overline is a text line, never facts: its parts a middle dot apart, each whole while it
-fits, the line breaking after a dot; never cut, so an age reads whole.

@@ -27,14 +27,12 @@ import { CODE_CARD } from "./frame.ts";
 const HEAD = "flex items-center";
 const TITLE = "grow min-w-0 truncate";
 const BODY = "flex min-w-0";
-const FOCUS =
-	"in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
-const TEXT = cn("whitespace-pre-wrap", FOCUS);
+const TEXT = "whitespace-pre-wrap";
 const TEXT_BESIDE = "grow min-w-0";
 const ACT = "shrink-0";
 const LINE = "flex items-center h-lh";
 const ACTS = "gap-gap";
-const FOLD = cn("flex items-center w-full", PRESS_WASH, FOCUS);
+const FOLD = cn("flex items-center w-full", PRESS_WASH, "focus-ring-inside");
 
 /** Text a machine reads, in mono, whole. */
 export interface CodeProps extends Closed {
@@ -106,7 +104,6 @@ export function Code({
 	const source = drawn.painted ? "" : drawn.value;
 	const words = useWords();
 	const id = useId();
-	const [textNode, setTextNode] = useState<HTMLPreElement | null>(null);
 	const [unfolded, setUnfolded] = useState(false);
 	const name = title ?? words.code;
 	const actName = title ?? download;
@@ -143,10 +140,7 @@ export function Code({
 			<BaseButton
 				aria-expanded={false}
 				aria-controls={id}
-				onClick={() => {
-					textNode?.focus();
-					setUnfolded(true);
-				}}
+				onClick={() => setUnfolded(true)}
 				className={cn(CODE_FOLD, underHead, FOLD)}
 			>
 				<Icon name="ChevronUp" fit="meta" />
@@ -158,9 +152,7 @@ export function Code({
 	const body = (
 		// biome-ignore lint/a11y/useSemanticElements: a named text, not a form's fieldset
 		<pre
-			ref={setTextNode}
 			id={id}
-			tabIndex={-1}
 			role="group"
 			aria-label={name}
 			className={cn(

@@ -33,22 +33,27 @@ interface NoFrame {
 export function useDerivedForm<P extends ProcedureCall>(
 	props: FormProps<P>,
 	stays: boolean,
+	opens: boolean,
 ): DerivedFrame;
 export function useDerivedForm<P extends ProcedureCall>(
 	props: FormProps<P> | undefined,
 	stays: boolean,
+	opens: boolean,
 ): DerivedFrame | NoFrame;
 export function useDerivedForm<P extends ProcedureCall>(
 	props: FormProps<P> | undefined,
 	stays: boolean,
+	opens: boolean,
 ): DerivedFrame | NoFrame {
 	const model = useFormModel<P, Act, Empty>(props, stays, { toast });
 	if (!props || model.fields === undefined) return { clear: model.clear };
 	const byField = model.commit === "field";
+	const opening = opens ? model.fields[0]?.key : undefined;
 	const drawn = (field: FieldModel) => (
 		<DerivedField
 			key={field.key}
 			model={field}
+			opens={field.key === opening}
 			field={{
 				label: field.spec.label,
 				description: field.description,
@@ -90,16 +95,18 @@ export function useDerivedForm<P extends ProcedureCall>(
 function DerivedField({
 	model,
 	field,
+	opens,
 }: {
 	model: FieldModel;
 	field: FieldFacts;
+	opens: boolean;
 }) {
 	const { derived, spec, value, options, set, commit, said, saved } = model;
 	const text = (value ?? "") as Datum<string>;
 	const onText = (next: string) => set(next);
 	const onCommit = commit && ((next: string) => commit(next));
 	const done = commit ?? set;
-	const typed = { value: text, onChange: onText, onCommit };
+	const typed = { value: text, onChange: onText, onCommit, autoFocus: opens };
 	switch (derived.control) {
 		case "switch":
 			return (
@@ -154,7 +161,7 @@ function DerivedField({
 					field={field}
 					kind="secret"
 					{...typed}
-					autoFocus={saved?.replacing}
+					autoFocus={opens || saved?.replacing}
 				/>
 			);
 		case "date":
@@ -255,7 +262,7 @@ function pickOf(
 
 /** A form that stands on its page (a `Form`, a `Gate`'s): its derivation, its frame over its read, its own touch state and its bar. Outside the package's exports. */
 export function useStandingForm<P extends ProcedureCall>(props: FormProps<P>) {
-	const { frame: form, outer } = useDerivedForm(props, true);
+	const { frame: form, outer } = useDerivedForm(props, true, false);
 	const frame = useFrame(form.read);
 	const [touch] = useTouchState();
 	const bar = useFormBar(form.bar, frame, outer);

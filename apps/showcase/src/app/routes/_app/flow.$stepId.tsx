@@ -20,7 +20,6 @@ function Step() {
 			noun="step"
 			title={step.at((each) => each?.title ?? "")}
 			record={{
-				overline: ["Push to production"],
 				description: step.at((each) => each?.line ?? ""),
 			}}
 		/>

@@ -43,7 +43,6 @@ import {
 	useFootRegion,
 } from "../../lib/container.ts";
 import type { Empty } from "../../lib/empty.tsx";
-import { useFootFocus, usePaneFocus } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
@@ -57,7 +56,6 @@ import { type PaneBar, PaneHead } from "./head.tsx";
 
 const PANE =
 	"@container/page group/pane flex flex-col min-h-0 grow basis-0 min-w-0";
-const RECORD_SCOPE = "record-scope";
 const BODY = `grow min-h-0 ${SCROLL_Y}`;
 const GRID = "auto-rows-max content-start";
 const FLEX = "flex flex-col";
@@ -73,7 +71,7 @@ const FOOT_WIDE = "has-[[data-wide]]:[--foot-column:100%]";
 
 export type { RecordFact } from "@slotform/ui-core/descriptors";
 
-/** A record's head in its Pane: the parts of the head under the bar (the overline, the facts, the description, the image). */
+/** A record's head in its Pane: the parts of the head under the bar (a heading of its own, the facts, the description, the image). */
 export type RecordHead<V extends string | null = string> = ItemHeaderParts<V>;
 
 type PaneKindProps<V extends string | null> =
@@ -86,7 +84,7 @@ type PaneKindProps<V extends string | null> =
 			expand?: never;
 	  }
 	| {
-			/** The record's name, in the bar and over its head (a short phrase; wraps). */
+			/** The record's name, in the bar (a short phrase). */
 			title: Datum<Run>;
 			/** The parts of the record's head under the bar, given with `title`. */
 			record: RecordHead<V>;
@@ -174,15 +172,12 @@ export function Pane<
 			? { ...held, shape: "ready" as const }
 			: held;
 	const filler = usePainted([title]);
-	const [paneNode, setPaneNode] = useState<HTMLElement | null>(null);
-	usePaneFocus(paneNode);
 	const body = useRef<HTMLDivElement | null>(null);
 	const scroll = useScroller(body);
 	useScrolls(scroll.node);
 	const dock = useRef<HTMLDivElement | null>(null);
 	const task = sheet?.open ? sheet : undefined;
 	const region = useFootRegion(task !== undefined, dock, body);
-	useFootFocus(dock);
 	const docked = task ? <SheetDocked {...task} region={region.value} /> : foot;
 	const footed = Boolean(docked);
 	const flexed =
@@ -190,10 +185,7 @@ export function Pane<
 	const named = filler ? undefined : titleId;
 	const head = record ? (
 		<ItemHeaderBase
-			name={title}
-			nameId={named}
-			trail={[...above, here].map((one) => one.label)}
-			overline={record.overline}
+			title={record.title}
 			facts={record.facts}
 			description={record.description}
 			image={record.image}
@@ -214,7 +206,6 @@ export function Pane<
 				<PageTitle value={named}>
 					<HeadingContext value={3}>
 						<section
-							ref={setPaneNode}
 							aria-labelledby={named}
 							aria-busy={busyOf(frame)}
 							data-still={stillOf(frame)}
@@ -222,7 +213,7 @@ export function Pane<
 							data-expanded={expanded ? "" : undefined}
 							data-standing={record && toward === undefined ? "" : undefined}
 							data-fill={fill ? "" : undefined}
-							className={cn(PANE, record && RECORD_SCOPE)}
+							className={PANE}
 						>
 							<PaneHead
 								trail={above}
@@ -240,7 +231,6 @@ export function Pane<
 								context={context}
 								state={state}
 								frame={frame}
-								headed={record !== undefined && !isEnded(frame.shape)}
 								noun={noun}
 							/>
 							{bodied || footed ? (

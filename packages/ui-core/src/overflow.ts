@@ -73,10 +73,10 @@ function besideTitle(held: number, density: Density, size: number): number {
 }
 
 export function trailSplit<T>(above: readonly T[]): {
-	top: readonly T[];
-	between: readonly T[];
+	folds: readonly T[];
+	near: T | undefined;
 } {
-	return { top: above.slice(0, 1), between: above.slice(1) };
+	return { folds: above.slice(0, -1), near: above.at(-1) };
 }
 
 export function trailWhole(size = KNOB_DEFAULTS.size): number {

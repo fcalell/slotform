@@ -8,12 +8,18 @@ import type { Tone } from "@slotform/ui-core/tokens";
 import { type ReactNode, useState } from "react";
 import { StatusDot } from "../../atoms/status/dot.tsx";
 import { type MenuEntry, useHeldDraft } from "../../lib/act.ts";
-import { pendingOpener } from "../../lib/focus.ts";
 import { isSet, labelThenValue, PickBody } from "../picker/body.tsx";
 import { FieldTrigger } from "../picker/field.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
 
 const PILL = "hidden context-whole:flex min-w-0";
+
+function expandedTrigger(): HTMLElement | undefined {
+	const all = document.querySelectorAll<HTMLElement>(
+		'[aria-expanded="true"]:is([aria-haspopup], [role="combobox"])',
+	);
+	return all.item(all.length - 1) ?? undefined;
+}
 
 /** More's part in the folded form: the acts that lead the menu's own, the pick's row ("label: chosen", opening the context's list against More's trigger, blocked with the reason) and the options read's Retry. */
 export interface Folded {
@@ -51,7 +57,7 @@ export function ContextPick(props: {
 			{
 				label: chosen ? labelThenValue(context.label, chosen) : context.label,
 				blocked,
-				onAct: () => setPicking({ from: pendingOpener() ?? undefined }),
+				onAct: () => setPicking({ from: expandedTrigger() }),
 			},
 			...(optionsEnded === "failed"
 				? [

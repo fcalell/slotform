@@ -393,12 +393,10 @@ export function DeployRecord(props: {
 			read={deploy}
 			title={deploy.at((each) => each.message)}
 			record={{
-				overline: [
-					"acme-web",
-					deploy.at((each) => ENVIRONMENTS[each.environment]?.label),
-					deploy.at((each) => age(each.age)),
-				],
 				facts: [
+					"acme-web",
+					deploy.at((each) => ENVIRONMENTS[each.environment]?.label ?? ""),
+					deploy.at((each) => age(each.age)),
 					deploy.at(
 						(each): RecordFact<Tone> => ({
 							pick: {

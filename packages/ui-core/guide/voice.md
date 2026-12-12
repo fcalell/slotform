@@ -45,8 +45,8 @@ render at 320 and 1920 in dark.
 - **Hit target.** Every control is a target of 24 px, and the design's
   hit target `TARGET_PX` (28 px on desktop, 44 px on touch).
 - **Overflow.** None, at 320 and at 1920 in dark.
-- **Keys.** Tab reaches every control with a visible ring; Escape closes a layer and returns focus;
-  there is no console error.
+- **Keys.** Tab reaches every control with a visible ring; Escape closes a layer, and where nothing
+  takes it lets go of focus and hides the ring; there is no console error.
 
 ## How the face is held
 

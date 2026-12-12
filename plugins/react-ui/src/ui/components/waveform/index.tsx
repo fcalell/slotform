@@ -46,8 +46,7 @@ export interface WaveformProps extends Closed {
 	fit?: WaveformFit;
 }
 
-const ROOT =
-	"relative w-full cursor-pointer touch-none select-none in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const ROOT = "relative w-full cursor-pointer touch-none select-none";
 const CANVAS = "absolute inset-0 size-full";
 
 interface Measured {

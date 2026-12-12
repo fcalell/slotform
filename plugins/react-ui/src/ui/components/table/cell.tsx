@@ -95,8 +95,7 @@ const at = (row: Entry, place: number) => ({
 
 export const FORM = "flex flex-col grow";
 export const BAR = "flex items-center justify-end";
-export const RING =
-	"in-data-[modality=keyboard]:focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+export const RING = "focus-ring-inside";
 const BODY_CELL = cn(FIGURES, "p-0", RING);
 export const TICK_BOX = "flex items-center justify-center";
 export const CELL_END = "justify-end";
@@ -112,16 +111,17 @@ const MARK_LINE = "flex shrink-0 items-center h-line-body";
 export const WASH = {
 	rest: {
 		press: PRESS_WASH,
-		active: "has-[:focus-visible]:bg-wash-hover",
+		active: "keyboard:has-[:focus-visible]:bg-wash-hover",
 		frozenPress: "group-hover/row:bg-wash-hover group-active/row:bg-wash-press",
-		frozenActive: "group-has-[:focus-visible]/row:bg-wash-hover",
+		frozenActive: "keyboard:group-has-[:focus-visible]/row:bg-wash-hover",
 	},
 	chosen: {
 		press: CHOSEN_PRESS_WASH,
-		active: "has-[:focus-visible]:bg-wash-selected-hover",
+		active: "keyboard:has-[:focus-visible]:bg-wash-selected-hover",
 		frozenPress:
 			"group-hover/row:bg-wash-selected-hover group-active/row:bg-wash-press",
-		frozenActive: "group-has-[:focus-visible]/row:bg-wash-selected-hover",
+		frozenActive:
+			"keyboard:group-has-[:focus-visible]/row:bg-wash-selected-hover",
 	},
 };
 

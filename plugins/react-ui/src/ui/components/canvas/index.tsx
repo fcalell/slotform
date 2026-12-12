@@ -324,7 +324,9 @@ function CanvasGraph({
 	const anchor = () => (focused.current ? about(focused.current) : undefined);
 
 	const clear = (event: KeyboardEvent) => {
-		if (event.key === "Escape" && selected !== undefined) onSelect?.(null);
+		if (event.key !== "Escape" || selected === undefined || !onSelect) return;
+		event.preventDefault();
+		onSelect(null);
 	};
 	const ground = (event: MouseEvent) => {
 		const target = event.target;

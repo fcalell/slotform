@@ -121,7 +121,7 @@ const TEXT_READS = "basis-[min(100%,var(--container-measure-short))]";
 const LINE_FIRST = "items-start self-stretch";
 const TEXT_FIRST = "min-h-line-body justify-center";
 const LABEL = "wrap-normal text-start";
-const TREE_ITEM = "focus-visible:-outline-offset-2";
+const TREE_ITEM = "focus-ring-inside";
 const TREE_WASH =
 	"isolate before:absolute before:inset-y-0 before:end-0 before:start-[calc(var(--spacing-pad)+var(--tree-depth)*var(--spacing-stack))] before:-z-1 before:rounded-[inherit] before:[transition:inherit]";
 const TREE_CURRENT =
