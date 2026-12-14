@@ -25,6 +25,11 @@ function scopeWords(name: string): string {
 		.toLowerCase();
 }
 
+/** The sentence a `FORBIDDEN` answers when the member's role lacks the action and the caller gives none of its own. */
+export const ROLE_REFUSAL = "Your role cannot do this";
+
+const SIGN_IN_AGAIN = "Sign in again to go on";
+
 /** The refusal a scoped call answers when the scope's row is missing or not visible: `NOT_FOUND`, "No such <scope>" with the scope's name in plain words (`lineItem` reads "No such line item"). */
 export function noSuch(scope: {
 	name: string;
@@ -274,9 +279,7 @@ function credentialRefusal(error: unknown): ORPCError<string, unknown> | null {
 		body?: { message?: unknown } | null;
 	};
 	const message =
-		typeof body?.message === "string"
-			? body.message
-			: "Authentication required";
+		typeof body?.message === "string" ? body.message : SIGN_IN_AGAIN;
 	if (statusCode === 401 || statusCode === 403) {
 		return new ORPCError("UNAUTHORIZED", { message });
 	}
@@ -323,7 +326,7 @@ function createAuthMiddleware() {
 
 		if (!sessionData?.session || !sessionData?.user) {
 			throw new ORPCError("UNAUTHORIZED", {
-				message: "Authentication required",
+				message: SIGN_IN_AGAIN,
 			});
 		}
 
@@ -385,7 +388,7 @@ function createPermissionMiddleware(resource: string, actions: string[]) {
 	}) => {
 		if (!context.tenancy.can(context.member.role, { [resource]: actions })) {
 			throw new ORPCError("FORBIDDEN", {
-				message: "Insufficient permissions",
+				message: ROLE_REFUSAL,
 			});
 		}
 		return next({ context: {} });

@@ -15,8 +15,10 @@ const add = {
 - Return `mutateAsync`'s promise, never `mutate()`, and `.catch` nothing. `retries(error)` decides
   the toast's Retry: a refusal the server answered and an out connection (`Unreached`) have none.
 - The sentence is `refusal(error)` from `@slotform/query/acts`, else the generic one.
-  `refusal` is an `ORPCError`'s own message, capitalised and stopped, for a 4xx
-  other than 401, 403, 404 and 429 whose message is neither blank nor the code's stock text
+  `refusal` is an `ORPCError`'s own message, capitalised and stopped, for any 4xx
+  whose message is neither blank nor the code's stock text, so a 403's or a 404's message is a
+  sentence the member reads (Slotform's own read "Your role cannot do this." and "Sign in again to
+  go on.")
   (`new ApiError("BAD_REQUEST", { message: "That name is taken" })` reads "That name is taken.");
   anything else is `undefined`.
 - An input the procedure's zod schema refused keeps the schema's sentences. `refusal` is the first

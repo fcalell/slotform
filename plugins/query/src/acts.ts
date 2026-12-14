@@ -53,7 +53,6 @@ export function refusal(error: unknown): string | undefined {
 	if (!(error instanceof ORPCError)) return undefined;
 	const { status, code, message } = error;
 	if (status < 400 || status >= 500) return undefined;
-	if ([401, 403, 404, 429].includes(status)) return undefined;
 	const [first] = issues(error);
 	if (first) return first.message;
 	const text = message.trim();

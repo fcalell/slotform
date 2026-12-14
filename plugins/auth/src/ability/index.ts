@@ -13,6 +13,7 @@ import {
 } from "@casl/ability";
 import { type PackRule, packRules, unpackRules } from "@casl/ability/extra";
 import { ORPCError } from "@orpc/server";
+import { ROLE_REFUSAL } from "@slotform/api/procedure";
 import type { AbilityMark } from "@slotform/api/wire";
 
 type AbilitySubjects = Record<string, Record<string, unknown>>;
@@ -79,7 +80,7 @@ export function assertCan<TAbility extends AnyMongoAbility>(
 		throw new ORPCError("NOT_FOUND");
 	}
 	throw new ORPCError("FORBIDDEN", {
-		message: opts?.message ?? "Insufficient permissions",
+		message: opts?.message ?? ROLE_REFUSAL,
 	});
 }
 
