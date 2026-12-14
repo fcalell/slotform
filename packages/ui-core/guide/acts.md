@@ -37,6 +37,9 @@ An `Act` carries, beside its `label` and `onAct`:
 - `to: route` is gone to once `onAct` resolves and `done` is toasted, through the router a `LinkAct`
   goes through: `async () => { await remove.mutateAsync({ id }); navigate("/deploys"); }` is
   `{ onAct: () => remove.mutateAsync({ id }), to: "/deploys" }`.
+- `close: true` closes the sheet the act stands in once `onAct` resolves, after `done` and before
+  `to`: an act inside a sheet that ends its task without being its submit. Outside a sheet it does
+  nothing; the type cannot tell where the act stands.
 - `sheet` opens a `Sheet` with the press in place of running `onAct`: [sheets](./sheets.md).
 
 | `Act` field | Is |
@@ -50,6 +53,7 @@ An `Act` carries, beside its `label` and `onAct`:
 | `confirm` | a `Decision`, asked first |
 | `done` | the sentence toasted once `onAct` resolves |
 | `to` | the route gone to after `done` |
+| `close` | `true`: the sheet the act stands in closes after `done`, before `to` |
 | `sheet` | each platform's: a `Sheet`'s props but `open` and `onClose`, opened in place of `onAct` |
 
 | `Decision` field | Is |
@@ -61,9 +65,9 @@ An `Act` carries, beside its `label` and `onAct`:
 
 ## One order
 
-The order is fixed: confirm, run, toast, go. Every host that draws an act (a `Button`, a form's or
+The order is fixed: confirm, run, toast, close, go. Every host that draws an act (a `Button`, a form's or
 sheet's bar, a `Section`'s head, band, rows and empty shape, a `Pane`'s bar, a `Banner`, a `Toast`, a
 menu, an `Input`'s or `Picker`'s act, a `Sheet`'s submit) runs it, so the sequence is the same
 wherever the act stands. An act that needs another order (a toast before a confirm, two sheets) has
 no form: file the shortfall (`node_modules/@slotform/cli/guide/shortfall.md`), hand-wire nothing. A
-retry after a failure runs the work again (`onAct`, `done`, `to`), not the confirm.
+retry after a failure runs the work again (`onAct`, `done`, `close`, `to`), not the confirm.

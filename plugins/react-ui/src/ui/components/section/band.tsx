@@ -1,3 +1,4 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { IconLinkAct } from "@slotform/ui-core/descriptors";
 import { LIST_BAND } from "@slotform/ui-core/roster/section";
@@ -5,7 +6,7 @@ import { text } from "@slotform/ui-core/roster/shared";
 import { textStrong } from "@slotform/ui-core/roster/text";
 import { CountBase } from "../../atoms/count/base.tsx";
 import type { IconAct } from "../../lib/act.ts";
-import { IconActFace } from "../button/face.tsx";
+import { RowAct } from "../row/acts.tsx";
 
 const BAND = "flex items-center after:hidden";
 const NAME = "flex items-center min-w-0 grow gap-gap";
@@ -15,7 +16,7 @@ const LABEL = "truncate min-w-0";
 export function BandHead(props: {
 	label: string;
 	count: number;
-	act?: IconAct | IconLinkAct;
+	act?: Offered<IconAct | IconLinkAct>;
 }) {
 	const { act } = props;
 	return (
@@ -32,7 +33,7 @@ export function BandHead(props: {
 				</span>
 				{props.count > 0 ? <CountBase value={props.count} /> : null}
 			</span>
-			{act ? <IconActFace act={act} /> : null}
+			{act ? <RowAct act={act} /> : null}
 		</div>
 	);
 }

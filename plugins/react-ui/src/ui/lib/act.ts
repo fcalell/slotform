@@ -3,20 +3,10 @@ import type {
 	IconName,
 	LinkAct,
 } from "@slotform/ui-core/descriptors";
-import type { ProcedureCall } from "@slotform/ui-core/form";
 import { createActs } from "@slotform/ui-core/react/acts";
-import type { ActSheetProps } from "../components/sheet/index.tsx";
+import type { ReactElement } from "react";
 import { navigate } from "./navigate.ts";
 import { toast } from "./toast.ts";
-
-export type { ActSheetProps };
-
-/** A sheet for an act's `sheet`, typed by the procedure its form submits: `P` is read off the form's `act`, so `onDone` hears that procedure's output and the fields are checked against its input. */
-export function sheetOf<P extends ProcedureCall>(
-	sheet: ActSheetProps<P>,
-): ActSheetProps {
-	return sheet as unknown as ActSheetProps;
-}
 
 type Pressed<F> =
 	| {
@@ -25,8 +15,8 @@ type Pressed<F> =
 			sheet?: never;
 	  }
 	| {
-			/** The sheet a press opens, in place of running `onAct`. */
-			sheet: ActSheetProps;
+			/** The sheet a press opens, in place of running `onAct`: a component that renders `ActSheet` (`sheet: <InviteSheet organizationId={id} />`), holding its own state and calling its own reads. */
+			sheet: ReactElement;
 			onAct?: never;
 	  };
 
@@ -43,7 +33,7 @@ export type IconAct = Act & { icon: IconName };
 /** What a menu holds: acts that run and links that go. */
 export type MenuEntry = Act | LinkAct;
 
-type Wiring = Pick<Act, "confirm" | "done" | "to" | "sheet">;
+type Wiring = Pick<Act, "confirm" | "done" | "to" | "close" | "sheet">;
 
 /** An act's wiring, as a host hands it to the control that draws the act. */
 export function wiringOf(act: Wiring): Wiring {
@@ -51,6 +41,7 @@ export function wiringOf(act: Wiring): Wiring {
 		confirm: act.confirm,
 		done: act.done,
 		to: act.to,
+		close: act.close,
 		sheet: act.sheet,
 	};
 }

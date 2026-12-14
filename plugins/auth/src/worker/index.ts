@@ -37,6 +37,7 @@ import {
 	CLIENT_IP_HEADER,
 	OAUTH_DISCOVERY_PREFIXES,
 } from "../types.ts";
+import { callerSession } from "./caller.ts";
 import { devicePlugins } from "./devices.ts";
 import {
 	appUrlOf,
@@ -56,6 +57,7 @@ import {
 	deviceProcedures,
 	emailOtpOauthProcedures,
 	emailOtpProcedures,
+	type InvitationApi,
 	magicLinkOauthProcedures,
 	magicLinkProcedures,
 	OTP_LENGTH,
@@ -115,10 +117,11 @@ export type {
 	OrganizationMember,
 	RejectedInvitation,
 } from "./outputs.ts";
-export type {
-	AuthProcedureFactory,
-	OAuthRedirect,
-	ScopeLookup,
+export {
+	type AuthProcedureFactory,
+	inviteMember,
+	type OAuthRedirect,
+	type ScopeLookup,
 } from "./procedures.ts";
 export type { AuthRateLimiter } from "./rate-limit.ts";
 export type { Tenancy } from "./tenancy.ts";
@@ -197,6 +200,12 @@ type TenancyContext<TOptions> = TOptions extends { organization: infer O }
 		: { tenancy: Tenancy }
 	: object;
 
+type OrganizationApi<TOptions> = TOptions extends { organization: infer O }
+	? O extends undefined | false
+		? object
+		: InvitationApi
+	: object;
+
 type OAuthContext<TOptions> = TOptions extends { mcp: true }
 	? { oauth: OAuth }
 	: object;
@@ -205,7 +214,7 @@ export interface AuthInstance<
 	TOptions extends AuthRuntimeInput = AuthRuntimeInput,
 > {
 	handler: (request: Request) => Promise<Response>;
-	api: AuthApi;
+	api: AuthApi & OrganizationApi<TOptions>;
 	$Infer: {
 		Session: {
 			user: SessionUser;
@@ -343,6 +352,7 @@ function buildAuth(
 		const reserved = new Set(options.reservedSlugs ?? []);
 		plugins.push(
 			reservedSlugCheck(reserved),
+			callerSession,
 			organization({
 				organizationHooks: {
 					beforeCreateOrganization: async ({ organization }) =>

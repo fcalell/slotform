@@ -1,5 +1,15 @@
-import { useState, useSyncExternalStore } from "react";
+import {
+	createContext,
+	type ReactNode,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { openSheets, type SheetEntry } from "../sheets.ts";
+
+/** The opened sheet a subtree stands in, which the platform's sheet outlet provides: its id in the queue (an act's `close` closes it), whether it is open or leaving, and the sheet opened after it, drawn inside it. */
+export const OpenedSheet = createContext<
+	{ id: number; open: boolean; nested: ReactNode } | undefined
+>(undefined);
 
 /** A sheet the outlet draws: an open one, or the last one closed while it leaves (`open: false`). */
 export interface DrawnSheet extends SheetEntry {

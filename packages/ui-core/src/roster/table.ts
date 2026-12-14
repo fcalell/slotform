@@ -94,12 +94,12 @@ export interface TablePick<T, Q = unknown> extends ChoiceRegions<T> {
 	onPick: (picked: Picked<Q>) => void;
 }
 
-/** A table row's own regions, each read from the item; `A` and `M` are the act and menu entry a platform draws. */
+/** A table row's own regions, each read from the item; `A` and `M` are the act and the more menu a platform draws. */
 export interface TableRowRegions<
 	T,
 	Q = unknown,
 	A = IconAct | IconLinkAct,
-	M = MenuEntry,
+	M = readonly MenuEntry[],
 > {
 	/** The row's id, unique in the table. */
 	id: (item: T) => string;
@@ -112,7 +112,7 @@ export interface TableRowRegions<
 	/** The row's one act at its end, an icon act or a link carrying its own wiring. */
 	act?: (item: T) => A | undefined;
 	/** The row's other acts, in a menu after its act. */
-	more?: (item: T) => readonly M[] | undefined;
+	more?: (item: T) => M | undefined;
 	/** The drop this row is, as a `RowItem`'s `drop`. */
 	drop?: (item: T) => Drop<Q> | undefined;
 }

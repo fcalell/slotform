@@ -160,30 +160,35 @@ export function moreMenu<E>(
 
 const NEVER_PRESSED = (): void => undefined;
 
-/** The one blocked item a menu stands as while its read has ended: nothing can be taken from it, and its reason says why. */
-export function endedItems(words: Words, reason: string): readonly Act[] {
+function endedItems(words: Words, reason: string): readonly Act[] {
 	return [{ label: words.more, blocked: reason, onAct: NEVER_PRESSED }];
 }
 
-/** An icon act given as its own datum as its host draws it: waiting while the read lands, the act once it did, and once the read ended the alert glyph named and blocked by the sentence, never a false yes. */
+/** An icon act given as its own datum as its host draws it: waiting while the read lands, the act once it did, and once the read ended the alert glyph named and blocked by the sentence, never a false yes; `drawn` while it waits or is given, so its host keeps its place. */
 export function offerOf<A extends { blocked?: string }>(
 	words: Words,
 	offer: Drawn<A | undefined>,
 ): {
 	waits: boolean;
+	drawn: boolean;
 	given: A | IconAct | undefined;
 	blocked: string | undefined;
 } {
 	if (!offer.painted)
-		return { waits: false, given: offer.value, blocked: offer.value?.blocked };
+		return {
+			waits: false,
+			drawn: offer.value !== undefined,
+			given: offer.value,
+			blocked: offer.value?.blocked,
+		};
 	const ended = endedReason(words, offer.phase);
 	if (ended === undefined)
-		return { waits: true, given: undefined, blocked: undefined };
+		return { waits: true, drawn: true, given: undefined, blocked: undefined };
 	const given: IconAct = {
 		label: ended,
 		icon: "CircleAlert",
 		blocked: ended,
 		onAct: NEVER_PRESSED,
 	};
-	return { waits: false, given, blocked: ended };
+	return { waits: false, drawn: true, given, blocked: ended };
 }

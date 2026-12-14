@@ -1,4 +1,5 @@
 import type {
+	AbilityTuple,
 	AnyMongoAbility,
 	ForcedSubject,
 	MongoAbility,
@@ -12,6 +13,7 @@ import {
 } from "@casl/ability";
 import { type PackRule, packRules, unpackRules } from "@casl/ability/extra";
 import { ORPCError } from "@orpc/server";
+import type { AbilityMark } from "@slotform/api/wire";
 
 type AbilitySubjects = Record<string, Record<string, unknown>>;
 
@@ -81,9 +83,6 @@ export function assertCan<TAbility extends AnyMongoAbility>(
 	});
 }
 
-export type PackedRules<TAbility extends AnyMongoAbility = AnyMongoAbility> =
-	PackRule<TAbility["rules"][number]>[];
-
 type PackedConditions = Record<string, unknown> | 0 | undefined;
 
 type PackedRule =
@@ -93,19 +92,21 @@ type PackedRule =
 	| [string, string, PackedConditions, 1 | 0, string]
 	| [string, string, PackedConditions, 1 | 0, string | 0, string];
 
-export type PackedRuleSet = PackedRule[];
+/** An ability's rules as `packAbility` sends them, marked with its `[action, subject]` pairs so the client's `useAbility` and `ability` type their checks by them. */
+export type PackedRuleSet<Tuple extends AbilityTuple = AbilityTuple> =
+	PackedRule[] & AbilityMark<Tuple>;
 
-export function packAbility<TAbility extends AnyMongoAbility>(
-	ability: TAbility,
-): PackedRules<TAbility> {
-	return packRules(ability.rules) as PackedRules<TAbility>;
+export function packAbility<Tuple extends AbilityTuple>(
+	ability: MongoAbility<Tuple>,
+): PackedRuleSet<Tuple> {
+	return packRules(ability.rules) as PackedRuleSet<Tuple>;
 }
 
-export function unpackAbility<TAbility extends AnyMongoAbility>(
-	packed: PackedRules<TAbility>,
-): TAbility {
-	return createMongoAbility<TAbility>(
-		unpackRules(packed) as RawRuleOf<TAbility>[],
+export function unpackAbility<Tuple extends AbilityTuple>(
+	packed: PackedRuleSet<Tuple>,
+): MongoAbility<Tuple> {
+	return createMongoAbility<MongoAbility<Tuple>>(
+		unpackRules(packed as PackRule<RawRuleOf<MongoAbility<Tuple>>>[]),
 	);
 }
 

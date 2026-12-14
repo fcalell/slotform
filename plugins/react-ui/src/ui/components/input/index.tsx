@@ -1,3 +1,4 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import type { PickedFile } from "@slotform/ui-core/descriptors";
 import { FieldOwned } from "@slotform/ui-core/react/field";
 import type { Datum } from "@slotform/ui-core/read";
@@ -34,8 +35,8 @@ export interface TextInputProps extends Closed {
 	placeholder?: string;
 	/** A `number`'s unit, drawn after the value (a word; truncates past the short measure, 20 characters). */
 	unit?: string;
-	/** An icon act inside the field's end (copy, reveal, add); Enter in the field presses it, except in a `secret`, where Enter commits and only a press runs the act (a Remove). */
-	act?: IconAct;
+	/** An icon act inside the field's end (copy, reveal, add); Enter in the field presses it, except in a `secret`, where Enter commits and only a press runs the act (a Remove). Its `label` and `blocked` may be selections, or the whole act one: the glyph paints while its read waits and stands blocked with the failed sentence as its name once it ended. */
+	act?: Offered<IconAct>;
 	/** Takes the focus when it mounts, with the caret at the end of its value: pass it for a field that replaces what the viewer was reading. A field on a form that loads with the page leaves it off. */
 	autoFocus?: boolean;
 }

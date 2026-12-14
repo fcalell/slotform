@@ -194,6 +194,10 @@ export function Named(props: {
 	);
 }
 
+export function PaintedAct({ fit }: { fit?: IconButtonFit }) {
+	return <IconButtonBase icon="Ellipsis" fit={fit} label="" painted />;
+}
+
 /** The icon act that goes to a route: an anchor in the icon form's look, for a back or close act. Outside the package's exports. */
 export function IconButtonLink(props: {
 	icon: IconName;

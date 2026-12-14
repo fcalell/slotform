@@ -4,11 +4,12 @@ How the web draws an act: the `Act` type, the `ActionBar`, the chosen bar over t
 
 ## The act
 
-The web `Act`, `IconAct` and `MenuEntry` are `lib/act`: ui-core's `Act` plus `sheet`, a `Sheet`'s props but `open` and `onClose` ([containers](./containers.md#sheet)), opened by the press in place of `onAct`. Give it through `sheetOf({ … })` from `lib/act`, which types the form's procedure. The root container's sheet outlet draws the sheet the press opens. A sheet no act opens is a `sheet` search param the route reads with the router.
+The web `Act`, `IconAct` and `MenuEntry` are `lib/act`: ui-core's `Act` plus `sheet`, an element opened by the press in place of `onAct`: a component of yours that renders `ActSheet` ([containers](./containers.md#sheet)), its state its own and its reads its own, the act passing only ids (`sheet: <InviteSheet organizationId={id} />`). `ActSheet` types its form's procedure. The root container's sheet outlet draws the sheet the press opens and closes every open sheet as the location changes; an act inside the sheet with `close: true` closes it once it resolves. A row's press opens its sheet with `openSheet(<RecordSheet id={id} />)` from `@slotform/ui-core/sheets`.
 
 | Import | From |
 | --- | --- |
-| `Act`, `IconAct`, `MenuEntry`, `sheetOf` | `@slotform/react-ui/lib/act` |
+| `Act`, `IconAct`, `MenuEntry` | `@slotform/react-ui/lib/act` |
+| `ActSheet` | `@slotform/react-ui/components/sheet` |
 | `refusal(error)` | `@slotform/query/acts` |
 | `useAttempt()`, `useDraft` | `@slotform/ui-core/react/acts` |
 | `confirm(confirmation)` | `@slotform/ui-core/react/confirm`, for a decision no act starts |
@@ -16,13 +17,27 @@ The web `Act`, `IconAct` and `MenuEntry` are `lib/act`: ui-core's `Act` plus `sh
 
 The pending look's delay is `--act-delay` (`tuned.actDelay`, `@slotform/ui-core/paint`).
 
+### A blocked act from a read
+
+Every act's `blocked` (and its `label`) takes a string or a selection, everywhere an act stands, such as an ability's answer (`blocked: rules.at((a) => (a.can("ship", "Release") ? undefined : "Only a lead ships."))`, `node_modules/@slotform/query/guide/abilities.md`), and the whole act or a more menu may be one selection; a lone `Button` takes it as its `blocked` prop. Each act paints while its own read waits and stands blocked with the failed sentence once that read failed or went missing, never a false yes; in a bar the other acts stand as they are.
+
+| Where it stands | While its read waits | Once it ended |
+| --- | --- | --- |
+| A labelled act (an `ActionBar`'s, a `Gate`'s, a `Sheet`'s `submit`, a `Form` bar's, a `Banner`'s, a `Canvas`'s, `Rules`' `add`, a toast's, `empty.act`, a lone `Button`) | its box painted at its kind | the act blocked, its label and reason the failed sentence |
+| An icon act (a `Pane`'s, a `Section`'s, a row's, a lone glyph `Button`, an `Input`'s) | the glyph's box painted | the alert glyph, blocked, named by the failed sentence |
+| A more menu (an act folded into one stands as it would in the bar) | the menu's act painted | one blocked item, its reason the failed sentence |
+| A `Picker`'s or the Shell switcher's `act`, ending the options | its row painted, inert | the alert glyph and the failed sentence, blocked |
+| An inline `Button` (underlined words in a sentence) | its words, inert | the failed sentence, inert |
+
+A `Picker` option's `blocked` takes a selection too, as its `label` and `line` do. The `act` of a pick inside a rule's terms or a record head's fact stays a constant: those picks are descriptors (`OptionPick`), which hold no reads.
+
 ## ActionBar
 
 `@slotform/react-ui/components/action-bar`: the acts that close a block ([rules](./rules.md#a-records-decision-is-an-actionbar)), or that apply to the rows chosen in a list.
 
 | Prop | Is |
 | --- | --- |
-| `acts` | `Act`s and `LinkAct`s in reading order, the one filled act last; a `LinkAct` (a Back, a way home) is an anchor, quiet unless it is the filled act |
+| `acts` | `Act`s and `LinkAct`s in reading order, the one filled act last; a `LinkAct` (a Back, a way home) is an anchor, quiet unless it is the filled act; any act may wait on a read ([above](#a-blocked-act-from-a-read)), painting or ending alone |
 | `chosen` | `{ count, of, noun?, onAll? }`: the bar is a chosen bar ([the chosen bar](#the-chosen-bar)) |
 | `pending` | `{ sentence, until?, act? }`: the server works on a decision, and a pending bar stands in the bar's place at the bar's height, so nothing below it moves; `until` fills a track toward the end and shows the time left (unset, a spinner turns), and `act` is the one hairline act beside it |
 

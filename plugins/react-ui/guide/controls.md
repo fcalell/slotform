@@ -24,7 +24,7 @@ One act in three forms: labelled, `href` (a link) and `glyph` (the icon alone).
 | `fit` | what it sits in: `body` (the default), `field` (full width under a field, or a glyph at a field's end), or `inline`, inside a sentence after its caption ("Didn't get the code? Resend"): its words in the accent ink, underlined, in the sentence's type; a rejection raises a failed toast, and blocked it stands inert in the meta ink |
 | `icon` | leads the label, in the label's ink; the glyph in the `glyph` form |
 | `count` | follows the label, in the label's ink |
-| `blocked` | why the act cannot run, a sentence: it is inert and says so under itself once pressed. The link form takes none |
+| `blocked` | why the act cannot run, a sentence: it is inert and says so under itself once pressed; a selection paints the act while its read waits and blocks it with the failed sentence once that read ended ([acts](./acts.md#a-blocked-act-from-a-read)). The link form takes none |
 | `onAct`, `confirm`, `done`, `to`, `sheet` | the act's wiring, run in that order (`node_modules/@slotform/ui-core/guide/acts.md#the-wiring-is-data`) |
 | `href` | makes it a link, an `<a href>`: a new tab, a copied link and a middle click work, a plain click opens the route through the router, and a rest preloads it |
 | `glyph` | `true`: the icon alone |

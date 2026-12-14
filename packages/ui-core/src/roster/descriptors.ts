@@ -23,6 +23,8 @@ export interface Act extends ActBase {
 	done?: string;
 	/** The route gone to once `onAct` resolves, after `done`. */
 	to?: string;
+	/** Closes the sheet the act stands in once `onAct` resolves; outside a sheet it does nothing. */
+	close?: true;
 }
 
 export interface LinkAct {
@@ -91,12 +93,12 @@ export interface Option<V extends string | null = string> {
 	blocked?: string;
 }
 
-/** Options under a group label. */
+/** A run of options, under a group label when it has one. */
 export interface OptionGroup<V extends string | null = string> {
-	/** The group's heading (a short phrase; truncates). */
-	label: string;
+	/** The group's heading (a short phrase; truncates); none draws the run with no heading. */
+	label?: string;
 	/** The options under it. */
-	options: Option<V>[];
+	options: readonly Option<V>[];
 }
 
 export interface LinkSegment {

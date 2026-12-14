@@ -23,6 +23,7 @@ import {
 	type ScopeContext,
 } from "../scope.ts";
 import { type RedirectInput, unsafeCallbackField } from "./callback-url.ts";
+import { asCaller, type Caller } from "./caller.ts";
 import { DEVICE_EXPIRES_MAX_DAYS, DEVICE_NAME_MAX } from "./devices.ts";
 import { emailKey } from "./email-key.ts";
 import type { OAuth } from "./oauth.ts";
@@ -54,6 +55,11 @@ type FullApi = ReturnType<
 		];
 	}>
 >["api"];
+
+export type InvitationApi = Pick<
+	FullApi,
+	"createInvitation" | "cancelInvitation"
+>;
 
 export type AuthProcedureFactory = ProcedureFactory<
 	{
@@ -117,6 +123,39 @@ async function callAuth<R>(
 	} catch (error) {
 		throw refusal(error);
 	}
+}
+
+/** Invites `email` to `organizationId` as the procedure's caller (a member's session or an agent's grant), then runs `write` with the invitation and cancels it when `write` throws; Better Auth's checks apply and a refusal is an `ORPCError`, as `auth.organization.invitations.create` answers it. */
+export function inviteMember(
+	context: CallContext & {
+		auth: { api: InvitationApi };
+		user: Caller["user"];
+		session: Caller["session"];
+	},
+	body: { email: string; role: string; organizationId: string },
+	write: (invitation: Invitation) => Promise<unknown>,
+): Promise<Invitation> {
+	const { api } = context.auth;
+	return asCaller(
+		{ user: context.user, session: context.session },
+		async () => {
+			const invitation = await callAuth<Invitation>(context, (options) =>
+				api.createInvitation({ ...options, body }),
+			);
+			try {
+				await write(invitation);
+			} catch (error) {
+				await callAuth(context, (options) =>
+					api.cancelInvitation({
+						...options,
+						body: { invitationId: invitation.id },
+					}),
+				);
+				throw error;
+			}
+			return invitation;
+		},
+	);
 }
 
 async function limitEmail(

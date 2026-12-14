@@ -1,35 +1,21 @@
-import { moreMenu } from "@slotform/ui-core/acts";
+import type { Offered } from "@slotform/ui-core/acts";
 import type { IconLinkAct } from "@slotform/ui-core/descriptors";
-import { paintText } from "@slotform/ui-core/paint";
-import { useOffer } from "@slotform/ui-core/react/acts";
-import { useDrawsFailure, useSelections } from "@slotform/ui-core/react/read";
+import { useMoreMenu, useOffer } from "@slotform/ui-core/react/acts";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import { useTouched } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
-import { type Datum, isSelection } from "@slotform/ui-core/read";
+import { isSelection } from "@slotform/ui-core/read";
 import { pressStands } from "@slotform/ui-core/reason";
 import { useMemo } from "react";
-import { IconButtonBase } from "../../atoms/button/glyph.tsx";
+import { PaintedAct } from "../../atoms/button/glyph.tsx";
 import { Reason } from "../../atoms/button/reason.tsx";
 import type { IconAct, MenuEntry } from "../../lib/act.ts";
-import { ButtonBase } from "../button/base.tsx";
 import { IconActFace } from "../button/face.tsx";
 import { MenuBase } from "../menu/base.tsx";
 
 /** Whether the row has a more act to draw: a selection may still answer none, the box standing meanwhile. */
-export function hasMore(more: Datum<readonly MenuEntry[] | undefined>) {
+export function hasMore(more: Offered<readonly MenuEntry[] | undefined>) {
 	return isSelection(more) || Boolean(more?.length);
-}
-
-export function PaintedAct({
-	at,
-	icon = false,
-}: {
-	at: number;
-	icon?: boolean;
-}) {
-	if (icon) return <IconButtonBase icon="Ellipsis" label="" painted />;
-	return <ButtonBase act="secondary" label={paintText("word", at)} painted />;
 }
 
 export function PaintedMore({ named }: { named: string }) {
@@ -45,28 +31,30 @@ export function PaintedMore({ named }: { named: string }) {
 }
 
 export function RowAct(props: {
-	act: Datum<IconAct | IconLinkAct | undefined>;
-	stand: (reason: string) => void;
-	at: number;
+	act: Offered<IconAct | IconLinkAct | undefined>;
+	stand?: (reason: string) => void;
+	tabIndex?: -1;
 }) {
-	const { act, stand, at } = props;
-	useDrawsFailure([act]);
+	const { act, stand, tabIndex } = props;
 	const { waits, given, blocked } = useOffer(act);
 	const host = useMemo(
-		() => (blocked === undefined ? undefined : () => stand(blocked)),
+		() =>
+			blocked === undefined || stand === undefined
+				? undefined
+				: () => stand(blocked),
 		[blocked, stand],
 	);
-	if (waits) return <PaintedAct at={at} icon />;
+	if (waits) return <PaintedAct />;
 	if (!given) return null;
 	return (
 		<ReasonHostContext value={host}>
-			<IconActFace act={given} />
+			<IconActFace act={given} tabIndex={tabIndex} />
 		</ReasonHostContext>
 	);
 }
 
 export function ActLine(props: {
-	act: Datum<IconAct | IconLinkAct | undefined>;
+	act: Offered<IconAct | IconLinkAct | undefined>;
 	stood: string | undefined;
 }) {
 	const { blocked } = useOffer(props.act);
@@ -80,15 +68,13 @@ export function ActLine(props: {
 }
 
 export function RowMore(props: {
-	more: Datum<readonly MenuEntry[] | undefined> | undefined;
+	more: Offered<readonly MenuEntry[] | undefined>;
 	extra?: readonly MenuEntry[];
 	named: string;
 	tabIndex?: -1;
 }) {
-	useDrawsFailure([props.more]);
-	const [offer] = useSelections([props.more]);
 	const words = useWords();
-	const { painted, items } = moreMenu(words, offer);
+	const { painted, items } = useMoreMenu(props.more);
 	if (painted) return <PaintedMore named={props.named} />;
 	const all = props.extra?.length ? [...items, ...props.extra] : items;
 	if (!all.length) return null;

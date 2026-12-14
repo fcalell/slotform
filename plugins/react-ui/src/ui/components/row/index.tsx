@@ -62,7 +62,7 @@ import {
 	type ReactNode,
 	useState,
 } from "react";
-import { IconButtonBase } from "../../atoms/button/glyph.tsx";
+import { IconButtonBase, PaintedAct } from "../../atoms/button/glyph.tsx";
 import {
 	Badge,
 	BadgesLine,
@@ -85,7 +85,7 @@ import { StatusBase } from "../../atoms/status/base.tsx";
 import { ChangeMark } from "../../atoms/status/change.tsx";
 import { ageShort } from "../../lib/age.ts";
 import { CodeCut, CodeWhole, RunText, Soft } from "../../lib/code.tsx";
-import { press, useDrop, useOffers, useTouchHold } from "../../lib/drag.ts";
+import { press, useDrop, useDropActs, useTouchHold } from "../../lib/drag.ts";
 import { useTouch } from "../../lib/media.ts";
 import { follow, navigate, useRoute } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
@@ -101,14 +101,7 @@ import { HeldPick } from "../picker/body.tsx";
 import { RowTrigger } from "../picker/row.tsx";
 import type { RowItem as RowItemData } from "../section/index.tsx";
 import { HeldSwitch } from "../switch/base.tsx";
-import {
-	ActLine,
-	hasMore,
-	PaintedAct,
-	PaintedMore,
-	RowAct,
-	RowMore,
-} from "./acts.tsx";
+import { ActLine, hasMore, PaintedMore, RowAct, RowMore } from "./acts.tsx";
 import { CopyAct, IdValue, WHOLE } from "./fact.tsx";
 import { RowProgress } from "./progress.tsx";
 import { StatusValue } from "./status.tsx";
@@ -251,7 +244,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const route = useRoute();
 	const { mark: dropMark, over } = useDrop(painted ? undefined : drop, href);
 	const dragged = painted ? undefined : drag;
-	const offers = useOffers(
+	const offers = useDropActs(
 		dragged?.kind,
 		() => dragged as NonNullable<typeof dragged>,
 	);
@@ -667,8 +660,8 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		: {};
 	let actNode: ReactNode = null;
 	if (act) {
-		if (painted) actNode = <PaintedAct at={at} icon />;
-		else actNode = <RowAct act={act} stand={stand} at={at} />;
+		if (painted) actNode = <PaintedAct />;
+		else actNode = <RowAct act={act} stand={stand} />;
 	}
 	let moreNode: ReactNode = null;
 	if ((more !== undefined && hasMore(more)) || extra.length > 0) {

@@ -1,6 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import { usePort } from "@slotform/ui-core/react/port";
-import { useWindowMore } from "@slotform/ui-core/react/read";
+import { useNextPage, useWindowMore } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { fetchesMore, type More, type Read } from "@slotform/ui-core/read";
 import type { ReactNode } from "react";
@@ -30,7 +29,7 @@ export function MoreRow(props: MoreProps) {
 }
 
 function PagesMoreRow(props: MoreProps) {
-	return <MoreLine {...props} more={usePort().useNextPage(props.read)} />;
+	return <MoreLine {...props} more={useNextPage(props.read)} />;
 }
 
 function WindowMoreRow(props: MoreProps) {

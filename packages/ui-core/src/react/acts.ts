@@ -1,23 +1,34 @@
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import {
 	type AttemptState,
 	drew,
 	isPlaced,
 	isThenable,
 	keepSave,
+	moreMenu,
+	type Offered,
+	offered,
 	offerOf,
 	startAttempt,
 } from "../acts.ts";
 import type { Act } from "../descriptors.ts";
-import { type Datum, endedReason, isEnded, readKey, readsOf } from "../read.ts";
+import {
+	type Datum,
+	type Drawn,
+	endedReason,
+	isEnded,
+	readKey,
+	readsOf,
+} from "../read.ts";
 import { pressStands } from "../reason.ts";
-import { openSheet } from "../sheets.ts";
+import { closeSheet, openSheet } from "../sheets.ts";
 import type { Tone, Words } from "../tokens.ts";
 import { ask } from "./confirm.ts";
 import { failedSentence } from "./failed.ts";
 import { type ReadPort, usePort } from "./port.ts";
-import { useSelections } from "./read.ts";
+import { useDrawsFailure, useSelections } from "./read.ts";
 import { usePressed } from "./reason.ts";
+import { OpenedSheet } from "./sheets.ts";
 import { useWords } from "./words.ts";
 
 export interface Draft<T> {
@@ -175,9 +186,12 @@ export interface ActPlatform {
 	open(href: string): unknown;
 }
 
-/** What `attempt` takes: the `onAct`, its wiring (`confirm`, `done`, `to`, and the `sheet` it opens through `openSheet` instead of running), and the label and `destructive` a `confirm`'s decision draws its act with. */
+/** What `attempt` takes: the `onAct`, its wiring (`confirm`, `done`, `to`, `close`, and the `sheet` it opens through `openSheet` instead of running), and the label and `destructive` a `confirm`'s decision draws its act with. */
 export type Attemptable = Partial<
-	Pick<Act, "onAct" | "confirm" | "done" | "to" | "label" | "destructive">
+	Pick<
+		Act,
+		"onAct" | "confirm" | "done" | "to" | "close" | "label" | "destructive"
+	>
 > & { sheet?: unknown };
 
 export interface Acting<K> {
@@ -210,11 +224,13 @@ export function createActs(platform: ActPlatform): {
 		const port = usePort();
 		const words = useWords();
 		const attempt = useAttempt<K>();
+		const sheet = use(OpenedSheet);
 		const { pending, failure } = attempt;
 		const work = (act: Attemptable): unknown => {
 			const result = act.onAct?.();
 			const finish = () => {
 				if (act.done) platform.toast(act.done);
+				if (act.close && sheet) closeSheet(sheet.id);
 				if (act.to) platform.open(act.to);
 			};
 			if (!isThenable(result)) {
@@ -285,10 +301,32 @@ export function createActs(platform: ActPlatform): {
 	return { useAct, useHeldDraft };
 }
 
-/** A host's icon act given as its own datum, as it draws: `offerOf` over the read. */
+function useOffered<T>(given: readonly [Offered<T>]): readonly [Drawn<T>];
+function useOffered<T>(given: readonly Offered<T>[]): readonly Drawn<T>[];
+function useOffered<T>(given: readonly Offered<T>[]) {
+	const whole = given.map((one) => offered(one));
+	useDrawsFailure(whole);
+	return useSelections(whole);
+}
+
+/** A host's act as a region takes it (a constant, a selection of it, or a constant whose `label` or `blocked` is a selection), as it draws: `offerOf` over its read, whose failure the host draws. */
 export function useOffer<A extends { blocked?: string }>(
-	act: Datum<A | undefined>,
+	act: Offered<A | undefined>,
 ) {
-	const [offer] = useSelections([act]);
+	const [offer] = useOffered([act]);
 	return offerOf(useWords(), offer);
+}
+
+/** A host's acts in a row (a bar's), each as `useOffer` draws one: one read's wait or failure paints or ends its own act only. */
+export function useOffers<A extends { blocked?: string }>(
+	acts: readonly Offered<A>[],
+) {
+	const words = useWords();
+	return useOffered<A>(acts).map((one) => offerOf<A>(words, one));
+}
+
+/** A host's more menu as a region takes it (a list, a selection of it, or a list whose items' `label` or `blocked` are selections), as it draws: `moreMenu` over its read, whose failure the host draws. */
+export function useMoreMenu<E>(more: Offered<readonly E[] | undefined>) {
+	const [menu] = useOffered([more]);
+	return moreMenu(useWords(), menu);
 }

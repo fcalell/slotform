@@ -1,6 +1,8 @@
 import { Toast as Control } from "@base-ui/react/toast";
 import { TOAST_GLYPHS } from "@slotform/ui-core/banner";
 import { cn } from "@slotform/ui-core/cn";
+import type { LinkAct } from "@slotform/ui-core/descriptors";
+import { useOffer } from "@slotform/ui-core/react/acts";
 import { useWords } from "@slotform/ui-core/react/words";
 import { bannerGlyph } from "@slotform/ui-core/roster/banner";
 import { text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
@@ -8,6 +10,7 @@ import { LAYER_TOAST, TOAST } from "@slotform/ui-core/roster/toast";
 import { use } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
+import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { type ToastData, ToastEntry } from "../../lib/toast.ts";
 import { ActFace } from "../button/face.tsx";
@@ -26,6 +29,7 @@ type ToastProps = Closed & Pick<ToastData, "sentence" | "tone" | "act">;
 export function Toast({ sentence, tone = "done", act }: ToastProps) {
 	const words = useWords();
 	const entry = use(ToastEntry);
+	const { drawn, given } = useOffer<Act | LinkAct>(act);
 	if (!entry)
 		throw new Error(
 			"a Toast stands in the Shell's toasts layer, queued by toast()",
@@ -49,9 +53,9 @@ export function Toast({ sentence, tone = "done", act }: ToastProps) {
 			>
 				{sentence}
 			</Control.Title>
-			{act ? (
+			{drawn ? (
 				<span className={ACT}>
-					<ActFace act={act} kind="secondary" blocked={act.blocked} />
+					<ActFace act={given} kind="secondary" />
 				</span>
 			) : null}
 			<Control.Close

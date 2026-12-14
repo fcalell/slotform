@@ -1,3 +1,4 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { InputOf, ProcedureCall } from "@slotform/ui-core/form";
 import type { FormModelProps } from "@slotform/ui-core/react/form";
@@ -20,12 +21,12 @@ interface FormBase<P extends ProcedureCall> extends Closed {
 /** A form is its procedure and its field labels: `fields` or `groups`, never both. */
 export type FormProps<P extends ProcedureCall = ProcedureCall> = FormModelProps<
 	P,
-	Act,
+	Offered<Act>,
 	Empty
 > &
 	FormBase<P>;
 
-/** A form over a procedure: a card of the fields `fields` names, each drawn from the procedure's input schema (a string a line of text, in the mono with the `mono` hint, an enum a pick (the option list with the `list` hint, the segmented row with `segments`), a boolean a switch, a number a numeric line, a list of an enum, or of strings with `options`, a pick of several (the option list with a checkbox per option with `list`), a date a date line, a string with the `file` hint a file pick whose file is read into the string, a list with the `lines` hint a line per item, an object with the `json` hint mono JSON source), required unless the schema makes it optional (a pick or a switch with a schema `default` always holds a value, so it is required: no empty choice, no optional word) (in a submit form an optional one says so under its label; a form that commits by field marks nothing), with the server's refusal of its value under it, over a bar whose filled act submits the procedure. */
+/** A form over a procedure: a card of the fields `fields` names, each drawn from the procedure's input schema (a string a line of text, in the mono with the `mono` hint, an enum a pick (the option list with the `list` hint, the segmented row with `segments`), a string, a number, an object or a union of objects with `options` a pick of one sending the chosen option's value, a boolean a switch, a number a numeric line, a list of an enum, or of strings or objects with `options`, a pick of several (the option list with a checkbox per option with `list`), a date a date line, a string with the `file` hint a file pick whose file is read into the string, a list with the `lines` hint a line per item, an object with the `json` hint mono JSON source), required unless the schema makes it optional (a pick or a switch with a schema `default` always holds a value, so it is required: no empty choice, no optional word) (in a submit form an optional one says so under its label; a form that commits by field marks nothing), with the server's refusal of its value under it, over a bar whose filled act submits the procedure. */
 export function Form<P extends ProcedureCall>(props: FormProps<P>) {
 	const { form, frame, touch, bar, guards } = useStandingForm(props);
 	return (

@@ -1,5 +1,7 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { LinkAct } from "@slotform/ui-core/descriptors";
+import { useOffer } from "@slotform/ui-core/react/acts";
 import { useWords } from "@slotform/ui-core/react/words";
 import { CANVAS_ZOOM } from "@slotform/ui-core/roster/canvas";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
@@ -89,15 +91,12 @@ export function ZoomPainted({ arrange }: { arrange: boolean }) {
 	return <ZoomButtons arrange={arrange} />;
 }
 
-export function ActFoot({ act }: { act: Act | LinkAct }) {
+export function ActFoot({ act }: { act: Offered<Act | LinkAct> }) {
+	const { given } = useOffer<Act | LinkAct>(act);
 	return (
 		<div data-no-pan className={FOOT}>
 			<div data-clear="bottom" className={cn(CANVAS_ZOOM, ACT)}>
-				<ActFace
-					act={act}
-					kind="quiet"
-					blocked={"blocked" in act ? act.blocked : undefined}
-				/>
+				<ActFace act={given} kind="quiet" />
 			</div>
 		</div>
 	);

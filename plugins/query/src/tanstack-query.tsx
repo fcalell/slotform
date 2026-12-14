@@ -1,7 +1,7 @@
 /// <reference path="./virtual.d.ts" />
 
 import { SCHEMA } from "virtual:slotform-schema";
-import type { MongoAbility } from "@casl/ability";
+import type { AbilityTuple, MongoAbility } from "@casl/ability";
 import {
 	createTanstackQueryUtils,
 	OPERATION_CONTEXT_SYMBOL,
@@ -17,6 +17,7 @@ import {
 	composeAbility,
 	orgRules,
 	type PackedRulesLike,
+	type RecordRules,
 } from "@slotform/query/ability-client";
 import {
 	guardReach,
@@ -31,40 +32,28 @@ import {
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
-	isPagesOptions,
 	retryOnce,
 	watchUnheld,
 	withHold,
 	withRead,
 } from "@slotform/query/read";
 import { scoped as scopedBy, withScope } from "@slotform/query/scope";
-import type { InputOf, OutputOf, ProcedureCall } from "@slotform/ui-core/form";
 import type { QueryListeners } from "@slotform/ui-core/listen";
 import { PortProvider, type ReadPort } from "@slotform/ui-core/react/port";
 import {
-	type Observed,
 	planSelections,
 	type QueryOf,
 	type Read,
-	type ReadAnswer,
 	type Selection,
-	type WindowState,
 } from "@slotform/ui-core/read";
 import type { ScopeIds } from "@slotform/ui-core/scope";
 import {
-	keepPreviousData,
 	MutationCache,
 	QueryClient,
 	type QueryClientConfig,
 	QueryClientProvider,
 	type SkipToken,
-	skipToken,
-	type UseMutationOptions,
-	type UseQueryOptions,
-	useInfiniteQuery,
-	useMutation,
 	useQueries,
-	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -172,25 +161,8 @@ export function scoped<U extends object>(utils: U, scope: ScopeIds): U {
 	return scopedBy(utils, scope, SCHEMA);
 }
 
-const optionsOf = (o: Observed): Read<unknown>["options"] => ({
-	...o.read.options,
-	...(o.standIn && { placeholderData: o.standIn }),
-	...(o.silent && { notifyOnChangeProps: [] }),
-});
-
-const IDLE: UseQueryOptions = {
-	queryKey: ["slotform", "window", "idle"],
-	queryFn: skipToken,
-};
-
 function readPort(client: QueryClient): ReadPort {
 	return {
-		useReads<R>(
-			observed: readonly Observed[],
-			combine?: (answers: readonly ReadAnswer[]) => R,
-		): R {
-			return useQueries({ queries: observed.map(optionsOf), combine }, client);
-		},
 		fetchingNext(read) {
 			return (
 				client.getQueryCache().find({ queryKey: read.options.queryKey })?.state
@@ -202,37 +174,6 @@ function readPort(client: QueryClient): ReadPort {
 				queryKey: read.options.queryKey,
 				exact: true,
 			});
-		},
-		useNextPage(read) {
-			const { options } = read;
-			if (!isPagesOptions(options)) {
-				throw new Error(
-					`The read ${read.key} is not a pages read, so it has no next page.`,
-				);
-			}
-			const query = useInfiniteQuery({ ...options, enabled: false }, client);
-			return {
-				next: query.hasNextPage,
-				fetching: query.isFetchingNextPage,
-				failed: query.isFetchNextPageError,
-				fetch: () => query.fetchNextPage(),
-			};
-		},
-		useWindowState(read) {
-			const options = read?.options ?? IDLE;
-			if (isPagesOptions(options)) {
-				throw new Error(
-					`The read ${read?.key} is a pages read, so it has no window.`,
-				);
-			}
-			const query = useQuery(
-				{ ...options, enabled: false, placeholderData: keepPreviousData },
-				client,
-			);
-			return {
-				state: query.data as WindowState | undefined,
-				kept: query.isPlaceholderData,
-			};
 		},
 		ensurePages(read, pages) {
 			return ensurePages(client, read, pages);
@@ -251,17 +192,6 @@ function readPort(client: QueryClient): ReadPort {
 		refusal,
 		retries,
 		issues,
-		useSubmit<P extends ProcedureCall>(act: P | undefined) {
-			const mutation = useMutation(
-				(act?.mutationOptions() ?? {}) as UseMutationOptions<
-					OutputOf<P>,
-					Error,
-					InputOf<P>
-				>,
-				client,
-			);
-			return mutation.mutateAsync;
-		},
 		schemaOf(path) {
 			return SCHEMA[path];
 		},
@@ -319,6 +249,10 @@ export function useRead<T>(selection: Selection<T>): T | undefined {
 	});
 }
 
+export function useAbility<Tuple extends AbilityTuple = AbilityTuple>(
+	organizationId: string | undefined,
+	recordRules?: RecordRules<Tuple>,
+): MongoAbility<Tuple>;
 export function useAbility(
 	organizationId: string | undefined,
 	recordRules?: PackedRulesLike,

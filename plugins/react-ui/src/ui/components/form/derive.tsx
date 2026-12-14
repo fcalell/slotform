@@ -1,9 +1,11 @@
-import type { Option, PickedFile } from "@slotform/ui-core/descriptors";
-import { heldPick, type ProcedureCall } from "@slotform/ui-core/form";
+import type { Offered } from "@slotform/ui-core/acts";
+import type { PickedFile } from "@slotform/ui-core/descriptors";
+import type { ProcedureCall } from "@slotform/ui-core/form";
+import { groupsOf } from "@slotform/ui-core/pick";
 import { type FieldModel, useFormModel } from "@slotform/ui-core/react/form";
 import { useFrame } from "@slotform/ui-core/react/read";
 import { useTouchState } from "@slotform/ui-core/react/touched";
-import { type Datum, isSelection } from "@slotform/ui-core/read";
+import type { Datum } from "@slotform/ui-core/read";
 import type { Act } from "../../lib/act.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { toast } from "../../lib/toast.ts";
@@ -45,7 +47,7 @@ export function useDerivedForm<P extends ProcedureCall>(
 	stays: boolean,
 	opens: boolean,
 ): DerivedFrame | NoFrame {
-	const model = useFormModel<P, Act, Empty>(props, stays, { toast });
+	const model = useFormModel<P, Offered<Act>, Empty>(props, stays, { toast });
 	if (!props || model.fields === undefined) return { clear: model.clear };
 	const byField = model.commit === "field";
 	const opening = opens ? model.fields[0]?.key : undefined;
@@ -101,7 +103,7 @@ function DerivedField({
 	field: FieldFacts;
 	opens: boolean;
 }) {
-	const { derived, spec, value, options, set, commit, said, saved } = model;
+	const { derived, spec, value, set, commit, saved } = model;
 	const text = (value ?? "") as Datum<string>;
 	const onText = (next: string) => set(next);
 	const onCommit = commit && ((next: string) => commit(next));
@@ -182,82 +184,58 @@ function DerivedField({
 				</FieldAround>
 			);
 		case "several":
-			if (spec.control === "list")
-				return (
-					<ListField
-						field={field}
-						options={listedOf(options)}
-						value={value as Datum<readonly string[]>}
-						onChange={(next: string[]) => done(next)}
-					/>
-				);
+		case "pick":
+			return pickOf(model, field);
+		default:
+			return <InputField field={field} {...typed} />;
+	}
+}
+
+function pickOf(model: FieldModel, field: FieldFacts) {
+	const { pick, value, said, set, commit } = model;
+	const done = commit ?? set;
+	switch (pick.as) {
+		case "list":
+			return (
+				<ListField
+					field={field}
+					options={pick.options}
+					value={value as Datum<string | null | readonly string[]>}
+					onChange={(next: string | string[]) => done(next)}
+				/>
+			);
+		case "segments":
+			return (
+				<SegmentsField
+					field={field}
+					options={groupsOf(pick.options).flatMap((group) =>
+						group.options.map(({ value, label }) => ({ value, label })),
+					)}
+					value={value as Datum<string>}
+					onChange={(next) => done(next)}
+				/>
+			);
+		case "several":
 			return (
 				<PickerField
 					field={field}
-					options={listedOf(options)}
+					options={pick.options}
 					placeholder={said.several}
 					value={value as Datum<readonly string[]>}
 					onChange={(next: string[]) => done(next)}
 				/>
 			);
-		case "pick":
-			return pickOf(model, field, value as Datum<string | null>);
-		default:
-			return spec.options ? (
-				pickOf(
-					model,
-					field,
-					(isSelection(value) ? value.at(heldPick) : heldPick(value)) as Datum<
-						string | null
-					>,
-				)
-			) : (
-				<InputField field={field} {...typed} />
+		case "one":
+			return (
+				<PickerField<string | null>
+					field={field}
+					options={pick.options}
+					placeholder={said.one}
+					value={value as Datum<string | null>}
+					onChange={(next: string | null) => done(next)}
+				/>
 			);
 	}
-}
-
-const listedOf = (options: FieldModel["options"]) =>
-	options as readonly Option<string>[];
-
-function pickOf(
-	model: FieldModel,
-	field: FieldFacts,
-	value: Datum<string | null>,
-) {
-	const { spec, options, said, set, commit } = model;
-	const done = commit ?? set;
-	const onChange = (next: string | null) => done(next);
-	if (spec.control === "list")
-		return (
-			<ListField
-				field={field}
-				options={listedOf(options)}
-				value={value}
-				onChange={onChange}
-			/>
-		);
-	if (spec.control === "segments")
-		return (
-			<SegmentsField
-				field={field}
-				options={listedOf(options).map(({ value, label }) => ({
-					value,
-					label,
-				}))}
-				value={value as Datum<string>}
-				onChange={onChange}
-			/>
-		);
-	return (
-		<PickerField<string | null>
-			field={field}
-			options={options}
-			placeholder={said.one}
-			value={value}
-			onChange={onChange}
-		/>
-	);
 }
 
 /** A form that stands on its page (a `Form`, a `Gate`'s): its derivation, its frame over its read, its own touch state and its bar. Outside the package's exports. */

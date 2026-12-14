@@ -1,6 +1,6 @@
 import { Input as Control } from "@base-ui/react/input";
 import { cn } from "@slotform/ui-core/cn";
-import type { Draft } from "@slotform/ui-core/react/acts";
+import { type Draft, useOffer } from "@slotform/ui-core/react/acts";
 import { FieldDisabled } from "@slotform/ui-core/react/field";
 import { useWords } from "@slotform/ui-core/react/words";
 import {
@@ -11,9 +11,9 @@ import {
 	fieldValue,
 } from "@slotform/ui-core/roster/input";
 import type { KeyboardEvent } from "react";
-import { IconButtonBase } from "../../atoms/button/glyph.tsx";
+import { IconButtonBase, PaintedAct } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
-import { useAct, useHeldDraft } from "../../lib/act.ts";
+import { type IconAct, useAct, useHeldDraft } from "../../lib/act.ts";
 import { caretAtEnd } from "../../lib/caret.ts";
 import { useCommit } from "../../lib/commit.ts";
 import type { InlineFit } from "../../lib/field.ts";
@@ -68,6 +68,7 @@ export function InputBase({
 }) {
 	useModality();
 	const acting = useAct("toast");
+	const { given: offer } = useOffer<IconAct>(act);
 	const ended = draft.ended;
 	const painted = given || (draft.painted && !ended);
 	const shown = painted || ended ? "" : (draft.value ?? "");
@@ -94,7 +95,8 @@ export function InputBase({
 		}
 		if (!act || which === "secret") return;
 		event.preventDefault();
-		if (act.blocked === undefined && !acting.holds) acting.attempt(true, act);
+		if (offer && offer.blocked === undefined && !acting.holds)
+			acting.attempt(true, offer);
 	};
 	return (
 		<Control
@@ -151,18 +153,20 @@ export function InputBase({
 							{unit}
 						</span>
 					) : null}
-					{act ? (
+					{offer ? (
 						<FieldDisabled value={state.disabled}>
 							<IconButtonBase
-								icon={act.icon}
+								icon={offer.icon}
 								fit="field"
-								label={act.label}
-								destructive={act.destructive}
-								disabled={act.blocked !== undefined}
+								label={offer.label}
+								destructive={offer.destructive}
+								disabled={offer.blocked !== undefined}
 								pending={acting.pending !== undefined}
-								onClick={() => acting.attempt(true, act)}
+								onClick={() => acting.attempt(true, offer)}
 							/>
 						</FieldDisabled>
+					) : act ? (
+						<PaintedAct fit="field" />
 					) : null}
 				</div>
 			)}

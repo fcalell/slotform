@@ -1,3 +1,4 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import type {
 	IconLinkAct,
 	Option,
@@ -28,8 +29,8 @@ interface Shared<V extends string | null> extends Closed {
 	>;
 	/** `field` (the default): a field box with its label over it; `bar`: a quiet box that names its value after its label, as a toolbar's filter. */
 	fit?: "field" | "bar";
-	/** The act that makes a new option, ending the list under a hairline: an act that runs, a sheet it opens, or a link to where it is made. */
-	act?: IconAct | IconLinkAct;
+	/** The act that makes a new option, ending the list under a hairline: an act that runs, a sheet it opens, or a link to where it is made. Its `label` and `blocked` may be selections, or the whole act one: the row paints while its read waits and stands blocked with the failed sentence once it ended. */
+	act?: Offered<IconAct | IconLinkAct>;
 }
 
 /** A pick of one option. */

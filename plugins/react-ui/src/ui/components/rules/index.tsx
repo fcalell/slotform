@@ -1,9 +1,11 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
 	EitherPick,
 	Rule,
 	RuleValue,
 } from "@slotform/ui-core/descriptors";
+import { useOffer } from "@slotform/ui-core/react/acts";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import { useWords } from "@slotform/ui-core/react/words";
 import {
@@ -17,10 +19,10 @@ import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { SHEET_CARD } from "../../atoms/section/card.tsx";
-import { type Act, wiringOf } from "../../lib/act.ts";
+import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { useTouch } from "../../lib/media.ts";
-import { ButtonBase } from "../button/base.tsx";
+import { ActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
 import { HeldInput } from "../input/base.tsx";
 import { HeldPick } from "../picker/body.tsx";
@@ -52,8 +54,8 @@ const LAST_TERM = "flex min-w-0 grow *:grow *:min-w-0";
 export interface RulesProps<V extends string | null = string> extends Closed {
 	/** The rules in order, each a pair (`from`, `to`) or a condition (`field`, `operator`, `value`), with its own `onRemove` and an `id` unique in the list. */
 	rules: readonly Rule<V>[];
-	/** The act that adds a rule, ending the list. */
-	add?: Act;
+	/** The act that adds a rule, ending the list; its `label` and `blocked` may be selections, or the whole act one. */
+	add?: Offered<Act>;
 }
 
 function TermPick<V extends string | null>(
@@ -230,15 +232,9 @@ export function Rules<V extends string | null = string>({
 			arrived={arrived.has(rule.id)}
 		/>
 	);
-	const act = add ? (
-		<ButtonBase
-			act="secondary"
-			icon="Plus"
-			label={add.label}
-			onAct={add.onAct}
-			blocked={add.blocked}
-			{...wiringOf(add)}
-		/>
+	const offer = useOffer<Act>(add);
+	const act = offer.drawn ? (
+		<ActFace act={offer.given} kind="secondary" icon="Plus" />
 	) : null;
 	if (touch)
 		return (

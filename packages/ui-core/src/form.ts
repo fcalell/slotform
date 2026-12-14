@@ -1,10 +1,13 @@
 import type {
 	ChangeKind,
 	Option,
+	OptionGroup,
 	PickedFile,
 	Run,
 	Runs,
 } from "./descriptors.ts";
+import { isGrouped, type PickOptions } from "./pick.ts";
+import { stable } from "./plain.ts";
 import type { Datum } from "./read.ts";
 import { filled, type Words } from "./tokens.ts";
 
@@ -48,7 +51,6 @@ export interface ProcedureSchema {
 export interface ProcedureCall {
 	call: (...args: never[]) => Promise<unknown>;
 	mutationKey: (...args: never[]) => readonly unknown[];
-	mutationOptions: (...args: never[]) => unknown;
 }
 
 /** What the procedure takes. */
@@ -145,17 +147,27 @@ export type Hint =
 	| "lines"
 	| "json";
 
-type Item<V> = Extract<
-	NonNullable<V> extends readonly (infer E)[] ? E : NonNullable<V>,
-	string
->;
+type Item<V> = NonNullable<V> extends readonly (infer E)[] ? E : NonNullable<V>;
 
 type StringKey<I> = {
 	[K in keyof I]-?: NonNullable<I[K]> extends string ? K : never;
 }[keyof I];
 
+/** One choice of a form's pick: an option whose `value` is the value the field sends (a string, a number, an object). */
+export type FieldOption<T> = Omit<Option, "value"> & { value: T };
+
+/** A form's choices under a group label. */
+export type FieldOptionGroup<T> = Omit<OptionGroup, "options"> & {
+	options: readonly FieldOption<T>[];
+};
+
+/** A form field's choices, flat or under group labels. */
+export type FieldOptions<T> =
+	| readonly FieldOption<T>[]
+	| readonly FieldOptionGroup<T>[];
+
 /** How one input key draws: its label and what the schema cannot say. */
-export interface FieldSpec<V = unknown, W = never, I = unknown, D = string> {
+export interface FieldSpec<V = unknown, I = unknown, D = string> {
 	/** The field's name, over its control (a short phrase; wraps). */
 	label: string;
 	/** Under the control (a sentence; wraps). The platform widens it to a `Datum`, so a field can say what a read says ("Saved, ends in 1234" for a secret it holds). */
@@ -166,11 +178,12 @@ export interface FieldSpec<V = unknown, W = never, I = unknown, D = string> {
 	accept?: readonly string[];
 	/** The field stands inert and this is the reason, in the description's place (a sentence; wraps), as a row's `locked`. */
 	locked?: string;
-	/** The choices of a string field the schema does not enumerate (a read of records), or the labels of an enum's members. */
+	/** The choices of a field the schema does not enumerate (a read of records), flat or under group labels, or the labels of an enum's members: a string, a number, an object or a union of objects draws a pick of one, a list of strings or objects a pick of several, each option's `value` the value sent. */
 	options?:
-		| readonly Option<Item<V>>[]
-		| W
-		| ((draft: Partial<I>) => readonly Option<Item<V>>[] | W);
+		| Datum<FieldOptions<Item<V>>>
+		| ((draft: Partial<I>) => Datum<FieldOptions<Item<V>>>);
+	/** The field stands only while this holds of the draft (the input the fields before it make): off, it is not drawn, blocks nothing and is not sent, and what it held stands again once it is back on. */
+	when?: (draft: Partial<I>) => boolean;
 	/** What a pick reads while it holds nothing (a short phrase; truncates). */
 	empty?: string;
 	/** On a `control: "file"` field: the input's string key that receives the picked file's name when the file is read (the field's own key holds the content), so an input of `{ file, fileName }` loses neither. */
@@ -178,18 +191,18 @@ export interface FieldSpec<V = unknown, W = never, I = unknown, D = string> {
 }
 
 /** The fields of a form, keyed by the input's keys in the order they stand. */
-export type FormFields<I, W = never, D = string> = {
-	[K in keyof I]?: FieldSpec<I[K], W, I, D>;
+export type FormFields<I, D = string> = {
+	[K in keyof I]?: FieldSpec<I[K], I, D>;
 };
 
 /** One titled run of a form's fields. `E` is the platform's empty state. */
-export interface FormGroupOf<I, W = never, D = string, E = never> {
+export interface FormGroupOf<I, D = string, E = never> {
 	/** The group's name, on its band (a short phrase; wraps). */
 	title: string;
 	/** Under the title (a sentence; wraps). */
 	description?: string;
 	/** The group's fields, keyed by the input's keys in the order they stand. */
-	fields: FormFields<I, W, D>;
+	fields: FormFields<I, D>;
 	/** The group's fields' first values, in place of the form's `values`. A selection is the group's frame read: its fields paint while it waits, and its failure or a missing record stands in their place. */
 	values?: Datum<Partial<I>>;
 	/** The fields' sentence when the group's `values` selection is empty. */
@@ -212,6 +225,11 @@ export interface FormSubmit {
 }
 
 const members = (schema: JsonSchema) => schema.anyOf ?? schema.oneOf;
+
+const isObject = (schema: JsonSchema) => schema.type === "object";
+
+const isObjects = (schema: JsonSchema) =>
+	isObject(schema) || (members(schema)?.every(isObject) ?? false);
 
 function unwrap(schema: JsonSchema): { schema: JsonSchema; nullable: boolean } {
 	const type = schema.type;
@@ -239,6 +257,7 @@ function unwrap(schema: JsonSchema): { schema: JsonSchema; nullable: boolean } {
 			nullable,
 		};
 	}
+	if (kept.every(isObject)) return { schema: { anyOf: kept }, nullable };
 	throw new Error("it is a union the form cannot draw");
 }
 
@@ -263,12 +282,9 @@ function kindsOf(schema: JsonSchema | undefined): LineKind[] | undefined {
 }
 
 function isJson(schema: JsonSchema): boolean {
-	if (schema.type === "object") return true;
+	if (isObject(schema)) return true;
 	if (schema.type === "array") {
-		return (
-			schema.items !== undefined &&
-			unwrap(schema.items).schema.type === "object"
-		);
+		return schema.items !== undefined && isObject(unwrap(schema.items).schema);
 	}
 	return (
 		schema.type === undefined &&
@@ -303,7 +319,7 @@ export function derive(
 		holds && !field.nullable && field.fallback !== undefined
 			? { ...field, required: true }
 			: field;
-	if (isChoice(hint)) fitsChoice(derived, hint, listed);
+	if (isChoice(hint)) fitsChoice(derived, hint);
 	return derived;
 }
 
@@ -312,14 +328,8 @@ export function isChoice(hint: Hint | undefined): hint is "list" | "segments" {
 	return hint === "list" || hint === "segments";
 }
 
-function fitsChoice(
-	derived: Derived,
-	hint: "list" | "segments",
-	listed: boolean,
-): void {
-	const one =
-		derived.control === "pick" || (derived.control === "text" && listed);
-	if (one && derived.required) return;
+function fitsChoice(derived: Derived, hint: "list" | "segments"): void {
+	if (derived.control === "pick" && derived.required) return;
 	if (hint === "list" && derived.control === "several") return;
 	throw new Error(
 		hint === "list"
@@ -393,6 +403,12 @@ function deriveField(
 	if (schema.enum) {
 		return { ...base, control: "pick", values: strings(schema.enum) };
 	}
+	const choosable =
+		(typed && hint === undefined) ||
+		schema.type === "number" ||
+		schema.type === "integer" ||
+		isObjects(schema);
+	if (listed && choosable) return { ...base, control: "pick" };
 	switch (schema.type) {
 		case "string":
 			if (schema.format === "date-time") {
@@ -443,11 +459,11 @@ function deriveField(
 					fewest,
 				};
 			}
-			if (listed && item?.type === "string") {
+			if (listed && item && (item.type === "string" || isObjects(item))) {
 				return { ...base, control: "several", fewest };
 			}
 			throw new Error(
-				"it is a list the form can only draw as a pick of values (a list of an enum, or of strings with `options`)",
+				"it is a list the form can only draw as a pick of values (a list of an enum, or of strings or objects with `options`)",
 			);
 		}
 		default:
@@ -455,8 +471,23 @@ function deriveField(
 	}
 }
 
-/** The value a control holds: a string, a boolean, the picked values, or the picked file (`null` once removed). */
+/** The value a control holds: a string, a boolean, a pick's key or a pick of several's keys (the value's JSON, every object's keys in order, so equal values hold one key), or the picked file (`null` once removed). */
 export type Held = string | boolean | readonly string[] | PickedFile | null;
+
+const keyed = <T>(option: FieldOption<T>): Option => ({
+	...option,
+	value: stable(option.value),
+});
+
+/** A field's choices as its pick draws them: each option's value its key, as `Held` says. */
+export function keyedOptions<T>(options: FieldOptions<T>): PickOptions<string> {
+	return isGrouped<FieldOption<T>, FieldOptionGroup<T>>(options)
+		? options.map((group) => ({
+				label: group.label,
+				options: group.options.map(keyed),
+			}))
+		: options.map(keyed);
+}
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -466,8 +497,10 @@ function toHeld(derived: Derived, value: unknown): Held | undefined {
 	switch (derived.control) {
 		case "switch":
 			return value === true;
+		case "pick":
+			return stable(value);
 		case "several":
-			return Array.isArray(value) ? (value as string[]) : undefined;
+			return Array.isArray(value) ? value.map(stable) : undefined;
 		case "date":
 			return value instanceof Date ? day(value) : String(value);
 		case "file":
@@ -593,8 +626,12 @@ function converted(
 	shown: Held,
 	words: Words,
 ): { value: unknown } | { issue: string } | "invalid" {
+	if (Array.isArray(shown))
+		return { value: shown.map((key) => JSON.parse(key)) };
 	if (typeof shown !== "string") return { value: shown };
 	switch (derived.control) {
+		case "pick":
+			return { value: JSON.parse(shown) };
 		case "lines": {
 			const items: unknown[] = [];
 			const lines = shown.split(/\r?\n/);
@@ -712,11 +749,6 @@ export function pickWords(
 		one: required ? (empty ?? words.choose) : undefined,
 		several: required ? (empty ?? words.choose) : (empty ?? words.none),
 	};
-}
-
-/** What a pick over a string is handed for the value it holds: a string over options holds the empty string untouched; it holds nothing. */
-export function heldPick<T>(value: T): T | undefined {
-	return value === "" ? undefined : value;
 }
 
 /** Whether two values a field's control holds are one value, each read against the control's own empty: a switch's is off, a typing control's the empty box, a pick's nothing; a pick of several compares as a set. */

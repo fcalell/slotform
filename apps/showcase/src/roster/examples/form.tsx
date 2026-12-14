@@ -1,6 +1,10 @@
-import { Form } from "@slotform/react-ui/components/form";
+import { Form, type FormProps } from "@slotform/react-ui/components/form";
 import type { Option } from "@slotform/ui-core/descriptors";
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type {
+	FieldOption,
+	FieldOptionGroup,
+	ProcedureCall,
+} from "@slotform/ui-core/form";
 import type { State } from "@slotform/ui-core/roster";
 import { orpc } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
@@ -26,6 +30,51 @@ const REGIONS: Option<Workspace["region"]>[] = [
 	{ value: "sin", label: "Singapore, ap-southeast-1" },
 ];
 
+const OWNERS: FieldOptionGroup<string>[] = [
+	{
+		label: "Platform",
+		options: [
+			{ value: "ana", label: "Ana Ruiz" },
+			{ value: "ben", label: "Ben Okafor" },
+		],
+	},
+	{
+		label: "Storefront",
+		options: [
+			{ value: "chen", label: "Chen Wei" },
+			{ value: "dana", label: "Dana Holt" },
+		],
+	},
+];
+
+const HOURS: FieldOption<{ from: number; to: number }>[] = [
+	{
+		value: { from: 9, to: 17 },
+		label: "Working hours",
+		line: "09:00 to 17:00",
+	},
+	{ value: { from: 0, to: 24 }, label: "Around the clock" },
+];
+
+const alert = (via: "email" | "webhook") => (
+	<Form
+		act={orpc.forms.alert}
+		given={{ workspaceId: "acme" }}
+		values={{ via, hours: { from: 9, to: 17 } }}
+		fields={{
+			via: { label: "Send by", control: "segments" },
+			url: {
+				label: "Webhook URL",
+				control: "mono",
+				when: (draft) => draft.via === "webhook",
+			},
+			owner: { label: "Owner", options: OWNERS },
+			hours: { label: "When", options: HOURS },
+		}}
+		submit={{ label: "Save alert", done: "Alert saved" }}
+	/>
+);
+
 const ENDPOINTS = [
 	{ id: "hook-1", name: "Deploy bot", url: "https://hooks.acme.app/deploys" },
 ];
@@ -39,8 +88,9 @@ const unanswered = {
 };
 
 const request = (
-	act: ProcedureCall & Pick<typeof orpc.forms.submit, "call"> = orpc.forms
-		.submit,
+	act: FormProps<
+		ProcedureCall & Pick<typeof orpc.forms.submit, "call">
+	>["act"] = orpc.forms.submit,
 ) => (
 	<Form
 		act={act}
@@ -172,6 +222,8 @@ export const examples = {
 			},
 		},
 	},
+	alert: { rest: () => alert("email") },
+	alertWebhook: { rest: () => alert("webhook") },
 	workspace: {
 		rest: () => workspace("rest"),
 		disabled: () => workspace("rest", OWNERS_ONLY),

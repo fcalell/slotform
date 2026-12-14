@@ -1,3 +1,4 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import {
 	type PendingAttempt,
 	pendingShare,
@@ -5,6 +6,7 @@ import {
 } from "@slotform/ui-core/clock";
 import { cn } from "@slotform/ui-core/cn";
 import type { LinkAct } from "@slotform/ui-core/descriptors";
+import { useOffer } from "@slotform/ui-core/react/acts";
 import { usePending } from "@slotform/ui-core/react/clock";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import {
@@ -52,13 +54,13 @@ export interface PendingBarProps extends Closed {
 	/** When the work ends: the track fills toward it and shows the time left; unset, a spinner turns. */
 	until?: Date;
 	/** The one act, a hairline Button beside the track (a `{ label, href }` is a link to a route, an anchor); a blocked act's reason draws under the bar. */
-	act?: Act | LinkAct;
+	act?: Offered<Act | LinkAct>;
 }
 
 /** One line on the group ground: the spinner, or a meta-ink line along the track's foot filling toward `until` with the time left beside the sentence, which alone is the live region; the act beside it on the desktop, under it on touch. */
 export function PendingBar({ sentence, until, act }: PendingBarProps) {
 	const { end, attempt, now } = usePending(until);
-	const blocked = act?.blocked;
+	const { drawn, given, blocked } = useOffer<Act | LinkAct>(act);
 	const { host, line } = useReasonLine(blocked);
 	return (
 		<div className={cn(PENDING_BAR, BAR)}>
@@ -82,9 +84,9 @@ export function PendingBar({ sentence, until, act }: PendingBarProps) {
 						<span className={cn(PENDING_LEFT, LEFT)}>{timeLeft(end, now)}</span>
 					)}
 				</div>
-				{act ? (
+				{drawn ? (
 					<ReasonHostContext value={host}>
-						<ActFace act={act} kind="secondary" blocked={blocked} />
+						<ActFace act={given} kind="secondary" />
 					</ReasonHostContext>
 				) : null}
 			</div>

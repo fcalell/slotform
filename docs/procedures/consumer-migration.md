@@ -150,7 +150,7 @@ name.
 | --- | --- | --- | --- |
 | `@slotform/api/tanstack-query` | `createQueryClient`, `ApiQueryUtils`, `createApiQueryUtils`, `scoped`, `QueryProvider`, `QueryProviderProps`, `useRead`, `useAbility`, `streamedQuery`, `QueryClient`, `QueryClientProvider`, `useInfiniteQuery`, `useMutation`, `useQuery`, `useQueryClient`, `useSuspenseQuery` | `@slotform/query/tanstack-query` | same |
 | `@slotform/api/tanstack-query` | `useSelections`, `useDrawsFailure`, `usePainted`, `FrameHolds`, `useFrameRead`, `useWindow`, `useWindowMore` | `@slotform/ui-core/react/read` | same |
-| `@slotform/api/tanstack-query` | `useMore` | `@slotform/ui-core/react/port` | `usePort().useNextPage(read)` |
+| `@slotform/api/tanstack-query` | `useMore` | `@slotform/ui-core/react/read` | `useNextPage(read)` |
 | `@slotform/api/tanstack-query` | `Draft`, `useDraft` | `@slotform/ui-core/react/acts` | same |
 | `@slotform/api/tanstack-query` | `Run`, `useRun` | `@slotform/ui-core/react/acts` | `Attempt`, `useAttempt` |
 | `@slotform/api/tanstack-query` | `ScopeBoundary` | `@slotform/ui-core/react/scope` | same |
@@ -182,11 +182,9 @@ name.
 | `@slotform/api/types` | `ProcedureCall`, `InputOf`, `OutputOf` | `@slotform/ui-core/form` | same |
 | `@slotform/api/lib/selection` | `selectionWhere` | `@slotform/api/lib/chosen` | `chosenWhere` |
 
-`read` changed shape. ui-core's `Read` has a `key: string` (its query's hash) and no `options`
-field. `options` (TanStack's query options) appears on `Read` only in a program that imports a
-`@slotform/query` module, which augments ui-core's `ReadBinding`; code that reads
-`someRead.options.queryKey` keeps working because it imports `@slotform/query`, and UI code never reads
-`.options`. The selection symbol is `Symbol.for("@slotform/ui-core/selection")`.
+`read` changed shape. ui-core's `Read` has a `key: string` (its query's hash) and `options`
+(`ReadOptions`, TanStack's query options), so code that reads `someRead.options.queryKey` keeps
+working. The selection symbol is `Symbol.for("@slotform/ui-core/selection")`.
 
 ### From `@slotform/react-ui`
 
@@ -198,6 +196,8 @@ field. `options` (TanStack's query options) appears on `Read` only in a program 
 | `@slotform/react-ui/lib/act` | `placed` | `@slotform/ui-core/acts` | same |
 | `@slotform/react-ui/lib/act` | `Acting` | `@slotform/ui-core/react/acts` | same |
 | `@slotform/react-ui/lib/act` | `Runnable` | `@slotform/ui-core/react/acts` | `Attemptable` |
+| `@slotform/react-ui/lib/act` | `ActSheetProps` | `@slotform/react-ui/components/sheet` | same |
+| `@slotform/react-ui/lib/act` | `sheetOf` | `@slotform/react-ui/components/sheet` | `ActSheet`, rendered by the act's sheet component ([behaviour that changes](#behaviour-that-changes)) |
 | `@slotform/react-ui/components/form` | `FormSubmit` | `@slotform/ui-core/form` | same |
 | `@slotform/react-ui/lib/mark` | `AppMark`, `MarkProvider`, `useMark`, `Lockup` | `@slotform/react-ui/lib/lockup` | `AppLockup`, `LockupProvider`, `useLockup`, `Lockup` |
 | `@slotform/react-ui/components/shell` | `Place` | same | `Panes` |
@@ -301,7 +301,7 @@ These are not visible to the import check. Search for each.
 | `useReasonShown` result | none | `{ host, reason }` |
 | Guide pages | one `rules.md`, `containers.md`, `content.md`, `canvas.md`, `screens.md` per plugin; ui-core `voice.md` whole | split by topic, each under 600 words; `.slotform/guide.md` lists the new pages after `slotform generate`, and a consumer's own link to a moved section follows its page |
 | Scaffold import alias (a new `slotform init` project) | none | `"imports": { "#/*": "./src/*" }` in `package.json` |
-| `Table` (`@slotform/react-ui/components/table`) | `onEdit`, a column's `edit` and `locked`, the row regions `editable` and `locked`; `onOpen` required beside `onEdit` | removed: the edit moves to a sheet the row's act opens, `act: (item) => ({ icon, label, sheet: sheetOf({ title, form }) })` (`sheetOf` from `@slotform/react-ui/lib/act`); `onOpen` is optional |
+| `Table` (`@slotform/react-ui/components/table`) | `onEdit`, a column's `edit` and `locked`, the row regions `editable` and `locked`; `onOpen` required beside `onEdit` | removed: the edit moves to a sheet the row's act opens, `act: (item) => ({ icon, label, sheet: <EditSheet id={item.id} /> })`, `EditSheet` rendering `ActSheet` from `@slotform/react-ui/components/sheet`; `onOpen` is optional |
 | `@slotform/ui-core/descriptors` | `CellValue` | removed with the Table's in-cell edit |
 | `@slotform/ui-core/list-state` | `tableRecords(items, …)`, `cellEdit`, `cellLocked`, `chooseHead`, `chooseRow`, `chooseAllToggled`, `turnedOver`, `columnFloor`, `TOUCH_FACT_FITS`, `ChangeCellKind`; `TableRecord`'s `editable` and `locked` | `tableRecord(item, …)` for one record; the rest removed |
 | `Picker` (`@slotform/react-ui/components/picker`) | `<Picker fit="list">`, its types `PickerListProps`, `PickerListOneProps`, `PickerListSetProps`, `PickerListBody` | `<PickerList>` from `@slotform/react-ui/components/picker-list`, the same props without `fit`; the types keep their names there |
@@ -330,6 +330,8 @@ These are not visible to the import check. Search for each.
 | `Shell`'s `groups` (`ShellGroup`, `@slotform/react-ui/components/shell`) | `GroupSpec` (`@slotform/ui-core/descriptors`), a group's `icon` and `switcher` | `ShellGroup` is `{ label, places }` or a switched group `{ label, options, value, placeholder, act, places: (option) => PlaceSpec[] }`: the switcher's fields stand on the group without `onChange`, and the Shell keeps the viewer on the same place when the option changes. martechthings moves Project, Data layer, Report suite and CDP instance to it, and its `assetGroup` and kept-place code go |
 | `Words` (`@slotform/ui-core/tokens`) | `dockSidebar`, `foldSidebar` | `showSidebar`, `hideSidebar` |
 | `@slotform/ui-core/roster/shell` | `SHELL_RAIL`, `SHELL_RAIL_REGION`, `SHELL_RAIL_PANEL`, `SHELL_RAIL_ENTRY`, `SHELL_RAIL_GLYPH`, `SHELL_RAIL_MOTION`, `SHELL_COLUMN_AT`, `SHELL_COLUMN_MOTION`, `SHELL_COLUMN_FLOAT`, `SHELL_CONTAINER`, `SHELL_SIDEBAR_REGION`, `SWITCHER_ROOM`, `SHELL_PAGE_SLIDE` | removed with the rail; the hidden sidebar's peek and the touch drawer draw from `SHELL_PEEK_EDGE`, `SHELL_PEEK` and `SHELL_DRAWER` |
+| `@slotform/auth/ability` | `PackedRules<TAbility>`; `packAbility` and `unpackAbility` generic over the ability | `PackedRuleSet<Tuple>`, marked with the ability's `[action, subject]` pairs; both generic over that `Tuple`, inferred from the ability |
+| `TableRowRegions` (`@slotform/ui-core/descriptors`) and `TableRecord` (`@slotform/ui-core/list-state`) | `M`, one menu entry (`more` returns `readonly M[]`) | `M`, the whole menu (`more` returns `M`), default `readonly MenuEntry[]` |
 
 A consumer that keeps its own alias (such as `#src/*`) keeps working. Taking the scaffold's
 `#/*` means renaming every `#src/` import in the app.
@@ -341,7 +343,7 @@ Each bullet is what the consumer does.
 **Reads and the client**
 
 - Mount the binding: `query()` in `slotform.config.ts` provides the `QueryProvider` that carries the
-  read port. A component tree that renders a read hook outside it (a portal drawn outside the
+  query client and the read port. A component tree that renders a read hook outside it (a portal drawn outside the
   providers) wraps its content in `PortProvider` from `@slotform/ui-core/react/port`.
 - `ScopeBoundary` registers its ids in a layout effect and renders its children once they are
   committed, and a change in the ids' values remounts the subtree. Any state held under a boundary
@@ -353,7 +355,7 @@ Each bullet is what the consumer does.
   own streaming reducer uses `streamRead` from `@slotform/query/read`.
 - A read's `options` is `ReadOptions`: query options, or a pages read's infinite-query options
   tagged `_type: "infinite"`. Code that hands `read.options` to the client narrows first with
-  `isPagesOptions` from `@slotform/query/read`, then calls `ensureInfiniteQueryData` or
+  `isPagesOptions` from `@slotform/ui-core/read`, then calls `ensureInfiniteQueryData` or
   `ensureQueryData` (stead's `outline`).
 - A phone app with `nativeUi()` draws the update wall on the version gate's `426` by itself. Delete
   the app's own `onUpdateRequired` subscription and the screen it routed to, and set `expo({
@@ -363,9 +365,38 @@ Each bullet is what the consumer does.
 
 **Acts, forms and words**
 
+- An act's `sheet` is an element: a component of the app's that renders `ActSheet`
+  (`@slotform/react-ui/components/sheet`), its state its own and its reads its own, the act passing
+  only ids. The props an act held were frozen at the press, so a sheet that held state outside its
+  form never redrew. Move each `sheet: sheetOf({ … })` or `sheet: { … }` into a component, and each
+  sheet the screen drew behind a `useState(false)` flag that an act set into the act's `sheet`;
+  delete the flag and the `onDone` that cleared it, since the sheet closes once its form or submit
+  resolves. `ActSheet` drawn anywhere but an act's sheet throws.
+
+  ```tsx
+  // before
+  act: (m) => ({ label: "Change team", sheet: sheetOf({ title: "Change team", description: m.name, form: { act: orpc.members.update, given: { id: m.id }, values: { team: m.team }, fields: { team: { label: "Team" } } } }) })
+
+  // after
+  act: (m) => ({ label: "Change team", sheet: <TeamSheet id={m.id} /> })
+
+  function TeamSheet(props: { id: string }) {
+    const member = orpc.members.get.read({ id: props.id });
+    return (
+      <ActSheet
+        title="Change team"
+        read={member}
+        form={{ act: orpc.members.update, given: { id: props.id }, values: member.at((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
+      />
+    );
+  }
+  ```
+
 - A sheet form closes only once the promise its `onDone` returns resolves, on both platforms. A
   rejected `onDone` keeps the sheet open with its reason. Return the promise from `onDone` where the
   sheet should wait.
+- An act's sheet closes as the location changes, and an act inside it with `close: true` closes it
+  once it resolves: delete any `closeSheet` or flag the app kept to close a sheet after an inner act.
 - The phone's form clears only a form that stays and goes nowhere, and its fields no longer paint
   while only the ability loads.
 - `Words` has a new `save` key. A consumer that supplies a full translation adds it; a partial
@@ -407,6 +438,11 @@ Each bullet is what the consumer does.
 - `slotform db reset` refuses SQLite. A drop that stands behind a later custom or full-text migration
   is refused, and two full-text indexes with one name throw. Rename or reorder the migration.
 - Removing the `db` plugin deletes the configured migrations directory, not a fixed one.
+- `useAbility(organizationId, rules)` and `ability(organizationId, rules)` given the rules a
+  procedure returned from `packAbility` answer an ability typed by the server's `defineAbility`
+  actions and subjects. Delete the client's own spelling of them, fix the misspelt checks the types
+  now refuse, and check a role grant on `useAbility(organizationId)` alone. A procedure whose
+  `.output(schema)` holds the rules returns them unmarked: let the handler's return type carry them.
 
 **Node, cloudflare, vite and the CLI**
 
@@ -452,6 +488,18 @@ Each bullet is what the consumer does.
 - `planFrame`'s `enclosing` is required, and the cli css
   helpers' `label` is required.
 - `Badge` takes `hit` in place of `underlined` plus `className`.
+- An act's `blocked` may be a selection (`ability(...).at(...)`) in a Section's row `act` and `more`
+  items, a band's `act`, a Table row's `act` and `more`, and every `empty.act`, as it already was in
+  a Pane bar, a Section head and a Banner; a Table row's `act` and `more` may also be selections
+  whole. Replace a per-screen `useAbility` hook that only fed one of these with the selection
+  ([acts](../../plugins/react-ui/guide/acts.md#a-blocked-act-from-a-read)).
+- Every act's `blocked` takes a selection, wherever the act stands: an `ActionBar`'s and a `Gate`'s
+  acts, a `Sheet`'s or `ActSheet`'s `submit`, a `Form`'s `acts`, the `act` of a `Canvas`, an `Input`,
+  a `Picker` and a switched group, `Rules`' `add`, a toast's `act`, an `ActionBar`'s `pending.act`,
+  and a lone `Button`'s `blocked` prop; each act, or the whole act, may be a selection, and each
+  paints or ends alone. Replace each `useAbility` hook a screen kept only to hand one of these a
+  constant reason, and each act the screen left out or drew twice while the ability loaded, with the
+  selection.
 - On the phone, the dock's full player seeks on a `Waveform` for a track with `peaks` and a known
   length. An app that drew its own waveform in that sheet drops it. A phone page that shows a
   track's waveform alone imports `Waveform` from `@slotform/native-ui/components/waveform`.

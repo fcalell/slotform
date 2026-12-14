@@ -1,6 +1,8 @@
 import type { ProcedureCall } from "@slotform/ui-core/form";
-import type { Selection } from "@slotform/ui-core/read";
-import type { ReactNode } from "react";
+import { OpenedSheet } from "@slotform/ui-core/react/sheets";
+import { isSelection, type Selection } from "@slotform/ui-core/read";
+import { closeOnResolve, closeSheet } from "@slotform/ui-core/sheets";
+import { type ReactNode, use } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import type { FormProps } from "../form/index.tsx";
@@ -9,7 +11,7 @@ import { TaskSheet } from "./task.tsx";
 
 export type { Acknowledge, SheetSubmit } from "./base.tsx";
 
-/** The sheet an act opens, or a `Pane`'s or a `Thread`'s docked one, over the procedure its form submits (`P`, read off the form's `act`, so `onDone` hears that procedure's output): a `Sheet`'s props but the two its holder owns, `open` and `onClose` (the sheet outlet, for an act's). */
+/** An `ActSheet`'s props, or a `Pane`'s or a `Thread`'s docked sheet's, over the procedure its form submits (`P`, read off the form's `act`, so `onDone` hears that procedure's output): a `Sheet`'s props but the two its holder owns, `open` and `onClose` (the sheet outlet, for an act's). */
 export interface ActSheetProps<P extends ProcedureCall = ProcedureCall>
 	extends Closed {
 	/** The sheet's heading, which names it (a short phrase; wraps). */
@@ -18,7 +20,7 @@ export interface ActSheetProps<P extends ProcedureCall = ProcedureCall>
 	description?: string;
 	/** A second page's way back: the back act stands first in the head, on touch in the close act's place. */
 	back?: () => void;
-	/** The act that completes the task, in the foot after the body: after Cancel on the desktop, alone on touch. */
+	/** The act that completes the task, in the foot after the body: after Cancel on the desktop, alone on touch. Its `label` and `blocked` may be selections, or the whole act one: it paints while its read waits and stands blocked with the failed sentence once it ended. */
 	submit?: SheetSubmit;
 	/** What the body holds, read once for the frame: while it waits the body's leaves paint and the submit with them, inert; its failure and a missing record stand in the body's place, the submit blocked with the failed sentence. */
 	read?: Selection<unknown>;
@@ -43,3 +45,36 @@ export interface SheetProps<P extends ProcedureCall = ProcedureCall>
 export const Sheet: <P extends ProcedureCall>(
 	props: SheetProps<P>,
 ) => ReactNode = TaskSheet;
+
+/** The sheet an act opens, drawn as a `Sheet` the outlet opens and closes: what an act's `sheet` component renders, its state its own (a form's draft, its own `useState`) and its reads its own; the sheet closes once its form's `onDone` or its `submit`'s `onAct` resolves, once an act inside it with `close` resolves, and as the location changes. */
+export function ActSheet<P extends ProcedureCall>(props: ActSheetProps<P>) {
+	const opened = use(OpenedSheet);
+	if (!opened)
+		throw new Error(
+			"`ActSheet` draws only as the sheet an act opens: give the component that renders it as an act's `sheet`, or draw a `Sheet` with its own `open` and `onClose`.",
+		);
+	const { id, open, nested } = opened;
+	const { form, submit } = props;
+	const closing = <S extends { onAct?: () => unknown }>(act: S): S =>
+		act.onAct
+			? { ...act, onAct: () => closeOnResolve(id, act.onAct?.()) }
+			: act;
+	return (
+		<TaskSheet<P>
+			{...props}
+			open={open}
+			onClose={() => closeSheet(id)}
+			nested={nested}
+			form={
+				form && {
+					...form,
+					onDone: (output, input) =>
+						closeOnResolve(id, form.onDone?.(output, input)),
+				}
+			}
+			submit={
+				submit && (isSelection(submit) ? submit.at(closing) : closing(submit))
+			}
+		/>
+	);
+}

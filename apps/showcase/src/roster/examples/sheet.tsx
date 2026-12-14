@@ -1,7 +1,7 @@
 import { Button } from "@slotform/react-ui/components/button";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { type Row, Section } from "@slotform/react-ui/components/section";
-import { Sheet } from "@slotform/react-ui/components/sheet";
+import { ActSheet, Sheet } from "@slotform/react-ui/components/sheet";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import type { Option, PlaceSpec } from "@slotform/ui-core/descriptors";
 import type { State } from "@slotform/ui-core/roster";
@@ -128,6 +128,22 @@ const removePreviews = (state: State, onAct: () => unknown = () => {}) => {
 	);
 };
 
+function PruneSheet() {
+	return (
+		<ActSheet
+			title="Remove old previews"
+			description="Previews older than three days stop serving at once."
+			submit={{
+				label: "Remove 3 previews",
+				destructive: true,
+				onAct: () => {},
+			}}
+		>
+			<Section items={PREVIEWS} />
+		</ActSheet>
+	);
+}
+
 export const examples = {
 	invite: {
 		rest: () => invite("jonas.becker@acme.app"),
@@ -160,17 +176,7 @@ export const examples = {
 							<Button
 								act="secondary"
 								label="Remove old previews"
-								sheet={{
-									title: "Remove old previews",
-									description:
-										"Previews older than three days stop serving at once.",
-									submit: {
-										label: "Remove 3 previews",
-										destructive: true,
-										onAct: () => {},
-									},
-									children: <Section items={PREVIEWS} />,
-								}}
+								sheet={<PruneSheet />}
 							/>
 						</Pane>
 					</Panes>

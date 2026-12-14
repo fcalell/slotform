@@ -4,11 +4,13 @@ import { isNotFound } from "@slotform/api/client";
 import {
 	dev,
 	heldStandIn,
+	isPagesOptions,
 	type Page,
 	placeholderData,
 	type Read,
 	type ReadHow,
 	type ReadKind,
+	type ReadOptions,
 	readOf,
 	type SortSchema,
 	type WindowPage,
@@ -32,25 +34,6 @@ import {
 	experimental_streamedQuery as streamedQuery,
 } from "@tanstack/react-query";
 import { isNode, READ_KEYS, type ReadKey } from "./read-keys.ts";
-
-// biome-ignore-start lint/suspicious/noExplicitAny: a read of any output is one options type (variance)
-/** A read's TanStack options: a pages read's are infinite-query options, tagged `_type: "infinite"`. */
-export type ReadOptions =
-	| UseQueryOptions<any, any, any, any>
-	| (UseInfiniteQueryOptions<any, any, any, any, any> & { _type: "infinite" });
-// biome-ignore-end lint/suspicious/noExplicitAny: ReadOptions ends
-
-/** Whether a read's options are a pages read's infinite-query options. */
-export const isPagesOptions = <O extends object>(
-	options: O,
-): options is Extract<O, { getNextPageParam: unknown }> =>
-	"getNextPageParam" in options;
-
-declare module "@slotform/ui-core/read" {
-	interface ReadBinding {
-		readonly options: ReadOptions;
-	}
-}
 
 const WINDOW_PAGES = 24;
 

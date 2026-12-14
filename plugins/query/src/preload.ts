@@ -1,7 +1,10 @@
-import { readsOf, type Selection } from "@slotform/ui-core/read";
+import {
+	isPagesOptions,
+	readsOf,
+	type Selection,
+} from "@slotform/ui-core/read";
 import type { QueryClient } from "@tanstack/react-query";
 import { skipToken } from "@tanstack/react-query";
-import { isPagesOptions } from "./read.ts";
 
 export function preload(
 	client: QueryClient,

@@ -1,54 +1,36 @@
 import {
 	type DrawnSheet,
+	OpenedSheet,
 	useDrawnSheets,
 } from "@slotform/ui-core/react/sheets";
-import { closeOnResolve, closeSheet } from "@slotform/ui-core/sheets";
-import type { ReactNode } from "react";
-import type { ActSheetProps } from "./index.tsx";
-import { TaskSheet } from "./task.tsx";
+import { closeSheets } from "@slotform/ui-core/sheets";
+import { isValidElement, type ReactNode, useEffect, useRef } from "react";
+import { useRoute } from "../../lib/navigate.ts";
 
-function OpenedSheet(props: { drawn: DrawnSheet; nested: ReactNode }) {
+function Opened(props: { drawn: DrawnSheet; nested: ReactNode }) {
 	const { drawn, nested } = props;
-	const sheet = drawn.sheet as ActSheetProps;
-	const { submit, form } = sheet;
+	if (!isValidElement(drawn.sheet))
+		throw new Error(
+			"An act's `sheet` is an element: a component that renders `ActSheet`, as in `sheet: <InviteSheet organizationId={id} />`.",
+		);
 	return (
-		<TaskSheet
-			{...sheet}
-			open={drawn.open}
-			onClose={() => closeSheet(drawn.id)}
-			nested={nested}
-			form={
-				form && {
-					...form,
-					onDone: (output: unknown, input: unknown) =>
-						closeOnResolve(
-							drawn.id,
-							(
-								form.onDone as
-									| ((output: unknown, input: unknown) => unknown)
-									| undefined
-							)?.(output, input),
-						),
-				}
-			}
-			submit={
-				submit?.onAct
-					? {
-							...submit,
-							onAct: () => closeOnResolve(drawn.id, submit.onAct?.()),
-						}
-					: submit
-			}
-		/>
+		<OpenedSheet value={{ id: drawn.id, open: drawn.open, nested }}>
+			{drawn.sheet}
+		</OpenedSheet>
 	);
 }
 
-/** The sheets acts open (`openSheet`, `@slotform/ui-core/sheets`), each later one drawn inside the one before it, as Base UI nests dialogs. Outside the package's exports: a root container's host draws it. */
+/** The sheets acts open (`openSheet`, `@slotform/ui-core/sheets`), each later one drawn inside the one before it, as Base UI nests dialogs; a closed one stays mounted, its state kept, while it leaves; every one closes as the location changes. Outside the package's exports: a root container's host draws it. */
 export function SheetOutlet() {
+	const route = useRoute();
+	const shown = useRef(route);
+	useEffect(() => {
+		if (shown.current === route) return;
+		shown.current = route;
+		closeSheets();
+	}, [route]);
 	return useDrawnSheets().reduceRight<ReactNode>(
-		(nested, drawn) => (
-			<OpenedSheet key={drawn.id} drawn={drawn} nested={nested} />
-		),
+		(nested, drawn) => <Opened key={drawn.id} drawn={drawn} nested={nested} />,
 		null,
 	);
 }

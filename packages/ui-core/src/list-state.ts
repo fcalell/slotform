@@ -301,7 +301,7 @@ export interface TableRecord<A = unknown, M = unknown> {
 	blocked: string | undefined;
 	moved: string | undefined;
 	act: A | undefined;
-	more: readonly M[] | undefined;
+	more: M | undefined;
 	drop: Drop | undefined;
 	cells: Readonly<Record<string, TableCell>>;
 }

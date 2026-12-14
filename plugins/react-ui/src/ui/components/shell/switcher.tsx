@@ -1,3 +1,4 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
 	IconLinkAct,
@@ -32,8 +33,8 @@ export interface Switcher
 	options: Datum<readonly Option[] | readonly OptionGroup[]>;
 	/** The `value` of the option the app is looking at, constant or a selection; `undefined` or a value no option matches draws no name. */
 	value?: Datum<string | undefined>;
-	/** The act that makes a new option, ending the list under a hairline: an act that runs, a sheet it opens, or a link to where it is made. */
-	act?: IconAct | IconLinkAct;
+	/** The act that makes a new option, ending the list under a hairline: an act that runs, a sheet it opens, or a link to where it is made. Its `label` and `blocked` may be selections, or the whole act one: the row paints while its read waits and stands blocked with the failed sentence once it ended. */
+	act?: Offered<IconAct | IconLinkAct>;
 }
 
 function flatten(

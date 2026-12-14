@@ -1,4 +1,4 @@
-import { endedItems, type Offered, offered } from "@slotform/ui-core/acts";
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
 	IconLinkAct,
@@ -8,18 +8,10 @@ import type {
 } from "@slotform/ui-core/descriptors";
 import { BACK_GLYPH } from "@slotform/ui-core/list-state";
 import { actsSplit, trailSplit } from "@slotform/ui-core/overflow";
-import {
-	type Frame,
-	useDrawsFailure,
-	useSelections,
-} from "@slotform/ui-core/react/read";
+import { useMoreMenu, useOffers } from "@slotform/ui-core/react/acts";
+import { type Frame, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
-import {
-	type Datum,
-	endedReason,
-	isEnded,
-	paints,
-} from "@slotform/ui-core/read";
+import { type Datum, isEnded, paints } from "@slotform/ui-core/read";
 import {
 	PAGE_HEAD,
 	PAGE_TITLE_FLOOR,
@@ -32,7 +24,11 @@ import type { TrailPart } from "@slotform/ui-core/route";
 import { isCode, partRuns, partText } from "@slotform/ui-core/runs";
 import type { Tone } from "@slotform/ui-core/tokens";
 import { Fragment, use } from "react";
-import { IconButtonBase, IconButtonLink } from "../../atoms/button/glyph.tsx";
+import {
+	IconButtonBase,
+	IconButtonLink,
+	PaintedAct,
+} from "../../atoms/button/glyph.tsx";
 import { type IconAct, type MenuEntry, wiringOf } from "../../lib/act.ts";
 import { RunText } from "../../lib/code.tsx";
 import { ShellMenu } from "../../lib/container.ts";
@@ -116,14 +112,9 @@ export function PaneHead(
 	const gone = isEnded(frame.shape);
 	const words = useWords();
 	const menu = use(ShellMenu);
-	const moreOf = offered<readonly MenuEntry[]>(more);
-	const actsOf = (acts ?? []).map((one) => offered<IconAct | IconLinkAct>(one));
-	const [name, overflowAt, ...actionAt] = useSelections([
-		title,
-		moreOf,
-		...actsOf,
-	]);
-	useDrawsFailure([moreOf, ...actsOf]);
+	const [name] = useSelections([title]);
+	const offers = useOffers<IconAct | IconLinkAct>(acts ?? []);
+	const moreOf = useMoreMenu<MenuEntry>(more);
 	const goBack =
 		back === undefined ? null : (
 			<span className={cn(ALONE, START)}>
@@ -142,35 +133,18 @@ export function PaneHead(
 				/>
 			</span>
 		) : null;
-	const built = actionAt.map((one, at) => {
-		if (!one.painted) {
-			return <IconActFace key={one.value.label} act={one.value} />;
-		}
-		const ended = endedReason(words, one.phase);
-		return (
-			<IconButtonBase
-				key={at}
-				icon={ended ? "CircleAlert" : "Ellipsis"}
-				label={ended ?? ""}
-				disabled={ended !== undefined}
-				painted={ended === undefined}
-			/>
-		);
-	});
-	const overflowEnded = overflowAt.painted
-		? endedReason(words, overflowAt.phase)
-		: undefined;
-	const held = overflowAt.painted ? [] : (overflowAt.value ?? []);
-	const own = overflowEnded ? endedItems(words, overflowEnded) : held;
-	const { standing } = actsSplit(built);
-	const folded = actsSplit(actionAt).folded.flatMap(
-		(one): readonly MenuEntry[] => {
-			if (!one.painted) return [one.value];
-			const ended = endedReason(words, one.phase);
-			return ended ? endedItems(words, ended) : [];
-		},
+	const built = offers.map((one, at) =>
+		one.given ? (
+			<IconActFace key={at} act={one.given} />
+		) : (
+			<PaintedAct key={at} />
+		),
 	);
-	const items: readonly MenuEntry[] = [...folded, ...own];
+	const { standing } = actsSplit(built);
+	const folded = actsSplit(offers).folded.flatMap(
+		(one): readonly MenuEntry[] => (one.given ? [one.given] : []),
+	);
+	const items: readonly MenuEntry[] = [...folded, ...moreOf.items];
 	const named = name.painted ? "" : partText(name.value);
 	const widen =
 		expand === undefined || gone ? null : (
@@ -184,16 +158,12 @@ export function PaneHead(
 		);
 	const sheetTitle = named === "" ? words.more : named;
 	const overflow =
-		!gone && (overflowAt.painted || items.length) ? (
+		!gone && (moreOf.painted || items.length) ? (
 			<MenuBase
 				label={words.more}
 				title={sheetTitle}
 				items={items}
-				painted={
-					overflowAt.painted &&
-					overflowEnded === undefined &&
-					folded.length === 0
-				}
+				painted={moreOf.painted && folded.length === 0}
 			/>
 		) : null;
 	const end = (folded?: Folded) => (

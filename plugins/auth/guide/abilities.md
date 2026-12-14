@@ -38,10 +38,12 @@ denial copy.
 
 ## On the client
 
-Return `packAbility(ability)` on the query's output, typed `PackedRuleSet`, and pass it to
-`useAbility(organizationId, data?.rules)`, which layers it over the caller's role (the query plugin's
-abilities page, `node_modules/@slotform/query/guide/abilities.md`). Outside an organization, `unpackAbility(rules)`
-rebuilds it.
+Return `packAbility(ability)` on the query's output, and let the handler's return type carry it (an
+output schema would drop what it carries): it is a `PackedRuleSet` marked with the actions and
+subjects `defineAbility` declared. Pass it to `useAbility(organizationId, data?.rules)`, which layers
+it over the caller's role and returns an ability typed by those names, so the client spells none of
+them again (the query plugin's abilities page, `node_modules/@slotform/query/guide/abilities.md`).
+Outside an organization, `unpackAbility(rules)` rebuilds it, typed the same.
 
 ## Rules
 

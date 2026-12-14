@@ -1,3 +1,4 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import { pathOrder } from "@slotform/ui-core/canvas";
 import { cn } from "@slotform/ui-core/cn";
 import type {
@@ -74,8 +75,8 @@ export interface CanvasProps extends Closed {
 	onMove?: (id: string, position: CanvasPoint) => void;
 	/** Hears a drawn link, `to` being `null` when released on the ground; with it nodes can be connected. */
 	onConnect?: (from: string, to: string | null) => void;
-	/** The canvas's act, at the foot's centre (a `{ label, href }` is a link to a route, an anchor). */
-	act?: Act | LinkAct;
+	/** The canvas's act, at the foot's centre (a `{ label, href }` is a link to a route, an anchor); its `label` and `blocked` may be selections, or the whole act one. */
+	act?: Offered<Act | LinkAct>;
 }
 
 type CanvasGraphProps = Omit<CanvasProps, "nodes" | "edges" | "groups"> & {

@@ -9,7 +9,7 @@ and how its rows draw. What a row carries is `node_modules/@slotform/ui-core/gui
 | `description` | a sentence under the title |
 | `folded` | makes the title fold the body, and is the initial fold (`true` starts folded, `false` open; later changes are not read); the title stays the heading size folded or not |
 | `onToggle` | hears whether it is now open |
-| `act`, `more` | the head's one icon act and its other acts in a menu; a foldable section's `more` does not fold it |
+| `act`, `more` | the head's one icon act and its other acts in a menu; a foldable section's `more` does not fold it. Here, on a row, on a band and in `empty`, an act's `blocked` may be a selection ([acts](./acts.md#a-blocked-act-from-a-read)) |
 | `items` | the sheet's rows, `Row`s (`node_modules/@slotform/ui-core/guide/rows.md#a-rows-fields`), a constant or a selection |
 | `groups` | the bands over them, `{ key, label, act? }`, a row's `group` naming a band's `key`; a constant or a selection |
 | `reorder` | lets the rows be moved ([drag, drop and reorder](./drag.md)) |

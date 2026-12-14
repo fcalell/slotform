@@ -1,5 +1,7 @@
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { LinkAct } from "@slotform/ui-core/descriptors";
+import { useOffer } from "@slotform/ui-core/react/acts";
 import type { Datum } from "@slotform/ui-core/read";
 import {
 	CARD_PART,
@@ -25,8 +27,8 @@ const ACT = "w-full max-w-empty";
 export interface Empty {
 	/** What is missing and what the act makes (a sentence; wraps). A selection (a pick of the read the frame holds) draws once it lands, the generic sentence until then. */
 	sentence: Datum<string>;
-	/** The way to make the first one: an act that runs, or a `{ label, href }` that goes to a route (an anchor), either drawn as the create act. */
-	act?: Act | LinkAct;
+	/** The way to make the first one: an act that runs, or a `{ label, href }` that goes to a route (an anchor), either drawn as the create act; its `blocked` may be a selection (`ability(...).at(...)`), the act painting while it waits. */
+	act?: Offered<Act | LinkAct>;
 }
 
 /** The empty state every empty `Pane`, `Section` and collection, a failed read and a missing one draw: one sentence in the meta ink at the body role over its act as an outlined button across a column at the empty width, both centred, at a card's inset: inside the card it stands for, or on a card of its own. */
@@ -34,10 +36,11 @@ export function EmptyBase(props: {
 	fit: EmptyFit;
 	tone: "rest" | "failed" | "missing";
 	sentence?: string;
-	act?: Act | LinkAct;
+	act?: Empty["act"];
 	fill?: boolean;
 	headed?: boolean;
 }) {
+	const { drawn, given } = useOffer<Act | LinkAct>(props.act);
 	const headed =
 		(props.tone === "missing" || (props.tone === "failed" && props.headed)) &&
 		use(PageTitle) === undefined;
@@ -63,9 +66,9 @@ export function EmptyBase(props: {
 				</span>
 			) : null}
 			{sentence}
-			{props.act ? (
+			{drawn ? (
 				<div className={ACT}>
-					<ActFace act={props.act} kind="secondary" fit="field" />
+					<ActFace act={given} kind="secondary" fit="field" />
 				</div>
 			) : null}
 		</div>

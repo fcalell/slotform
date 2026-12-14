@@ -52,7 +52,7 @@ When the columns outrun the page the grid scrolls sideways inside its card under
 | `warning` | what is wrong with the row, after its leading cell's name |
 | `change` | where the row stands in a change set, its mark ahead of the name |
 | `act` | the row's one act at its end, with its wiring: an `IconAct` or an `IconLinkAct` (`node_modules/@slotform/ui-core/guide/links.md#icon-acts`) |
-| `more` | its other acts, in a menu after `act` |
+| `more` | its other acts, in a menu after `act`; here and in `act`, a `blocked` may be a selection, and so may the whole act or menu ([acts](./acts.md#a-blocked-act-from-a-read)) |
 | `drop` | the drop the row is, as a `PlaceSpec`'s |
 
 A table draws `act` and `more` in an acts column at the grid's end, frozen there like the leading column, and on touch as the list row's act and menu. Completing a task row is this:
@@ -65,14 +65,21 @@ row={{
 }}
 ```
 
-A cell never edits. A row's values change in a sheet its act opens, the form's `act` the update procedure:
+A cell never edits. A row's values change in a sheet its act opens, a component that renders `ActSheet` ([acts](./acts.md#the-act)) with the row's id, the form's `act` the update procedure:
 
 ```tsx
-act: (m) => ({
-  icon: "UsersRound",
-  label: `Change the team of ${m.name}`,
-  sheet: sheetOf({ title: "Change team", form: { act: orpc.members.update, given: { id: m.id }, values: { team: m.team }, fields: { team: { label: "Team" } } } }),
-}),
+act: (m) => ({ icon: "UsersRound", label: `Change the team of ${m.name}`, sheet: <TeamSheet id={m.id} /> }),
+
+function TeamSheet(props: { id: string }) {
+  const member = orpc.members.get.read({ id: props.id });
+  return (
+    <ActSheet
+      title="Change team"
+      read={member}
+      form={{ act: orpc.members.update, given: { id: props.id }, values: member.at((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
+    />
+  );
+}
 ```
 
 ## Choosing rows

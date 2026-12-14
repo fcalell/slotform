@@ -1,4 +1,5 @@
 import { Field } from "@base-ui/react/field";
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
 	Dragged,
@@ -33,16 +34,18 @@ import { WarningMark } from "../../atoms/row/marks.tsx";
 import { ChangeMark } from "../../atoms/status/change.tsx";
 import { HeldCheckbox } from "../../atoms/switch/checkbox.tsx";
 import type { IconAct, MenuEntry } from "../../lib/act.ts";
-import { useOffers } from "../../lib/drag.ts";
+import { useDropActs } from "../../lib/drag.ts";
 import { follow } from "../../lib/navigate.ts";
 import { NOOP } from "../../lib/noop.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { type Edge, type Movable, movesOf } from "../../lib/reorder.ts";
-import { IconActFace } from "../button/face.tsx";
-import { MenuBase } from "../menu/base.tsx";
+import { RowAct, RowMore } from "../row/acts.tsx";
 import { kindOf, shown, VALUE } from "./kinds.tsx";
 
-export type Entry = TableRecord<IconAct | IconLinkAct, MenuEntry>;
+export type Entry = TableRecord<
+	Offered<IconAct | IconLinkAct>,
+	Offered<readonly MenuEntry[]>
+>;
 
 export interface RowActions {
 	click: (event: MouseEvent, row: Entry) => void;
@@ -208,20 +211,19 @@ export function ActsCell(
 ) {
 	const { row, actions } = props;
 	const words = useWords();
-	const offers = useOffers(props.kind, () => actions.dragged(row.id));
+	const offers = useDropActs(props.kind, () => actions.dragged(row.id));
 	const moves = props.movable
 		? movesOf(words, props.movable, row.id, props.edge)
 		: [];
-	const items: MenuEntry[] = [...(row.more ?? []), ...offers, ...moves];
-	const face = row.act ? <IconActFace act={row.act} tabIndex={-1} /> : null;
-	const menu = items.length ? (
-		<MenuBase
-			label={`${words.more} ${props.name}`}
-			title={props.name}
-			items={items}
+	const face = row.act ? <RowAct act={row.act} tabIndex={-1} /> : null;
+	const menu = (
+		<RowMore
+			more={row.more}
+			extra={[...offers, ...moves]}
+			named={props.name}
 			tabIndex={-1}
 		/>
-	) : null;
+	);
 	const act = props.hasAct ? (
 		<span {...{ [ACT]: "" }} className={ACT_REGION}>
 			{face}

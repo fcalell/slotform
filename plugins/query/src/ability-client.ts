@@ -7,7 +7,7 @@ import {
 } from "@casl/ability";
 import { type PackRule, unpackRules } from "@casl/ability/extra";
 import { getRegisteredApiClient, isNotFound } from "@slotform/api/client";
-import { ORG_RULES_PATH } from "@slotform/api/wire";
+import { type AbilityMark, ORG_RULES_PATH } from "@slotform/api/wire";
 import {
 	combine,
 	isStandIn,
@@ -18,6 +18,10 @@ import {
 import { read } from "./read.ts";
 
 export type PackedRulesLike = readonly unknown[];
+
+/** A record's packed rules as its procedure returns `packAbility(...)`: marked with the ability's `[action, subject]` pairs, which type the ability rebuilt over them. */
+export type RecordRules<Tuple extends AbilityTuple> = PackedRulesLike &
+	AbilityMark<Tuple>;
 
 function unpack(rules: PackedRulesLike): RawRuleOf<MongoAbility>[] {
 	return unpackRules(rules as unknown as PackRule<RawRuleOf<MongoAbility>>[]);
@@ -111,6 +115,10 @@ const composed = (
 		? (placeholderData() as MongoAbility)
 		: composeAbility(rules, record);
 
+export function ability<Tuple extends AbilityTuple = AbilityTuple>(
+	organizationId: string | undefined,
+	record?: Selection<RecordRules<Tuple> | undefined>,
+): Selection<MongoAbility<Tuple>>;
 export function ability(
 	organizationId: string | undefined,
 	record?: Selection<PackedRulesLike | undefined>,

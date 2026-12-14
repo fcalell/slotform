@@ -1,4 +1,5 @@
 import type { Drawer } from "@base-ui/react/drawer";
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { hasBody, submitOf, useFrame } from "@slotform/ui-core/react/read";
@@ -8,6 +9,7 @@ import {
 	useTouchState,
 } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
+import { isSelection } from "@slotform/ui-core/read";
 import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
 import {
 	SHEET_FOOT,
@@ -44,15 +46,22 @@ export interface Acknowledge {
 	sheet?: never;
 }
 
-/** What completes a sheet: an act, or an acknowledgement that closes it. */
-export type SheetSubmit = Act | Acknowledge;
+/** What completes a sheet: an act, whose `label` and `blocked` may be selections or the whole act one, or an acknowledgement that closes it. */
+export type SheetSubmit = Offered<Act> | Acknowledge;
 
 function acknowledges(submit: SheetSubmit): submit is Acknowledge {
-	return submit.onAct === undefined && submit.sheet === undefined;
+	return (
+		!isSelection(submit) &&
+		submit.onAct === undefined &&
+		submit.sheet === undefined
+	);
 }
 
 /** The act a sheet's submit runs: its own, or the sheet's close where it acknowledges. Outside the package's exports. */
-export function submitAct(submit: SheetSubmit, close: () => void): Act {
+export function submitAct(
+	submit: SheetSubmit,
+	close: () => void,
+): Offered<Act> {
 	return acknowledges(submit) ? { label: submit.label, onAct: close } : submit;
 }
 

@@ -376,6 +376,8 @@ to fix, and a new term enters this page in the change that introduces it.
   acts
 - **sheet outlet**: The part of a root container that draws every sheet an act opened, in the order they opened.
   acts
+- **ActSheet**: The Sheet an act opens, drawn by a component of the app's that the act names with the
+  ids it needs; its state and its reads are its own. acts
 - **save**: A control keeping its new value through a promise until the value's reads refresh, and
   falling back to the datum when it fails. acts
 - **commit moment**: When a typing control's value is final: leaving the field, or Enter on one line,

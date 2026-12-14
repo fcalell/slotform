@@ -1,13 +1,13 @@
-import { type Offered, offered } from "@slotform/ui-core/acts";
+import type { Offered } from "@slotform/ui-core/acts";
 import { GLYPHS } from "@slotform/ui-core/banner";
 import { timeLeft } from "@slotform/ui-core/clock";
 import { cn } from "@slotform/ui-core/cn";
 import type { LinkAct, Run, Runs } from "@slotform/ui-core/descriptors";
+import { useOffer } from "@slotform/ui-core/react/acts";
 import { usePending } from "@slotform/ui-core/react/clock";
-import { useDrawsFailure, useSelections } from "@slotform/ui-core/react/read";
+import { useSelections } from "@slotform/ui-core/react/read";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
-import { useWords } from "@slotform/ui-core/react/words";
-import { type Datum, endedReason } from "@slotform/ui-core/read";
+import type { Datum } from "@slotform/ui-core/read";
 import {
 	BANNER_MAIN,
 	BANNER_ROW,
@@ -24,7 +24,6 @@ import { Spinner } from "../../atoms/spinner/index.tsx";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";
-import { ButtonBase } from "../button/base.tsx";
 import { ActFace } from "../button/face.tsx";
 import { Fill } from "./pending.tsx";
 
@@ -66,20 +65,15 @@ export interface BannerProps extends Closed {
 
 /** A block in the flow: it fades in on `base` as it mounts. */
 export function Banner({ tone, sentence, act, until }: BannerProps) {
-	const lifted = offered<Act | LinkAct | undefined>(act);
-	const [picked, said, offer] = useSelections([tone, sentence, lifted]);
-	useDrawsFailure([lifted]);
+	const [picked, said] = useSelections([tone, sentence]);
+	const offer = useOffer<Act | LinkAct>(act);
 	const drawn = (picked.painted ? undefined : picked.value) ?? "active";
 	const { end, attempt, now } = usePending(until);
-	const words = useWords();
-	const ended = offer.painted ? endedReason(words, offer.phase) : undefined;
-	const waits = picked.painted || (offer.painted && ended === undefined);
-	const given = offer.painted ? undefined : offer.value;
-	const blocked = ended ?? given?.blocked;
-	const reason = useReasonLine(blocked, "desktop");
-	const running = end !== undefined && (offer.painted || given !== undefined);
+	const waits = picked.painted || offer.waits;
+	const reason = useReasonLine(offer.blocked, "desktop");
+	const running = end !== undefined && offer.drawn;
 	if (said.painted || said.value === undefined) return null;
-	const beside = !running && end === undefined && (offer.painted || given);
+	const beside = !running && end === undefined && offer.drawn;
 	const line = (
 		<p
 			className={cn(
@@ -95,23 +89,13 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 			)}
 		</p>
 	);
-	const waitsAct =
-		ended === undefined ? (
-			<ButtonBase act="secondary" label="" painted />
-		) : (
-			<ReasonHostContext value={reason.host}>
-				<ButtonBase act="secondary" label={ended} blocked={ended} />
-			</ReasonHostContext>
-		);
-	const actNode = offer.painted
-		? waitsAct
-		: given && (
-				<ReasonHostContext value={reason.host}>
-					<ActFace act={given} kind="secondary" blocked={blocked} />
-				</ReasonHostContext>
-			);
+	const actNode = offer.drawn ? (
+		<ReasonHostContext value={reason.host}>
+			<ActFace act={offer.given} kind="secondary" />
+		</ReasonHostContext>
+	) : null;
 	const ending =
-		end === undefined && !offer.painted && !given ? null : (
+		end === undefined && !offer.drawn ? null : (
 			<div className={END}>
 				{end === undefined ? null : (
 					<span aria-hidden className={cn(TIME, PENDING_LEFT)}>

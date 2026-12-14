@@ -476,7 +476,7 @@ export function useHold(hold: Hold | undefined): {
 }
 
 /** The acts that do by menu what a drag of `kind` does by pointer: one for each drop standing that accepts it, running the drop with what `payload` reads when the act is pressed. */
-export function useOffers(
+export function useDropActs(
 	kind: string | undefined,
 	payload: () => Dragged,
 ): readonly Act[] {

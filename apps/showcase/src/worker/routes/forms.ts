@@ -23,6 +23,18 @@ export const forms = {
 		)
 		.mutation(() => ({ id: "request-1" })),
 
+	alert: procedure({ writes: ["forms"] })
+		.input(
+			z.object({
+				workspaceId: z.string(),
+				via: z.enum(["email", "webhook"]),
+				url: z.string().optional(),
+				owner: z.string(),
+				hours: z.object({ from: z.number().int(), to: z.number().int() }),
+			}),
+		)
+		.mutation(() => ({ id: "alert-1" })),
+
 	rename: procedure({ writes: ["forms"] })
 		.input(z.object({ workspaceId: z.string(), name: z.string().min(1) }))
 		.mutation(() => ({ id: "workspace-1" })),

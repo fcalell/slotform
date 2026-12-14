@@ -1,8 +1,13 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Drawer } from "@base-ui/react/drawer";
 import { Select } from "@base-ui/react/select";
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
-import type { IconLinkAct, Option } from "@slotform/ui-core/descriptors";
+import type {
+	IconLinkAct,
+	Option,
+	OptionGroup,
+} from "@slotform/ui-core/descriptors";
 import {
 	optionBlocked,
 	optionLeading,
@@ -10,7 +15,6 @@ import {
 	toggled,
 } from "@slotform/ui-core/list-state";
 import {
-	type Grouped,
 	groupsOf,
 	type OptionRow,
 	optionRows,
@@ -19,7 +23,11 @@ import {
 	SEARCH_PAST,
 	type Several,
 } from "@slotform/ui-core/pick";
-import type { Acting, Draft } from "@slotform/ui-core/react/acts";
+import {
+	type Acting,
+	type Draft,
+	useOffer,
+} from "@slotform/ui-core/react/acts";
 import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, type Fielded, isEnded } from "@slotform/ui-core/read";
@@ -57,7 +65,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { Icon } from "../../atoms/icon/index.tsx";
+import { Icon, IconBase } from "../../atoms/icon/index.tsx";
 import { StatusDot } from "../../atoms/status/dot.tsx";
 import type { IconAct } from "../../lib/act.ts";
 import { useAct, useHeldDraft } from "../../lib/act.ts";
@@ -65,6 +73,7 @@ import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
 import { useTouch } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
+import { Painted } from "../../lib/paint.tsx";
 import { PortalContainer } from "../../lib/portal.ts";
 import { OptionsLine } from "../../lib/read.tsx";
 import { Scroller, useScroller, Window } from "../../lib/window.tsx";
@@ -162,7 +171,7 @@ type PickLine = "under" | "lone" | "mark";
 
 interface BodyProps<V extends string | null> {
 	label: string;
-	act?: IconAct | IconLinkAct;
+	act?: Offered<IconAct | IconLinkAct>;
 	draft: Draft<V | readonly V[] | undefined>;
 	onChange: Picked<V>["onChange"];
 	listed: Listed<V>;
@@ -356,12 +365,26 @@ function OptionFace(props: { option: Option<string | null>; chosen: boolean }) {
 }
 
 function PickAct(props: {
-	act: IconAct | IconLinkAct;
+	act: Offered<IconAct | IconLinkAct>;
 	acting: Acting<true>;
 	done: () => void;
 }) {
-	const { act, acting } = props;
+	const { acting } = props;
+	const { given: act } = useOffer<IconAct | IconLinkAct>(props.act);
 	const look = cn(row(), OPTION_ROW, ACT_ROW);
+	if (!act)
+		return (
+			<div className={cn(HAIRLINE, ACT_REGION)}>
+				<div inert aria-hidden className={look}>
+					<span className={ACT_GLYPH}>
+						<IconBase name="Plus" stroke="line" painted />
+					</span>
+					<span className={cn(text({ role: "body" }), LINE)}>
+						<Painted role="phrase" />
+					</span>
+				</div>
+			</div>
+		);
 	const face = (
 		<>
 			<span className={ACT_GLYPH}>
@@ -421,12 +444,12 @@ function GroupLabel(props: ComponentProps<"div">) {
 }
 interface PickParts<V extends string | null> {
 	label: string;
-	groups: readonly Grouped<V>[];
+	groups: readonly OptionGroup<V>[];
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	pick: (value: V) => void;
 	trigger: (props: Handed) => ReactElement;
-	act?: IconAct | IconLinkAct;
+	act?: Offered<IconAct | IconLinkAct>;
 	acting: Acting<true>;
 	several?: Several<V>;
 	anchor?: RefObject<HTMLElement | null>;
@@ -444,7 +467,8 @@ function PickList<V extends string | null>(
 			modal={false}
 			multiple={props.several !== undefined}
 			value={props.several ? [...props.several.value] : (props.value ?? null)}
-			onValueChange={(next) => {
+			onValueChange={(next, details) => {
+				if (details.reason === "none") return;
 				if (props.several) props.several.onChange(next as V[]);
 				else props.pick(next as V);
 			}}
@@ -552,7 +576,7 @@ function SearchItemBase<V extends string | null>(props: SearchItemProps<V>) {
 const SearchItem = memo(SearchItemBase) as typeof SearchItemBase;
 
 function SearchRows<V extends string | null>(props: {
-	groups: readonly Grouped<V>[];
+	groups: readonly OptionGroup<V>[];
 	highlight: { index: number; reveal: boolean } | undefined;
 	several?: Several<V>;
 	current: V | undefined;

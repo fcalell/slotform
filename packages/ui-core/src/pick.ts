@@ -10,12 +10,6 @@ export interface Several<V extends string | null> {
 	onChange: (value: V[]) => void;
 }
 
-/** One run of options under an optional label. */
-export interface Grouped<V extends string | null> {
-	label?: string;
-	options: readonly Option<V>[];
-}
-
 /** A picker's options, flat or in groups. */
 export type PickOptions<V extends string | null> =
 	| readonly Option<V>[]
@@ -24,13 +18,16 @@ export type PickOptions<V extends string | null> =
 /** The options as runs under their group labels; a flat list is one unlabelled run. */
 export function groupsOf<V extends string | null>(
 	options: PickOptions<V>,
-): readonly Grouped<V>[] {
-	return isGrouped(options) ? options : [{ options }];
+): readonly OptionGroup<V>[] {
+	return isGrouped<Option<V>, OptionGroup<V>>(options)
+		? options
+		: [{ options }];
 }
 
-function isGrouped<V extends string | null>(
-	options: PickOptions<V>,
-): options is readonly OptionGroup<V>[] {
+/** Whether options stand under group labels: the first is a group, with options of its own. */
+export function isGrouped<O extends object, G extends { options: unknown }>(
+	options: readonly O[] | readonly G[],
+): options is readonly G[] {
 	const first = options[0];
 	return first !== undefined && "options" in first;
 }
@@ -84,7 +81,7 @@ export type OptionRow<V extends string | null> =
 
 /** The rows of a picker's long list, in order: each group's options, its label ahead of the first; a group with no options draws nothing, its label included. */
 export function optionRows<V extends string | null>(
-	groups: readonly Grouped<V>[],
+	groups: readonly OptionGroup<V>[],
 ): OptionRow<V>[] {
 	const rows: OptionRow<V>[] = [];
 	let index = 0;

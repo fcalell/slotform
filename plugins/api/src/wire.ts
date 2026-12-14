@@ -13,6 +13,13 @@ export const ENTITY_NAME_RE = /^[A-Za-z0-9_.-]+$/;
 
 export const ORG_RULES_PATH = ["auth", "orgRules"] as const;
 
+declare const abilityMark: unique symbol;
+
+/** The type alone that `packAbility` marks a packed rule set with: the ability's `[action, subject]` pairs, which `useAbility` and `ability` read to type the checks of the ability they rebuild. */
+export interface AbilityMark<Tuple> {
+	readonly [abilityMark]?: Tuple;
+}
+
 export const SCOPE_ROUTES_PATH = ["auth", "scope"] as const;
 
 export const LISTENER_ENV = "SLOTFORM_LISTENER";

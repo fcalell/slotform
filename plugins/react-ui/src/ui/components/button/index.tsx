@@ -1,15 +1,21 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { Act as ActData, IconName } from "@slotform/ui-core/descriptors";
+import { useOffer } from "@slotform/ui-core/react/acts";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
+import type { Datum } from "@slotform/ui-core/read";
 import {
 	type ButtonAct,
 	type ButtonFit,
 	link,
 } from "@slotform/ui-core/roster/button";
-import { use } from "react";
-import { IconButtonBase, IconButtonLink } from "../../atoms/button/glyph.tsx";
+import { type ReactElement, use } from "react";
+import {
+	IconButtonBase,
+	IconButtonLink,
+	PaintedAct,
+} from "../../atoms/button/glyph.tsx";
 import { ButtonLink, TEXT_PRESS } from "../../atoms/button/link.tsx";
-import { type ActSheetProps, useAct } from "../../lib/act.ts";
+import { useAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { ButtonBase } from "./base.tsx";
 
@@ -18,9 +24,11 @@ interface Named extends Closed {
 	label: string;
 }
 
-interface Wired extends Named, Pick<ActData, "confirm" | "done" | "to"> {
-	/** The sheet a press opens, in place of running `onAct`: open until it is dismissed or its `submit` has resolved. */
-	sheet?: ActSheetProps;
+interface Wired
+	extends Named,
+		Pick<ActData, "confirm" | "done" | "to" | "close"> {
+	/** The sheet a press opens, in place of running `onAct`: a component that renders `ActSheet`, open until it is dismissed, its `submit` or an act inside it with `close` has resolved, or the location changes. */
+	sheet?: ReactElement;
 }
 
 /** A labelled act that runs. */
@@ -35,8 +43,8 @@ export interface ButtonAttemptProps extends Wired {
 	count?: number;
 	/** Runs the act; a promise it returns holds the act pending under a spinner until it settles, and a rejection reads under the act. */
 	onAct?: () => unknown;
-	/** Why the act cannot run (a sentence; wraps): it is inert, and shows this under itself once pressed or once its form or sheet is touched. */
-	blocked?: string;
+	/** Why the act cannot run (a sentence; wraps): it is inert, and shows this under itself once pressed or once its form or sheet is touched. A selection (an ability's answer) paints the act while its read waits and blocks it with the failed sentence once it ended. */
+	blocked?: Datum<string | undefined>;
 	href?: undefined;
 	glyph?: undefined;
 }
@@ -53,8 +61,8 @@ export interface ButtonGlyphProps extends Wired {
 	glyph: true;
 	/** Runs the act; a promise it returns swaps the glyph for a spinner until it settles, and a rejection raises a failed toast with Retry. */
 	onAct?: () => unknown;
-	/** Why the act cannot run: it stands inert (its holder draws the reason). */
-	blocked?: string;
+	/** Why the act cannot run: it stands inert (its holder draws the reason). A selection paints the glyph while its read waits and stands it as the alert glyph, blocked and named by the failed sentence, once it ended. */
+	blocked?: Datum<string | undefined>;
 	href?: undefined;
 }
 
@@ -89,6 +97,11 @@ export type ButtonProps =
 	| ButtonRouteProps
 	| ButtonRouteGlyphProps;
 
+interface Shown {
+	label: string;
+	blocked?: string;
+}
+
 /** An act: a labelled one that runs (it holds its own attempt, and draws a rejection in a line under itself), the same with an `href` as a link, or with `glyph` as an icon alone. Pending and blocked acts keep focus and ignore the press. */
 export function Button(props: ButtonProps) {
 	if (props.href !== undefined)
@@ -108,22 +121,49 @@ export function Button(props: ButtonProps) {
 				href={props.href}
 			/>
 		);
-	if (props.glyph) return <AttemptGlyph {...props} />;
+	if (props.glyph) return <AttemptIcon {...props} />;
 	if (props.fit === "inline") return <AttemptInline {...props} />;
+	return <AttemptLabelled {...props} fit={props.fit} />;
+}
+
+function AttemptLabelled(props: ButtonAttemptProps & { fit?: ButtonFit }) {
+	const { given } = useOffer<Shown>({
+		label: props.label,
+		blocked: props.blocked,
+	});
 	return (
 		<ButtonBase
 			act={props.act}
 			fit={props.fit}
 			icon={props.icon}
-			label={props.label}
+			label={given?.label ?? props.label}
 			count={props.count}
 			onAct={props.onAct}
 			confirm={props.confirm}
 			done={props.done}
 			to={props.to}
+			close={props.close}
 			sheet={props.sheet}
-			blocked={props.blocked}
+			blocked={given?.blocked}
+			painted={!given}
 			line
+		/>
+	);
+}
+
+function AttemptIcon(props: ButtonGlyphProps) {
+	const { given } = useOffer<Shown & { icon: IconName }>({
+		label: props.label,
+		icon: props.icon,
+		blocked: props.blocked,
+	});
+	if (!given) return <PaintedAct fit={props.fit} />;
+	return (
+		<AttemptGlyph
+			{...props}
+			icon={given.icon}
+			label={given.label}
+			blocked={given.blocked}
 		/>
 	);
 }
@@ -132,12 +172,17 @@ const INLINE_INERT =
 	"aria-disabled:text-ink-meta aria-disabled:decoration-transparent";
 
 function AttemptInline(props: ButtonAttemptProps) {
-	const { label, blocked, onAct, confirm, done, to, sheet } = props;
+	const { onAct, confirm, done, to, close, sheet } = props;
+	const { given } = useOffer<Shown>({
+		label: props.label,
+		blocked: props.blocked,
+	});
 	const acting = useAct("toast");
+	const label = given?.label ?? props.label;
 	const pending = acting.pending !== undefined;
-	const inert = blocked !== undefined || pending;
+	const inert = !given || given.blocked !== undefined || pending;
 	const run = () =>
-		acting.attempt(true, { onAct, label, confirm, done, to, sheet });
+		acting.attempt(true, { onAct, label, confirm, done, to, close, sheet });
 	return (
 		<button
 			type="button"
@@ -161,7 +206,10 @@ export function AttemptGlyph({
 	onAct,
 	tabIndex,
 	...wiring
-}: Omit<ButtonGlyphProps, "glyph"> & { tabIndex?: -1 }) {
+}: Omit<ButtonGlyphProps, "glyph" | "blocked"> & {
+	blocked?: string;
+	tabIndex?: -1;
+}) {
 	const acting = useAct("toast");
 	const host = use(ReasonHostContext);
 	const held = blocked !== undefined && host !== undefined;

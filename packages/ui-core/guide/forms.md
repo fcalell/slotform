@@ -53,8 +53,8 @@ left.
 
 ## A form in a `Sheet` or a `Gate`
 
-A form in a `Sheet` is the sheet's `form`, the same props, and a pane's or an act's `sheet` takes it
-too: its bar submits, `onDone` closes the sheet (an act's `sheet` closes itself), the sheet gives no
+A form in a `Sheet` is the sheet's `form`, the same props, and a pane's `sheet` and an act's
+`ActSheet` take it too: its bar submits, `onDone` closes the sheet (an `ActSheet` closes itself), the sheet gives no
 `submit` of its own, and the viewer's edits are dropped as it opens again.
 
 A `Gate`'s `form` takes the same props too, drawn after the step's body with its bar across the

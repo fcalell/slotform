@@ -2,7 +2,6 @@ import { cn } from "@slotform/ui-core/cn";
 import type {
 	Dragged,
 	DragSource,
-	IconLinkAct,
 	Reorder,
 	TableChoice,
 	TableColumn,
@@ -45,10 +44,9 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { IconAct, MenuEntry } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { useColumns } from "../../lib/columns.ts";
-import { useOffers } from "../../lib/drag.ts";
+import { useDropActs } from "../../lib/drag.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { useTouch } from "../../lib/media.ts";
 import { FrameBody, FrameLine, StateLine, stillOf } from "../../lib/read.tsx";
@@ -92,12 +90,12 @@ type Chooses<T, Q> =
 			choose: TableChoice<T> | TablePick<T, Q>;
 	  };
 
-/** The Table's row regions: ui-core's, with the platform's `act` and `more`, which may open a `sheet`. */
+/** The Table's row regions: ui-core's, with the platform's `act` and `more`, which may open a `sheet` and whose `label` or `blocked` may be a selection. */
 export type RowRegions<T, Q = unknown> = TableRowRegions<
 	T,
 	Q,
-	IconAct | IconLinkAct,
-	MenuEntry
+	NonNullable<Entry["act"]>,
+	NonNullable<Entry["more"]>
 >;
 
 /** Records in columns, from items. */
@@ -214,7 +212,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		},
 		[view],
 	);
-	const offered = useOffers(props.drag?.kind, OFFER).length > 0;
+	const offered = useDropActs(props.drag?.kind, OFFER).length > 0;
 	const menu = props.row.more !== undefined || movable !== undefined || offered;
 	const count =
 		total === undefined ? null : (

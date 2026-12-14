@@ -4,7 +4,6 @@ import { cn } from "@slotform/ui-core/cn";
 import type {
 	Band as BandData,
 	IconLinkAct,
-	LinkAct,
 	Reorder,
 	Row as RowData,
 	RowItem as RowItemData,
@@ -37,7 +36,7 @@ import { SECTION, SECTION_BODY } from "@slotform/ui-core/roster/section";
 import { ROWS } from "@slotform/ui-core/roster/shared";
 import { type ReactNode, use, useId, useMemo, useRef, useState } from "react";
 import { SheetCard } from "../../atoms/section/card.tsx";
-import type { Act, IconAct, MenuEntry, Sheeted } from "../../lib/act.ts";
+import type { IconAct, MenuEntry, Sheeted } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { DEEPER, HeadingContext } from "../../lib/heading.ts";
@@ -56,12 +55,14 @@ const BOX = "min-w-0";
 const BODY = ROWS;
 
 /** A band as the platform draws it: its act may open a sheet. */
-export type Band = Omit<BandData, "act"> & { act?: IconAct | IconLinkAct };
+export type Band = Omit<BandData, "act"> & {
+	act?: Offered<IconAct | IconLinkAct>;
+};
 
 type WithReads<T> = T extends unknown
 	? {
 			[K in keyof T]: K extends "act" | "more"
-				? Datum<Sheeted<T[K]>>
+				? Offered<Sheeted<T[K]>>
 				: K extends "facts"
 					? T[K] extends readonly (infer F)[] | undefined
 						? Datum<readonly Datum<F>[]>
@@ -130,7 +131,7 @@ type Parts = SectionHeadProps & {
 				/** What the section holds, under its title (a sentence; wraps). */
 				description: Datum<string>;
 				/** The act the body offers when the `read` is empty, alone in a hairline frame, the description saying what the section holds. */
-				empty?: { act: Act | LinkAct };
+				empty?: Required<Pick<Empty, "act">>;
 		  }
 	);
 
@@ -177,9 +178,9 @@ function paintOf<V extends string | null, Q>(
 
 function emptyOf(
 	description: Datum<string> | undefined,
-	empty: Empty | { act: Act | LinkAct } | undefined,
+	empty: Empty | Required<Pick<Empty, "act">> | undefined,
 	none: string,
-): { sentence?: Datum<string>; act?: Act | LinkAct } | undefined {
+): { sentence?: Datum<string>; act?: Empty["act"] } | undefined {
 	if (
 		description === undefined ||
 		(empty && "sentence" in empty && empty.sentence)

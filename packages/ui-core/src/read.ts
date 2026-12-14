@@ -1,19 +1,43 @@
-import { isPlain } from "./plain.ts";
+import type {
+	QueryObserverResult,
+	UseInfiniteQueryOptions,
+	UseQueryOptions,
+} from "@tanstack/react-query";
+import { isPlain, stable } from "./plain.ts";
 import { reached } from "./reached.ts";
 import { createStore } from "./store.ts";
 import type { Words } from "./tokens.ts";
 
-export interface ReadResult {
-	status: "pending" | "success" | "error";
-	fetchStatus: "fetching" | "paused" | "idle";
-	isEnabled: boolean;
-	isPlaceholderData: boolean;
-	isRefetchError: boolean;
-	error: unknown;
+// biome-ignore-start lint/suspicious/noExplicitAny: a read of any output is one options type (variance)
+/** A read's TanStack options: a pages read's are infinite-query options, tagged `_type: "infinite"`. */
+export type ReadOptions =
+	| UseQueryOptions<any, any, any, any>
+	| (UseInfiniteQueryOptions<any, any, any, any, any> & { _type: "infinite" });
+// biome-ignore-end lint/suspicious/noExplicitAny: ReadOptions ends
+
+/** Whether a read's options are a pages read's infinite-query options. */
+export const isPagesOptions = <O extends object>(
+	options: O,
+): options is Extract<O, { getNextPageParam: unknown }> =>
+	"getNextPageParam" in options;
+
+/** What a read's query answers, as TanStack Query observes it. */
+export type ReadAnswer = Pick<
+	QueryObserverResult<unknown, unknown>,
+	| "status"
+	| "fetchStatus"
+	| "isEnabled"
+	| "isPlaceholderData"
+	| "isRefetchError"
+	| "error"
+	| "data"
+>;
+
+export type ReadResult = Omit<ReadAnswer, "data"> & {
 	hasNextPage?: boolean;
 	streamed?: boolean;
 	fetchingMore?: boolean;
-}
+};
 
 export type ReadPhase = "idle" | "waiting" | "ready" | "failed" | "missing";
 
@@ -199,11 +223,9 @@ export interface Sorting<T, Q> {
 	) => Read<T, Q>;
 }
 
-export interface ReadBinding {
+export interface Read<T, Q = unknown> extends Selection<T> {
 	readonly key: string;
-}
-
-export interface Read<T, Q = unknown> extends Selection<T>, ReadBinding {
+	readonly options: ReadOptions;
 	readonly missing: (error: unknown) => boolean;
 	readonly kind: ReadKind;
 	/** A paginated read's query: its input less the paging and the sort. */
@@ -521,17 +543,6 @@ function flatten(data: unknown): unknown {
 
 const pages = (kind: ReadKind) => kind === "pages" || kind === "window";
 
-const stable = (value: unknown): string =>
-	JSON.stringify(value, (_, v: unknown) =>
-		isPlain(v)
-			? Object.fromEntries(
-					Object.keys(v)
-						.sort()
-						.map((key) => [key, v[key]]),
-				)
-			: v,
-	);
-
 /** Whether two queries are one: a selection over a query holds only while the read still answers it. */
 export function sameQuery(a: unknown, b: unknown): boolean {
 	return stable([a ?? null]) === stable([b ?? null]);
@@ -571,10 +582,6 @@ export interface Observed {
 	read: Read<unknown>;
 	standIn?: () => unknown;
 	silent?: boolean;
-}
-
-export interface ReadAnswer extends ReadResult {
-	data: unknown;
 }
 
 const isReal = (r: ReadAnswer) => !r.isPlaceholderData && r.data !== undefined;
@@ -795,7 +802,7 @@ export function holdReads(reads: readonly Read<unknown>[]): void {
 }
 
 export function readOf<T, Q = unknown>(
-	options: unknown,
+	options: ReadOptions,
 	key: string,
 	how: ReadHow<T, Q> & { missing: (error: unknown) => boolean },
 ): Read<T, Q> {

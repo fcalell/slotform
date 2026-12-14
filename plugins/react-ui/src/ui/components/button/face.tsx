@@ -1,4 +1,8 @@
-import type { IconLinkAct, LinkAct } from "@slotform/ui-core/descriptors";
+import type {
+	IconLinkAct,
+	IconName,
+	LinkAct,
+} from "@slotform/ui-core/descriptors";
 import type { ButtonAct, ButtonFit } from "@slotform/ui-core/roster/button";
 import { IconButtonLink } from "../../atoms/button/glyph.tsx";
 import { ButtonLink, routeOf } from "../../atoms/button/link.tsx";
@@ -6,26 +10,37 @@ import { type Act, type IconAct, wiringOf } from "../../lib/act.ts";
 import { ButtonBase } from "./base.tsx";
 import { AttemptGlyph } from "./index.tsx";
 
-/** A labelled act as its host draws it: a Button that runs an `Act`, or the anchor that goes to a `LinkAct`'s route, in the same look. */
+/** A labelled act as its host draws it, `useOffer`'s `given`: a Button that runs an `Act`, or the anchor that goes to a `LinkAct`'s route, in the same look; none while its read waits, the box painted at its kind and fit. */
 export function ActFace(props: {
-	act: Act | LinkAct;
+	act: Act | LinkAct | undefined;
 	kind: ButtonAct;
 	fit?: ButtonFit;
-	blocked?: string;
+	icon?: IconName;
 }) {
-	const { act, kind, fit, blocked } = props;
+	const { act, kind, fit, icon } = props;
+	if (act === undefined)
+		return <ButtonBase act={kind} fit={fit} icon={icon} label="" painted />;
 	const href = routeOf(act);
 	if (href !== undefined)
-		return <ButtonLink act={kind} fit={fit} label={act.label} href={href} />;
+		return (
+			<ButtonLink
+				act={kind}
+				fit={fit}
+				icon={icon}
+				label={act.label}
+				href={href}
+			/>
+		);
 	const own = "href" in act ? undefined : act;
 	return (
 		<ButtonBase
 			act={kind === "secondary" && own?.destructive ? "destructive" : kind}
 			fit={fit}
+			icon={icon}
 			label={act.label}
 			onAct={own?.onAct}
 			{...(own ? wiringOf(own) : {})}
-			blocked={own ? (blocked ?? own.blocked) : act.blocked}
+			blocked={act.blocked}
 		/>
 	);
 }

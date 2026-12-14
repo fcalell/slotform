@@ -24,7 +24,7 @@ failed. The viewer presses it below `VIRTUAL_FROM` rows; a collection that windo
 asks for it. The frame is not busy for a next page, draws no count while more remain, and an empty
 first page that has more fetches the next.
 
-`usePort().useNextPage(read)` (`usePort` from `@slotform/ui-core/react/port`) is what that row builds on (`{ next, fetching, failed, fetch }`, `fetch` returning
+`useNextPage(read)` from `@slotform/ui-core/react/read` is what that row builds on (`{ next, fetching, failed, fetch }`, `fetch` returning
 its promise); reach for it only for a control of your own, since it never fetches by mounting. A
 hand-written `read` with `kind: "pages"` must be an infinite query (`infiniteOptions`) over the
 same envelope.

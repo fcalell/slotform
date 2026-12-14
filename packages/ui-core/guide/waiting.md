@@ -37,11 +37,11 @@ sentence (`words.missing` when missing). An act's `label` and `blocked`, and an 
 ```
 
 The act or the options then paint, stand still or end as a selection of the whole would, so wrap
-nothing in `.at(...)` for a reason. This holds where an act or options arrive as a datum: a `Pane`'s
-`acts` and `more`, a `Section`'s `act` and `more`, a `Banner`'s `act`, and the `options` of a
+nothing in `.at(...)` for a reason. This holds for every act wherever it stands (a bar's acts, a
+sheet's submit, a lone button's `blocked`, each painting or ending alone), and for the `options` of a
 `Picker`, a toolbar filter and a form's pick. A form's field hosts its control's save, so a refusal
-draws in the field's line (a control standing alone toasts it), and a form's bar waits only on the
-form's own read.
+draws in the field's line (a control standing alone toasts it), and a form's submit waits only on the
+form's own read and its `can`, another act of its bar on that act's own.
 
 ## Waiting for a connection
 

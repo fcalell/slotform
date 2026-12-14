@@ -2,9 +2,8 @@ import { preload } from "@slotform/query/preload";
 import { useMutation, useRead } from "@slotform/query/tanstack-query";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
-import { Sheet } from "@slotform/react-ui/components/sheet";
+import { ActSheet, Sheet } from "@slotform/react-ui/components/sheet";
 import { type RowRegions, Table } from "@slotform/react-ui/components/table";
-import { sheetOf } from "@slotform/react-ui/lib/act";
 import { toast } from "@slotform/react-ui/lib/toast";
 import type { Option, TableColumn } from "@slotform/ui-core/descriptors";
 import { confirm } from "@slotform/ui-core/react/confirm";
@@ -86,19 +85,30 @@ const ROW: RowRegions<Member> = {
 	act: (member) => ({
 		icon: "UsersRound",
 		label: `Change the team of ${member.name}`,
-		sheet: sheetOf({
-			title: "Change team",
-			description: member.name,
-			form: {
-				act: orpc.members.update,
-				given: { id: member.id },
-				values: { team: member.team },
-				fields: { team: { label: "Team" } },
-				submit: { label: "Save", done: `${member.name} saved` },
-			},
-		}),
+		sheet: <TeamSheet id={member.id} />,
 	}),
 };
+
+function TeamSheet(props: { id: string }) {
+	const member = orpc.members.list
+		.read()
+		.at((list) => list.find((each) => each.id === props.id));
+	const name = useRead(member)?.name;
+	return (
+		<ActSheet
+			title="Change team"
+			description={name}
+			read={member}
+			form={{
+				act: orpc.members.update,
+				given: { id: props.id },
+				values: member.at((each) => ({ team: each?.team })),
+				fields: { team: { label: "Team" } },
+				submit: { label: "Save", done: "Team saved" },
+			}}
+		/>
+	);
+}
 
 const PERMISSIONS = [
 	{
@@ -116,11 +126,9 @@ const PERMISSIONS = [
 	},
 ] as const;
 
-function Invite(props: { open: boolean; onClose: () => void }) {
+function InviteSheet() {
 	return (
-		<Sheet
-			open={props.open}
-			onClose={props.onClose}
+		<ActSheet
 			title="Invite members"
 			description="They join Acme once they accept the email."
 			form={{
@@ -136,7 +144,6 @@ function Invite(props: { open: boolean; onClose: () => void }) {
 					permissions: { label: "Permissions", options: PERMISSIONS },
 				},
 				submit: { label: "Send invite", done: "Invitation sent" },
-				onDone: props.onClose,
 			}}
 		/>
 	);
@@ -208,7 +215,6 @@ function MemberTable(props: { members: Read<readonly Member[]> }) {
 function Members() {
 	const members = orpc.members.list.read();
 	const [invited, setInvited] = useState(true);
-	const [inviting, setInviting] = useState(false);
 	const revokeInvitation = useMutation(
 		orpc.members.revokeInvitation.mutationOptions(),
 	);
@@ -227,9 +233,7 @@ function Members() {
 			},
 		});
 	return (
-		<Pane
-			acts={[{ icon: "Plus", label: "Invite", onAct: () => setInviting(true) }]}
-		>
+		<Pane acts={[{ icon: "Plus", label: "Invite", sheet: <InviteSheet /> }]}>
 			<Section
 				title="People"
 				description="Who works in Acme, and what each can change."
@@ -266,7 +270,6 @@ function Members() {
 					]}
 				/>
 			) : null}
-			<Invite open={inviting} onClose={() => setInviting(false)} />
 		</Pane>
 	);
 }

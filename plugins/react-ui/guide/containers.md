@@ -24,11 +24,11 @@ A task over the page: a create, an edit, a decision, an acknowledgement. A recor
 
 | Prop | Is |
 | --- | --- |
-| `open`, `onClose` | its holder owns both; an act's `sheet` takes the rest (`node_modules/@slotform/ui-core/guide/sheets.md`) |
+| `open`, `onClose` | its holder owns both; the sheet an act opens is a component of yours that renders `ActSheet`, which takes the rest, its `open` and `onClose` the outlet's (`node_modules/@slotform/ui-core/guide/sheets.md`) |
 | `title` | the heading, which names it |
 | `description` | the sentence under it |
 | `back` | a function, a second page's way back, first in the head (on touch in the close act's place) |
-| `submit` | the act that completes the task, an `Act` with its `blocked`, `confirm`, `done` and `to`, or `{ label }` alone, which acknowledges |
+| `submit` | the act that completes the task, an `Act` with its `blocked` (a string or a selection, [acts](./acts.md#a-blocked-act-from-a-read)), `confirm`, `done` and `to`, or `{ label }` alone, which acknowledges |
 | `read` | the body's read: while it waits the body and the submit paint, inert; its failure stands in the body's place, the submit blocked |
 | `empty` | the body's sentence when the `read` is empty |
 | `children` | the body's parts, ahead of the `form`, at the card inset |

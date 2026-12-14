@@ -105,6 +105,32 @@ await orpc.auth.organization.invitations.create.call({ email, role: "editor", or
 Better Auth checks the caller's role against the statements on each call, and a refusal reaches the
 app as an `ORPCError` (`FORBIDDEN`, with Better Auth's `data.code`).
 
+## Inviting from your own procedure
+
+An invitation that writes rows of your own beside it (the access it grants, the projects it opens)
+is one procedure of yours that calls `inviteMember` from `@slotform/auth/runtime`. It invites as the
+procedure's caller, a member's session or an MCP agent's grant alike, so an agent invites through
+the same tool. Better Auth's checks apply as on `invitations.create`: the caller holds
+`invitation: ["create"]`, only an `owner` invites an `owner`, and the email is no member and holds
+no pending invitation. A refusal is the `ORPCError` that `invitations.create` answers.
+
+```ts
+import { inviteMember } from "@slotform/auth/runtime";
+
+invite: procedure({ auth: true, scope: organization, can: ["create", "invitation"], writes: ["invitation", "invitationAccess"] })
+  .input(z.object({ email: z.email(), role: z.string() }))
+  .mutation(({ input, context }) =>
+    inviteMember(context, { ...input, organizationId: context.organization.id }, (sent) =>
+      context.db.insert(invitationAccess).values({ invitationId: sent.id }),
+    ),
+  ),
+```
+
+The invitation is written first and its email sent, then `write` runs with it. Your rows share no
+batch with Better Auth's: when `write` throws, the invitation is cancelled as the caller (who needs
+`invitation: ["cancel"]`) and the error is the call's. Check what your rows need before the call, so
+`write` fails only when the database does.
+
 ## Abilities
 
 `auth({ organization })` serves the caller's compiled rules per organization, and the client's

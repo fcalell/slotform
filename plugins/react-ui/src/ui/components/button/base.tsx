@@ -54,6 +54,7 @@ export function ButtonBase({
 	confirm,
 	done,
 	to,
+	close,
 	sheet,
 	blocked,
 	painted,
@@ -61,9 +62,10 @@ export function ButtonBase({
 	line,
 	onClick,
 	...handed
-}: Omit<ButtonAttemptProps, "href" | "glyph" | "fit"> &
+}: Omit<ButtonAttemptProps, "href" | "glyph" | "fit" | "blocked"> &
 	Handed & {
 		fit?: ButtonFit;
+		blocked?: string;
 		painted?: boolean;
 		pending?: boolean;
 		line?: boolean;
@@ -96,6 +98,7 @@ export function ButtonBase({
 				confirm,
 				done,
 				to,
+				close,
 				sheet,
 			});
 		else onAct?.();

@@ -1,9 +1,11 @@
+import { type UseMutationOptions, useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { drew, type Issue, placed } from "../acts.ts";
 import type {
 	Act,
 	ChangeKind,
 	Option,
+	OptionGroup,
 	PickedFile,
 	Run,
 	Runs,
@@ -15,6 +17,7 @@ import {
 	type Derived,
 	derive,
 	emptied,
+	type FieldOptions,
 	type FieldSpec,
 	type FormFields,
 	type FormGroupOf,
@@ -25,6 +28,7 @@ import {
 	invalidReason,
 	isChoice,
 	isEmpty,
+	keyedOptions,
 	leftWith,
 	markedRuns,
 	type OutputOf,
@@ -37,6 +41,7 @@ import {
 	toInput,
 	toShown,
 } from "../form.ts";
+import { groupsOf, isGrouped, type PickOptions } from "../pick.ts";
 import { type Datum, isSelection, isStandIn, type Selection } from "../read.ts";
 import { registeredScope } from "../scope.ts";
 import type { ActPlatform } from "./acts.ts";
@@ -45,14 +50,16 @@ import { usePort } from "./port.ts";
 import { useSelections } from "./read.ts";
 import { useWords } from "./words.ts";
 
-type Options = Selection<readonly Option<string>[]>;
-type Spec = FieldSpec<unknown, Options, Record<string, string>, Datum<string>>;
 type Edits = Readonly<Record<string, Held>>;
 type Values = Readonly<Record<string, unknown>>;
+type Spec = FieldSpec<unknown, Values, Datum<string>>;
+type Choices = Datum<PickOptions<string>>;
 
 interface FormModelBase<P extends ProcedureCall, A> {
 	/** The procedure the form submits: its input schema gives every field its control, its optionality and its issue line. */
-	act: P;
+	act: P & {
+		mutationOptions: () => UseMutationOptions<OutputOf<P>, Error, InputOf<P>>;
+	};
 	/** The input keys the screen supplies (a scope id, a record id): sent with the input, never drawn. */
 	given?: Partial<InputOf<P>>;
 	/** The fields' first values (a form about a record), a selection paints the controls until its read lands. */
@@ -80,7 +87,7 @@ export type FormModelProps<
 	(
 		| {
 				/** The fields the form draws, keyed by the input's keys in the order they stand. */
-				fields: FormFields<InputOf<P>, Options, Datum<string>>;
+				fields: FormFields<InputOf<P>, Datum<string>>;
 				/** Not given with `fields`. */
 				groups?: never;
 		  }
@@ -88,7 +95,7 @@ export type FormModelProps<
 				/** Not given with `groups`. */
 				fields?: never;
 				/** Titled runs of fields, each under its band. */
-				groups: readonly FormGroupOf<InputOf<P>, Options, Datum<string>, E>[];
+				groups: readonly FormGroupOf<InputOf<P>, Datum<string>, E>[];
 		  }
 	);
 
@@ -114,8 +121,11 @@ export interface FieldModel {
 	disabled: boolean;
 	/** What the control holds; a selection of the form's values paints it until its read lands. */
 	value: Datum<Held | undefined>;
-	/** The choices a pick draws, the empty choice first on a field that may be left empty. */
-	options: Datum<readonly Option<string | null>[]>;
+	/** How the field's pick draws and its choices, flat or under group labels, each value the key the field holds: a `list` or `segments` field's at hand, a pick of `several`'s, or a pick of `one`'s with the empty choice first on a field that may be left empty. */
+	pick:
+		| { as: "list" | "segments"; options: PickOptions<string> }
+		| { as: "several"; options: Choices }
+		| { as: "one"; options: Datum<PickOptions<string | null>> };
 	/** What a pick reads while it holds nothing. */
 	said: PickWords;
 	/** Where the field stands against its first value, `undefined` where it holds it: its change mark. */
@@ -169,18 +179,35 @@ export interface FormModel<P extends ProcedureCall, A, E = never> {
 	clear: () => void;
 }
 
-function optionsOf(
+const keyedOf = (listed: Datum<FieldOptions<unknown>>): Choices =>
+	isSelection(listed) ? listed.at(keyedOptions) : keyedOptions(listed);
+
+function pickOf(
 	derived: Derived,
-	given: Datum<readonly Option<string>[]> | undefined,
+	hint: Spec["control"],
+	given: Choices | undefined,
 	none: string,
-): Datum<readonly Option<string | null>[]> {
-	const listed: Datum<readonly Option<string>[]> =
-		given ?? (derived.values ?? []).map((value) => ({ value, label: value }));
-	if (derived.required || derived.control === "several") return listed;
+): FieldModel["pick"] {
+	const listed =
+		given ??
+		keyedOptions(
+			(derived.values ?? []).map((value) => ({ value, label: value })),
+		);
+	if (isChoice(hint) && !isSelection(listed))
+		return { as: hint, options: listed };
+	if (derived.control === "several") return { as: "several", options: listed };
+	if (derived.required) return { as: "one", options: listed };
 	const empty: Option<string | null> = { value: null, label: none };
-	return isSelection(listed)
-		? listed.at((all) => (isStandIn(all) ? all : [empty, ...all]))
-		: [empty, ...listed];
+	const led = (all: PickOptions<string>): PickOptions<string | null> =>
+		isGrouped<Option, OptionGroup>(all)
+			? [{ options: [empty] }, ...all]
+			: [empty, ...all];
+	return {
+		as: "one",
+		options: isSelection(listed)
+			? listed.at((all) => (isStandIn(all) ? all : led(all)))
+			: led(listed),
+	};
 }
 
 /** The model of a form over its procedure. */
@@ -191,7 +218,7 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 ): FormModel<P, A, E> | { clear: () => void; fields?: undefined } {
 	const port = usePort();
 	const words = useWords();
-	const send = port.useSubmit(props?.act);
+	const { mutateAsync: send } = useMutation(props?.act.mutationOptions() ?? {});
 	const [draft, setDraft] = useState<Edits>({});
 	const now = useRef(draft);
 	useEffect(() => {
@@ -267,7 +294,7 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		Object.entries(group.fields as Record<string, Spec>),
 	);
 	const given_ = (given ?? {}) as Values;
-	const named = new Set(
+	const named = new Set<string>(
 		specs.flatMap(([, spec]) => (spec.name ? [spec.name] : [])),
 	);
 	const shown = new Map<string, Derived>();
@@ -323,12 +350,15 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 
 	const within = (
 		value: Held | undefined,
-		among: Datum<readonly Option<string>[]> | undefined,
+		among: Choices | undefined,
 	): Held | undefined => {
 		if (value === undefined || value === null || isSelection(among) || !among) {
 			return value;
 		}
-		const has = (one: string) => among.some((option) => option.value === one);
+		const keys = groupsOf(among).flatMap((group) =>
+			group.options.map((option) => option.value),
+		);
+		const has = (one: string) => keys.includes(one);
 		if (typeof value === "string") return has(value) ? value : undefined;
 		return Array.isArray(value) ? value.filter(has) : value;
 	};
@@ -359,14 +389,20 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		const reasons = new Map<string, string>();
 		const sent: Record<string, unknown> = { ...given_ };
 		const wrong = new Map<string, string>();
-		const choices = new Map<string, Datum<readonly Option<string>[]>>();
+		const choices = new Map<string, Choices>();
+		const off = new Set<string>();
 		for (const [key, derived] of shown) {
-			const listed = specOf.get(key)?.options;
+			const spec = specOf.get(key);
+			if (spec?.when && !spec.when(sent)) {
+				off.add(key);
+				continue;
+			}
+			const listed = spec?.options;
 			const narrowed = typeof listed === "function";
 			if (narrowed) {
-				choices.set(key, listed(sent as Partial<Record<string, string>>));
+				choices.set(key, keyedOf(listed(sent)));
 			} else if (listed) {
-				choices.set(key, listed);
+				choices.set(key, keyedOf(listed));
 			}
 			let value = narrowed
 				? within(holds(key, held), choices.get(key))
@@ -411,9 +447,9 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 			}
 			sent[key] = made.value;
 		}
-		return { reasons, sent, wrong, choices };
+		return { reasons, sent, wrong, choices, off };
 	};
-	const { reasons, sent, wrong, choices } = make(draft);
+	const { reasons, sent, wrong, choices, off } = make(draft);
 	const change = (key: string, next: Held) => {
 		const held = { ...draft, [key]: next };
 		setDraft(held);
@@ -513,7 +549,7 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 
 	const field = (key: string, spec: Spec): FieldModel[] => {
 		const derived = shown.get(key);
-		if (!derived) return [];
+		if (!derived || off.has(key)) return [];
 		const held = key in draft ? draft[key] : initial(key, derived);
 		const value =
 			typeof spec.options === "function"
@@ -562,7 +598,7 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 				optional: !derived.required && !byField,
 				disabled: denied !== undefined || spec.locked !== undefined,
 				value,
-				options: optionsOf(derived, choices.get(key), pick.none),
+				pick: pickOf(derived, spec.control, choices.get(key), pick.none),
 				said: pick,
 				set,
 				commit,

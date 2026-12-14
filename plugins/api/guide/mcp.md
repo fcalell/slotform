@@ -61,7 +61,7 @@ no `cookie` or `authorization`.
 
 - A tool that must differ from its procedure is a new procedure; the file only lists.
 - A procedure that forwards `reqHeaders` to the auth service finds no session: an agent has no
-  cookie.
+  cookie. Auth's `inviteMember` invites as the caller instead (auth's organizations page).
 - The context key `_caller` is the endpoint's, and `oauth` is the provider's; neither is a scope
   name.
 

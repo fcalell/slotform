@@ -1,17 +1,9 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import {
-	moreMenu,
-	type Offered,
-	offered,
-	offerOf,
-} from "@slotform/ui-core/acts";
+import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { IconLinkAct, Run, Runs } from "@slotform/ui-core/descriptors";
-import {
-	type Frame,
-	useDrawsFailure,
-	useSelections,
-} from "@slotform/ui-core/react/read";
+import { useMoreMenu, useOffer } from "@slotform/ui-core/react/acts";
+import { type Frame, useSelections } from "@slotform/ui-core/react/read";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, paints, shownText } from "@slotform/ui-core/read";
@@ -96,20 +88,13 @@ export function SectionHead(props: {
 	} = props;
 	const level = use(HeadingContext);
 	const Heading = `h${level}` as const;
-	const actOf = offered<IconAct | IconLinkAct>(act);
-	const moreOf = offered<readonly MenuEntry[]>(more);
-	const [named, said, shownAct, shownMore] = useSelections([
-		title,
-		description,
-		actOf,
-		moreOf,
-	]);
+	const [named, said] = useSelections([title, description]);
 	const heading = named.painted ? undefined : named.value;
 	const label = heading === undefined ? "" : partText(heading);
 	const waiting = paints(named) ? { "aria-hidden": true, inert: true } : {};
-	useDrawsFailure([actOf, moreOf]);
 	const words = useWords();
-	const { waits, given, blocked } = offerOf(words, shownAct);
+	const { waits, given, blocked } = useOffer<IconAct | IconLinkAct>(act);
+	const menu = useMoreMenu<MenuEntry>(more);
 	const reason = useReasonLine(blocked, true);
 	const described = shownText(said);
 	let sentence: ReactNode = null;
@@ -134,7 +119,6 @@ export function SectionHead(props: {
 				<IconActFace act={given} />
 			</ReasonHostContext>
 		);
-	const menu = moreMenu(words, shownMore);
 	const touch = useTouch();
 	const [lead, last] =
 		heading === undefined ? [[], []] : lastCharacter(partRuns(heading));
