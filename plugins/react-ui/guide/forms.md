@@ -41,20 +41,20 @@ A `Form` (`components/form`) takes the procedure it submits and the labels of th
 | --- | --- |
 | `label` | the field's name over its control, a short phrase; a label that is a question ("By when?") is its own blocked reason |
 | `description` | a sentence under the control, a constant or a selection |
-| `control` | what the schema cannot say: `mono`, `prose`, `source`, `code`, `secret`, `date`, `list`, `segments`, `lines`, `json`, `file` ([the schema decides](#the-schema-decides-the-control)) |
-| `options` | the choices of a field the schema does not list (a read of records), or the labels of an enum's members: a list, a selection, or a function of the draft, `(draft) => options`, which narrows them by the fields before it as the draft changes and may answer a read, so the pick paints while it waits; each form is flat or `{ label, options }[]` groups, each under its label; an option's `value` is the value the field sends (a string, a number, an object), and a chosen value no longer among them is cleared |
+| `control` | what the schema cannot say: `mono`, `prose`, `source`, `code`, `secret`, `date`, `list`, `segments`, `lines`, `json`, `file` ([the schema decides](#the-schema-decides-the-control)); the other props a field takes follow it, as the type says: `list` and `segments` take `options` only as a list at hand, `file` alone takes `accept` (required) and `name`, and a file field takes no `options` |
+| `options` | the choices of a field the schema does not list (a read of records), or the labels of an enum's members: a list, a selection, or a function of the draft, `(draft) => options`, which narrows them by the fields before it as the draft changes and may answer a read, so the pick paints while it waits (a `list` or `segments` field takes only the list); each form is flat or `{ label, options }[]` groups, each under its label; an option's `value` is the value the field sends (a string, a number, an object), and a chosen value no longer among them is cleared |
 | `when` | `(draft) => boolean`, over the input the fields before it make: while it is false the field is not drawn, blocks nothing and is not sent; what it held stands again once it is back on |
 | `empty` | what a pick reads while it holds nothing: an optional pick's empty choice (default "None"), a required pick's placeholder (default "Choose"); say what empty means where "None" would mislead ("Any status") |
 | `locked` | the field stands inert with this reason under it, as a row's `lock` does |
-| `accept` | on a `file` field: the MIME types, families and extensions it takes |
-| `name` | on a `file` field: the input's string key that receives the picked file's name, for an input of `{ file, fileName }` |
+| `accept` | on a `file` field, required: the MIME types, families and extensions it takes |
+| `name` | on a `file` field: the input's string key that receives the picked file's name, for an input of `{ file, fileName }`; a key the input lacks throws naming the field |
 
 ## The schema decides the control
 
 | The schema says | The field draws |
 | --- | --- |
 | a string | a line of text (`control: "mono"` the line in the mono, `Input kind="source"`, for a machine name a person types: a path, a host, a flag, an identifier, so the value reads as the issue under it quotes it (`node_modules/@slotform/ui-core/guide/face-type.md`, **Type**); `"prose"` many lines, `"source"` many lines in mono, `"code"` the one-time code boxes (`Input kind="code"`, as many as the schema's fixed length: `z.string().length(n)`, else the field throws naming its key; the submit stays blocked until every box is filled), `"secret"` a masked line (`Input kind="secret"`: an API key, a token; the box is never filled: the secret is never read back. A secret the server holds is told in `values` by its masked form (the last characters, never the secret): the form draws no box for it but the sentence "Saved, ends in 1234" (the last four characters of the masked form, in the meta ink) with a quiet Replace, which opens the empty box with focus, and a quiet Remove that asks first and then sends the field alone as `null` where the schema takes it, else as the empty string (so the field must be optional or nullable); Enter in the box commits and never removes; omit it from `values` and the field stands as unset, and an untouched saved secret is left out of the input), `"date"` a date line; a `format: date` string is one already) |
-| an enum, or a string with `options` | one choice: the Select (`control: "list"` the option list, a radio per option; `"segments"` the segmented row, grouped options in one row; both on a field that always holds a value, required or with a schema `default`, since neither has an empty choice, and over the schema's values or a fixed `options` list, never a read or a function of the draft, else the field throws naming its key) |
+| an enum, or a string with `options` | one choice: the Select (`control: "list"` the option list, a radio per option; `"segments"` the segmented row, grouped options in one row; both on a field that always holds a value, required or with a schema `default`, since neither has an empty choice, else the field throws naming its key; over the schema's values or an `options` list at hand) |
 | a number, an object or a union of objects with `options` | one choice, as a string with `options`: each option's `value` is the value sent, matched to `values` by its JSON |
 | a boolean | a switch |
 | a number | a numeric line |
@@ -71,6 +71,30 @@ A `Form` (`components/form`) takes the procedure it submits and the labels of th
 
 A shape no control draws (an object or a list of objects without `json` or `options`, a list of anything but an enum without `lines`, a union of anything but objects or values) throws naming the key, as does a `lines` or `json` hint the schema does not fit.
 
+## A union input
+
+A procedure whose input is a union of objects told apart by one key (`z.discriminatedUnion("into", [...])`: every member requires the key, each with its own string literal) draws as one form:
+
+- the key that tells the members apart is a pick of the members' values, so `control: "segments"` or `"list"` draws it as a row or a list;
+- a key every member has draws once; its members must give it one schema, else the form throws naming the key; it is required where every member requires it;
+- a key only some members have stands only while the pick holds one of theirs: off, it is not drawn, blocks nothing and is not sent, as a false `when`, and its own `when` holds besides;
+- the picking key stands before the keys it switches, else the form throws naming the key that stands before it; given in `given` instead, it switches them from the start.
+
+`fields` takes every member's keys, and a `when` or an `options` function reads a draft of every member's keys; `values` and `given` are partial inputs of the union, and `onDone` hears the procedure's own input and output.
+
+```tsx
+<Form
+  act={orpc.requests.change}
+  fields={{
+    into: { label: "Add to", control: "segments", options: [{ value: "draft", label: "My draft" }, { value: "new", label: "A new request" }] },
+    requestId: { label: "Draft", options: drafts },
+    title: { label: "Title" },
+    objects: { label: "Objects", options: objects },
+  }}
+/>
+```
+
+A union with no such key throws "Form: <path> is a union with no key that tells its members apart".
 ## Change marks
 
 A field whose value differs from its first draws its change mark at its value line's start: `added` where it was empty and holds a value, `removed` where it held one and is empty (a switch's off is its empty), `changed` otherwise. The mark follows the same by-value edit the leave asks about, so a value put back drops it; the app passes nothing.

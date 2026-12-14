@@ -23,10 +23,10 @@ import {
 	type FormGroupOf,
 	type FormSubmit,
 	firstRefused,
+	formInput,
 	type Held,
 	type InputOf,
 	invalidReason,
-	isChoice,
 	isEmpty,
 	keyedOptions,
 	leftWith,
@@ -38,6 +38,7 @@ import {
 	pickWords,
 	readPicked,
 	requiredReason,
+	standsUnder,
 	toInput,
 	toShown,
 } from "../form.ts";
@@ -184,17 +185,21 @@ const keyedOf = (listed: Datum<FieldOptions<unknown>>): Choices =>
 
 function pickOf(
 	derived: Derived,
-	hint: Spec["control"],
+	spec: Spec,
 	given: Choices | undefined,
 	none: string,
 ): FieldModel["pick"] {
-	const listed =
-		given ??
-		keyedOptions(
-			(derived.values ?? []).map((value) => ({ value, label: value })),
-		);
-	if (isChoice(hint) && !isSelection(listed))
-		return { as: hint, options: listed };
+	const enumerated = (derived.values ?? []).map((value) => ({
+		value,
+		label: value,
+	}));
+	if (spec.control === "list" || spec.control === "segments") {
+		return {
+			as: spec.control,
+			options: keyedOptions<unknown>(spec.options ?? enumerated),
+		};
+	}
+	const listed = given ?? keyedOptions(enumerated);
 	if (derived.control === "several") return { as: "several", options: listed };
 	if (derived.required) return { as: "one", options: listed };
 	const empty: Option<string | null> = { value: null, label: none };
@@ -208,6 +213,16 @@ function pickOf(
 			? listed.at((all) => (isStandIn(all) ? all : led(all)))
 			: led(listed),
 	};
+}
+
+function naming<T>(where: string, run: () => T): T {
+	try {
+		return run();
+	} catch (error) {
+		throw new Error(
+			`Form: ${where} ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
 }
 
 /** The model of a form over its procedure. */
@@ -267,7 +282,9 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	if (entry.kind !== "mutation" || !entry.input) {
 		throw new Error(`Form: ${path} is not a mutation over an object`);
 	}
-	const input = entry.input;
+	const { input: schema } = entry;
+	const form = naming(path, () => formInput(schema));
+	const input = form.schema;
 	const groupOf = new Map<string, number>();
 	props.groups?.forEach((group, at) => {
 		if (group.values === undefined) return;
@@ -293,44 +310,28 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	const specs = groups.flatMap((group) =>
 		Object.entries(group.fields as Record<string, Spec>),
 	);
+	const specOf = new Map(specs);
 	const given_ = (given ?? {}) as Values;
 	const named = new Set<string>(
 		specs.flatMap(([, spec]) => (spec.name ? [spec.name] : [])),
 	);
 	const shown = new Map<string, Derived>();
 	for (const [key, spec] of specs) {
-		try {
-			if (spec.control === "file" && !spec.accept) {
-				throw new Error("is a file field with no `accept`");
-			}
-			if (spec.name !== undefined) {
-				if (spec.control !== "file") {
-					throw new Error("names a file's name but is not a file field");
-				}
-				if (!input.properties?.[spec.name]) {
-					throw new Error(
-						`names "${spec.name}" for the file's name, which the input lacks`,
-					);
-				}
-			}
-			if (
-				isChoice(spec.control) &&
-				spec.options !== undefined &&
-				!Array.isArray(spec.options)
-			) {
+		naming(`${path}.${key}`, () => {
+			if (spec.name !== undefined && !input.properties?.[spec.name]) {
 				throw new Error(
-					`is a ${spec.control} field whose options are a read or a function of the draft`,
+					`names "${spec.name}" for the file's name, which the input lacks`,
 				);
+			}
+			const by = form.only.get(key)?.by;
+			if (by !== undefined && specOf.has(by) && !shown.has(by)) {
+				throw new Error(`stands before "${by}", the key that switches it`);
 			}
 			shown.set(
 				key,
 				derive(input, key, spec.control, spec.options !== undefined),
 			);
-		} catch (error) {
-			throw new Error(
-				`Form: ${path}.${key} ${error instanceof Error ? error.message : String(error)}`,
-			);
-		}
+		});
 	}
 	for (const key of input.required ?? []) {
 		if (
@@ -384,7 +385,6 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 	const clearRefused = (key: string) =>
 		setRefused((all) => all.filter((issue) => issue.path[0] !== key));
 
-	const specOf = new Map(specs);
 	const make = (held: Edits) => {
 		const reasons = new Map<string, string>();
 		const sent: Record<string, unknown> = { ...given_ };
@@ -393,7 +393,7 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 		const off = new Set<string>();
 		for (const [key, derived] of shown) {
 			const spec = specOf.get(key);
-			if (spec?.when && !spec.when(sent)) {
+			if (!standsUnder(form, key, sent) || (spec?.when && !spec.when(sent))) {
 				off.add(key);
 				continue;
 			}
@@ -598,7 +598,7 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 				optional: !derived.required && !byField,
 				disabled: denied !== undefined || spec.locked !== undefined,
 				value,
-				pick: pickOf(derived, spec.control, choices.get(key), pick.none),
+				pick: pickOf(derived, spec, choices.get(key), pick.none),
 				said: pick,
 				set,
 				commit,

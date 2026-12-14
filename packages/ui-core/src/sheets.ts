@@ -23,9 +23,10 @@ export function closeSheet(id: number): void {
 	queue.remove(id);
 }
 
-/** Closes every open sheet, as the app leaves the location they opened over. */
-export function closeSheets(): void {
-	for (const entry of openSheets.get()) closeSheet(entry.id);
+/** Closes every open sheet opened up to the sheet `through` (its id), as the app leaves the location they opened over; a sheet opened after it stays open. */
+export function closeSheets(through: number): void {
+	for (const entry of openSheets.get())
+		if (entry.id <= through) closeSheet(entry.id);
 }
 
 /** Closes the sheet `id` once its run `ran` resolves (at once when it returns no promise) and hands the run's result on; a rejection leaves it open, standing in the sheet's bar. */

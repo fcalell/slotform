@@ -42,8 +42,12 @@ export const projects = {
   `ApiError` from `@slotform/api/error`, never the package root, which drags Node-only
   codegen into the worker bundle.
 - A procedure with a `scope` or `paginated` takes an object input schema, which keeps its
-  unknown-key policy (`.strict()` refuses extras) and refinements. Another schema, or one
-  declaring a key the config adds, throws when the route loads.
+  unknown-key policy (`.strict()` refuses extras) and refinements, or a
+  `z.discriminatedUnion(key, [...])` of objects, each member gaining the keys the config adds and
+  the client's input leaving the scope key out of every member. Another schema, or one declaring a
+  key the config adds, throws when the route loads. A union's refinements on the union itself are
+  dropped; put them on its members. A `Form` draws such a union as one form
+  (`node_modules/@slotform/react-ui/guide/forms.md#a-union-input`).
 - Use `.query()` for a read and `.mutation()` for a write: a query travels as a `GET`, and MCP
   marks it read-only. `.handler()` is a mutation.
 - Declare `reads` on every query and `writes` on every mutation that touches an entity. The client

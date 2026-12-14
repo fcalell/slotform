@@ -21,7 +21,7 @@ export function selector<Q extends z.ZodType>(query: Q) {
 /** A JSON Schema (draft 2020-12) object. */
 export type JsonSchema = { type?: string } & Record<string, unknown>;
 
-/** One procedure as the client reads it: its input as JSON Schema (`null` when the input is not an object), whether it reads or writes, and the input key its scope adds (`organizationId`, null when it has none), which the client fills from the route's scope. */
+/** One procedure as the client reads it: its input as JSON Schema (`null` when the input is neither an object nor a union of objects), whether it reads or writes, and the input key its scope adds (`organizationId`, null when it has none), which the client fills from the route's scope. */
 export interface ProcedureSchema {
 	input: JsonSchema | null;
 	kind: "query" | "mutation";
@@ -75,6 +75,17 @@ export function inputJsonSchema(schema: z.ZodType | undefined): JsonSchema {
 	return json;
 }
 
+const isObject = (schema: unknown) =>
+	typeof schema === "object" &&
+	schema !== null &&
+	"type" in schema &&
+	schema.type === "object";
+
+function isObjects(schema: JsonSchema): boolean {
+	const union = schema.anyOf ?? schema.oneOf;
+	return Array.isArray(union) ? union.every(isObject) : isObject(schema);
+}
+
 interface Built {
 	"~orpc": { inputSchema?: unknown; meta?: unknown };
 }
@@ -107,7 +118,7 @@ export function routerSchema(routes: unknown): Record<string, ProcedureSchema> {
 				}
 				const { $schema: _, ...input } = json;
 				out[name] = {
-					input: input.type === "object" ? input : null,
+					input: isObjects(input) ? input : null,
 					kind,
 					scope: scope ?? null,
 				};

@@ -39,9 +39,12 @@ A sheet closes when:
 - its `submit` act or its `form` resolves; the `submit` takes the same `confirm`, `done` and `to`;
 - an act inside it with `close: true` resolves, an act that ends the task without being its submit
   (`{ label: "Clear value", onAct: () => clear.mutateAsync({ id }), close: true }`);
-- the location changes (an act's `to`, a link, back): every open sheet closes, so an act inside a
-  sheet that goes elsewhere ("Open incident", `to` the new record) leaves no sheet over the page it
-  opens.
+- the location changes (an act's `to`, a link, back): every sheet drawn over the location left
+  closes, so an act inside a sheet that goes elsewhere ("Open incident", `to` the new record) leaves
+  no sheet over the page it opens. A sheet opened once the new location is drawn stays open: a
+  form's `onDone` that awaits the navigation and then calls `openSheet(<NextSheet />)` leads the
+  viewer on to the next sheet over the new page. A sheet opened before the navigation lands is drawn
+  over the location left, and closes with it.
 
 `ActSheet` reads the procedure off its form's `act`, so `onDone` hears that procedure's typed output
 and the fields are checked against its input. It draws only as a sheet an act opened; anywhere else

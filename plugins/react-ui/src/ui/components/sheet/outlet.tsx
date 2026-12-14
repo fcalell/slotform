@@ -20,16 +20,17 @@ function Opened(props: { drawn: DrawnSheet; nested: ReactNode }) {
 	);
 }
 
-/** The sheets acts open (`openSheet`, `@slotform/ui-core/sheets`), each later one drawn inside the one before it, as Base UI nests dialogs; a closed one stays mounted, its state kept, while it leaves; every one closes as the location changes. Outside the package's exports: a root container's host draws it. */
+/** The sheets acts open (`openSheet`, `@slotform/ui-core/sheets`), each later one drawn inside the one before it, as Base UI nests dialogs; a closed one stays mounted, its state kept, while it leaves; as the location changes, the sheets drawn over the location left close, and one opened once the new location is drawn stays. Outside the package's exports: a root container's host draws it. */
 export function SheetOutlet() {
 	const route = useRoute();
-	const shown = useRef(route);
+	const sheets = useDrawnSheets();
+	const top = sheets.findLast((one) => one.open)?.id ?? 0;
+	const shown = useRef({ route, top });
 	useEffect(() => {
-		if (shown.current === route) return;
-		shown.current = route;
-		closeSheets();
-	}, [route]);
-	return useDrawnSheets().reduceRight<ReactNode>(
+		if (shown.current.route !== route) closeSheets(shown.current.top);
+		shown.current = { route, top };
+	}, [route, top]);
+	return sheets.reduceRight<ReactNode>(
 		(nested, drawn) => <Opened key={drawn.id} drawn={drawn} nested={nested} />,
 		null,
 	);

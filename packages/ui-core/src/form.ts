@@ -166,33 +166,65 @@ export type FieldOptions<T> =
 	| readonly FieldOption<T>[]
 	| readonly FieldOptionGroup<T>[];
 
-/** How one input key draws: its label and what the schema cannot say. */
-export interface FieldSpec<V = unknown, I = unknown, D = string> {
+interface FieldBase<I, D> {
 	/** The field's name, over its control (a short phrase; wraps). */
 	label: string;
 	/** Under the control (a sentence; wraps). The platform widens it to a `Datum`, so a field can say what a read says ("Saved, ends in 1234" for a secret it holds). */
 	description?: D;
-	/** What the schema cannot say about a string, named as the `Input` that draws it: `mono` (one line in the mono, `Input kind="source"`: a machine name a person types, a path, a host, a flag, an identifier, so it reads as the error under it quotes it), `prose` (many lines), `source` (many lines, mono: `Input kind="prose" source`), `code` (a one-time code's digit boxes, `Input kind="code"`: the schema's `minLength` and `maxLength` are its `length`, so they must be equal or the field throws, and the submit stays blocked until every box is filled), `secret` (a line masked as typed, `Input kind="secret"`: an API key, a token; the field shows no value it was not typed, and the form's value for it is not read into it: a secret the server holds is told by its masked form, the last characters and never the secret, which the box draws as its hint beside a Remove act that sends the field alone, `null` where the schema takes it, else the empty string, so an optional or nullable field), `date` (a day) or `file` (the file pick: the picked file is read into the string, as text, or as base64 where the schema entry has `contentEncoding: "base64"`; it takes `accept`). */
-	control?: Hint;
-	/** The types a `control: "file"` field takes: MIME types or families (`text/csv`, `image/*`) and extensions (`.har`). JSON Schema has no form for it, so a file field says it. */
-	accept?: readonly string[];
 	/** The field stands inert and this is the reason, in the description's place (a sentence; wraps), as a row's `locked`. */
 	locked?: string;
-	/** The choices of a field the schema does not enumerate (a read of records), flat or under group labels, or the labels of an enum's members: a string, a number, an object or a union of objects draws a pick of one, a list of strings or objects a pick of several, each option's `value` the value sent. */
-	options?:
-		| Datum<FieldOptions<Item<V>>>
-		| ((draft: Partial<I>) => Datum<FieldOptions<Item<V>>>);
 	/** The field stands only while this holds of the draft (the input the fields before it make): off, it is not drawn, blocks nothing and is not sent, and what it held stands again once it is back on. */
 	when?: (draft: Partial<I>) => boolean;
 	/** What a pick reads while it holds nothing (a short phrase; truncates). */
 	empty?: string;
-	/** On a `control: "file"` field: the input's string key that receives the picked file's name when the file is read (the field's own key holds the content), so an input of `{ file, fileName }` loses neither. */
-	name?: StringKey<I>;
 }
 
-/** The fields of a form, keyed by the input's keys in the order they stand. */
+/** How one input key draws: its label and what the schema cannot say, the props a field takes following its `control`. */
+export type FieldSpec<V = unknown, I = unknown, D = string> = FieldBase<I, D> &
+	(
+		| {
+				/** How a pick draws its choices: `list` the option list (a radio, or a checkbox per option for a pick of several), `segments` the segmented row; a pick of one must always hold a value. */
+				control: "list" | "segments";
+				/** The labels of an enum's members, or the choices of a field the schema does not enumerate, at hand (never a read or a function of the draft), each option's `value` the value sent. */
+				options?: FieldOptions<Item<V>>;
+				accept?: never;
+				name?: never;
+		  }
+		| {
+				/** The file pick: the picked file is read into the string, as text, or as base64 where the schema entry has `contentEncoding: "base64"`. */
+				control: "file";
+				/** The types the field takes: MIME types or families (`text/csv`, `image/*`) and extensions (`.har`). JSON Schema has no form for it, so a file field says it. */
+				accept: readonly string[];
+				/** The input's string key that receives the picked file's name when the file is read (the field's own key holds the content), so an input of `{ file, fileName }` loses neither. */
+				name?: StringKey<I>;
+				options?: never;
+		  }
+		| {
+				/** What the schema cannot say about a string, named as the `Input` that draws it: `mono` (one line in the mono, `Input kind="source"`: a machine name a person types, a path, a host, a flag, an identifier, so it reads as the error under it quotes it), `prose` (many lines), `source` (many lines, mono: `Input kind="prose" source`), `code` (a one-time code's digit boxes, `Input kind="code"`: the schema's `minLength` and `maxLength` are its `length`, so they must be equal or the field throws, and the submit stays blocked until every box is filled), `secret` (a line masked as typed, `Input kind="secret"`: an API key, a token; the field shows no value it was not typed, and the form's value for it is not read into it: a secret the server holds is told by its masked form, the last characters and never the secret, which the box draws as its hint beside a Remove act that sends the field alone, `null` where the schema takes it, else the empty string, so an optional or nullable field), `date` (a day), `lines` (a line per item) or `json` (mono JSON source). */
+				control?: Exclude<Hint, "list" | "segments" | "file">;
+				/** The choices of a field the schema does not enumerate (a read of records), flat or under group labels, or the labels of an enum's members, at hand, a read, or a function of the draft: a string, a number, an object or a union of objects draws a pick of one, a list of strings or objects a pick of several, each option's `value` the value sent. */
+				options?:
+					| Datum<FieldOptions<Item<V>>>
+					| ((draft: Partial<I>) => Datum<FieldOptions<Item<V>>>);
+				accept?: never;
+				name?: never;
+		  }
+	);
+
+type KeyOf<I> = I extends unknown ? keyof I : never;
+
+type ValueAt<I, K extends PropertyKey> = I extends unknown
+	? K extends keyof I
+		? I[K]
+		: never
+	: never;
+
+/** An input as one object: a union's every member's keys, each holding any value a member gives it; an object input maps to itself. */
+export type MergedInput<I> = { [K in KeyOf<I>]?: ValueAt<I, K> };
+
+/** The fields of a form, keyed by the input's keys (a union's, every member's) in the order they stand. */
 export type FormFields<I, D = string> = {
-	[K in keyof I]?: FieldSpec<I[K], I, D>;
+	[K in KeyOf<I>]?: FieldSpec<ValueAt<I, K>, MergedInput<I>, D>;
 };
 
 /** One titled run of a form's fields. `E` is the platform's empty state. */
@@ -230,6 +262,104 @@ const isObject = (schema: JsonSchema) => schema.type === "object";
 
 const isObjects = (schema: JsonSchema) =>
 	isObject(schema) || (members(schema)?.every(isObject) ?? false);
+
+/** A procedure's input as a form draws it, as `formInput` makes it. */
+export interface FormInput {
+	/** The input as one object. */
+	schema: JsonSchema;
+	/** Each key only some of a union's members have: the key that tells the members apart (`by`) and the values of it the key stands under. */
+	only: ReadonlyMap<string, { by: string; values: readonly string[] }>;
+}
+
+interface Tagged {
+	member: JsonSchema;
+	tag: string;
+}
+
+function tagOf(entry: JsonSchema | undefined): string | undefined {
+	const value =
+		entry?.const ?? (entry?.enum?.length === 1 ? entry.enum[0] : undefined);
+	return typeof value === "string" ? value : undefined;
+}
+
+function taggedBy(
+	union: readonly JsonSchema[],
+	key: string,
+): readonly Tagged[] | undefined {
+	const tagged = union.flatMap((member) => {
+		const tag = member.required?.includes(key)
+			? tagOf(member.properties?.[key])
+			: undefined;
+		return tag === undefined ? [] : [{ member, tag }];
+	});
+	return new Set(tagged.map((one) => one.tag)).size === union.length
+		? tagged
+		: undefined;
+}
+
+/** A procedure's input as one object: an object as it is, or a union of objects told apart by one key (every member requires it, each with a distinct string `const`) merged, that key an enum of the members' values, every other key the entry its members agree on, required where each member that has it requires it; a key only some members have is listed in `only`. */
+export function formInput(input: JsonSchema): FormInput {
+	const union = members(input);
+	if (!union) return { schema: input, only: new Map() };
+	const found = (union[0]?.required ?? []).flatMap((key) => {
+		const tagged = taggedBy(union, key);
+		return tagged ? [{ by: key, tagged }] : [];
+	})[0];
+	if (!found) {
+		throw new Error("is a union with no key that tells its members apart");
+	}
+	const { by, tagged } = found;
+	const merged = new Map<
+		string,
+		{ entry: JsonSchema; values: string[]; required: boolean }
+	>();
+	for (const { member, tag } of tagged) {
+		for (const [key, entry] of Object.entries(member.properties ?? {})) {
+			const required = member.required?.includes(key) ?? false;
+			const seen = merged.get(key);
+			if (!seen) {
+				merged.set(key, { entry, values: [tag], required });
+				continue;
+			}
+			if (key !== by && stable(seen.entry) !== stable(entry)) {
+				throw new Error(`is a union whose members disagree on "${key}"`);
+			}
+			seen.values.push(tag);
+			seen.required &&= required;
+		}
+	}
+	const all = tagged.map((one) => one.tag);
+	const keys = [...merged];
+	return {
+		schema: {
+			type: "object",
+			properties: Object.fromEntries(
+				keys.map(([key, one]) => [
+					key,
+					key === by ? { type: "string", enum: all } : one.entry,
+				]),
+			),
+			required: keys.filter(([, one]) => one.required).map(([key]) => key),
+		},
+		only: new Map(
+			keys
+				.filter(([, one]) => one.values.length < all.length)
+				.map(([key, one]) => [key, { by, values: one.values }]),
+		),
+	};
+}
+
+/** Whether the key stands under the draft: a key only some of a union's members have stands while the draft's discriminator holds one of their values. */
+export function standsUnder(
+	input: FormInput,
+	key: string,
+	draft: Readonly<Record<string, unknown>>,
+): boolean {
+	const only = input.only.get(key);
+	if (!only) return true;
+	const tag = draft[only.by];
+	return typeof tag === "string" && only.values.includes(tag);
+}
 
 function unwrap(schema: JsonSchema): { schema: JsonSchema; nullable: boolean } {
 	const type = schema.type;
@@ -323,8 +453,7 @@ export function derive(
 	return derived;
 }
 
-/** Whether a hint says how a pick draws its choices (`list`, `segments`), which only a pick takes. */
-export function isChoice(hint: Hint | undefined): hint is "list" | "segments" {
+function isChoice(hint: Hint | undefined): hint is "list" | "segments" {
 	return hint === "list" || hint === "segments";
 }
 

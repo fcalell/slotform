@@ -617,16 +617,10 @@ interface BuilderState {
 	scope: string | null;
 }
 
-function mergeInput(
-	baseShape: z.ZodRawShape | null,
-	schema: z.ZodType,
-): z.ZodType {
-	if (baseShape === null) return schema;
-	if (!(schema instanceof z.ZodObject)) {
-		throw new Error(
-			"procedure() with `scope` or `paginated` requires an object input schema. Use .input(z.object({...})).",
-		);
-	}
+function extendObject(
+	baseShape: z.ZodRawShape,
+	schema: z.ZodObject,
+): z.ZodObject {
 	for (const key of Object.keys(baseShape)) {
 		if (key in schema.shape) {
 			throw new Error(
@@ -635,6 +629,27 @@ function mergeInput(
 		}
 	}
 	return schema.safeExtend(baseShape);
+}
+
+const NOT_OBJECT =
+	"procedure() with `scope` or `paginated` requires an object input schema or a discriminated union of objects. Use .input(z.object({...})) or .input(z.discriminatedUnion(key, [...])).";
+
+function mergeInput(
+	baseShape: z.ZodRawShape | null,
+	schema: z.ZodType,
+): z.ZodType {
+	if (baseShape === null) return schema;
+	if (schema instanceof z.ZodObject) return extendObject(baseShape, schema);
+	if (schema instanceof z.ZodDiscriminatedUnion) {
+		const [first, ...rest] = schema.options.map((option) => {
+			if (!(option instanceof z.ZodObject)) throw new Error(NOT_OBJECT);
+			return extendObject(baseShape, option);
+		});
+		if (first) {
+			return z.discriminatedUnion(schema.def.discriminator, [first, ...rest]);
+		}
+	}
+	throw new Error(NOT_OBJECT);
 }
 
 function createBuilder<
