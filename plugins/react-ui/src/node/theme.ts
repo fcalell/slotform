@@ -10,6 +10,7 @@ import {
 	themeTokens,
 } from "@slotform/ui-core/emit";
 import {
+	actLabelWhole,
 	actsStackedMax,
 	contextWhole,
 	definitionsOneRow,
@@ -138,6 +139,11 @@ export function pageVariants(resolved: ResolvedTheme): CssBlock[] {
 		name: "context-whole",
 		content: `@container page (width >= ${contextWhole(size)}px) {\n\t@slot;\n}`,
 	};
+	const act: CssBlock = {
+		kind: "variant",
+		name: "act-label-whole",
+		content: `@container page (width >= ${actLabelWhole(size)}px) {\n\t@slot;\n}`,
+	};
 	const time: CssBlock = {
 		kind: "variant",
 		name: "time-fits",
@@ -165,7 +171,7 @@ export function pageVariants(resolved: ResolvedTheme): CssBlock[] {
 			];
 		}),
 	);
-	return [...sized, row, rules, definitions, trail, context, time, acts];
+	return [...sized, row, rules, definitions, trail, context, act, time, acts];
 }
 
 export function safeAreaUtilities(): CssBlock[] {

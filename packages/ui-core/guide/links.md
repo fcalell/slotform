@@ -45,8 +45,10 @@ tooltip.
 Acts that stand side by side fold by one rule, never by the space: the first stands and the rest
 stand in the more menu, in their order, at every width.
 
-- A `Pane`'s first `acts` entry stands at its icon and the rest lead its `more`, the act named More,
-  its sheet on touch titled by the Pane's title (a record's name).
+- A `Pane`'s first `acts` entry stands and the rest lead its `more`, the act named More, its sheet on
+  touch titled by the Pane's title (a record's name). The first stands as the bar's filled act with
+  its label where the bar holds the title's two fifths, the context pick and the labelled act, and
+  at its icon where it does not.
 - A row's `act` is its one act and its others are its `more`, its sheet titled by the row.
 - A chosen bar stands the first of choose-all and clear that applies.
 

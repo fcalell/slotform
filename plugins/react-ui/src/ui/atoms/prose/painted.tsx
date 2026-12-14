@@ -17,7 +17,7 @@ export function PaintedProse({
 	at?: number;
 }) {
 	return (
-		<div inert className={cn(PROSE, COLUMN)}>
+		<div inert data-measure="" className={cn(PROSE, COLUMN)}>
 			<div className={cn(PROSE_BLOCKS, STACK)}>
 				<p className={text({ role: "body" })}>
 					{Array.from({ length: lines }, (_, line) => (

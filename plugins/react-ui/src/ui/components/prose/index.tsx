@@ -225,7 +225,7 @@ export function Prose({ markdown }: ProseProps) {
 	);
 	if (!root) return paints(drawn) ? <PaintedProse lines={PAINT_ROWS} /> : null;
 	return (
-		<div className={cn(PROSE, COLUMN)}>
+		<div data-measure="" className={cn(PROSE, COLUMN)}>
 			{root.blocks.length > 0 ? <Blocks part={root} level={level} /> : null}
 			{root.parts
 				.filter((part) => isTop(part.heading))

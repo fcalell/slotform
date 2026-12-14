@@ -20,7 +20,9 @@ acknowledge).
 
 The place's name is the place's `Pane`'s title at every density. A place that draws one section of a
 larger area is named with the section's name (`Repos`, not `System`), which the sidebar item or the
-tab carries; the app never picks another title for the phone.
+tab carries; the app never picks another title for the phone. What the place holds, where its name
+alone does not say it, is the place's Pane's `description`: one sentence at the top of its body, never
+a second title.
 
 A `Section` with `items` and no `title` standing directly in a `Pane`'s body stands a page inset
 under the bar's hairline, where a titled `Section`'s title stands a gap over its body: the `Pane`'s

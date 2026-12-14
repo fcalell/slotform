@@ -1,3 +1,4 @@
+import { kindOf } from "@slotform/ui-core/action-bar";
 import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
@@ -13,6 +14,7 @@ import { type Frame, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, isEnded, paints } from "@slotform/ui-core/read";
 import {
+	PAGE_ACT,
 	PAGE_HEAD,
 	PAGE_TITLE_FLOOR,
 	PAGE_TOP_BAR,
@@ -35,7 +37,7 @@ import { ShellMenu } from "../../lib/container.ts";
 import { follow, isPage } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { BusyMark, FrameLine } from "../../lib/read.tsx";
-import { IconActFace } from "../button/face.tsx";
+import { ActFace, IconActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
 import { codeName, drawsNoName } from "../item-header/base.tsx";
 import { MenuBase } from "../menu/base.tsx";
@@ -49,6 +51,8 @@ const ROW = "flex items-center";
 const START = "touch:-ms-icon-inset";
 const MORE_WHOLE = "hidden context-whole:contents";
 const MORE_FOLDED = "contents context-whole:hidden";
+const LABELLED = "hidden act-label-whole:flex";
+const GLYPHED = "flex act-label-whole:hidden";
 const ACTS = "flex shrink-0 items-center gap-gap ms-auto touch:-me-icon-inset";
 const TITLE = "flex grow items-center gap-gap";
 const HEADING = "flex min-w-0 grow items-center gap-gap";
@@ -64,7 +68,7 @@ const CRUMB_LINK = "hover:text-ink-body active:text-ink-body";
 
 /** What a Pane gives its bar and its body: the acts, the context and the kind of record it shows. */
 export interface PaneBar {
-	/** Icon acts after the title, the primary first: those that do not fit beside the title fold into the bar's more menu, the last first. */
+	/** Icon acts after the title, the primary first: the first stands, with its label where the bar holds the title's two fifths, the context pick and the labelled act, else at its icon, and the rest lead the bar's more menu. */
 	acts?: readonly Offered<IconAct | IconLinkAct>[];
 	/** The acts past the acts, in a menu under the more act. */
 	more?: Offered<readonly MenuEntry[]>;
@@ -133,16 +137,27 @@ export function PaneHead(
 				/>
 			</span>
 		) : null;
-	const built = offers.map((one, at) =>
+	const split = actsSplit(offers);
+	const standing = split.standing.map((one, at) =>
 		one.given ? (
-			<IconActFace key={at} act={one.given} />
+			<Fragment key={at}>
+				<span className={cn(PAGE_ACT, LABELLED)}>
+					<ActFace
+						act={one.given}
+						kind={kindOf("href" in one.given ? {} : one.given, true)}
+						icon={one.given.icon}
+					/>
+				</span>
+				<span className={GLYPHED}>
+					<IconActFace act={one.given} />
+				</span>
+			</Fragment>
 		) : (
 			<PaintedAct key={at} />
 		),
 	);
-	const { standing } = actsSplit(built);
-	const folded = actsSplit(offers).folded.flatMap(
-		(one): readonly MenuEntry[] => (one.given ? [one.given] : []),
+	const folded = split.folded.flatMap((one): readonly MenuEntry[] =>
+		one.given ? [one.given] : [],
 	);
 	const items: readonly MenuEntry[] = [...folded, ...moreOf.items];
 	const named = name.painted ? "" : partText(name.value);

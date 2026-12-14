@@ -6,9 +6,9 @@ How the `Shell`'s sidebar draws: one tree of places, its sections, how it hides 
 
 The sidebar leads with the app's switcher (or its mark) at a Pane bar's height. Under it stand the plain places, then each group as a section in `groups`' order, then the footer places (`end`) with the act that hides the sidebar. The plain places and the sections scroll; the lead and the footer stay fixed.
 
-A group's section is a labelled region headed by its caption. Pressing the caption folds the section and pressing it again opens it; the browser keeps the choice from one visit to the next, and a section the viewer never folded stands open. A group whose places land empty keeps its caption.
+Every group's section, switched or not, is a labelled region headed by its caption, its `label`. Pressing the caption folds the section and pressing it again opens it; the browser keeps the choice from one visit to the next. A section the viewer never folded or opened stands open while the current place is in it (its places' subtree holds the current route) and folded otherwise, so navigation that lands in such a group opens it, and only the group in use unfolds. A group whose places are still being read stands folded until they land, unless the viewer opened it. A group whose places land empty keeps its caption.
 
-A switched group's section is headed by its switcher, which stands where the caption would and holds no fold, so a switched group always stands open. The section shows the places of the option the switcher shows. Picking another option goes to the same place under it, or to the option's first page when the viewer stands on none of the group's places. A switched group whose places landed empty keeps its switcher, so its act can make the first, and the switcher draws its `placeholder` while it has nothing to switch to.
+A switched group's switcher stands under its caption, inside the section, over its places, so a folded switched group shows its caption alone. The section shows the places of the option the switcher shows. Picking another option goes to the same place under it, or to the option's first page when the viewer stands on none of the group's places. A switched group whose places landed empty keeps its switcher, so its act can make the first, and the switcher draws its `placeholder` while it has nothing to switch to.
 
 ## Hidden and the peek
 

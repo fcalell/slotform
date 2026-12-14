@@ -6,11 +6,13 @@ import {
 	hasBody,
 	useFrame,
 	usePainted,
+	useSelections,
 } from "@slotform/ui-core/react/read";
 import {
 	type Datum,
 	isEnded,
 	NO_HOLDS,
+	paints,
 	type Selection,
 } from "@slotform/ui-core/read";
 import {
@@ -21,9 +23,10 @@ import {
 	PAGE_BODY_UNDER_TOAST,
 	PAGE_FLOAT,
 	PAGE_FLOAT_ACT,
+	PAGE_INTRO,
 	ROWS_MEASURED,
 } from "@slotform/ui-core/roster/pane";
-import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
+import { SCROLL_Y, text } from "@slotform/ui-core/roster/shared";
 import { type TrailPart, trailEnds } from "@slotform/ui-core/route";
 import {
 	type ReactNode,
@@ -45,6 +48,7 @@ import {
 import type { Empty } from "../../lib/empty.tsx";
 import { HeadingContext } from "../../lib/heading.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
+import { Painted } from "../../lib/paint.tsx";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
@@ -60,8 +64,10 @@ const BODY = `grow min-h-0 ${SCROLL_Y}`;
 const GRID = "auto-rows-max content-start";
 const FLEX = "flex flex-col";
 const MEASURED =
-	"*:max-w-reading [&>[data-wide]]:max-w-none [&>:has([data-wide])]:max-w-none [&>[data-thread]]:max-w-none";
-const REGION = "flex flex-col grow min-h-0";
+	"*:max-w-(--body-measure) [&>[data-measure]]:max-w-reading [&>[data-wide]]:max-w-none [&>:has([data-wide])]:max-w-none [&>[data-thread]]:max-w-none";
+const REGION =
+	"flex flex-col grow min-h-0 [--body-measure:var(--container-reading)]";
+const ALONE = "group-last-of-type/pane:[--body-measure:100%]";
 const DOCKED =
 	"flex flex-col items-center shrink-0 empty:hidden [anchor-name:--docked-foot]";
 const FLOAT_ANCHOR = "relative h-0 shrink-0 hidden place-max-tablet:block";
@@ -82,12 +88,16 @@ type PaneKindProps<V extends string | null> =
 			record?: undefined;
 			/** Not given without `record`. */
 			expand?: never;
+			/** What the place holds, a sentence drawn at the top of the body in the meta ink at the reading measure. */
+			description?: Datum<string>;
 	  }
 	| {
 			/** The record's name, in the bar (a short phrase). */
 			title: Datum<Run>;
 			/** The parts of the record's head under the bar, given with `title`. */
 			record: RecordHead<V>;
+			/** Not given with `record`: the record's head holds its description. */
+			description?: never;
 			/** The record's bar leads its acts with Expand, which folds the place's Pane away so the record takes the Panes, and Collapse, which brings it back: for a record that wants the width (a Canvas, a wide Table). */
 			expand?: boolean;
 	  };
@@ -136,6 +146,7 @@ export function Pane<
 	title: name,
 	record,
 	expand,
+	description,
 	noun,
 	missing,
 	acts,
@@ -190,8 +201,10 @@ export function Pane<
 			description={record.description}
 			image={record.image}
 		/>
-	) : null;
-	const content = record ? (
+	) : (
+		description !== undefined && <PlaceIntro description={description} />
+	);
+	const content = head ? (
 		<>
 			{head}
 			{children}
@@ -236,7 +249,7 @@ export function Pane<
 							{bodied || footed ? (
 								<div
 									ref={footed ? region.ref : undefined}
-									className={cn(REGION, FOOT_WIDE)}
+									className={cn(REGION, kind === "place" && ALONE, FOOT_WIDE)}
 								>
 									{bodied ? (
 										<div
@@ -291,5 +304,15 @@ export function Pane<
 				</PageTitle>
 			</InPane>
 		</BackRoute>
+	);
+}
+
+function PlaceIntro({ description }: { description: Datum<string> }) {
+	const [about] = useSelections([description]);
+	if (!paints(about) && (about.painted || about.value === "")) return null;
+	return (
+		<p data-measure="" className={cn(text({ role: "body" }), PAGE_INTRO)}>
+			{about.painted ? <Painted role="sentence" /> : about.value}
+		</p>
 	);
 }

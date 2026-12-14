@@ -17,13 +17,17 @@ The `sidebar` is 55 units of the space base wide (220 px at the default `size`).
 app's lockup in the glyph region, then the switcher (name at 500, an up-down glyph), so the
 organization's name and the page title stand on one line. Items are `control` rows (32 px at the default `size`) at the body
 size; groups carry a section label ([type](./face-type.md#type)); a group
-that is a scope (the project) carries its own switcher as its heading in place of the label, its places
+that is a scope (the project) carries its own switcher under its label, its places
 following the pick; the places scroll between the bar and the footer group, which stay in
 place, so none is ever clipped; settings and exits stand in the footer group. The current place carries the
 current bar ([current](./face-surfaces.md#current)) and a 6 percent white wash. The mark stands on the Gates as a lockup. The sidebar
-is one tree: the plain places, then each group under its section label, which folds it, then the footer group. Hidden by the act at its foot, the
+is one tree: the plain places, then each group under its section label, which folds it, then the footer group; only the group that holds the current place stands open until the viewer opens or folds one. Hidden by the act at its foot, the
 sidebar leaves the page the whole width, and hovering the window's start edge floats it over the page at full height, raised on a hairline and a shadow; on touch
 the places open in a drawer from the start edge at the sidebar's width over the scrim.
+
+## Bar acts
+
+A Pane bar's first act stands after the context pick as the bar's one filled act, its icon and its label (up to the pill's width, truncating), where the bar holds the title's two fifths, the pick whole and that labelled act; narrower, it stands at its icon as the rest of the bar's glyphs do.
 
 ## Context
 

@@ -78,21 +78,21 @@ const HEADING =
 const ACT = "w-full text-start";
 const PEEK_LEAVE = 300;
 
-/** A group of places under its caption, which folds it. */
+/** A group of places under its caption, which folds it; a group the viewer never folded or opened stands open while the current place is in it. */
 export interface ShellPlainGroup {
-	/** The group's caption (a word; truncates), its section's name. */
+	/** The group's caption (a word; truncates), its section's name, which folds it. */
 	label: string;
 	/** The group's places, constants or a selection that returns the whole tree. */
 	places: Datum<readonly PlaceSpec[]>;
 }
 
-/** A group of places that follow what its switcher shows: the switcher is its heading, and a switch keeps the viewer on the same place of the new option. */
+/** A group of places that follow what its switcher shows: its `label` is its caption, which folds it as any group's, the switcher stands under the caption over the places, and a switch keeps the viewer on the same place of the new option. */
 export interface ShellSwitchedGroup extends Omit<Switcher, "onChange"> {
 	/** The places of an option, by its `value`: every option's places follow the same template, so the place at one index is the same place under each. */
 	places: (option: string) => readonly PlaceSpec[];
 }
 
-/** A section of the sidebar, after the plain places: a group under its caption, or a switched group under its switcher. */
+/** A section of the sidebar, after the plain places, under its caption: a group, or a switched group whose switcher stands over its places. */
 export type ShellGroup = ShellPlainGroup | ShellSwitchedGroup;
 
 /** The app's frame. */
@@ -178,8 +178,15 @@ export function Shell({
 				onAct: () => dock(true),
 			};
 	const toggle = touch ? null : <SidebarAct {...flip} />;
-	const sections = (groups ?? []).map((group, index) => {
-		const tree = (
+	const sections = (groups ?? []).map((group, index) => (
+		<FoldedGroup
+			key={group.label}
+			label={group.label}
+			current={(held[index] ?? []).some(holds)}
+		>
+			{"options" in group ? (
+				<SwitcherPick switcher={{ ...group, onChange: keep(index, group) }} />
+			) : null}
 			<GroupPlaces
 				label={group.label}
 				places={listed[index] ?? []}
@@ -187,20 +194,8 @@ export function Shell({
 				trail={trail}
 				onPlace={onPlace}
 			/>
-		);
-		if (!("options" in group))
-			return (
-				<FoldedGroup key={group.label} label={group.label}>
-					{tree}
-				</FoldedGroup>
-			);
-		return (
-			<section key={group.label} aria-label={group.label} className={GROUP}>
-				<SwitcherPick switcher={{ ...group, onChange: keep(index, group) }} />
-				{tree}
-			</section>
-		);
-	});
+		</FoldedGroup>
+	));
 	const sidebar = (
 		<nav
 			aria-label={words.places}
@@ -374,12 +369,16 @@ function SidebarAct(props: {
 	);
 }
 
-function FoldedGroup(props: { label: string; children: ReactNode }) {
-	const { label, children } = props;
+function FoldedGroup(props: {
+	label: string;
+	current: boolean;
+	children: ReactNode;
+}) {
+	const { label, current, children } = props;
 	const id = useId();
 	const { chosen, choose } = useFolds();
 	const key = `group:${label}`;
-	const open = chosen[key] ?? true;
+	const open = chosen[key] ?? current;
 	return (
 		<section aria-labelledby={id} className={GROUP}>
 			<button

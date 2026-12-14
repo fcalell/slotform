@@ -6,10 +6,11 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 | --- | --- |
 | `title` | the record's name, a short phrase or a selection of its read, drawn in the bar of a record's Pane; the place's Pane takes none, the place's name titles it |
 | `record` | `{ title, facts, description, image }`, the record's head, given with `title` |
+| `description` | on the place's Pane: what the place holds, a sentence or a selection of one, drawn at the top of the body in the meta ink at the reading measure; a record's Pane takes none, its `record.description` says it |
 | `expand` | on a record's Pane: its bar leads the acts with Expand, which folds the place's Pane away so the record takes the Panes, and Collapse, which brings it back; for a record that wants the width (a Canvas) |
 | `noun` | the record's kind ("project"), for "Couldn't find this project." and the failed bar's name |
 | `missing` | the sentence in place of the one `noun` words, when the read answers not found |
-| `acts` | icon acts (`IconAct`, `IconLinkAct`) in the bar, the one used most first |
+| `acts` | icon acts (`IconAct`, `IconLinkAct`) in the bar, the one used most first; the first stands with its label where the bar has room ([pane-bar](./pane-bar.md)) |
 | `more` | the acts past them, in the bar's menu |
 | `context` | a `Picker`'s props but `fit`, for a page read in a context the viewer picks (Live, a change set, a version), drawn as a pill after the title |
 | `state` | the context's tone, a dot before the pick's label: `active` for Live, `attention` for a draft, `idle` for a version |
@@ -33,7 +34,11 @@ The bar holds the record's name, so the head draws none. The body opens with `fa
 
 The body is a two-column grid: every `Section` and `Form` in it passes the columns down to its rows, so the labelled rows of one Pane share one label column, as wide as the widest label up to one short measure, past which a long label wraps at its words inside the column. The value column keeps a short measure at least, so a pick keeps its words; a labelled value with a description beside a pick or a switch keeps the description at the short measure, and stands the control under it at the line's end where both do not fit. A definition row and a form field stand label over value in a Pane narrower than `definitionsOneRow` (two short measures, the stack gap and the page inset: about 340 to 360 px at the default size), and label beside value from that width; the Pane's width decides, never the pointer. With `fill` the body is a flex column that gives the filler the free height, and its Sections keep their own label columns.
 
-Width follows content: a `Table`, a line `Diff`, a code block, a `Canvas`, a `BarChart` and a `Gallery` mark themselves `data-wide` and span the body, while definition rows, forms and prose keep the reading width. Widths are voice decision 17 (`node_modules/@slotform/ui-core/guide/voice.md`).
+Width follows content: a `Table`, a line `Diff`, a code block, a `Canvas`, a `BarChart` and a `Gallery` mark themselves `data-wide` and span the body, while definition rows, forms and prose keep the reading width. A place's Pane standing alone, with no record's Pane beside it, lifts the reading width: its `Section`s, `Toolbar` and everything else in its body span the body, and only `Prose` and its `description`, which mark themselves `data-measure`, keep the reading width. A record's Pane keeps the reading width alone or not. Widths are `node_modules/@slotform/ui-core/guide/face-panes.md#widths`.
+
+## The place's intro
+
+A place's Pane given `description` opens its body with it, a sentence under the bar in the body size and the meta ink, before its first Section, standing over the empty shape too; while its read waits it paints a sentence's line, and an empty or ended one draws nothing.
 
 A Pane with no `empty` leaves its empty read to its Sections, which draw their own. A record that is not there is `node_modules/@slotform/ui-core/guide/frames.md#a-record-that-is-not-there`; on the web its missing shape is an empty's one form, the sentence in the meta ink over the way back as an outlined button, both centred. The page for an unknown address is a record's Pane titled "Not found"; under a record's Pane it is that Pane's body, the missing sentence.
 

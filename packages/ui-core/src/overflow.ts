@@ -1,4 +1,4 @@
-import { PAGE_TITLE_FLOOR } from "./roster/pane.ts";
+import { PAGE_ACT_WIDTH, PAGE_TITLE_FLOOR } from "./roster/pane.ts";
 import { PILL_WIDTH } from "./roster/picker.ts";
 import { ROW_TEXT_FLOOR } from "./roster/row.ts";
 import { sizeOf, sizePx, spacingOf, widthPx } from "./scales.ts";
@@ -86,18 +86,27 @@ export function trailWhole(size = KNOB_DEFAULTS.size): number {
 	return besideTitle(trail, "desktop", size);
 }
 
-const BAR_CONTROLS = 3;
+const BAR_GLYPHS = 2;
 const BAR_GAPS = 4;
-export function contextWhole(size = KNOB_DEFAULTS.size): number {
+function barWhole(act: (density: Density) => number, size: number): number {
 	return Math.max(
 		...DENSITIES.map((density) => {
 			const held =
-				BAR_CONTROLS * sizePx(density, "control", size) +
+				BAR_GLYPHS * sizePx(density, "control", size) +
+				act(density) +
 				widthPx(PILL_WIDTH, size) +
 				BAR_GAPS * spacingOf(density, "gap", size);
 			return besideTitle(held, density, size);
 		}),
 	);
+}
+
+export function contextWhole(size = KNOB_DEFAULTS.size): number {
+	return barWhole((density) => sizePx(density, "control", size), size);
+}
+
+export function actLabelWhole(size = KNOB_DEFAULTS.size): number {
+	return barWhole(() => widthPx(PAGE_ACT_WIDTH, size), size);
 }
 
 export function actsStackedMax(size = KNOB_DEFAULTS.size): number {

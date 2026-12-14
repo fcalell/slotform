@@ -1,3 +1,4 @@
+import type { PxWidth } from "../tokens.ts";
 import type { Fact, OptionPick, Route, Run } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
 import { BAR_HEIGHT, ROWS_HOST, WIDE_SPANS } from "./shared.ts";
@@ -51,9 +52,12 @@ export const PAGE_BODY_OVER_FOOT = "pb-section";
 export const PAGE_BODY_UNDER_TOAST =
 	"in-[main:has([data-toast])]:pb-[calc(2*var(--spacing-control)+2*var(--spacing-gap)+2*var(--spacing-page))]";
 
-export const ROWS_MEASURED = `${ROWS_HOST} [grid-template-columns:fit-content(var(--container-measure-short))_minmax(0,1fr)_max(0px,calc(100%-var(--container-reading)))] col-span-2 *:col-span-2 ${WIDE_SPANS} gap-x-0`;
+export const ROWS_MEASURED = `${ROWS_HOST} [grid-template-columns:fit-content(var(--container-measure-short))_minmax(0,1fr)_max(0px,calc(100%-var(--body-measure)))] col-span-2 *:col-span-2 ${WIDE_SPANS} gap-x-0`;
 
 export const PAGE_TITLE_FLOOR = "min-w-2/5 basis-0";
+export const PAGE_ACT_WIDTH: PxWidth = "popover";
+export const PAGE_ACT = `min-w-0 max-w-${PAGE_ACT_WIDTH}`;
+export const PAGE_INTRO = "text-ink-meta";
 
 export const PAGE_BODY_UNDER_FLOAT =
 	"place-max-tablet:pb-[calc(var(--spacing-control)+2*var(--spacing-page))]";
