@@ -4,8 +4,7 @@ What a row holds and in what order, and the band over a group of rows. Part of t
 
 ## Rows
 
-One line on hairlines: its first-line box and the gap above and below it, at least `row` (32 px, 44 px on touch, at the default `size`), never a set height. The leading part is the type mark on its hue (`T`, `#`,
-`[]`, `{}`, `?`; or a status dot, an avatar), sized to itself in the row's gap rhythm; the
+One line on hairlines: its first-line box and the gap above and below it, at least `row` (32 px, 44 px on touch, at the default `size`), never a set height. The leading part is the type mark, the type's icon on its hue (or a status dot, an avatar), sized to itself in the row's gap rhythm; the
 name (in the mono where it is a machine name, the sans where it is a human one, [type](./face-type.md#type)),
 its description in the meta ink on the same line; the end group holds, in one
 order, an age or a count, a switch or a pick, the act (one icon, the rest in the more menu: the

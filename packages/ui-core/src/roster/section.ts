@@ -57,7 +57,7 @@ export interface RowItem<V extends string | null = string, Q = unknown> {
 	change?: ChangeKind;
 	/** What the row is, in the aligned column ahead of its text (a short phrase; wraps to the room its title leaves), at the body role in the meta ink; `{ code }` is a machine name (a key, a path) in the code role, in the meta ink too. */
 	label?: string | { code: string };
-	/** The row's leading mark: a glyph, a status, an avatar, a type's mark (its `label` names it) or a tick that chooses the row. */
+	/** The row's leading mark: a glyph, a status, an avatar, a type's mark (its icon in its family's chip, its `label` naming the type) or a tick that chooses the row. */
 	leading?: RowLeading;
 	/** What the row names (a short phrase; truncates, or wraps whole while `wrap`); a `{ code }` run is a machine name in the mono; the platform widens it to a `Datum`. */
 	title?: RowTitle;

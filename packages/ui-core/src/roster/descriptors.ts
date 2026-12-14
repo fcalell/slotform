@@ -115,7 +115,7 @@ export type RowLeading =
 	  }
 	| StatusMark
 	| { avatar: { name: string; src?: string } }
-	| { mark: string; family: ChipFamily; label?: string }
+	| { mark: IconName; family: ChipFamily; label: string }
 	| {
 			check: {
 				checked: boolean;

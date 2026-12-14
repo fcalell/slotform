@@ -40,7 +40,7 @@ selection.
 | `key` | the row's React key, unique across the sheet, a tree's children included; the label's text, then the title's, when none is given, so a row whose title is no words (a selection, a status) gives its own |
 | `change` | where the row stands in a change set (`added`, `changed`, `removed`, `unchanged`, `stale`): its mark at the row's start. Mark every row of a set, the untouched ones `unchanged`, so the titles line up |
 | `label` | what the row is, in the aligned label column (a short phrase, or `{ code }` for a machine name): the row is a fact of the record |
-| `leading` | the row's leading mark: `{ icon }`, a `StatusMark`, `{ avatar: { name, src? } }`, `{ mark, family, label? }` (a type's mark) or `{ check: { checked, onChange, blocked? } }` (a tick) |
+| `leading` | the row's leading mark: `{ icon }`, a `StatusMark`, `{ avatar: { name, src? } }`, `{ mark, family, label }` (a type's mark: an icon in its family's chip, `label` naming the type) or `{ check: { checked, onChange, blocked? } }` (a tick) |
 | `title` | what the row names (`RowTitle`), truncating unless `wrap`: words or runs (a `{ code }` run bare in the mono, a `{ quoted }` run in typographic quotes, a `{ strong }` run at 500); `{ code, copy: true }`, a copyable identifier in the mono with its copy act; `{ absent }`, the word for no value ("None", "Any") in the meta ink; or a `StatusMark`, its tone's mark and word plain at the title's start |
 | `facts` | what the row says of itself, one badge each ([facts](./facts.md)) |
 | `line` | the one sentence under the title, runs that wrap whole |

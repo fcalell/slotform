@@ -24,7 +24,7 @@ const ROW_TITLE = matrix({
 export const rowTitle = cva(ROW_TITLE.base, ROW_TITLE);
 
 const ROW_MARK = matrix({
-	base: "flex size-icon-control shrink-0 items-center justify-center rounded-chip whitespace-nowrap text-caption leading-caption font-semibold font-mono",
+	base: "flex size-icon-control shrink-0 items-center justify-center rounded-chip",
 	variants: {
 		family: {
 			red: "bg-chip-red-soft text-chip-red-ink",

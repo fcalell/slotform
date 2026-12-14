@@ -1,6 +1,6 @@
 import { Field } from "@base-ui/react/field";
 import { cn } from "@slotform/ui-core/cn";
-import type { RowLeading } from "@slotform/ui-core/descriptors";
+import type { IconName, RowLeading } from "@slotform/ui-core/descriptors";
 import { useWords } from "@slotform/ui-core/react/words";
 import { rowMark, TREE_BLEED, TREE_RAIL } from "@slotform/ui-core/roster/row";
 import type { ChipFamily, Words } from "@slotform/ui-core/tokens";
@@ -125,15 +125,9 @@ export function Leading(props: {
 function TypeMark({
 	leading,
 }: {
-	leading: { mark: string; family: ChipFamily; label?: string };
+	leading: { mark: IconName; family: ChipFamily; label: string };
 }) {
 	const { mark, family, label } = leading;
-	if (label === undefined)
-		return (
-			<span aria-hidden className={rowMark({ family })}>
-				{mark}
-			</span>
-		);
 	return (
 		<Named label={label}>
 			<span
@@ -141,7 +135,7 @@ function TypeMark({
 				aria-label={label}
 				className={cn(rowMark({ family }), NAMED_LEADING)}
 			>
-				{mark}
+				<Icon name={mark} fit="meta" />
 			</span>
 		</Named>
 	);
