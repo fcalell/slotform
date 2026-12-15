@@ -9,7 +9,8 @@ import {
 import { registerOperationContext } from "@slotform/api/client";
 import {
 	type EntityName,
-	handleMutationSuccess,
+	readsMeet,
+	recordedWrites,
 } from "@slotform/api/query-invalidation";
 import type { RouterClient, ScopedRouterClient } from "@slotform/api/types";
 import {
@@ -32,6 +33,7 @@ import {
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
+	isStreamQuery,
 	retryOnce,
 	watchUnheld,
 	withHold,
@@ -95,7 +97,14 @@ function createAutoInvalidationMutationCache(
 		onMutate: () => guardReach(getQueryClient()),
 		onSuccess: (_data, _variables, _onMutateResult, mutation) => {
 			if (mutation.meta?.skipAutoInvalidation) return;
-			handleMutationSuccess(getQueryClient(), mutation.options.mutationKey);
+			const client = getQueryClient();
+			const meets = readsMeet(recordedWrites(mutation.options.mutationKey));
+			void client.invalidateQueries({
+				predicate: (query) => meets(query) && isStreamQuery(query),
+			});
+			return client.invalidateQueries({
+				predicate: (query) => meets(query) && !isStreamQuery(query),
+			});
 		},
 	});
 }

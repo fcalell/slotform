@@ -13,13 +13,15 @@ interface EntityEntry {
 	writes: string[];
 }
 
+export interface InvalidatableQuery {
+	queryKey: readonly unknown[];
+	meta?: Record<string, unknown> | undefined;
+}
+
 export interface InvalidatableQueryClient {
 	invalidateQueries(filters: {
-		predicate: (query: {
-			queryKey: readonly unknown[];
-			meta?: Record<string, unknown> | undefined;
-		}) => boolean;
-	}): unknown;
+		predicate: (query: InvalidatableQuery) => boolean;
+	}): Promise<void>;
 }
 
 function declaredReads(
@@ -64,33 +66,32 @@ export function captureEntityHeaders(pathKey: string, headers: Headers): void {
 	entries.set(pathKey, entry);
 }
 
-/** Invalidates every cached query whose recorded or declared (`meta.reads`) reads intersect `writes`. */
+/** Whether a query's recorded or declared (`meta.reads`) reads meet `writes`. */
+export function readsMeet(
+	writes: readonly string[],
+): (query: InvalidatableQuery) => boolean {
+	const writeSet = new Set<string>(writes);
+	return (query) => {
+		const pathKey = pathKeyFromOperationKey(query.queryKey);
+		const reads =
+			declaredReads(query.meta) ??
+			(pathKey ? entries.get(pathKey)?.reads : undefined);
+		return reads?.some((entity) => writeSet.has(entity)) ?? false;
+	};
+}
+
+/** Invalidates every cached query whose reads meet `writes`; resolves once the active ones have refetched. */
 export function invalidateForWrites(
 	queryClient: InvalidatableQueryClient,
 	writes: readonly EntityName[],
-): void {
-	if (writes.length === 0) return;
-	const writeSet = new Set<string>(writes);
-
-	queryClient.invalidateQueries({
-		predicate: (query) => {
-			const pathKey = pathKeyFromOperationKey(query.queryKey);
-			const reads =
-				declaredReads(query.meta) ??
-				(pathKey ? entries.get(pathKey)?.reads : undefined);
-			return reads?.some((entity) => writeSet.has(entity)) ?? false;
-		},
-	});
+): Promise<void> {
+	return queryClient.invalidateQueries({ predicate: readsMeet(writes) });
 }
 
-/** Looks up the writes recorded for `mutationKey`'s pathKey and invalidates for them. No-op when nothing was recorded. */
-export function handleMutationSuccess(
-	queryClient: InvalidatableQueryClient,
+/** The writes recorded for `mutationKey`'s procedure from its last response; none when nothing was recorded. */
+export function recordedWrites(
 	mutationKey: readonly unknown[] | undefined,
-): void {
+): readonly string[] {
 	const pathKey = pathKeyFromOperationKey(mutationKey);
-	if (!pathKey) return;
-	const writes = entries.get(pathKey)?.writes;
-	if (!writes || writes.length === 0) return;
-	invalidateForWrites(queryClient, writes);
+	return (pathKey ? entries.get(pathKey)?.writes : undefined) ?? [];
 }

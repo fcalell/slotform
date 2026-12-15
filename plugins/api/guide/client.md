@@ -75,7 +75,8 @@ if (project.isError) return isNotFound(project.error) ? <ProjectNotFound /> : <P
 ## Cache invalidation
 
 Write no invalidation code. A successful mutation invalidates every cached query whose `reads`
-meet its `writes`, so the procedures declare both and the screens declare nothing.
+meet its `writes`, so the procedures declare both and the screens declare nothing. The mutation
+resolves once the active ones have refetched.
 
 - A query that never declared `reads` never invalidates on its own.
 - A mutation that owns every cache it changes opts out with `meta: { skipAutoInvalidation: true }`.

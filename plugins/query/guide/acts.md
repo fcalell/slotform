@@ -31,8 +31,9 @@ const add = {
   read's `meta.reach` says the server is out of reach (`ws.connection` from
   `@slotform/node/client`). A `mutationCache` you supply yourself must call
   `guardReach(client)` in its `onMutate`.
-- Invalidation is not awaited, so what the act changed shows through the reads it refetches (their
-  busy mark); there is no done mark.
+- The mutation's promise resolves once the active reads its writes meet have refetched, so an
+  act's `done` and its sheet's close land on the screen the act changed. A stream read it meets
+  restarts without holding the act.
 
 In dev, `QueryProvider` checks the two ways an act goes unseen with `console.error`: a mutation an
 `onAct` started that returned no promise (the act would read as done at once), and a mutation that
