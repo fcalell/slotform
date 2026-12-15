@@ -37,7 +37,7 @@ latest release together. Never edit a spec or the lockfile by hand.
   CLI's version.
 - `tsconfig.json` (and, for an app with a worker, `tsconfig.app.json`, `tsconfig.worker.json`
 ), `biome.json`, `.editorconfig`, `.gitignore` and `slotform.config.ts`, each only when
-  missing, and the line in `CLAUDE.md` that imports `.slotform/guide.md`. A plugin a picked plugin requires is picked with it. When a plugin needs exactly one
+  missing, and the line in `AGENTS.md` that imports `.slotform/guide.md`, and the line in `CLAUDE.md` that imports `AGENTS.md`. A plugin a picked plugin requires is picked with it. When a plugin needs exactly one
   of several (the API needs a server target, cloudflare or node), init asks which; init run
   with flags or without a terminal, and `slotform add`, take the plugin's default, cloudflare for
   the API.

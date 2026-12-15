@@ -80,7 +80,7 @@ script or tsconfig `include` that names the file names the new one.
 
 The generated folder is `.slotform/`. The name moves in `.gitignore`, in each tsconfig `include`
 and `paths` entry (`.slotform/*.d.ts`, `.slotform/worker`), in `biome.json`'s `extends`
-(`./.slotform/biome.json`) and in the `CLAUDE.md` import line, which reads `@.slotform/guide.md`.
+(`./.slotform/biome.json`) and in the `AGENTS.md` import line, which reads `@.slotform/guide.md`.
 The old `.stack/` folder is deleted; `slotform generate` writes the new one.
 
 **Check:** `git grep -n -E '(^|[^A-Za-z0-9_])\.stack([^A-Za-z0-9_-]|$)'`

@@ -42,8 +42,11 @@ import {
 	writeIfMissingString,
 } from "../lib/scaffold.ts";
 import { slotformPluginSpecs } from "../lib/slotform-packages.ts";
+import {
+	AGENT_INSTRUCTIONS,
+	withImport,
+} from "../templates/agent-instructions.ts";
 import { biomeTemplate } from "../templates/biome.ts";
-import { claudeMdTemplate } from "../templates/claude-md.ts";
 import { editorconfigTemplate } from "../templates/editorconfig.ts";
 import { gitignoreTemplate } from "../templates/gitignore.ts";
 import { packageJsonTemplate } from "../templates/package-json.ts";
@@ -229,7 +232,7 @@ export async function scaffold(
 	}
 	announceCreated(createdBase);
 	const written = [...createdBase];
-	writeClaudeMd(dir);
+	writeAgentInstructions(dir);
 
 	const pluginAnswers = await askPrompts(
 		promptGraph,
@@ -311,12 +314,15 @@ function formatWritten(
 	}
 }
 
-function writeClaudeMd(dir: string): void {
-	const path = join(dir, "CLAUDE.md");
-	const content = claudeMdTemplate(
-		existsSync(path) ? readFileSync(path, "utf8") : null,
-	);
-	if (content === null) return;
-	writeFileSync(path, content);
-	log.success("Imported Slotform's guide in CLAUDE.md");
+function writeAgentInstructions(dir: string): void {
+	for (const { file, imports } of AGENT_INSTRUCTIONS) {
+		const path = join(dir, file);
+		const content = withImport(
+			existsSync(path) ? readFileSync(path, "utf8") : null,
+			imports,
+		);
+		if (content === null) continue;
+		writeFileSync(path, content);
+		log.success(`Imported ${imports} in ${file}`);
+	}
 }
