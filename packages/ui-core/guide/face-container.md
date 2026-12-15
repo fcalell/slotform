@@ -21,7 +21,7 @@ that is a scope (the project) carries its own switcher under its label, its plac
 following the pick; the places scroll between the bar and the footer group, which stay in
 place, so none is ever clipped; settings and exits stand in the footer group. The current place carries the
 current bar ([current](./face-surfaces.md#current)) and a 6 percent white wash. The mark stands on the Gates as a lockup. The sidebar
-is one tree: the plain places, then each group under its section label, which folds it, then the footer group; only the group that holds the current place stands open until the viewer opens or folds one. Hidden by the act at its foot, the
+is one tree: the plain places, then each group under its section label, which folds it, then the footer group; only the group that holds the current place stands open until the viewer opens or folds one. A folded group keeps its places in sight: under its label, their names on one line at the meta size and ink, a dot between each two, wrapping and truncating none, each a link that takes the body ink and an underline under the pointer. Hidden by the act at its foot, the
 sidebar leaves the page the whole width, and hovering the window's start edge floats it over the page at full height, raised on a hairline and a shadow; on touch
 the places open in a drawer from the start edge at the sidebar's width over the scrim.
 

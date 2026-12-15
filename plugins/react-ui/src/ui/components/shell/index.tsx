@@ -26,6 +26,8 @@ import {
 	SHELL_DRAWER,
 	SHELL_FOOT,
 	SHELL_GROUP_LABEL,
+	SHELL_GROUP_NAME,
+	SHELL_GROUP_NAMES,
 	SHELL_INSET,
 	SHELL_LAYER,
 	SHELL_LOCKUP,
@@ -46,7 +48,7 @@ import { PlaceTrail, ShellMenu } from "../../lib/container.ts";
 import { useDocked, useFolds } from "../../lib/folds.ts";
 import { type AppLockup, useLockup } from "../../lib/lockup.tsx";
 import { useTouch } from "../../lib/media.ts";
-import { isPage, navigate, useRoute } from "../../lib/navigate.ts";
+import { follow, isPage, navigate, useRoute } from "../../lib/navigate.ts";
 import { PAINT_BOX, Painted } from "../../lib/paint.tsx";
 import { PortalContainer } from "../../lib/portal.ts";
 import { FrameBody } from "../../lib/read.tsx";
@@ -54,7 +56,14 @@ import { SHEET_BACKDROP } from "../../lib/walk-classes.ts";
 import { Button } from "../button/index.tsx";
 import { ContainerHost, ContainerMain } from "./host.tsx";
 import { Panes } from "./panes.tsx";
-import { LABEL, NAV_ROW_BOX, placeGlyph, placeLabel } from "./row.ts";
+import {
+	LABEL,
+	NAV_ROW_BOX,
+	onTrail,
+	placeCurrent,
+	placeGlyph,
+	placeLabel,
+} from "./row.ts";
 import { type Switcher, SwitcherPick } from "./switcher.tsx";
 import { PlaceTree } from "./tree.tsx";
 
@@ -76,9 +85,11 @@ const DRAWER = "flex focus-visible:outline-none";
 const HEADING =
 	"flex items-center gap-gap w-full text-start rounded-row focus-ring-inside";
 const ACT = "w-full text-start";
+const NAME_ITEM = "inline";
+const NAME_GAP = "\u00a0· ";
 const PEEK_LEAVE = 300;
 
-/** A group of places under its caption, which folds it; a group the viewer never folded or opened stands open while the current place is in it. */
+/** A group of places under its caption, which folds it; a group the viewer never folded or opened stands open while the current place is in it, and a folded one names its top-level places under its caption, each a link. */
 export interface ShellPlainGroup {
 	/** The group's caption (a word; truncates), its section's name, which folds it. */
 	label: string;
@@ -86,7 +97,7 @@ export interface ShellPlainGroup {
 	places: Datum<readonly PlaceSpec[]>;
 }
 
-/** A group of places that follow what its switcher shows: its `label` is its caption, which folds it as any group's, the switcher stands under the caption over the places, and a switch keeps the viewer on the same place of the new option. */
+/** A group of places that follow what its switcher shows: its `label` is its caption, which folds it as any group's, the switcher stands under the caption over the places, folded it names the places of the option its switcher shows, and a switch keeps the viewer on the same place of the new option. */
 export interface ShellSwitchedGroup extends Omit<Switcher, "onChange"> {
 	/** The places of an option, by its `value`: every option's places follow the same template, so the place at one index is the same place under each. */
 	places: (option: string) => readonly PlaceSpec[];
@@ -110,6 +121,9 @@ export interface ShellProps extends Closed {
 	/** The route's Panes, in order: each deeper one a step into what the one before it lists. */
 	children?: ReactNode;
 }
+
+const holds = (spec: PlaceSpec, route: string | undefined) =>
+	flatPlaces([spec]).some((one) => one.route === route);
 
 function placesOf(group: ShellGroup): Datum<readonly PlaceSpec[]> {
 	if (!("options" in group)) return group.places;
@@ -153,10 +167,8 @@ export function Shell({
 	const close = () => setOpenAt(undefined);
 	const lead = leadOf(switcher, lockup);
 	const onPlace = touch ? close : undefined;
-	const holds = (spec: PlaceSpec) =>
-		flatPlaces([spec]).some((one) => one.route === route);
 	const keep = (index: number, group: ShellSwitchedGroup) => (next: string) => {
-		const kept = (held[index] ?? []).findIndex(holds);
+		const kept = (held[index] ?? []).findIndex((spec) => holds(spec, route));
 		const then = group.places(next);
 		const target = [then[kept], ...then].find((one) => isPage(one?.route));
 		return target && navigate(target.route);
@@ -182,7 +194,10 @@ export function Shell({
 		<FoldedGroup
 			key={group.label}
 			label={group.label}
-			current={(held[index] ?? []).some(holds)}
+			places={held[index] ?? []}
+			route={route}
+			trail={trail}
+			onPlace={onPlace}
 		>
 			{"options" in group ? (
 				<SwitcherPick switcher={{ ...group, onChange: keep(index, group) }} />
@@ -371,14 +386,48 @@ function SidebarAct(props: {
 
 function FoldedGroup(props: {
 	label: string;
-	current: boolean;
+	places: readonly PlaceSpec[];
+	route: string | undefined;
+	trail: readonly PlaceSpec[];
+	onPlace?: () => void;
 	children: ReactNode;
 }) {
-	const { label, current, children } = props;
+	const { label, places, route, trail, onPlace, children } = props;
+	const current = places.some((spec) => holds(spec, route));
 	const id = useId();
 	const { chosen, choose } = useFolds();
 	const key = `group:${label}`;
 	const open = chosen[key] ?? current;
+	const names =
+		places.length > 0 ? (
+			<ul className={cn(text({ role: "meta" }), SHELL_GROUP_NAMES)}>
+				{places.map((spec, at) => (
+					<li key={spec.route} className={NAME_ITEM}>
+						{at > 0 ? <span aria-hidden>{NAME_GAP}</span> : null}
+						<a
+							href={spec.route}
+							aria-current={placeCurrent(
+								spec.route === route,
+								onTrail(trail, spec.route),
+							)}
+							onClick={(event) => {
+								if (!isPage(spec.route)) {
+									event.preventDefault();
+									choose(key, true);
+									choose(spec.route, true);
+									return;
+								}
+								follow(event);
+								onPlace?.();
+							}}
+							className={SHELL_GROUP_NAME}
+						>
+							{spec.label}
+						</a>
+					</li>
+				))}
+			</ul>
+		) : null;
 	return (
 		<section aria-labelledby={id} className={GROUP}>
 			<button
@@ -393,7 +442,7 @@ function FoldedGroup(props: {
 					<Turn name="ChevronDown" turned={!open} by="quarter" />
 				</span>
 			</button>
-			{open ? children : null}
+			{open ? children : names}
 		</section>
 	);
 }

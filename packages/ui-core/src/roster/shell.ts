@@ -71,6 +71,8 @@ export const SHELL_LOCKUP = "size-icon object-contain";
 export const SHELL_PLACES = "grow min-h-0 overflow-y-auto gap-stack";
 export const SHELL_FOOT = "shrink-0 pt-stack";
 export const SHELL_GROUP_LABEL = `px-pad pb-gap ${CAPTION_LABEL}`;
+export const SHELL_GROUP_NAMES = "px-pad pb-gap";
+export const SHELL_GROUP_NAME = `rounded-row hover:text-ink-body hover:underline aria-[current]:text-ink-body ${ANSWER}`;
 export const PLACE_NEST =
 	"shrink-0 self-stretch w-[calc(var(--level)*var(--spacing-stack)-var(--spacing-gap))] bg-[image:repeating-linear-gradient(to_right,transparent_0,transparent_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2),transparent_calc(var(--spacing-icon)/2),transparent_var(--spacing-stack))]";
 export const SHELL_LAYER = "dark bg-surface pt-safe pb-safe";

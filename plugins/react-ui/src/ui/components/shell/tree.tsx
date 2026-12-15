@@ -15,7 +15,9 @@ import { follow, isPage } from "../../lib/navigate.ts";
 import type { VarStyle } from "../../lib/style.ts";
 import {
 	NAV_ROW_BOX,
+	onTrail,
 	PLACE_COUNT,
+	placeCurrent,
 	placeGlyph,
 	placeLabel,
 	ROW_SELECTED_PRESS,
@@ -131,7 +133,7 @@ export function PlaceTree(props: {
 					open={each.open}
 					tabbable={index === stop}
 					current={each.key === route}
-					onPath={trail.some((one) => one.route === each.key)}
+					onPath={onTrail(trail, each.key)}
 					onToggle={() => choose(each.key, !each.open)}
 					onPlace={onPlace}
 				/>
@@ -164,7 +166,6 @@ function TreeRow(props: {
 	);
 	const state = current ? "selected" : "rest";
 	const ink = current || onPath ? "selected" : "rest";
-	const stepped = onPath ? "true" : undefined;
 	const folder = branch && !isPage(spec.route);
 	const level: VarStyle = { "--level": props.depth };
 	return (
@@ -175,7 +176,7 @@ function TreeRow(props: {
 			aria-setsize={props.size}
 			aria-posinset={props.place}
 			aria-expanded={branch ? open : undefined}
-			aria-current={current ? "page" : stepped}
+			aria-current={placeCurrent(current, onPath)}
 			data-key={spec.route}
 			{...mark}
 			{...hold}
