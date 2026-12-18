@@ -1,22 +1,36 @@
 import { relative } from "node:path";
 import { log } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
-import { type PublishReport, publishOutputs } from "../lib/outputs.ts";
+import {
+	type Output,
+	type PublishReport,
+	publishOutputs,
+} from "../lib/outputs.ts";
 import { loadProject, type Project } from "../lib/project.ts";
+
+export async function artifactOutputs(project: Project): Promise<Output[]> {
+	return (await project.graph.entries(cliSlots.artifactFiles)).map(
+		({ plugin, value }) => ({ ...value, plugin }),
+	);
+}
+
+export async function reservedOutputs(project: Project): Promise<string[]> {
+	const scaffolds = await project.graph.resolve(cliSlots.initScaffolds);
+	return [
+		relative(project.root, project.config),
+		...scaffolds.map((s) => s.target),
+	];
+}
 
 export async function generateProject(
 	project: Project,
 	{ adopt = false }: { adopt?: boolean } = {},
 ): Promise<PublishReport> {
 	const { graph } = project;
-	const scaffolds = await graph.resolve(cliSlots.initScaffolds);
 	const report = await publishOutputs(
 		project.root,
 		[
-			async () =>
-				(await graph.entries(cliSlots.artifactFiles)).map(
-					({ plugin, value }) => ({ ...value, plugin }),
-				),
+			() => artifactOutputs(project),
 			async () =>
 				(
 					await Promise.all(
@@ -28,13 +42,7 @@ export async function generateProject(
 					)
 				).flat(),
 		],
-		{
-			adopt,
-			reserved: [
-				relative(project.root, project.config),
-				...scaffolds.map((s) => s.target),
-			],
-		},
+		{ adopt, reserved: await reservedOutputs(project) },
 	);
 	if (report.replaced.length > 0) {
 		log.warn(`Replaced with generated content: ${report.replaced.join(", ")}`);

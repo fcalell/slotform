@@ -3,14 +3,12 @@ import { basename, join, relative } from "node:path";
 import { api } from "@slotform/api";
 import { isLocalOrigin } from "@slotform/api/local-origin";
 import type { ContributionCtx, Slot } from "@slotform/cli";
-import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
+import { GENERATED_DIR, plugin, slot, slotsOf } from "@slotform/cli";
 import type { TsTypeRef } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { writeOutput } from "@slotform/cli/outputs";
-import { screens } from "@slotform/screens";
-import { nodeWatchArgs, startServer } from "@slotform/screens/node";
-import { FIXTURE_PREFIX } from "@slotform/screens/serve";
-import { vite } from "@slotform/vite";
+import type { screens } from "@slotform/screens";
+import type { vite } from "@slotform/vite";
 import { generateServiceBarrel, hasServiceFiles } from "./node/barrel.ts";
 import { bundleServer } from "./node/bundle.ts";
 import { aggregateServer, bundleDir } from "./node/codegen.ts";
@@ -95,10 +93,24 @@ const serverInputs = {
 	worker: api.slots.workerSource,
 	prefixes: api.slots.routePrefixes,
 	origins: api.slots.cors,
-	staticRoot: vite.slots.outDir,
-	clientHeaders: vite.slots.clientHeaders,
 	boot: bootEntries,
 };
+
+const viteSlots = slotsOf<typeof vite>("vite");
+const screensSlots = slotsOf<typeof screens>("screens");
+
+interface Web {
+	staticRoot: string | null;
+	clientHeaders: Record<string, string>;
+}
+
+async function webOf(ctx: ContributionCtx): Promise<Web> {
+	if (!ctx.has("vite")) return { staticRoot: null, clientHeaders: {} };
+	return {
+		staticRoot: await ctx.resolve(viteSlots.outDir),
+		clientHeaders: await ctx.resolve(viteSlots.clientHeaders),
+	};
+}
 
 function serverPayload(
 	inp: {
@@ -108,6 +120,7 @@ function serverPayload(
 			? T
 			: never;
 	},
+	web: Web,
 	bundle: boolean,
 ): CodegenServerPayload | null {
 	const hasWorker = inp.worker !== null;
@@ -123,8 +136,8 @@ function serverPayload(
 		bounds: inp.bounds,
 		hasWorker,
 		workerPaths: inp.prefixes,
-		staticRoot: inp.staticRoot,
-		clientHeaders: inp.clientHeaders,
+		staticRoot: web.staticRoot,
+		clientHeaders: web.clientHeaders,
 		hasConsumerServices,
 		services: inp.entries,
 		boot: inp.boot,
@@ -136,8 +149,8 @@ const serverBundleSource = slot.derived({
 	source: SOURCE,
 	name: "serverBundleSource",
 	inputs: serverInputs,
-	compute: (inp): string | null => {
-		const payload = serverPayload(inp, true);
+	compute: async (inp, ctx): Promise<string | null> => {
+		const payload = serverPayload(inp, await webOf(ctx), true);
 		return payload === null ? null : aggregateServer(payload);
 	},
 });
@@ -150,7 +163,7 @@ const serverSource = slot.derived({
 		queue: api.slots.queueHandler,
 		scheduled: api.slots.scheduledHandler,
 	},
-	compute: async (inp): Promise<string | null> => {
+	compute: async (inp, ctx): Promise<string | null> => {
 		for (const mount of [inp.queue, inp.scheduled]) {
 			if (mount !== null) {
 				const file = `src/worker/${mount.identifier}.ts`;
@@ -159,7 +172,7 @@ const serverSource = slot.derived({
 				);
 			}
 		}
-		const payload = serverPayload(inp, false);
+		const payload = serverPayload(inp, await webOf(ctx), false);
 		return payload === null ? null : aggregateServer(payload);
 	},
 });
@@ -252,7 +265,7 @@ export const node = plugin("node", {
 		cliSlots.buildSteps.contribute(async (ctx) => {
 			const source = await ctx.resolve(self.slots.serverBundleSource);
 			if (source === null) return undefined;
-			const staticRoot = await ctx.resolve(vite.slots.outDir);
+			const { staticRoot } = await webOf(ctx);
 			const copies = (await ctx.resolve(self.slots.bootEntries)).flatMap(
 				(entry) => entry.copy ?? [],
 			);
@@ -279,19 +292,24 @@ export const node = plugin("node", {
 			};
 		}),
 
-		screens.slots.serveTargets.contribute(async (ctx) => {
+		screensSlots.serveTargets.contribute(async (ctx) => {
 			if ((await ctx.resolve(api.slots.workerSource)) === null)
 				return undefined;
 			const entries = await ctx.resolve(self.slots.services);
 			const consumer = await ctx.resolve(self.slots.consumerServices);
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
 			const bounds = await ctx.resolve(self.slots.serverBounds);
-			const headers = await ctx.resolve(vite.slots.clientHeaders);
+			const { clientHeaders: headers } = await webOf(ctx);
 			const declared = await ctx.resolve(api.slots.env);
 			const boot = await ctx.resolve(self.slots.bootEntries);
 			return {
 				name: "node",
 				async start(serve) {
+					const [{ nodeWatchArgs, startServer }, { FIXTURE_PREFIX }] =
+						await Promise.all([
+							import("@slotform/screens/node"),
+							import("@slotform/screens/serve"),
+						]);
 					const id = basename(serve.dir);
 					const worker = `serve-${id}.worker.ts`;
 					const server = `serve-${id}.server.ts`;
@@ -387,7 +405,7 @@ export const node = plugin("node", {
 			return `http://localhost:${port}`;
 		}),
 
-		vite.slots.serverProxy.contribute(async (ctx) => {
+		viteSlots.serverProxy.contribute(async (ctx) => {
 			const port = await ctx.resolve(self.slots.serverPort);
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
 			const target = `http://localhost:${port}`;
@@ -397,7 +415,7 @@ export const node = plugin("node", {
 			];
 		}),
 
-		screens.slots.handlerModules.contribute(() => "@slotform/node/screens"),
+		screensSlots.handlerModules.contribute(() => "@slotform/node/screens"),
 
 		cliSlots.devWatchers.contribute((ctx: ContributionCtx) => ({
 			name: "services",

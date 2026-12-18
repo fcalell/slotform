@@ -2,14 +2,14 @@ import type { PluginRuntimeEntry } from "@slotform/api";
 import { api } from "@slotform/api";
 import { RESERVED_SLUGS, slugify } from "@slotform/api/lib/slugify";
 import type { ContributionCtx } from "@slotform/cli";
-import { callback, GENERATED_DIR, plugin, slot } from "@slotform/cli";
+import { callback, GENERATED_DIR, plugin, slot, slotsOf } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { literalToProps } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
-import { cloudflare } from "@slotform/cloudflare";
+import type { cloudflare } from "@slotform/cloudflare";
 import { db } from "@slotform/db";
-import { react } from "@slotform/react";
-import { screens } from "@slotform/screens";
+import type { react } from "@slotform/react";
+import type { screens } from "@slotform/screens";
 import { defaultOrgStatements } from "./access.ts";
 import type { AuthClientOptions, OrganizationAccess } from "./client.ts";
 import { tableSetsOf } from "./schema/sets.ts";
@@ -21,6 +21,10 @@ import {
 	type ResolvedAuthOptions,
 	resolveSocialProviders,
 } from "./types.ts";
+
+const cloudflareSlots = slotsOf<typeof cloudflare>("cloudflare");
+const reactSlots = slotsOf<typeof react>("react");
+const screensSlots = slotsOf<typeof screens>("screens");
 
 const SOURCE = "auth";
 
@@ -306,9 +310,9 @@ export const auth = plugin("auth", {
 			};
 		}),
 
-		cloudflare.slots.compatibilityFlags.contribute(() => "nodejs_compat"),
+		cloudflareSlots.compatibilityFlags.contribute(() => "nodejs_compat"),
 
-		cloudflare.slots.bindings.contribute(() => [
+		cloudflareSlots.bindings.contribute(() => [
 			{
 				kind: "rate_limiter" as const,
 				binding: self.options.rateLimiter.ip.binding,
@@ -373,7 +377,7 @@ export const auth = plugin("auth", {
 				: AUTH_PREFIX,
 		),
 
-		screens.slots.serveEnv.contribute(() => ({ url }) => ({
+		screensSlots.serveEnv.contribute(() => ({ url }) => ({
 			[self.options.appUrlVar]: url,
 			...(self.options.emailOtp === false
 				? {}
@@ -383,12 +387,12 @@ export const auth = plugin("auth", {
 					}),
 		})),
 
-		screens.slots.serveControls.contribute(() =>
+		screensSlots.serveControls.contribute(() =>
 			self.options.emailOtp === false ? undefined : "@slotform/auth/serve",
 		),
 
-		screens.slots.handlerModules.contribute(() => "@slotform/auth/screens"),
-		screens.slots.fixtureModules.contribute(
+		screensSlots.handlerModules.contribute(() => "@slotform/auth/screens"),
+		screensSlots.fixtureModules.contribute(
 			() => "@slotform/auth/screens-fixtures",
 		),
 
@@ -407,7 +411,7 @@ export const auth = plugin("auth", {
 		),
 
 		self.slots.reservedSlugs.contribute((ctx) =>
-			ctx.has("react") ? ctx.resolve(react.slots.topLevelRoutes) : undefined,
+			ctx.has("react") ? ctx.resolve(reactSlots.topLevelRoutes) : undefined,
 		),
 
 		self.slots.clientFlags.contribute(() => ({

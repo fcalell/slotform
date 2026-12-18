@@ -311,18 +311,9 @@ importers:
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
-      '@slotform/cloudflare':
-        specifier: workspace:^
-        version: link:../cloudflare
       '@slotform/db':
         specifier: workspace:^
         version: link:../db
-      '@slotform/react':
-        specifier: workspace:^
-        version: link:../react
-      '@slotform/screens':
-        specifier: workspace:^
-        version: link:../screens
       ws:
         specifier: ^8.23.0
         version: 8.23.0
@@ -345,6 +336,15 @@ importers:
       '@react-native-google-signin/google-signin':
         specifier: ^17.0.0
         version: 17.0.0(expo@58.0.25)(react-native@0.88.1(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@slotform/cloudflare':
+        specifier: workspace:^
+        version: link:../cloudflare
+      '@slotform/react':
+        specifier: workspace:^
+        version: link:../react
+      '@slotform/screens':
+        specifier: workspace:^
+        version: link:../screens
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config
@@ -384,19 +384,19 @@ importers:
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
-      '@slotform/screens':
-        specifier: workspace:^
-        version: link:../screens
-      '@slotform/vite':
-        specifier: workspace:^
-        version: link:../vite
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
     devDependencies:
+      '@slotform/screens':
+        specifier: workspace:^
+        version: link:../screens
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config
+      '@slotform/vite':
+        specifier: workspace:^
+        version: link:../vite
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -501,18 +501,9 @@ importers:
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
-      '@slotform/query':
-        specifier: workspace:^
-        version: link:../query
-      '@slotform/screens':
-        specifier: workspace:^
-        version: link:../screens
       '@slotform/ui-core':
         specifier: workspace:^
         version: link:../../packages/ui-core
-      '@slotform/vite':
-        specifier: workspace:^
-        version: link:../vite
       ws:
         specifier: ^8.23.0
         version: 8.23.0
@@ -520,9 +511,18 @@ importers:
       '@biomejs/biome':
         specifier: ^2.6.8
         version: 2.6.8
+      '@slotform/query':
+        specifier: workspace:^
+        version: link:../query
+      '@slotform/screens':
+        specifier: workspace:^
+        version: link:../screens
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config
+      '@slotform/vite':
+        specifier: workspace:^
+        version: link:../vite
       '@tanstack/react-query':
         specifier: ^5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)

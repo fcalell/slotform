@@ -99,6 +99,16 @@ const COMMANDS: Record<string, CoreCommand> = {
 			await generate(configOf(values), env, { adopt: values.adopt === true });
 		},
 	},
+	inspect: {
+		usage: "slotform inspect",
+		summary: "Show the resolved project, its owners and outputs",
+		help: "Resolve the project and show its plugins, integrations, the files the app owns,\n  the dependencies the plugins declare and the state of every generated output.\n  Writes nothing.",
+		positionals: { min: 0, max: 0 },
+		run: async ({ values }) => {
+			const { inspect } = await import("./commands/inspect.ts");
+			await inspect(configOf(values), env);
+		},
+	},
 	recover: {
 		usage: "slotform recover [--force]",
 		summary: "Undo an interrupted add, remove or init",
@@ -180,6 +190,7 @@ const COMMANDS: Record<string, CoreCommand> = {
 				name,
 				package: string(values.package),
 				dir: string(values.dir),
+				env,
 			});
 		},
 	},
@@ -253,7 +264,6 @@ async function main(): Promise<void> {
 	}
 
 	const commandName = words[1];
-	if (!commandName) usage();
 	const configPath = configOf(
 		parseArgs({ args: argv, strict: false, options: GLOBAL_OPTIONS })
 			.values as Values,
@@ -267,6 +277,21 @@ async function main(): Promise<void> {
 
 	const cwd = process.cwd();
 	const project = await loadProject({ configPath, cwd, env });
+	if (!commandName) {
+		const owner = project.plugin(command);
+		if (!owner) usage();
+		const lines = Object.entries(owner.cli.commands).map(
+			([name, cmd]) =>
+				`  slotform ${command} ${name}`.padEnd(COLUMN) + cmd.description,
+		);
+		log.info(
+			lines.length > 0
+				? `Usage:\n${lines.join("\n")}`
+				: `${command} has no commands.`,
+		);
+		if (!help) process.exit(EXIT.usage);
+		return;
+	}
 	const match = findPluginCommand(
 		project.plugins.map((p) => p.cli),
 		command,

@@ -231,12 +231,16 @@ export const react = plugin("react", {
 
 	dependencies: {
 		"@tanstack/react-router": "^1.170.46",
+		react: "^19.3.0",
+		"react-dom": "^19.3.0",
 	},
 	devDependencies: {
 		"@babel/core": "^7.29.13",
 		"@rolldown/plugin-babel": "^0.3.1",
 		"@tanstack/router-generator": "^1.168.0",
 		"@tanstack/router-plugin": "^1.169.0",
+		"@types/react": "^19.3.0",
+		"@types/react-dom": "^19.3.0",
 		"@vitejs/plugin-react": "^6.3.0",
 		"babel-plugin-react-compiler": "^1.0.0",
 	},

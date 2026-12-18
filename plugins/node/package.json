@@ -55,7 +55,7 @@
 		"LICENSE"
 	],
 	"scripts": {
-		"build": "tsc -p tsconfig.build.json",
+		"build": "node ../../scripts/build.ts",
 		"prepare": "node ../../scripts/prepare.ts",
 		"check-types": "tsc --noEmit --pretty",
 		"clear": "rm -rf dist node_modules .turbo"
@@ -63,14 +63,14 @@
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
-		"@slotform/query": "workspace:^",
-		"@slotform/screens": "workspace:^",
-		"@slotform/vite": "workspace:^",
 		"@slotform/ui-core": "workspace:^",
 		"@hono/node-server": "^2.1.8",
 		"ws": "^8.23.0"
 	},
 	"peerDependencies": {
+		"@slotform/query": "workspace:^",
+		"@slotform/screens": "workspace:^",
+		"@slotform/vite": "workspace:^",
 		"@tanstack/react-query": "^5.107.1",
 		"esbuild": "^0.28.2",
 		"hono": "^4.13.19",
@@ -78,6 +78,15 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
+		"@slotform/query": {
+			"optional": true
+		},
+		"@slotform/screens": {
+			"optional": true
+		},
+		"@slotform/vite": {
+			"optional": true
+		},
 		"@tanstack/react-query": {
 			"optional": true
 		},
@@ -90,7 +99,10 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.8",
+		"@slotform/query": "workspace:^",
+		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
+		"@slotform/vite": "workspace:^",
 		"@tanstack/react-query": "^5.107.1",
 		"@types/node": "^26.6.6",
 		"@types/ws": "^8.18.2",

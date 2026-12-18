@@ -1,8 +1,12 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { log, outro } from "@clack/prompts";
 import { SlotformError } from "../lib/errors.ts";
-import { slotformWorkspaceRoot, toWorkspaceSpecs } from "../lib/install.ts";
+import {
+	slotformWorkspaceRoot,
+	toWorkspaceSpecs,
+	writeMemberManifest,
+} from "../lib/install.ts";
 import { TYPES_NODE_SPEC, TYPESCRIPT_SPEC } from "../lib/manifest.ts";
 import { toCamelCase } from "../lib/naming.ts";
 import { writeIfMissingString } from "../lib/scaffold.ts";
@@ -13,6 +17,7 @@ interface InitPluginOptions {
 	name: string;
 	package?: string;
 	dir?: string;
+	env: NodeJS.ProcessEnv;
 }
 
 interface PluginFilesOptions {
@@ -28,10 +33,6 @@ function pluginFiles(options: PluginFilesOptions): Array<[string, string]> {
 		.map((part) => (part ? part[0]?.toUpperCase() + part.slice(1) : part))
 		.join(" ");
 	const files: Array<[string, string]> = [
-		[
-			"package.json",
-			pluginPackageJsonTemplate({ name, packageName, workspace }),
-		],
 		["tsconfig.json", pluginTsconfigTemplate()],
 		["tsconfig.build.json", pluginTsconfigBuildTemplate()],
 		["src/index.ts", pluginIndexTemplate({ name, packageName, label })],
@@ -68,9 +69,18 @@ export async function initPlugin(options: InitPluginOptions): Promise<void> {
 	if (!existsSync(targetDir)) {
 		mkdirSync(targetDir, { recursive: true });
 	}
-	const workspace = slotformWorkspaceRoot(targetDir) !== null;
-
 	const created: string[] = [];
+	const hasManifest = existsSync(join(targetDir, "package.json"));
+	const workspace = hasManifest
+		? slotformWorkspaceRoot(targetDir, options.env) !== null
+		: writeMemberManifest(
+				targetDir,
+				options.env,
+				(member) =>
+					pluginPackageJsonTemplate({ packageName, workspace: member }),
+				writeFileSync,
+			);
+	if (!hasManifest) created.push("package.json");
 	for (const [path, content] of pluginFiles({
 		name,
 		packageName,
@@ -102,7 +112,6 @@ function toPascalCase(name: string): string {
 }
 
 interface PluginPackageJsonOptions {
-	name: string;
 	packageName: string;
 	workspace: boolean;
 }

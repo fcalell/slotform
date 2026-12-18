@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import {
+	type Dirent,
 	existsSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	renameSync,
+	rmdirSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -25,6 +28,7 @@ const journalSchema = z.object({
 			written: z.string().nullable().optional(),
 		}),
 	),
+	dirs: z.array(z.string()).optional(),
 });
 
 type Journal = z.infer<typeof journalSchema>;
@@ -48,6 +52,13 @@ function readBytes(path: string): Buffer | null {
 function readJournal(root: string): Journal | null {
 	const raw = readBytes(journalPath(root));
 	return raw === null ? null : journalSchema.parse(JSON.parse(raw.toString()));
+}
+
+export function pendingChange(
+	root: string,
+): { label: string; files: string[] } | null {
+	const journal = readJournal(root);
+	return journal && { label: journal.label, files: Object.keys(journal.files) };
 }
 
 export function assertNoPendingChange(root: string): void {
@@ -102,6 +113,15 @@ export class Change {
 		this.track(path);
 		const entry = this.journal.files[path];
 		if (entry) entry.written = sha256(content);
+		let parent = dirname(path);
+		let created: string | null = null;
+		while (!existsSync(parent)) {
+			created = parent;
+			parent = dirname(parent);
+		}
+		if (created !== null) {
+			this.journal.dirs = [...(this.journal.dirs ?? []), created];
+		}
 		this.save();
 		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, content);
@@ -152,6 +172,10 @@ export class Change {
 
 	commit(): void {
 		rmSync(dirname(journalPath(this.root)), { recursive: true, force: true });
+		const generated = join(this.root, GENERATED_DIR);
+		if (existsSync(generated) && readdirSync(generated).length === 0) {
+			rmdirSync(generated);
+		}
 		this.settled = true;
 	}
 
@@ -167,6 +191,20 @@ export class Change {
 			"CHANGE_INCOMPLETE",
 		);
 	}
+}
+
+function pruneEmpty(dir: string): void {
+	let entries: Dirent[];
+	try {
+		entries = readdirSync(dir, { withFileTypes: true });
+	} catch (error) {
+		if (isErrno(error, "ENOENT", "ENOTDIR")) return;
+		throw error;
+	}
+	for (const entry of entries) {
+		if (entry.isDirectory()) pruneEmpty(join(dir, entry.name));
+	}
+	if (readdirSync(dir).length === 0) rmdirSync(dir);
 }
 
 function restore(
@@ -190,6 +228,7 @@ function restore(
 		if (entry.original === null) rmSync(path, { force: true });
 		else writeFileSync(path, Buffer.from(entry.original, "base64"));
 	}
+	for (const dir of journal.dirs ?? []) pruneEmpty(dir);
 	if (journal.installRoot && left.length === 0) {
 		const frozen = existsSync(join(journal.installRoot, LOCKFILE));
 		try {

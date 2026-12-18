@@ -38,10 +38,18 @@ export interface Entry<T> {
 	value: T;
 }
 
+export interface Integration {
+	plugin: string;
+	owner: string;
+	slot: string;
+	active: boolean;
+}
+
 export interface Graph {
 	resolve<T>(slot: Slot<T> | SlotRef<T>): Promise<T>;
 	entries<T>(slot: Slot<T[]>): Promise<Entry<T>[]>;
 	has(plugin: string): boolean;
+	integrations(): Integration[];
 }
 
 const label = (s: SlotTarget<unknown>) => `${s.source}:${s.name}`;
@@ -305,6 +313,19 @@ export function buildGraph(
 			);
 		},
 		has: (name) => configured.has(name),
+		integrations: () =>
+			[...contributions.values()]
+				.flat()
+				.filter(
+					({ plugin, slot }) =>
+						slot.source !== plugin && slot.source !== CLI_OWNER,
+				)
+				.map(({ plugin, slot }) => ({
+					plugin,
+					owner: slot.source,
+					slot: slot.name,
+					active: configured.has(slot.source),
+				})),
 	};
 }
 

@@ -99,7 +99,7 @@ export async function remove(
 ): Promise<void> {
 	const cwd = process.cwd();
 	const { env } = options;
-	assertUnlinked(cwd);
+	assertUnlinked(cwd, env);
 	const project = await loadProject({ configPath, cwd, env });
 	const plugin =
 		project.plugin(name) ?? project.plugins.find((p) => p.package === name);
@@ -160,7 +160,7 @@ export async function remove(
 			join(cwd, "package.json"),
 			packageJsonText(patchedPackageJson(readPackageJson(cwd), { drop })),
 		);
-		change.install(installRoot(cwd), [join(cwd, "package.json")], () =>
+		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 			installSlotform(cwd, env),
 		);
 		regenerateFresh(configPath, cwd, env);

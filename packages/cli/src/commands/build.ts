@@ -18,7 +18,7 @@ export async function buildApp(
 	env: NodeJS.ProcessEnv,
 ): Promise<Graph> {
 	const cwd = process.cwd();
-	assertUnlinked(cwd);
+	assertUnlinked(cwd, env);
 	const project = await loadProject({ configPath, cwd, env });
 	await generateProject(project);
 	const { graph } = project;

@@ -86,7 +86,7 @@ export function installPackages(
 			),
 		);
 	}
-	change.install(installRoot(cwd), [join(cwd, "package.json")], () =>
+	change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 		installSlotform(cwd, env),
 	);
 }
@@ -220,6 +220,7 @@ export async function applyScaffold(
 				.filter((p) => plugins.includes(p.name))
 				.map((p) => p.package),
 			root,
+			project.env,
 		),
 		graph.resolve(cliSlots.gitignore),
 		graph.resolve(cliSlots.packageJsonFields),

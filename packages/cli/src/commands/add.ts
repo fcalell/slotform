@@ -53,7 +53,7 @@ export async function add(
 ): Promise<void> {
 	const cwd = process.cwd();
 	const { env } = options;
-	assertUnlinked(cwd);
+	assertUnlinked(cwd, env);
 	const current = await loadProject({ configPath, cwd, env });
 	const pkg = packageOf(spec);
 	if (current.plugins.some((p) => p.package === pkg || p.name === spec)) {
@@ -117,7 +117,7 @@ export async function add(
 
 		await applyScaffold(change, selection.project, addedNames, drop);
 		change.write(current.config, source);
-		change.install(installRoot(cwd), [join(cwd, "package.json")], () =>
+		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 			installSlotform(cwd, env),
 		);
 		regenerateFresh(configPath, cwd, env);
