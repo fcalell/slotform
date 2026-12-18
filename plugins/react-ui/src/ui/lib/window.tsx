@@ -55,6 +55,7 @@ interface WindowProps {
 	box: RefObject<HTMLElement | null>;
 	keep?: number;
 	end?: boolean;
+	opening?: { index: number; offset: number };
 	spacer?: "div" | "tr";
 	horizontal?: boolean;
 	onRange?: (indices: readonly number[]) => void;
@@ -86,6 +87,7 @@ export function Window({
 	box,
 	keep,
 	end,
+	opening,
 	spacer = "div",
 	horizontal = false,
 	onRange,
@@ -206,6 +208,25 @@ export function Window({
 	});
 
 	useLayoutEffect(() => sync.current?.());
+
+	const started = useRef(false);
+	useLayoutEffect(() => {
+		if (!opening || started.current) return;
+		started.current = true;
+		if (on) {
+			virtualizer.scrollToIndex(opening.index, { align: "start" });
+			virtualizer.scrollBy(opening.offset);
+			return;
+		}
+		const element = scroll?.holder.current;
+		const at = box.current?.children[opening.index];
+		if (!element || !at) return;
+		const moved =
+			at.getBoundingClientRect()[horizontal ? "left" : "top"] -
+			element.getBoundingClientRect()[horizontal ? "left" : "top"] +
+			opening.offset;
+		element.scrollBy(horizontal ? { left: moved } : { top: moved });
+	});
 
 	useLayoutEffect(() => {
 		if (shape) virtualizer.measure();

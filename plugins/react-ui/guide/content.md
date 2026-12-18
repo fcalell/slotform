@@ -27,6 +27,7 @@ A conversation: `items` drawn through `message`, over a `composer`.
 - `replying`: a reply from the other author is on its way; the loaded log ends on a waiting message of theirs until it is cleared.
 - `reply`: the turn being written, a stream the app declares (`node_modules/@slotform/query/guide/pages-and-streams.md`). It draws after the items and steps aside once the last item has its key.
 - `empty`: the sentence, and the act that makes the first message.
+- `reading` and `onReading`: where the log is read. `onReading` hears it as the log scrolls, `"latest"` at its end or `{ key, offset }`, the first message in view and how far its top stands above the view's; given back as `reading`, the log mounts again there, windowed or not, and at the latest when that message is gone. Keep it beside the draft (the composer's `place` and `onPlace` do the same for the text), so a conversation left and opened again reads from where it was.
 
 ```tsx
 <Pane title="Chat" fill>
