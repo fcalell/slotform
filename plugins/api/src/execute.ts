@@ -332,8 +332,7 @@ export function createExecutor(
 			if (!definition.output) {
 				return {
 					status: "done",
-					result:
-						via === "direct" || definition.kind === "query" ? projected : null,
+					result: definition.kind === "query" ? projected : null,
 				};
 			}
 			const result = await definition.output.safeParseAsync(projected);

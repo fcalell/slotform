@@ -27,5 +27,5 @@ export const keys = {
 				note: z.string().optional(),
 			}),
 		)
-		.mutation(() => ({ id: "key-1" })),
+		.mutation(() => undefined),
 };

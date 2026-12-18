@@ -264,7 +264,7 @@ type MutationTerminal<
 			) => Promisable<TResult | Decision<TDecision>>,
 		) => Operation<
 			TInput["client"],
-			[TOutput] extends [Unset] ? TResult : TOutput,
+			[TOutput] extends [Unset] ? null : TOutput,
 			TInput["scope"],
 			"mutation",
 			TDecision,

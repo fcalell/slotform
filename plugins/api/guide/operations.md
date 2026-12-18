@@ -27,8 +27,8 @@ change: procedure({
   `{ mcp: true }` (with `summary`) to MCP. None is internal: only direct calls reach it, and its
   name is in no client metadata.
 - **Results.** An exposed query declares `.output()`. A paged query declares its row; the
-  envelope follows from `paginated`. A mutation without `.output()` completes without data on
-  every adapter. `.decision(schema)` declares a next step `decide(value)` returns.
+  envelope follows from `paginated`. A mutation without `.output()` answers `null` on
+  every adapter and to a direct call, and its result type says so. `.decision(schema)` declares a next step `decide(value)` returns.
 - **Repeatability.** `repeatable: true` marks a mutation safe to submit again unchanged. Nothing
   else is retried.
 

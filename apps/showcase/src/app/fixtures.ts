@@ -231,8 +231,8 @@ export default defineFixtures<AppRouter>(
 			},
 			files: ({ id }) => found(CHANGES[id]).files,
 			log: ({ id }) => found(CHANGES[id]).log,
-			remove: () => undefined,
-			removePreviews: () => undefined,
+			remove: () => null,
+			removePreviews: () => null,
 		},
 		requests: {
 			list: ({ q, offset = 0, limit = 20, sort }) => {
@@ -244,7 +244,7 @@ export default defineFixtures<AppRouter>(
 					offset,
 				};
 			},
-			remove: () => undefined,
+			remove: () => null,
 		},
 		flow: {
 			graph: () => ({
@@ -322,7 +322,7 @@ export default defineFixtures<AppRouter>(
 					value: tokenLength ? `${tokenLength} characters, masked` : "Not set",
 				},
 			],
-			create: () => ({ id: "key-1" }),
+			create: () => null,
 		},
 		releases: {
 			list: ({ stage }) =>
@@ -341,7 +341,7 @@ export default defineFixtures<AppRouter>(
 			tasks: () => SPRINT_TASKS,
 			bands: () => BANDS,
 			owners: () => OWNERS,
-			assign: () => undefined,
+			assign: () => null,
 		},
 		usage: {
 			month: () => ({
@@ -388,7 +388,7 @@ export default defineFixtures<AppRouter>(
 					{ label: "Audit log", values: ["Not included", "Kept 90 days"] },
 				],
 			}),
-			upgrade: () => undefined,
+			upgrade: () => null,
 		},
 		domains: {
 			list: () => [
@@ -404,7 +404,7 @@ export default defineFixtures<AppRouter>(
 				},
 				{ name: "shop.acme.dev", state: "waiting", meta: "Waiting for DNS" },
 			],
-			verify: () => undefined,
+			verify: () => null,
 		},
 		assistant: { history: () => TURNS },
 		tasks: {
@@ -442,8 +442,8 @@ export default defineFixtures<AppRouter>(
 				...found(MEMBERS.find((each) => each.id === id)),
 				...change,
 			}),
-			invite: () => undefined,
-			revokeInvitation: () => undefined,
+			invite: () => null,
+			revokeInvitation: () => null,
 		},
 		settings: {
 			general: () => ({
@@ -453,7 +453,7 @@ export default defineFixtures<AppRouter>(
 					"Production and preview deploys for the Acme storefront and its API.",
 				region: "fra",
 			}),
-			save: () => undefined,
+			save: () => null,
 		},
 		webhooks: {
 			list: () => [
@@ -473,7 +473,7 @@ export default defineFixtures<AppRouter>(
 		},
 		devices: {
 			list: () => ["Ana's Pixel 9"],
-			unpair: () => undefined,
+			unpair: () => null,
 		},
 		account: {
 			request: () => ({ email: "ana@acme.dev" }),
@@ -481,7 +481,7 @@ export default defineFixtures<AppRouter>(
 		auth: {
 			signIn: {
 				sendOtp: ({ email }) => ({ email }),
-				verifyOtp: () => undefined,
+				verifyOtp: () => null,
 			},
 		},
 		workspaces: {
