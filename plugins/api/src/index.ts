@@ -527,7 +527,7 @@ export const api = plugin("api", {
 		{
 			page: "mcp",
 			trigger:
-				"Letting an MCP client call operations: `src/worker/mcp.ts`, or `defineMcp`",
+				"Letting an MCP client call operations, over OAuth or as an identity the app established (`worker.mcp`, an agent on its own socket): `src/worker/mcp.ts`, or `defineMcp`",
 		},
 		{
 			page: "background",
