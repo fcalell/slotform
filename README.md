@@ -48,7 +48,7 @@ pnpm exec slotform init my-app
 
 - **Database**: Drizzle ORM for Cloudflare D1 and SQLite (`@slotform/db`).
 - **Auth**: Better Auth integration, RBAC, access control (`@slotform/auth`).
-- **API**: Hono + oRPC behind a procedure builder with auth, rate limiting, and a typed client (`@slotform/api`).
+- **API**: Hono + oRPC behind an operation builder with auth, rate limiting, and a typed client (`@slotform/api`).
 - **Web**: React on Vite with TanStack Router file routes, the React Compiler, and the HTML shell (`@slotform/react`).
 - **UI**: one design system, `@slotform/ui-core`. On the web its stylesheet, fonts, words and showcase over Tailwind v4 (`@slotform/react-ui`).
 - **Tooling**: one `slotform` CLI for init, dev, build, deploy. TypeScript and Biome presets included.

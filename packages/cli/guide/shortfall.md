@@ -4,7 +4,7 @@ A shortfall is one of two things, and nothing else:
 
 - **a bug**: Slotform renders or behaves wrong for what it already offers;
 - **a missing feature that matters**: an act, an option or a contract the app cannot ship
-  without (a component, an option in a plugin, a feature of a procedure, a column type), which no
+  without (a component, an option in a plugin, a feature of an operation, a column type), which no
   composition of what Slotform provides delivers.
 
 Anything short of that is not a shortfall: the app takes the nearest shape Slotform provides (another
