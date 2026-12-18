@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { posix } from "node:path";
 import { api } from "@slotform/api";
 import type { ContributionCtx } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
@@ -203,6 +204,7 @@ const nativeSource = slot.derived({
 		identity,
 		prefix: api.slots.rpcPrefix,
 		targets: api.slots.devTargetOrigins,
+		routerTypes: api.slots.routerTypes,
 	},
 	compute: (inp): string => {
 		if (inp.targets.length > 1) {
@@ -214,6 +216,8 @@ const nativeSource = slot.derived({
 		return [
 			`${GENERATED_LINE}`,
 			'import { createDestinations, type Destination } from "@slotform/expo/client";',
+			"",
+			`export type { AppRouter } from ${JSON.stringify(`./${posix.relative(GENERATED_DIR, inp.routerTypes)}`)};`,
 			"",
 			`export const scheme = ${JSON.stringify(inp.identity.scheme)};`,
 			"",
