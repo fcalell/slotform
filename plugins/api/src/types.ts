@@ -1,7 +1,7 @@
 import type { Client } from "@orpc/client";
 import type { Exposure, OperationKind } from "./operation.ts";
 
-/** A query or mutation as `procedure(...)...query()` or `.mutation()` defines it: its client input, result, scope key, kind, decision and exposure, as types. */
+/** A query or mutation as `query(...)` or `mutation(...)` defines it: its client input, result, scope key, kind, decision and exposure, as types. */
 export interface Operation<
 	TInput = unknown,
 	TOutput = unknown,

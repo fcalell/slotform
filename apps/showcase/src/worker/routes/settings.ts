@@ -1,10 +1,10 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation, query } from "virtual:slotform-operations";
 import { refuse } from "@slotform/api/operation";
 import { z } from "@slotform/api/schema";
 import { region } from "../schemas.ts";
 
 export const settings = {
-	general: procedure({ expose: { client: true }, reads: ["settings"] })
+	general: query({ expose: { client: true }, reads: ["settings"] })
 		.output(
 			z.object({
 				name: z.string(),
@@ -13,11 +13,11 @@ export const settings = {
 				region,
 			}),
 		)
-		.query(() => {
+		.run(() => {
 			throw refuse("Not found", { reason: "missing" });
 		}),
 
-	save: procedure({ expose: { client: true }, writes: ["settings"] })
+	save: mutation({ expose: { client: true }, writes: ["settings"] })
 		.input(
 			z.object({
 				name: z.string().optional(),
@@ -41,11 +41,11 @@ export const settings = {
 					.optional(),
 			}),
 		)
-		.mutation(() => undefined),
+		.run(() => undefined),
 };
 
 export const webhooks = {
-	list: procedure({ expose: { client: true }, reads: ["webhooks"] })
+	list: query({ expose: { client: true }, reads: ["webhooks"] })
 		.output(
 			z.array(
 				z.object({
@@ -56,15 +56,15 @@ export const webhooks = {
 				}),
 			),
 		)
-		.query(() => []),
+		.run(() => []),
 };
 
 export const devices = {
-	list: procedure({ expose: { client: true }, reads: ["devices"] })
+	list: query({ expose: { client: true }, reads: ["devices"] })
 		.output(z.array(z.string()))
-		.query(() => []),
+		.run(() => []),
 
-	unpair: procedure({ expose: { client: true }, writes: ["devices"] })
+	unpair: mutation({ expose: { client: true }, writes: ["devices"] })
 		.input(z.object({ name: z.string() }))
-		.mutation(() => undefined),
+		.run(() => undefined),
 };

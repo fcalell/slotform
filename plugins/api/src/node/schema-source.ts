@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { PROCEDURE_FILE, WORKER_FILE } from "./types.ts";
+import { OPERATIONS_FILE, WORKER_FILE } from "./types.ts";
 
 const run = promisify(execFile);
 
@@ -20,7 +20,8 @@ export async function schemaSource(
 	env: NodeJS.ProcessEnv,
 ): Promise<string> {
 	const hasWorker =
-		existsSync(join(cwd, PROCEDURE_FILE)) && existsSync(join(cwd, WORKER_FILE));
+		existsSync(join(cwd, OPERATIONS_FILE)) &&
+		existsSync(join(cwd, WORKER_FILE));
 	return render(hasWorker ? await routerOf(cwd, env) : {});
 }
 

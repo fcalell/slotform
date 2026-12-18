@@ -1,8 +1,8 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation, query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 
 export const sprints = {
-	tasks: procedure({ expose: { client: true }, reads: ["sprints"] })
+	tasks: query({ expose: { client: true }, reads: ["sprints"] })
 		.output(
 			z.array(
 				z.object({
@@ -14,17 +14,17 @@ export const sprints = {
 				}),
 			),
 		)
-		.query(() => []),
+		.run(() => []),
 
-	bands: procedure({ expose: { client: true }, reads: ["sprints"] })
+	bands: query({ expose: { client: true }, reads: ["sprints"] })
 		.output(z.array(z.object({ key: z.string(), label: z.string() })))
-		.query(() => []),
+		.run(() => []),
 
-	owners: procedure({ expose: { client: true }, reads: ["sprints"] })
+	owners: query({ expose: { client: true }, reads: ["sprints"] })
 		.output(z.array(z.object({ value: z.string(), label: z.string() })))
-		.query(() => []),
+		.run(() => []),
 
-	assign: procedure({ expose: { client: true }, writes: ["sprints"] })
+	assign: mutation({ expose: { client: true }, writes: ["sprints"] })
 		.input(z.object({ id: z.string(), owner: z.string() }))
-		.mutation(() => undefined),
+		.run(() => undefined),
 };

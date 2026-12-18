@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation, query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 
 const day = z.object({
@@ -21,30 +21,30 @@ const planFact = z.object({
 });
 
 export const usage = {
-	month: procedure({ expose: { client: true }, reads: ["usage"] })
+	month: query({ expose: { client: true }, reads: ["usage"] })
 		.output(z.object({ resets: z.string(), meters: z.array(meter) }))
-		.query(() => ({ resets: "", meters: [] })),
+		.run(() => ({ resets: "", meters: [] })),
 
-	requests: procedure({ expose: { client: true }, reads: ["usage"] })
+	requests: query({ expose: { client: true }, reads: ["usage"] })
 		.output(z.array(day))
-		.query(() => []),
+		.run(() => []),
 
-	minutes: procedure({ expose: { client: true }, reads: ["usage"] })
+	minutes: query({ expose: { client: true }, reads: ["usage"] })
 		.output(z.array(day))
-		.query(() => []),
+		.run(() => []),
 
-	cron: procedure({ expose: { client: true }, reads: ["usage"] })
+	cron: query({ expose: { client: true }, reads: ["usage"] })
 		.output(z.array(day))
-		.query(() => []),
+		.run(() => []),
 
-	plan: procedure({ expose: { client: true }, reads: ["usage"] })
+	plan: query({ expose: { client: true }, reads: ["usage"] })
 		.output(z.object({ billed: planFact, facts: z.array(planFact) }))
-		.query(() => ({
+		.run(() => ({
 			billed: { label: "Billed", values: ["", ""] },
 			facts: [],
 		})),
 
-	upgrade: procedure({ expose: { client: true }, writes: ["usage"] }).mutation(
+	upgrade: mutation({ expose: { client: true }, writes: ["usage"] }).run(
 		() => undefined,
 	),
 };

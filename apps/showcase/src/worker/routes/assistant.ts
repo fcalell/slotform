@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 
 const turn = z.object({
@@ -10,17 +10,17 @@ const turn = z.object({
 });
 
 export const assistant = {
-	history: procedure({ expose: { client: true }, reads: ["turns"] })
+	history: query({ expose: { client: true }, reads: ["turns"] })
 		.output(z.array(turn))
-		.query(() => []),
+		.run(() => []),
 };
 
 export const tasks = {
-	list: procedure({ expose: { client: true }, reads: ["tasks"] })
+	list: query({ expose: { client: true }, reads: ["tasks"] })
 		.output(
 			z.array(
 				z.object({ id: z.string(), title: z.string(), meta: z.string() }),
 			),
 		)
-		.query(() => []),
+		.run(() => []),
 };

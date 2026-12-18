@@ -13,7 +13,7 @@ import type { NodeWorker } from "./worker.ts";
 export interface NodeServerBootOptions
 	extends Omit<NodeServerOptions, "worker" | "services" | "staticRoot"> {
 	workerModule?: URL | null;
-	procedureModule?: URL | null;
+	operationsModule?: URL | null;
 	servicesModule?: URL | null;
 	modules?: { worker: NodeWorker | null; services: ServiceSpec[] };
 	services?: NodeServerOptions["services"];
@@ -46,7 +46,7 @@ export async function startNodeServer(
 ): Promise<NodeServer> {
 	const {
 		workerModule,
-		procedureModule,
+		operationsModule,
 		servicesModule,
 		modules,
 		staticDir,
@@ -56,11 +56,11 @@ export async function startNodeServer(
 	} = options;
 	try {
 		if (!isDev(rest.env)) for (const task of boot ?? []) await task(rest.env);
-		if (procedureModule && !modules) {
-			const href = procedureModule.href;
+		if (operationsModule && !modules) {
+			const href = operationsModule.href;
 			registerHooks({
 				resolve(specifier, context, nextResolve) {
-					if (specifier === "virtual:slotform-procedure") {
+					if (specifier === "virtual:slotform-operations") {
 						return nextResolve(href, context);
 					}
 					return nextResolve(specifier, context);

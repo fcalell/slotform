@@ -121,7 +121,7 @@ export function aggregateWorker(payload: WorkerPayload): string {
 				name: "AppRouter",
 				type: { kind: "reference", name: "typeof worker._router" },
 			},
-			{ kind: "export-type-ref", source: "./procedure.ts", names: ["Entity"] },
+			{ kind: "export-type-ref", source: "./operations.ts", names: ["Entity"] },
 			{
 				kind: "export-default",
 				value: { kind: "identifier", name: "worker" },

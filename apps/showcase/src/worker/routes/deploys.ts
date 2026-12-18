@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation, query } from "virtual:slotform-operations";
 import { refuse } from "@slotform/api/operation";
 import { z } from "@slotform/api/schema";
 import { region, status } from "../schemas.ts";
@@ -33,15 +33,15 @@ const changedFile = z.object({
 const byId = z.object({ id: z.string() });
 
 export const deploys = {
-	list: procedure({
+	list: query({
 		expose: { client: true },
 		reads: ["deploys"],
 		paginated: true,
 	})
 		.output(deploy)
-		.query(() => ({ data: [], nextCursor: null })),
+		.run(() => ({ data: [], nextCursor: null })),
 
-	get: procedure({ expose: { client: true }, reads: ["deploys"] })
+	get: query({ expose: { client: true }, reads: ["deploys"] })
 		.input(byId)
 		.output(
 			deploy.extend({
@@ -53,26 +53,26 @@ export const deploys = {
 				steps: z.array(step),
 			}),
 		)
-		.query(() => {
+		.run(() => {
 			throw refuse("Not found", { reason: "missing" });
 		}),
 
-	files: procedure({ expose: { client: true }, reads: ["deploys"] })
+	files: query({ expose: { client: true }, reads: ["deploys"] })
 		.input(byId)
 		.output(z.array(changedFile))
-		.query(() => []),
+		.run(() => []),
 
-	log: procedure({ expose: { client: true }, reads: ["deploys"] })
+	log: query({ expose: { client: true }, reads: ["deploys"] })
 		.input(byId)
 		.output(z.string())
-		.query(() => ""),
+		.run(() => ""),
 
-	remove: procedure({ expose: { client: true }, writes: ["deploys"] })
+	remove: mutation({ expose: { client: true }, writes: ["deploys"] })
 		.input(byId)
-		.mutation(() => undefined),
+		.run(() => undefined),
 
-	removePreviews: procedure({
+	removePreviews: mutation({
 		expose: { client: true },
 		writes: ["deploys"],
-	}).mutation(() => undefined),
+	}).run(() => undefined),
 };

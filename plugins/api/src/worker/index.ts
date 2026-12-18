@@ -19,7 +19,7 @@ import type { McpDefinition } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type { OperationPolicy, Outcome } from "../operation.ts";
 import {
-	createProcedure,
+	createOperations,
 	type JobBatch,
 	type JobScheduledEvent,
 } from "../procedure.ts";
@@ -356,11 +356,11 @@ function createAppBuilder<
 			const sortedEntries = sortPluginEntries(entries);
 			const pluginEntries = sortedEntries.filter(isPluginEntry);
 
-			const procedure = createProcedure<TContext>();
+			const operations = createOperations<TContext>();
 
 			const fullRouter = mergeNamespaces([
 				...pluginEntries.flatMap((entry) => {
-					const routes = entry.plugin.routes?.(procedure);
+					const routes = entry.plugin.routes?.(operations);
 					return routes
 						? [{ owner: `the "${entry.plugin.name}" plugin`, routes }]
 						: [];

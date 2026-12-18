@@ -18,7 +18,7 @@ import {
 	middlewareCallsOf,
 	middlewareImportsOf,
 } from "./node/codegen.ts";
-import { aggregateProcedure } from "./node/procedure-codegen.ts";
+import { aggregateOperations } from "./node/operations-codegen.ts";
 import { schemaSource } from "./node/schema-source.ts";
 import {
 	checkServer,
@@ -33,8 +33,8 @@ import {
 	type CallbackSpec,
 	importSource,
 	type MiddlewareCall,
+	OPERATIONS_FILE,
 	type PluginRuntimeEntry,
-	PROCEDURE_FILE,
 	ROUTES_BARREL,
 	ROUTES_BARREL_IMPORT_SOURCE,
 	ROUTES_DIR,
@@ -460,9 +460,9 @@ const workerSource = slot.derived({
 	},
 });
 
-const procedureSource = slot.derived({
+const operationsSource = slot.derived({
 	source: SOURCE,
-	name: "procedureSource",
+	name: "operationsSource",
 	inputs: {
 		base: workerBase,
 		runtimes: pluginRuntimes,
@@ -477,7 +477,7 @@ const procedureSource = slot.derived({
 		if (inp.runtimes.length === 0 && inp.handler === null) return null;
 		const procedureImports = (imports: TsImportSpec[]) =>
 			imports.filter((imp) => !WORKER_ONLY_IMPORTS.has(imp.source));
-		return aggregateProcedure({
+		return aggregateOperations({
 			base: inp.base,
 			runtimes: inp.runtimes,
 			imports: procedureImports(inp.imports),
@@ -621,7 +621,7 @@ export const api = plugin("api", {
 		rbacStatements,
 		localOrigins,
 		entities,
-		procedureSource,
+		operationsSource,
 	},
 
 	contributes: (self) => [
@@ -714,11 +714,11 @@ export const api = plugin("api", {
 		}),
 
 		cliSlots.tsconfigPaths.contribute(() => ({
-			"virtual:slotform-procedure": [`./${PROCEDURE_FILE}`],
+			"virtual:slotform-operations": [`./${OPERATIONS_FILE}`],
 		})),
 
 		emitArtifact(WORKER_FILE, self.slots.workerSource),
-		emitArtifact(PROCEDURE_FILE, self.slots.procedureSource),
+		emitArtifact(OPERATIONS_FILE, self.slots.operationsSource),
 
 		cliSlots.postWrite.contribute(async (ctx) => {
 			if (self.options.server !== undefined) return undefined;

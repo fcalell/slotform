@@ -1,20 +1,20 @@
 import type { Fixtures } from "@slotform/screens/fixtures";
 import type { UnionToIntersection } from "better-auth";
 import { session, user } from "./screens-session.ts";
+import type {
+	deviceOperations,
+	emailOtpOperations,
+	magicLinkOperations,
+	oauthOperations,
+	organizationOperations,
+	sessionOperations,
+} from "./worker/operations.ts";
 import {
 	DEVICE_KEY_LENGTH,
 	DEVICE_KEY_PREFIX,
 	type Device,
 	type OAuthGrant,
 } from "./worker/outputs.ts";
-import type {
-	deviceProcedures,
-	emailOtpProcedures,
-	magicLinkProcedures,
-	oauthProcedures,
-	organizationProcedures,
-	sessionProcedures,
-} from "./worker/procedures.ts";
 
 type AtPath<
 	Path extends string,
@@ -158,12 +158,12 @@ const fixtures = {
 		},
 	},
 } satisfies Fixtures<{
-	auth: ReturnType<typeof sessionProcedures> &
-		ReturnType<typeof deviceProcedures> &
-		ReturnType<typeof oauthProcedures> & {
-			signIn: ReturnType<typeof emailOtpProcedures> &
-				ReturnType<typeof magicLinkProcedures>;
-			organization: ReturnType<typeof organizationProcedures>["organization"];
+	auth: ReturnType<typeof sessionOperations> &
+		ReturnType<typeof deviceOperations> &
+		ReturnType<typeof oauthOperations> & {
+			signIn: ReturnType<typeof emailOtpOperations> &
+				ReturnType<typeof magicLinkOperations>;
+			organization: ReturnType<typeof organizationOperations>["organization"];
 		};
 }>;
 

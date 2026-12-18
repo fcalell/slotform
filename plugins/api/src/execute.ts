@@ -51,7 +51,7 @@ export function catalogOf(router: unknown): Catalog {
 		}
 		if (typeof node !== "object" || node === null) {
 			problems.push(
-				`${name}: not an operation; define it with procedure(...).query() or .mutation()`,
+				`${name}: not an operation; define it with query(...) or mutation(...)`,
 			);
 			return;
 		}

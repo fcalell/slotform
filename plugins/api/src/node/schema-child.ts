@@ -2,16 +2,16 @@ import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { clientSchema } from "../execute.ts";
-import { PROCEDURE_FILE, WORKER_FILE } from "./types.ts";
+import { OPERATIONS_FILE, WORKER_FILE } from "./types.ts";
 
 const [cwd] = process.argv.slice(2);
 if (cwd === undefined) throw new Error("schema-child: no project directory");
 
-const procedure = pathToFileURL(join(cwd, PROCEDURE_FILE)).href;
+const procedure = pathToFileURL(join(cwd, OPERATIONS_FILE)).href;
 registerHooks({
 	resolve: (specifier, context, next) =>
 		next(
-			specifier === "virtual:slotform-procedure" ? procedure : specifier,
+			specifier === "virtual:slotform-operations" ? procedure : specifier,
 			context,
 		),
 });

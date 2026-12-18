@@ -101,7 +101,7 @@ interface ScopedOptions<
 	can?: Can<TStatements>;
 }
 
-export type ProcedureConfig<
+export type OperationConfig<
 	TStatements extends DefaultStatements = DefaultStatements,
 	TEntity extends string = string,
 > =
@@ -229,7 +229,7 @@ type QueryTerminal<
 	TOutputHandler,
 > = O extends { writes: readonly unknown[] } | { repeatable: true }
 	? (
-			correction: "A query reads and changes nothing: drop `writes` and `repeatable`, or end with .mutation()",
+			correction: "A query reads and changes nothing: drop `writes` and `repeatable`, or define it with mutation()",
 		) => never
 	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
 			fn: (
@@ -256,7 +256,7 @@ type MutationTerminal<
 	| { sort: readonly unknown[] }
 	| { reads: readonly unknown[] }
 	? (
-			correction: "A mutation neither pages nor reads into the cache: drop `paginated`, `sort` and `reads`, or end with .query()",
+			correction: "A mutation neither pages nor reads into the cache: drop `paginated`, `sort` and `reads`, or define it with query()",
 		) => never
 	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
 			fn: (
@@ -271,7 +271,8 @@ type MutationTerminal<
 			ExposeOf<O>
 		>;
 
-export interface ProcedureBuilder<
+export interface OperationBuilder<
+	TKind extends OperationKind,
 	O,
 	TContext extends Record<string, unknown>,
 	TInput extends AnySides,
@@ -280,10 +281,11 @@ export interface ProcedureBuilder<
 > {
 	use<TExtra extends Record<string, unknown>>(
 		middleware: Middleware<TContext, TExtra>,
-	): ProcedureBuilder<O, TContext & TExtra, TInput, TOutput, TDecision>;
+	): OperationBuilder<TKind, O, TContext & TExtra, TInput, TOutput, TDecision>;
 	input<TSchema extends z.ZodType>(
 		schema: TSchema,
-	): ProcedureBuilder<
+	): OperationBuilder<
+		TKind,
 		O,
 		TContext,
 		MergedInput<TInput, TSchema>,
@@ -292,39 +294,70 @@ export interface ProcedureBuilder<
 	>;
 	output<TSchema extends z.ZodType>(
 		schema: TSchema,
-	): ProcedureBuilder<O, TContext, TInput, OutputSides<O, TSchema>, TDecision>;
-	decision<TSchema extends z.ZodType>(
-		schema: TSchema,
-	): ProcedureBuilder<O, TContext, TInput, TOutput, z.output<TSchema>>;
-	query: QueryTerminal<
+	): OperationBuilder<
+		TKind,
 		O,
 		TContext,
 		TInput,
-		TOutput extends AnySides ? TOutput["client"] : Unset,
-		TOutput extends AnySides ? TOutput["handler"] : unknown
-	>;
-	mutation: MutationTerminal<
-		O,
-		TContext,
-		TInput,
-		TOutput extends AnySides ? TOutput["client"] : Unset,
-		TOutput extends AnySides ? TOutput["handler"] : unknown,
+		OutputSides<O, TSchema>,
 		TDecision
 	>;
+	decision: TKind extends "mutation"
+		? <TSchema extends z.ZodType>(
+				schema: TSchema,
+			) => OperationBuilder<
+				TKind,
+				O,
+				TContext,
+				TInput,
+				TOutput,
+				z.output<TSchema>
+			>
+		: (
+				correction: "Only a mutation returns a next step: define it with mutation()",
+			) => never;
+	run: TKind extends "query"
+		? QueryTerminal<
+				O,
+				TContext,
+				TInput,
+				TOutput extends AnySides ? TOutput["client"] : Unset,
+				TOutput extends AnySides ? TOutput["handler"] : unknown
+			>
+		: MutationTerminal<
+				O,
+				TContext,
+				TInput,
+				TOutput extends AnySides ? TOutput["client"] : Unset,
+				TOutput extends AnySides ? TOutput["handler"] : unknown,
+				TDecision
+			>;
 }
 
-export type ProcedureFactory<
+/** Defines one operation of a kind: `query(config)` or `mutation(config)`, then `.input()`, `.output()`, `.decision()` (a mutation's) and `.run(handler)`. */
+export type OperationFactory<
+	TKind extends OperationKind,
 	TBase extends Record<string, unknown>,
 	TStatements extends DefaultStatements,
 	TEntity extends string = string,
 > = <
-	const O extends ProcedureConfig<
+	const O extends OperationConfig<
 		TStatements,
 		TEntity
 	> = PublicOptions<TEntity>,
 >(
 	config?: O,
-) => ProcedureBuilder<O, ResolvedContext<O, TBase>, InputAdditions<O>>;
+) => OperationBuilder<TKind, O, ResolvedContext<O, TBase>, InputAdditions<O>>;
+
+/** The two ways an app defines an operation, as the generated module exports them. */
+export interface Operations<
+	TBase extends Record<string, unknown>,
+	TStatements extends DefaultStatements,
+	TEntity extends string = string,
+> {
+	query: OperationFactory<"query", TBase, TStatements, TEntity>;
+	mutation: OperationFactory<"mutation", TBase, TStatements, TEntity>;
+}
 
 /** When a step runs: `caller` steps run before the input is read (identity, an address's rate), `subject` steps after it validates (scope, role, per-input limits, the app's own middleware). */
 export type StepPhase = "caller" | "subject";
@@ -678,7 +711,7 @@ function kindProblems(
 	if (kind === "query") {
 		if (opts.writes && opts.writes.length > 0) {
 			problems.push(
-				"a query declares `writes`: an operation that changes anything is a mutation; end it with .mutation()",
+				"a query declares `writes`: an operation that changes anything is a mutation; define it with mutation()",
 			);
 		}
 		if (opts.repeatable) {
@@ -699,7 +732,7 @@ function kindProblems(
 	} else {
 		if (declared.paging) {
 			problems.push(
-				"a mutation declares `paginated`: only a query pages; end it with .query() or drop `paginated`",
+				"a mutation declares `paginated`: only a query pages; define it with query() or drop `paginated`",
 			);
 		}
 		if (opts.reads && opts.reads.length > 0) {
@@ -711,123 +744,127 @@ function kindProblems(
 	return problems;
 }
 
-function createBuilder(declared: Declared, state: BuilderState): unknown {
-	const terminal =
-		(kind: OperationKind) =>
-		(handler: Handler): Operation => {
-			const problems = [
-				...declared.problems,
-				...kindProblems(kind, declared, state),
-			];
-			const input = mergeInput(declared.baseShape, state.input, problems);
-			const definition: OperationDefinition = {
-				kind,
-				expose: declared.opts.expose ?? {},
-				summary: declared.opts.summary ?? null,
-				scope: declared.scope,
-				paging: declared.paging,
-				repeatable: declared.opts.repeatable === true,
-				reads: declared.opts.reads ?? [],
-				writes: declared.opts.writes ?? [],
-				input,
-				output: state.output ? envelope(declared.paging, state.output) : null,
-				decision: state.decision,
-				steps: [...declared.steps, ...state.steps],
-				handler,
-				problems,
-			};
-			return { [DEFINITION]: definition } as unknown as Operation;
+function createBuilder(
+	kind: OperationKind,
+	declared: Declared,
+	state: BuilderState,
+): unknown {
+	const run = (handler: Handler): Operation => {
+		const problems = [
+			...declared.problems,
+			...kindProblems(kind, declared, state),
+		];
+		const input = mergeInput(declared.baseShape, state.input, problems);
+		const definition: OperationDefinition = {
+			kind,
+			expose: declared.opts.expose ?? {},
+			summary: declared.opts.summary ?? null,
+			scope: declared.scope,
+			paging: declared.paging,
+			repeatable: declared.opts.repeatable === true,
+			reads: declared.opts.reads ?? [],
+			writes: declared.opts.writes ?? [],
+			input,
+			output: state.output ? envelope(declared.paging, state.output) : null,
+			decision: state.decision,
+			steps: [...declared.steps, ...state.steps],
+			handler,
+			problems,
 		};
+		return { [DEFINITION]: definition } as unknown as Operation;
+	};
 
 	return {
 		use(
 			middleware: Middleware<Record<string, unknown>, Record<string, unknown>>,
 		) {
-			return createBuilder(declared, {
+			return createBuilder(kind, declared, {
 				...state,
 				steps: [...state.steps, middlewareStep(middleware)],
 			});
 		},
 		input(schema: z.ZodType) {
-			return createBuilder(declared, { ...state, input: schema });
+			return createBuilder(kind, declared, { ...state, input: schema });
 		},
 		output(schema: z.ZodType) {
-			return createBuilder(declared, { ...state, output: schema });
+			return createBuilder(kind, declared, { ...state, output: schema });
 		},
 		decision(schema: z.ZodType) {
-			return createBuilder(declared, { ...state, decision: schema });
+			return createBuilder(kind, declared, { ...state, decision: schema });
 		},
-		query: terminal("query"),
-		mutation: terminal("mutation"),
+		run,
 	};
 }
 
-export function createProcedure<
+/** The app's `query` and `mutation` over its context, statements and entities; the generated operations module calls it. */
+export function createOperations<
 	TContext extends Record<string, unknown>,
 	TStatements extends DefaultStatements = Record<string, string[]>,
 	TEntity extends string = string,
->(): ProcedureFactory<TContext, TStatements, TEntity> {
-	function procedure(config?: ProcedureConfig<TStatements, TEntity>) {
-		const opts = (config ?? {}) as ProcedureConfig<TStatements, TEntity> &
-			BaseOptions<TEntity>;
-		const problems = [
-			...entityProblems("reads", opts.reads ?? []),
-			...entityProblems("writes", opts.writes ?? []),
-		];
-		const steps: Step[] = [];
-		const limits: readonly RateLimitKind[] = opts.rateLimit
-			? typeof opts.rateLimit === "string"
-				? [opts.rateLimit]
-				: opts.rateLimit
-			: [];
-		for (const kind of limits) steps.push(rateLimitStep(kind));
-		if ("auth" in opts && opts.auth === true) steps.push(authStep);
-		const scope = "scope" in opts ? opts.scope : undefined;
-		if (scope) steps.push(scopeStep(scope));
-		const permissions: Record<string, string[]> = {};
-		if ("rbac" in opts && opts.rbac) {
-			const [resource, actions] = opts.rbac;
-			permissions[resource] = [...actions];
-		}
-		if ("can" in opts && opts.can) {
-			const [action, resource] = opts.can;
-			permissions[resource] = [...(permissions[resource] ?? []), action];
-		}
-		if (Object.keys(permissions).length > 0) {
-			steps.push(permissionStep(permissions));
-		}
-		const paging: Paging | null =
-			opts.paginated === "window"
-				? "window"
-				: opts.paginated === true
-					? "cursor"
+>(): Operations<TContext, TStatements, TEntity> {
+	const define =
+		(kind: OperationKind) =>
+		(config?: OperationConfig<TStatements, TEntity>) => {
+			const opts = (config ?? {}) as OperationConfig<TStatements, TEntity> &
+				BaseOptions<TEntity>;
+			const problems = [
+				...entityProblems("reads", opts.reads ?? []),
+				...entityProblems("writes", opts.writes ?? []),
+			];
+			const steps: Step[] = [];
+			const limits: readonly RateLimitKind[] = opts.rateLimit
+				? typeof opts.rateLimit === "string"
+					? [opts.rateLimit]
+					: opts.rateLimit
+				: [];
+			for (const kind of limits) steps.push(rateLimitStep(kind));
+			if ("auth" in opts && opts.auth === true) steps.push(authStep);
+			const scope = "scope" in opts ? opts.scope : undefined;
+			if (scope) steps.push(scopeStep(scope));
+			const permissions: Record<string, string[]> = {};
+			if ("rbac" in opts && opts.rbac) {
+				const [resource, actions] = opts.rbac;
+				permissions[resource] = [...actions];
+			}
+			if ("can" in opts && opts.can) {
+				const [action, resource] = opts.can;
+				permissions[resource] = [...(permissions[resource] ?? []), action];
+			}
+			if (Object.keys(permissions).length > 0) {
+				steps.push(permissionStep(permissions));
+			}
+			const paging: Paging | null =
+				opts.paginated === "window"
+					? "window"
+					: opts.paginated === true
+						? "cursor"
+						: null;
+			if (opts.sort && !paging) problems.push("`sort` needs `paginated`");
+			const baseShape: z.ZodRawShape | null =
+				scope || paging
+					? {
+							...(scope ? { [scopeInputKey(scope)]: z.string().min(1) } : {}),
+							...(paging ? pageShape(opts, problems) : {}),
+						}
 					: null;
-		if (opts.sort && !paging) problems.push("`sort` needs `paginated`");
-		const baseShape: z.ZodRawShape | null =
-			scope || paging
-				? {
-						...(scope ? { [scopeInputKey(scope)]: z.string().min(1) } : {}),
-						...(paging ? pageShape(opts, problems) : {}),
-					}
-				: null;
-		return createBuilder(
-			{
-				opts,
-				scope: scope ? scopeInputKey(scope) : null,
-				paging,
-				steps,
-				baseShape,
-				problems,
-			},
-			{ steps: [], input: null, output: null, decision: null },
-		);
-	}
+			return createBuilder(
+				kind,
+				{
+					opts,
+					scope: scope ? scopeInputKey(scope) : null,
+					paging,
+					steps,
+					baseShape,
+					problems,
+				},
+				{ steps: [], input: null, output: null, decision: null },
+			);
+		};
 
-	return procedure as unknown as ProcedureFactory<
-		TContext,
-		TStatements,
-		TEntity
-	>;
+	return {
+		query: define("query"),
+		mutation: define("mutation"),
+	} as unknown as Operations<TContext, TStatements, TEntity>;
 }
 
 export interface JobMessage<Body = unknown> {
