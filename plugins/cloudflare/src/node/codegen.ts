@@ -33,6 +33,8 @@ const GENERATED_MAIN_VALUES = new Set([
 
 const COMPATIBILITY_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const DEV_FLAG = "SLOTFORM_DEV";
+
 export function sanitizeWranglerName(name: string): string {
 	const slug = name
 		.toLowerCase()
@@ -160,7 +162,7 @@ export function aggregateWrangler(opts: {
 		arrayTables.push({ path: ["routes"], entries: entry });
 	}
 
-	overlayVars(root, opts.payload);
+	overlayVars(root, opts.payload, "vars");
 	overlayEnvironments(root, arrayTables, opts.payload, String(root.name));
 	overlaySecrets(root, opts.payload);
 
@@ -400,10 +402,16 @@ function assertNoConsumerQueueCollisions(
 function overlayVars(
 	root: Record<string, TomlValue>,
 	payload: CodegenWranglerPayload,
+	where: string,
 ): void {
 	const raw = root.vars ?? {};
 	if (typeof raw !== "object" || Array.isArray(raw)) {
 		throw new Error("Invalid wrangler.toml: `vars` must be a table.");
+	}
+	if (DEV_FLAG in raw) {
+		throw new Error(
+			`wrangler.toml [${where}] sets ${DEV_FLAG}: it marks local dev, which \`slotform dev\` passes itself; a deployed Worker never has it.`,
+		);
 	}
 	const varBindings = payload.bindings.filter(
 		(b): b is Extract<WranglerBindingSpec, { kind: "var" }> => b.kind === "var",
@@ -737,7 +745,7 @@ function overlayEnvironments(
 				},
 			});
 		}
-		overlayVars(section, payload);
+		overlayVars(section, payload, `env.${name}.vars`);
 		if (section.triggers === undefined) {
 			section.triggers = { crons: [] };
 		} else {
@@ -788,6 +796,11 @@ function requiredSecrets(
 			);
 		}
 		own = required as string[];
+		if (own.includes(DEV_FLAG)) {
+			throw new Error(
+				`wrangler.toml [${where}] requires ${DEV_FLAG}: it marks local dev, which \`slotform dev\` passes itself; a deployed Worker never has it.`,
+			);
+		}
 	}
 	return { required: [...new Set([...own, ...declared])].sort() };
 }
@@ -801,7 +814,6 @@ function overlaySecrets(
 		return;
 	}
 	const declared = payload.secrets.map((s) => s.name);
-	if (declared.length === 0) return;
 	root.secrets = requiredSecrets(root.secrets, declared, "secrets");
 	const environments = root.env;
 	if (

@@ -145,9 +145,7 @@ async function devVars(
 		: "";
 	const declared = (name: string) => declaresDevVar(existing, name);
 	const absent = env.filter((e) => !declared(e.name));
-	const defaults = `${declared("SLOTFORM_DEV") ? "" : SLOTFORM_DEV_LINE}${
-		aggregateDevVars(absent) ?? ""
-	}`;
+	const defaults = aggregateDevVars(absent) ?? "";
 	const separator = existing === "" || existing.endsWith("\n") ? "" : "\n";
 	return {
 		content: `${existing}${defaults ? separator : ""}${defaults}`,
@@ -209,10 +207,11 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		cliSlots.initScaffolds.contribute(async (ctx) => {
-			const env = await ctx.resolve(api.slots.env);
+			const content = aggregateDevVars(await ctx.resolve(api.slots.env));
+			if (content === null) return undefined;
 			return {
 				target: ".dev.vars",
-				content: `${SLOTFORM_DEV_LINE}${aggregateDevVars(env) ?? ""}`,
+				content,
 				plugin: SOURCE,
 			};
 		}),
