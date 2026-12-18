@@ -1,11 +1,11 @@
 import type { Refusal } from "@slotform/api/operation";
 import type { ScopeOfCall } from "@slotform/api/query-invalidation";
-import { refusalOf } from "@slotform/query/acts";
 import type {
 	Query as CachedQuery,
 	QueryClient,
 	QueryFilters,
 } from "@tanstack/react-query";
+import { refusalOf } from "./acts.ts";
 
 const SESSION = "auth.session";
 

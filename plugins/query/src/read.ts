@@ -30,6 +30,7 @@ import {
 	skipToken,
 	experimental_streamedQuery as streamedQuery,
 } from "@tanstack/react-query";
+import { retries } from "./acts.ts";
 
 const WINDOW_PAGES = 24;
 const PAGE_REQUESTS = 2;
@@ -371,6 +372,30 @@ export function streamRead<C, T>({
 
 const unique = (pages: readonly number[]) => [...new Set(pages)];
 
+async function inTurns<T, R>(
+	items: readonly T[],
+	run: (item: T) => Promise<R>,
+): Promise<R[]> {
+	const results: R[] = [];
+	let next = 0;
+	let failed = false;
+	const turn = async (): Promise<void> => {
+		while (!failed && next < items.length) {
+			const at = next++;
+			try {
+				results[at] = await run(items[at] as T);
+			} catch (error) {
+				failed = true;
+				throw error;
+			}
+		}
+	};
+	await Promise.all(
+		Array.from({ length: Math.min(PAGE_REQUESTS, items.length) }, turn),
+	);
+	return results;
+}
+
 /** A window read over a windowed query: `page` asks the rows at an offset, `waiting` while the read has no input yet, and `extra` carries the binding's declared meta and lifetime. */
 export function windowRead(
 	queryKey: readonly unknown[],
@@ -402,8 +427,8 @@ export function windowRead(
 							...visible,
 							...Array.from({ length: reach }, (_, p) => p),
 						]).filter((p) => p > 0 && p < last);
-						const answers = await Promise.all(
-							rest.map((p) => page(p * size, context.signal)),
+						const answers = await inTurns(rest, (p) =>
+							page(p * size, context.signal),
 						);
 						const pages: Record<number, readonly unknown[]> = {
 							0: first.data,
@@ -458,7 +483,7 @@ export function forgetObserved(client: QueryClient): () => void {
 }
 
 export function retryOnce(failures: number, error: unknown): boolean {
-	return !isMissing(error) && failures < 1;
+	return failures < 1 && retries(error);
 }
 
 export function watchUnheld(cache: QueryCache): () => void {

@@ -45,8 +45,8 @@ Under a scroller the `Table` is as long as `total`, mounts the rows in view and 
 the viewport and its overscan cover wherever the scrollbar lands (page-aligned, each page once),
 draws a row not loaded yet as its painted shape, and keeps the pages it scrolled past in a bounded
 cache. A collection that lists the window from its start ("Show more") keeps every page it has
-shown, whatever the scroller evicts. A refresh reloads the first page, the pages shown from the start
-and the pages last in view, each tied to that answer: a page that lands after its answer was
+shown, whatever the scroller evicts. A refresh reloads the first page, then the pages shown from the start
+and the pages last in view, two at a time, each tied to that answer: a page that lands after its answer was
 replaced is dropped, and a page whose total, offset or rows disagree with the pages loaded restarts
 the read. A changed input is a new key: the previous rows stay drawn until the new query's first
 page lands, except for a query whose lifetime is `observed`, which draws its wait instead. A procedure that declares `sort: [...columns]` takes `sort?: { column, direction }` in its input and
