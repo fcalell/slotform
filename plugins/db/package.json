@@ -62,11 +62,23 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
+		"@slotform/cloudflare": "workspace:^",
+		"@slotform/node": "workspace:^",
+		"@slotform/screens": "workspace:^",
 		"drizzle-kit": "^0.31.11",
 		"drizzle-orm": "^0.45.4",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
+		"@slotform/cloudflare": {
+			"optional": true
+		},
+		"@slotform/node": {
+			"optional": true
+		},
+		"@slotform/screens": {
+			"optional": true
+		},
 		"drizzle-kit": {
 			"optional": true
 		}
@@ -74,12 +86,12 @@
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
-		"@slotform/cloudflare": "workspace:^",
-		"@slotform/node": "workspace:^",
-		"@slotform/screens": "workspace:^",
 		"better-sqlite3": "^13.2.0"
 	},
 	"devDependencies": {
+		"@slotform/cloudflare": "workspace:^",
+		"@slotform/node": "workspace:^",
+		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@types/better-sqlite3": "^9.6.0",
 		"@types/node": "^26.6.6",

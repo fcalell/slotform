@@ -48,19 +48,23 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
+		"@slotform/api": "workspace:^",
 		"vite": "^8.3.8",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
+		"@slotform/api": {
+			"optional": true
+		},
 		"vite": {
 			"optional": true
 		}
 	},
 	"dependencies": {
-		"@slotform/cli": "workspace:^",
-		"@slotform/api": "workspace:^"
+		"@slotform/cli": "workspace:^"
 	},
 	"devDependencies": {
+		"@slotform/api": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@types/node": "^26.6.6",
 		"typescript": "^7.0.2",

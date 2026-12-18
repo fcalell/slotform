@@ -25,5 +25,6 @@ export type {
 	Contribution,
 	Slot,
 	SlotKind,
+	SlotRef,
 } from "./lib/slots.ts";
-export { slot } from "./lib/slots.ts";
+export { slot, slotsOf } from "./lib/slots.ts";

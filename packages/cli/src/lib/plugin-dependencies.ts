@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { cliSlots } from "./cli-slots.ts";
@@ -10,7 +9,7 @@ import { installedRoot } from "./package-info.ts";
 import {
 	isSlotformPackage,
 	type SlotformPackage,
-	slotformClosure,
+	slotformEdges,
 	slotformPluginSpecs,
 } from "./slotform-packages.ts";
 
@@ -31,7 +30,7 @@ type PeerManifest = z.infer<typeof peerManifestSchema>;
 
 export async function pluginDependencies(
 	graph: Graph,
-	plugins: readonly string[],
+	packages: readonly string[],
 	dir: string,
 ): Promise<PluginDependencies> {
 	const [deps, devDependencies] = await Promise.all([
@@ -42,7 +41,7 @@ export async function pluginDependencies(
 		...deps,
 		...devDependencies,
 	});
-	const dependencies = { ...peers, ...deps, ...slotformPluginSpecs(plugins) };
+	const dependencies = { ...peers, ...deps, ...slotformPluginSpecs(packages) };
 	if (slotformWorkspaceRoot(dir) === null) {
 		return { dependencies, devDependencies };
 	}
@@ -96,36 +95,27 @@ export function appClosureManifests(
 	const named = namedSlotformPackages(
 		readManifest(join(dir, "package.json")),
 	).filter((name) => !without.includes(name));
-	return installedManifests(dir, slotformClosure(named));
+	return installedManifests(dir, named);
 }
 
 function installedManifests(
 	dir: string,
 	names: readonly SlotformPackage[],
 ): PeerManifest[] {
-	const roots: string[] = [];
-	let pending = [...names];
-	while (pending.length > 0) {
-		const from = [dir, ...roots];
-		const left: SlotformPackage[] = [];
-		for (const name of pending) {
-			const root = from
-				.map((base) => installedRoot(name, base))
-				.find((r) => r !== null);
-			if (root === undefined) left.push(name);
-			else roots.push(root);
-		}
-		if (left.length === pending.length) {
+	const found = new Map<SlotformPackage, PeerManifest>();
+	const visit = (name: SlotformPackage, from: string): void => {
+		if (found.has(name)) return;
+		const root = installedRoot(name, from);
+		if (root === null) {
 			throw new SlotformError(
-				`${left.join(", ")} not installed under ${dir}: run pnpm install, then retry.`,
+				`${name} is not installed under ${from}: run pnpm install, then retry.`,
 				"NOT_INSTALLED",
 			);
 		}
-		pending = left;
-	}
-	return roots.map((root) =>
-		peerManifestSchema.parse(
-			JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
-		),
-	);
+		const manifest = readManifest(join(root, "package.json"));
+		found.set(name, peerManifestSchema.parse(manifest));
+		for (const dep of slotformEdges(manifest)) visit(dep, root);
+	};
+	for (const name of names) visit(name, dir);
+	return [...found.values()];
 }

@@ -5,17 +5,19 @@ import { api } from "@slotform/api";
 import {
 	APPROVE_FLAG,
 	approvePlan,
+	type CommandContext,
 	type ContributionCtx,
 	plugin,
 	slot,
+	slotsOf,
 } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
 import type { DeployTarget } from "@slotform/cli/specs";
-import { cloudflare } from "@slotform/cloudflare";
-import { node } from "@slotform/node";
-import { screens } from "@slotform/screens";
+import type { cloudflare } from "@slotform/cloudflare";
+import type { node } from "@slotform/node";
+import type { screens } from "@slotform/screens";
 import { coalesce } from "./node/coalesce.ts";
 import { assertDeployableDatabaseId, createD1Database } from "./node/d1.ts";
 import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./node/layout.ts";
@@ -37,12 +39,9 @@ import {
 	type SeedStore,
 	seedDeletes,
 } from "./node/seed.ts";
+import { dbSettings } from "./node/settings.ts";
 import { migrationStatus } from "./node/status.ts";
-import {
-	dbOptionsSchema,
-	dbSettings,
-	type ResolvedDbOptions,
-} from "./types.ts";
+import { dbOptionsSchema, type ResolvedDbOptions } from "./types.ts";
 
 const SCHEMA_IMPORT: TsImportSpec = {
 	source: "../src/schema/index.ts",
@@ -61,11 +60,15 @@ function withReexports(template: string, modules: string[]): string {
 	return `${template.slice(0, end)}\n\n${lines}${template.slice(end)}`;
 }
 
-function settingsOf(ctx: {
-	options: ResolvedDbOptions;
-	project: { has(name: string): boolean };
-}) {
-	return dbSettings(ctx.options, ctx.project.has);
+const cloudflareSlots = slotsOf<typeof cloudflare>("cloudflare");
+const nodeSlots = slotsOf<typeof node>("node");
+const screensSlots = slotsOf<typeof screens>("screens");
+
+function settingsOf(ctx: CommandContext<ResolvedDbOptions>) {
+	return dbSettings(ctx.options, {
+		has: ctx.project.has,
+		resolve: ctx.resolve,
+	});
 }
 
 const APPLY_DESTRUCTIVE = "Apply this destructive change?";
@@ -152,11 +155,11 @@ export const db = plugin("db", {
 			options: { approve: APPROVE_FLAG },
 			handler: async (ctx, flags) => {
 				ctx.log.info(
-					`Pushing schema to ${localTarget(ctx.cwd, settingsOf(ctx), ctx.env)}...`,
+					`Pushing schema to ${localTarget(ctx.cwd, await settingsOf(ctx), ctx.env)}...`,
 				);
 				const done = await pushSchemaLocal(
 					ctx.cwd,
-					settingsOf(ctx),
+					await settingsOf(ctx),
 					ctx.env,
 					(plan) => approvePlan(ctx, plan, flags.approve, APPLY_DESTRUCTIVE),
 				);
@@ -186,7 +189,7 @@ export const db = plugin("db", {
 				}
 				const migrations = await generateMigrations(
 					ctx.cwd,
-					settingsOf(ctx),
+					await settingsOf(ctx),
 					ctx.env,
 					{
 						custom,
@@ -217,7 +220,7 @@ export const db = plugin("db", {
 				if (flags.remote) {
 					await applyMigrationsRemote(
 						ctx.cwd,
-						settingsOf(ctx),
+						await settingsOf(ctx),
 						ctx.env,
 						remoteEnvironment(flags),
 					);
@@ -225,11 +228,11 @@ export const db = plugin("db", {
 					return;
 				}
 				ctx.log.info(
-					`Applying migrations to ${localTarget(ctx.cwd, settingsOf(ctx), ctx.env)}...`,
+					`Applying migrations to ${localTarget(ctx.cwd, await settingsOf(ctx), ctx.env)}...`,
 				);
 				const run = await applyMigrationsLocal(
 					ctx.cwd,
-					settingsOf(ctx),
+					await settingsOf(ctx),
 					ctx.env,
 				);
 				if (run === null) ctx.log.success("Migrations applied");
@@ -254,7 +257,7 @@ export const db = plugin("db", {
 			handler: async (ctx, flags) => {
 				const status = await migrationStatus(
 					ctx.cwd,
-					settingsOf(ctx),
+					await settingsOf(ctx),
 					ctx.env,
 					{
 						remote: Boolean(flags.remote),
@@ -274,7 +277,7 @@ export const db = plugin("db", {
 			handler: async (ctx, flags) => {
 				const done = await resetLocal(
 					ctx.cwd,
-					settingsOf(ctx),
+					await settingsOf(ctx),
 					ctx.env,
 					(plan) => approvePlan(ctx, plan, flags.approve, APPLY_DESTRUCTIVE),
 				);
@@ -316,7 +319,11 @@ export const db = plugin("db", {
 			handler: async (ctx) => {
 				const problems: string[] = [];
 				for (const check of MIGRATION_CHECKS) {
-					const problem = await check.run(ctx.cwd, settingsOf(ctx), ctx.env);
+					const problem = await check.run(
+						ctx.cwd,
+						await settingsOf(ctx),
+						ctx.env,
+					);
 					if (problem) {
 						ctx.log.error(problem);
 						problems.push(check.problem);
@@ -349,16 +356,22 @@ export const db = plugin("db", {
 				const store: SeedStore = flags.remote
 					? { kind: "remote", environment }
 					: { kind: "local" };
-				const plan = await planSeed(ctx.cwd, settingsOf(ctx), ctx.env, store, {
-					prune: true,
-				});
+				const plan = await planSeed(
+					ctx.cwd,
+					await settingsOf(ctx),
+					ctx.env,
+					store,
+					{
+						prune: true,
+					},
+				);
 				if (plan === null) {
 					ctx.log.info("No src/schema/seed.ts found: nothing to seed.");
 					return;
 				}
 				const target = flags.remote
 					? `the remote D1 ${ctx.options.binding}${environment ? ` of environment "${environment}"` : ""}`
-					: localTarget(ctx.cwd, settingsOf(ctx), ctx.env);
+					: localTarget(ctx.cwd, await settingsOf(ctx), ctx.env);
 				const items = describeSeedPlan(plan).map(
 					(i) => `  - ${i.label}: ${i.detail}`,
 				);
@@ -373,22 +386,21 @@ export const db = plugin("db", {
 				} else {
 					ctx.log.info([`Seed ${target}:`, ...items].join("\n"));
 				}
-				await executeSeed(ctx.cwd, settingsOf(ctx), ctx.env, store, plan);
+				await executeSeed(ctx.cwd, await settingsOf(ctx), ctx.env, store, plan);
 				ctx.log.success(`Seeded ${target}`);
 			},
 		},
 	},
 
 	contributes: (self) => {
-		const settings = (ctx: ContributionCtx) =>
-			dbSettings(self.options, ctx.has);
+		const settings = (ctx: ContributionCtx) => dbSettings(self.options, ctx);
 		const refreshes = new Map<string, () => Promise<void>>();
 		const localRefresh = (ctx: ContributionCtx): (() => Promise<void>) => {
 			const { cwd, env } = ctx;
 			let refresh = refreshes.get(cwd);
 			if (!refresh) {
 				refresh = coalesce(async () => {
-					await pushSchemaLocal(cwd, settings(ctx), env, async (plan) => {
+					await pushSchemaLocal(cwd, await settings(ctx), env, async (plan) => {
 						throw new SlotformError(
 							[
 								...plan,
@@ -398,10 +410,11 @@ export const db = plugin("db", {
 						);
 					});
 					const store: SeedStore = { kind: "local" };
-					const plan = await planSeed(cwd, settings(ctx), env, store, {
+					const plan = await planSeed(cwd, await settings(ctx), env, store, {
 						prune: false,
 					});
-					if (plan) await executeSeed(cwd, settings(ctx), env, store, plan);
+					if (plan)
+						await executeSeed(cwd, await settings(ctx), env, store, plan);
 				});
 				refreshes.set(cwd, refresh);
 			}
@@ -411,12 +424,14 @@ export const db = plugin("db", {
 		const remoteSeedPlan = (ctx: ContributionCtx, target: DeployTarget) => {
 			let plan = remoteSeeds.get(target.environment);
 			if (!plan) {
-				plan = planSeed(
-					ctx.cwd,
-					settings(ctx),
-					ctx.env,
-					{ kind: "remote", environment: target.environment },
-					{ prune: false },
+				plan = settings(ctx).then((resolved) =>
+					planSeed(
+						ctx.cwd,
+						resolved,
+						ctx.env,
+						{ kind: "remote", environment: target.environment },
+						{ prune: false },
+					),
 				);
 				remoteSeeds.set(target.environment, plan);
 			}
@@ -452,7 +467,7 @@ export const db = plugin("db", {
 				};
 			}),
 
-			cloudflare.slots.bindings.contribute(() => ({
+			cloudflareSlots.bindings.contribute(() => ({
 				kind: "d1",
 				binding: self.options.binding,
 				databaseName: self.options.databaseId,
@@ -466,7 +481,7 @@ export const db = plugin("db", {
 					: undefined,
 			),
 
-			node.slots.services.contribute(() => ({
+			nodeSlots.services.contribute(() => ({
 				name: "db",
 				imports: [
 					{
@@ -477,7 +492,7 @@ export const db = plugin("db", {
 				expression: { kind: "identifier", name: "sqliteClients" },
 			})),
 
-			node.slots.bootEntries.contribute(() => {
+			nodeSlots.bootEntries.contribute(() => {
 				const bundled = "migrations";
 				return {
 					name: "db-migrate",
@@ -576,7 +591,7 @@ export const db = plugin("db", {
 					name: "db-refresh",
 					run: async () => {
 						ctx.log.info(
-							`Applying schema and seed to ${localTarget(ctx.cwd, settings(ctx), ctx.env)}...`,
+							`Applying schema and seed to ${localTarget(ctx.cwd, await settings(ctx), ctx.env)}...`,
 						);
 						await refresh();
 						ctx.log.success("Schema and seed applied");
@@ -598,7 +613,7 @@ export const db = plugin("db", {
 				};
 			}),
 
-			screens.slots.serveSteps.contribute((ctx) => ({
+			screensSlots.serveSteps.contribute((ctx) => ({
 				name: "database",
 				run: async (serve) => {
 					if (
@@ -613,13 +628,30 @@ export const db = plugin("db", {
 						scratch = join(serve.dir, "database.sqlite");
 						serve.env[self.options.fileVar] = scratch;
 					}
-					await applyMigrationsLocal(ctx.cwd, settings(ctx), ctx.env, scratch);
+					await applyMigrationsLocal(
+						ctx.cwd,
+						await settings(ctx),
+						ctx.env,
+						scratch,
+					);
 					const store: SeedStore = { kind: "scratch", scratch };
-					const plan = await planSeed(ctx.cwd, settings(ctx), ctx.env, store, {
-						prune: true,
-					});
+					const plan = await planSeed(
+						ctx.cwd,
+						await settings(ctx),
+						ctx.env,
+						store,
+						{
+							prune: true,
+						},
+					);
 					if (plan)
-						await executeSeed(ctx.cwd, settings(ctx), ctx.env, store, plan);
+						await executeSeed(
+							ctx.cwd,
+							await settings(ctx),
+							ctx.env,
+							store,
+							plan,
+						);
 				},
 			})),
 
@@ -645,7 +677,7 @@ export const db = plugin("db", {
 									review: async () => {
 										const problem = await check.run(
 											ctx.cwd,
-											settings(ctx),
+											await settings(ctx),
 											ctx.env,
 										);
 										if (problem) throw new SlotformError(problem, check.code);
@@ -679,10 +711,10 @@ export const db = plugin("db", {
 						? {
 								name: "Database migrations",
 								phase: "pre",
-								run: (target) =>
+								run: async (target) =>
 									applyMigrationsRemote(
 										ctx.cwd,
-										settings(ctx),
+										await settings(ctx),
 										ctx.env,
 										target.environment,
 									),
@@ -722,7 +754,7 @@ export const db = plugin("db", {
 							if (plan)
 								await executeSeed(
 									ctx.cwd,
-									settings(ctx),
+									await settings(ctx),
 									ctx.env,
 									{ kind: "remote", environment: target.environment },
 									plan,

@@ -401,17 +401,18 @@ function readStore(
 		}
 	}
 	return pruneEffects(
-		(sql) => queryD1(cwd, options.binding, d1Store(store), sql, env),
+		(sql) =>
+			queryD1(cwd, options.binding, d1Store(store, options.persist), sql, env),
 		specs,
 	);
 }
 
-function d1Store(store: SeedStore): D1Store {
+function d1Store(store: SeedStore, persist: string): D1Store {
 	if (store.kind === "remote")
 		return { kind: "remote", environment: store.environment };
 	return {
 		kind: "local",
-		persist: store.kind === "scratch" ? store.scratch : undefined,
+		persist: store.kind === "scratch" ? store.scratch : persist,
 	};
 }
 
@@ -530,7 +531,13 @@ export async function executeSeed(
 	try {
 		const file = join(dir, "seed.sql");
 		writeFileSync(file, plan.sql, { encoding: "utf-8", mode: 0o600 });
-		executeSqlFile(cwd, options.binding, d1Store(store), file, env);
+		executeSqlFile(
+			cwd,
+			options.binding,
+			d1Store(store, options.persist),
+			file,
+			env,
+		);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

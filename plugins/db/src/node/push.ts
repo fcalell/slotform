@@ -1,7 +1,6 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { LOCAL_PERSIST } from "@slotform/cloudflare";
 import { type FtsDefinition, ftsResyncStatements } from "../fts.ts";
 import {
 	HISTORY_TABLE,
@@ -70,9 +69,11 @@ function sqliteLocalUrl(
 	return url;
 }
 
-const MINIFLARE_D1_DIR = `${LOCAL_PERSIST}/v3/d1/miniflare-D1DatabaseObject`;
-
-function miniflareD1Path(cwd: string, databaseId: string): string {
+function miniflareD1Path(
+	cwd: string,
+	persist: string,
+	databaseId: string,
+): string {
 	const key = createHash("sha256")
 		.update("miniflare-D1DatabaseObject")
 		.digest();
@@ -85,18 +86,19 @@ function miniflareD1Path(cwd: string, databaseId: string): string {
 		.digest()
 		.subarray(0, 16);
 	const id = Buffer.concat([nameHmac, hmac]).toString("hex");
-	return join(cwd, MINIFLARE_D1_DIR, `${id}.sqlite`);
+	return join(cwd, persist, "v3/d1/miniflare-D1DatabaseObject", `${id}.sqlite`);
 }
 
 function ensureMiniflareD1(
 	cwd: string,
+	persist: string,
 	databaseId: string,
 	binding: string,
 	env: NodeJS.ProcessEnv,
 ): string {
-	const path = miniflareD1Path(cwd, databaseId);
+	const path = miniflareD1Path(cwd, persist, databaseId);
 	if (existsSync(path)) return path;
-	executeSql(cwd, binding, { kind: "local" }, "SELECT 1", env);
+	executeSql(cwd, binding, { kind: "local", persist }, "SELECT 1", env);
 	if (!existsSync(path)) {
 		throw new Error(
 			"Could not materialize the local D1 database. Run `slotform dev` once, then retry.",
@@ -310,7 +312,13 @@ export async function pushSchemaLocal(
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const file =
 			options.dialect === "d1"
-				? ensureMiniflareD1(cwd, options.databaseId, options.binding, env)
+				? ensureMiniflareD1(
+						cwd,
+						options.persist,
+						options.databaseId,
+						options.binding,
+						env,
+					)
 				: sqliteLocalUrl(cwd, options, env);
 		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
 		refuseNamespaceCollisions(cur, fts);
@@ -441,7 +449,7 @@ export async function applyMigrationsLocal(
 		migrationsApply(
 			cwd,
 			options.binding,
-			{ kind: "local", persist: scratch },
+			{ kind: "local", persist: scratch ?? options.persist },
 			env,
 		);
 		return null;

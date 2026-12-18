@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { api } from "@slotform/api";
-import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
+import type { api } from "@slotform/api";
+import { GENERATED_DIR, plugin, slot, slotsOf } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
@@ -219,7 +219,7 @@ export const vite = plugin("vite", {
 			}),
 		),
 
-		api.slots.devCorsOrigins.contribute(async (ctx) => {
+		slotsOf<typeof api>("api").devCorsOrigins.contribute(async (ctx) => {
 			const port = await ctx.resolve(self.slots.devServerPort);
 			return `http://localhost:${port}`;
 		}),

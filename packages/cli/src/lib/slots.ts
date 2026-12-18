@@ -27,18 +27,26 @@ export type SlotKind<T> =
 			) => T | Promise<T>;
 	  };
 
-export interface Slot<T> {
-	readonly __brand: "slot";
-	readonly id: symbol;
+export interface SlotTarget<T> {
 	readonly source: string;
 	readonly name: string;
-	readonly kind: SlotKind<T>;
 	readonly _type?: T;
 	contribute(
 		fn: (
 			ctx: ContributionCtx,
 		) => ContributionValue<T> | Promise<ContributionValue<T>>,
 	): Contribution<T>;
+}
+
+export interface Slot<T> extends SlotTarget<T> {
+	readonly __brand: "slot";
+	readonly id: symbol;
+	readonly kind: SlotKind<T>;
+}
+
+/** A reference to another plugin's slot by its owner and name, for contributing without loading the owner's package. */
+export interface SlotRef<T> extends SlotTarget<T> {
+	readonly __brand: "ref";
 }
 
 type ItemOf<T> = T extends readonly (infer U)[] ? U : never;
@@ -50,7 +58,7 @@ export type ContributionValue<T> = [T] extends [readonly (infer U)[]]
 		: T | undefined;
 
 export interface Contribution<T> {
-	slot: Slot<T>;
+	slot: Slot<T> | SlotRef<T>;
 	plugin: string;
 	fn: (ctx: ContributionCtx) => unknown;
 }
@@ -73,7 +81,7 @@ export interface ContributionCtx<TOptions = unknown> {
 	template(name: string): URL;
 	scaffold(name: string, target: string): ScaffoldSpec;
 	has(plugin: string): boolean;
-	resolve<T>(slot: Slot<T>): Promise<T>;
+	resolve<T>(slot: Slot<T> | SlotRef<T>): Promise<T>;
 }
 
 export class SlotError extends SlotformError {
@@ -331,4 +339,33 @@ export function composeValue<T>({
 	}
 
 	return defined[defined.length - 1]?.value as T;
+}
+
+type RefsOf<S> = {
+	readonly [K in keyof S]: S[K] extends Slot<infer T> ? SlotRef<T> : never;
+};
+
+/**
+ * Typed references to the slots of a plugin the app may not configure: `slotsOf<typeof screens>("screens").previewGlobals.contribute(...)`.
+ * Import the owner with `import type`, so its package is an optional peer: a contribution through a reference applies only when the owner is configured.
+ */
+export function slotsOf<
+	P extends { readonly name: string; readonly slots: object },
+>(owner: P["name"]): RefsOf<P["slots"]> {
+	return new Proxy({} as RefsOf<P["slots"]>, {
+		get: (_target, key) => {
+			if (typeof key !== "string") return undefined;
+			const ref: SlotRef<unknown> = {
+				__brand: "ref",
+				source: owner,
+				name: key,
+				contribute: (fn) => ({
+					slot: ref,
+					plugin: "",
+					fn: fn as (ctx: ContributionCtx) => unknown,
+				}),
+			};
+			return ref;
+		},
+	});
 }

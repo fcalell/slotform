@@ -1,5 +1,4 @@
 import { GENERATED_DIR } from "@slotform/cli";
-import { LOCAL_PERSIST } from "@slotform/cloudflare";
 import { runCommand } from "./exec.ts";
 
 const WRANGLER_CONFIG = `${GENERATED_DIR}/wrangler.toml`;
@@ -8,7 +7,7 @@ export const MIGRATIONS_TABLE = "d1_migrations";
 
 /** Which D1 a wrangler command reaches: the local one (its state under `persist`), or the deployed one of a wrangler environment, `null` being the top-level (production) one. */
 export type D1Store =
-	| { kind: "local"; persist?: string }
+	| { kind: "local"; persist: string }
 	| { kind: "remote"; environment: string | null };
 
 function wrangler(
@@ -21,7 +20,7 @@ function wrangler(
 ): { stdout: string } {
 	const where =
 		store.kind === "local"
-			? ["--local", "--persist-to", store.persist ?? LOCAL_PERSIST]
+			? ["--local", "--persist-to", store.persist]
 			: [
 					"--remote",
 					...(store.environment ? ["--env", store.environment] : []),

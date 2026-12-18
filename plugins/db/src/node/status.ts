@@ -36,7 +36,9 @@ export async function migrationStatus(
 	const stdout = listMigrations(
 		cwd,
 		options.binding,
-		remote ? { kind: "remote", environment } : { kind: "local" },
+		remote
+			? { kind: "remote", environment }
+			: { kind: "local", persist: options.persist },
 		env,
 	);
 	return {

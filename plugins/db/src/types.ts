@@ -14,15 +14,8 @@ export type DbOptions = z.input<typeof dbOptionsSchema>;
 
 export type ResolvedDbOptions = z.output<typeof dbOptionsSchema>;
 
-export type Dialect = "d1" | "sqlite";
-
-export interface DbSettings extends ResolvedDbOptions {
-	readonly dialect: Dialect;
-}
-
-export function dbSettings(
-	options: ResolvedDbOptions,
-	has: (plugin: string) => boolean,
-): DbSettings {
-	return { ...options, dialect: has("cloudflare") ? "d1" : "sqlite" };
-}
+export type DbSettings = ResolvedDbOptions &
+	(
+		| { readonly dialect: "d1"; readonly persist: string }
+		| { readonly dialect: "sqlite" }
+	);

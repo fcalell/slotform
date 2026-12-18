@@ -2,8 +2,13 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 const manifestSchema = z.looseObject({
+	name: z.string().optional(),
 	dependencies: z.record(z.string(), z.string()).optional(),
 	devDependencies: z.record(z.string(), z.string()).optional(),
+	peerDependencies: z.record(z.string(), z.string()).optional(),
+	peerDependenciesMeta: z
+		.record(z.string(), z.looseObject({ optional: z.boolean().optional() }))
+		.optional(),
 });
 
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -19,6 +24,9 @@ export const cliManifest = z
 		name: z.string(),
 		version: z.string(),
 		peerDependencies: z.looseObject({ "ts-morph": z.string() }),
+		slotform: z.object({
+			allowBuilds: z.record(z.string(), z.boolean()),
+		}),
 		devDependencies: z.looseObject({
 			typescript: z.string(),
 			"@types/node": z.string(),

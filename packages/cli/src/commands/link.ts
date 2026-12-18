@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { join, posix, relative } from "node:path";
@@ -27,7 +29,7 @@ import {
 import { isRecord } from "../lib/is-record.ts";
 import { type Manifest, readManifest } from "../lib/manifest.ts";
 import {
-	SLOTFORM_PACKAGES,
+	isSlotformPackage,
 	type SlotformPackage,
 	slotformClosure,
 } from "../lib/slotform-packages.ts";
@@ -58,13 +60,58 @@ function projectsOf(root: string, env: NodeJS.ProcessEnv): string[] {
 	return projects;
 }
 
+interface Member {
+	dir: string;
+	manifest: Manifest;
+}
+
+export function checkoutMembers(
+	checkout: string,
+	env: NodeJS.ProcessEnv,
+): Map<SlotformPackage, Member> {
+	const members = new Map<SlotformPackage, Member>();
+	for (const dir of workspaceProjects(checkout, env)) {
+		const manifest = readManifest(join(dir, "package.json"));
+		if (manifest.private === true) continue;
+		if (manifest.name === undefined || !isSlotformPackage(manifest.name))
+			continue;
+		members.set(manifest.name, { dir, manifest });
+	}
+	if (members.size === 0) {
+		throw new SlotformError(
+			`${checkout} is no Slotform checkout: its workspace publishes no @slotform/* package.`,
+			"LINK_FAILED",
+		);
+	}
+	return members;
+}
+
+function memberOf(
+	members: ReadonlyMap<SlotformPackage, Member>,
+	name: SlotformPackage,
+): Member {
+	const member = members.get(name);
+	if (!member) {
+		throw new SlotformError(
+			`The checkout's workspace has no ${name}; link a checkout of the release the app installs.`,
+			"LINK_FAILED",
+		);
+	}
+	return member;
+}
+
 export function linkedInstall(
 	pkg: Manifest,
-	checkout: { fromApp: string; fromRoot: string },
+	checkout: {
+		root: string;
+		fromApp: string;
+		fromRoot: string;
+		members: ReadonlyMap<SlotformPackage, Member>;
+	},
 ): { manifest: Manifest; overrides: Partial<Record<SlotformPackage, string>> } {
 	const direct = namedSlotformPackages(pkg);
 	const spec = (from: string, name: SlotformPackage) =>
-		`file:${posix.join(from, SLOTFORM_PACKAGES[name].dir)}`;
+		`file:${posix.join(from, toPosix(relative(checkout.root, memberOf(checkout.members, name).dir)))}`;
 	const meta = isRecord(pkg.dependenciesMeta) ? pkg.dependenciesMeta : {};
 	return {
 		manifest: {
@@ -75,44 +122,56 @@ export function linkedInstall(
 			},
 		},
 		overrides: Object.fromEntries(
-			slotformClosure(direct).map((name) => [
-				name,
-				spec(checkout.fromRoot, name),
-			]),
+			slotformClosure(
+				direct,
+				(name) => memberOf(checkout.members, name).manifest,
+			).map((name) => [name, spec(checkout.fromRoot, name)]),
 		),
 	};
 }
 
+function newest(dir: string): number {
+	let latest = 0;
+	for (const entry of readdirSync(dir, {
+		recursive: true,
+		withFileTypes: true,
+	})) {
+		if (!entry.isFile()) continue;
+		latest = Math.max(
+			latest,
+			statSync(join(entry.parentPath, entry.name)).mtimeMs,
+		);
+	}
+	return latest;
+}
+
+function staleBuild(member: Member): string | null {
+	const { files } = member.manifest;
+	if (!Array.isArray(files) || !files.includes("dist")) return null;
+	const dist = join(member.dir, "dist");
+	if (!existsSync(dist)) return "no dist/";
+	const src = join(member.dir, "src");
+	if (existsSync(src) && newest(src) > newest(dist))
+		return "src/ changed after its last build";
+	return null;
+}
+
 function assertBuilt(
 	checkout: string,
+	members: ReadonlyMap<SlotformPackage, Member>,
 	names: readonly SlotformPackage[],
 ): void {
-	const unbuilt: SlotformPackage[] = [];
-	for (const name of names) {
-		const dir = join(checkout, SLOTFORM_PACKAGES[name].dir);
-		if (!existsSync(join(dir, "package.json"))) {
-			throw new SlotformError(
-				`${checkout} is no Slotform checkout: it has no ${SLOTFORM_PACKAGES[name].dir}/package.json.`,
-				"LINK_FAILED",
-			);
-		}
-		const { files } = readManifest(join(dir, "package.json"));
-		if (
-			Array.isArray(files) &&
-			files.includes("dist") &&
-			!existsSync(join(dir, "dist"))
-		) {
-			unbuilt.push(name);
-		}
-	}
-	if (unbuilt.length > 0) {
+	const stale = names.flatMap((name) => {
+		const reason = staleBuild(memberOf(members, name));
+		return reason === null ? [] : [`${name} (${reason})`];
+	});
+	if (stale.length > 0) {
 		throw new SlotformError(
-			`The checkout is not built (no dist/ in ${unbuilt.join(", ")}); run \`pnpm turbo run build\` in ${checkout}.`,
+			`The checkout's build is not current: ${stale.join(", ")}. Run \`pnpm turbo run build\` in ${checkout}.`,
 			"LINK_FAILED",
 		);
 	}
 }
-
 export function link(
 	cwd: string,
 	checkout: string,
@@ -137,9 +196,14 @@ export function link(
 			"LINK_FAILED",
 		);
 	}
+	const members = checkoutMembers(checkout, env);
 	assertBuilt(
 		checkout,
-		slotformClosure(apps.flatMap(({ pkg }) => namedSlotformPackages(pkg))),
+		members,
+		slotformClosure(
+			apps.flatMap(({ pkg }) => namedSlotformPackages(pkg)),
+			(name) => memberOf(members, name).manifest,
+		),
 	);
 
 	const record = readRecord(root);
@@ -164,6 +228,8 @@ export function link(
 	const overrides: Partial<Record<SlotformPackage, string>> = {};
 	for (const { dir, manifestPath, pkg } of apps) {
 		const linked = linkedInstall(pkg, {
+			root: checkout,
+			members,
 			fromApp: toPosix(relative(dir, checkout)),
 			fromRoot,
 		});

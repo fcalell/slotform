@@ -68,7 +68,7 @@ export async function resetLocal(
 		const objects = queryD1(
 			cwd,
 			options.binding,
-			{ kind: "local" },
+			{ kind: "local", persist: options.persist },
 			OBJECTS,
 			env,
 		) as unknown as StoredObject[];
@@ -78,7 +78,13 @@ export async function resetLocal(
 			"Other local Worker state (other databases, KV, R2, Durable Objects) is untouched. Recovery: none once dropped.",
 		]);
 		if (!ok) return false;
-		executeSql(cwd, options.binding, { kind: "local" }, dropAll(objects), env);
+		executeSql(
+			cwd,
+			options.binding,
+			{ kind: "local", persist: options.persist },
+			dropAll(objects),
+			env,
+		);
 		return true;
 	});
 }
