@@ -1,5 +1,5 @@
-import { procedure } from "virtual:slotform-procedure";
-import { ApiError } from "@slotform/api/error";
+import { mutation, query } from "virtual:slotform-operations";
+import { refuse } from "@slotform/api/operation";
 import { z } from "@slotform/api/schema";
 
 const role = z.enum(["owner", "admin", "member", "viewer"]);
@@ -15,11 +15,11 @@ const member = z.object({
 });
 
 export const members = {
-	list: procedure({ reads: ["members"] })
+	list: query({ expose: { client: true }, reads: ["members"] })
 		.output(z.array(member))
-		.query(() => []),
+		.run(() => []),
 
-	update: procedure({ writes: ["members"] })
+	update: mutation({ expose: { client: true }, writes: ["members"] })
 		.input(
 			z.object({
 				id: z.string(),
@@ -29,11 +29,11 @@ export const members = {
 			}),
 		)
 		.output(member)
-		.mutation(() => {
-			throw new ApiError("NOT_FOUND");
+		.run(() => {
+			throw refuse("Not found", { reason: "missing" });
 		}),
 
-	invite: procedure({ writes: ["members"] })
+	invite: mutation({ expose: { client: true }, writes: ["members"] })
 		.input(
 			z.object({
 				email: z.string(),
@@ -41,9 +41,10 @@ export const members = {
 				permissions: z.array(z.enum(["deploy", "domains", "billing", "logs"])),
 			}),
 		)
-		.mutation(() => undefined),
+		.run(() => undefined),
 
-	revokeInvitation: procedure({ writes: ["members"] }).mutation(
-		() => undefined,
-	),
+	revokeInvitation: mutation({
+		expose: { client: true },
+		writes: ["members"],
+	}).run(() => undefined),
 };

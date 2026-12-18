@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation, query } from "virtual:slotform-operations";
 import { selector, z } from "@slotform/api/schema";
 import { status } from "../schemas.ts";
 
@@ -11,25 +11,20 @@ const request = z.object({
 	at: z.string(),
 });
 
-const query = z.object({ q: z.string().optional() });
+const filter = z.object({ q: z.string().optional() });
 
 export const requests = {
-	list: procedure({
+	list: query({
+		expose: { client: true },
 		reads: ["requests"],
 		paginated: "window",
 		sort: ["at", "path", "took"],
 	})
-		.input(query)
-		.output(
-			z.object({
-				data: z.array(request),
-				total: z.number(),
-				offset: z.number(),
-			}),
-		)
-		.query(() => ({ data: [], total: 0, offset: 0 })),
+		.input(filter)
+		.output(request)
+		.run(() => ({ data: [], total: 0, offset: 0 })),
 
-	remove: procedure({ writes: ["requests"] })
-		.input(z.object({ requests: selector(query) }))
-		.mutation(() => undefined),
+	remove: mutation({ expose: { client: true }, writes: ["requests"] })
+		.input(z.object({ requests: selector(filter) }))
+		.run(() => undefined),
 };

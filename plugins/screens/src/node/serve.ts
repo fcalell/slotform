@@ -154,8 +154,12 @@ async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
 		.map((line) => line.split(";")[0])
 		.join("; ");
 	const { createClient } = await import("@slotform/api/client");
+	const { SCHEMA } = (await import(
+		pathToFileURL(join(dir, GENERATED_DIR, "schema.ts")).href
+	)) as { SCHEMA: Parameters<typeof createClient>[0]["schema"] };
 	return {
 		client: createClient({
+			schema: SCHEMA,
 			url: `${serve.url}${rpc ?? "/rpc"}`,
 			headers: { cookie, origin: serve.url },
 		}),

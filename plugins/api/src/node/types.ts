@@ -2,7 +2,7 @@ import { GENERATED_DIR } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 
 export const WORKER_FILE = `${GENERATED_DIR}/worker.ts`;
-export const PROCEDURE_FILE = `${GENERATED_DIR}/procedure.ts`;
+export const OPERATIONS_FILE = `${GENERATED_DIR}/operations.ts`;
 
 export const ROUTES_DIR = "src/worker/routes";
 export const ROUTES_BARREL = `${ROUTES_DIR}/index.ts`;
@@ -34,6 +34,7 @@ export interface WorkerPayload {
 	mcp: { identifier: string; name: string } | null;
 	queue: { identifier: string } | null;
 	scheduled: { identifier: string } | null;
+	policy: { identifier: string } | null;
 	callbacks: Record<string, CallbackSpec>;
 }
 

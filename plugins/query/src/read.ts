@@ -3,7 +3,7 @@ import {
 	OPERATION_CONTEXT_SYMBOL,
 	type ProcedureUtils,
 } from "@orpc/tanstack-query";
-import { isNotFound } from "@slotform/api/client";
+import { isMissing } from "@slotform/api/client";
 import {
 	dev,
 	heldStandIn,
@@ -324,7 +324,7 @@ export function read<T, E = unknown, Q = unknown>(
 		readOf<T, Q>(readOptions, hashKey(readOptions.queryKey), {
 			...how,
 			kind,
-			missing: how.missing ?? isNotFound,
+			missing: how.missing ?? isMissing,
 		});
 	if (kind === "pages") return bound(options);
 	const queryFn = options.queryFn;
@@ -562,7 +562,7 @@ function windowRead(
 }
 
 export function retryOnce(failures: number, error: unknown): boolean {
-	return !isNotFound(error) && failures < 1;
+	return !isMissing(error) && failures < 1;
 }
 
 export function watchUnheld(cache: QueryCache): () => void {

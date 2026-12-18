@@ -51,24 +51,24 @@ import {
 	mcpPlugins,
 	type OAuth,
 } from "./oauth.ts";
-import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
 import {
-	type AuthProcedureFactory,
-	bySlugProcedure,
-	deviceProcedures,
-	emailOtpOauthProcedures,
-	emailOtpProcedures,
+	type AuthOperations,
+	bySlugOperation,
+	deviceOperations,
+	emailOtpOauthOperations,
+	emailOtpOperations,
 	type InvitationApi,
-	magicLinkOauthProcedures,
-	magicLinkProcedures,
+	magicLinkOauthOperations,
+	magicLinkOperations,
 	OTP_LENGTH,
-	oauthProcedures,
-	organizationProcedures,
-	orgRulesProcedure,
+	oauthOperations,
+	organizationOperations,
+	orgRulesOperation,
 	type ScopeLookup,
-	sessionProcedures,
-	setActiveOauthProcedure,
-} from "./procedures.ts";
+	sessionOperations,
+	setActiveOauthOperation,
+} from "./operations.ts";
+import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
 import { type AuthRateLimiter, checkRateLimit } from "./rate-limit.ts";
 import { refuseReservedSlug, reservedSlugCheck } from "./reserved-slugs.ts";
 import { publishSessionEnded } from "./session-ended.ts";
@@ -106,27 +106,30 @@ export { customSession } from "better-auth/plugins/custom-session";
 
 export type { OtpType } from "../types.ts";
 export type { OAuth, VerifiedAgent } from "./oauth.ts";
+export {
+	type AuthOperations,
+	inviteMember,
+	type ScopeChain,
+	type ScopeLookup,
+} from "./operations.ts";
 export type {
 	AcceptedInvitation,
+	ActiveMember,
 	ActiveOrganization,
 	CreatedDevice,
 	Device,
 	Invitation,
 	InvitationStatus,
+	MemberOrganization,
 	OAuthClientPublic,
 	OAuthGrant,
+	OAuthRedirect,
 	OrganizationMember,
 	RejectedInvitation,
+	SessionView,
 } from "./outputs.ts";
-export {
-	type AuthProcedureFactory,
-	inviteMember,
-	type OAuthRedirect,
-	type ScopeChain,
-	type ScopeLookup,
-} from "./procedures.ts";
 export type { AuthRateLimiter } from "./rate-limit.ts";
-export type { MemberOrganization, Tenancy } from "./tenancy.ts";
+export type { Tenancy } from "./tenancy.ts";
 
 export interface AuthCallbacks<TEnv = unknown> {
 	sendOTP?(
@@ -623,8 +626,8 @@ type SignInRoutes<TOptions> = WithEmailOtp<
 	{
 		signIn: IfMcp<
 			TOptions,
-			ReturnType<typeof emailOtpOauthProcedures>,
-			ReturnType<typeof emailOtpProcedures>
+			ReturnType<typeof emailOtpOauthOperations>,
+			ReturnType<typeof emailOtpOperations>
 		>;
 	}
 > &
@@ -633,27 +636,27 @@ type SignInRoutes<TOptions> = WithEmailOtp<
 		{
 			signIn: IfMcp<
 				TOptions,
-				ReturnType<typeof magicLinkOauthProcedures>,
-				ReturnType<typeof magicLinkProcedures>
+				ReturnType<typeof magicLinkOauthOperations>,
+				ReturnType<typeof magicLinkOperations>
 			>;
 		}
 	>;
 
-type OrganizationProcedures<TOptions> = IfMcp<
+type OrganizationOperations<TOptions> = IfMcp<
 	TOptions,
 	{
 		organization: Swap<
-			ReturnType<typeof organizationProcedures>["organization"],
-			{ setActive: ReturnType<typeof setActiveOauthProcedure> }
+			ReturnType<typeof organizationOperations>["organization"],
+			{ setActive: ReturnType<typeof setActiveOauthOperation> }
 		>;
 	},
-	ReturnType<typeof organizationProcedures>
+	ReturnType<typeof organizationOperations>
 >;
 
 type OrganizationRoutes<TOptions> = WithOrganization<
 	TOptions,
-	OrganizationProcedures<TOptions> & {
-		orgRules: ReturnType<typeof orgRulesProcedure>;
+	OrganizationOperations<TOptions> & {
+		orgRules: ReturnType<typeof orgRulesOperation>;
 		scope: {
 			[N in keyof ScopeLookups<TOptions>]: {
 				bySlug: ScopeLookups<TOptions>[N];
@@ -663,16 +666,16 @@ type OrganizationRoutes<TOptions> = WithOrganization<
 >;
 
 type DeviceRoutes<TOptions> = TOptions extends { devices: true }
-	? ReturnType<typeof deviceProcedures>
+	? ReturnType<typeof deviceOperations>
 	: Record<never, never>;
 
 type OAuthRoutes<TOptions> = WithMcp<
 	TOptions,
-	ReturnType<typeof oauthProcedures>
+	ReturnType<typeof oauthOperations>
 >;
 
 type AuthRoutes<TOptions> = {
-	auth: ReturnType<typeof sessionProcedures> &
+	auth: ReturnType<typeof sessionOperations> &
 		SignInRoutes<TOptions> &
 		OrganizationRoutes<TOptions> &
 		OAuthRoutes<TOptions> &
@@ -699,18 +702,18 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 	return {
 		name: "auth",
 		dependsOn: ["db"],
-		routes(procedure: unknown) {
-			const factory = procedure as AuthProcedureFactory;
+		routes(operations: unknown) {
+			const ops = operations as AuthOperations;
 
 			const emailOtp = options.mcp
-				? emailOtpOauthProcedures
-				: emailOtpProcedures;
+				? emailOtpOauthOperations
+				: emailOtpOperations;
 			const magicLink = options.mcp
-				? magicLinkOauthProcedures
-				: magicLinkProcedures;
+				? magicLinkOauthOperations
+				: magicLinkOperations;
 			const signIn = {
-				...(options.emailOtp === false ? {} : emailOtp(factory)),
-				...(options.magicLink ? magicLink(factory) : {}),
+				...(options.emailOtp === false ? {} : emailOtp(ops)),
+				...(options.magicLink ? magicLink(ops) : {}),
 			};
 			const signInRoutes = (
 				Object.keys(signIn).length > 0 ? { signIn } : {}
@@ -721,18 +724,18 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 							...(options.mcp
 								? {
 										organization: {
-											...organizationProcedures(factory).organization,
-											setActive: setActiveOauthProcedure(factory),
+											...organizationOperations(ops).organization,
+											setActive: setActiveOauthOperation(ops),
 										},
 									}
-								: organizationProcedures(factory)),
-							[ORG_RULES_PATH[1]]: orgRulesProcedure(factory, roles),
+								: organizationOperations(ops)),
+							[ORG_RULES_PATH[1]]: orgRulesOperation(ops, roles),
 							[SCOPE_ROUTES_PATH[1]]: Object.fromEntries(
 								[organizationScope, ...scopes]
 									.filter((scope) => scope.slug !== null)
 									.map((scope) => [
 										scope.name,
-										{ bySlug: bySlugProcedure(factory, scope) },
+										{ bySlug: bySlugOperation(ops, scope) },
 									]),
 							),
 						}
@@ -740,16 +743,16 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 			) as OrganizationRoutes<TOptions>;
 
 			const oauthRoutes = (
-				options.mcp ? oauthProcedures(factory) : {}
+				options.mcp ? oauthOperations(ops) : {}
 			) as OAuthRoutes<TOptions>;
 
 			const deviceRoutes = (
-				options.devices ? deviceProcedures(factory) : {}
+				options.devices ? deviceOperations(ops) : {}
 			) as DeviceRoutes<TOptions>;
 
 			return {
 				[ORG_RULES_PATH[0]]: {
-					...sessionProcedures(factory),
+					...sessionOperations(ops),
 					...signInRoutes,
 					...organizationRoutes,
 					...oauthRoutes,

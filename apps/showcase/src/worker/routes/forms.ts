@@ -1,8 +1,8 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 
 export const forms = {
-	submit: procedure({ writes: ["forms"] })
+	submit: mutation({ expose: { client: true }, writes: ["forms"] })
 		.input(
 			z.object({
 				workspaceId: z.string(),
@@ -21,9 +21,9 @@ export const forms = {
 				directory: z.string().optional(),
 			}),
 		)
-		.mutation(() => ({ id: "request-1" })),
+		.run(() => ({ id: "request-1" })),
 
-	alert: procedure({ writes: ["forms"] })
+	alert: mutation({ expose: { client: true }, writes: ["forms"] })
 		.input(
 			z.object({
 				workspaceId: z.string(),
@@ -33,9 +33,9 @@ export const forms = {
 				hours: z.object({ from: z.number().int(), to: z.number().int() }),
 			}),
 		)
-		.mutation(() => ({ id: "alert-1" })),
+		.run(() => ({ id: "alert-1" })),
 
-	rename: procedure({ writes: ["forms"] })
+	rename: mutation({ expose: { client: true }, writes: ["forms"] })
 		.input(z.object({ workspaceId: z.string(), name: z.string().min(1) }))
-		.mutation(() => ({ id: "workspace-1" })),
+		.run(() => ({ id: "workspace-1" })),
 };

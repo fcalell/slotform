@@ -30,7 +30,7 @@ export function workerTsconfig(layout: TsconfigLayout): string {
 
 const WORKER_FILES = [
 	`${GENERATED_DIR}/worker.ts`,
-	`${GENERATED_DIR}/procedure.ts`,
+	`${GENERATED_DIR}/operations.ts`,
 ];
 
 interface TsconfigOptions extends TsconfigLayout {

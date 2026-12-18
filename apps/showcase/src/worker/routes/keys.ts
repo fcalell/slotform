@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation, query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 
 const scope = z.enum(["read", "write", "admin"]);
@@ -6,7 +6,7 @@ const scope = z.enum(["read", "write", "admin"]);
 const fact = z.object({ label: z.string(), value: z.string() });
 
 export const keys = {
-	preview: procedure({ reads: ["keys"] })
+	preview: query({ expose: { client: true }, reads: ["keys"] })
 		.input(
 			z.object({
 				name: z.string().optional(),
@@ -15,9 +15,9 @@ export const keys = {
 			}),
 		)
 		.output(z.array(fact))
-		.query(() => []),
+		.run(() => []),
 
-	create: procedure({ writes: ["keys"] })
+	create: mutation({ expose: { client: true }, writes: ["keys"] })
 		.input(
 			z.object({
 				name: z.string().min(1),
@@ -27,5 +27,5 @@ export const keys = {
 				note: z.string().optional(),
 			}),
 		)
-		.mutation(() => ({ id: "key-1" })),
+		.run(() => undefined),
 };

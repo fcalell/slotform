@@ -23,7 +23,7 @@ declare module "virtual:slotform-providers" {
 }
 
 declare module "virtual:slotform-schema" {
-	export const SCHEMA: Readonly<
-		Record<string, { readonly kind: "query" | "mutation" }>
-	>;
+	import type { OperationDescriptor } from "@slotform/api/operation";
+
+	export const SCHEMA: Readonly<Record<string, OperationDescriptor>>;
 }

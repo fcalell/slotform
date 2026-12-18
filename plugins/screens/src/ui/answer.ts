@@ -8,6 +8,11 @@ import {
 	toFetchResponse,
 	toStandardLazyRequest,
 } from "@orpc/standard-server-fetch";
+import {
+	type Outcome,
+	RefusalError,
+	type RefusalReason,
+} from "@slotform/api/operation";
 import { ORG_RULES_PATH, SCOPE_ROUTES_PATH } from "@slotform/api/wire";
 import { http } from "msw/http";
 import type { SCREEN_STATES } from "../node/screens.ts";
@@ -28,9 +33,45 @@ const codec = new StandardRPCCodec(serializer);
 const rpcWire: Wire = {
 	decode: (request) =>
 		codec.decode(toStandardLazyRequest(request), undefined, undefined as never),
-	reply: (output) => toFetchResponse(codec.encode(output, undefined as never)),
-	replyError: (error) => toFetchResponse(codec.encodeError(error)),
+	reply: (output) =>
+		toFetchResponse(
+			codec.encode(
+				{ status: "done", result: output } satisfies Outcome,
+				undefined as never,
+			),
+		),
+	replyError: (error) =>
+		toFetchResponse(codec.encode(outcomeOfError(error), undefined as never)),
 };
+
+const REASONS: Partial<Record<string, RefusalReason>> = {
+	NOT_FOUND: "missing",
+	BAD_REQUEST: "invalid",
+	FORBIDDEN: "forbidden",
+	UNAUTHORIZED: "unauthenticated",
+	TOO_MANY_REQUESTS: "limited",
+};
+
+const CODES: Record<RefusalReason, string> = {
+	missing: "NOT_FOUND",
+	invalid: "BAD_REQUEST",
+	forbidden: "FORBIDDEN",
+	unauthenticated: "UNAUTHORIZED",
+	limited: "TOO_MANY_REQUESTS",
+	unknown: "NOT_FOUND",
+	stale: "CONFLICT",
+	refused: "BAD_REQUEST",
+};
+
+function outcomeOfError(error: ORPCError<string, unknown>): Outcome {
+	const reason = REASONS[error.code];
+	return reason
+		? {
+				status: "refused",
+				refusal: { reason, message: error.message, issues: [] },
+			}
+		: { status: "failed" };
+}
 
 const jsonWire: Wire = {
 	async decode(request) {
@@ -48,6 +89,11 @@ const jsonWire: Wire = {
 
 function asORPCError(error: unknown): ORPCError<string, unknown> | null {
 	if (error instanceof ORPCError) return error;
+	if (error instanceof RefusalError) {
+		return new ORPCError(CODES[error.refusal.reason], {
+			message: error.refusal.message,
+		});
+	}
 	if (
 		!(error instanceof Error) ||
 		!("code" in error) ||

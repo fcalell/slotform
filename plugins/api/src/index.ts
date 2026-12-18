@@ -18,7 +18,7 @@ import {
 	middlewareCallsOf,
 	middlewareImportsOf,
 } from "./node/codegen.ts";
-import { aggregateProcedure } from "./node/procedure-codegen.ts";
+import { aggregateOperations } from "./node/operations-codegen.ts";
 import { schemaSource } from "./node/schema-source.ts";
 import {
 	checkServer,
@@ -33,8 +33,8 @@ import {
 	type CallbackSpec,
 	importSource,
 	type MiddlewareCall,
+	OPERATIONS_FILE,
 	type PluginRuntimeEntry,
-	PROCEDURE_FILE,
 	ROUTES_BARREL,
 	ROUTES_BARREL_IMPORT_SOURCE,
 	ROUTES_DIR,
@@ -85,6 +85,7 @@ const MCP_FILE = "src/worker/mcp.ts";
 
 const QUEUE_FILE = "src/worker/queue.ts";
 const SCHEDULED_FILE = "src/worker/scheduled.ts";
+const POLICY_FILE = "src/worker/policy.ts";
 
 const MIDDLEWARE_FILE = "src/worker/middleware.ts";
 const CONTEXT_MIDDLEWARE_FILE = "src/worker/middleware.context.ts";
@@ -234,6 +235,8 @@ const scheduledHandler = handlerMount(
 	SCHEDULED_FILE,
 	"scheduled",
 );
+
+const policyHandler = handlerMount("policyHandler", POLICY_FILE, "policy");
 
 const corsOrigins = slot.list<string>({
 	source: SOURCE,
@@ -435,6 +438,7 @@ const workerSource = slot.derived({
 		mcp: mcpMount,
 		queue: queueHandler,
 		scheduled: scheduledHandler,
+		policy: policyHandler,
 		callbacks,
 	},
 	compute: (inp): string | null => {
@@ -449,15 +453,16 @@ const workerSource = slot.derived({
 			mcp: inp.mcp,
 			queue: inp.queue,
 			scheduled: inp.scheduled,
+			policy: inp.policy,
 			callbacks: inp.callbacks,
 		};
 		return aggregateWorker(payload);
 	},
 });
 
-const procedureSource = slot.derived({
+const operationsSource = slot.derived({
 	source: SOURCE,
-	name: "procedureSource",
+	name: "operationsSource",
 	inputs: {
 		base: workerBase,
 		runtimes: pluginRuntimes,
@@ -472,7 +477,7 @@ const procedureSource = slot.derived({
 		if (inp.runtimes.length === 0 && inp.handler === null) return null;
 		const procedureImports = (imports: TsImportSpec[]) =>
 			imports.filter((imp) => !WORKER_ONLY_IMPORTS.has(imp.source));
-		return aggregateProcedure({
+		return aggregateOperations({
 			base: inp.base,
 			runtimes: inp.runtimes,
 			imports: procedureImports(inp.imports),
@@ -532,6 +537,59 @@ export const api = plugin("api", {
 		},
 	],
 
+	commands: {
+		call: {
+			description:
+				"Call an operation as the caller a token names, or list what that caller may discover",
+			options: {
+				url: {
+					type: "string" as const,
+					description: "The app's RPC endpoint, like http://localhost:8787/rpc",
+				},
+				operation: {
+					type: "string" as const,
+					description: "The dotted name; without it, list the operations",
+				},
+				input: {
+					type: "string" as const,
+					description: "The input as JSON",
+				},
+				token: {
+					type: "string" as const,
+					description: "A bearer credential for the caller",
+				},
+			},
+			handler: async (_ctx, flags) => {
+				const { callOperation, discoverOperations, EXIT } = await import(
+					"./cli.ts"
+				);
+				if (typeof flags.url !== "string") {
+					throw new Error("call: pass --url, the app's RPC endpoint");
+				}
+				const transport = {
+					url: flags.url,
+					headers:
+						typeof flags.token === "string"
+							? { authorization: `Bearer ${flags.token}` }
+							: undefined,
+				};
+				if (typeof flags.operation !== "string") {
+					process.stdout.write(
+						`${JSON.stringify(await discoverOperations(transport), null, 2)}\n`,
+					);
+					return;
+				}
+				const outcome = await callOperation(
+					transport,
+					flags.operation,
+					typeof flags.input === "string" ? JSON.parse(flags.input) : undefined,
+				);
+				process.stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
+				process.exitCode = EXIT[outcome.status];
+			},
+		},
+	},
+
 	slots: {
 		workerImports,
 		pluginRuntimes,
@@ -546,6 +604,7 @@ export const api = plugin("api", {
 		mcpMount,
 		queueHandler,
 		scheduledHandler,
+		policyHandler,
 		corsOrigins,
 		devCorsOrigins,
 		devTargetOrigins,
@@ -562,7 +621,7 @@ export const api = plugin("api", {
 		rbacStatements,
 		localOrigins,
 		entities,
-		procedureSource,
+		operationsSource,
 	},
 
 	contributes: (self) => [
@@ -619,6 +678,14 @@ export const api = plugin("api", {
 			},
 		),
 
+		self.slots.workerImports.contribute(
+			async (ctx): Promise<TsImportSpec | undefined> => {
+				const mount = await ctx.resolve(self.slots.policyHandler);
+				if (!mount) return undefined;
+				return { source: importSource(POLICY_FILE), default: mount.identifier };
+			},
+		),
+
 		self.slots.middlewareEntries.contribute(async (ctx) => {
 			if (!(await ctx.fileExists(MIDDLEWARE_FILE))) return undefined;
 			return {
@@ -647,11 +714,11 @@ export const api = plugin("api", {
 		}),
 
 		cliSlots.tsconfigPaths.contribute(() => ({
-			"virtual:slotform-procedure": [`./${PROCEDURE_FILE}`],
+			"virtual:slotform-operations": [`./${OPERATIONS_FILE}`],
 		})),
 
 		emitArtifact(WORKER_FILE, self.slots.workerSource),
-		emitArtifact(PROCEDURE_FILE, self.slots.procedureSource),
+		emitArtifact(OPERATIONS_FILE, self.slots.operationsSource),
 
 		cliSlots.postWrite.contribute(async (ctx) => {
 			if (self.options.server !== undefined) return undefined;
@@ -708,6 +775,5 @@ export const api = plugin("api", {
 	],
 });
 
-export { ApiError } from "./error.ts";
 export type { CallbackSpec, PluginRuntimeEntry } from "./node/types.ts";
 export type { Middleware } from "./procedure.ts";

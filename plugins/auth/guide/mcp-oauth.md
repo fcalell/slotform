@@ -24,8 +24,8 @@ The authorization sends the member to three addresses, each carrying a signed qu
 
 | Page | Does |
 | --- | --- |
-| `/sign-in` | Signs in by code through `orpc.auth.signIn.sendOtp` and `verifyOtp({ email, otp, oauthQuery })`, whose answer is `{ redirect: true, url }` that the page follows |
-| `/connect/organization` | Asked only of a member of several organizations, or of none; a member of exactly one organization goes from sign-in straight to consent. Then `orpc.auth.organization.setActive({ organizationId, oauthQuery })`, the active one too: it resumes the authorization to consent, answering `{ redirect: true, url }` that the page follows. A member of none sees an empty state whose Deny calls `auth.oauth.consent({ accept: false, oauthQuery })`, which answers the client `access_denied` |
+| `/sign-in` | Signs in by code through `orpc.auth.signIn.sendOtp` and `verifyOtp({ email, otp, oauthQuery })`, whose answer is `{ redirect, url }` that the page follows |
+| `/connect/organization` | Asked only of a member of several organizations, or of none; a member of exactly one organization goes from sign-in straight to consent. Then `orpc.auth.organization.setActive({ organizationId, oauthQuery })`, the active one too: it resumes the authorization to consent, answering `{ redirect, url }` that the page follows. A member of none sees an empty state whose Deny calls `auth.oauth.consent({ accept: false, oauthQuery })`, which answers the client `access_denied` |
 | `/connect/consent` | Reads the client with `orpc.auth.oauth.client({ clientId })`, shows the session's active organization, and calls `auth.oauth.consent({ accept, oauthQuery })` |
 
 `oauthQuery` is the signed part of the page's query string: the `sig` parameter and the parameters
