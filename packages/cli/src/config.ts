@@ -1,3 +1,5 @@
+import type { AnyCliPlugin } from "./lib/create-plugin.ts";
+
 export interface PluginConfig<
 	TName extends string = string,
 	TOptions = unknown,
@@ -5,6 +7,7 @@ export interface PluginConfig<
 > {
 	readonly __plugin: TName;
 	readonly __package: string;
+	readonly __cli: AnyCliPlugin;
 	readonly options: TOptions;
 	readonly __input?: TInput;
 }
@@ -13,6 +16,7 @@ export interface ValidationError {
 	plugin: string;
 	message: string;
 	fix?: string;
+	chain?: readonly string[];
 }
 
 export interface ValidationResult {
@@ -92,6 +96,13 @@ export function defineConfig<const T extends readonly PluginConfig[]>(input: {
 					errors.push({
 						plugin: plugin.__plugin,
 						message: `Plugin "${plugin.__plugin}" is missing __package. Call its factory (e.g. ${plugin.__plugin}()) — plugin() stamps __package automatically; hand-authored entries must set it explicitly.`,
+					});
+				}
+				if (typeof plugin.__cli !== "object" || plugin.__cli === null) {
+					errors.push({
+						plugin: plugin.__plugin,
+						message: `Plugin "${plugin.__plugin}" carries no plugin definition.`,
+						fix: `Call its factory, ${plugin.__plugin}(), instead of writing the entry by hand.`,
 					});
 				}
 				if (seen.has(plugin.__plugin)) {

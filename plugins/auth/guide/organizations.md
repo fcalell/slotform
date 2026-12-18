@@ -84,17 +84,17 @@ needs a session, and a mutation invalidates the queries that read what it writes
 | Procedure | Input | Answers |
 | --- | --- | --- |
 | `list` (query) | none | the caller's organizations under the membership condition, each `{ id, name, slug, logo, role }`; reads `organization`, `member` |
-| `create` | `{ name, slug?, logo?, metadata?, keepCurrentActiveOrganization? }`; a missing `slug` is the name's lowercase words joined by hyphens, and a name with no letter or digit needs one (`BAD_REQUEST` `ORGANIZATION_SLUG_REQUIRED`, `fieldErrors: { slug }`) | the organization; writes `organization`, `member`, `session` |
-| `update` | `{ name?, slug?, logo?, metadata?, organizationId? }` | the organization; writes `organization` |
+| `create` | `{ name, slug?, logo?, metadata?, keepCurrentActiveOrganization? }`; a missing `slug` is the name's lowercase words joined by hyphens, and a name with no letter or digit needs one (`BAD_REQUEST` `ORGANIZATION_SLUG_REQUIRED`, `fieldErrors: { slug }`) | the organization's `{ id, name, slug, logo, createdAt }`; writes `organization`, `member`, `session` |
+| `update` | `{ name?, slug?, logo?, metadata?, organizationId? }` | nothing; writes `organization` |
 | `delete` | `{ organizationId }` | writes `organization`, `member`, `session` |
-| `setActive` | `{ organizationId?, organizationSlug? }` | the organization with its members and invitations; writes `session` |
-| `activeMember` (query) | none | the caller's member (with its `role`) in the active organization; reads `member`, `session` |
-| `members.updateRole` | `{ memberId, role, organizationId? }` | the member; writes `member` |
-| `members.remove` | `{ memberIdOrEmail, organizationId? }` | `{ member }`, the removed one; writes `member` |
-| `invitations.create` | `{ email, role, organizationId?, resend? }` | the invitation; writes `invitation` |
-| `invitations.cancel` | `{ invitationId }` | the invitation; writes `invitation` |
+| `setActive` | `{ organizationId?, organizationSlug? }` | nothing, or with `mcp` `{ redirect, url }` (else `null`); writes `session` |
+| `activeMember` (query) | none | the caller's member in the active organization: `{ id, organizationId, userId, role, createdAt, user: { id, email, name, image } }`; reads `member`, `session` |
+| `members.updateRole` | `{ memberId, role, organizationId? }` | nothing; writes `member` |
+| `members.remove` | `{ memberIdOrEmail, organizationId? }` | nothing; writes `member` |
+| `invitations.create` | `{ email, role, organizationId?, resend? }` | nothing; writes `invitation` |
+| `invitations.cancel` | `{ invitationId }` | nothing; writes `invitation` |
 | `invitations.accept` | `{ invitationId }` | `{ invitation, member }`; writes `invitation`, `member`, `organization`, `session` |
-| `invitations.reject` | `{ invitationId }` | `{ invitation, member: null }`; writes `invitation` |
+| `invitations.reject` | `{ invitationId }` | nothing; writes `invitation` |
 
 ```ts
 const organizations = useQuery(orpc.auth.organization.list.queryOptions());

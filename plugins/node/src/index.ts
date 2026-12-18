@@ -5,6 +5,7 @@ import { isLocalOrigin } from "@slotform/api/local-origin";
 import type { ContributionCtx, Slot } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
+import { writeOutput } from "@slotform/cli/outputs";
 import { screens } from "@slotform/screens";
 import { nodeWatchArgs, startServer } from "@slotform/screens/node";
 import { FIXTURE_PREFIX } from "@slotform/screens/serve";
@@ -389,17 +390,16 @@ export const node = plugin("node", {
 			debounce: 300,
 			async handler(_path: string, type: "add" | "unlink" | "change") {
 				if (type === "add" || type === "unlink") {
-					const barrelContent = generateServiceBarrel(ctx.cwd);
-					writeFileSync(
-						join(ctx.cwd, "src/server/services/index.ts"),
-						barrelContent,
+					await writeOutput(
+						ctx.cwd,
+						"src/server/services/index.ts",
+						generateServiceBarrel(ctx.cwd),
+						SOURCE,
 					);
 					ctx.log.info("Service barrel regenerated");
 				}
 			},
 		})),
-
-		cliSlots.removeFiles.contribute(() => "src/server/"),
 	],
 });
 

@@ -1,11 +1,11 @@
 import { intro, log, outro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
-import { loadConfig } from "../lib/config.ts";
 import type { Graph } from "../lib/graph.ts";
 import { assertUnlinked } from "../lib/install.ts";
+import { loadProject } from "../lib/project.ts";
 import { runStep } from "../lib/run-step.ts";
 import type { Phase } from "../specs.ts";
-import { generateFromConfig } from "./generate.ts";
+import { generateProject } from "./generate.ts";
 
 const PHASE_LABEL = {
 	pre: "Pre-build",
@@ -19,11 +19,9 @@ export async function buildApp(
 ): Promise<Graph> {
 	const cwd = process.cwd();
 	assertUnlinked(cwd);
-	const graph = await generateFromConfig(
-		await loadConfig(configPath),
-		cwd,
-		env,
-	);
+	const project = await loadProject({ configPath, cwd, env });
+	await generateProject(project);
+	const { graph } = project;
 	for (const step of await graph.resolve(cliSlots.buildSteps)) {
 		log.step(`${PHASE_LABEL[step.phase]}: ${step.name}`);
 		await runStep(step, env);

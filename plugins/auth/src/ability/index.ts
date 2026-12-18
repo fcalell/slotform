@@ -12,7 +12,7 @@ import {
 	createMongoAbility,
 } from "@casl/ability";
 import { type PackRule, packRules, unpackRules } from "@casl/ability/extra";
-import { ORPCError } from "@orpc/server";
+import { refuse } from "@slotform/api/operation";
 import { ROLE_REFUSAL } from "@slotform/api/procedure";
 import type { AbilityMark } from "@slotform/api/wire";
 
@@ -77,11 +77,9 @@ export function assertCan<TAbility extends AnyMongoAbility>(
 ): void {
 	if (ability.can(action, subjectArg)) return;
 	if (opts?.cloak) {
-		throw new ORPCError("NOT_FOUND");
+		throw refuse("Not found", { reason: "missing" });
 	}
-	throw new ORPCError("FORBIDDEN", {
-		message: opts?.message ?? ROLE_REFUSAL,
-	});
+	throw refuse(opts?.message ?? ROLE_REFUSAL, { reason: "forbidden" });
 }
 
 type PackedConditions = Record<string, unknown> | 0 | undefined;

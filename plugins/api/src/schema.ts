@@ -21,13 +21,6 @@ export function selector<Q extends z.ZodType>(query: Q) {
 /** A JSON Schema (draft 2020-12) object. */
 export type JsonSchema = { type?: string } & Record<string, unknown>;
 
-/** One procedure as the client reads it: its input as JSON Schema (`null` when the input is neither an object nor a union of objects), whether it reads or writes, and the input key its scope adds (`organizationId`, null when it has none), which the client fills from the route's scope. */
-export interface ProcedureSchema {
-	input: JsonSchema | null;
-	kind: "query" | "mutation";
-	scope: string | null;
-}
-
 const UNREPRESENTABLE = new Set([
 	"bigint",
 	"symbol",
@@ -41,10 +34,10 @@ const UNREPRESENTABLE = new Set([
 	"promise",
 ]);
 
-function jsonSchema(schema: z.ZodType): JsonSchema {
-	return z.toJSONSchema(schema, {
+function jsonSchema(schema: z.ZodType, io: "input" | "output"): JsonSchema {
+	const { $schema: _, ...json } = z.toJSONSchema(schema, {
 		target: "draft-2020-12",
-		io: "input",
+		io,
 		unrepresentable: "any",
 		override: ({ zodSchema, jsonSchema }) => {
 			const type = zodSchema._zod.def.type;
@@ -56,84 +49,36 @@ function jsonSchema(schema: z.ZodType): JsonSchema {
 			}
 		},
 	}) as JsonSchema;
-}
-
-function inputSchemaOf(schema: z.ZodType | undefined): JsonSchema {
-	if (schema === undefined) return { type: "object" };
-	const type = schema._zod.def.type;
-	return type === "undefined" || type === "void"
-		? { type: "object" }
-		: jsonSchema(schema);
-}
-
-/** A procedure's zod input as the JSON Schema of an object, dates as `date-time` strings; an input of `undefined` or `void`, or none, is the empty object. Throws when a part has no JSON Schema form or the input is not an object. */
-export function inputJsonSchema(schema: z.ZodType | undefined): JsonSchema {
-	const json = inputSchemaOf(schema);
-	if (json.type !== "object") {
-		throw new Error("its input is not an object schema");
-	}
 	return json;
 }
 
-const isObject = (schema: unknown) =>
-	typeof schema === "object" &&
-	schema !== null &&
-	"type" in schema &&
-	schema.type === "object";
-
-function isObjects(schema: JsonSchema): boolean {
-	const union = schema.anyOf ?? schema.oneOf;
-	return Array.isArray(union) ? union.every(isObject) : isObject(schema);
+/** A schema as JSON Schema, dates as `date-time` strings; null for none. An input of `undefined` or `void` is no input. Throws, naming the part, when a part has no JSON Schema form. */
+export function describeSchema(
+	schema: z.ZodType | null,
+	io: "input" | "output",
+): JsonSchema | null {
+	if (schema === null) return null;
+	const type = schema._zod.def.type;
+	if (io === "input" && (type === "undefined" || type === "void")) return null;
+	try {
+		return jsonSchema(schema, io);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new Error(`has an ${io} that cannot be described: ${reason}`);
+	}
 }
 
-interface Built {
-	"~orpc": { inputSchema?: unknown; meta?: unknown };
-}
-
-function isProcedure(node: unknown): node is Built {
-	return (
-		typeof node === "object" &&
-		node !== null &&
-		typeof (node as Built)["~orpc"] === "object" &&
-		(node as Built)["~orpc"] !== null
-	);
-}
-
-/** Every procedure of a router, by dotted path: what `slotform generate` writes to `.slotform/schema.ts`. */
-export function routerSchema(routes: unknown): Record<string, ProcedureSchema> {
-	const out: Record<string, ProcedureSchema> = {};
-	const walk = (node: unknown, path: string[]) => {
-		const name = path.join(".");
-		if (isProcedure(node)) {
-			const def = node["~orpc"];
-			const schema = def.inputSchema as z.ZodType | undefined;
-			try {
-				const json = inputSchemaOf(schema);
-				const { kind, scope } = (def.meta ?? {}) as {
-					kind?: string;
-					scope?: string;
-				};
-				if (kind !== "query" && kind !== "mutation") {
-					throw new Error("it has no kind (not built by `procedure`)");
-				}
-				const { $schema: _, ...input } = json;
-				out[name] = {
-					input: isObjects(input) ? input : null,
-					kind,
-					scope: scope ?? null,
-				};
-			} catch (error) {
-				const reason = error instanceof Error ? error.message : String(error);
-				throw new Error(`${name}: ${reason}`);
-			}
-			return;
-		}
-		if (typeof node === "object" && node !== null) {
-			for (const [key, child] of Object.entries(node)) {
-				walk(child, [...path, key]);
-			}
-		}
-	};
-	walk(routes, []);
-	return out;
+/** An input's JSON Schema as an object, as an MCP tool or a CLI command takes its arguments: no input is the empty object. Throws when the input is not an object. */
+export function inputJsonSchema(described: JsonSchema | null): JsonSchema {
+	if (described === null) return { type: "object" };
+	const union = described.anyOf ?? described.oneOf;
+	const isObject = (part: unknown) =>
+		typeof part === "object" &&
+		part !== null &&
+		(part as JsonSchema).type === "object";
+	if (described.type === "object") return described;
+	if (Array.isArray(union) && union.every(isObject)) {
+		return { type: "object", ...described };
+	}
+	throw new Error("its input is not an object or a union of objects");
 }

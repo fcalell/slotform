@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 import { status } from "../schemas.ts";
 
@@ -18,7 +18,7 @@ const link = z.object({
 });
 
 export const flow = {
-	graph: procedure({ reads: ["flow"] })
+	graph: query({ expose: { client: true }, reads: ["flow"] })
 		.output(z.object({ steps: z.array(step), links: z.array(link) }))
-		.query(() => ({ steps: [], links: [] })),
+		.run(() => ({ steps: [], links: [] })),
 };

@@ -169,7 +169,7 @@ name.
 | `@slotform/api/read` | `isPlaceholder`, `heldPlaceholder` | `@slotform/ui-core/read` | `isStandIn`, `heldStandIn` |
 | `@slotform/api/read` | `HeldResult` | `@slotform/ui-core/read` | `ReadResult` |
 | `@slotform/api/read` | `Marks`, `createMarks` | `@slotform/ui-core/read` | `Flags`, `createFlags` |
-| `@slotform/api/read` | `read`, `withRead`, `holdOf`, `withHold`, `isStreamQuery`, `retryOnce`, `watchUnheld`, `ensurePages` | `@slotform/query/read` | same |
+| `@slotform/api/read` | `read`, `withRead`, `isStreamQuery`, `retryOnce`, `watchUnheld`, `ensurePages` | `@slotform/query/read` | same (`holdOf` and `withHold` removed) |
 | `@slotform/api/acts` | `Issue`, `isThenable`, `drew`, `Unreached` | `@slotform/ui-core/acts` | same |
 | `@slotform/api/acts` | `RunState`, `startRun`, `holdSave` | `@slotform/ui-core/acts` | `AttemptState`, `startAttempt`, `keepSave` |
 | `@slotform/api/acts` | `issues`, `refusal`, `retries`, `heldAct`, `watchActs`, `Reach`, `guardReach` | `@slotform/query/acts` | same |
@@ -238,7 +238,7 @@ This package is no longer published. The table maps reusable helpers only. There
 | `@slotform/ui-core/variants` | `LINE_IN` | `@slotform/ui-core/roster/shared` | `FLOW_IN` |
 | `@slotform/ui-core/chart` | `TIME_ROOM` | same | `TIME_SPACE` |
 | `@slotform/ui-core/drag` | `DRAG_HOLD` | same | `DRAG_DELAY` |
-| `@slotform/ui-core/paint` | `holdFor` | same | `paintWait` |
+| `@slotform/ui-core/paint` | `holdFor` | removed: an answer is never held for the paint | drop it, and `QueryProvider`'s `hold` |
 | `@slotform/ui-core/tokens` | `Holds` | same | `ContrastGrounds` |
 | `@slotform/ui-core/tokens`, `@slotform/ui-core/descriptors`, `@slotform/ui-core/list-state` | `LoadingSlot`, `TableRowSlots`, `ChoiceSlots`, `OptionSlots` | same | `LoadingRegion`, `TableRowRegions`, `ChoiceRegions`, `OptionRegions` |
 | `@slotform/screens/floors` | default export | `@slotform/screens/checks` | default export |

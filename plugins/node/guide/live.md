@@ -43,9 +43,8 @@ const critical = alerts.at((a) => a.items.filter((alert) => alert.level === "cri
 </Pane>
 ```
 
-A channel read's first snapshot is held like a query's first answer: when the paint has shown, the
-snapshot is written once it has stood for the minimum (`paintWait`, `QueryProvider hold`), so a
-snapshot that lands just after the paint appears does not flash it. Later messages write at once.
+Every snapshot and message is written the moment it arrives; only the paint waits (`--wait-delay`)
+before it fades in.
 
 The read stays fetching for as long as it is subscribed, and does not count as busy for that:
 only a first wait or a refetch does. Its query carries `meta.stream` (every `kind: "stream"` read

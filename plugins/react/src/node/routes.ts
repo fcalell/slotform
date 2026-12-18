@@ -1,9 +1,10 @@
 import { existsSync, readdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GENERATED_DIR } from "@slotform/cli";
 import type { TsExpression } from "@slotform/cli/ast";
 
-const ROUTE_TREE = `${GENERATED_DIR}/routeTree.gen.ts`;
+export const ROUTE_TREE = `${GENERATED_DIR}/routeTree.gen.ts`;
 
 function besideConfig(path: string): TsExpression {
 	return {
@@ -39,7 +40,7 @@ export function routerPaths(dir: string): {
 export async function generateRouteTree(
 	cwd: string,
 	dir: string,
-): Promise<void> {
+): Promise<string> {
 	const { Generator, getConfig } = await import(
 		"@tanstack/router-generator"
 	).catch((cause: unknown) => {
@@ -59,6 +60,7 @@ export async function generateRouteTree(
 		root,
 	);
 	await new Generator({ config, root }).run();
+	return readFile(join(cwd, ROUTE_TREE), "utf8");
 }
 
 export const ROUTES_DTS = `import type { createRouter } from "@tanstack/react-router";

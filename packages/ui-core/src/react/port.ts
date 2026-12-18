@@ -1,9 +1,30 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { type Issue, Unreached } from "../acts.ts";
 import type { Can, ProcedureSchema } from "../form.ts";
-import type { Read, Selection } from "../read.ts";
+import type {
+	More,
+	Observed,
+	Read,
+	ReadAnswer,
+	Selection,
+	WindowState,
+} from "../read.ts";
 
 export interface ReadPort {
+	/** A hook: observes the reads, each standing in its stand-in while it has no answer and mounted without redrawing where `silent`, and answers `combine` over their answers in order. */
+	useReads: <R>(
+		observed: readonly Observed[],
+		combine: (answers: readonly ReadAnswer[]) => R,
+	) => R;
+	/** A hook: a window read's state, observed without fetching, the previous query's kept (`kept`) until the new one has its first page. */
+	useWindowState: (read: Read<unknown> | undefined) => {
+		state: WindowState | undefined;
+		kept: boolean;
+	};
+	/** A hook: a pages read's next page, observed without fetching. */
+	useNextPage: (read: Read<unknown>) => More;
+	/** A hook: the send of the mutation the binding's options describe, its promise settling with the mutation. */
+	useSend: <I, O>(options: object | undefined) => (input: I) => Promise<O>;
 	/** Whether the read's fetch running now is its next page's. */
 	fetchingNext: (read: Read<unknown>) => boolean;
 	/** Fetches the read again; settles when the refetch does. */
@@ -12,8 +33,8 @@ export interface ReadPort {
 	ensurePages: (read: Read<unknown>, pages: readonly number[]) => Promise<void>;
 	/** Loads the window read's page past its reach and draws it, keeping every page below; rejects when it failed. */
 	extend: (read: Read<unknown>) => Promise<void>;
-	/** Resolves once the fetches of these reads are over. */
-	settled: (reads: readonly Read<unknown>[]) => Promise<void>;
+	/** Resolves once these reads stand reconciled with a write sent at `since`: each one's fetch is over and, where it was fetched again since, it answered; a refresh that failed waits for the read's next answer, since the write stands while the read is stale. */
+	reconciled: (reads: readonly Read<unknown>[], since: number) => Promise<void>;
 	/** Calls an act's `onAct` and returns what it returns; in dev, names a mutation the call started and returned no promise for. */
 	act: (onAct: () => unknown) => unknown;
 	/** The binding's own context around a tree drawn outside its provider (a native sheet's portal). */
@@ -39,11 +60,19 @@ function unbound(what: string): never {
 }
 
 const UNBOUND: ReadPort = {
+	useReads: (observed, combine) =>
+		observed.length === 0
+			? combine([])
+			: unbound(`The read ${observed[0]?.read.key}`),
+	useWindowState: (read) =>
+		read ? unbound(`The read ${read.key}`) : { state: undefined, kept: false },
+	useNextPage: (read) => unbound(`The read ${read.key}`),
+	useSend: () => () => unbound("A form's send"),
 	fetchingNext: (read) => unbound(`The read ${read.key}`),
 	retry: (read) => unbound(`The read ${read.key}`),
 	ensurePages: (read) => unbound(`The read ${read.key}`),
 	extend: (read) => unbound(`The read ${read.key}`),
-	settled: (reads) => {
+	reconciled: (reads) => {
 		const [first] = reads;
 		return first ? unbound(`The read ${first.key}`) : Promise.resolve();
 	},

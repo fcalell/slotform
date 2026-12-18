@@ -34,9 +34,13 @@
 			"types": "./dist/mcp.d.ts",
 			"default": "./dist/mcp.js"
 		},
-		"./error": {
-			"types": "./dist/error.d.ts",
-			"default": "./dist/error.js"
+		"./operation": {
+			"types": "./dist/operation.d.ts",
+			"default": "./dist/operation.js"
+		},
+		"./cli": {
+			"types": "./dist/cli.d.ts",
+			"default": "./dist/cli.js"
 		},
 		"./client": {
 			"types": "./dist/client.d.ts",

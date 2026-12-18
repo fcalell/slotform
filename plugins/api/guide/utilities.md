@@ -111,12 +111,20 @@ const where = ({ q }: z.infer<typeof query>) => (q ? like(tasks.title, `%${q}%`)
 remove: procedure({ auth: true, writes: ["tasks"] })
   .input(z.object({ tasks: selector(query) }))
   .mutation(({ input, context }) =>
-    context.db.delete(tasks).where(chosenWhere(input.tasks, { id: tasks.id, where })),
+    context.db.delete(tasks).where(
+      chosenWhere(input.tasks, {
+        id: tasks.id,
+        where,
+        permitted: eq(tasks.ownerId, context.session.user.id),
+      }),
+    ),
   ),
 ```
 
 Build the list's `where` from the same `query` function, so the selection and the table mean the
-same rows. Each id list binds one value, so a selection of any length fits a D1 statement. The
+same rows. `permitted` is the condition the list adds for the caller, its scope and access rule:
+both forms resolve inside it when the mutation runs, so an id ticked before its row moved out of
+reach, or named by hand, is skipped rather than acted on. Each id list binds one value, so a selection of any length fits a D1 statement. The
 client passes the table's `picked` whole: `mutateAsync({ tasks: picked })`.
 
 ## Slugs

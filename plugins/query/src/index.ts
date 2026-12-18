@@ -53,17 +53,8 @@ export const query = plugin("query", {
 						source: "@slotform/query/tanstack-query",
 						named: ["QueryProvider"],
 					},
-					{
-						source: "@slotform/ui-core/paint",
-						named: ["paintWait"],
-					},
 				],
-				wrap: {
-					identifier: "QueryProvider",
-					props: [
-						{ name: "hold", value: { kind: "identifier", name: "paintWait" } },
-					],
-				},
+				wrap: { identifier: "QueryProvider" },
 				order: 2,
 			}),
 		),

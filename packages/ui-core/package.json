@@ -292,7 +292,6 @@
 		"tailwind-merge": "^3.7.0"
 	},
 	"peerDependencies": {
-		"@tanstack/react-query": "^5.107.1",
 		"clsx": "^2.1.1",
 		"entities": "^9.0.0",
 		"marked": "^18.2.0",
@@ -300,9 +299,6 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
-		"@tanstack/react-query": {
-			"optional": true
-		},
 		"react": {
 			"optional": true
 		}
@@ -310,7 +306,6 @@
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
 		"@tailwindcss/cli": "^4.3.5",
-		"@tanstack/react-query": "^5.107.1",
 		"@types/node": "^26.6.6",
 		"@types/react": "^19.3.0",
 		"clsx": "^2.1.1",

@@ -6,7 +6,7 @@ import {
 	type RawRuleOf,
 } from "@casl/ability";
 import { type PackRule, unpackRules } from "@casl/ability/extra";
-import { getRegisteredApiClient, isNotFound } from "@slotform/api/client";
+import { getRegisteredApiClient, isMissing } from "@slotform/api/client";
 import { type AbilityMark, ORG_RULES_PATH } from "@slotform/api/wire";
 import {
 	combine,
@@ -52,7 +52,7 @@ async function fetchOrgRules(organizationId: string): Promise<PackedRulesLike> {
 		};
 		return response.rules;
 	} catch (error) {
-		if (isNotFound(error)) return [];
+		if (isMissing(error)) return [];
 		throw error;
 	}
 }

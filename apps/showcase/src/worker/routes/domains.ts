@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { mutation, query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 import { status } from "../schemas.ts";
 
@@ -9,11 +9,11 @@ const domain = z.object({
 });
 
 export const domains = {
-	list: procedure({ reads: ["domains"] })
+	list: query({ expose: { client: true }, reads: ["domains"] })
 		.output(z.array(domain))
-		.query(() => []),
+		.run(() => []),
 
-	verify: procedure({ writes: ["domains"] })
+	verify: mutation({ expose: { client: true }, writes: ["domains"] })
 		.input(z.object({ name: z.string(), code: z.string().length(6) }))
-		.mutation(() => undefined),
+		.run(() => undefined),
 };

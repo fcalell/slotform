@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"types": [],
 		"paths": {
-			"virtual:slotform-procedure": ["./.slotform/procedure.ts"]
+			"virtual:slotform-operations": ["./.slotform/operations.ts"]
 		},
 		"composite": true,
 		"incremental": true,
@@ -16,7 +16,7 @@
 	"include": [
 		"src/worker",
 		".slotform/worker.ts",
-		".slotform/procedure.ts",
+		".slotform/operations.ts",
 		".slotform/worker-configuration.d.ts"
 	]
 }

@@ -28,7 +28,7 @@ const BASE_METRO_REQUIRE: MetroRequireSpec = {
 };
 
 const VIRTUAL_MODULES: Record<string, string> = {
-	"virtual:slotform-procedure": `${GENERATED_DIR}/procedure.ts`,
+	"virtual:slotform-operations": `${GENERATED_DIR}/operations.ts`,
 	"virtual:slotform-schema": `${GENERATED_DIR}/schema.ts`,
 };
 

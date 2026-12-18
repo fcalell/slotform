@@ -39,8 +39,8 @@ import { shoot } from "./node/shoot.ts";
 import {
 	listScreens,
 	STORIES_DIR,
+	storyOutputs,
 	storyPath,
-	syncStories,
 } from "./node/stories.ts";
 import type {
 	PreviewGlobal,
@@ -264,19 +264,16 @@ export const screens = plugin("screens", {
 		),
 		emitArtifact(`${GENERATED_DIR}/${VITEST_CONFIG}`, self.slots.vitestConfig),
 
-		cliSlots.postWrite.contribute(async (ctx) => {
+		cliSlots.artifactFiles.contribute(async (ctx) => {
 			const dir = await ctx.resolve(react.slots.routesDir);
 			if (dir === null) return undefined;
-			const previewGlobals = await ctx.resolve(self.slots.previewGlobals);
-			return () =>
-				syncStories({
-					root: ctx.cwd,
-					routes: join(ctx.cwd, dir),
-					fixtures: join(ctx.cwd, FIXTURES),
-					previewGlobals,
-				});
+			return storyOutputs({
+				root: ctx.cwd,
+				routes: join(ctx.cwd, dir),
+				fixtures: join(ctx.cwd, FIXTURES),
+				previewGlobals: await ctx.resolve(self.slots.previewGlobals),
+			});
 		}),
-		cliSlots.removeFiles.contribute(() => `${STORIES_DIR}/`),
 	],
 
 	commands: {

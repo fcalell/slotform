@@ -1,8 +1,8 @@
-import type { Procedure } from "@slotform/api/types";
+import type { Operation } from "@slotform/api/types";
 import type { RegisteredRouter } from "@tanstack/react-router";
 
 export type Fixtures<TRouter> = {
-	[K in keyof TRouter]?: TRouter[K] extends Procedure<infer I, infer O>
+	[K in keyof TRouter]?: TRouter[K] extends Operation<infer I, infer O>
 		? (input: I) => O
 		: TRouter[K] extends (input: never) => unknown
 			? TRouter[K]

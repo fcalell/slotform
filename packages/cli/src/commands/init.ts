@@ -1,288 +1,217 @@
 import { spawnSync } from "node:child_process";
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	realpathSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { intro, log, note, outro } from "@clack/prompts";
-import { buildGraphFromDiscovered } from "../lib/build-graph.ts";
+import { Change } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import { DEFAULT_CONFIG } from "../lib/command-router.ts";
-import { loadConfig } from "../lib/config.ts";
-import {
-	type ChooseRequirement,
-	loadInstalledPlugins,
-	validateDependencies,
-} from "../lib/discovery.ts";
 import { SlotformError } from "../lib/errors.ts";
-import {
-	assertKnownPlugins,
-	PLUGIN_NAMES,
-	pluginPackage,
-} from "../lib/first-party.ts";
-import { GENERATED_DIR } from "../lib/generated-dir.ts";
+import { PLUGIN_NAMES, pluginPackage } from "../lib/first-party.ts";
 import { slotformWorkspaceRoot } from "../lib/install.ts";
-import { TS_MORPH_SPEC } from "../lib/manifest.ts";
+import { cliManifest } from "../lib/manifest.ts";
 import {
 	applyScaffold,
-	askPrompts,
 	DEFAULT_DOMAIN,
-	installClosure,
-	withOptions,
+	selectPlugins,
 } from "../lib/plugin-setup.ts";
-import { ask, choose, multi } from "../lib/prompt.ts";
 import {
-	announceCreated,
-	patchPackageJson,
-	writeIfMissingString,
-} from "../lib/scaffold.ts";
-import { slotformPluginSpecs } from "../lib/slotform-packages.ts";
+	candidatePlugin,
+	loadPluginPackage,
+	resolveProject,
+} from "../lib/project.ts";
+import { ask, multi } from "../lib/prompt.ts";
 import { biomeTemplate } from "../templates/biome.ts";
 import { claudeMdTemplate } from "../templates/claude-md.ts";
 import { editorconfigTemplate } from "../templates/editorconfig.ts";
 import { gitignoreTemplate } from "../templates/gitignore.ts";
 import { packageJsonTemplate } from "../templates/package-json.ts";
-import { slotformConfigTemplate } from "../templates/slotform-config.ts";
+import {
+	type ConfigEntry,
+	slotformConfigTemplate,
+} from "../templates/slotform-config.ts";
 import { tsconfigLayout, tsconfigTemplate } from "../templates/tsconfig.ts";
+import { chooseRequirement, regenerateFresh } from "./add.ts";
 
 interface InitOptions {
 	plugins?: string[];
 	domain?: string;
-	yes: boolean;
-	force: boolean;
+	name?: string;
 	dirGiven: boolean;
 	env: NodeJS.ProcessEnv;
 }
 
-export function assertInitTarget(
-	dir: string,
-	{ dirGiven, force, tty }: { dirGiven: boolean; force: boolean; tty: boolean },
-): void {
-	if (!dirGiven && !tty) {
+export async function init(dir: string, options: InitOptions): Promise<void> {
+	const tty = process.stdin.isTTY === true;
+	if (!options.dirGiven && !tty) {
 		throw new SlotformError(
 			"slotform init needs a directory when stdin is not a terminal: `slotform init <dir>`.",
 			"INIT_NEEDS_DIR",
 		);
 	}
-	if (
-		!force &&
-		(existsSync(join(dir, "package.json")) ||
-			existsSync(join(dir, DEFAULT_CONFIG)))
-	) {
+	if (existsSync(join(dir, DEFAULT_CONFIG))) {
 		throw new SlotformError(
-			"this directory already has a project; use `slotform add <plugin>` (or pass --force to scaffold into it anyway).",
+			`${join(dir, DEFAULT_CONFIG)} already exists; change that project with \`slotform add <plugin>\`.`,
 			"INIT_PROJECT_EXISTS",
 		);
 	}
-}
-
-export async function init(dir: string, options: InitOptions): Promise<void> {
-	assertInitTarget(dir, {
-		dirGiven: options.dirGiven,
-		force: options.force,
-		tty: process.stdin.isTTY === true,
-	});
-	if (!existsSync(dir)) {
-		mkdirSync(dir, { recursive: true });
+	if (!tty && options.plugins === undefined) {
+		throw new SlotformError(
+			"Without a terminal, init needs its plugins: `slotform init <dir> --plugins <csv>`.",
+			"INIT_NEEDS_PLUGINS",
+		);
 	}
-
-	await run(dir, options);
-}
-
-interface Selection {
-	plugins: string[];
-	appName: string;
-	domain: string;
-	nonInteractive: boolean;
-}
-
-async function run(dir: string, options: InitOptions): Promise<void> {
 	intro(`slotform init ${basename(dir)}`);
-
-	const flagDriven =
-		options.plugins !== undefined ||
-		options.domain !== undefined ||
-		options.yes;
-	const nonInteractive = flagDriven || !process.stdin.isTTY;
-
-	let picked: string[] = [];
-	let appName = basename(dir);
-	let domain = options.domain ?? DEFAULT_DOMAIN;
-
-	if (options.plugins !== undefined) {
-		assertKnownPlugins(options.plugins);
-		picked = options.plugins;
-	} else if (!nonInteractive) {
-		picked = await multi(
+	const picked =
+		options.plugins ??
+		(await multi(
 			"Which plugins do you want?",
 			PLUGIN_NAMES.map((name) => ({
 				label: `${name}  (${pluginPackage(name)})`,
-				value: name,
+				value: name as string,
 			})),
-		);
-		appName = await ask("App name", basename(dir));
-		domain = await ask("Domain", DEFAULT_DOMAIN);
-	}
+		));
+	const appName =
+		options.name ??
+		(tty ? await ask("App name", basename(dir)) : basename(dir));
+	const domain =
+		options.domain ??
+		(tty ? await ask("Domain", DEFAULT_DOMAIN) : DEFAULT_DOMAIN);
 
-	const plugins = await installPlugins(
-		dir,
-		picked,
-		options.env,
-		nonInteractive ? undefined : chooseRequirement,
-	);
-
-	const installedCli = createRequire(join(dir, "package.json")).resolve(
-		"@slotform/cli",
-	);
-	const { scaffold } = (await import(
-		new URL("./commands/init.js", pathToFileURL(installedCli)).href
-	)) as typeof import("./init.ts");
-	await scaffold(
-		dir,
-		{ plugins, appName, domain, nonInteractive },
-		options.env,
-	);
-}
-
-async function installPlugins(
-	dir: string,
-	picked: string[],
-	env: NodeJS.ProcessEnv,
-	pick?: ChooseRequirement,
-): Promise<string[]> {
-	const manifestPath = join(dir, "package.json");
-	const ownsManifest = !existsSync(manifestPath);
-	const workspace = slotformWorkspaceRoot(dir) !== null;
-	const { plugins, available } = await installClosure({
-		dir,
-		existing: [],
-		picked,
-		pick,
-		env,
-		writeManifest: (plugins) => {
-			if (ownsManifest) {
-				writeFileSync(
-					manifestPath,
-					packageJsonTemplate({ name: basename(dir), plugins, workspace }),
-				);
-			} else {
-				patchPackageJson(dir, {
-					dependencies: slotformPluginSpecs(plugins),
-					devDependencies: { "ts-morph": TS_MORPH_SPEC },
-				});
-			}
-		},
-	});
-	for (const name of plugins) {
-		if (!picked.includes(name)) {
-			log.warn(`${name} added automatically (required by your selection).`);
-		}
-	}
-	validateDependencies(available);
-	if (ownsManifest) announceCreated(["package.json"]);
-	return plugins;
-}
-
-export async function scaffold(
-	dir: string,
-	{ plugins: selectedPlugins, appName, domain, nonInteractive }: Selection,
-	env: NodeJS.ProcessEnv,
-): Promise<void> {
-	const available = await loadInstalledPlugins(selectedPlugins, dir);
-	const app = { name: appName, domain };
-
-	const { graph: promptGraph } = buildGraphFromDiscovered({
-		discovered: available,
-		app,
-		cwd: dir,
-		env,
-	});
-	const tsconfigPaths = await promptGraph.resolve(cliSlots.tsconfigPaths);
-	const tsconfigTypes = await promptGraph.resolve(cliSlots.tsconfigTypes);
-
-	const baseEntries: Array<[string, string]> = [
-		...tsconfigTemplate({
-			...tsconfigLayout(selectedPlugins),
-			procedurePaths: tsconfigPaths,
-			nativeTypes: tsconfigTypes,
-		}),
-		[".gitignore", gitignoreTemplate()],
-	];
-	const workspaceRoot = slotformWorkspaceRoot(dir);
-	const rootConfig =
-		workspaceRoot === null
-			? null
-			: relative(realpathSync(dir), join(workspaceRoot, "biome.json"))
-					.split(sep)
-					.join("/");
-	baseEntries.push(["biome.json", biomeTemplate({ rootConfig })]);
-	if (!workspaceRoot)
-		baseEntries.push([".editorconfig", editorconfigTemplate()]);
-	const createdBase: string[] = [];
-	for (const [path, content] of baseEntries) {
-		if (writeIfMissingString(join(dir, path), content)) createdBase.push(path);
-	}
-	announceCreated(createdBase);
-	const written = [...createdBase];
-	writeClaudeMd(dir);
-
-	const pluginAnswers = await askPrompts(
-		promptGraph,
-		selectedPlugins,
-		nonInteractive,
-	);
-
-	const configContent = slotformConfigTemplate({
-		name: appName,
-		domain,
-		plugins: selectedPlugins,
-		pluginAnswers,
-	});
-	if (writeIfMissingString(join(dir, DEFAULT_CONFIG), configContent)) {
-		announceCreated([DEFAULT_CONFIG]);
-		written.push(DEFAULT_CONFIG);
-	}
-
-	const { graph: initGraph } = buildGraphFromDiscovered({
-		discovered: withOptions(available, pluginAnswers),
-		app,
-		cwd: dir,
-		env,
-	});
-	written.push(...(await applyScaffold(initGraph, selectedPlugins, dir, env)));
-
+	mkdirSync(dir, { recursive: true });
+	const change = Change.begin(dir, "init");
 	try {
-		const { generateFromConfig } = await import("./generate.ts");
-		await generateFromConfig(
-			await loadConfig(join(dir, DEFAULT_CONFIG)),
+		const manifestPath = join(dir, "package.json");
+		if (!existsSync(manifestPath)) {
+			change.write(
+				manifestPath,
+				packageJsonTemplate({
+					name: basename(dir),
+					plugins: [],
+					workspace: slotformWorkspaceRoot(dir) !== null,
+				}),
+			);
+		}
+		const selection = await selectPlugins({
+			change,
+			cwd: dir,
+			config: join(dir, DEFAULT_CONFIG),
+			app: { name: appName, domain },
+			existing: [],
+			picked,
+			choose: tty ? chooseRequirement : null,
+			nonInteractive: !tty,
+			env: options.env,
+		});
+		const entries: ConfigEntry[] = selection.project.plugins.map((p) => {
+			const candidate = selection.added.find((c) => c.plugin.name === p.name);
+			return {
+				package: p.package,
+				imported: candidate?.imported ?? p.name,
+				answers: candidate?.answers ?? {},
+			};
+		});
+		change.commit();
+		const installedCli = createRequire(manifestPath).resolve("@slotform/cli");
+		const installed = (await import(
+			new URL("./commands/init.js", pathToFileURL(installedCli)).href
+		)) as typeof import("./init.ts");
+		await installed.scaffold(
 			dir,
-			env,
+			{ name: appName, domain, plugins: entries, cli: cliManifest.version },
+			options.env,
 		);
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		log.info(
-			"Your scaffolded files were written, but generation did not complete. " +
-				"Fix the error above, then run `slotform generate` to finish setup.",
-		);
-		throw new SlotformError(
-			`Failed to generate ${GENERATED_DIR}/ files: ${message}`,
-			"INIT_GENERATE_FAILED",
-		);
+		throw change.settled ? error : change.abandon(error, options.env);
 	}
-
-	formatWritten(dir, written, env);
-
 	note("slotform dev", "Next steps");
 	outro("Done!");
 }
 
-const chooseRequirement: ChooseRequirement = (req, plugin) =>
-	choose(`${plugin} requires exactly one of these plugins`, req.oneOf);
+export async function scaffold(
+	dir: string,
+	selection: {
+		name: string;
+		domain: string;
+		plugins: readonly ConfigEntry[];
+		cli: string;
+	},
+	env: NodeJS.ProcessEnv,
+): Promise<void> {
+	if (selection.cli !== cliManifest.version) {
+		log.warn(
+			`The app installs @slotform/cli ${cliManifest.version}; it scaffolds instead of ${selection.cli}.`,
+		);
+	}
+	const plugins = await Promise.all(
+		selection.plugins.map(async (entry) =>
+			candidatePlugin(
+				(await loadPluginPackage(entry.package, dir)).cli,
+				entry.answers,
+			),
+		),
+	);
+	const configPath = join(dir, DEFAULT_CONFIG);
+	const project = resolveProject({
+		config: configPath,
+		app: { name: selection.name, domain: selection.domain },
+		plugins,
+		cwd: dir,
+		env,
+	});
+	const names = project.plugins.map((p) => p.name);
+	const change = Change.begin(dir, "init scaffold");
+	try {
+		const workspaceRoot = slotformWorkspaceRoot(dir);
+		const base: Array<[string, string]> = [
+			...tsconfigTemplate({
+				...tsconfigLayout(names),
+				procedurePaths: await project.graph.resolve(cliSlots.tsconfigPaths),
+				nativeTypes: await project.graph.resolve(cliSlots.tsconfigTypes),
+			}),
+			[".gitignore", gitignoreTemplate()],
+			[
+				"biome.json",
+				biomeTemplate({
+					rootConfig:
+						workspaceRoot === null
+							? null
+							: relative(realpathSync(dir), join(workspaceRoot, "biome.json"))
+									.split(sep)
+									.join("/"),
+				}),
+			],
+			...(workspaceRoot
+				? []
+				: [[".editorconfig", editorconfigTemplate()] as [string, string]]),
+			[
+				DEFAULT_CONFIG,
+				slotformConfigTemplate({
+					name: selection.name,
+					domain: selection.domain,
+					plugins: selection.plugins,
+				}),
+			],
+		];
+		const written = base
+			.filter(([path, content]) => change.create(join(dir, path), content))
+			.map(([path]) => path);
+		const claude = claudeMdTemplate(
+			existsSync(join(dir, "CLAUDE.md"))
+				? readFileSync(join(dir, "CLAUDE.md"), "utf8")
+				: null,
+		);
+		if (claude !== null) change.write(join(dir, "CLAUDE.md"), claude);
+		written.push(...(await applyScaffold(change, project, names)));
+		if (written.length > 0) log.success(`Created: ${written.join(", ")}`);
+		regenerateFresh(DEFAULT_CONFIG, dir, env);
+		formatWritten(dir, written, env);
+		change.commit();
+	} catch (error) {
+		throw change.abandon(error, env);
+	}
+}
 
 function formatWritten(
 	dir: string,
@@ -309,14 +238,4 @@ function formatWritten(
 			"INIT_FORMAT_FAILED",
 		);
 	}
-}
-
-function writeClaudeMd(dir: string): void {
-	const path = join(dir, "CLAUDE.md");
-	const content = claudeMdTemplate(
-		existsSync(path) ? readFileSync(path, "utf8") : null,
-	);
-	if (content === null) return;
-	writeFileSync(path, content);
-	log.success("Imported Slotform's guide in CLAUDE.md");
 }

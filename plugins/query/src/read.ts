@@ -3,11 +3,11 @@ import {
 	OPERATION_CONTEXT_SYMBOL,
 	type ProcedureUtils,
 } from "@orpc/tanstack-query";
-import { isNotFound } from "@slotform/api/client";
+import { isMissing } from "@slotform/api/client";
 import {
 	dev,
 	heldStandIn,
-	isPagesOptions,
+	type Observed,
 	type Page,
 	placeholderData,
 	type Read,
@@ -39,6 +39,7 @@ import {
 import { isNode, READ_KEYS, type ReadKey } from "./read-keys.ts";
 
 const WINDOW_PAGES = 24;
+const PAGE_REQUESTS = 2;
 const RETRY_AFTER = 2000;
 
 const idOf = (row: unknown): unknown =>
@@ -84,6 +85,23 @@ interface Loads {
 	controller: AbortController;
 	running: Map<number, Promise<void>>;
 	failedAt: Map<number, number>;
+	active: number;
+	queue: (() => void)[];
+	wanted: ReadonlySet<number>;
+}
+
+function slot(loads: Loads): Promise<void> {
+	if (loads.active < PAGE_REQUESTS) {
+		loads.active++;
+		return Promise.resolve();
+	}
+	return new Promise((take) => loads.queue.push(take));
+}
+
+function free(loads: Loads): void {
+	const next = loads.queue.shift();
+	if (next) next();
+	else loads.active--;
 }
 
 const loading = new WeakMap<QueryClient, Map<string, Loads>>();
@@ -99,6 +117,9 @@ function loadsOf(client: QueryClient, hash: string, generation: number): Loads {
 		controller: new AbortController(),
 		running: new Map(),
 		failedAt: new Map(),
+		active: 0,
+		queue: [],
+		wanted: new Set(),
 	};
 	all.set(hash, fresh);
 	return fresh;
@@ -124,6 +145,8 @@ function ask(
 	const pages = want.extend ? [state.reach] : want.pages;
 	const shown = want.extend ? state.visible : want.pages;
 	const loads = loadsOf(client, read.key, state.generation);
+	if (!want.extend) loads.wanted = new Set(want.pages);
+	const still = (at: number) => want.extend || loads.wanted.has(at);
 	const land = (at: number, rows: readonly unknown[]) => {
 		const now = client.getQueryData<WindowState>(queryKey);
 		if (!now || now.generation !== state.generation) return;
@@ -149,8 +172,17 @@ function ask(
 					return Promise.reject(new Error(`Page ${at} failed`));
 				}
 				const { signal } = loads.controller;
-				const load = page(at * state.size, signal)
+				const load = slot(loads)
+					.then(async () => {
+						try {
+							if (signal.aborted || !still(at)) return undefined;
+							return await page(at * state.size, signal);
+						} finally {
+							free(loads);
+						}
+					})
 					.then((answer) => {
+						if (!answer) return;
 						loads.failedAt.delete(at);
 						if (signal.aborted) return;
 						const now = client.getQueryData<WindowState>(queryKey);
@@ -177,7 +209,7 @@ function ask(
 	).then(() => undefined);
 }
 
-/** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer; a page that lands after the answer was replaced is dropped. */
+/** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer, at most two at a time per read: a page still waiting for its turn when the scroller has moved past it is never asked, and a page that lands after the answer was replaced is dropped. */
 export function ensurePages(
 	client: QueryClient,
 	read: Read<unknown>,
@@ -194,50 +226,35 @@ export function extendWindow(
 	return ask(client, read, { extend: true });
 }
 
-export function holdOf(client: QueryClient, elapsed: number): number {
-	const hold = client.getDefaultOptions().queries?.meta?.hold;
-	return typeof hold === "function"
-		? (hold as (e: number) => number)(elapsed)
-		: 0;
+type QueryOptionsOf = UseQueryOptions<unknown, unknown, unknown, QueryKey>;
+
+type PagesOptionsOf = UseInfiniteQueryOptions<
+	unknown,
+	unknown,
+	InfiniteData<unknown>,
+	QueryKey,
+	unknown
+>;
+
+/** A read's options as `read()` made them: a query's, which a pages read's are too by key and function. */
+export function queryOptionsOf(read: Read<unknown>): QueryOptionsOf {
+	return read.options as QueryOptionsOf;
 }
 
-export function withHold(
-	client: QueryClient,
-	hold: ((elapsed: number) => number) | undefined,
-): QueryClient {
-	const defaults = client.getDefaultOptions();
-	if (hold && defaults.queries?.meta?.hold !== hold) {
-		client.setDefaultOptions({
-			...defaults,
-			queries: {
-				...defaults.queries,
-				meta: { ...defaults.queries?.meta, hold },
-			},
-		});
+/** A pages read's options as `read()` made them, infinite-query options. */
+export function pagesOptionsOf(read: Read<unknown>): PagesOptionsOf {
+	if (read.kind !== "pages") {
+		throw new Error(`The read ${read.key} is not a pages read.`);
 	}
-	return client;
+	return read.options as PagesOptionsOf;
 }
 
-function held<T, P>(
-	queryFn: QueryFunction<T, QueryKey, P>,
-): QueryFunction<T, QueryKey, P> {
-	return async (ctx) => {
-		const first = ctx.client.getQueryData(ctx.queryKey) === undefined;
-		const start = Date.now();
-		const data = await queryFn(ctx);
-		if (!first) return data;
-		const wait = holdOf(ctx.client, Date.now() - start);
-		if (wait <= 0 || ctx.signal.aborted) return data;
-		await new Promise<void>((done) => {
-			const timer = setTimeout(finish, wait);
-			function finish(): void {
-				clearTimeout(timer);
-				ctx.signal.removeEventListener("abort", finish);
-				done();
-			}
-			ctx.signal.addEventListener("abort", finish);
-		});
-		return data;
+/** The options a read is observed with: its own, standing in its stand-in while it has no answer, and redrawing nothing where only mounted. */
+export function observedOptions(observed: Observed): QueryOptionsOf {
+	return {
+		...queryOptionsOf(observed.read),
+		...(observed.standIn && { placeholderData: observed.standIn }),
+		...(observed.silent && { notifyOnChangeProps: [] }),
 	};
 }
 
@@ -303,20 +320,13 @@ export function read<T, E = unknown, Q = unknown>(
 	how: ReadHow<T, Q> = {},
 ): Read<T, Q> | StreamRead<T, Q> {
 	const kind = how.kind ?? "query";
-	const bound = (readOptions: ReadOptions) =>
+	const bound = <O extends ReadOptions>(readOptions: O) =>
 		readOf<T, Q>(readOptions, hashKey(readOptions.queryKey), {
 			...how,
 			kind,
-			missing: how.missing ?? isNotFound,
+			missing: how.missing ?? isMissing,
 		});
-	if (isPagesOptions(options)) {
-		const pageFn = options.queryFn;
-		return bound({
-			...options,
-			...(typeof pageFn === "function" && { queryFn: held(pageFn) }),
-			_type: "infinite",
-		});
-	}
+	if (kind === "pages") return bound(options);
 	const queryFn = options.queryFn;
 	if (kind === "stream") {
 		const runs = stoppable(queryFn);
@@ -329,11 +339,7 @@ export function read<T, E = unknown, Q = unknown>(
 			{ stop: runs.stop },
 		);
 	}
-	const own =
-		typeof queryFn === "function"
-			? { ...options, queryFn: held(queryFn) }
-			: options;
-	return bound(own);
+	return bound(options);
 }
 
 /** A stream read whose value folds the chunks of `stream` from `initialValue` through `reducer`, written to its query as each arrives. `onDone` gets the whole value when the stream ends on its own, never after `stop` or a cancel. */
@@ -556,7 +562,7 @@ function windowRead(
 }
 
 export function retryOnce(failures: number, error: unknown): boolean {
-	return !isNotFound(error) && failures < 1;
+	return !isMissing(error) && failures < 1;
 }
 
 export function watchUnheld(cache: QueryCache): () => void {
