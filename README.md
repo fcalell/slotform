@@ -180,7 +180,7 @@ hold, never from a version string.
    any unfinished release).
 2. **Resume or version.** With `.release/record.json` (an unfinished release on this machine) the
    run resumes it, only at the revision it records and only for the same package set. Otherwise
-   `pnpm install --frozen-lockfile`, then, with changesets pending, `changeset version`; the result
+   `pnpm install --frozen-lockfile`, then, with changesets pending, `changeset version` (on `0.x` a changeset that declares `major` stops it: [the version rule](#the-version-rule)); the result
    is committed as `chore: release v<version>`, and a change outside the manifests, changelogs,
    changesets and lockfile stops it. The registry is then read for every public package at that
    version: a lookup that fails stops the run, and a version that is already there, on some or all
