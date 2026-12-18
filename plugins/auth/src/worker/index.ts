@@ -108,25 +108,28 @@ export type { OtpType } from "../types.ts";
 export type { OAuth, VerifiedAgent } from "./oauth.ts";
 export type {
 	AcceptedInvitation,
+	ActiveMember,
 	ActiveOrganization,
 	CreatedDevice,
 	Device,
 	Invitation,
 	InvitationStatus,
+	MemberOrganization,
 	OAuthClientPublic,
 	OAuthGrant,
+	OAuthRedirect,
 	OrganizationMember,
 	RejectedInvitation,
+	SessionView,
 } from "./outputs.ts";
 export {
 	type AuthProcedureFactory,
 	inviteMember,
-	type OAuthRedirect,
 	type ScopeChain,
 	type ScopeLookup,
 } from "./procedures.ts";
 export type { AuthRateLimiter } from "./rate-limit.ts";
-export type { MemberOrganization, Tenancy } from "./tenancy.ts";
+export type { Tenancy } from "./tenancy.ts";
 
 export interface AuthCallbacks<TEnv = unknown> {
 	sendOTP?(

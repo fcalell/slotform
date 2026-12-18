@@ -27,22 +27,28 @@ import { asCaller, type Caller } from "./caller.ts";
 import { DEVICE_EXPIRES_MAX_DAYS, DEVICE_NAME_MAX } from "./devices.ts";
 import { emailKey } from "./email-key.ts";
 import type { OAuth } from "./oauth.ts";
-import type {
-	AcceptedInvitation,
-	ActiveOrganization,
-	CreatedDevice,
-	Device,
-	Invitation,
-	OAuthClientPublic,
-	OAuthGrant,
-	RejectedInvitation,
+import {
+	ACCEPTED_INVITATION,
+	ACTIVE_MEMBER,
+	type AcceptedInvitation,
+	type ActiveOrganization,
+	CREATED_DEVICE,
+	DEVICE,
+	type Device,
+	type Invitation,
+	MEMBER_ORGANIZATION,
+	OAUTH_CLIENT_PUBLIC,
+	OAUTH_GRANT,
+	OAUTH_REDIRECT,
+	type OAuthClientPublic,
+	type OAuthRedirect,
+	ORGANIZATION,
+	type RejectedInvitation,
+	SESSION_VIEW,
+	SIGNED_IN,
 } from "./outputs.ts";
 import type { AuthRateLimiter } from "./rate-limit.ts";
-import {
-	type MemberOrganization,
-	resolveGrants,
-	type Tenancy,
-} from "./tenancy.ts";
+import { resolveGrants, type Tenancy } from "./tenancy.ts";
 
 const CLIENT = { client: true } as const;
 
@@ -195,9 +201,9 @@ const EMAIL = z.email();
 
 const OAUTH_QUERY = z.string().min(1).optional();
 
-export interface OAuthRedirect {
-	redirect: true;
-	url: string;
+function redirectOf(result: unknown): OAuthRedirect | null {
+	const parsed = OAUTH_REDIRECT.safeParse(result);
+	return parsed.success ? parsed.data : null;
 }
 
 function withOAuthQuery<T extends object>(
@@ -214,6 +220,7 @@ export function sessionProcedures(factory: AuthProcedureFactory) {
 			.input(
 				z.object({ disableCookieCache: z.boolean().optional() }).optional(),
 			)
+			.output(SESSION_VIEW)
 			.query(({ input, context }) =>
 				callAuth(context, (options) =>
 					context.auth.api.getSession({
@@ -271,6 +278,7 @@ export function emailOtpProcedures(factory: AuthProcedureFactory) {
 			}),
 		verifyOtp: factory({ expose: CLIENT, writes: ["session"] })
 			.input(VERIFY_OTP_INPUT)
+			.output(SIGNED_IN)
 			.mutation(({ input, context }) =>
 				callAuth(context, (options) =>
 					context.auth.api.signInEmailOTP({ ...options, body: input }),
@@ -284,6 +292,7 @@ export function emailOtpOauthProcedures(factory: AuthProcedureFactory) {
 		...emailOtpProcedures(factory),
 		verifyOtp: factory({ expose: CLIENT, writes: ["session"] })
 			.input(VERIFY_OTP_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
+			.output(z.union([OAUTH_REDIRECT, SIGNED_IN]))
 			.mutation(({ input: { oauthQuery, ...input }, context }) =>
 				callAuth<
 					Awaited<ReturnType<FullApi["signInEmailOTP"]>> | OAuthRedirect
@@ -324,16 +333,17 @@ export function magicLinkOauthProcedures(factory: AuthProcedureFactory) {
 	return {
 		magicLink: factory({ expose: CLIENT })
 			.input(MAGIC_LINK_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
+			.output(OAUTH_REDIRECT.nullable())
 			.mutation(async ({ input: { oauthQuery, ...input }, context }) => {
 				assertRedirects(context, input);
 				await limitEmail(context, input.email);
-				return callAuth<
-					Awaited<ReturnType<FullApi["signInMagicLink"]>> | OAuthRedirect
-				>(context, (options) =>
-					context.auth.api.signInMagicLink({
-						...options,
-						body: withOAuthQuery(input, oauthQuery),
-					}),
+				return redirectOf(
+					await callAuth(context, (options) =>
+						context.auth.api.signInMagicLink({
+							...options,
+							body: withOAuthQuery(input, oauthQuery),
+						}),
+					),
 				);
 			}),
 	};
@@ -378,10 +388,9 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 				expose: CLIENT,
 				auth: true,
 				reads: ["organization", "member"],
-			}).query(
-				({ context }): Promise<MemberOrganization[]> =>
-					context.tenancy.organizations(context.user.id),
-			),
+			})
+				.output(z.array(MEMBER_ORGANIZATION))
+				.query(({ context }) => context.tenancy.organizations(context.user.id)),
 			create: factory({
 				expose: CLIENT,
 				auth: true,
@@ -396,6 +405,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 						keepCurrentActiveOrganization: z.boolean().optional(),
 					}),
 				)
+				.output(ORGANIZATION)
 				.mutation(({ input, context }) =>
 					callAuth(context, (options) =>
 						context.auth.api.createOrganization({
@@ -444,11 +454,13 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 				expose: CLIENT,
 				auth: true,
 				reads: ["member", "session"],
-			}).query(({ context }) =>
-				callAuth(context, (options) =>
-					context.auth.api.getActiveMember(options),
+			})
+				.output(ACTIVE_MEMBER)
+				.query(({ context }) =>
+					callAuth(context, (options) =>
+						context.auth.api.getActiveMember(options),
+					),
 				),
-			),
 			members: {
 				updateRole: factory({ expose: CLIENT, auth: true, writes: ["member"] })
 					.input(
@@ -504,6 +516,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 					writes: ["invitation", "member", "organization", "session"],
 				})
 					.input(z.object({ invitationId: z.string().min(1) }))
+					.output(ACCEPTED_INVITATION)
 					.mutation(({ input, context }) =>
 						callAuth<AcceptedInvitation>(context, (options) =>
 							context.auth.api.acceptInvitation({ ...options, body: input }),
@@ -524,12 +537,15 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 export function setActiveOauthProcedure(factory: AuthProcedureFactory) {
 	return factory({ expose: CLIENT, auth: true, writes: ["session"] })
 		.input(SET_ACTIVE_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
-		.mutation(({ input: { oauthQuery, ...input }, context }) =>
-			callAuth<ActiveOrganization | null | OAuthRedirect>(context, (options) =>
-				context.auth.api.setActiveOrganization({
-					...options,
-					body: withOAuthQuery(input, oauthQuery),
-				}),
+		.output(OAUTH_REDIRECT.nullable())
+		.mutation(async ({ input: { oauthQuery, ...input }, context }) =>
+			redirectOf(
+				await callAuth(context, (options) =>
+					context.auth.api.setActiveOrganization({
+						...options,
+						body: withOAuthQuery(input, oauthQuery),
+					}),
+				),
 			),
 		);
 }
@@ -548,6 +564,14 @@ function scopeReads(scope: Scope): string[] {
 	return reads.sort();
 }
 
+const PACKED_RULES = z.array(
+	z.array(
+		z
+			.union([z.string(), z.literal([0, 1]), z.record(z.string(), z.unknown())])
+			.optional(),
+	),
+);
+
 export function orgRulesProcedure(
 	factory: AuthProcedureFactory,
 	roles: Record<string, unknown>,
@@ -557,11 +581,13 @@ export function orgRulesProcedure(
 		auth: true,
 		scope: organizationScope,
 		reads: ["member"],
-	}).query(async ({ context }): Promise<{ rules: PackedRuleSet }> => {
-		const grants = resolveGrants(context.member.role, roles);
-		const ability = createMongoAbility(compileStatements(grants));
-		return { rules: packAbility(ability) };
-	});
+	})
+		.output(z.object({ rules: PACKED_RULES }))
+		.query(async ({ context }) => {
+			const grants = resolveGrants(context.member.role, roles);
+			const ability = createMongoAbility(compileStatements(grants));
+			return { rules: packAbility(ability) };
+		});
 }
 
 export type ScopeChain<S extends Scope> = {
@@ -572,6 +598,15 @@ export type ScopeLookup<S extends Scope> = Operation<
 	{ slug: string } | { slug: string; parentId: string },
 	ScopeChain<S>
 >;
+
+function chainSchema<S extends Scope>(scope: S): z.ZodType<ScopeChain<S>> {
+	const shape: Record<string, z.ZodString> = {};
+	for (let tier: Scope | undefined = scope; tier; tier = tier.parent?.[0]) {
+		shape[`${tier.name}Id`] = z.string();
+	}
+	const schema: z.ZodType = z.object(shape);
+	return schema as z.ZodType<ScopeChain<S>>;
+}
 
 function chainOf<S extends Scope>(
 	scope: S,
@@ -592,6 +627,7 @@ export function bySlugProcedure<S extends Scope>(
 ): ScopeLookup<S> {
 	return factory({ expose: CLIENT, auth: true, reads: scopeReads(scope) })
 		.input(scope.parent ? SCOPE_LOOKUP : ORGANIZATION_LOOKUP)
+		.output(chainSchema(scope))
 		.query(async ({ input, context }) => {
 			const found = await context.tenancy.bySlug(
 				scope,
@@ -613,6 +649,7 @@ export function oauthProcedures(factory: AuthProcedureFactory) {
 		oauth: {
 			client: factory({ expose: CLIENT, auth: true })
 				.input(z.object({ clientId: z.string().min(1) }))
+				.output(OAUTH_CLIENT_PUBLIC)
 				.query(({ input, context }) =>
 					callAuth<OAuthClientPublic>(context, (options) =>
 						context.auth.api.getOAuthClientPublic({
@@ -629,6 +666,7 @@ export function oauthProcedures(factory: AuthProcedureFactory) {
 						oauthQuery: OAUTH_QUERY,
 					}),
 				)
+				.output(OAUTH_REDIRECT)
 				.mutation(({ input: { oauthQuery, ...input }, context }) =>
 					callAuth(context, (options) =>
 						context.auth.api.oauth2Consent({
@@ -642,10 +680,9 @@ export function oauthProcedures(factory: AuthProcedureFactory) {
 					expose: CLIENT,
 					auth: true,
 					reads: ["oauthConsent", "oauthClient"],
-				}).query(
-					({ context }): Promise<OAuthGrant[]> =>
-						context.oauth.listGrants(context.user.id),
-				),
+				})
+					.output(z.array(OAUTH_GRANT))
+					.query(({ context }) => context.oauth.listGrants(context.user.id)),
 				revoke: factory({
 					expose: CLIENT,
 					auth: true,
@@ -687,16 +724,16 @@ const SECONDS_PER_DAY = 86_400;
 export function deviceProcedures(factory: AuthProcedureFactory) {
 	return {
 		devices: {
-			list: factory({ expose: CLIENT, auth: true, reads: ["apikey"] }).query(
-				async ({ context }): Promise<Device[]> => {
+			list: factory({ expose: CLIENT, auth: true, reads: ["apikey"] })
+				.output(z.array(DEVICE))
+				.query(async ({ context }) => {
 					const { apiKeys } = await callAuth(context, (options) =>
 						context.auth.api.listApiKeys(options),
 					);
 					return apiKeys
 						.map(deviceOf)
 						.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-				},
-			),
+				}),
 			create: factory({ expose: CLIENT, auth: true, writes: ["apikey"] })
 				.input(
 					z.object({
@@ -709,7 +746,8 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 							.optional(),
 					}),
 				)
-				.mutation(async ({ input, context }): Promise<CreatedDevice> => {
+				.output(CREATED_DEVICE)
+				.mutation(async ({ input, context }) => {
 					const { apiKeys } = await callAuth(context, (options) =>
 						context.auth.api.listApiKeys(options),
 					);

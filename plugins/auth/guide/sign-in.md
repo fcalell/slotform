@@ -79,7 +79,7 @@ typed oRPC procedure under `auth`, present while its option is on and a type err
 otherwise.
 
 ```ts
-const session = useQuery(orpc.auth.session.queryOptions()); // { user, session } | null
+const session = useQuery(orpc.auth.session.queryOptions()); // { user, session, ...custom } | null
 await orpc.auth.signIn.sendOtp.call({ email });
 await orpc.auth.signIn.verifyOtp.call({ email, otp });
 await orpc.auth.user.update.call({ name });
@@ -88,12 +88,12 @@ await orpc.auth.signOut.call();
 
 | Procedure | Option | Input | Answers |
 | --- | --- | --- | --- |
-| `auth.session` (query) | always | `{ disableCookieCache? }`, optional | `{ user, session } \| null`; reads `session` |
-| `auth.signOut` | always | none | `{ success }`; writes `session` |
-| `auth.user.update` | always, session | `{ name?, image? }` | `{ status }`; writes `session`, `member` |
-| `auth.signIn.sendOtp` | `emailOtp` | `{ email }` | `{ success }` |
-| `auth.signIn.verifyOtp` | `emailOtp` | `{ email, otp (six digits), name?, image?, oauthQuery? }` | `{ token, user }`, or `{ redirect: true, url }` inside an MCP authorization; writes `session` |
-| `auth.signIn.magicLink` | `magicLink` | `{ email, name?, callbackURL?, newUserCallbackURL?, errorCallbackURL?, metadata?, oauthQuery? }` | `{ status }` |
+| `auth.session` (query) | always | `{ disableCookieCache? }`, optional | `{ user, session } \| null`, the session without its token, beside any field a `customSession` adds; reads `session` |
+| `auth.signOut` | always | none | nothing; writes `session` |
+| `auth.user.update` | always, session | `{ name?, image? }` | nothing; writes `session`, `member` |
+| `auth.signIn.sendOtp` | `emailOtp` | `{ email }` | nothing |
+| `auth.signIn.verifyOtp` | `emailOtp` | `{ email, otp (six digits), name?, image?, oauthQuery? }` | `{ user }` (the session is the cookie), or `{ redirect, url }` inside an MCP authorization; writes `session` |
+| `auth.signIn.magicLink` | `magicLink` | `{ email, name?, callbackURL?, newUserCallbackURL?, errorCallbackURL?, metadata?, oauthQuery? }` | nothing, or `{ redirect, url }` (else `null`) when `mcp` is on |
 
 Both sends are limited per email (`TOO_MANY_REQUESTS`). A refusal's `code` is the endpoint's
 (`BAD_REQUEST` for a wrong code) and its `data.code` Better Auth's (`INVALID_OTP`). The
