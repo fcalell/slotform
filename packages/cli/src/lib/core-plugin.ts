@@ -38,10 +38,14 @@ export function corePlugin(pluginNames: readonly string[]): GraphPlugin {
 					...e,
 				})),
 			),
-			cliSlots.artifactFiles.contribute(async (ctx) => ({
-				path: GUIDE_PATH,
-				content: renderGuide(await ctx.resolve(cliSlots.guide)),
-			})),
+			cliSlots.artifactFiles.contribute(async (ctx) => {
+				const guide = renderGuide(await ctx.resolve(cliSlots.guide), ctx.cwd);
+				for (const { entry, reason } of guide.missing)
+					ctx.log.warn(
+						`No guide page for "${entry.trigger}" (${entry.package}, ${entry.page}): ${reason}. Run pnpm install, then slotform generate.`,
+					);
+				return { path: GUIDE_PATH, content: guide.content };
+			}),
 			cliSlots.artifactFiles.contribute(async (ctx) => ({
 				path: LINT_PATH,
 				content: lintConfig(

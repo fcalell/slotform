@@ -2,6 +2,8 @@
 
 **Proposal.** Keep one version for all public packages and owner publication. Prove a single set of artifacts from a known revision. Publish that set, verify what arrived, then let an app adopt it. No new release service, per-package upgrade choices or consumer-maintained list of compatible combinations.
 
+**Built (F9, shipped on `rd/f9`; exercised as the F9 report states).** `scripts/release.ts` fetches without pulling, records the proven tarballs and their sha512 digests with the revision in `.release/`, publishes exactly those bytes, classifies every package as missing, matching, conflicting or unknown before publishing or tagging, stops on a failed lookup or a partial version with no record, refuses a version commit holding other files and a major changeset on 0.x, and pushes only the release revision and tag. `scripts/release-check.ts` refuses a non-empty `--out`, compares the archives with the exact public set, wildcard exports and `guide`/`templates` with the workspace, installs consumers from the packed CLI alone (static, external plugin from its own tarball, web, node with organizations, native), reads each lockfile for one tarball-resolved copy and the required closure, boots the static build and the copied Node bundle, and certifies nothing on `--only`. Each package build empties its `dist/` first, and the cache is keyed on the build scripts. Open below: the incidental dependency edges (a static app still locks api, query and screens), Workers and Expo startup, the linked-versus-packed comparison, and the registry install after publication.
+
 ## What can pass without proving the release
 
 | Source finding | Proposed gate |

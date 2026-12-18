@@ -53,3 +53,4 @@ shots/
 
 # Claude Code per-machine settings
 .claude/settings.json
+.release/

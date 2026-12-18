@@ -1,6 +1,7 @@
 {
 	"$schema": "https://turborepo.com/schema.json",
 	"ui": "tui",
+	"globalDependencies": ["scripts/build.ts", "scripts/prepare.ts"],
 	"tasks": {
 		"build": {
 			"dependsOn": ["^build"],

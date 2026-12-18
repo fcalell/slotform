@@ -40,10 +40,11 @@ print the shots they wrote and exit non-zero on a route that does not load, a co
 found or a press that does not land.
 
 A run never acts twice for the critic. A browser dialog (`alert`, `confirm`, `prompt`,
-`beforeunload`) is dismissed, never accepted, and fails the viewport with its message. A request
-that is not a `GET`, `HEAD` or `OPTIONS` is a write: the viewport that sent it is noted with
-each write, and when viewports remain the run stops there and fails, naming how many did not run,
-so the write is not replayed at another size. Messages on an open socket are not inspected. A
+`beforeunload`) is dismissed, never accepted, and fails the run with its message. A request
+that is not a `GET`, `HEAD` or `OPTIONS` is a write: the run notes each write. `shoot` presses
+at each size, so when sizes remain after a write it stops there and fails, naming how many did not
+run, so the write is not replayed at another size. `drive` runs its plan once, in one tab, and
+changes size between steps, so an open interaction is followed through contraction and expansion. Messages on an open socket are not inspected. A
 seeded server is still not isolation: point a run that writes only at a disposable app.
 
 ```bash
@@ -60,12 +61,14 @@ a note, which does not fail it), then writes `<dir>/<route-slug>-<width>-<mode>.
 guarded route needs a session: `--cookie name=value` sets one, and `--sign-in <url>` is opened once
 first in the same context, which sets it for every tab after.
 
-`drive <plan.json>` runs a plan once for each viewport of `each` (default 320 and 1920, dark; the
-widths and modes `shoot` takes):
+`drive <plan.json>` runs a plan once, in one tab, starting at `width` and `mode` (default 1920,
+dark; the widths and modes `shoot` takes). A `resize` step changes the size of the same page, so a
+draft, a focus or an open sheet is shot as it reflows, never reached again by a fresh run:
 
 ```json
-{ "each": [{ "width": 320, "mode": "dark" }],
+{ "width": 1920, "mode": "dark",
   "steps": [{ "goto": "/" }, { "fx": "/api/code" }, { "open": "Invite" }, { "type": "{{fx}}" },
+            { "shot": "invite" }, { "resize": 390 }, { "shot": "invite" }, { "resize": 1920 },
             { "shot": "invite" }, { "key": "Escape" }, { "scroll": 400, "in": "main" }] }
 ```
 
@@ -79,6 +82,8 @@ widths and modes `shoot` takes):
 | `shot` | writes `<name>-<width>-<mode>.png` |
 | `offline` | `true` or `false`: the network off or on |
 | `scroll` | sets `scrollTop` of the page, or of the element `in` names (a CSS selector) |
+| `resize` | sets the width of the same page (touch input under 768 px) and waits until quiet |
 
 A step of any other kind, with two kinds in one object, or with a value of the wrong type fails the
-plan before it runs.
+plan before it runs, as does a shot whose name is already taken at the same width (it would
+overwrite evidence) and a plan that still names `each`.

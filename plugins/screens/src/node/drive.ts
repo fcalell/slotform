@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { WIDTHS } from "../widths.ts";
+import { DESKTOP } from "../widths.ts";
 import { withLease } from "./browser.ts";
 import {
 	closeAfter,
@@ -25,6 +25,7 @@ const KINDS = {
 	shot: "string",
 	offline: "boolean",
 	scroll: "number",
+	resize: "number",
 } as const;
 
 type Kind = keyof typeof KINDS;
@@ -42,7 +43,8 @@ type Step = {
 }[Kind];
 
 interface Plan {
-	each: { width: number; mode: string }[];
+	width: number;
+	mode: string;
 	steps: Step[];
 }
 
@@ -73,21 +75,34 @@ function parsePlan(text: string): Plan {
 			throw new Error(`${at}: in takes a CSS selector`);
 		return raw as Step;
 	});
-	const given = isRecord(plan) ? plan.each : undefined;
-	if (given !== undefined && !Array.isArray(given))
-		throw new Error('each: expected a list of { "width": <px>, "mode": ... }');
-	const each = (given ?? WIDTHS.map((width) => ({ width }))).map(
-		(entry: unknown) => {
-			if (!isRecord(entry))
-				throw new Error(`each: ${JSON.stringify(entry)} is not an object`);
-			const mode = entry.mode ?? DEFAULT_MODE;
-			return {
-				width: parseWidth(entry.width, `each: width ${String(entry.width)}`),
-				mode: parseMode(mode, `each: mode ${String(mode)}`),
-			};
-		},
+	if (isRecord(plan) && "each" in plan)
+		throw new Error(
+			'each is gone: a plan runs once, in one tab, and changes size with { "resize": <px> } steps, so an interaction is followed through reflow and never replayed',
+		);
+	const start = isRecord(plan) ? plan : {};
+	const width = parseWidth(
+		start.width ?? DESKTOP,
+		`width ${String(start.width)}`,
 	);
-	return { each, steps };
+	const mode = parseMode(
+		start.mode ?? DEFAULT_MODE,
+		`mode ${String(start.mode)}`,
+	);
+	const shots = new Set<string>();
+	let at = width;
+	for (const [index, step] of steps.entries()) {
+		if ("resize" in step)
+			at = parseWidth(step.resize, `step ${index + 1}: resize ${step.resize}`);
+		if ("shot" in step) {
+			const key = `${step.shot} at ${at}px`;
+			if (shots.has(key))
+				throw new Error(
+					`step ${index + 1}: a shot named ${key} is already taken; name each shot once per size so no evidence is overwritten`,
+				);
+			shots.add(key);
+		}
+	}
+	return { width, mode, steps };
 }
 
 const fill = (text: string, fx: string): string =>
@@ -114,6 +129,7 @@ async function run(page: Page, steps: Step[]): Promise<void> {
 					`fetch(${path}, { credentials: "include" }).then((r) => r.text())`,
 				);
 			} else if ("shot" in step) await page.shoot(step.shot);
+			else if ("resize" in step) await page.resize(step.resize);
 			else if ("offline" in step) await page.tab.offline(step.offline);
 			else {
 				const scroller = step.in
@@ -140,18 +156,16 @@ export async function drive(
 	await withLease(env, async (lease) => {
 		const scope = await lease.context();
 		await signIn(scope, app);
-		for (const [index, { width, mode }] of plan.each.entries()) {
-			const page = await Page.open(scope, app, width, mode);
-			pages.push(page);
-			await closeAfter(page.tab, async () => {
-				try {
-					await run(page, plan.steps);
-				} catch (error) {
-					page.report(messageOf(error));
-				}
-			});
-			if (page.review(plan.each.length - index - 1)) break;
-		}
+		const page = await Page.open(scope, app, plan.width, plan.mode);
+		pages.push(page);
+		await closeAfter(page.tab, async () => {
+			try {
+				await run(page, plan.steps);
+			} catch (error) {
+				page.report(messageOf(error));
+			}
+		});
+		page.review(0);
 	});
 	printRun("slotform screens drive", pages);
 }

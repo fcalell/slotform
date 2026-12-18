@@ -1,5 +1,7 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
+	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -9,21 +11,49 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
 	PLUGIN_NAMES,
 	pluginPackage,
 } from "../packages/cli/src/lib/first-party.ts";
+import {
+	type SlotformPackage,
+	slotformClosure,
+} from "../packages/cli/src/lib/slotform-packages.ts";
 import { publicPackages, ROOT } from "./public-packages.ts";
+
+interface Boot {
+	kind: "node" | "static";
+}
 
 interface Consumer {
 	name: string;
 	plugins: string;
 	build: readonly string[];
+	external?: boolean;
+	options?: Record<string, string>;
+	files?: Record<string, string>;
+	before?: readonly (readonly string[])[];
+	boot?: Boot;
 }
 
+const EXTERNAL = { name: "probe", package: "slotform-plugin-probe" };
+const BOOT_PORT = 8821;
+
 const CONSUMERS: Consumer[] = [
+	{
+		name: "static",
+		plugins: "vite,react,react-ui",
+		build: ["slotform", "build"],
+		boot: { kind: "static" },
+	},
+	{
+		name: "external",
+		plugins: "vite,react,react-ui",
+		build: ["slotform", "build"],
+		external: true,
+	},
 	{
 		name: "web",
 		plugins: "cloudflare,db,auth,api,query,vite,react,react-ui,screens",
@@ -33,6 +63,24 @@ const CONSUMERS: Consumer[] = [
 		name: "node",
 		plugins: "node,db,auth,api,query,vite,react,react-ui,screens",
 		build: ["slotform", "build"],
+		options: { "organization: false": "organization: true" },
+		before: [["slotform", "db", "generate"]],
+		files: {
+			"src/worker/plugins/auth.ts": `import type { AuthCallbacks } from "@slotform/auth/runtime";
+
+const callbacks: AuthCallbacks = {
+	async sendOTP({ email, type }) {
+		console.log(\`code for \${email} (\${type})\`);
+	},
+	async sendInvitation({ invitationId, email }) {
+		console.log(\`invitation \${invitationId} for \${email}\`);
+	},
+};
+
+export default callbacks;
+`,
+		},
+		boot: { kind: "node" },
 	},
 	{
 		name: "native",
@@ -58,12 +106,19 @@ if (unknown && unknown.length > 0) {
 	);
 }
 
+if (
+	values.out !== undefined &&
+	existsSync(values.out) &&
+	readdirSync(values.out).length > 0
+)
+	throw new Error(
+		`--out ${values.out} is not empty: name a new or empty directory, so no earlier evidence is counted or removed`,
+	);
 const out = resolve(
 	values.out ?? mkdtempSync(join(tmpdir(), "slotform-release-check-")),
 );
 const tarballs = join(out, "tarballs");
 const logs = join(out, "logs");
-rmSync(tarballs, { recursive: true, force: true });
 mkdirSync(tarballs, { recursive: true });
 mkdirSync(logs, { recursive: true });
 
@@ -72,6 +127,7 @@ const fail = (message: string): void => {
 	failures.push(message);
 	console.error(`FAIL ${message}`);
 };
+const ran: string[] = [];
 
 function run(
 	log: string,
@@ -102,11 +158,19 @@ interface Manifest {
 	publishConfig?: { access?: string };
 	bin?: Record<string, string>;
 	exports?: Record<string, unknown>;
+	files?: string[];
+	dependencies?: Record<string, string>;
+	peerDependencies?: Record<string, string>;
+	peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 }
 
 function walk(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-		entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
+		entry.name === "node_modules"
+			? []
+			: entry.isDirectory()
+				? walk(join(dir, entry.name))
+				: [join(dir, entry.name)],
 	);
 }
 
@@ -115,6 +179,15 @@ function targets(value: unknown): string[] {
 	if (value && typeof value === "object")
 		return Object.values(value).flatMap(targets);
 	return [];
+}
+
+function matchesPattern(pattern: string, file: string): boolean {
+	const [head = "", tail = ""] = pattern.split("*");
+	return (
+		file.length >= head.length + tail.length &&
+		file.startsWith(head) &&
+		file.endsWith(tail)
+	);
 }
 
 function staleDist(packageDir: string, shipped: string[]): string[] {
@@ -150,6 +223,10 @@ function staleDist(packageDir: string, shipped: string[]): string[] {
 	);
 }
 
+function tarballName(name: string, version: string): string {
+	return `${name.replace("@", "").replace("/", "-")}-${version}.tgz`;
+}
+
 if (!values["no-build"]) run("build", "pnpm", ["turbo", "run", "build"]);
 
 const publicList = publicPackages();
@@ -163,9 +240,8 @@ const packed = run("pack", "pnpm", [
 	tarballs,
 ]);
 
-rmSync(join(out, "unpacked"), { recursive: true, force: true });
 const unpacked = join(out, "unpacked");
-const seen: Manifest[] = [];
+const seen = new Map<string, Manifest>();
 const rows: string[] = [];
 for (const file of packed
 	? readdirSync(tarballs)
@@ -179,22 +255,29 @@ for (const file of packed
 	const manifest = JSON.parse(
 		readFileSync(join(pkgDir, "package.json"), "utf8"),
 	) as Manifest;
-	seen.push(manifest);
-	const files = walk(pkgDir).map((f) => f.slice(pkgDir.length + 1));
 	const label = manifest.name;
+	if (seen.has(label)) fail(`${label} is packed twice`);
+	seen.set(label, manifest);
+	const files = walk(pkgDir).map((f) => f.slice(pkgDir.length + 1));
+	const shipped = new Set(files);
 
 	if (manifest.license !== "MIT") fail(`${label} has no MIT license field`);
-	if (!files.includes("LICENSE")) fail(`${label} ships no LICENSE`);
+	if (!shipped.has("LICENSE")) fail(`${label} ships no LICENSE`);
 	if (!manifest.repository?.directory)
 		fail(`${label} has no repository.directory`);
 	if (manifest.publishConfig?.access !== "public")
 		fail(`${label} has no publishConfig.access "public"`);
-	if (/workspace:/.test(JSON.stringify(manifest)))
-		fail(`${label} keeps a workspace: range after pack`);
+	if (/workspace:|link:|file:/.test(JSON.stringify(manifest)))
+		fail(`${label} keeps a workspace, link or file range after pack`);
 	if (files.some((f) => /\.test\./.test(f))) fail(`${label} ships a test file`);
 	const packageDir = publicList.find((p) => p.name === label)?.dir;
+	if (packageDir === undefined) {
+		fail(`${label} is packed but is no public package of this workspace`);
+		continue;
+	}
+	const source = join(ROOT, packageDir);
 	const dist = files.filter((f) => f.startsWith("dist/"));
-	if (packageDir && dist.length > 0) {
+	if (dist.length > 0) {
 		const stale = staleDist(packageDir, dist);
 		if (stale.length > 0)
 			fail(
@@ -202,116 +285,367 @@ for (const file of packed
 			);
 	}
 	for (const bin of Object.values(manifest.bin ?? {})) {
-		if (!files.includes(bin.replace(/^\.\//, "")))
+		if (!shipped.has(bin.replace(/^\.\//, "")))
 			fail(`${label} bin ${bin} is not in the tarball`);
 	}
+	const workspaceFiles = walk(source)
+		.map((f) => f.slice(source.length + 1))
+		.filter(
+			(f) =>
+				manifest.files === undefined ||
+				manifest.files.some(
+					(entry) => f === entry || f.startsWith(`${entry}/`),
+				),
+		);
 	for (const [key, value] of Object.entries(manifest.exports ?? {})) {
 		for (const target of targets(value)) {
 			const path = target.replace(/^\.\//, "");
-			const present = path.includes("*")
-				? files.some((f) => matchesPattern(path, f))
-				: files.includes(path);
-			if (!present) fail(`${label} exports ${key} -> ${target} is missing`);
+			if (!path.includes("*")) {
+				if (!shipped.has(path))
+					fail(`${label} exports ${key} -> ${target} is missing`);
+				continue;
+			}
+			const intended = workspaceFiles.filter((f) => matchesPattern(path, f));
+			if (intended.length === 0)
+				fail(`${label} exports ${key} -> ${target} matches no built file`);
+			const absent = intended.filter((f) => !shipped.has(f));
+			if (absent.length > 0)
+				fail(
+					`${label} exports ${key} -> ${target} lacks ${absent.length} file(s) the build made (${absent.slice(0, 3).join(", ")})`,
+				);
 		}
+	}
+	for (const dir of ["guide", "templates"]) {
+		if (!manifest.files?.includes(dir)) continue;
+		const absent = workspaceFiles.filter(
+			(f) => f.startsWith(`${dir}/`) && !shipped.has(f),
+		);
+		if (absent.length > 0) fail(`${label} does not ship ${absent.join(", ")}`);
 	}
 	rows.push(
 		`${label}@${manifest.version}  ${statSync(join(tarballs, file)).size} bytes  ${files.length} files`,
 	);
 }
 
-function matchesPattern(pattern: string, file: string): boolean {
-	const [head = "", tail = ""] = pattern.split("*");
-	return file.startsWith(head) && file.endsWith(tail);
+const expected = publicList.map(({ name }) => name).sort();
+for (const name of expected)
+	if (packed && !seen.has(name))
+		fail(`${name} is a public package and was not packed`);
+const versions = new Set([...seen.values()].map((m) => m.version));
+if (versions.size > 1) fail("the public packages are not at one version");
+const [releaseVersion = ""] = versions;
+
+function overrides(extra: Record<string, string> = {}): string {
+	const entries = {
+		...Object.fromEntries(
+			[...seen.values()].map((m) => [
+				m.name,
+				`file:${join(tarballs, tarballName(m.name, m.version))}`,
+			]),
+		),
+		...extra,
+	};
+	return `overrides:\n${Object.entries(entries)
+		.map(([name, spec]) => `  "${name}": "${spec}"`)
+		.join("\n")}\nblockExoticSubdeps: false\n`;
 }
 
-if (new Set(seen.map((m) => m.version)).size > 1)
-	fail("the public packages are not at one version");
-
-const installedPlugins = new Set(
-	CONSUMERS.flatMap((consumer) => consumer.plugins.split(",")),
-);
-for (const { name } of seen) {
-	const plugin = PLUGIN_NAMES.find((p) => pluginPackage(p) === name);
-	if (plugin && !installedPlugins.has(plugin))
-		fail(`${name} is in no consumer`);
-}
-
-console.log("\nTarballs");
-for (const row of rows) console.log(`  ${row}`);
-
-function copies(lockfile: string): Map<string, number> {
+function lockedSlotform(lockfile: string): Map<string, string[]> {
 	const text = readFileSync(lockfile, "utf8");
 	const snapshots = text.split("\nsnapshots:\n")[1] ?? "";
-	const counts = new Map<string, number>();
+	const specs = new Map<string, string[]>();
 	for (const line of snapshots.split("\n")) {
-		const match = /^ {2}'?(@slotform\/[a-z-]+)@/.exec(line);
-		if (match?.[1]) counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+		const match = /^ {2}'?(@slotform\/[a-z-]+)@([^'(]+)/.exec(line);
+		if (!match?.[1] || !match[2]) continue;
+		const name = match[1];
+		const spec = match[2].replace(/:$/, "");
+		specs.set(name, [...(specs.get(name) ?? []), spec]);
 	}
-	return counts;
+	return specs;
 }
 
-const cli = join(ROOT, "packages/cli/dist/cli.js");
+function expectedClosure(consumer: Consumer): SlotformPackage[] {
+	const roots = [
+		"@slotform/cli",
+		...consumer.plugins.split(",").map(pluginPackage),
+	] as SlotformPackage[];
+	return slotformClosure(roots, (name) => {
+		const manifest = seen.get(name);
+		if (manifest === undefined) throw new Error(`${name} was not packed`);
+		return manifest;
+	});
+}
+
+function checkInstall(consumer: Consumer, dir: string): void {
+	const locked = lockedSlotform(join(dir, "pnpm-lock.yaml"));
+	if (locked.size === 0)
+		fail(`${consumer.name}: its lockfile names no Slotform package`);
+	for (const [name, specs] of locked) {
+		if (specs.length !== 1)
+			fail(`${consumer.name}: ${specs.length} copies of ${name}`);
+		for (const spec of specs) {
+			if (spec.startsWith("link:"))
+				fail(`${consumer.name}: ${name} is linked (${spec})`);
+			else if (!spec.startsWith("file:"))
+				fail(
+					`${consumer.name}: ${name} resolved ${spec} from the registry, not the proven tarball`,
+				);
+			else if (!spec.endsWith(tarballName(name, releaseVersion)))
+				fail(`${consumer.name}: ${name} resolved another file (${spec})`);
+		}
+	}
+	const missing = expectedClosure(consumer).filter((n) => !locked.has(n));
+	if (missing.length > 0)
+		fail(
+			`${consumer.name}: the lockfile lacks ${missing.join(", ")}, which its plugins require`,
+		);
+	const du = spawnSync("du", ["-sk", join(dir, "node_modules")], {
+		encoding: "utf8",
+	});
+	const megabytes = Math.round(Number.parseInt(du.stdout, 10) / 1024);
+	console.log(
+		`  ${locked.size} Slotform packages locked, each from its tarball; node_modules ${megabytes} MB`,
+	);
+}
+
+async function answers(url: string, host?: string): Promise<string | null> {
+	const deadline = Date.now() + 30_000;
+	while (Date.now() < deadline) {
+		try {
+			const response = await fetch(url, {
+				headers: host ? { host } : {},
+				signal: AbortSignal.timeout(2_000),
+			});
+			const body = await response.text();
+			return `${response.status} ${body.slice(0, 200)}`;
+		} catch {
+			await new Promise((r) => setTimeout(r, 500));
+		}
+	}
+	return null;
+}
+
+async function boot(consumer: Consumer, dir: string): Promise<boolean> {
+	if (consumer.boot?.kind === "static") {
+		const pages = walk(join(dir, "dist")).filter((f) =>
+			f.endsWith("index.html"),
+		);
+		if (pages.length === 0) {
+			fail(`${consumer.name}: the build wrote no index.html under dist/`);
+			return false;
+		}
+		console.log(`  boot: ${relative(dir, pages[0] ?? "")} built`);
+		return true;
+	}
+	const copy = join(out, "boot", consumer.name);
+	cpSync(join(dir, "dist"), join(copy, "dist"), { recursive: true });
+	const server = spawn("node", ["dist/server/server.mjs"], {
+		cwd: copy,
+		env: {
+			PATH: process.env.PATH,
+			PORT: String(BOOT_PORT),
+			HOST: "127.0.0.1",
+			DB_FILE: join(copy, "app.sqlite"),
+			AUTH_SECRET: "release-check-secret-release-check-secret",
+			APP_URL: `http://127.0.0.1:${BOOT_PORT}`,
+		},
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+	const lines: string[] = [];
+	server.stdout.on("data", (d) => lines.push(String(d)));
+	server.stderr.on("data", (d) => lines.push(String(d)));
+	const answer = await answers(`http://127.0.0.1:${BOOT_PORT}/`);
+	server.kill("SIGTERM");
+	writeFileSync(
+		join(logs, `consumer-${consumer.name}-boot.log`),
+		lines.join(""),
+	);
+	if (answer === null || !answer.startsWith("200")) {
+		fail(
+			`${consumer.name}: the copied bundle did not answer / with 200 (${answer ?? "no answer"}), see consumer-${consumer.name}-boot.log`,
+		);
+		return false;
+	}
+	console.log(`  boot: / answered ${answer.slice(0, 60).replace(/\s+/g, " ")}`);
+	return true;
+}
+
+let cli: string | undefined;
+if (packed && seen.has("@slotform/cli")) {
+	const bootstrap = join(out, "bootstrap");
+	mkdirSync(bootstrap, { recursive: true });
+	writeFileSync(
+		join(bootstrap, "package.json"),
+		`${JSON.stringify({ name: "bootstrap", private: true })}\n`,
+	);
+	writeFileSync(join(bootstrap, "pnpm-workspace.yaml"), overrides());
+	const cliTarball = join(
+		tarballs,
+		tarballName("@slotform/cli", releaseVersion),
+	);
+	if (run("bootstrap", "pnpm", ["add", "-D", cliTarball], bootstrap))
+		cli = join(bootstrap, "node_modules/.bin/slotform");
+}
+
+let externalTarball: string | undefined;
+function external(): string | undefined {
+	if (externalTarball !== undefined || cli === undefined)
+		return externalTarball;
+	const dir = join(out, "external", EXTERNAL.name);
+	if (
+		!run(
+			"external-init",
+			cli,
+			[
+				"plugin",
+				"init",
+				EXTERNAL.name,
+				"--package",
+				EXTERNAL.package,
+				"--dir",
+				dir,
+			],
+			out,
+		)
+	)
+		return undefined;
+	writeFileSync(join(dir, "pnpm-workspace.yaml"), overrides());
+	if (!run("external-install", "pnpm", ["install"], dir)) return undefined;
+	if (!run("external-types", "pnpm", ["check-types"], dir)) return undefined;
+	if (
+		!run(
+			"external-pack",
+			"pnpm",
+			["pack", "--pack-destination", join(out, "external")],
+			dir,
+		)
+	)
+		return undefined;
+	const tarball = join(out, "external", tarballName(EXTERNAL.package, "0.0.0"));
+	const listing = spawnSync("tar", ["-tzf", tarball], { encoding: "utf8" });
+	if (!listing.stdout.includes(`package/guide/${EXTERNAL.name}.md`))
+		fail(`the external plugin's tarball ships no guide/${EXTERNAL.name}.md`);
+	externalTarball = tarball;
+	return tarball;
+}
+
 const consumersDir = join(out, "consumers");
 for (const consumer of CONSUMERS) {
-	if (!packed || (only && !only.includes(consumer.name))) continue;
+	if (!packed || cli === undefined || (only && !only.includes(consumer.name)))
+		continue;
 	console.log(`\nConsumer ${consumer.name}: ${consumer.plugins}`);
 	const dir = join(consumersDir, consumer.name);
-	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(dir, { recursive: true });
-	const overrides = seen
-		.map(
-			(m) =>
-				`  "${m.name}": "file:${join(tarballs, `${m.name.replace("@", "").replace("/", "-")}-${m.version}.tgz`)}"`,
-		)
-		.join("\n");
+	const plugin = consumer.external ? external() : undefined;
+	if (consumer.external && plugin === undefined) {
+		fail(`${consumer.name}: the external plugin did not pack`);
+		continue;
+	}
 	writeFileSync(
 		join(dir, "pnpm-workspace.yaml"),
-		`overrides:\n${overrides}\nblockExoticSubdeps: false\n`,
+		overrides(plugin ? { [EXTERNAL.package]: `file:${plugin}` } : {}),
 	);
 	const name = `consumer-${consumer.name}`;
 	let ok = run(
 		`${name}-init`,
-		"node",
-		[cli, "init", ".", "--plugins", consumer.plugins],
+		cli,
+		["init", ".", "--plugins", consumer.plugins],
 		dir,
 	);
+	if (ok && consumer.options) {
+		const config = join(dir, "slotform.config.ts");
+		let text = readFileSync(config, "utf8");
+		for (const [call, configured] of Object.entries(consumer.options)) {
+			if (!text.includes(call)) {
+				fail(
+					`${consumer.name}: slotform.config.ts has no ${call} to configure`,
+				);
+				ok = false;
+			}
+			text = text.replace(call, configured);
+		}
+		writeFileSync(config, text);
+	}
+	for (const [path, content] of Object.entries(consumer.files ?? {})) {
+		mkdirSync(dirname(join(dir, path)), { recursive: true });
+		writeFileSync(join(dir, path), content);
+	}
+	if (ok && plugin)
+		ok = run(
+			`${name}-add`,
+			"pnpm",
+			["exec", "slotform", "add", EXTERNAL.package, "-y"],
+			dir,
+		);
 	if (ok) {
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
 		ok = run(`${name}-install`, "pnpm", ["install", "--frozen-lockfile"], dir);
 	}
 	if (ok)
 		ok = run(`${name}-generate`, "pnpm", ["exec", "slotform", "generate"], dir);
+	if (ok) {
+		const guide = readFileSync(join(dir, ".slotform/guide.md"), "utf8");
+		if (guide.includes("## Missing pages"))
+			fail(`${consumer.name}: .slotform/guide.md lists missing pages`);
+		if (
+			plugin &&
+			!guide.includes(`${EXTERNAL.package}/guide/${EXTERNAL.name}.md`)
+		)
+			fail(
+				`${consumer.name}: .slotform/guide.md does not list the external plugin's page`,
+			);
+	}
+	for (const [index, command] of (consumer.before ?? []).entries())
+		if (ok)
+			ok = run(
+				`${name}-before-${index + 1}`,
+				"pnpm",
+				["exec", ...command],
+				dir,
+			);
 	if (ok) ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
 	if (ok) ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
-	if (ok) {
-		const counts = copies(join(dir, "pnpm-lock.yaml"));
-		const installed = readdirSync(join(dir, "node_modules/@slotform")).sort();
-		const du = spawnSync("du", ["-sk", join(dir, "node_modules")], {
-			encoding: "utf8",
-		});
-		const megabytes = Math.round(Number.parseInt(du.stdout, 10) / 1024);
-		const packages = readdirSync(join(dir, "node_modules/.pnpm")).length;
-		console.log(`  node_modules: ${megabytes} MB, ${packages} packages`);
-		for (const [pkg, n] of counts)
-			if (n !== 1) fail(`${consumer.name}: ${n} copies of ${pkg}`);
-		console.log(
-			`  ${installed.length} Slotform packages in node_modules/@slotform, ${counts.size} in the lockfile, ${[...counts.values()].every((n) => n === 1) ? "one copy each" : "MORE THAN ONE COPY"}`,
-		);
-	}
+	if (ok) checkInstall(consumer, dir);
+	if (ok && consumer.boot) ok = await boot(consumer, dir);
+	if (ok) ran.push(consumer.name);
 	if (!values.keep)
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
 }
 
-run("publish-dry-run", "pnpm", [
-	"-r",
-	"publish",
-	"--dry-run",
-	"--no-git-checks",
-]);
+const exercised = new Set(
+	CONSUMERS.filter((c) => ran.includes(c.name)).flatMap((c) =>
+		c.plugins.split(","),
+	),
+);
+const uncovered = [...seen.keys()].filter((name) => {
+	const plugin = PLUGIN_NAMES.find((p) => pluginPackage(p) === name);
+	return plugin !== undefined && !exercised.has(plugin);
+});
 
-console.log(`\nLogs and tarballs: ${out}`);
+console.log("\nTarballs");
+for (const row of rows) console.log(`  ${row}`);
+
+if (!only) {
+	for (const name of uncovered) fail(`${name} ran in no consumer`);
+	run("publish-dry-run", "pnpm", [
+		"-r",
+		...publicDirs,
+		"publish",
+		"--dry-run",
+		"--no-git-checks",
+	]);
+}
+
+console.log(`\nConsumers that passed: ${ran.join(", ") || "none"}`);
+console.log(`Logs and tarballs: ${out}`);
 if (failures.length > 0) {
 	console.error(`\n${failures.length} failure(s)`);
 	process.exit(1);
+}
+if (only) {
+	console.log(
+		`Partial run (${only.join(", ")}): it diagnoses, and certifies no release. Not exercised: ${uncovered.join(", ") || "none"}.`,
+	);
+	process.exit(0);
 }
 console.log("Release check passed.");

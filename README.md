@@ -171,28 +171,48 @@ npm's one-time-password prompt.
 
 ### Steps
 
-`pnpm release` (`scripts/release.ts`) is the whole release. It stops at the first step that fails,
-and running it again resumes.
+`pnpm release` (`scripts/release.ts`) is the whole release. It stops at the first step that fails
+or that it cannot decide, and running it again resumes from what the registry and origin actually
+hold, never from a version string.
 
-1. **Preflight.** On `master` with a clean tree, `git pull --ff-only`, and `npm whoami` answers.
-2. **Install.** `pnpm install --frozen-lockfile`.
-3. **Version.** With changesets pending, `changeset version` applies them and the result is
-   committed as `chore: release v<version>`. With none pending, the version the manifests hold is
-   released if npm lacks it on any public package (the first release, or a run again after a failure
-   part-way). When npm holds it on every one, the run goes straight to Record, and it stops,
-   nothing to release, once the tag `v<version>` is on origin too.
-4. **Prove**, when npm lacks the version. `pnpm turbo run build`, the one build `pnpm pack` and
-   `pnpm publish` ship (a package's `prepare` leaves a `dist/` that is there alone); `pnpm check`; then the
-   release check (`pnpm release:check`) with `--no-build`, which ends on the
-   publish dry run.
-5. **Publish**, when npm lacks the version. `pnpm -r publish --access public`, which forwards npm's
-   one-time-password prompt, goes in dependency order and skips a version npm already holds. A failure part-way (a dropped
-   connection, an expired one-time password) is resumed by running `pnpm release` again.
-6. **Record.** The annotated tag `v<version>` (`git push --follow-tags` pushes annotated tags
-   only), then `git push --follow-tags`. A failure before this step pushes nothing; a failure here
-   is finished by running `pnpm release` again.
+1. **Preflight.** On `master` with a clean tree, `npm whoami` answers, and `git fetch` shows
+   origin's `master` contained in `HEAD` (it never pulls: a newer origin is settled by hand after
+   any unfinished release).
+2. **Resume or version.** With `.release/record.json` (an unfinished release on this machine) the
+   run resumes it, only at the revision it records and only for the same package set. Otherwise
+   `pnpm install --frozen-lockfile`, then, with changesets pending, `changeset version` (on `0.x` a changeset that declares `major` stops it: [the version rule](#the-version-rule)); the result
+   is committed as `chore: release v<version>`, and a change outside the manifests, changelogs,
+   changesets and lockfile stops it. The registry is then read for every public package at that
+   version: a lookup that fails stops the run, and a version that is already there, on some or all
+   packages, with no record of the artifacts it came from, stops it with the list.
+3. **Prove.** From the clean revision: `pnpm turbo run build`, `pnpm check`, then the release
+   check (`pnpm release:check --no-build --out .release/check`), which ends on the publish dry
+   run. The proven tarballs and their sha512 digests are recorded in `.release/` (ignored) with the
+   revision.
+4. **Reconcile.** Each package is missing, matching (the registry's integrity equals the recorded
+   digest), conflicting or unknown, and the local tarball must still match its digest. Anything
+   conflicting or unknown stops the run before it publishes or tags, naming each unresolved
+   artifact.
+5. **Publish** the missing ones, in dependency order, by `npm publish <recorded tarball>`, so the
+   registry receives exactly the proven bytes; npm prompts for the one-time password. A failure
+   part-way is resumed by running `pnpm release` again.
+6. **Verify and record.** Every package must now match its digest. The annotated tag
+   `v<version>` must be absent or on the release revision, locally and on origin, then
+   `git push --atomic origin <revision>:master refs/tags/v<version>` pushes only that revision and
+   tag, and `.release/` is removed.
 7. **Smoke.** It points at [After publishing](#after-publishing), which runs once the release is a
    day old.
+
+The release check alone (`pnpm release:check [--out <new dir>]`) packs every public package,
+compares the archives with the exact public package set (every export target, the files each
+wildcard export and the `guide` and `templates` directories hold in the workspace, bin, license,
+no workspace or link range), then, from the packed CLI installed alone, inits each consumer
+(`static`, `external`: a `slotform plugin init` plugin packed and added from its tarball, `web`,
+`node`, with organizations, `native`), installs it frozen, generates, builds and type-checks it, reads its lockfile
+(every Slotform package once, from its tarball, none from the registry or a link, and the whole
+closure its plugins require), checks the guide index lists no missing page, and boots the static
+build and the Node bundle copied out of the consumer. `--only <consumers>` diagnoses and certifies
+nothing.
 
 ### After publishing
 

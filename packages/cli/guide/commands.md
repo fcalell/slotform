@@ -41,7 +41,7 @@ latest release together. Never edit a spec or the lockfile by hand.
   every configured plugin declares (React's types with `react`, the `#/*` imports with `vite`,
   `@types/node` when a project runs under Node).
 - `biome.json`, `.editorconfig`, `.gitignore` and `slotform.config.ts`, each only when
-  missing, and the line in `CLAUDE.md` that imports `.slotform/guide.md`. A plugin a picked plugin requires is picked with it. When a plugin needs exactly one
+  missing, and the lines in `CLAUDE.md` that import `.slotform/guide.md` and say how to regenerate it when missing. A plugin a picked plugin requires is picked with it. When a plugin needs exactly one
   of several (the API needs a server target, cloudflare or node), init asks which; without a
   terminal, pick it in `--plugins`.
 - `tsconfig.json`, a starter file of the CLI. For an app (`vite` or `expo`) with a worker (`api`
@@ -62,7 +62,7 @@ API's route barrel, Node's service barrel) beside your source. Never edit one: c
 the source it reads and regenerate. Other files under `.slotform/`, such as a dev database, are
 not generated and generation leaves them alone.
 
-- `.slotform/guide.md`, the index of this guide: one line per page, saying when to open it.
+- `.slotform/guide.md`, the index of this guide: one line per page, saying when to open it, with the path of the page in the copy this project installed (hoisted, linked or an outside plugin alike). A page a configured plugin declares but its installed copy lacks is listed under "Missing pages" with the reason, and `generate` warns about it. In a fresh clone, or when the file is missing, run `pnpm install`, then `pnpm exec slotform generate`.
 - `.slotform/biome.json`, the lint rules the plugins ship for the app's source, which the app's
   `biome.json` extends: `pnpm lint` needs it, so run `slotform generate` first in a fresh clone.
 - Each plugin's generated files: the worker entry, the Vite or Metro config, the stylesheet, the
