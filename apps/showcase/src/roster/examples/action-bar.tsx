@@ -193,7 +193,73 @@ function Swapped(props: { to: string }) {
 	);
 }
 
+type Batch = { done: string[]; skipped: string[]; lost: string[] };
+
+const PARTLY: Batch = { done: ["d1"], skipped: ["d2"], lost: ["d3"] };
+
+const isBatch = (value: unknown): value is Batch =>
+	typeof value === "object" && value !== null && "lost" in value;
+
+const batchReport = (batch: unknown) =>
+	isBatch(batch)
+		? { applied: batch.done, untouched: batch.skipped, unknown: batch.lost }
+		: undefined;
+
+const PARTLY_LINE =
+	"Done for d1. Left as they were: d2. May have changed, so check them before acting again: d3.";
+
+function Partly() {
+	return (
+		<ActionBar
+			chosen={{
+				count: 3,
+				of: 24,
+				members: THREE,
+				noun: "deploys",
+				report: batchReport,
+			}}
+			acts={[
+				{
+					key: "archive",
+					label: "Archive",
+					onAct: () =>
+						new Promise<Batch>((done) => setTimeout(() => done(PARTLY), 300)),
+				},
+				{
+					key: "redeploy",
+					primary: true,
+					label: "Redeploy",
+					done: "Redeployed.",
+					onAct: () =>
+						new Promise<Batch>((done) => setTimeout(() => done(PARTLY), 300)),
+				},
+			]}
+		/>
+	);
+}
+
 export const examples = {
+	chosenPartly: {
+		error: {
+			render: () => <Partly />,
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(canvas.getByRole("button", { name: "Redeploy" }));
+				await expect(await canvas.findByText(PARTLY_LINE)).toBeVisible();
+				await expect(
+					canvas.queryByRole("button", { name: "Retry" }),
+				).toBeNull();
+				await expect(screen.queryByText("Redeployed.")).toBeNull();
+				await userEvent.click(canvas.getByRole("button", { name: "More" }));
+				await userEvent.click(
+					await screen.findByRole("menuitem", { name: "Archive" }),
+				);
+				await expect(await canvas.findByText(PARTLY_LINE)).toBeVisible();
+				await expect(
+					canvas.queryByRole("button", { name: "Retry" }),
+				).toBeNull();
+			},
+		},
+	},
 	save: {
 		rest: () => (
 			<ActionBar

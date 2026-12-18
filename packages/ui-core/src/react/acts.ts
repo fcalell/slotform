@@ -254,12 +254,18 @@ export type Attemptable = Partial<
 		| "blocked"
 		| "subject"
 	>
-> & { onAct?: () => unknown; send?: Sent; sheet?: unknown };
+> & {
+	onAct?: () => unknown;
+	send?: Sent;
+	sheet?: unknown;
+	/** Reads what the act resolved with: a sentence when it applied only in part, drawn as the act's line with no Retry, in place of its `done`, `to` and `close`. */
+	report?: (value: unknown) => string | undefined;
+};
 
 export interface Acting<K> {
 	pending: K | undefined;
 	holds: boolean;
-	/** The latest attempt's failure, in words its outcome proves, or why its confirmation could not be shown. */
+	/** The latest attempt's failure, in words its outcome proves, why its confirmation could not be shown, or what its `report` said it left undone. */
 	line: string | undefined;
 	/** Sends the failed act again, offered only for a mutation whose outcome proves repeating it is safe and whose act stands unchanged. */
 	retry: (() => Promise<void> | undefined) | undefined;
@@ -270,6 +276,13 @@ export interface Acting<K> {
 }
 
 class Unshown extends Error {}
+
+class Partly {
+	sentence: string;
+	constructor(sentence: string) {
+		this.sentence = sentence;
+	}
+}
 
 const noop = (): undefined => undefined;
 
@@ -316,6 +329,7 @@ export function createActs(platform: ActPlatform): {
 		const [state, setState] = useState<{
 			pending?: K;
 			failure?: Failure<K>;
+			partly?: string;
 		}>({});
 		const latest = useRef(0);
 		const occupied = useRef(false);
@@ -355,14 +369,15 @@ export function createActs(platform: ActPlatform): {
 				if (act.close && sheet) closeSheet(sheet.id);
 				if (act.to) platform.open(act.to);
 			};
-			if (!isThenable(result)) {
-				finish();
-				return result;
-			}
-			return Promise.resolve(result).then((value) => {
+			const settled = (value: unknown) => {
+				const partly = act.report?.(value);
+				if (partly !== undefined) return new Partly(partly);
 				finish();
 				return value;
-			});
+			};
+			return isThenable(result)
+				? Promise.resolve(result).then(settled)
+				: settled(result);
 		};
 		const go = (act: Attemptable): unknown => {
 			if (act.sheet) {
@@ -410,9 +425,10 @@ export function createActs(platform: ActPlatform): {
 			if (occupied.current) return undefined;
 			occupied.current = true;
 			const seq = ++latest.current;
-			const settle = (failure?: Failure<K>) => {
+			const settle = (failure?: Failure<K>, partly?: string) => {
 				occupied.current = false;
-				if (seq === latest.current) setState(failure ? { failure } : {});
+				if (seq === latest.current)
+					setState(failure ? { failure } : partly ? { partly } : {});
 			};
 			let result: unknown;
 			try {
@@ -421,12 +437,21 @@ export function createActs(platform: ActPlatform): {
 				settle(failed({ key, act, error }));
 				return undefined;
 			}
-			const succeeded = () => {
-				if (where === "toast") platform.dismiss(toastOf(key));
-				settle();
+			const succeeded = (value: unknown) => {
+				const partly = value instanceof Partly ? value.sentence : undefined;
+				if (where === "toast") {
+					if (partly === undefined) platform.dismiss(toastOf(key));
+					else
+						platform.toast(partly, {
+							tone: "failed",
+							id: toastOf(key),
+							subject: act.label,
+						});
+				}
+				settle(undefined, where === "line" ? partly : undefined);
 			};
 			if (!isThenable(result)) {
-				succeeded();
+				succeeded(result);
 				return undefined;
 			}
 			setState({ pending: key });
@@ -434,11 +459,11 @@ export function createActs(platform: ActPlatform): {
 				settle(failed({ key, act, error })),
 			);
 		};
-		const { pending, failure } = state;
+		const { pending, failure, partly } = state;
 		return {
 			pending,
 			holds: pending !== undefined,
-			line: failure ? sentence(failure) : undefined,
+			line: failure ? sentence(failure) : partly,
 			retry: failure && unchanged(failure) ? retryOf(failure) : undefined,
 			attempt,
 			track,

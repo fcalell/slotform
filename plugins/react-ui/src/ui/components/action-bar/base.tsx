@@ -1,5 +1,10 @@
 import { Button as BaseButton } from "@base-ui/react/button";
-import { chosenAbsent, kindOf, NO_FAILURE } from "@slotform/ui-core/action-bar";
+import {
+	chosenAbsent,
+	kindOf,
+	NO_FAILURE,
+	reportSentence,
+} from "@slotform/ui-core/action-bar";
 import { cn } from "@slotform/ui-core/cn";
 import type { ChosenCount } from "@slotform/ui-core/descriptors";
 import { formatterFor } from "@slotform/ui-core/format";
@@ -16,7 +21,7 @@ import {
 	ACTION_BAR_CHOSEN_COLUMN,
 } from "@slotform/ui-core/roster/action-bar";
 import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
-import { filled } from "@slotform/ui-core/tokens";
+import { filled, type Words } from "@slotform/ui-core/tokens";
 import { useEffect, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { ButtonLink, routeOf } from "../../atoms/button/link.tsx";
@@ -71,6 +76,26 @@ function boundTo<A extends BarAct | IconAct>(
 ): A | undefined {
 	if (act === undefined || "href" in act) return act;
 	return { ...act, subject: [members, act.subject] };
+}
+
+function reporting<K>(
+	acting: Acting<K>,
+	chosen: ChosenCount | undefined,
+	words: Words,
+): Acting<K> {
+	const report = chosen?.report;
+	if (!report) return acting;
+	return {
+		...acting,
+		attempt: (key, act) =>
+			acting.attempt(key, {
+				...act,
+				report: (result) => {
+					const said = report(result);
+					return said && reportSentence(words, said);
+				},
+			}),
+	};
 }
 
 const isPrimary = (act: BarAct | IconAct | undefined) =>
@@ -139,7 +164,7 @@ export function ActionBarBase({
 }: ActionBarProps & ActionBarInternal) {
 	const words = useWords();
 	const own = useAct<string>("line");
-	const acting = given ?? own;
+	const acting = reporting(given ?? own, chosen, words);
 	const offers = useOffers<BarAct>(offered);
 	const acts = offers.map((offer, at): Standing => {
 		const principal = isPrimary(offer.given);
