@@ -164,7 +164,13 @@ const ALLOWED_VERSION_CHANGES = [
 ];
 
 function versionCommit(tag: string): void {
-	const changed = required("git", ["status", "--porcelain", "-uall"])
+	const status = spawnSync("git", ["status", "--porcelain", "-uall"], {
+		cwd: ROOT,
+		encoding: "utf8",
+	});
+	if (status.status !== 0)
+		stop("git status failed: stopping rather than guessing");
+	const changed = status.stdout
 		.split("\n")
 		.filter(Boolean)
 		.map((line) => line.slice(3));
