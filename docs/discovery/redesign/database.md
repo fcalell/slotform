@@ -2,6 +2,8 @@
 
 **Proposal.** Keep Drizzle, the SQLite schema and typed database context. Use the actual target to decide how to open, migrate, verify and close a store. The app owns its data and the meaning of a conversion. Slotform should never infer permission to erase data from a path, table name, environment variable or missing terminal. These are source findings, not reports of data loss.
 
+
+**Shipped on `rd/f4`.** One SQLite migration runner (write lock before reading history, prefix-checked hashes, one transaction with foreign keys off and checked, a complete-set check) serves apply, scratch, check replay and boot. Seeds never delete outside a scratch store unless `slotform db seed` reviews the counted deletions; an empty table seed is data. Reset removes one store after a reviewed plan. Full-text indexes are owned through `__slotform_fts`, collisions refuse before any change, removal drops tokens, and triggers and integrity are verified. Drop review reads every migration. Still open below: dialect from the resolved target (F1), D1 history comparison and target-side exclusion, a reviewed plan for local push data loss, staged generation without simulated terminal answers, the entity scanner, connection lifetimes (F6) and dev prerequisites before services (F6).
 ## What can disappear
 
 | Source trace | Required outcome |

@@ -6,9 +6,10 @@ import { type ContributionCtx, plugin, slot } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
-import { cloudflare, LOCAL_PERSIST } from "@slotform/cloudflare";
+import { cloudflare } from "@slotform/cloudflare";
 import { node } from "@slotform/node";
 import { screens } from "@slotform/screens";
+import { APPROVE_FLAG, approveDestructive } from "./node/approval.ts";
 import { coalesce } from "./node/coalesce.ts";
 import {
 	assertDeployableDatabaseId,
@@ -17,7 +18,6 @@ import {
 } from "./node/d1.ts";
 import { extractSchemaEntities } from "./node/entities.ts";
 import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./node/layout.ts";
-import { migrationLockPath, withMigrationLock } from "./node/lock.ts";
 import { MIGRATION_CHECKS } from "./node/migration-safety.ts";
 import {
 	applyMigrationsLocal,
@@ -26,7 +26,16 @@ import {
 	localTarget,
 	pushSchemaLocal,
 } from "./node/push.ts";
-import { applySeed, describeSeed, loadSeed } from "./node/seed.ts";
+import { resetLocal } from "./node/reset.ts";
+import {
+	describeSeedPlan,
+	executeSeed,
+	planSeed,
+	type SeedPlan,
+	type SeedStore,
+	seedDeletes,
+} from "./node/seed.ts";
+import { migrationStatus } from "./node/status.ts";
 import { dbOptionsSchema } from "./types.ts";
 
 const SCHEMA_IMPORT: TsImportSpec = {
@@ -169,38 +178,53 @@ export const db = plugin("db", {
 			handler: async (ctx, flags) => {
 				if (flags.remote) {
 					await applyMigrationsRemote(ctx.cwd, ctx.options, ctx.env);
-				} else {
-					ctx.log.info(
-						`Applying migrations to ${localTarget(ctx.cwd, ctx.options, ctx.env)}...`,
-					);
-					await applyMigrationsLocal(ctx.cwd, ctx.options, ctx.env);
+					ctx.log.success("Migrations applied");
+					return;
 				}
-				ctx.log.success("Migrations applied");
+				ctx.log.info(
+					`Applying migrations to ${localTarget(ctx.cwd, ctx.options, ctx.env)}...`,
+				);
+				const run = await applyMigrationsLocal(ctx.cwd, ctx.options, ctx.env);
+				if (run === null) ctx.log.success("Migrations applied");
+				else if (run.ran.length === 0)
+					ctx.log.success(
+						`Already current: ${run.before.applied.length} migration(s) applied`,
+					);
+				else ctx.log.success(`Applied ${run.ran.join(", ")}`);
+			},
+		},
+		status: {
+			description:
+				"Show which migrations the local (or remote D1) database has applied and which are pending",
+			options: {
+				remote: {
+					type: "boolean" as const,
+					description: "Read the remote D1",
+					default: false,
+				},
+			},
+			handler: async (ctx, flags) => {
+				const status = await migrationStatus(ctx.cwd, ctx.options, ctx.env, {
+					remote: Boolean(flags.remote),
+				});
+				ctx.log.info(status.target);
+				for (const line of status.lines) ctx.log.info(line);
+				if (status.problem)
+					throw new SlotformError(status.problem, "DB_HISTORY");
 			},
 		},
 		reset: {
-			description: "Reset local database (all data will be lost)",
-			handler: async (ctx) => {
-				if (ctx.options.dialect !== "d1") {
-					ctx.log.error(d1Only("reset"));
-					return;
-				}
-				if (process.stdin.isTTY) {
-					const ok = await ctx.prompt.confirm(
-						"Reset local database? All data will be lost.",
-					);
-					if (!ok) return;
-				}
-				await withMigrationLock(migrationLockPath(ctx.cwd), async () => {
-					const { rmSync } = await import("node:fs");
-					rmSync(join(ctx.cwd, LOCAL_PERSIST), {
-						recursive: true,
-						force: true,
-					});
-				});
-				ctx.log.success(
-					"Local database deleted. Run `slotform dev` to recreate.",
+			description:
+				"Delete the local database and everything in it; the next `slotform dev` rebuilds it",
+			options: { approve: APPROVE_FLAG },
+			handler: async (ctx, flags) => {
+				const done = await resetLocal(ctx.cwd, ctx.options, ctx.env, (plan) =>
+					approveDestructive(ctx, plan, flags.approve),
 				);
+				if (done)
+					ctx.log.success(
+						"Local database deleted. Run `slotform dev` to recreate.",
+					);
 			},
 		},
 		create: {
@@ -252,40 +276,79 @@ export const db = plugin("db", {
 			},
 		},
 		seed: {
-			description: "Seed the database from src/schema/seed.ts",
+			description:
+				"Seed the database from src/schema/seed.ts; with `export const prune = true`, review and delete the rows the seed left",
 			options: {
 				remote: {
 					type: "boolean" as const,
 					description: "Seed the remote (deployed) database",
 					default: false,
 				},
+				approve: APPROVE_FLAG,
 			},
 			handler: async (ctx, flags) => {
-				const remote = Boolean(flags.remote);
-				const seeded = await applySeed(ctx.cwd, ctx.options, ctx.env, {
-					remote,
+				const store: SeedStore = flags.remote
+					? { kind: "remote" }
+					: { kind: "local" };
+				const plan = await planSeed(ctx.cwd, ctx.options, ctx.env, store, {
+					prune: true,
 				});
-				if (seeded) {
-					ctx.log.success(`Seeded${remote ? " remote database" : ""}`);
-				} else {
-					ctx.log.info("No src/schema/seed.ts found — nothing to seed.");
+				if (plan === null) {
+					ctx.log.info("No src/schema/seed.ts found: nothing to seed.");
+					return;
 				}
+				const target = flags.remote
+					? `the remote D1 ${ctx.options.databaseId}`
+					: localTarget(ctx.cwd, ctx.options, ctx.env);
+				const items = describeSeedPlan(plan).map(
+					(i) => `  - ${i.label}: ${i.detail}`,
+				);
+				if (seedDeletes(plan) > 0) {
+					const ok = await approveDestructive(
+						ctx,
+						[`Seed ${target}:`, ...items],
+						flags.approve,
+					);
+					if (!ok) return;
+				} else {
+					ctx.log.info([`Seed ${target}:`, ...items].join("\n"));
+				}
+				await executeSeed(ctx.cwd, ctx.options, ctx.env, store, plan);
+				ctx.log.success(`Seeded ${target}`);
 			},
 		},
 	},
 
 	contributes: (self) => {
-		const schemaPushes = new Map<string, () => Promise<void>>();
-		const schemaPush = ({
+		const refreshes = new Map<string, () => Promise<void>>();
+		const localRefresh = ({
 			cwd,
 			env,
 		}: ContributionCtx): (() => Promise<void>) => {
-			let push = schemaPushes.get(cwd);
-			if (!push) {
-				push = coalesce(() => pushSchemaLocal(cwd, self.options, env));
-				schemaPushes.set(cwd, push);
+			let refresh = refreshes.get(cwd);
+			if (!refresh) {
+				refresh = coalesce(async () => {
+					await pushSchemaLocal(cwd, self.options, env);
+					const store: SeedStore = { kind: "local" };
+					const plan = await planSeed(cwd, self.options, env, store, {
+						prune: false,
+					});
+					if (plan) await executeSeed(cwd, self.options, env, store, plan);
+				});
+				refreshes.set(cwd, refresh);
 			}
-			return push;
+			return refresh;
+		};
+		let remoteSeed: Promise<SeedPlan | null> | undefined;
+		const remoteSeedPlan = (ctx: ContributionCtx) => {
+			remoteSeed ??= planSeed(
+				ctx.cwd,
+				self.options,
+				ctx.env,
+				{ kind: "remote" },
+				{ prune: false },
+			);
+			return remoteSeed;
 		};
 		const migrationsPath = () =>
 			posix.normalize(self.options.migrations).replace(/\/$/, "");
@@ -446,54 +509,32 @@ export const db = plugin("db", {
 			}),
 
 			cliSlots.devReadySetup.contribute((ctx) => {
-				const push = schemaPush(ctx);
+				const refresh = localRefresh(ctx);
 				return {
-					name: "db-schema-apply",
+					name: "db-refresh",
 					run: async () => {
-						ctx.log.info("Applying schema to local database...");
-						await push();
-						ctx.log.success("Schema applied");
+						ctx.log.info(
+							`Applying schema and seed to ${localTarget(ctx.cwd, self.options, ctx.env)}...`,
+						);
+						await refresh();
+						ctx.log.success("Schema and seed applied");
 					},
 				};
 			}),
 
-			cliSlots.devReadySetup.contribute((ctx) => ({
-				name: "db-seed",
-				run: async () => {
-					const seeded = await applySeed(ctx.cwd, self.options, ctx.env, {
-						remote: false,
-					});
-					if (seeded) ctx.log.success("Seed applied");
-				},
-			})),
-
 			cliSlots.devWatchers.contribute((ctx) => {
-				const push = schemaPush(ctx);
+				const refresh = localRefresh(ctx);
 				return {
 					name: "schema",
 					paths: "src/schema/**",
-					ignore: ["**/seed.ts"],
 					debounce: 300,
 					handler: async () => {
-						ctx.log.info("Schema change detected, re-pushing...");
-						await push();
-						ctx.log.success("Schema pushed");
+						ctx.log.info("Schema or seed changed, applying...");
+						await refresh();
+						ctx.log.success("Schema and seed applied");
 					},
 				};
 			}),
-
-			cliSlots.devWatchers.contribute((ctx) => ({
-				name: "seed",
-				paths: "src/schema/seed.ts",
-				debounce: 300,
-				handler: async () => {
-					ctx.log.info("Seed change detected, re-seeding...");
-					const seeded = await applySeed(ctx.cwd, self.options, ctx.env, {
-						remote: false,
-					});
-					if (seeded) ctx.log.success("Seed applied");
-				},
-			})),
 
 			screens.slots.serveSteps.contribute((ctx) => ({
 				name: "database",
@@ -511,10 +552,12 @@ export const db = plugin("db", {
 						serve.env[self.options.fileVar] = scratch;
 					}
 					await applyMigrationsLocal(ctx.cwd, self.options, ctx.env, scratch);
-					await applySeed(ctx.cwd, self.options, ctx.env, {
-						remote: false,
-						scratch,
+					const store: SeedStore = { kind: "scratch", scratch };
+					const plan = await planSeed(ctx.cwd, self.options, ctx.env, store, {
+						prune: true,
 					});
+					if (plan)
+						await executeSeed(ctx.cwd, self.options, ctx.env, store, plan);
 				},
 			})),
 
@@ -559,14 +602,13 @@ export const db = plugin("db", {
 
 				cliSlots.deployChecks.contribute(async (ctx) => {
 					if (!d1()) return undefined;
-					const seed = await loadSeed(ctx.cwd);
-					if (seed === null || seed.specs.length === 0) return undefined;
+					const plan = await remoteSeedPlan(ctx);
+					if (plan === null || plan.tables.length === 0) return undefined;
 					return {
 						plugin: "db",
-						description: seed.prune
-							? "Database seed: `prune` is set in src/schema/seed.ts, so the remote database DELETES every row of these tables that is not in the seed"
-							: "Database seed upserts these tables and keeps every other row (`export const prune = true` in src/schema/seed.ts deletes them)",
-						items: describeSeed(seed.specs, { prune: seed.prune }),
+						description:
+							"Database seed upserts these tables and keeps every other row (`slotform db seed --remote` reviews a prune)",
+						items: describeSeedPlan(plan),
 						action: async () => {},
 					};
 				}),
@@ -578,9 +620,15 @@ export const db = plugin("db", {
 						name: "Database seed",
 						phase: "pre",
 						run: async () => {
-							await applySeed(ctx.cwd, self.options, ctx.env, {
-								remote: true,
-							});
+							const plan = await remoteSeedPlan(ctx);
+							if (plan)
+								await executeSeed(
+									ctx.cwd,
+									self.options,
+									ctx.env,
+									{ kind: "remote" },
+									plan,
+								);
 						},
 					};
 				}),

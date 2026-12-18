@@ -83,7 +83,7 @@ needs a session, and a mutation invalidates the queries that read what it writes
 
 | Procedure | Input | Answers |
 | --- | --- | --- |
-| `list` (query) | none | the caller's organizations; reads `organization`, `member` |
+| `list` (query) | none | the caller's organizations under the membership condition, each `{ id, name, slug, logo, role }`; reads `organization`, `member` |
 | `create` | `{ name, slug?, logo?, metadata?, keepCurrentActiveOrganization? }`; a missing `slug` is the name's lowercase words joined by hyphens, and a name with no letter or digit needs one (`BAD_REQUEST` `ORGANIZATION_SLUG_REQUIRED`, `fieldErrors: { slug }`) | the organization; writes `organization`, `member`, `session` |
 | `update` | `{ name?, slug?, logo?, metadata?, organizationId? }` | the organization; writes `organization` |
 | `delete` | `{ organizationId }` | writes `organization`, `member`, `session` |

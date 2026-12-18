@@ -20,7 +20,6 @@ Each item adds, renames or moves a public name, which a consumer's import follow
 - Smaller renames and exports: a typed derived code length; `runs` `filled` renamed `hasText`; `AnyCall` exported from `ui-core/form` (check the web `gate/index.tsx` against the core type); a per-component `props.ts` leaf; `ToastOptions<A>` generic over the act.
 - ui-core organisation: wash-place tokens; a `words.ts` subpath; scope ids passed by context.
 - The drive plan's scroll step becomes `{ scroll: { to, in? } }` (`plugins/screens/src/node/drive.ts`, today `scroll: number`); it changes a stored shape, so saved plans change.
-- `signUp: "first"` lets an account in while the user count is 0 (`plugins/auth/src/worker/sign-up-policy.ts`), so two first sign-ups can race; a sentinel row closes it and changes the stored shape.
 
 ## Across packages
 

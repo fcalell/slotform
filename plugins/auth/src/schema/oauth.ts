@@ -206,10 +206,12 @@ export const oauthConsent = sqliteTable(
 		resources: text("resources"),
 		requestedUserInfoClaims: text("requested_user_info_claims"),
 		scopes: text("scopes").notNull(),
+		revision: text("revision").$defaultFn(() => crypto.randomUUID()),
 		createdAt: integer("created_at", { mode: "timestamp_ms" }),
 		updatedAt: integer("updated_at", { mode: "timestamp_ms" }),
 	},
 	(table) => [
+		uniqueIndex("oauthConsent_revision_uidx").on(table.revision),
 		index("oauthConsent_clientId_idx").on(table.clientId),
 		index("oauthConsent_userId_idx").on(table.userId),
 		uniqueIndex("oauthConsent_clientId_userId_referenceId_uidx").on(

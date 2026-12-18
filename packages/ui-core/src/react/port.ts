@@ -8,8 +8,10 @@ export interface ReadPort {
 	fetchingNext: (read: Read<unknown>) => boolean;
 	/** Fetches the read again; settles when the refetch does. */
 	retry: (read: Read<unknown>) => Promise<unknown>;
-	/** Loads the window read's pages numbered that are not loaded, each once; rejects when one failed. */
+	/** Loads the window read's pages a scroller shows that are not loaded, each once; rejects when one failed. */
 	ensurePages: (read: Read<unknown>, pages: readonly number[]) => Promise<void>;
+	/** Loads the window read's page past its reach and draws it, keeping every page below; rejects when it failed. */
+	extend: (read: Read<unknown>) => Promise<void>;
 	/** Resolves once the fetches of these reads are over. */
 	settled: (reads: readonly Read<unknown>[]) => Promise<void>;
 	/** Calls an act's `onAct` and returns what it returns; in dev, names a mutation the call started and returned no promise for. */
@@ -40,6 +42,7 @@ const UNBOUND: ReadPort = {
 	fetchingNext: (read) => unbound(`The read ${read.key}`),
 	retry: (read) => unbound(`The read ${read.key}`),
 	ensurePages: (read) => unbound(`The read ${read.key}`),
+	extend: (read) => unbound(`The read ${read.key}`),
 	settled: (reads) => {
 		const [first] = reads;
 		return first ? unbound(`The read ${first.key}`) : Promise.resolve();

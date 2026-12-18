@@ -32,6 +32,8 @@ const SOURCE = "auth";
 
 const CALLBACK_FILE = "src/worker/plugins/auth.ts";
 
+const SERVE_EMAIL = "fixture@example.com";
+
 const SCOPES_FILE = "src/shared/scopes.ts";
 const SCOPES_IDENTIFIER = "scopes";
 
@@ -114,6 +116,7 @@ const runtimeOptions = slot.derived({
 			delete rawOptions.socialProviders;
 		}
 		if (!ctx.options.devices) delete rawOptions.devices;
+		if (ctx.options.signUp !== "closed") delete rawOptions.ownerVar;
 		const expoEnabled = Boolean(ctx.options.expo);
 		if (expoEnabled) rawOptions.expo = true;
 		else delete rawOptions.expo;
@@ -364,6 +367,9 @@ export const auth = plugin("auth", {
 					validate: { url: true, devLocalhost: true },
 				},
 				...providerSecrets,
+				...(self.options.signUp === "closed"
+					? [{ name: self.options.ownerVar, devDefault: SERVE_EMAIL }]
+					: []),
 			];
 		}),
 
@@ -378,7 +384,7 @@ export const auth = plugin("auth", {
 			...(self.options.emailOtp === false
 				? {}
 				: {
-						SLOTFORM_SERVE_EMAIL: "fixture@example.com",
+						SLOTFORM_SERVE_EMAIL: SERVE_EMAIL,
 						SLOTFORM_SERVE_CODE: "000000",
 					}),
 		})),

@@ -4,7 +4,6 @@ import type {
 	UseQueryOptions,
 } from "@tanstack/react-query";
 import { isPlain, stable } from "./plain.ts";
-import { reached } from "./reached.ts";
 import { createStore } from "./store.ts";
 import type { Words } from "./tokens.ts";
 
@@ -232,8 +231,8 @@ export interface Read<T, Q = unknown> extends Selection<T> {
 	readonly query?: Q;
 	/** Present when the procedure declares `sort`: a Table over the read sends its header sort through the input. */
 	readonly sorting?: Sorting<T, Q>;
-	/** A window read's page at an offset, which `ensurePages` loads. */
-	readonly page?: (offset: number) => Promise<WindowPage>;
+	/** A window read's page at an offset, which `ensurePages` and `extend` load, abandoned once the signal aborts. */
+	readonly page?: (offset: number, signal: AbortSignal) => Promise<WindowPage>;
 }
 
 export interface ReadHow<T = unknown, Q = unknown> {
@@ -241,7 +240,7 @@ export interface ReadHow<T = unknown, Q = unknown> {
 	kind?: ReadKind;
 	query?: Q;
 	sorting?: Sorting<T, Q>;
-	page?: (offset: number) => Promise<WindowPage>;
+	page?: (offset: number, signal: AbortSignal) => Promise<WindowPage>;
 }
 
 export interface WindowPage {
@@ -254,6 +253,12 @@ export interface WindowState {
 	total: number;
 	size: number;
 	pages: Readonly<Record<number, readonly unknown[]>>;
+	/** The pages a collection drawing from the start has shown ("Show more"): every page below it stays loaded, whatever a scroller asked for since. */
+	reach: number;
+	/** The pages the scroller last showed, refreshed with the first page and the reach. */
+	visible: readonly number[];
+	/** Which answer of the query the pages belong to: a page asked of an earlier answer is never kept. */
+	generation: number;
 }
 
 export type Datum<T> = T | Selection<T>;
@@ -526,7 +531,7 @@ const isWindowState = (data: unknown): data is WindowState =>
 
 export function moreOf(data: unknown): boolean {
 	if (data === undefined || isStandIn(data)) return false;
-	if (isWindowState(data)) return reached(data) * data.size < data.total;
+	if (isWindowState(data)) return data.reach * data.size < data.total;
 	const last = (data as Pages).pages.at(-1);
 	return last !== undefined && last.nextCursor != null;
 }
@@ -534,7 +539,7 @@ export function moreOf(data: unknown): boolean {
 function flatten(data: unknown): unknown {
 	if (data === undefined || isStandIn(data)) return data;
 	if (isWindowState(data)) {
-		return Array.from({ length: reached(data) }, (_, page) => [
+		return Array.from({ length: data.reach }, (_, page) => [
 			...(data.pages[page] ?? []),
 		]).flat();
 	}

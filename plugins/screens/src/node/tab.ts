@@ -52,8 +52,12 @@ function busyRequests(requests: Iterable<OpenRequest>, now: number): number {
 	return busy;
 }
 
+const READS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 export class Tab {
 	touch = false;
+	readonly writes: string[] = [];
+	readonly dialogs: string[] = [];
 	private open = new Map<string, OpenRequest>();
 	private lastNet = 0;
 	private loaded = new Set<string>();
@@ -97,7 +101,13 @@ export class Tab {
 	private async init(): Promise<void> {
 		this.listen(
 			"Network.requestWillBeSent",
-			(p: { requestId: string; type?: string }) => {
+			(p: {
+				requestId: string;
+				type?: string;
+				request: { method: string; url: string };
+			}) => {
+				if (!READS.has(p.request.method))
+					this.writes.push(`${p.request.method} ${p.request.url}`);
 				this.open.set(p.requestId, {
 					type: p.type ?? "",
 					mime: "",
@@ -128,11 +138,17 @@ export class Tab {
 				if (p.name === "load") this.loaded.add(p.loaderId);
 			},
 		);
-		this.listen("Page.javascriptDialogOpening", () => {
-			void this.send("Page.handleJavaScriptDialog", { accept: true }).catch(
-				() => {},
-			);
-		});
+		this.listen(
+			"Page.javascriptDialogOpening",
+			(p: { type: string; message: string }) => {
+				this.dialogs.push(
+					`a ${p.type} dialog asked ${JSON.stringify(p.message)}`,
+				);
+				void this.send("Page.handleJavaScriptDialog", { accept: false }).catch(
+					() => {},
+				);
+			},
+		);
 		await Promise.all([
 			this.send("Page.enable"),
 			this.send("Page.setLifecycleEventsEnabled", { enabled: true }),

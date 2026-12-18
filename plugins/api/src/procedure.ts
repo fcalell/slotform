@@ -301,6 +301,7 @@ function createAuthMiddleware() {
 				api: {
 					getSession: (opts: {
 						headers: Headers;
+						query: { disableCookieCache: true };
 					}) => Promise<{ user: unknown; session: unknown } | null>;
 				};
 			};
@@ -319,6 +320,7 @@ function createAuthMiddleware() {
 		try {
 			sessionData = await context.auth.api.getSession({
 				headers: context.reqHeaders,
+				query: { disableCookieCache: true },
 			});
 		} catch (error) {
 			throw credentialRefusal(error) ?? error;

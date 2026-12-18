@@ -1,44 +1,58 @@
 # Make a destructive change
 
-Dropping or renaming a table, a column or a view takes two releases, so the worker that is live
-during a deploy never meets a database missing a shape it uses. Work the steps in order; each
-names the page it needs and ends with its check. Page for the why:
+Dropping or renaming a table, a column or a view must never meet code that still reads or writes
+the old shape. On a rolling deploy (a Worker, or several servers) the old and new code run
+together for a while, and a rollback brings the old code back: that path takes four releases. On
+a single server that stops for the change, one offline release does it. Page for the why:
 [migration safety](./migration-safety.md).
 
-## 1. Expand
+## Rolling deploy
+
+### 1. Expand
 
 Add the new shape beside the old in `src/schema/index.ts` (for a rename, the new column,
-nullable) and run `slotform db generate`. Append to the `.sql` it wrote the backfill that copies
-the old shape into the new:
+nullable) and run `slotform db generate`. Do not backfill yet: the code still live during this
+deploy writes only the old shape, and anything it writes after a backfill would be lost.
+
+Change the code to write both shapes and keep reading the old one, which stays authoritative.
+Pages: [schema](./schema.md), [commands](./commands.md).
+
+**Check:** `slotform db check` passes and `pnpm check` passes; commit and deploy.
+
+### 2. Backfill and switch reads
+
+Once the expand release is the only code running, and no rollback would bring back code that
+writes only the old shape, run `slotform db generate --custom --name backfill_<field>` and fill it
+with the copy:
 
 ```sql
---> statement-breakpoint
-UPDATE `projects` SET `title` = `name` WHERE `title` IS NULL;
+UPDATE `projects` SET `title` = `name` WHERE `title` IS NOT `name`;
 ```
 
-Do not drop the old shape in this step: a schema that adds a column and drops another in the
-same edit is written as an add and a drop (never a rename), and the drop is refused until the
-contract step's marker.
+Change the code to read the new shape and keep writing both.
 
-Keep the `--> statement-breakpoint` line above each added statement: the sqlite migrator runs
-one statement per chunk.
+**Check:** `slotform db check` passes; after the deploy,
+`SELECT count(*) FROM projects WHERE title IS NOT name` returns 0.
 
-Change the code to write both shapes and read the new one, falling back to the old. Pages:
-[schema](./schema.md), [commands](./commands.md).
+### 3. Stop writing the old shape
 
-**Check:** `slotform db check` passes and `pnpm check` passes.
+Once release 2 is the only code running and no rollback candidate reads the old shape, remove the
+old shape from the code (the schema keeps it).
 
-## 2. Ship the expand release
+**Check:** `pnpm check` passes; commit and deploy.
 
-Commit and deploy it.
+### 4. Contract
 
-**Check:** the deploy finished, and the live app reads the new shape.
+Remove the old shape from the schema, run `slotform db generate`, and add
+`-- slotform:allow-destructive`, alone on its line, to the `.sql` it wrote.
 
-## 3. Contract
+**Check:** `slotform db check` passes; commit and deploy.
 
-Remove the old shape from the schema and from the code (a rename's fallback and its second
-write go too), run `slotform db generate`, and add `-- slotform:allow-destructive` to the `.sql` it
-wrote. Page: [migration safety](./migration-safety.md).
+## Offline on one server
 
-**Check:** `slotform db check` passes, and `pnpm check` passes; then commit
-and deploy.
+A node app whose only server stops for the change (the boot runner applies migrations before the
+server admits work) can do it in one release: stop the server, copy the database file, ship one
+migration that adds the new shape, copies the data and drops the old shape (with the marker),
+check the copy, and start the new release. If the migration fails, the runner leaves the database
+as it was; if the release itself must be undone, the copy is the recovery, since the old code
+cannot read the new shape.
