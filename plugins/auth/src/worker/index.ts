@@ -122,10 +122,11 @@ export {
 	type AuthProcedureFactory,
 	inviteMember,
 	type OAuthRedirect,
+	type ScopeChain,
 	type ScopeLookup,
 } from "./procedures.ts";
 export type { AuthRateLimiter } from "./rate-limit.ts";
-export type { Tenancy } from "./tenancy.ts";
+export type { MemberOrganization, Tenancy } from "./tenancy.ts";
 
 export interface AuthCallbacks<TEnv = unknown> {
 	sendOTP?(

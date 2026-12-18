@@ -38,7 +38,11 @@ import type {
 	RejectedInvitation,
 } from "./outputs.ts";
 import type { AuthRateLimiter } from "./rate-limit.ts";
-import { resolveGrants, type Tenancy } from "./tenancy.ts";
+import {
+	type MemberOrganization,
+	resolveGrants,
+	type Tenancy,
+} from "./tenancy.ts";
 
 const DEVICES_MAX = 25;
 
@@ -373,10 +377,8 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 	return {
 		organization: {
 			list: factory({ auth: true, reads: ["organization", "member"] }).query(
-				({ context }) =>
-					callAuth(context, (options) =>
-						context.auth.api.listOrganizations(options),
-					),
+				({ context }): Promise<MemberOrganization[]> =>
+					context.tenancy.organizations(context.user.id),
 			),
 			create: factory({
 				auth: true,
@@ -553,10 +555,27 @@ export function orgRulesProcedure(
 	});
 }
 
+export type ScopeChain<S extends Scope> = {
+	[K in Exclude<keyof ScopeContext<S>, "member"> & string as `${K}Id`]: string;
+};
+
 export type ScopeLookup<S extends Scope> = Procedure<
 	{ slug: string } | { slug: string; parentId: string },
-	ScopeContext<S>
+	ScopeChain<S>
 >;
+
+function chainOf<S extends Scope>(
+	scope: S,
+	found: ScopeContext<S>,
+): ScopeChain<S> {
+	const rows = found as Record<string, { id: string }>;
+	const chain: Record<string, string> = {};
+	for (let tier: Scope | undefined = scope; tier; tier = tier.parent?.[0]) {
+		const row = rows[tier.name];
+		if (row) chain[`${tier.name}Id`] = row.id;
+	}
+	return chain as ScopeChain<S>;
+}
 
 export function bySlugProcedure<S extends Scope>(
 	factory: AuthProcedureFactory,
@@ -576,7 +595,7 @@ export function bySlugProcedure<S extends Scope>(
 			if (!found) {
 				throw noSuch(scope);
 			}
-			return found;
+			return chainOf(scope, found);
 		});
 }
 
@@ -677,6 +696,19 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 					}),
 				)
 				.mutation(async ({ input, context }): Promise<CreatedDevice> => {
+					const { apiKeys } = await callAuth(context, (options) =>
+						context.auth.api.listApiKeys(options),
+					);
+					const now = Date.now();
+					const live = apiKeys.filter(
+						(row) => !row.expiresAt || row.expiresAt.getTime() > now,
+					);
+					if (live.length >= DEVICES_MAX) {
+						throw new ORPCError("BAD_REQUEST", {
+							message: `At most ${DEVICES_MAX} devices at once. Revoke one first.`,
+							data: { code: "DEVICE_LIMIT" },
+						});
+					}
 					const created = await callAuth(context, (options) =>
 						context.auth.api.createApiKey({
 							...options,
@@ -688,25 +720,6 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 							},
 						}),
 					);
-					const { apiKeys } = await callAuth(context, (options) =>
-						context.auth.api.listApiKeys(options),
-					);
-					const now = Date.now();
-					const live = apiKeys.filter(
-						(row) => !row.expiresAt || row.expiresAt.getTime() > now,
-					);
-					if (live.length > DEVICES_MAX) {
-						await callAuth(context, (options) =>
-							context.auth.api.deleteApiKey({
-								...options,
-								body: { keyId: created.id },
-							}),
-						);
-						throw new ORPCError("BAD_REQUEST", {
-							message: `At most ${DEVICES_MAX} devices at once. Revoke one first.`,
-							data: { code: "DEVICE_LIMIT" },
-						});
-					}
 					return { device: deviceOf(created), key: created.key };
 				}),
 			revoke: factory({ auth: true, writes: ["apikey"] })
