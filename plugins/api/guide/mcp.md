@@ -1,27 +1,23 @@
 # Serving MCP
 
 A worker serves MCP clients at `POST /mcp` when `src/worker/mcp.ts` exists. Its default export
-lists the procedures an agent may call; every other procedure is unknown to it. It needs
-`auth({ mcp: true })` (auth's `mcp-oauth` page): the access token that
-provider issues is the only credential `/mcp` accepts.
+holds the instructions an agent reads. An operation is a tool when it declares
+`expose: { mcp: true }` and a `summary`, which is the tool description; every other operation is
+unknown to MCP, even called by name. `tools/list` lists only what the app's policy
+(`src/worker/policy.ts`, [operations](operations.md)) lets the caller discover. It needs
+`auth({ mcp: true })` (auth's `mcp-oauth` page): the access token that provider issues is the
+only credential `/mcp` accepts. The organization the grant names is optional.
 
 ```ts
 // src/worker/mcp.ts
 import { defineMcp } from "@slotform/api/mcp";
-import type * as routes from "./routes/index.ts";
 
-export default defineMcp<typeof routes>({
-  instructions: "Plan and describe a tracking setup.",
-  tools: {
-    "projects.list": "Lists the projects of the organization.",
-    "pages.describe": "Edits a page's description.",
-  },
-});
+export default defineMcp({ instructions: "Plan and describe a tracking setup." });
 ```
 
-A tool is a procedure under its dotted router path as its name, and its description is the
-string. The keys are typed as the router's procedure paths, so a namespace or a missing path
-fails type-checking. `tools/list` answers in the file's order.
+A tool's name is the operation's dotted router path. Its structured result is the
+[outcome](operations.md#outcomes) envelope, advertised as its output schema; any status but
+`done` and `decision` is `isError`.
 
 ## What generate checks
 
