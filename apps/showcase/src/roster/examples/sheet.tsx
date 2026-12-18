@@ -154,36 +154,38 @@ const raised = (popup: Element) => {
 const INSPECTED = "Rename domain";
 
 const inspector = () => (
-	<Panes title="Domains">
-		<Pane
-			fill
-			sheet={{
-				open: true,
-				onClose: () => {},
-				title: INSPECTED,
-				description: "Links to the old name redirect for 30 days.",
-				form: {
-					act: api.forms.rename.mutation(),
-					given: { workspaceId: "acme" },
-					values: { name: "shop.acme.dev" },
-					fields: { name: { label: "Domain" } },
-					submit: { label: "Rename", done: "Domain renamed" },
-				},
-			}}
-		>
-			<Section
-				title="Domains"
-				items={[
-					{
-						key: "shop",
-						leading: { icon: "Globe" },
-						title: "shop.acme.dev",
-						facts: ["storefront", "Production"],
+	<Shell places={PLACES}>
+		<Panes title="Domains">
+			<Pane
+				fill
+				sheet={{
+					open: true,
+					onClose: () => {},
+					title: INSPECTED,
+					description: "Links to the old name redirect for 30 days.",
+					form: {
+						act: api.forms.rename.mutation(),
+						given: { workspaceId: "acme" },
+						values: { name: "shop.acme.dev" },
+						fields: { name: { label: "Domain" } },
+						submit: { label: "Rename", done: "Domain renamed" },
 					},
-				]}
-			/>
-		</Pane>
-	</Panes>
+				}}
+			>
+				<Section
+					title="Domains"
+					items={[
+						{
+							key: "shop",
+							leading: { icon: "Globe" },
+							title: "shop.acme.dev",
+							facts: ["storefront", "Production"],
+						},
+					]}
+				/>
+			</Pane>
+		</Panes>
+	</Shell>
 );
 
 const inspectorOf = (width: number) =>
