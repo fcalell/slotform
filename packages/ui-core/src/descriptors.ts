@@ -1,5 +1,5 @@
 export type { IconName } from "./icon-name.ts";
-export type { ChosenCount } from "./roster/action-bar.ts";
+export type { ChosenCount, MemberReport } from "./roster/action-bar.ts";
 export type {
 	CanvasEdge,
 	CanvasGroup,

@@ -5,6 +5,13 @@ export const actionBarEntry: RosterEntry = {
 	states: ["rest", "disabled", "pending", "error"],
 };
 
+/** How the chosen members ended once an act over them settled, each by the name a sentence reads: changed, left untouched, or unknown (it may have changed; check it before acting again). */
+export interface MemberReport {
+	applied: readonly string[];
+	untouched: readonly string[];
+	unknown: readonly string[];
+}
+
 export interface ChosenCount {
 	/** The rows chosen. */
 	count: number;
@@ -16,6 +23,8 @@ export interface ChosenCount {
 	noun?: string;
 	/** Adds the acts beside the count that choose every row (`true`) or clear them (`false`). */
 	onAll?: (all: boolean) => void;
+	/** Reads how each member ended from what an act over them resolved with, by the names the bar's line reads: where any was left untouched or is unknown, the line names them and offers no Retry, so anything further is a new act over the members it names. */
+	report?: (result: unknown) => MemberReport | undefined;
 }
 
 export const ACTION_BAR_CHOSEN = "gap-gap";

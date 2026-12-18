@@ -39,7 +39,7 @@ A `Picker` option's `blocked` takes a selection too, as its `label` and `line` d
 | Prop | Is |
 | --- | --- |
 | `acts` | `BarAct`s, each an `Act` or a `LinkAct` with its `key`, in reading and Tab order; the one `primary` act is filled, and equal choices have none; a `LinkAct` (a Back, a way home) is a quiet anchor; any act may wait on a read ([above](#a-blocked-act-from-a-read)), painting or ending alone |
-| `chosen` | `{ count, of, members, noun?, onAll? }`: the bar is a chosen bar ([the chosen bar](#the-chosen-bar)) |
+| `chosen` | `{ count, of, members, noun?, onAll?, report? }`: the bar is a chosen bar ([the chosen bar](#the-chosen-bar)) |
 | `pending` | `{ sentence, until?, act? }`: the server works on a decision, and a pending bar stands in the bar's place at the bar's height, so nothing below it moves; `until` fills a track toward the end and shows the time left (unset, a spinner turns), and `act` is the one hairline act beside it |
 
 ```tsx
@@ -68,6 +68,7 @@ An `ActionBar` with `chosen` in the `Pane`'s `foot` holds the acts that apply to
 | `members` | which rows are ticked, as the acts apply them: the ids, or the query with its exceptions (`Picked`). Every act in the bar is bound to it, so a confirmation open while it changes is withdrawn even at the same count, and the changed rows are reviewed afresh |
 | `noun` | a plural word naming them: "N of M promotable chosen" |
 | `onAll` | hears the set to choose: `true` for every row that can be ticked, `false` for none |
+| `report` | reads, from what an act over the members resolved with (a mutation's result or a callback's value), how each ended: `{ applied, untouched, unknown }`, each a list of the names the line reads. Where any member was left untouched or its outcome is unknown, the bar's line names them ("Done for d1. Left as they were: d2. May have changed, so check them before acting again: d3.") in place of the act's `done`, `to` and `close`, and offers no Retry: anything further is a new act over the members it names |
 
 The bar is one row at the body's column and start (the reading width, the body's width where the body holds wide content). At its start it reads "N of M chosen" with the numbers formatted ("48,210 of 48,210 chosen"), a select-all act while the ticked are fewer than `of`, and a clear icon while any are ticked. At its end the `primary` act stands (a lone act stands as it is), and the others are in a more menu before it, keeping their keys, so an act pending or failed in the menu is the same act. It draws nothing, nor does the foot, while no row is ticked or the table has no row to tick.
 
