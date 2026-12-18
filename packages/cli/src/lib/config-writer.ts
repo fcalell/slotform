@@ -123,12 +123,12 @@ export function appendPluginCall(
 	);
 }
 
-export function removePluginCall(
-	{ mod, config }: ConfigAst,
+function pluginCall(
+	mod: ProxifiedModule,
+	plugins: unknown[],
 	path: string,
 	pkg: string,
-): void {
-	const plugins = pluginsArray(config, path);
+): number {
 	const bindings = mod.imports.$items.filter((item) => item.from === pkg);
 	const callees = new Set(
 		bindings.map((item) =>
@@ -153,7 +153,45 @@ export function removePluginCall(
 				: `several calls in \`plugins\` are bound to ${pkg}`,
 		);
 	}
-	plugins.splice(matches[0] ?? 0, 1);
+	return matches[0] ?? 0;
+}
+
+export function mergePluginOptions(
+	{ mod, config }: ConfigAst,
+	path: string,
+	pkg: string,
+	options: Record<string, unknown>,
+): void {
+	const plugins = pluginsArray(config, path);
+	const call = plugins[pluginCall(mod, plugins, path, pkg)];
+	if (!isRecord(call) || !Array.isArray(call.$args)) {
+		throw new EditConfigError(
+			path,
+			`the call bound to ${pkg} is not a plain call`,
+		);
+	}
+	const [first] = call.$args;
+	if (first === undefined) {
+		call.$args.push(builders.raw(JSON.stringify(options)));
+		return;
+	}
+	if (!isRecord(first) || first.$type !== "object") {
+		throw new EditConfigError(
+			path,
+			`the options of the call bound to ${pkg} are not an object literal`,
+		);
+	}
+	Object.assign(first, options);
+}
+
+export function removePluginCall(
+	{ mod, config }: ConfigAst,
+	path: string,
+	pkg: string,
+): void {
+	const plugins = pluginsArray(config, path);
+	plugins.splice(pluginCall(mod, plugins, path, pkg), 1);
+	const bindings = mod.imports.$items.filter((item) => item.from === pkg);
 	const body = generateCode(mod).code.replace(/^import\s[\s\S]*?;\s*$/gm, "");
 	for (const item of bindings) {
 		if (!new RegExp(`\\b${item.local}\\b`).test(body)) {

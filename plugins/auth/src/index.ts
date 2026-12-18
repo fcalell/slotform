@@ -326,24 +326,31 @@ export const auth = plugin("auth", {
 			const cookiePrefixDefault = slugify(ctx.app.name);
 			return {
 				plugin: "auth",
-				ask: async ({ prompt, plugins }) => {
+				ask: async ({ prompt }) => {
 					const prefix = await prompt.text("Cookie prefix:", {
 						default: cookiePrefixDefault,
 					});
 					const organization = await prompt.confirm("Include organizations?");
-					const phone =
-						plugins.includes("expo") &&
-						(await prompt.confirm("Sign in from the phone app?", {
-							default: true,
-						}));
-					return {
-						cookies: { prefix },
-						organization,
-						...(phone ? { expo: true } : {}),
-					};
+					return { cookies: { prefix }, organization };
 				},
 			};
 		}),
+
+		cliSlots.initPrompts.contribute(() =>
+			self.options.expo
+				? undefined
+				: {
+						plugin: "auth",
+						joins: ["expo"],
+						ask: async ({ prompt, plugins }) =>
+							plugins.includes("expo") &&
+							(await prompt.confirm("Sign in from the phone app?", {
+								default: true,
+							}))
+								? { expo: true }
+								: {},
+					},
+		),
 
 		cloudflareSlots.compatibilityFlags.contribute(() => "nodejs_compat"),
 

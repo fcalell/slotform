@@ -16,6 +16,7 @@ import {
 	missingRequirements,
 	type Project,
 	type ProjectPlugin,
+	reconfiguredPlugin,
 	requirementDiagnostics,
 	requirementOptions,
 	resolveProject,
@@ -45,9 +46,15 @@ export interface Candidate {
 	answers: Record<string, unknown>;
 }
 
+export interface Amendment {
+	plugin: ProjectPlugin;
+	answers: Record<string, unknown>;
+}
+
 export interface Selection {
 	project: Project;
 	added: Candidate[];
+	amended: Amendment[];
 	displaced: ProjectPlugin[];
 }
 
@@ -104,6 +111,7 @@ export async function selectPlugins(opts: {
 }): Promise<Selection> {
 	const packages = [...new Set(opts.picked.map(packageOf))];
 	const answers = new Map<string, Record<string, unknown>>();
+	const amendments = new Map<string, Record<string, unknown>>();
 	const loaded = new Map<string, { cli: AnyCliPlugin; imported: string }>();
 	let asked = new Set<string>();
 
@@ -126,7 +134,12 @@ export async function selectPlugins(opts: {
 		});
 		const names = new Set(candidates.map((c) => c.plugin.name));
 		const present = [
-			...opts.existing.filter((p) => !names.has(p.name)),
+			...opts.existing
+				.filter((p) => !names.has(p.name))
+				.map((p) => {
+					const amendment = amendments.get(p.name);
+					return amendment ? reconfiguredPlugin(p, amendment) : p;
+				}),
 			...candidates.map((c) => c.plugin),
 		];
 		const displaced = opts.existing.filter((p) =>
@@ -176,11 +189,22 @@ export async function selectPlugins(opts: {
 			.filter((n) => !asked.has(n));
 		if (pending.length > 0) {
 			const given = await askPrompts(project, pending, opts.nonInteractive);
-			for (const [name, value] of given) answers.set(name, value);
+			for (const [name, value] of given.own) answers.set(name, value);
+			for (const [name, value] of given.joined) amendments.set(name, value);
 			asked = new Set([...asked, ...pending]);
 			continue;
 		}
-		return { project, added: candidates, displaced };
+		return {
+			project,
+			added: candidates,
+			amended: [...amendments].flatMap(([name, answers]) => {
+				const plugin = project.plugin(name);
+				return plugin && Object.keys(answers).length > 0
+					? [{ plugin, answers }]
+					: [];
+			}),
+			displaced,
+		};
 	}
 }
 
@@ -188,21 +212,28 @@ async function askPrompts(
 	project: Project,
 	plugins: readonly string[],
 	nonInteractive: boolean,
-): Promise<Map<string, Record<string, unknown>>> {
-	const answers = new Map<string, Record<string, unknown>>();
+): Promise<{
+	own: Map<string, Record<string, unknown>>;
+	joined: Map<string, Record<string, unknown>>;
+}> {
+	const own = new Map<string, Record<string, unknown>>();
+	const joined = new Map<string, Record<string, unknown>>();
 	const prompt = createPromptContext({ nonInteractive });
 	const configured = project.plugins.map((p) => p.name);
 	for (const spec of await project.graph.resolve(cliSlots.initPrompts)) {
-		if (!plugins.includes(spec.plugin)) continue;
-		answers.set(
-			spec.plugin,
-			await spec.ask(
-				{ prompt, plugins: configured },
-				Object.fromEntries(answers),
-			),
+		const into = plugins.includes(spec.plugin)
+			? own
+			: spec.joins?.some((name) => plugins.includes(name))
+				? joined
+				: null;
+		if (into === null) continue;
+		const given = await spec.ask(
+			{ prompt, plugins: configured },
+			Object.fromEntries(own),
 		);
+		into.set(spec.plugin, { ...into.get(spec.plugin), ...given });
 	}
-	return answers;
+	return { own, joined };
 }
 
 export interface ScaffoldPlan {

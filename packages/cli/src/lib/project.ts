@@ -11,6 +11,7 @@ import type {
 } from "./create-plugin.ts";
 import { ProjectError, SlotformError } from "./errors.ts";
 import { buildGraph, type Graph } from "./graph.ts";
+import { isRecord } from "./is-record.ts";
 import { cliManifest } from "./manifest.ts";
 import { toCamelCase } from "./naming.ts";
 import { findPackageInfo, resolveFromApp } from "./package-info.ts";
@@ -48,6 +49,18 @@ export function candidatePlugin(
 	answers: unknown,
 ): ProjectPlugin {
 	return describe(cli, cli.package, cli.configure(answers ?? {}));
+}
+
+export function reconfiguredPlugin(
+	plugin: ProjectPlugin,
+	answers: Record<string, unknown>,
+): ProjectPlugin {
+	const options = isRecord(plugin.options) ? plugin.options : {};
+	return describe(
+		plugin.cli,
+		plugin.package,
+		plugin.cli.configure({ ...options, ...answers }),
+	);
 }
 
 function describe(

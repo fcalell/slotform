@@ -6,6 +6,7 @@ import { Change } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import {
 	appendPluginCall,
+	mergePluginOptions,
 	planConfigEdit,
 	removePluginCall,
 } from "../lib/config-writer.ts";
@@ -86,6 +87,9 @@ export async function add(
 			for (const plugin of selection.displaced) {
 				removePluginCall(ast, current.config, plugin.package);
 			}
+			for (const { plugin, answers } of selection.amended) {
+				mergePluginOptions(ast, current.config, plugin.package, answers);
+			}
 			for (const candidate of selection.added) {
 				appendPluginCall(ast, current.config, {
 					from: candidate.plugin.package,
@@ -113,6 +117,12 @@ export async function add(
 							`Replace: ${selection.displaced.map((p) => p.name).join(", ")}; their scaffolded files stay yours`,
 						]
 					: []),
+				...selection.amended.map(
+					({ plugin, answers }) =>
+						`Change: ${plugin.label} (${Object.entries(answers)
+							.map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+							.join(", ")})`,
+				),
 				`Edit: ${relative(cwd, current.config)}, package.json`,
 				...planLines(plan),
 				...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),

@@ -86,8 +86,10 @@ export interface PromptAskContext {
 	plugins: readonly string[];
 }
 
+/** Questions `init` and `add` ask for a plugin's options. `joins` names plugins whose later arrival asks this spec again of the already configured plugin, its answers merged into that plugin's call in `slotform.config.ts`, as auth asks whether the phone signs in when expo joins. A plugin may contribute several specs; their answers merge. */
 export interface PromptSpec {
 	plugin: string;
+	joins?: readonly string[];
 	ask: (
 		ctx: PromptAskContext,
 		priors: Record<string, unknown>,
