@@ -109,39 +109,22 @@ function present(plugin: ProjectPlugin, names: ReadonlySet<string>): string[] {
 	);
 }
 
-export function canonicalOrder(plugins: readonly ProjectPlugin[]): {
-	ordered: ProjectPlugin[];
-	errors: ValidationError[];
-} {
+export function canonicalOrder(
+	plugins: readonly ProjectPlugin[],
+): ProjectPlugin[] {
 	const byName = new Map(plugins.map((p) => [p.name, p]));
 	const names = new Set(byName.keys());
 	const ordered: ProjectPlugin[] = [];
-	const errors: ValidationError[] = [];
-	const state = new Map<string, "visiting" | "done">();
-	const visit = (name: string, path: string[]): void => {
-		const at = state.get(name);
-		if (at === "done") return;
-		if (at === "visiting") {
-			const cycle = [...path.slice(path.indexOf(name)), name];
-			errors.push({
-				plugin: name,
-				message: `plugins require each other in a cycle: ${cycle.join(" -> ")}`,
-				chain: cycle,
-				fix: "Remove one of these requirements.",
-			});
-			return;
-		}
+	const seen = new Set<string>();
+	const visit = (name: string): void => {
 		const plugin = byName.get(name);
-		if (!plugin) return;
-		state.set(name, "visiting");
-		for (const dep of present(plugin, names).sort()) {
-			visit(dep, [...path, name]);
-		}
-		state.set(name, "done");
+		if (!plugin || seen.has(name)) return;
+		seen.add(name);
+		for (const dep of present(plugin, names).sort()) visit(dep);
 		ordered.push(plugin);
 	};
-	for (const name of [...names].sort()) visit(name, []);
-	return { ordered, errors };
+	for (const name of [...names].sort()) visit(name);
+	return ordered;
 }
 
 function versionDiagnostics(
@@ -176,14 +159,13 @@ export function resolveProject(opts: ResolveProjectOptions): Project {
 	const duplicates = opts.plugins.filter(
 		(p, i) => opts.plugins.findIndex((q) => q.name === p.name) !== i,
 	);
-	const { ordered, errors } = canonicalOrder(opts.plugins);
+	const ordered = canonicalOrder(opts.plugins);
 	const diagnostics = [
 		...duplicates.map((p) => ({
 			plugin: p.name,
 			message: `"${p.name}" is configured more than once`,
 			fix: `Keep one ${call(p.name)}.`,
 		})),
-		...errors,
 		...requirementDiagnostics(ordered),
 		...versionDiagnostics(ordered, opts.cwd),
 	];
