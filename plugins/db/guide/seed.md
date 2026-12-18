@@ -41,7 +41,7 @@ applies only through `slotform db seed [--remote]`: the command counts the rows 
 lose and what their foreign keys do to other tables (rows deleted by a cascade, set to null or
 to their default, or rows that block the delete and fail the seed), prints the plan and a digest,
 and deletes nothing until you confirm in a terminal or rerun with `--approve <digest>`. On
-sqlite the seed counts again under the database's write lock and refuses, seeding nothing, when
+sqlite the seed counts again under the database's write lock, and on the local D1 (reached through wrangler's `getPlatformProxy`, the state `slotform dev` keeps) it counts again before its one batch; either refuses, seeding nothing, when
 the database changed since the review. `slotform dev` and `slotform deploy` never prune. A table seeded with `[]`
 loses nothing even with `prune`.
 

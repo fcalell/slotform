@@ -21,7 +21,7 @@ schema change is done only when its migration is generated and committed.
 | `slotform db apply --remote [--env <name>]` | Applying them to the deployed D1 by hand; deploy does it on its own. Every remote command reaches the D1 the binding names in the wrangler environment `--env` names, the top-level one without it; an exported `CLOUDFLARE_ENV` never chooses it |
 | `slotform db seed [--remote [--env <name>]] [--approve <digest>]` | Re-running the seed, and the only way `prune` deletes from a kept database. Page: [seed](./seed.md) |
 | `slotform db create [--name <n>]` | d1, once: creates the D1 database (named after the app's directory by default) and prints the `databaseId` to set |
-| `slotform db reset [--approve <digest>]` | The local database is in a state a push cannot fix. On sqlite it deletes the one file (with its `-wal` and `-shm`); on d1 it drops every object of the local D1 and leaves the rest of the local worker state. It prints what it removes and asks first; without a terminal it needs the digest it printed. The next `slotform dev` recreates the database |
+| `slotform db reset [--approve <digest>]` | The local database is in a state a push cannot fix. On sqlite it deletes the one file (with its `-wal` and `-shm`); on d1 it drops every object of the local D1 in one batch through wrangler (`getPlatformProxy`), refusing if the D1 changed since it was reviewed, and leaves the rest of the local worker state. It prints what it removes and asks first; without a terminal it needs the digest it printed. The next `slotform dev` recreates the database |
 
 ## Which sqlite file
 
