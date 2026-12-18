@@ -214,7 +214,13 @@ export async function applyScaffold(
 	const { graph, root } = project;
 	const [scaffolds, dependencies, gitignore, fields] = await Promise.all([
 		graph.resolve(cliSlots.initScaffolds),
-		pluginDependencies(graph, plugins, root),
+		pluginDependencies(
+			graph,
+			project.plugins
+				.filter((p) => plugins.includes(p.name))
+				.map((p) => p.package),
+			root,
+		),
 		graph.resolve(cliSlots.gitignore),
 		graph.resolve(cliSlots.packageJsonFields),
 	]);

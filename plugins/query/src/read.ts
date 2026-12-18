@@ -401,7 +401,7 @@ export function windowRead(
 	waiting: boolean,
 	page: (offset: number, signal: AbortSignal) => Promise<WindowPage>,
 	how: QueryHow,
-	extra: Pick<UseQueryOptions, "meta" | "gcTime">,
+	extra: Pick<UseQueryOptions, "meta" | "gcTime" | "staleTime">,
 ): Query<unknown> {
 	return read(
 		{
@@ -458,26 +458,61 @@ export function windowRead(
 
 const isObserved = (query: CachedQuery) => query.meta?.lifetime === "observed";
 
-/** Clears the answer of every query whose declared lifetime is `observed` when a refresh of it fails or the connection drops: such an answer serves only while it is current, so it never stands in as a stale copy. */
+const maxAgeOf = (query: CachedQuery) =>
+	typeof query.meta?.maxAge === "number" ? query.meta.maxAge : null;
+
+const forget = (query: CachedQuery) =>
+	query.setState({ data: undefined, dataUpdatedAt: 0, status: "pending" });
+
+/** Clears the answer of every query whose declared lifetime is `observed` when a refresh of it fails, the connection drops or it grows older than its declared `maxAge`, and asks an expired one again while it is observed: such an answer serves only while it is current, so it never stands in as a stale copy. */
 export function forgetObserved(client: QueryClient): () => void {
 	const cache = client.getQueryCache();
+	const expiries = new Map<string, ReturnType<typeof setTimeout>>();
+	const unexpire = (hash: string) => {
+		clearTimeout(expiries.get(hash));
+		expiries.delete(hash);
+	};
+	const expire = (query: CachedQuery, maxAge: number) => {
+		const answered = query.state.dataUpdatedAt;
+		unexpire(query.queryHash);
+		expiries.set(
+			query.queryHash,
+			setTimeout(
+				() => {
+					expiries.delete(query.queryHash);
+					if (query.state.dataUpdatedAt !== answered) return;
+					forget(query);
+					if (query.isActive()) void query.fetch();
+				},
+				Math.max(0, answered + maxAge - Date.now()),
+			),
+		);
+	};
 	const stopFailures = cache.subscribe((event) => {
-		if (event.type !== "updated" || event.action.type !== "error") return;
-		if (!isObserved(event.query) || event.query.state.data === undefined) {
+		if (event.type === "removed") {
+			unexpire(event.query.queryHash);
 			return;
 		}
-		event.query.setState({ data: undefined, dataUpdatedAt: 0 });
+		if (event.type !== "updated" || !isObserved(event.query)) return;
+		const { query, action } = event;
+		const maxAge = maxAgeOf(query);
+		if (action.type === "success" && maxAge !== null) expire(query, maxAge);
+		if (action.type !== "error" || query.state.data === undefined) return;
+		unexpire(query.queryHash);
+		query.setState({ data: undefined, dataUpdatedAt: 0 });
 	});
 	const stopOffline = onlineManager.subscribe((online) => {
 		if (online) return;
 		for (const query of cache.getAll()) {
 			if (!isObserved(query) || query.state.data === undefined) continue;
-			query.setState({ data: undefined, dataUpdatedAt: 0, status: "pending" });
+			unexpire(query.queryHash);
+			forget(query);
 		}
 	});
 	return () => {
 		stopFailures();
 		stopOffline();
+		for (const hash of [...expiries.keys()]) unexpire(hash);
 	};
 }
 

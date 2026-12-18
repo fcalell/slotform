@@ -3,14 +3,20 @@
 `src/lib/api.ts` is the phone app's typed client for the worker's procedures. `slotform init` (or
 `slotform add expo`) writes it once and it is yours from then on; queries, mutations and cache
 invalidation work as on the web (`node_modules/@slotform/api/guide/client.md`). The starter
-(`node_modules/@slotform/expo/templates/lib-api.ts`) exports `apiFor(destination)`: a
+(`node_modules/@slotform/expo/templates/lib-api.ts`) exports `apiFor(destination, session?)`: a
 `createApi<AppRouter>` over the destination's RPC URL (`rpcUrl`, from `api({ prefix })`) and its
-`fetch`. It imports `AppRouter` from `.slotform/worker` type-only, so no worker code (or its Node or
-Workers dependencies) enters the app bundle.
+`fetch`. `AppRouter` is the type `.slotform/native` re-exports from the server the app is typed by:
+`.slotform/worker` for the app's own operations, `.slotform/server` under `api({ server })`. It is
+type-only, so no server code (or its Node or Workers dependencies) enters the app bundle.
+
+A phone sends its session itself, as Better Auth's Expo client requires: pass the destination's
+[auth client](./native-auth.md#the-client) as `session`, and every call carries
+`await client.getCookie()` as its `Cookie` header with `credentials: "omit"`. Without it, a
+signed-in phone calls every operation as a visitor.
 
 The template imports `@slotform/query/tanstack-query`. Include `query()` with `api()` and mount the provider as described in `node_modules/@slotform/query/guide/provider.md`. A screen can use `useQuery(api.projects.list.query({ organizationId }))` for a matching procedure. The app renders the result and its loading and failure states.
 
-If `api({ server })` points at a separate server project, use the generated `.slotform/server` type export instead of the template's local worker import. See `node_modules/@slotform/api/guide/config.md`.
+A client of a separate server project (`api({ server })`, `node_modules/@slotform/api/guide/config.md`) needs no edit: `.slotform/native` re-exports that server's type.
 
 ## The server
 

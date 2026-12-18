@@ -53,7 +53,6 @@ export function installSlotform(cwd: string, env: NodeJS.ProcessEnv): void {
 		workspacePath,
 		pnpmWorkspaceTemplate(
 			existsSync(workspacePath) ? readFileSync(workspacePath, "utf8") : null,
-			namedSlotformPackages(pkg),
 		),
 	);
 	pnpmInstall(root, [], env);

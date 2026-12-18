@@ -1,31 +1,12 @@
 import { isScalar, isSeq, parseDocument } from "yaml";
-import {
-	SLOTFORM_PACKAGES,
-	type SlotformPackage,
-	slotformClosure,
-} from "../lib/slotform-packages.ts";
+import { SLOTFORM_BUILDS } from "../lib/slotform-packages.ts";
 
 const RELEASE_AGE_EXCLUDE = "minimumReleaseAgeExclude";
 const SLOTFORM_SCOPE = "@slotform/*";
 
-export function pnpmWorkspaceTemplate(
-	existing: string | null,
-	packages: Iterable<SlotformPackage>,
-): string {
+export function pnpmWorkspaceTemplate(existing: string | null): string {
 	const doc = parseDocument(existing ?? "");
-	const builds: Record<string, boolean> = {};
-	for (const name of slotformClosure(packages)) {
-		const entry = SLOTFORM_PACKAGES[name];
-		const verdicts: Readonly<Record<string, boolean>> =
-			"builds" in entry ? entry.builds : {};
-		for (const [dep, allowed] of Object.entries(verdicts)) {
-			if (builds[dep] === !allowed) {
-				throw new Error(`Slotform packages disagree on the build of ${dep}.`);
-			}
-			builds[dep] = allowed;
-		}
-	}
-	for (const [dep, allowed] of Object.entries(builds)) {
+	for (const [dep, allowed] of Object.entries(SLOTFORM_BUILDS)) {
 		const path = ["allowBuilds", dep];
 		if (!doc.hasIn(path)) doc.setIn(path, allowed);
 	}

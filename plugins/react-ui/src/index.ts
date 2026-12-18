@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import type { ContributionCtx } from "@slotform/cli";
-import { GENERATED_DIR, plugin, slot, slotformSpec } from "@slotform/cli";
+import {
+	GENERATED_DIR,
+	plugin,
+	slot,
+	slotformSpec,
+	slotsOf,
+} from "@slotform/cli";
 import {
 	literalToProps,
 	type ProviderSpec,
@@ -9,7 +15,7 @@ import {
 } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { react } from "@slotform/react";
-import { type PreviewGlobal, screens } from "@slotform/screens";
+import type { PreviewGlobal, screens } from "@slotform/screens";
 import { deriveTheme } from "@slotform/ui-core/derive";
 import { uiCoreGuide } from "@slotform/ui-core/manifest";
 import { vite } from "@slotform/vite";
@@ -430,7 +436,7 @@ export const reactUi = plugin("react-ui", {
 				];
 			},
 		),
-		screens.slots.previewGlobals.contribute(
+		slotsOf<typeof screens>("screens").previewGlobals.contribute(
 			async (ctx): Promise<PreviewGlobal[]> => {
 				const { defaultMode } = await ctx.resolve(self.slots.resolvedTheme);
 				return [

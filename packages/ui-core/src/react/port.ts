@@ -1,14 +1,26 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { type Issue, Unreached } from "../acts.ts";
 import type { Can, Mutation, ProcedureSchema } from "../form.ts";
-import type {
-	More,
-	Observed,
-	Query,
-	ReadAnswer,
-	Selection,
-	WindowState,
+import {
+	type More,
+	type Observed,
+	type Query,
+	queryOf,
+	type ReadAnswer,
+	type Selection,
+	type WindowState,
 } from "../read.ts";
+
+/** How a hook's sends are followed: `key` names whose send `sent` reads, so a send under another key leaves it idle; `once` sends the mutation, with no input, once for each `key` the hook renders with, and again when the caller changes. */
+export interface SendHow {
+	key?: string;
+	once?: boolean;
+}
+
+/** A mutation's send, its promise settling with the mutation, and `sent`, the latest send under the hook's key as a read. */
+export type Sending<I, O> = ((input: I) => Promise<O>) & {
+	readonly sent: Query<O>;
+};
 
 /** A rejected mutation's outcome as an act reads it. */
 export type ActOutcome =
@@ -31,8 +43,11 @@ export interface ReadPort {
 	};
 	/** A hook: a pages read's next page, observed without fetching. */
 	useNextPage: (read: Query<unknown>) => More;
-	/** A hook: the send of the mutation, its promise settling with the mutation. A send again with the same input after one whose outcome is unknown is the same submission, under the same id. */
-	useSend: <I, O>(mutation: Mutation | undefined) => (input: I) => Promise<O>;
+	/** A hook: the send of the mutation and the latest send's state as a read, idle before it, waiting while it is in flight, failed with its refusal and answered with its result. A send again with the same input after one whose outcome is unknown is the same submission, under the same id. */
+	useSend: <I, O>(
+		mutation: Mutation | undefined,
+		how?: SendHow,
+	) => Sending<I, O>;
 	/** Whether the read's fetch running now is its next page's. */
 	fetchingNext: (read: Query<unknown>) => boolean;
 	/** A hook: whether the binding reads the network as reachable now, the state that holds a send as unreached. */
@@ -79,6 +94,10 @@ function unboundError(what: string): Error {
 	);
 }
 
+const UNSENT = queryOf<never>({ queryKey: ["slotform", "send"] }, "unbound", {
+	kind: "send",
+	missing: () => false,
+});
 function unbound(what: string): never {
 	throw unboundError(what);
 }
@@ -91,7 +110,8 @@ const UNBOUND: ReadPort = {
 	useWindowState: (read) =>
 		read ? unbound(`The read ${read.key}`) : { state: undefined, kept: false },
 	useNextPage: (read) => unbound(`The read ${read.key}`),
-	useSend: () => () => unbound("A form's send"),
+	useSend: () =>
+		Object.assign(() => unbound("A form's send"), { sent: UNSENT }),
 	fetchingNext: (read) => unbound(`The read ${read.key}`),
 	useOnline: () => true,
 	retry: (read) => unbound(`The read ${read.key}`),

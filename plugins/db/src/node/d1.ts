@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
-
-export const D1_PLACEHOLDER_ID = "YOUR_D1_DATABASE_ID";
+import { D1_PLACEHOLDER_ID } from "../types.ts";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 

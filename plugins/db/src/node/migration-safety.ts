@@ -1,8 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { migrationSetProblems } from "../sqlite/history.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { DbSettings } from "../types.ts";
 import { deadFtsTriggers } from "./fts.ts";
 import {
 	migrationFiles,
@@ -13,71 +12,31 @@ import {
 } from "./layout.ts";
 import { schemaDrifted } from "./push.ts";
 import {
+	dropLines,
 	EMPTY_SNAPSHOT,
 	readSchema,
-	type SchemaDrops,
-	type SqliteSnapshot,
 	schemaDrops,
 } from "./schema.ts";
 
-const ALLOW_DESTRUCTIVE_MARKER = "slotform:allow-destructive";
-
-const sameSchema = (a: SqliteSnapshot, b: SqliteSnapshot): boolean =>
-	JSON.stringify([a.tables, a.views]) === JSON.stringify([b.tables, b.views]);
-
-function formatDropReport(migration: string, report: SchemaDrops): string {
-	const lines: string[] = [];
-	for (const t of report.tables) lines.push(`  - drops table "${t}"`);
-	for (const v of report.views) lines.push(`  - drops view "${v}"`);
-	for (const c of report.columns)
-		lines.push(`  - drops column "${c.column}" on table "${c.table}"`);
-
-	return [
-		`Destructive migration ${migration}:`,
-		...lines,
-		"",
-		"A drop breaks the live worker mid-deploy — old code still reads the",
-		"dropped shape during the rollout window. Use expand/contract: ship the",
-		"additive change, deploy, migrate data off the old shape, then drop it in a",
-		"later release.",
-		"",
-		`If this drop is intentional and safe, add a "-- ${ALLOW_DESTRUCTIVE_MARKER}"`,
-		`line anywhere in ${migration}.`,
-	].join("\n");
-}
-
-export function formatUnacknowledgedDrops(
+export function committedDrops(
 	cwd: string,
-	options: ResolvedDbOptions,
-): string | null {
+	options: DbSettings,
+): Map<string, string[]> {
 	const dir = migrationsDir(cwd, options);
 	const entries = readJournal(dir) ?? [];
-	const reports: string[] = [];
+	const drops = new Map<string, string[]>();
 	for (const [at, entry] of entries.entries()) {
 		const prevEntry = entries[at - 1];
 		const prev = prevEntry ? readSnapshot(dir, prevEntry) : EMPTY_SNAPSHOT;
-		const next = readSnapshot(dir, entry);
-		if (sameSchema(prev, next)) continue;
-		const report = schemaDrops(prev, next);
-		const migration = `${entry.tag}.sql`;
-		const sqlPath = join(dir, migration);
-		const sql = existsSync(sqlPath) ? readFileSync(sqlPath, "utf-8") : "";
-		const drops =
-			report.tables.length + report.columns.length + report.views.length;
-		if (drops === 0 || acknowledged(sql)) continue;
-		reports.push(formatDropReport(migration, report));
+		const lines = dropLines(schemaDrops(prev, readSnapshot(dir, entry)));
+		if (lines.length > 0) drops.set(`${entry.tag}.sql`, lines);
 	}
-	return reports.length > 0 ? reports.join("\n\n") : null;
+	return drops;
 }
-
-const acknowledged = (sql: string): boolean =>
-	sql
-		.split("\n")
-		.some((line) => line.trim() === `-- ${ALLOW_DESTRUCTIVE_MARKER}`);
 
 export function formatIncompleteSet(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
 	if (!existsSync(dir)) return null;
@@ -93,7 +52,7 @@ export function formatIncompleteSet(
 /** The drift problem, formatted: the schema, or a full-text index, changed with no committed migration; null when the migrations match. */
 export async function formatDrift(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 ): Promise<string | null> {
 	return (await schemaDrifted(cwd, options, env))
@@ -104,7 +63,7 @@ export async function formatDrift(
 /** What a full-text index's content table lost to a rebuild: each index a committed migration rebuilt the table of without creating its triggers again. Its writes no longer reach the index. */
 export function formatDeadTriggers(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 ): string | null {
 	const dead = deadFtsTriggers(
@@ -126,7 +85,7 @@ export function formatDeadTriggers(
 
 export function formatFailedMigration(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
 	if (migrationFiles(dir).length === 0) return null;
@@ -156,12 +115,6 @@ export const MIGRATION_CHECKS = [
 		code: "DB_DRIFT",
 		pass: "No schema drift.",
 		run: formatDrift,
-	},
-	{
-		problem: "destructive migration",
-		code: "DB_DESTRUCTIVE",
-		pass: "No unacknowledged destructive changes.",
-		run: formatUnacknowledgedDrops,
 	},
 	{
 		problem: "full-text triggers",

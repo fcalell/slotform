@@ -10,8 +10,6 @@ which is yours; every other native setting is an `expo()` option.
 | --- | --- | --- |
 | `port` | `8081` | The Metro dev server's port. |
 | `routes` | `{ appDir: "src/app" }` | The expo-router directory. `false` turns file routing off: no entry, no route types, and the app owns its own entry. |
-| `easProfiles` | `["development", "preview", "production"]` | The EAS build profiles, matching `eas.json`. |
-| `updateChannel` | `"production"` | The default EAS Update channel. |
 | `configPlugins` | `[]` | Expo config plugins for native modules: `{ name, options?, dependencies? }`. |
 
 ```ts

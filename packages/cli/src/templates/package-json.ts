@@ -9,7 +9,7 @@ import {
 	slotformPluginSpecs,
 	slotformSpec,
 } from "../lib/slotform-packages.ts";
-import { extendsNodeTsx, isSplit, tsconfigLayout } from "./tsconfig.ts";
+import { extendsNodeTsx, tsconfigLayout } from "./tsconfig.ts";
 
 const REACT_SPEC = "^19.3.0";
 
@@ -65,7 +65,7 @@ export function packageJsonTemplate(options: PackageJsonOptions): string {
 		dev: "slotform dev",
 		build: "slotform build",
 		deploy: "slotform deploy",
-		"check-types": isSplit(layout) ? "tsc -b" : "tsc --noEmit",
+		"check-types": "tsc -b",
 	};
 	if (!options.workspace) {
 		scripts.lint = "biome check --write --unsafe";

@@ -7,7 +7,7 @@ import { getTableColumns, getTableName } from "drizzle-orm";
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { SeedEntry } from "../orm.ts";
 import { BUSY_TIMEOUT, FOREIGN_KEYS } from "../sqlite/pragmas.ts";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { DbSettings } from "../types.ts";
 import { sqliteFile } from "./push.ts";
 import { openSqlite } from "./sqlite.ts";
 import { type D1Store, executeSqlFile, queryD1 } from "./wrangler.ts";
@@ -377,7 +377,7 @@ function sqliteQuery(db: Database.Database): Query {
 
 function readStore(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	store: SeedStore,
 	specs: TableSeedSpec[],
@@ -401,24 +401,25 @@ function readStore(
 		}
 	}
 	return pruneEffects(
-		(sql) => queryD1(cwd, options.binding, d1Store(store), sql, env),
+		(sql) =>
+			queryD1(cwd, options.binding, d1Store(store, options.persist), sql, env),
 		specs,
 	);
 }
 
-function d1Store(store: SeedStore): D1Store {
+function d1Store(store: SeedStore, persist: string): D1Store {
 	if (store.kind === "remote")
 		return { kind: "remote", environment: store.environment };
 	return {
 		kind: "local",
-		persist: store.kind === "scratch" ? store.scratch : undefined,
+		persist: store.kind === "scratch" ? store.scratch : persist,
 	};
 }
 
 /** The seed's effect on one store, read once: what each table receives and, when `prune` is asked, how many rows it would delete there and what those deletions do through foreign keys. Null without `src/schema/seed.ts`. */
 export async function planSeed(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	store: SeedStore,
 	{ prune }: { prune: boolean },
@@ -495,7 +496,7 @@ export function seedDeletes(plan: SeedPlan): number {
 
 export async function executeSeed(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	store: SeedStore,
 	plan: SeedPlan,
@@ -530,7 +531,13 @@ export async function executeSeed(
 	try {
 		const file = join(dir, "seed.sql");
 		writeFileSync(file, plan.sql, { encoding: "utf-8", mode: 0o600 });
-		executeSqlFile(cwd, options.binding, d1Store(store), file, env);
+		executeSqlFile(
+			cwd,
+			options.binding,
+			d1Store(store, options.persist),
+			file,
+			env,
+		);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

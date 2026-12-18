@@ -1,22 +1,20 @@
 # Database config
 
-`db()` in `slotform.config.ts` picks the dialect: where the database lives in production and in
-dev. Both dialects are SQLite underneath, so the schema, the queries and the migrations are the
+The server picks the dialect: where the database lives in production and in dev. Both dialects are SQLite underneath, so the schema, the queries and the migrations are the
 same; only the commands that reach a remote database differ.
 
 ```ts
 // slotform.config.ts, a Cloudflare app
-db({ dialect: "d1", databaseId: "9a619a0b-…" })
+db({ databaseId: "9a619a0b-…" })
 
 // slotform.config.ts, an app on the node target
-db({ dialect: "sqlite", path: "./data/app.sqlite" })
+db({ path: "./data/app.sqlite" })
 ```
 
 ## Dialects
 
-The dialect follows the server: `d1` needs `cloudflare()`, `sqlite` needs `node()`. `slotform init`
-and `slotform add db` offer the one the configured server takes, and generation refuses a dialect
-no configured server runs, naming the one that fits.
+The dialect follows the server: `cloudflare()` runs `d1`, `node()` runs `sqlite`. `db()` requires one
+of them.
 
 - **`d1`**: Cloudflare D1. The worker reads it through the `DB_MAIN` binding, which the plugin
   declares in the generated wrangler config. In dev, the schema is pushed into the local D1 that
@@ -37,9 +35,8 @@ no configured server runs, naming the one that fits.
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `dialect` | required | `"d1"` or `"sqlite"` |
-| `databaseId` | required for d1 | The D1 database's UUID |
-| `path` | required for sqlite | The dev database file; its directory is created on push |
+| `databaseId` | `"YOUR_D1_DATABASE_ID"` | d1: the D1 database's UUID; a deploy refuses the placeholder |
+| `path` | `"./data/app.sqlite"` | sqlite: the dev database file; its directory is created on push |
 | `migrations` | `"./src/migrations"` | Where `slotform db generate` writes migrations, and where deploy and tests read them |
 | `binding` | `"DB_MAIN"` | d1: the binding name in the worker's env |
 | `fileVar` | `"DB_FILE"` | sqlite: the env var holding the database file's path |

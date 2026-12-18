@@ -22,7 +22,7 @@ import { react } from "@slotform/react";
 export default defineConfig({
   app: { name: "my-app", domain: "example.com" },
   plugins: [
-    db({ dialect: "d1", databaseId: "9a619a0b-..." }),
+    db({ databaseId: "9a619a0b-..." }),
     auth({ cookies: { prefix: "myapp" }, organization: true }),
     api(),
     vite(),

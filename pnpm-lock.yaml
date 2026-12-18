@@ -415,6 +415,10 @@ importers:
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
+      better-sqlite3:
+        specifier: ^13.2.0
+        version: 13.2.0
+    devDependencies:
       '@slotform/cloudflare':
         specifier: workspace:^
         version: link:../cloudflare
@@ -424,10 +428,6 @@ importers:
       '@slotform/screens':
         specifier: workspace:^
         version: link:../screens
-      better-sqlite3:
-        specifier: ^13.2.0
-        version: 13.2.0
-    devDependencies:
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config
@@ -639,9 +639,6 @@ importers:
       '@slotform/react':
         specifier: workspace:^
         version: link:../react
-      '@slotform/screens':
-        specifier: workspace:^
-        version: link:../screens
       '@slotform/ui-core':
         specifier: workspace:^
         version: link:../../packages/ui-core
@@ -679,6 +676,9 @@ importers:
         specifier: ^18.2.0
         version: 18.2.0
     devDependencies:
+      '@slotform/screens':
+        specifier: workspace:^
+        version: link:../screens
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config
@@ -800,13 +800,13 @@ importers:
 
   plugins/vite:
     dependencies:
-      '@slotform/api':
-        specifier: workspace:^
-        version: link:../api
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
     devDependencies:
+      '@slotform/api':
+        specifier: workspace:^
+        version: link:../api
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config

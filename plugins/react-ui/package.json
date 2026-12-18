@@ -100,6 +100,7 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
+		"@slotform/screens": "workspace:^",
 		"@tailwindcss/vite": "^4.3.5",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
@@ -107,6 +108,9 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
+		"@slotform/screens": {
+			"optional": true
+		},
 		"@tailwindcss/vite": {
 			"optional": true
 		},
@@ -118,7 +122,6 @@
 		"@base-ui/react": "^1.9.0",
 		"@slotform/cli": "workspace:^",
 		"@slotform/react": "workspace:^",
-		"@slotform/screens": "workspace:^",
 		"@slotform/vite": "workspace:^",
 		"@slotform/ui-core": "workspace:^",
 		"@fontsource-variable/ibm-plex-sans": "^5.3.0",
@@ -135,6 +138,7 @@
 		"marked": "^18.2.0"
 	},
 	"devDependencies": {
+		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^26.6.6",

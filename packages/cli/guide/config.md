@@ -19,7 +19,7 @@ export default defineConfig({
   app: { name: "my-app", domain: "example.com" },
   plugins: [
     cloudflare(),
-    db({ dialect: "d1", databaseId: "…" }),
+    db({ databaseId: "…" }),
     auth({ organization: true }),
     api(),
     vite(),

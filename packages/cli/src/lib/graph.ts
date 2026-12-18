@@ -8,6 +8,8 @@ import {
 	type LogContext,
 	type Slot,
 	SlotError,
+	type SlotRef,
+	type SlotTarget,
 } from "./slots.ts";
 
 export const CLI_OWNER = "cli";
@@ -37,12 +39,12 @@ export interface Entry<T> {
 }
 
 export interface Graph {
-	resolve<T>(slot: Slot<T>): Promise<T>;
+	resolve<T>(slot: Slot<T> | SlotRef<T>): Promise<T>;
 	entries<T>(slot: Slot<T[]>): Promise<Entry<T>[]>;
 	has(plugin: string): boolean;
 }
 
-const label = (s: Slot<unknown>) => `${s.source}:${s.name}`;
+const label = (s: SlotTarget<unknown>) => `${s.source}:${s.name}`;
 
 export function buildGraph(
 	plugins: readonly GraphPlugin[],
@@ -50,18 +52,18 @@ export function buildGraph(
 ): Graph {
 	const configured = new Set(plugins.map((p) => p.name));
 	const owned = (s: Slot<unknown>) => configured.has(s.source);
-	const slotByName = new Map<string, symbol>();
+	const slotByName = new Map<string, Slot<unknown>>();
 
 	function claim(s: Slot<unknown>): void {
 		const name = label(s);
 		const held = slotByName.get(name);
-		if (held !== undefined && held !== s.id) {
+		if (held !== undefined && held.id !== s.id) {
 			throw new SlotError(
 				`Slot '${name}' is defined twice: two copies of its package are installed. Every @slotform/* package must resolve to one copy; remove pnpm-lock.yaml and node_modules, then run pnpm install.`,
 				"SLOT_DUPLICATE_COPY",
 			);
 		}
-		slotByName.set(name, s.id);
+		slotByName.set(name, s);
 	}
 
 	for (const plugin of plugins) {
@@ -76,20 +78,31 @@ export function buildGraph(
 		}
 	}
 
-	const contributions = new Map<symbol, Contribution<unknown>[]>();
+	const contributions = new Map<string, Contribution<unknown>[]>();
 	for (const plugin of plugins) {
 		for (const raw of plugin.contributes ?? []) {
 			const slot = raw.slot;
-			if (slot.kind.type === "derived") {
-				throw new SlotError(
-					`Plugin '${plugin.name}' contributed to derived slot '${label(slot)}'; derived slots compute from inputs and cannot receive contributions.`,
-					"SLOT_DERIVED_CONTRIBUTION",
-				);
-			}
-			claim(slot);
-			const bucket = contributions.get(slot.id) ?? [];
+			if (slot.__brand === "slot") claim(slot);
+			const bucket = contributions.get(label(slot)) ?? [];
 			bucket.push({ slot, plugin: plugin.name, fn: raw.fn });
-			contributions.set(slot.id, bucket);
+			contributions.set(label(slot), bucket);
+		}
+	}
+	for (const [name, bucket] of contributions) {
+		const target = slotByName.get(name);
+		const [first] = bucket;
+		if (!first || !configured.has(first.slot.source)) continue;
+		if (!target) {
+			throw new SlotError(
+				`Plugin '${first.plugin}' contributed to slot '${name}', which '${first.slot.source}' does not declare.`,
+				"SLOT_UNDECLARED",
+			);
+		}
+		if (target.kind.type === "derived") {
+			throw new SlotError(
+				`Plugin '${first.plugin}' contributed to derived slot '${name}'; derived slots compute from inputs and cannot receive contributions.`,
+				"SLOT_DERIVED_CONTRIBUTION",
+			);
 		}
 	}
 
@@ -114,8 +127,25 @@ export function buildGraph(
 			template: plug.template,
 			scaffold: plug.scaffold,
 			has: (name) => configured.has(name),
-			resolve: (s) => resolveSlot(s, chain),
+			resolve: (s) => resolveTarget(s, chain),
 		};
+	}
+
+	function resolveTarget<T>(
+		target: Slot<T> | SlotRef<T>,
+		chain: readonly Slot<unknown>[],
+	): Promise<T> {
+		if (target.__brand === "slot") return resolveSlot(target, chain);
+		const declared = slotByName.get(label(target));
+		if (declared === undefined || !configured.has(target.source)) {
+			return Promise.reject(
+				new SlotError(
+					`Slot '${label(target)}' is read through a reference, and '${target.source}' ${configured.has(target.source) ? "does not declare it" : "is not configured"}. Read it only when ctx.has("${target.source}").`,
+					"SLOT_MISSING_OWNER",
+				),
+			);
+		}
+		return resolveSlot(declared as Slot<T>, chain);
 	}
 
 	function resolveSlot<T>(
@@ -197,7 +227,7 @@ export function buildGraph(
 	): Promise<Entry<unknown>[]> {
 		const hit = results.get(s.id);
 		if (hit) return hit;
-		const contribs = owned(s) ? (contributions.get(s.id) ?? []) : [];
+		const contribs = owned(s) ? (contributions.get(label(s)) ?? []) : [];
 		const promise = Promise.all(
 			contribs.map(async (c) => {
 				try {
@@ -261,7 +291,7 @@ export function buildGraph(
 	}
 
 	return {
-		resolve: (s) => resolveSlot(s, []),
+		resolve: (s) => resolveTarget(s, []),
 		async entries<T>(s: Slot<T[]>): Promise<Entry<T>[]> {
 			await resolveSlot(s, []);
 			const found = await contributed(s, []);
