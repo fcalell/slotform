@@ -25,5 +25,17 @@ file exports `preload(client, params)`, and a press-in on a row, link, stat or f
 route calls it with the app's query client and the href's params, so there is no `loader`
 (`node_modules/@slotform/expo/guide/routes.md`).
 
+A route whose head must draw before it mounts (a title, an outline the rest of the screen hangs
+from) awaits `hold(client, ...selections)` for that read alone: it starts the reads as `preload`
+does and settles once each has answered or failed, so navigation waits for the head and a failure
+still mounts the route, which draws it. Everything else stays in `preload`:
+
+```tsx
+loader: async ({ context, params }) => {
+  preload(context.queryClient, comments(params.projectId));
+  await hold(context.queryClient, project(params.projectId));
+},
+```
+
 **Check:** `pnpm check` passes, and under `pnpm dev` opening the route requests its reads before its
 components mount.

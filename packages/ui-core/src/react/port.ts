@@ -27,6 +27,8 @@ export interface ReadPort {
 	useSend: <I, O>(mutation: Mutation | undefined) => (input: I) => Promise<O>;
 	/** Whether the read's fetch running now is its next page's. */
 	fetchingNext: (read: Query<unknown>) => boolean;
+	/** A hook: whether the binding reads the network as reachable now, the state that holds a send as unreached. */
+	useOnline: () => boolean;
 	/** Fetches the read again; settles when the refetch does. */
 	retry: (read: Query<unknown>) => Promise<unknown>;
 	/** Loads the window read's pages a scroller shows that are not loaded, each once; rejects when one failed. */
@@ -75,6 +77,7 @@ const UNBOUND: ReadPort = {
 	useNextPage: (read) => unbound(`The read ${read.key}`),
 	useSend: () => () => unbound("A form's send"),
 	fetchingNext: (read) => unbound(`The read ${read.key}`),
+	useOnline: () => true,
 	retry: (read) => unbound(`The read ${read.key}`),
 	ensurePages: (read) => unbound(`The read ${read.key}`),
 	extend: (read) => unbound(`The read ${read.key}`),

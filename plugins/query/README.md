@@ -25,14 +25,14 @@ Drawing the api's reads lives in `guide/`, indexed into a consumer's `.slotform/
 | Subpath | Purpose |
 |---------|---------|
 | `@slotform/query` | `query()` |
-| `@slotform/query/tanstack-query` | `createApi()` (the app's `api`), `scoped()`, `useQuery()`, `useMutation()`, `useRefresh()`, `skipToken`, `QueryProvider` (the client and the port ui-core's hooks and the UI components run on), `createQueryClient()`, `useAbility()` (source, for the bundler) |
+| `@slotform/query/tanstack-query` | `createApi()` (the app's `api`), `scoped()`, `useQuery()`, `useMutation()`, `useRefresh()`, `useOnline()`, `skipToken`, `QueryProvider` (the client and the port ui-core's hooks and the UI components run on), `createQueryClient()`, `useAbility()` (source, for the bundler) |
 | `@slotform/query/read` | `read()`, `streamRead()`, `StreamRead`, `withRead()`, `ensurePages()`, `extendWindow()`, `retryOnce()`, `isStreamQuery()`, `watchUnheld()` |
 | `@slotform/query/acts` | `issues()`, `refusal()`, `retries()`, `heldAct()`, `watchActs()`, `whenReconciled()`, `guardReach()`, `Reach` |
 | `@slotform/query/api` | `apiOf()`, `Api`, `Sent`, `WritesMeta`: the operations bound as queries and mutations over a client and the generated schema |
 | `@slotform/query/ability-client` | `ability()`, `orgRules()`, `composeAbility()`, `PackedRulesLike`, `RecordRules` |
 | `@slotform/query/caller` | `retireOnCallerChange()` (the provider runs it): a new caller's client keeps none of the previous caller's answers; `callerLost()` and `onCallerChange()` for a transport that hears or must follow the caller |
 | `@slotform/query/listen` | `listenQueries()`: TanStack's online and focus managers on the platform's listeners |
-| `@slotform/query/preload` | `preload()`: a route's reads warmed before it mounts |
+| `@slotform/query/preload` | `preload()`: a route's reads warmed before it mounts; `hold()`: the same, settling once they answered, for a route's head |
 | `@slotform/query/net` | `listen`: the phone's network (`expo-network`) and foreground (`AppState`) for `QueryProvider listen` (source, for the bundler) |
 
 The model these build on (`Query`, `Selection`, `Datum`, `combine`, the hooks) is `@slotform/ui-core`'s `read`, `acts`, `scope` and `react/*` subpaths.

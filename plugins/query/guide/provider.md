@@ -25,4 +25,8 @@ answer of that scope, and a protected query that refuses keeps no answer. A live
 `@slotform/ui-core/listen`), each given the manager's setter and returning its cleanup, for a
 platform with no window events. To pause reads offline and refresh on return, install `expo-network` and pass `listen` from `@slotform/query/net` to the phone provider. The web needs no listener.
 
+A screen that shows the connection (an offline banner) reads `useOnline()` from
+`@slotform/query/tanstack-query`: whether the network is reachable now, as these listeners report it,
+which is also what holds a send as unreached.
+
 **Check:** `pnpm check` passes.

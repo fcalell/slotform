@@ -56,6 +56,7 @@ import {
 	hashKey,
 	keepPreviousData,
 	MutationCache,
+	onlineManager,
 	QueryClient,
 	type QueryClientConfig,
 	QueryClientProvider,
@@ -75,10 +76,15 @@ import {
 	useMemo,
 	useRef,
 	useState,
+	useSyncExternalStore,
 } from "react";
 
 export { useMutation } from "@slotform/ui-core/react/acts";
-export { useQuery, useRefresh } from "@slotform/ui-core/react/read";
+export {
+	useOnline,
+	useQuery,
+	useRefresh,
+} from "@slotform/ui-core/react/read";
 export { skipToken } from "@tanstack/react-query";
 
 declare module "@tanstack/react-query" {
@@ -200,6 +206,9 @@ function useSubmit<I, O>(
 	);
 }
 
+const subscribeOnline = (notify: () => void) => onlineManager.subscribe(notify);
+const isOnline = () => onlineManager.isOnline();
+
 const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
 	queryKey: ["slotform", "window", "idle"],
 	queryFn: skipToken,
@@ -243,6 +252,9 @@ function readPort(client: QueryClient): ReadPort {
 			};
 		},
 		useSend: useSubmit,
+		useOnline() {
+			return useSyncExternalStore(subscribeOnline, isOnline, isOnline);
+		},
 		fetchingNext(read) {
 			return (
 				client.getQueryCache().find({ queryKey: read.options.queryKey })?.state

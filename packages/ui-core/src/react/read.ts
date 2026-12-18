@@ -74,6 +74,11 @@ export function useRefresh(): (selection: Selection<unknown>) => Promise<void> {
 	);
 }
 
+/** Whether the network is reachable now, as the binding reads it: a send made while it is not is held as unreached. */
+export function useOnline(): boolean {
+	return usePort().useOnline();
+}
+
 /** Observes a query, or a selection over queries, as its state; a selector runs only over real answers. */
 export function useQuery<T>(selection: Selection<T>): QueryState<T> {
 	const port = usePort();
