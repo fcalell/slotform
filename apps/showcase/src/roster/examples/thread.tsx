@@ -1,0 +1,104 @@
+import { Thread } from "@slotform/react-ui/components/thread";
+import { useState } from "react";
+import { expect, waitFor } from "storybook/test";
+import type { Examples } from "../example.ts";
+
+interface Line {
+	id: string;
+	author: "you" | "other";
+	body: string;
+}
+
+const LINES: readonly Line[] = [
+	{ id: "l1", author: "you", body: "Which deploy failed last night?" },
+	{
+		id: "l2",
+		author: "other",
+		body: "The api deploy at 02:14 failed its health check after the queue moved.",
+	},
+];
+
+const NAME = { you: "You", other: "Assistant" } as const;
+
+const MESSAGE = {
+	key: (line: Line) => line.id,
+	author: (line: Line) => line.author,
+	name: (line: Line) => NAME[line.author],
+	body: (line: Line) => line.body,
+};
+
+function Composing() {
+	const [draft, setDraft] = useState("");
+	const [sent, setSent] = useState<string[]>([]);
+	return (
+		<div>
+			<output aria-label="Sent">{sent.length}</output>
+			<div data-region="">
+				<Thread
+					items={LINES}
+					message={MESSAGE}
+					composer={{
+						value: draft,
+						onChange: setDraft,
+						placeholder: "Ask about your deploys",
+						onSend: () =>
+							new Promise<void>((done) => {
+								setSent((was) => [...was, draft]);
+								setTimeout(done, 400);
+							}),
+					}}
+				/>
+			</div>
+		</div>
+	);
+}
+
+const composing = (field: HTMLElement, key: string) =>
+	field.dispatchEvent(
+		new KeyboardEvent("keydown", {
+			key,
+			ctrlKey: true,
+			isComposing: true,
+			keyCode: 229,
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+
+export const examples = {
+	composer: {
+		rest: () => <Composing />,
+		focus: {
+			render: () => <Composing />,
+			play: async ({ canvas, canvasElement, userEvent }) => {
+				const field = canvas.getByRole("textbox", { name: "Message" });
+				const sentCount = () => canvas.getByLabelText("Sent").textContent;
+				await userEvent.click(field);
+				await userEvent.keyboard("First line{Enter}second");
+				expect(field).toHaveValue("First line\nsecond");
+				expect(sentCount()).toBe("0");
+				composing(field, "Enter");
+				expect(sentCount()).toBe("0");
+				const send = canvas.getByRole("button", { name: "Send" });
+				expect(send).toHaveAttribute("aria-keyshortcuts");
+				const region =
+					canvasElement.querySelector<HTMLElement>("[data-region]");
+				const text = field as HTMLTextAreaElement;
+				text.setSelectionRange(5, 5);
+				for (const width of ["300px", "", "300px", ""]) {
+					if (region) region.style.width = width;
+					await new Promise((done) => requestAnimationFrame(done));
+					await new Promise((done) => requestAnimationFrame(done));
+					expect(canvas.getByRole("textbox", { name: "Message" })).toBe(field);
+					expect(document.activeElement).toBe(field);
+					expect(text.selectionStart).toBe(5);
+					expect(field).toHaveValue("First line\nsecond");
+				}
+				await userEvent.keyboard("{Control>}{Enter}{Enter}{/Control}");
+				await waitFor(() => expect(sentCount()).toBe("1"));
+				await new Promise((done) => setTimeout(done, 600));
+				expect(sentCount()).toBe("1");
+			},
+		},
+	},
+} satisfies Examples;
