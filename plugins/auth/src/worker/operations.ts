@@ -111,7 +111,15 @@ function refusal(error: unknown): unknown {
 	if (!isAPIError(error)) return error;
 	const reason = REASONS[error.statusCode];
 	if (!reason) return error;
-	return refuse(error.body?.message ?? error.message, { reason });
+	const fieldErrors = (error.body as { fieldErrors?: unknown } | undefined)
+		?.fieldErrors;
+	const issues =
+		typeof fieldErrors === "object" && fieldErrors !== null
+			? Object.entries(fieldErrors).flatMap(([field, message]) =>
+					typeof message === "string" ? [{ path: [field], message }] : [],
+				)
+			: [];
+	return refuse(error.body?.message ?? error.message, { reason, issues });
 }
 
 async function callAuth<R>(
