@@ -10,7 +10,7 @@ import { useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
-import { hostOf } from "../host.ts";
+import { heardOnce, hostOf, listen } from "../host.ts";
 
 const PLACES: PlaceSpec[] = [
 	{ label: "Projects", icon: "Folder", route: "/projects" },
@@ -87,8 +87,12 @@ const press =
 		sentence: string,
 	): NonNullable<StoryObj["play"]> =>
 	async ({ canvas, userEvent }) => {
-		await userEvent.click(await canvas.findByRole("button", { name: label }));
+		const button = await canvas.findByRole("button", { name: label });
+		const listening = listen();
+		await userEvent.click(button);
 		await screen.findByRole(role, { name: sentence });
+		await heardOnce(listening, sentence);
+		listening.stop();
 	};
 
 export const examples = {

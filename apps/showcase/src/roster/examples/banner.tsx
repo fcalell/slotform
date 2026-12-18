@@ -1,6 +1,26 @@
 import { Banner } from "@slotform/react-ui/components/banner";
+import { useEffect, useState } from "react";
+import { expect } from "storybook/test";
 import type { Examples } from "../example.ts";
-import { blockedLink } from "../host.ts";
+import { blockedLink, heardNothing, heardOnce, listen } from "../host.ts";
+
+function Settling() {
+	const [done, setDone] = useState(false);
+	const [until] = useState(() => new Date(Date.now() + 4 * 60_000));
+	useEffect(() => {
+		const timer = setTimeout(() => setDone(true), 1500);
+		return () => clearTimeout(timer);
+	}, []);
+	return done ? (
+		<Banner tone="done" sentence="Deployed a1f9c3e to production" />
+	) : (
+		<Banner
+			tone="running"
+			sentence="Deploying a1f9c3e from main"
+			until={until}
+		/>
+	);
+}
 
 export const examples = {
 	notice: {
@@ -48,14 +68,32 @@ export const examples = {
 				act={{ label: "Cancel", onAct: () => {} }}
 			/>
 		),
-		pending: () => (
-			<Banner
-				tone="running"
-				sentence="Deploying a1f9c3e from main"
-				until={new Date(Date.now() + 4 * 60_000)}
-				act={{ label: "Cancel", onAct: () => {} }}
-			/>
-		),
+		pending: {
+			render: () => (
+				<Banner
+					tone="running"
+					sentence="Deploying a1f9c3e from main"
+					until={new Date(Date.now() + 4 * 60_000)}
+					act={{ label: "Cancel", onAct: () => {} }}
+				/>
+			),
+			play: async () => {
+				const listening = listen();
+				await heardNothing(listening, 2500);
+				listening.stop();
+			},
+		},
+	},
+	settling: {
+		active: {
+			render: () => <Settling />,
+			play: async () => {
+				const listening = listen();
+				await heardOnce(listening, "Deployed a1f9c3e to production");
+				await expect(listening.heard()).toHaveLength(1);
+				listening.stop();
+			},
+		},
 	},
 	"blocked-link": {
 		rest: {
