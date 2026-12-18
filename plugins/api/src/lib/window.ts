@@ -1,4 +1,4 @@
-import { count, inArray, type SQL } from "drizzle-orm";
+import { and, countDistinct, inArray, type SQL } from "drizzle-orm";
 import type {
 	BaseSQLiteDatabase,
 	SQLiteColumn,
@@ -97,12 +97,20 @@ export async function paginateWindow<
 	);
 	const columns = options.columns ? { columns: options.columns } : {};
 
-	const source = (fields: Record<string, SQLiteColumn | SQL>) => {
-		const query = db.select(fields).from(table).$dynamic() as SQLiteSelect;
-		return (join ? join(query) : query).where(where);
+	const source = (
+		fields: Record<string, SQLiteColumn | SQL>,
+		filter: SQL | undefined = where,
+	) => {
+		const query = db
+			.selectDistinct(fields)
+			.from(table)
+			.$dynamic() as SQLiteSelect;
+		return (join ? join(query) : query).where(filter);
 	};
 	const total = async (): Promise<number> => {
-		const [row] = (await source({ n: count() })) as { n: number }[];
+		const [row] = (await source({ n: countDistinct(idColumn) })) as {
+			n: number;
+		}[];
 		return row?.n ?? 0;
 	};
 
@@ -132,7 +140,13 @@ export async function paginateWindow<
 	const rows = (
 		await Promise.all(
 			batches.map((batch) =>
-				queryBuilder.findMany({ ...columns, where: inArray(idColumn, batch) }),
+				queryBuilder.findMany({
+					...columns,
+					where: inArray(
+						idColumn,
+						source({ id: idColumn }, and(where, inArray(idColumn, batch))),
+					),
+				}),
 			),
 		)
 	).flat();

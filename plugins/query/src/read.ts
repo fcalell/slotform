@@ -1,5 +1,8 @@
 import type { ClientContext } from "@orpc/client";
-import type { ProcedureUtils } from "@orpc/tanstack-query";
+import {
+	OPERATION_CONTEXT_SYMBOL,
+	type ProcedureUtils,
+} from "@orpc/tanstack-query";
 import { isNotFound } from "@slotform/api/client";
 import {
 	dev,
@@ -36,6 +39,23 @@ import {
 import { isNode, READ_KEYS, type ReadKey } from "./read-keys.ts";
 
 const WINDOW_PAGES = 24;
+const RETRY_AFTER = 2000;
+
+const idOf = (row: unknown): unknown =>
+	isNode(row) ? Reflect.get(row, "id") : undefined;
+
+function overlaps(
+	pages: WindowState["pages"],
+	page: number,
+	rows: readonly unknown[],
+): boolean {
+	const ids = new Set<unknown>(rows.map(idOf).filter((id) => id !== undefined));
+	if (ids.size === 0) return false;
+	return Object.entries(pages).some(
+		([at, loaded]) =>
+			Number(at) !== page && loaded.some((row) => ids.has(idOf(row))),
+	);
+}
 
 function withPage(
 	state: WindowState,
@@ -51,7 +71,7 @@ function withPage(
 	const far = (p: number) =>
 		Math.min(...wanted.map((w) => Math.abs(w - p)), Number.POSITIVE_INFINITY);
 	const droppable = keys
-		.filter((p) => p !== 0 && p !== page && !wanted.includes(p))
+		.filter((p) => p >= state.reach && p !== page && !wanted.includes(p))
 		.sort((a, b) => far(b) - far(a));
 	for (const p of droppable.slice(0, Math.max(0, keys.length - WINDOW_PAGES))) {
 		delete kept[p];
@@ -59,64 +79,119 @@ function withPage(
 	return { ...state, pages: kept };
 }
 
-const inflight = new WeakMap<QueryClient, Map<string, Promise<void>>>();
-const failed = new WeakMap<QueryClient, Map<string, number>>();
-const RETRY_AFTER = 2000;
+interface Loads {
+	generation: number;
+	controller: AbortController;
+	running: Map<number, Promise<void>>;
+	failedAt: Map<number, number>;
+}
 
-/** Loads the pages of a window read that are not loaded, each once whoever asks, into the read's query. */
-export async function ensurePages(
+const loading = new WeakMap<QueryClient, Map<string, Loads>>();
+
+function loadsOf(client: QueryClient, hash: string, generation: number): Loads {
+	const all = loading.get(client) ?? new Map<string, Loads>();
+	loading.set(client, all);
+	const current = all.get(hash);
+	if (current?.generation === generation) return current;
+	current?.controller.abort();
+	const fresh: Loads = {
+		generation,
+		controller: new AbortController(),
+		running: new Map(),
+		failedAt: new Map(),
+	};
+	all.set(hash, fresh);
+	return fresh;
+}
+
+function retire(client: QueryClient, hash: string): void {
+	const all = loading.get(client);
+	all?.get(hash)?.controller.abort();
+	all?.delete(hash);
+}
+
+type Want = { pages: readonly number[]; extend: false } | { extend: true };
+
+function ask(
 	client: QueryClient,
 	read: Read<unknown>,
-	wanted: readonly number[],
+	want: Want,
 ): Promise<void> {
-	const { queryKey } = read.options;
-	const state = client.getQueryData<WindowState>(queryKey as QueryKey);
-	if (!state || !read.page) return;
-	const hash = read.key;
-	const flying = inflight.get(client) ?? new Map<string, Promise<void>>();
-	inflight.set(client, flying);
-	const lately = failed.get(client) ?? new Map<string, number>();
-	failed.set(client, lately);
-	const missing = wanted.filter(
-		(page) =>
-			page >= 0 && page * state.size < state.total && !state.pages[page],
-	);
-	await Promise.all(
-		missing.map((page) => {
-			const id = `${hash}:${page}`;
-			const running = flying.get(id);
-			if (running) return running;
-			if (Date.now() - (lately.get(id) ?? 0) < RETRY_AFTER) {
-				return Promise.reject(new Error(`Page ${page} failed`));
-			}
-			const load = (read.page as NonNullable<Read<unknown>["page"]>)(
-				page * state.size,
-			)
-				.then((answer) => {
-					lately.delete(id);
-					const now = client.getQueryData<WindowState>(queryKey as QueryKey);
-					if (!now || now.size !== state.size) return;
-					if (answer.total !== now.total) {
-						void client.invalidateQueries({
-							queryKey: queryKey as QueryKey,
-							exact: true,
-						});
-						return;
-					}
-					client.setQueryData(
-						queryKey as QueryKey,
-						withPage(now, page, answer.data, wanted),
-					);
-				})
-				.catch((error) => {
-					lately.set(id, Date.now());
-					throw error;
-				})
-				.finally(() => flying.delete(id));
-			flying.set(id, load);
-			return load;
-		}),
-	);
+	const queryKey = read.options.queryKey as QueryKey;
+	const state = client.getQueryData<WindowState>(queryKey);
+	const page = read.page;
+	if (!state || !page) return Promise.resolve();
+	const pages = want.extend ? [state.reach] : want.pages;
+	const shown = want.extend ? state.visible : want.pages;
+	const loads = loadsOf(client, read.key, state.generation);
+	const land = (at: number, rows: readonly unknown[]) => {
+		const now = client.getQueryData<WindowState>(queryKey);
+		if (!now || now.generation !== state.generation) return;
+		const placed = withPage(now, at, rows, shown);
+		client.setQueryData(queryKey, {
+			...placed,
+			reach: want.extend ? Math.max(now.reach, at + 1) : now.reach,
+			visible: shown,
+		} satisfies WindowState);
+	};
+	return Promise.all(
+		pages
+			.filter((at) => at >= 0 && at * state.size < state.total)
+			.map((at) => {
+				const loaded = state.pages[at];
+				if (loaded) {
+					if (want.extend) land(at, loaded);
+					return undefined;
+				}
+				const running = loads.running.get(at);
+				if (running) return running;
+				if (Date.now() - (loads.failedAt.get(at) ?? 0) < RETRY_AFTER) {
+					return Promise.reject(new Error(`Page ${at} failed`));
+				}
+				const { signal } = loads.controller;
+				const load = page(at * state.size, signal)
+					.then((answer) => {
+						loads.failedAt.delete(at);
+						if (signal.aborted) return;
+						const now = client.getQueryData<WindowState>(queryKey);
+						if (!now || now.generation !== state.generation) return;
+						if (
+							answer.total !== now.total ||
+							answer.offset !== at * now.size ||
+							overlaps(now.pages, at, answer.data)
+						) {
+							void client.invalidateQueries({ queryKey, exact: true });
+							return;
+						}
+						land(at, answer.data);
+					})
+					.catch((error: unknown) => {
+						if (signal.aborted) return;
+						loads.failedAt.set(at, Date.now());
+						throw error;
+					})
+					.finally(() => loads.running.delete(at));
+				loads.running.set(at, load);
+				return load;
+			}),
+	).then(() => undefined);
+}
+
+/** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer; a page that lands after the answer was replaced is dropped. */
+export function ensurePages(
+	client: QueryClient,
+	read: Read<unknown>,
+	pages: readonly number[],
+): Promise<void> {
+	return ask(client, read, { pages, extend: false });
+}
+
+/** Loads the page past a window read's reach and moves the reach over it, keeping every page below. */
+export function extendWindow(
+	client: QueryClient,
+	read: Read<unknown>,
+): Promise<void> {
+	return ask(client, read, { extend: true });
 }
 
 export function holdOf(client: QueryClient, elapsed: number): number {
@@ -392,14 +467,19 @@ function readsAt<U extends object>(
 	});
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: oRPC's utils proxy is dynamically typed
-function windowRead(target: any, input: unknown, how: ReadHow): Read<unknown> {
-	const at = (offset: number) =>
-		target.queryOptions({
-			input: input === skipToken ? skipToken : { ...(input as object), offset },
-		});
-	const base = at(0);
-	const [route, options] = base.queryKey as [unknown, Record<string, unknown>];
+const unique = (pages: readonly number[]) => [...new Set(pages)];
+
+function windowRead(
+	target: Procedure,
+	input: unknown,
+	how: ReadHow,
+): Read<unknown> {
+	const inputAt = (offset: number) =>
+		input === skipToken ? skipToken : { ...(input as object), offset };
+	const [route, keyed]: readonly unknown[] = target.queryKey({
+		input: inputAt(0),
+	});
+	const options = keyed as Record<string, unknown>;
 	const { offset: _, ...merged } = (options.input ?? {}) as Record<
 		string,
 		unknown
@@ -412,42 +492,62 @@ function windowRead(target: any, input: unknown, how: ReadHow): Read<unknown> {
 			input: input === skipToken ? undefined : merged,
 		},
 	];
-	const page = (offset: number): Promise<WindowPage> =>
-		at(offset).queryFn({}) as Promise<WindowPage>;
+	const page = (offset: number, signal: AbortSignal): Promise<WindowPage> =>
+		target.call(inputAt(offset), {
+			signal,
+			context: {
+				[OPERATION_CONTEXT_SYMBOL]: {
+					key: target.queryKey({ input: inputAt(offset) }),
+					type: "query",
+				},
+			},
+		}) as Promise<WindowPage>;
 	return read(
 		{
-			...base,
 			queryKey,
 			queryFn:
 				input === skipToken
 					? skipToken
 					: async (context: QueryFunctionContext) => {
+							retire(context.client, hashKey(context.queryKey));
 							const previous = context.client.getQueryData<WindowState>(
 								context.queryKey,
 							);
-							const first = await at(0).queryFn({ signal: context.signal });
+							const first = await page(0, context.signal);
 							const size = Math.max(first.data.length, 1);
-							const held =
-								previous?.size === size
-									? Object.keys(previous.pages)
-											.map(Number)
-											.filter((p) => p > 0 && p * size < first.total)
-									: [];
-							const rest = await Promise.all(
-								held.map((p) =>
-									at(p * size)
-										.queryFn({ signal: context.signal })
-										.then((answer: WindowPage) => [p, answer.data] as const)
-										.catch(() => undefined),
-								),
+							const last = Math.ceil(first.total / size);
+							const same = previous?.size === size;
+							const reach = same ? Math.min(previous.reach, last) : 1;
+							const visible = same
+								? previous.visible.filter((p) => p < last)
+								: [];
+							const rest = unique([
+								...visible,
+								...Array.from({ length: reach }, (_, p) => p),
+							]).filter((p) => p > 0 && p < last);
+							const answers = await Promise.all(
+								rest.map((p) => page(p * size, context.signal)),
 							);
+							const pages: Record<number, readonly unknown[]> = {
+								0: first.data,
+							};
+							answers.forEach((answer, at) => {
+								const p = rest[at] as number;
+								if (
+									answer.total !== first.total ||
+									overlaps(pages, p, answer.data)
+								) {
+									throw new Error("The list changed while it loaded.");
+								}
+								pages[p] = answer.data;
+							});
 							return {
 								total: first.total,
 								size,
-								pages: Object.fromEntries([
-									[0, first.data],
-									...rest.filter((entry) => entry !== undefined),
-								]),
+								pages,
+								reach: Math.max(reach, 1),
+								visible,
+								generation: (previous?.generation ?? 0) + 1,
 							} satisfies WindowState;
 						},
 		},

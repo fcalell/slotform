@@ -33,6 +33,7 @@ import {
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
+	extendWindow,
 	isStreamQuery,
 	retryOnce,
 	watchUnheld,
@@ -186,6 +187,9 @@ function readPort(client: QueryClient): ReadPort {
 		},
 		ensurePages(read, pages) {
 			return ensurePages(client, read, pages);
+		},
+		extend(read) {
+			return extendWindow(client, read);
 		},
 		settled(reads) {
 			return whenSettled(client.getQueryCache(), reads);
