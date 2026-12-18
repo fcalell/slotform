@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PluginRuntimeEntry } from "@slotform/api";
 import { api } from "@slotform/api";
 import { RESERVED_SLUGS, slugify } from "@slotform/api/lib/slugify";
@@ -8,6 +11,7 @@ import { literalToProps } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import type { cloudflare } from "@slotform/cloudflare";
 import { db } from "@slotform/db";
+import type { expo } from "@slotform/expo";
 import type { react } from "@slotform/react";
 import type { screens } from "@slotform/screens";
 import { defaultOrgStatements } from "./access.ts";
@@ -25,6 +29,31 @@ import {
 const cloudflareSlots = slotsOf<typeof cloudflare>("cloudflare");
 const reactSlots = slotsOf<typeof react>("react");
 const screensSlots = slotsOf<typeof screens>("screens");
+const expoSlots = slotsOf<typeof expo>("expo");
+
+function phoneModules(): string[] {
+	for (
+		let dir = dirname(
+			fileURLToPath(import.meta.resolve("@better-auth/expo/client")),
+		);
+		dirname(dir) !== dir;
+		dir = dirname(dir)
+	) {
+		const manifest = join(dir, "package.json");
+		if (!existsSync(manifest)) continue;
+		const pkg = JSON.parse(readFileSync(manifest, "utf8")) as {
+			name?: string;
+			peerDependencies?: Record<string, string>;
+		};
+		if (pkg.name !== "@better-auth/expo") continue;
+		return Object.keys(pkg.peerDependencies ?? {}).filter((name) =>
+			name.startsWith("expo-"),
+		);
+	}
+	throw new Error(
+		"auth: @better-auth/expo is not installed beside @slotform/auth.",
+	);
+}
 
 const SOURCE = "auth";
 
@@ -297,20 +326,30 @@ export const auth = plugin("auth", {
 			const cookiePrefixDefault = slugify(ctx.app.name);
 			return {
 				plugin: "auth",
-				ask: async ({ prompt }) => {
+				ask: async ({ prompt, plugins }) => {
 					const prefix = await prompt.text("Cookie prefix:", {
 						default: cookiePrefixDefault,
 					});
 					const organization = await prompt.confirm("Include organizations?");
+					const phone =
+						plugins.includes("expo") &&
+						(await prompt.confirm("Sign in from the phone app?", {
+							default: true,
+						}));
 					return {
 						cookies: { prefix },
 						organization,
+						...(phone ? { expo: true } : {}),
 					};
 				},
 			};
 		}),
 
 		cloudflareSlots.compatibilityFlags.contribute(() => "nodejs_compat"),
+
+		expoSlots.nativeModules.contribute(() =>
+			self.options.expo ? phoneModules() : undefined,
+		),
 
 		cloudflareSlots.bindings.contribute(() => [
 			{

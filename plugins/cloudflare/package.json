@@ -38,10 +38,10 @@
 	},
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
-		"@slotform/api": "workspace:^",
 		"smol-toml": "^1.9.1"
 	},
 	"devDependencies": {
+		"@slotform/api": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@slotform/vite": "workspace:^",
@@ -50,11 +50,15 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
+		"@slotform/api": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/vite": "workspace:^",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
+		"@slotform/api": {
+			"optional": true
+		},
 		"@slotform/screens": {
 			"optional": true
 		},

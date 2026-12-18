@@ -53,11 +53,23 @@ const schemaModules = slot.list<string>({
 	name: "schemaModules",
 });
 
-function withReexports(template: string, modules: string[]): string {
-	if (modules.length === 0) return template;
-	const end = template.indexOf("\n\n");
-	const lines = modules.map((m) => `export * from "${m}";`).join("\n");
-	return `${template.slice(0, end)}\n\n${lines}${template.slice(end)}`;
+const MODULE_HEAD =
+	/^(?:import\b[^;]*?["'][^"'\n]+["']|export \* from ["'][^"'\n]+["']);?[ \t]*$/gm;
+
+function withMissingReexports(
+	current: string,
+	modules: readonly string[],
+): string | null {
+	const missing = modules.filter(
+		(m) => !current.includes(`export * from ${JSON.stringify(m)}`),
+	);
+	if (missing.length === 0) return null;
+	const last = [...current.matchAll(MODULE_HEAD)].at(-1);
+	const lines = missing.map((m) => `export * from ${JSON.stringify(m)};`);
+	if (last === undefined) return `${lines.join("\n")}\n\n${current}`;
+	const at = last.index + last[0].length;
+	const gap = last[0].startsWith("import") ? "\n\n" : "\n";
+	return `${current.slice(0, at)}${gap}${lines.join("\n")}${current.slice(at)}`;
 }
 
 const cloudflareSlots = slotsOf<typeof cloudflare>("cloudflare");
@@ -466,9 +478,10 @@ export const db = plugin("db", {
 				const template = await readFile(ctx.template("schema.ts"), "utf8");
 				const modules = await ctx.resolve(self.slots.schemaModules);
 				return {
-					content: withReexports(template, modules),
+					content: withMissingReexports(template, modules) ?? template,
 					target: "src/schema/index.ts",
 					plugin: "db",
+					amend: (current: string) => withMissingReexports(current, modules),
 				};
 			}),
 

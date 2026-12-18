@@ -43,10 +43,10 @@
 	},
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
-		"@slotform/api": "workspace:^",
 		"@slotform/ui-core": "workspace:^"
 	},
 	"peerDependencies": {
+		"@slotform/api": "workspace:^",
 		"expo": "~58.0.25",
 		"expo-application": ">=58.0.0",
 		"react": "^19.3.0",
@@ -54,10 +54,13 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
-		"react": {
+		"@slotform/api": {
 			"optional": true
 		},
 		"expo-application": {
+			"optional": true
+		},
+		"react": {
 			"optional": true
 		},
 		"react-native": {
@@ -65,6 +68,7 @@
 		}
 	},
 	"devDependencies": {
+		"@slotform/api": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@types/node": "^26.6.6",
 		"@types/react": "^19.3.0",

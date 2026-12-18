@@ -23,7 +23,7 @@ export async function createScaffolds(
 	change: Change,
 	specs: readonly ScaffoldSpec[],
 	cwd: string,
-): Promise<string[]> {
+): Promise<{ created: string[]; edited: string[] }> {
 	const seen = new Map<string, string>();
 	for (const spec of specs) {
 		const prior = seen.get(spec.target);
@@ -36,15 +36,24 @@ export async function createScaffolds(
 		seen.set(spec.target, spec.plugin);
 	}
 	const created: string[] = [];
+	const edited: string[] = [];
 	for (const spec of specs) {
 		const target = insideProject(cwd, spec.target);
-		if (existsSync(target)) continue;
+		if (existsSync(target)) {
+			const current = readFileSync(target, "utf8");
+			const next = spec.amend?.(current) ?? null;
+			if (next !== null && next !== current) {
+				change.write(target, next);
+				edited.push(spec.target);
+			}
+			continue;
+		}
 		const content = spec.source
 			? await readFile(spec.source, "utf8")
 			: spec.content;
 		if (change.create(target, content)) created.push(spec.target);
 	}
-	return created;
+	return { created, edited };
 }
 
 export function announceCreated(created: readonly string[]): void {

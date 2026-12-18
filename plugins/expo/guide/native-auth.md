@@ -10,6 +10,11 @@ signing in.
 scheme (`<scheme>://` and `<scheme>://*`) and sets the session cookies to `sameSite: "none"`,
 since a phone client is always cross-site. The scheme is `app.json`'s `expo.scheme` ([the app's identity](./options.md#the-apps-identity)). In a separate server project without the Expo plugin, set `auth({ expo: { scheme } })` to match the phone app.
 
+`slotform add auth` in an app with `expo()` asks whether the phone signs in and, without a terminal,
+answers yes. With `expo: true` and `expo()` configured, auth installs the Expo modules
+`@better-auth/expo` needs (`expo-secure-store`, `expo-web-browser`, `expo-linking`, `expo-constants`,
+`expo-network`) at the SDK's versions, and the app config lists their config plugins.
+
 ## The client
 
 Build one auth client per server, from the [destination](./api-client.md#the-server) the app talks to,

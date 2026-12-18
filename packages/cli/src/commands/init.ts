@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, join, relative, sep } from "node:path";
@@ -9,6 +8,7 @@ import { cliSlots } from "../lib/cli-slots.ts";
 import { DEFAULT_CONFIG } from "../lib/command-router.ts";
 import { SlotformError } from "../lib/errors.ts";
 import { PLUGIN_NAMES, pluginPackage } from "../lib/first-party.ts";
+import { formatWritten } from "../lib/format.ts";
 import {
 	installRoot,
 	installSlotform,
@@ -199,32 +199,5 @@ export async function scaffold(
 		change.commit();
 	} catch (error) {
 		throw change.abandon(error, env);
-	}
-}
-
-function formatWritten(
-	dir: string,
-	files: string[],
-	env: NodeJS.ProcessEnv,
-): void {
-	if (files.length === 0) return;
-	const result = spawnSync(
-		"pnpm",
-		[
-			"exec",
-			"biome",
-			"check",
-			"--write",
-			"--files-ignore-unknown=true",
-			"--no-errors-on-unmatched",
-			...files,
-		],
-		{ cwd: dir, stdio: "inherit", env },
-	);
-	if (result.status !== 0) {
-		throw new SlotformError(
-			`biome check failed on the scaffold (exit ${result.status ?? "signal"}).`,
-			"INIT_FORMAT_FAILED",
-		);
 	}
 }

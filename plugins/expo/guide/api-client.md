@@ -20,7 +20,7 @@ A client of a separate server project (`api({ server })`, `node_modules/@slotfor
 
 ## The server
 
-`.slotform/native.ts`, generated, holds what the app knows of its server: `destinations`, the
+With `api()` configured, `.slotform/native.ts`, generated, holds what the app knows of its server: `destinations`, the
 server the app talks to now, starting at `EXPO_PUBLIC_API_URL` or, unset, the dev origin of the
 app's own target (`http://localhost:8787` on Cloudflare, the node server's port on Node; a client of
 another app's server has none and requires the variable); `rpcUrl(destination)`; `scheme`; and
@@ -28,6 +28,10 @@ another app's server has none and requires the variable); `rpcUrl(destination)`;
 time: never put a secret in one. An emulator reaches a dev origin on `localhost` through
 `adb reverse tcp:8787 tcp:8787` ([the render page](./phone-render.md)); a device on the LAN needs the
 variable set to the machine's LAN address.
+
+An app without `api()` has no server: no `.slotform/native.ts`, no `DestinationRoot` and no
+`src/lib/api.ts`, and it installs none of the server's packages. `src/lib/api.ts` is scaffolded once
+the app has both `api()` and `query()`.
 
 A destination (`@slotform/expo/client`) is one server and everything the app keeps for it:
 

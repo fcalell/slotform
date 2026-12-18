@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { api } from "@slotform/api";
+import type { api } from "@slotform/api";
+import type { EnvSpec } from "@slotform/api/types";
 import {
 	type ContributionCtx,
 	GENERATED_DIR,
@@ -67,26 +68,44 @@ const compatibilityDate = slot.value<string>({
 	seed: () => DEFAULT_COMPATIBILITY_DATE,
 });
 
-const worker = slot.value<WorkerHandlers | null>({
+const apiSlots = slotsOf<typeof api>("api");
+
+interface Served {
+	env: EnvSpec[];
+	routePrefixes: string[];
+	worker: WorkerHandlers | null;
+}
+
+const served = slot.value<Served>({
 	source: SOURCE,
-	name: "worker",
+	name: "served",
 	seed: async (ctx) => {
-		if (!ctx.has("api")) return null;
-		if ((await ctx.resolve(api.slots.workerSource)) === null) return null;
+		if (!ctx.has("api")) return { env: [], routePrefixes: [], worker: null };
+		const [env, routePrefixes, workerSource] = await Promise.all([
+			ctx.resolve(apiSlots.env),
+			ctx.resolve(apiSlots.routePrefixes),
+			ctx.resolve(apiSlots.workerSource),
+		]);
 		return {
-			queue: (await ctx.resolve(api.slots.queueHandler)) !== null,
-			scheduled: (await ctx.resolve(api.slots.scheduledHandler)) !== null,
+			env,
+			routePrefixes,
+			worker:
+				workerSource === null
+					? null
+					: {
+							queue: (await ctx.resolve(apiSlots.queueHandler)) !== null,
+							scheduled:
+								(await ctx.resolve(apiSlots.scheduledHandler)) !== null,
+						},
 		};
 	},
 });
 
 const wranglerInputs = {
 	bindings,
-	env: api.slots.env,
 	compatibilityDate,
 	compatibilityFlags,
-	routePrefixes: api.slots.routePrefixes,
-	worker,
+	served,
 };
 
 type WranglerInputs = {
@@ -121,12 +140,12 @@ function renderWrangler(
 		consumerWrangler: consumer,
 		payload: {
 			bindings: inp.bindings,
-			secrets: inp.env,
+			secrets: inp.served.env,
 			compatibilityDate: inp.compatibilityDate,
 			compatibilityFlags: inp.compatibilityFlags,
 			clientDir,
-			routePrefixes: inp.routePrefixes,
-			worker: inp.worker,
+			routePrefixes: inp.served.routePrefixes,
+			worker: inp.served.worker,
 			serve,
 		},
 		name: ctx.app.name,
@@ -171,7 +190,7 @@ const SLOTFORM_DEV_LINE =
 async function devVars(
 	ctx: ContributionCtx,
 ): Promise<{ content: string; missing: string[] }> {
-	const env = await ctx.resolve(api.slots.env);
+	const { env } = await ctx.resolve(served);
 	for (const e of env) assertEnvName(e.name);
 	const existing = (await ctx.fileExists(".dev.vars"))
 		? await ctx.readFile(".dev.vars")
@@ -218,7 +237,7 @@ export const cloudflare = plugin("cloudflare", {
 		emitArtifact(WRANGLER_CONFIG, self.slots.wranglerToml),
 
 		self.slots.bindings.contribute(async (ctx) => {
-			if ((await ctx.resolve(api.slots.routePrefixes)).length === 0) {
+			if ((await ctx.resolve(served)).routePrefixes.length === 0) {
 				return undefined;
 			}
 			return {
@@ -229,7 +248,7 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		self.slots.bindings.contribute(async (ctx) => {
-			if ((await ctx.resolve(worker))?.queue !== true) return undefined;
+			if ((await ctx.resolve(served)).worker?.queue !== true) return undefined;
 			return {
 				kind: "queue" as const,
 				binding: "QUEUE",
@@ -239,7 +258,7 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		cliSlots.initScaffolds.contribute(async (ctx) => {
-			const content = aggregateDevVars(await ctx.resolve(api.slots.env));
+			const content = aggregateDevVars((await ctx.resolve(served)).env);
 			if (content === null) return undefined;
 			return {
 				target: ".dev.vars",
@@ -261,23 +280,23 @@ export const cloudflare = plugin("cloudflare", {
 			};
 		}),
 
-		api.slots.envType.contribute(
+		apiSlots.envType.contribute(
 			(): TsTypeRef => ({ kind: "reference", name: "Env" }),
 		),
 
-		api.slots.devTargetOrigins.contribute((ctx) =>
+		apiSlots.devTargetOrigins.contribute((ctx) =>
 			ctx.app.origins !== undefined ? undefined : DEV_ORIGIN,
 		),
 
 		viteSlots.serverProxy.contribute(async (ctx) => {
-			const prefixes = await ctx.resolve(api.slots.routePrefixes);
-			return prefixes.map((path) => ({ path, target: DEV_ORIGIN }));
+			const { routePrefixes } = await ctx.resolve(served);
+			return routePrefixes.map((path) => ({ path, target: DEV_ORIGIN }));
 		}),
 
 		viteSlots.watchIgnored.contribute(() => "**/.wrangler/**"),
 
 		cliSlots.devProcesses.contribute(async (ctx) =>
-			(await ctx.resolve(worker)) === null
+			(await ctx.resolve(served)).worker === null
 				? undefined
 				: {
 						name: "wrangler",
@@ -299,13 +318,13 @@ export const cloudflare = plugin("cloudflare", {
 		),
 
 		screensSlots.serveTargets.contribute(async (ctx) => {
-			if ((await ctx.resolve(worker)) === null) return undefined;
+			if ((await ctx.resolve(served)).worker === null) return undefined;
 			const render = await ctx.resolve(self.slots.serveWranglerToml);
 			const require = createRequire(join(ctx.cwd, "package.json"));
 			const controls = require.resolve("@slotform/screens/serve");
 			const named = await ctx.resolve(screensSlots.serveControls);
 			const extra = named.map((spec) => require.resolve(spec));
-			const declared = await ctx.resolve(api.slots.env);
+			const declared = (await ctx.resolve(served)).env;
 			const devValues = `${SLOTFORM_DEV_LINE}${aggregateDevVars(declared) ?? ""}`;
 			const main = customMain(await consumerWrangler(ctx));
 			const entry = join(ctx.cwd, GENERATED_DIR, main ?? "worker.ts");
@@ -366,9 +385,8 @@ export const cloudflare = plugin("cloudflare", {
 			};
 		}),
 
-		api.slots.builtWorkerReadiness.contribute(async (ctx) => {
-			if ((await ctx.resolve(api.slots.workerSource)) === null)
-				return undefined;
+		apiSlots.builtWorkerReadiness.contribute(async (ctx) => {
+			if ((await ctx.resolve(served)).worker === null) return undefined;
 			const tsconfig = await ctx.resolve(cliSlots.workerTsconfig);
 			return () =>
 				builtWorkerReadiness({
