@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { api } from "@slotform/api";
@@ -560,6 +560,8 @@ export const screens = plugin("screens", {
 				findChrome(ctx.env);
 				await ctx.generate();
 				const started = Date.now();
+				const report = join(ctx.cwd, GENERATED_DIR, REVIEW_REPORT);
+				rmSync(report, { force: true });
 				try {
 					await run(
 						ctx.cwd,
@@ -570,6 +572,9 @@ export const screens = plugin("screens", {
 							"--config",
 							`${GENERATED_DIR}/${VITEST_CONFIG}`,
 							"--passWithNoTests",
+							"--reporter=default",
+							"--reporter=json",
+							`--outputFile.json=${GENERATED_DIR}/${REVIEW_REPORT}`,
 							...files,
 							...(flags.all || (requested && typeof flags.changed !== "string")
 								? []
@@ -582,6 +587,7 @@ export const screens = plugin("screens", {
 						],
 						{ ...ctx.env, ...selectionEnv(selection) },
 					);
+					reviewed(report, files);
 				} finally {
 					if (selection.shots) {
 						const taken = shotsSince(selection.shots, started);
@@ -596,5 +602,57 @@ export const screens = plugin("screens", {
 		},
 	},
 });
+
+const REVIEW_REPORT = "screens-review.json";
+
+interface ReviewReport {
+	numPassedTests: number;
+	numFailedTests: number;
+	numPendingTests: number;
+	numTodoTests: number;
+	testResults: {
+		name: string;
+		assertionResults: { fullName: string; status: string }[];
+	}[];
+}
+
+function reviewed(path: string, requested: readonly string[]): void {
+	if (!existsSync(path))
+		throw new Error(
+			"slotform screens test: the run wrote no report, so no case can be counted as reviewed",
+		);
+	const report = JSON.parse(readFileSync(path, "utf8")) as ReviewReport;
+	const executed = report.numPassedTests + report.numFailedTests;
+	const skipped = report.testResults.flatMap((file) =>
+		file.assertionResults
+			.filter((a) => a.status !== "passed" && a.status !== "failed")
+			.map((a) => a.fullName),
+	);
+	console.log(
+		`slotform screens test: ${report.testResults.length} story files, ${executed} cases executed (${report.numPassedTests} passed, ${report.numFailedTests} failed), ${skipped.length} not run`,
+	);
+	if (executed === 0)
+		throw new Error(
+			"slotform screens test: no case ran, and an empty review proves nothing. Name the screens with --screen, or pass --all",
+		);
+	const unrun = requested.filter(
+		(file) =>
+			!report.testResults.some(
+				(result) =>
+					result.name.endsWith(file) &&
+					result.assertionResults.some(
+						(a) => a.status === "passed" || a.status === "failed",
+					),
+			),
+	);
+	if (unrun.length > 0)
+		throw new Error(
+			`slotform screens test: no case of ${unrun.join(", ")} ran, though named with --screen`,
+		);
+	if (skipped.length > 0)
+		throw new Error(
+			`slotform screens test: ${skipped.length} selected case(s) did not run: ${skipped.join(", ")}`,
+		);
+}
 
 export type { PreviewGlobal } from "./types.ts";

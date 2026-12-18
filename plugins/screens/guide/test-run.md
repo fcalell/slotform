@@ -39,6 +39,8 @@ and width. Flags narrow it on each axis and combine freely; the run prints what 
 A change under the `src/` of a workspace package the app links, outside the directories its source
 exports serve, reruns every screen: it reaches no screen's module graph.
 
+**A run counts what ran.** It ends by printing the story files, the cases executed (passed and failed) and the cases not run, from the runner's report in `.slotform/screens-review.json`. It fails when no case ran (a `--changed` run that reaches no screen proves nothing: name the screens or pass `--all`), when a screen named with `--screen` ran no case, and when a selected case was skipped.
+
 **The narrowed run is the check.** Choose the narrowest run the diff allows:
 
 | The diff | Run |
