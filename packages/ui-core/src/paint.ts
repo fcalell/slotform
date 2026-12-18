@@ -47,11 +47,6 @@ export function scrambled(role: PaintRole): boolean {
 
 export const ticker = createTicker(() => tuned.tick);
 
-export function paintWait(elapsed: number): number {
-	if (elapsed < tuned.waitDelay) return 0;
-	return Math.max(0, tuned.waitDelay + tuned.waitMin - elapsed);
-}
-
 export const PAINT_ROWS = 4;
 
 export const PAINT_TURNS = ["you", "other"] as const;

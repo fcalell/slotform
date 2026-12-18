@@ -226,53 +226,6 @@ export function extendWindow(
 	return ask(client, read, { extend: true });
 }
 
-export function holdOf(client: QueryClient, elapsed: number): number {
-	const hold = client.getDefaultOptions().queries?.meta?.hold;
-	return typeof hold === "function"
-		? (hold as (e: number) => number)(elapsed)
-		: 0;
-}
-
-export function withHold(
-	client: QueryClient,
-	hold: ((elapsed: number) => number) | undefined,
-): QueryClient {
-	const defaults = client.getDefaultOptions();
-	if (hold && defaults.queries?.meta?.hold !== hold) {
-		client.setDefaultOptions({
-			...defaults,
-			queries: {
-				...defaults.queries,
-				meta: { ...defaults.queries?.meta, hold },
-			},
-		});
-	}
-	return client;
-}
-
-function held<T, P>(
-	queryFn: QueryFunction<T, QueryKey, P>,
-): QueryFunction<T, QueryKey, P> {
-	return async (ctx) => {
-		const first = ctx.client.getQueryData(ctx.queryKey) === undefined;
-		const start = Date.now();
-		const data = await queryFn(ctx);
-		if (!first) return data;
-		const wait = holdOf(ctx.client, Date.now() - start);
-		if (wait <= 0 || ctx.signal.aborted) return data;
-		await new Promise<void>((done) => {
-			const timer = setTimeout(finish, wait);
-			function finish(): void {
-				clearTimeout(timer);
-				ctx.signal.removeEventListener("abort", finish);
-				done();
-			}
-			ctx.signal.addEventListener("abort", finish);
-		});
-		return data;
-	};
-}
-
 export const isStreamQuery = (query: { meta?: Record<string, unknown> }) =>
 	query.meta?.stream === true;
 
@@ -341,14 +294,7 @@ export function read<T, E = unknown, Q = unknown>(
 			kind,
 			missing: how.missing ?? isNotFound,
 		});
-	if (isPagesOptions(options)) {
-		const pageFn = options.queryFn;
-		return bound({
-			...options,
-			...(typeof pageFn === "function" && { queryFn: held(pageFn) }),
-			_type: "infinite",
-		});
-	}
+	if (isPagesOptions(options)) return bound({ ...options, _type: "infinite" });
 	const queryFn = options.queryFn;
 	if (kind === "stream") {
 		const runs = stoppable(queryFn);
@@ -361,11 +307,7 @@ export function read<T, E = unknown, Q = unknown>(
 			{ stop: runs.stop },
 		);
 	}
-	const own =
-		typeof queryFn === "function"
-			? { ...options, queryFn: held(queryFn) }
-			: options;
-	return bound(own);
+	return bound(options);
 }
 
 /** A stream read whose value folds the chunks of `stream` from `initialValue` through `reducer`, written to its query as each arrives. `onDone` gets the whole value when the stream ends on its own, never after `stop` or a cancel. */

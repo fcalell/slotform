@@ -37,7 +37,6 @@ import {
 	isStreamQuery,
 	retryOnce,
 	watchUnheld,
-	withHold,
 	withRead,
 } from "@slotform/query/read";
 import { scoped as scopedBy, withScope } from "@slotform/query/scope";
@@ -76,7 +75,6 @@ declare module "@tanstack/react-query" {
 	interface Register {
 		queryMeta: {
 			reads?: readonly EntityName[];
-			hold?: (elapsed: number) => number;
 			reach?: Reach;
 		} & Record<string, unknown>;
 	}
@@ -222,14 +220,11 @@ function readPort(client: QueryClient): ReadPort {
 export interface QueryProviderProps {
 	client?: QueryClient;
 	listen?: QueryListeners;
-	hold?: (elapsed: number) => number;
 	children: ReactNode;
 }
 
 export function QueryProvider(props: QueryProviderProps) {
-	const [client] = useState(() =>
-		withHold(props.client ?? createQueryClient(), props.hold),
-	);
+	const [client] = useState(() => props.client ?? createQueryClient());
 	const [port] = useState(() => readPort(client));
 	const { listen } = props;
 	useEffect(() => (listen ? listenQueries(listen) : undefined), [listen]);

@@ -57,8 +57,7 @@ nothing of its own. In dev a read that fails with no data while a leaf draws it 
 it raises `console.error`: give its Pane, Section, Sheet or Form `read`. A read you hold with your
 own `useQuery` is not checked.
 
-A query made with `read()` (and a channel made with `channelRead`) holds its first answer once the
-paint has shown, until the paint has stood for the minimum (`QueryProvider hold`); a refetch or a
-later page is never held. A query built without `read()` is not held.
+An answer is written the moment it lands: the paint fades in only after `--wait-delay`, so a quick
+first answer never shows it, and no answer, preload or live snapshot waits on the paint.
 
 **Check:** `pnpm check` passes, and the screen paints, then shows its data under `pnpm dev`.

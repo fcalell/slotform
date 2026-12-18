@@ -47,8 +47,8 @@ The subpaths:
 - `@slotform/ui-core/same-by`: `sameBy`, a collection row's `memo` comparison (its item by value, the other props by identity), free of any framework.
 - `@slotform/ui-core/paint`: what a part draws while its data is not here, free of any framework:
   `paintText` (deterministic filler of a role's length), `painting` (a region over a painted item, a
-  throw painting the region), `PAINT_ROWS` and `PAINT_TURNS`, and `tuned` (the live `waitDelay`,
-  `actDelay` and `waitMin` a bench tunes, with `paintWait`, the minimum hold on a first load).
+  throw painting the region), `PAINT_ROWS` and `PAINT_TURNS`, and `tuned` (the live `waitDelay` and
+  `actDelay` a bench tunes).
 - `@slotform/ui-core/arrive`: `arrivals`, the keys a collection did not hold when it first drew,
   which fade in on their own.
 - `@slotform/ui-core/list-state`: what a collection decides before it draws, free of any framework:
