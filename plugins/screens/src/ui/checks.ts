@@ -3,6 +3,7 @@ import type { Preview } from "@storybook/react-vite";
 import { expect, inject } from "vitest";
 import { commands, page } from "vitest/browser";
 import { stateTag } from "../node/screens.ts";
+import "./host.ts";
 import { openedPart, slug } from "../slug.ts";
 import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
 import { aim, landed } from "./aim.ts";
@@ -20,14 +21,6 @@ declare module "vitest" {
 		screensShots: string;
 		screensFull: boolean;
 		screensOpen: string;
-	}
-}
-
-declare module "vitest/internal/browser" {
-	interface BrowserCommands {
-		press(x: number, y: number): Promise<void>;
-		key(name: string): Promise<void>;
-		rest(): Promise<void>;
 	}
 }
 

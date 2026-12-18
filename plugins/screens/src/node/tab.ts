@@ -54,6 +54,62 @@ function busyRequests(requests: Iterable<OpenRequest>, now: number): number {
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+const TESTER_PATH = "__vitest_test__";
+
+interface FrameTree {
+	frame: { id: string; url: string };
+	childFrames?: FrameTree[];
+}
+
+interface CdpAxValue {
+	value?: unknown;
+}
+
+interface CdpAxNode {
+	nodeId: string;
+	ignored: boolean;
+	role?: CdpAxValue;
+	name?: CdpAxValue;
+	description?: CdpAxValue;
+	value?: CdpAxValue;
+	properties?: { name: string; value: CdpAxValue }[];
+	parentId?: string;
+	childIds?: string[];
+}
+
+/** One node of Chromium's accessibility tree as assistive technology reads it: its role, name, description, value and states (`disabled`, `focused`, `busy`, `invalid`, `expanded`, `checked`, `required`, …), and its depth among the nodes it exposes. */
+export interface AxNode {
+	role: string;
+	name: string;
+	description: string;
+	value: string;
+	states: Record<string, string | number | boolean>;
+	depth: number;
+}
+
+function axNode(node: CdpAxNode, depth: number): AxNode {
+	const said = (value?: CdpAxValue) =>
+		value?.value === undefined ? "" : String(value.value);
+	const states: AxNode["states"] = {};
+	for (const property of node.properties ?? []) {
+		const value = property.value.value;
+		if (
+			typeof value === "string" ||
+			typeof value === "number" ||
+			typeof value === "boolean"
+		)
+			states[property.name] = value;
+	}
+	return {
+		role: said(node.role),
+		name: said(node.name),
+		description: said(node.description),
+		value: said(node.value),
+		states,
+		depth,
+	};
+}
+
 export class Tab {
 	touch = false;
 	readonly writes: string[] = [];
@@ -308,6 +364,32 @@ export class Tab {
 
 	async type(text: string): Promise<void> {
 		for (const char of text) await this.key(char);
+	}
+
+	async ax(): Promise<AxNode[]> {
+		const { frameTree } = await this.send<{ frameTree: FrameTree }>(
+			"Page.getFrameTree",
+		);
+		const tester = frameTree.frame.url.includes(TESTER_PATH)
+			? frameTree.childFrames?.[0]
+			: undefined;
+		const { nodes } = await this.send<{ nodes: CdpAxNode[] }>(
+			"Accessibility.getFullAXTree",
+			{ frameId: (tester ?? frameTree).frame.id },
+		);
+		const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+		const drawn: AxNode[] = [];
+		const walk = (node: CdpAxNode, depth: number) => {
+			const shown = !node.ignored;
+			if (shown) drawn.push(axNode(node, depth));
+			for (const id of node.childIds ?? []) {
+				const child = byId.get(id);
+				if (child) walk(child, shown ? depth + 1 : depth);
+			}
+		};
+		const root = nodes.find((node) => node.parentId === undefined);
+		if (root) walk(root, 0);
+		return drawn;
 	}
 
 	async offline(offline: boolean): Promise<void> {

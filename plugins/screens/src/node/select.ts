@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { PreviewGlobal } from "../types.ts";
-import { WIDTHS } from "../widths.ts";
+import { ASKABLE_WIDTHS, WIDTHS } from "../widths.ts";
 import { globalTag, screenTitle, stateTag } from "./screens.ts";
 
 export function parseList(value: unknown): string[] {
@@ -24,7 +24,8 @@ export function pick(flag: string, value: unknown, allowed: readonly string[]) {
 }
 
 export function parseWidths(value: unknown): number[] {
-	return pick("width", value, WIDTHS.map(String)).map(Number);
+	if (parseList(value).length === 0) return [...WIDTHS];
+	return pick("width", value, ASKABLE_WIDTHS.map(String)).map(Number);
 }
 
 export function globalExcludes(

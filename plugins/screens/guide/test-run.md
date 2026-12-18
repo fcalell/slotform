@@ -31,7 +31,7 @@ and width. Flags narrow it on each axis and combine freely; the run prints what 
 | --- | --- |
 | `--screen <list>` | the screens named, instead of those a changed file reaches: a route id (`/_app/deploys`) or a screen's title (`deploys`, `Screens/deploys`), comma separated |
 | `--state <list>` | some of `data`, `loading`, `error`, `empty`, `notFound` |
-| `--width <list>` | `320` or `1920` |
+| `--width <list>` | `320`, `768` (the tablet breakpoint) or `1920`; the default is `320,1920` |
 | `--mode <list>` | some of the app's modes (`light`, `dark`) |
 | `--changed <ref>` | the screens a file changed since the git ref reaches (a batch committed in a worktree runs `--changed master`); beside `--screen` it keeps only the named screens that file reaches |
 | `--all` | every screen |
@@ -51,3 +51,7 @@ exports serve, reruns every screen: it reaches no screen's module graph.
 | Something behind one width variant (`touch:`, `page-tablet:`, a breakpoint) | that width: `--width 320` for `touch:`, `--width 1920` for a `desktop:` or `wide:` |
 | A new screen | all its states, the default look: `--screen <it> --mode dark --width 320,1920` |
 | ui-core's tokens or theme, the app's CSS, a layout component (Shell, Panes, Pane, Section) or a dependency bump | the screens you are working on, `--screen a,b`; never every screen as a gate |
+
+## Plays that read the accessibility tree
+
+A story's play receives `loaded.host` (`StoryHost` from `@slotform/screens/host`) when the story runner runs it. `host.ax()` returns Chromium's accessibility tree as assistive technology reads it: role, name, description, value and states such as `disabled`, `focused`, `busy` and `invalid`. `host.key("Tab")` presses a real key, so focus moves as it would for a person. `host.width(px)` resizes the viewport during the interaction, which a play uses to cross a fit boundary in both directions. Storybook's viewer has no `host`, so a play that needs one fails in the viewer and passes in the runner.

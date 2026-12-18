@@ -1,4 +1,5 @@
 import { unpinGlobal } from "@slotform/screens/globals";
+import { storyHost } from "@slotform/screens/host";
 import { settle } from "@slotform/screens/settle";
 import type { Preview } from "@storybook/react-vite";
 import { userEvent } from "storybook/test";
@@ -22,6 +23,7 @@ const logged: string[] = [];
 const error = console.error;
 
 const preview: Preview = {
+	loaders: [() => ({ host: storyHost })],
 	beforeEach: async () => {
 		await page.viewport(inject("storyWidth"), window.innerHeight);
 		for (const pin of byViewport) {
