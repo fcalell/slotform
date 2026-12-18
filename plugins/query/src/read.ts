@@ -7,7 +7,7 @@ import { isNotFound } from "@slotform/api/client";
 import {
 	dev,
 	heldStandIn,
-	isPagesOptions,
+	type Observed,
 	type Page,
 	placeholderData,
 	type Read,
@@ -226,6 +226,38 @@ export function extendWindow(
 	return ask(client, read, { extend: true });
 }
 
+type QueryOptionsOf = UseQueryOptions<unknown, unknown, unknown, QueryKey>;
+
+type PagesOptionsOf = UseInfiniteQueryOptions<
+	unknown,
+	unknown,
+	InfiniteData<unknown>,
+	QueryKey,
+	unknown
+>;
+
+/** A read's options as `read()` made them: a query's, which a pages read's are too by key and function. */
+export function queryOptionsOf(read: Read<unknown>): QueryOptionsOf {
+	return read.options as QueryOptionsOf;
+}
+
+/** A pages read's options as `read()` made them, infinite-query options. */
+export function pagesOptionsOf(read: Read<unknown>): PagesOptionsOf {
+	if (read.kind !== "pages") {
+		throw new Error(`The read ${read.key} is not a pages read.`);
+	}
+	return read.options as PagesOptionsOf;
+}
+
+/** The options a read is observed with: its own, standing in its stand-in while it has no answer, and redrawing nothing where only mounted. */
+export function observedOptions(observed: Observed): QueryOptionsOf {
+	return {
+		...queryOptionsOf(observed.read),
+		...(observed.standIn && { placeholderData: observed.standIn }),
+		...(observed.silent && { notifyOnChangeProps: [] }),
+	};
+}
+
 export const isStreamQuery = (query: { meta?: Record<string, unknown> }) =>
 	query.meta?.stream === true;
 
@@ -288,13 +320,13 @@ export function read<T, E = unknown, Q = unknown>(
 	how: ReadHow<T, Q> = {},
 ): Read<T, Q> | StreamRead<T, Q> {
 	const kind = how.kind ?? "query";
-	const bound = (readOptions: ReadOptions) =>
+	const bound = <O extends ReadOptions>(readOptions: O) =>
 		readOf<T, Q>(readOptions, hashKey(readOptions.queryKey), {
 			...how,
 			kind,
 			missing: how.missing ?? isNotFound,
 		});
-	if (isPagesOptions(options)) return bound({ ...options, _type: "infinite" });
+	if (kind === "pages") return bound(options);
 	const queryFn = options.queryFn;
 	if (kind === "stream") {
 		const runs = stoppable(queryFn);

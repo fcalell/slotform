@@ -1,10 +1,7 @@
-import {
-	isPagesOptions,
-	readsOf,
-	type Selection,
-} from "@slotform/ui-core/read";
+import { readsOf, type Selection } from "@slotform/ui-core/read";
 import type { QueryClient } from "@tanstack/react-query";
 import { skipToken } from "@tanstack/react-query";
+import { pagesOptionsOf, queryOptionsOf } from "./read.ts";
 
 export function preload(
 	client: QueryClient,
@@ -14,7 +11,7 @@ export function preload(
 	for (const r of selections.flatMap(readsOf)) {
 		if (seen.has(r.key)) continue;
 		seen.add(r.key);
-		const { options } = r;
+		const options = queryOptionsOf(r);
 		if (
 			r.kind === "stream" ||
 			options.queryFn === skipToken ||
@@ -22,8 +19,8 @@ export function preload(
 		) {
 			continue;
 		}
-		void (isPagesOptions(options)
-			? client.prefetchInfiniteQuery(options)
+		void (r.kind === "pages"
+			? client.prefetchInfiniteQuery(pagesOptionsOf(r))
 			: client.prefetchQuery(options));
 	}
 }

@@ -35,6 +35,9 @@ import {
 	ensurePages,
 	extendWindow,
 	isStreamQuery,
+	observedOptions,
+	pagesOptionsOf,
+	queryOptionsOf,
 	retryOnce,
 	watchUnheld,
 	withRead,
@@ -47,15 +50,23 @@ import {
 	type QueryOf,
 	type Read,
 	type Selection,
+	type WindowState,
 } from "@slotform/ui-core/read";
 import type { ScopeIds } from "@slotform/ui-core/scope";
 import {
+	keepPreviousData,
 	MutationCache,
 	QueryClient,
 	type QueryClientConfig,
 	QueryClientProvider,
 	type SkipToken,
+	skipToken,
+	type UseMutationOptions,
+	type UseQueryOptions,
+	useInfiniteQuery,
+	useMutation,
 	useQueries,
+	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -169,8 +180,43 @@ export function scoped<U extends object>(utils: U, scope: ScopeIds): U {
 	return scopedBy(utils, scope, SCHEMA);
 }
 
+const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
+	queryKey: ["slotform", "window", "idle"],
+	queryFn: skipToken,
+};
+
 function readPort(client: QueryClient): ReadPort {
 	return {
+		useReads(observed, combine) {
+			return useQueries({ queries: observed.map(observedOptions), combine });
+		},
+		useWindowState(read) {
+			const query = useQuery({
+				...(read ? queryOptionsOf(read) : IDLE),
+				enabled: false,
+				placeholderData: keepPreviousData,
+			});
+			return {
+				state: query.data as WindowState | undefined,
+				kept: query.isPlaceholderData,
+			};
+		},
+		useNextPage(read) {
+			const query = useInfiniteQuery({
+				...pagesOptionsOf(read),
+				enabled: false,
+			});
+			return {
+				next: query.hasNextPage,
+				fetching: query.isFetchingNextPage,
+				failed: query.isFetchNextPageError,
+				fetch: () => query.fetchNextPage(),
+			};
+		},
+		useSend<I, O>(options: object | undefined) {
+			return useMutation((options ?? {}) as UseMutationOptions<O, Error, I>)
+				.mutateAsync;
+		},
 		fetchingNext(read) {
 			return (
 				client.getQueryCache().find({ queryKey: read.options.queryKey })?.state
@@ -252,7 +298,7 @@ export function useRead<T>(selection: Selection<T>): T | undefined {
 		[plan],
 	);
 	return useQueries({
-		queries: plan.reads.map((r) => r.options),
+		queries: plan.reads.map(queryOptionsOf),
 		combine,
 	});
 }

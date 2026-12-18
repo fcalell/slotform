@@ -1,9 +1,30 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { type Issue, Unreached } from "../acts.ts";
 import type { Can, ProcedureSchema } from "../form.ts";
-import type { Read, Selection } from "../read.ts";
+import type {
+	More,
+	Observed,
+	Read,
+	ReadAnswer,
+	Selection,
+	WindowState,
+} from "../read.ts";
 
 export interface ReadPort {
+	/** A hook: observes the reads, each standing in its stand-in while it has no answer and mounted without redrawing where `silent`, and answers `combine` over their answers in order. */
+	useReads: <R>(
+		observed: readonly Observed[],
+		combine: (answers: readonly ReadAnswer[]) => R,
+	) => R;
+	/** A hook: a window read's state, observed without fetching, the previous query's kept (`kept`) until the new one has its first page. */
+	useWindowState: (read: Read<unknown> | undefined) => {
+		state: WindowState | undefined;
+		kept: boolean;
+	};
+	/** A hook: a pages read's next page, observed without fetching. */
+	useNextPage: (read: Read<unknown>) => More;
+	/** A hook: the send of the mutation the binding's options describe, its promise settling with the mutation. */
+	useSend: <I, O>(options: object | undefined) => (input: I) => Promise<O>;
 	/** Whether the read's fetch running now is its next page's. */
 	fetchingNext: (read: Read<unknown>) => boolean;
 	/** Fetches the read again; settles when the refetch does. */
@@ -39,6 +60,14 @@ function unbound(what: string): never {
 }
 
 const UNBOUND: ReadPort = {
+	useReads: (observed, combine) =>
+		observed.length === 0
+			? combine([])
+			: unbound(`The read ${observed[0]?.read.key}`),
+	useWindowState: (read) =>
+		read ? unbound(`The read ${read.key}`) : { state: undefined, kept: false },
+	useNextPage: (read) => unbound(`The read ${read.key}`),
+	useSend: () => () => unbound("A form's send"),
 	fetchingNext: (read) => unbound(`The read ${read.key}`),
 	retry: (read) => unbound(`The read ${read.key}`),
 	ensurePages: (read) => unbound(`The read ${read.key}`),
