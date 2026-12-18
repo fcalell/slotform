@@ -6,7 +6,6 @@ import { Change } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import {
 	appendPluginCall,
-	mergePluginOptions,
 	planConfigEdit,
 	removePluginCall,
 } from "../lib/config-writer.ts";
@@ -83,21 +82,25 @@ export async function add(
 		});
 		const addedNames = selection.added.map((c) => c.plugin.name);
 		const kept = selection.project.plugins;
-		const edited = await planConfigEdit(current.config, (ast) => {
-			for (const plugin of selection.displaced) {
-				removePluginCall(ast, current.config, plugin.package);
-			}
-			for (const { plugin, answers } of selection.amended) {
-				mergePluginOptions(ast, current.config, plugin.package, answers);
-			}
-			for (const candidate of selection.added) {
-				appendPluginCall(ast, current.config, {
-					from: candidate.plugin.package,
-					imported: candidate.imported,
-					options: candidate.answers,
-				});
-			}
-		});
+		const edited = await planConfigEdit(
+			current.config,
+			(ast) => {
+				for (const plugin of selection.displaced) {
+					removePluginCall(ast, current.config, plugin.package);
+				}
+				for (const candidate of selection.added) {
+					appendPluginCall(ast, current.config, {
+						from: candidate.plugin.package,
+						imported: candidate.imported,
+						options: candidate.answers,
+					});
+				}
+			},
+			selection.amended.map(({ plugin, answers }) => ({
+				pkg: plugin.package,
+				options: answers,
+			})),
+		);
 
 		const source = formattedSource(cwd, current.config, edited, env);
 		const drop = droppedPackages(cwd, selection.displaced, kept);

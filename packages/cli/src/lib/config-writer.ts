@@ -16,9 +16,13 @@ interface ConfigAst {
 export async function planConfigEdit(
 	path: string,
 	mutate: (ast: ConfigAst) => void | Promise<void>,
+	merges: readonly OptionsMerge[] = [],
 ): Promise<string> {
 	try {
-		const source = await readFile(path, "utf8");
+		const source = merges.reduce(
+			(text, merge) => spliced(text, path, merge),
+			await readFile(path, "utf8"),
+		);
 		const mod = parseModule(source);
 		const config = getConfigObject(mod, path);
 		await mutate({ mod, config });
@@ -156,32 +160,88 @@ function pluginCall(
 	return matches[0] ?? 0;
 }
 
-export function mergePluginOptions(
-	{ mod, config }: ConfigAst,
-	path: string,
-	pkg: string,
-	options: Record<string, unknown>,
-): void {
-	const plugins = pluginsArray(config, path);
-	const call = plugins[pluginCall(mod, plugins, path, pkg)];
-	if (!isRecord(call) || !Array.isArray(call.$args)) {
+/** A plugin call's options to merge into its object literal: replaced values and new keys spliced into the source text, so the formatter sees the properties as the author laid them out. */
+export interface OptionsMerge {
+	pkg: string;
+	options: Record<string, unknown>;
+}
+
+interface Located {
+	start: number;
+	end: number;
+}
+
+interface CallNode extends Located {
+	arguments: (Located & {
+		type: string;
+		properties?: (Located & {
+			key?: { name?: string; value?: unknown };
+			value?: Located;
+		})[];
+	})[];
+}
+
+function spliced(source: string, path: string, merge: OptionsMerge): string {
+	const mod = parseModule(source, { tabWidth: 1 });
+	const plugins = pluginsArray(getConfigObject(mod, path), path);
+	const call = plugins[pluginCall(mod, plugins, path, merge.pkg)];
+	if (!isRecord(call) || !isRecord(call.$ast)) {
 		throw new EditConfigError(
 			path,
-			`the call bound to ${pkg} is not a plain call`,
+			`the call bound to ${merge.pkg} is not a plain call`,
 		);
 	}
-	const [first] = call.$args;
+	const node = call.$ast as unknown as CallNode;
+	const [first] = node.arguments;
+	const edits: { at: number; to: number; text: string }[] = [];
 	if (first === undefined) {
-		call.$args.push(builders.raw(JSON.stringify(options)));
-		return;
-	}
-	if (!isRecord(first) || first.$type !== "object") {
-		throw new EditConfigError(
-			path,
-			`the options of the call bound to ${pkg} are not an object literal`,
+		edits.push({
+			at: node.end - 1,
+			to: node.end - 1,
+			text: JSON.stringify(merge.options),
+		});
+	} else {
+		if (first.type !== "ObjectExpression" || !first.properties) {
+			throw new EditConfigError(
+				path,
+				`the options of the call bound to ${merge.pkg} are not an object literal`,
+			);
+		}
+		const named = new Map(
+			first.properties.map((property) => [
+				String(property.key?.name ?? property.key?.value),
+				property,
+			]),
 		);
+		const fresh: string[] = [];
+		for (const [key, value] of Object.entries(merge.options)) {
+			const held = named.get(key)?.value;
+			if (held) {
+				edits.push({
+					at: held.start,
+					to: held.end,
+					text: JSON.stringify(value),
+				});
+			} else {
+				fresh.push(`${JSON.stringify(key)}: ${JSON.stringify(value)}`);
+			}
+		}
+		if (fresh.length > 0) {
+			const last = first.properties.at(-1);
+			const at = last ? last.end : first.start + 1;
+			edits.push({
+				at,
+				to: at,
+				text: `${last ? ", " : ""}${fresh.join(", ")}`,
+			});
+		}
 	}
-	Object.assign(first, options);
+	return edits
+		.sort((a, b) => b.at - a.at)
+		.reduce(
+			(text, edit) => text.slice(0, edit.at) + edit.text + text.slice(edit.to),
+			source,
+		);
 }
 
 export function removePluginCall(
