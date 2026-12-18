@@ -21,11 +21,13 @@ const byViewport = previewGlobals.flatMap((g) =>
 );
 const logged: string[] = [];
 const error = console.error;
+let height = 0;
 
 const preview: Preview = {
 	loaders: [() => ({ host: storyHost })],
 	beforeEach: async () => {
-		await page.viewport(inject("storyWidth"), window.innerHeight);
+		height ||= window.innerHeight;
+		await page.viewport(inject("storyWidth"), height);
 		for (const pin of byViewport) {
 			unpinGlobal(pin.name);
 			document.documentElement.removeAttribute(pin.attribute);
@@ -37,13 +39,13 @@ const preview: Preview = {
 		};
 	},
 	afterEach: async ({ canvasElement, parameters }) => {
-		const { innerWidth, innerHeight } = window;
+		const width = inject("storyWidth");
 		const shots = inject("storyShots");
 		try {
 			await settle(true);
-			const height = Math.ceil(canvasElement.getBoundingClientRect().height);
-			if (height > innerHeight) {
-				await page.viewport(innerWidth, height);
+			const drawn = Math.ceil(canvasElement.getBoundingClientRect().height);
+			if (innerWidth !== width || innerHeight !== height || drawn > height) {
+				await page.viewport(width, Math.max(drawn, height));
 				await settle(false);
 			}
 			if (shots)
@@ -55,7 +57,7 @@ const preview: Preview = {
 			await userEvent.keyboard("{Escape}");
 			await settle(false);
 			console.error = error;
-			await page.viewport(innerWidth, innerHeight);
+			await page.viewport(width, height);
 		}
 		if (logged.length > 0) throw new Error(logged.join("\n"));
 	},

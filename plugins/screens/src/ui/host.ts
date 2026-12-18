@@ -20,10 +20,13 @@ export interface StoryHost {
 	key(name: string): Promise<void>;
 	/** Resizes the viewport to this width, keeping its height. */
 	width(px: number): Promise<void>;
+	/** Resizes the viewport to this width and height: a short landscape, or a turn of the device that swaps them. The runner gives the next story its own size back. */
+	size(width: number, height: number): Promise<void>;
 }
 
 export const storyHost: StoryHost = {
 	ax: () => commands.ax(),
 	key: (name) => commands.key(name),
 	width: (px) => page.viewport(px, window.innerHeight),
+	size: (width, height) => page.viewport(width, height),
 };
