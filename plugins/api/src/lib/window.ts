@@ -5,7 +5,7 @@ import type {
 	SQLiteSelect,
 	SQLiteTable,
 } from "drizzle-orm/sqlite-core";
-import { ApiError } from "../error.ts";
+import { refuse } from "../operation.ts";
 import {
 	clampLimit,
 	type Direction,
@@ -67,9 +67,7 @@ function orders<K extends string>(
 	if (sort) {
 		const found = sortOf(sort.column, options.sorts, idColumn);
 		if (!found) {
-			throw new ApiError("BAD_REQUEST", {
-				message: `Cannot sort by ${sort.column}`,
-			});
+			throw refuse(`Cannot sort by ${sort.column}`, { reason: "invalid" });
 		}
 		return [{ column: found, direction: sort.direction }];
 	}

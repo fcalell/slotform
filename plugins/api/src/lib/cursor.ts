@@ -16,7 +16,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import { ApiError } from "../error.ts";
+import { refuse } from "../operation.ts";
 import { DEFAULT_LIMIT, LIMIT_CEILING } from "./limits.ts";
 
 export { DEFAULT_LIMIT, LIMIT_CEILING } from "./limits.ts";
@@ -89,8 +89,7 @@ export function decodeCursor(cursor: string): {
 	values: CursorValue[];
 	id: string;
 } {
-	const malformed = () =>
-		new ApiError("BAD_REQUEST", { message: "Invalid cursor" });
+	const malformed = () => refuse("Invalid cursor", { reason: "invalid" });
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(fromBase64(cursor));
@@ -143,9 +142,7 @@ function orderOf(options: PageOptions<unknown, string>): Order[] {
 	if (sort) {
 		const found = sortOf(sort.column, options.sorts, idColumn);
 		if (!found || !isColumn(found)) {
-			throw new ApiError("BAD_REQUEST", {
-				message: `Cannot sort by ${sort.column}`,
-			});
+			throw refuse(`Cannot sort by ${sort.column}`, { reason: "invalid" });
 		}
 		return [{ column: found, direction: sort.direction }];
 	}
@@ -201,7 +198,7 @@ function segments(
 		cursor.values.length !== orders.length ||
 		orders.some((order, at) => !fits(order.column, cursor.values[at] ?? null))
 	) {
-		throw new ApiError("BAD_REQUEST", { message: "Invalid cursor" });
+		throw refuse("Invalid cursor", { reason: "invalid" });
 	}
 	const steps = [
 		...orders.map((order, at) => ({

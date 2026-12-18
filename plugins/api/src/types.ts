@@ -1,17 +1,26 @@
 import type { Client } from "@orpc/client";
+import type { Exposure, OperationKind } from "./operation.ts";
 
-export interface Procedure<
+/** A query or mutation as `procedure(...)...query()` or `.mutation()` defines it: its client input, result, scope key, kind, decision and exposure, as types. */
+export interface Operation<
 	TInput = unknown,
 	TOutput = unknown,
 	TScope extends string = string,
+	TKind extends OperationKind = OperationKind,
+	TDecision = unknown,
+	TExpose extends Exposure = Exposure,
 > {
-	readonly __brand: "Procedure";
+	readonly __brand: "Operation";
 	readonly __input: TInput;
 	readonly __output: TOutput;
 	readonly __scope: TScope;
+	readonly __kind: TKind;
+	readonly __decision: TDecision;
+	readonly __expose: TExpose;
 }
+
 export type Router = {
-	[key: string]: Procedure<unknown, unknown> | Router;
+	[key: string]: Operation | Router;
 };
 
 type ClientCall<TInput, TOutput> = Client<
@@ -21,8 +30,20 @@ type ClientCall<TInput, TOutput> = Client<
 	Error
 >;
 
+type ClientExposed<T> = {
+	[K in keyof T as T[K] extends Operation
+		? T[K]["__expose"] extends { client: true }
+			? K
+			: never
+		: T[K] extends Record<string, unknown>
+			? keyof ClientExposed<T[K]> extends never
+				? never
+				: K
+			: never]: T[K];
+};
+
 export type RouterClient<T> = {
-	[K in keyof T]: T[K] extends Procedure<infer TIn, infer TOut>
+	[K in keyof ClientExposed<T>]: T[K] extends Operation<infer TIn, infer TOut>
 		? ClientCall<TIn, TOut>
 		: T[K] extends Record<string, unknown>
 			? RouterClient<T[K]>
@@ -40,7 +61,11 @@ type ScopeOptional<TIn, TScope extends string> = [TScope] extends [never]
 		: TIn;
 
 export type ScopedRouterClient<T> = {
-	[K in keyof T]: T[K] extends Procedure<infer TIn, infer TOut, infer TScope>
+	[K in keyof ClientExposed<T>]: T[K] extends Operation<
+		infer TIn,
+		infer TOut,
+		infer TScope
+	>
 		? ClientCall<ScopeOptional<TIn, TScope>, TOut>
 		: T[K] extends Record<string, unknown>
 			? ScopedRouterClient<T[K]>

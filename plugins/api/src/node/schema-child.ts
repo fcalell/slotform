@@ -1,7 +1,7 @@
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { routerSchema } from "../schema.ts";
+import { clientSchema } from "../execute.ts";
 import { PROCEDURE_FILE, WORKER_FILE } from "./types.ts";
 
 const [cwd] = process.argv.slice(2);
@@ -20,7 +20,7 @@ try {
 	const { default: worker } = (await import(
 		pathToFileURL(join(cwd, WORKER_FILE)).href
 	)) as { default: { _router: unknown } };
-	process.stdout.write(JSON.stringify(routerSchema(worker._router)));
+	process.stdout.write(JSON.stringify(clientSchema(worker._router)));
 } catch (error) {
 	process.stderr.write(
 		error instanceof Error ? (error.stack ?? error.message) : String(error),

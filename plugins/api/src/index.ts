@@ -85,6 +85,7 @@ const MCP_FILE = "src/worker/mcp.ts";
 
 const QUEUE_FILE = "src/worker/queue.ts";
 const SCHEDULED_FILE = "src/worker/scheduled.ts";
+const POLICY_FILE = "src/worker/policy.ts";
 
 const MIDDLEWARE_FILE = "src/worker/middleware.ts";
 const CONTEXT_MIDDLEWARE_FILE = "src/worker/middleware.context.ts";
@@ -234,6 +235,8 @@ const scheduledHandler = handlerMount(
 	SCHEDULED_FILE,
 	"scheduled",
 );
+
+const policyHandler = handlerMount("policyHandler", POLICY_FILE, "policy");
 
 const corsOrigins = slot.list<string>({
 	source: SOURCE,
@@ -435,6 +438,7 @@ const workerSource = slot.derived({
 		mcp: mcpMount,
 		queue: queueHandler,
 		scheduled: scheduledHandler,
+		policy: policyHandler,
 		callbacks,
 	},
 	compute: (inp): string | null => {
@@ -449,6 +453,7 @@ const workerSource = slot.derived({
 			mcp: inp.mcp,
 			queue: inp.queue,
 			scheduled: inp.scheduled,
+			policy: inp.policy,
 			callbacks: inp.callbacks,
 		};
 		return aggregateWorker(payload);
@@ -546,6 +551,7 @@ export const api = plugin("api", {
 		mcpMount,
 		queueHandler,
 		scheduledHandler,
+		policyHandler,
 		corsOrigins,
 		devCorsOrigins,
 		devTargetOrigins,
@@ -616,6 +622,14 @@ export const api = plugin("api", {
 					source: importSource(SCHEDULED_FILE),
 					default: mount.identifier,
 				};
+			},
+		),
+
+		self.slots.workerImports.contribute(
+			async (ctx): Promise<TsImportSpec | undefined> => {
+				const mount = await ctx.resolve(self.slots.policyHandler);
+				if (!mount) return undefined;
+				return { source: importSource(POLICY_FILE), default: mount.identifier };
 			},
 		),
 
@@ -708,6 +722,5 @@ export const api = plugin("api", {
 	],
 });
 
-export { ApiError } from "./error.ts";
 export type { CallbackSpec, PluginRuntimeEntry } from "./node/types.ts";
 export type { Middleware } from "./procedure.ts";

@@ -34,6 +34,7 @@ export interface WorkerPayload {
 	mcp: { identifier: string; name: string } | null;
 	queue: { identifier: string } | null;
 	scheduled: { identifier: string } | null;
+	policy: { identifier: string } | null;
 	callbacks: Record<string, CallbackSpec>;
 }
 
