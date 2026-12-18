@@ -81,6 +81,7 @@ function Requests() {
 					chosen={{
 						count,
 						of: total,
+						members: picked,
 						noun: "requests",
 						onAll: (all) =>
 							setPicked(all ? { query, except: [] } : { ids: [] }),

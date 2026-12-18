@@ -39,7 +39,7 @@ A `Picker` option's `blocked` takes a selection too, as its `label` and `line` d
 | Prop | Is |
 | --- | --- |
 | `acts` | `BarAct`s, each an `Act` or a `LinkAct` with its `key`, in reading and Tab order; the one `primary` act is filled, and equal choices have none; a `LinkAct` (a Back, a way home) is a quiet anchor; any act may wait on a read ([above](#a-blocked-act-from-a-read)), painting or ending alone |
-| `chosen` | `{ count, of, noun?, onAll? }`: the bar is a chosen bar ([the chosen bar](#the-chosen-bar)) |
+| `chosen` | `{ count, of, members, noun?, onAll? }`: the bar is a chosen bar ([the chosen bar](#the-chosen-bar)) |
 | `pending` | `{ sentence, until?, act? }`: the server works on a decision, and a pending bar stands in the bar's place at the bar's height, so nothing below it moves; `until` fills a track toward the end and shows the time left (unset, a spinner turns), and `act` is the one hairline act beside it |
 
 ```tsx
@@ -65,6 +65,7 @@ An `ActionBar` with `chosen` in the `Pane`'s `foot` holds the acts that apply to
 | --- | --- |
 | `count` | the rows ticked |
 | `of` | the rows that can be ticked, yours to count |
+| `members` | which rows are ticked, as the acts apply them: the ids, or the query with its exceptions (`Picked`). Every act in the bar is bound to it, so a confirmation open while it changes is withdrawn even at the same count, and the changed rows are reviewed afresh |
 | `noun` | a plural word naming them: "N of M promotable chosen" |
 | `onAll` | hears the set to choose: `true` for every row that can be ticked, `false` for none |
 

@@ -37,6 +37,8 @@ export interface ActText {
 	quiet?: boolean;
 	/** Asked before the act runs, as a decision its holder owns: declined, withdrawn because the act's terms changed or it left, or impossible to show, nothing runs; the last says why. */
 	confirm?: Decision;
+	/** What a callback act applies to beyond its words, which its confirmation is bound to as a sent act's is to its input: the destination a move goes to (`{ to: "done" }`). A confirmation open while it changes is withdrawn. A chosen bar binds its acts to its `members` itself. */
+	subject?: unknown;
 	/** A sentence toasted once the act resolves. */
 	done?: string;
 	/** The route gone to once the act resolves, after `done`. */
