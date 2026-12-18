@@ -9,7 +9,11 @@ import { cliSlots } from "../lib/cli-slots.ts";
 import { DEFAULT_CONFIG } from "../lib/command-router.ts";
 import { SlotformError } from "../lib/errors.ts";
 import { PLUGIN_NAMES, pluginPackage } from "../lib/first-party.ts";
-import { slotformWorkspaceRoot } from "../lib/install.ts";
+import {
+	installRoot,
+	installSlotform,
+	slotformWorkspaceRoot,
+} from "../lib/install.ts";
 import { cliManifest } from "../lib/manifest.ts";
 import {
 	applyScaffold,
@@ -205,6 +209,9 @@ export async function scaffold(
 		if (claude !== null) change.write(join(dir, "CLAUDE.md"), claude);
 		written.push(...(await applyScaffold(change, project, names)));
 		if (written.length > 0) log.success(`Created: ${written.join(", ")}`);
+		change.install(installRoot(dir), [join(dir, "package.json")], () =>
+			installSlotform(dir, env),
+		);
 		regenerateFresh(DEFAULT_CONFIG, dir, env);
 		formatWritten(dir, written, env);
 		change.commit();

@@ -7,7 +7,7 @@ import { getTableColumns, getTableName } from "drizzle-orm";
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { SeedEntry } from "../orm.ts";
 import { BUSY_TIMEOUT, FOREIGN_KEYS } from "../sqlite/pragmas.ts";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { DbSettings } from "../types.ts";
 import { sqliteFile } from "./push.ts";
 import { openSqlite } from "./sqlite.ts";
 import { type D1Store, executeSqlFile, queryD1 } from "./wrangler.ts";
@@ -377,7 +377,7 @@ function sqliteQuery(db: Database.Database): Query {
 
 function readStore(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	store: SeedStore,
 	specs: TableSeedSpec[],
@@ -418,7 +418,7 @@ function d1Store(store: SeedStore): D1Store {
 /** The seed's effect on one store, read once: what each table receives and, when `prune` is asked, how many rows it would delete there and what those deletions do through foreign keys. Null without `src/schema/seed.ts`. */
 export async function planSeed(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	store: SeedStore,
 	{ prune }: { prune: boolean },
@@ -495,7 +495,7 @@ export function seedDeletes(plan: SeedPlan): number {
 
 export async function executeSeed(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	store: SeedStore,
 	plan: SeedPlan,

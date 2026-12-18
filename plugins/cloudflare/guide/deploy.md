@@ -32,7 +32,7 @@ one account. Page: [wrangler](./wrangler.md).
 
 ## 2. Point at real resources
 
-`db({ dialect: "d1", databaseId })` holds the remote database's id, never a placeholder. A route
+`db({ databaseId })` holds the remote database's id, never a placeholder. A route
 or a custom domain goes in the root `wrangler.toml` as `[[routes]]`. With `src/worker/queue.ts`, create
 the app's queue once before the first deploy, under the name `slotform generate` writes as the `queue`
 in `.slotform/wrangler.toml` (`app.name` lowercased, every other character run a `-`):

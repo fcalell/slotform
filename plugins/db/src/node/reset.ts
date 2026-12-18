@@ -1,5 +1,5 @@
 import { existsSync, rmSync } from "node:fs";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { DbSettings } from "../types.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import { sqliteFile } from "./push.ts";
 import { openSqlite } from "./sqlite.ts";
@@ -40,7 +40,7 @@ function dropAll(objects: StoredObject[]): string {
 
 export async function resetLocal(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	approve: (plan: string[]) => Promise<boolean>,
 ): Promise<boolean> {
@@ -65,7 +65,6 @@ export async function resetLocal(
 			return true;
 		}
 		const databaseId = options.databaseId;
-		if (!databaseId) throw new Error("Cannot reset: no databaseId configured");
 		const objects = queryD1(
 			cwd,
 			options.binding,

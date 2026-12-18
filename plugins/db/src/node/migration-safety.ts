@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { migrationSetProblems } from "../sqlite/history.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { DbSettings } from "../types.ts";
 import { deadFtsTriggers } from "./fts.ts";
 import {
 	migrationFiles,
@@ -48,7 +48,7 @@ function formatDropReport(migration: string, report: SchemaDrops): string {
 
 export function formatUnacknowledgedDrops(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
 	const entries = readJournal(dir) ?? [];
@@ -77,7 +77,7 @@ const acknowledged = (sql: string): boolean =>
 
 export function formatIncompleteSet(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
 	if (!existsSync(dir)) return null;
@@ -93,7 +93,7 @@ export function formatIncompleteSet(
 /** The drift problem, formatted: the schema, or a full-text index, changed with no committed migration; null when the migrations match. */
 export async function formatDrift(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 ): Promise<string | null> {
 	return (await schemaDrifted(cwd, options, env))
@@ -104,7 +104,7 @@ export async function formatDrift(
 /** What a full-text index's content table lost to a rebuild: each index a committed migration rebuilt the table of without creating its triggers again. Its writes no longer reach the index. */
 export function formatDeadTriggers(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 ): string | null {
 	const dead = deadFtsTriggers(
@@ -126,7 +126,7 @@ export function formatDeadTriggers(
 
 export function formatFailedMigration(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
 	if (migrationFiles(dir).length === 0) return null;

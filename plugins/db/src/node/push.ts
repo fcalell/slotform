@@ -10,7 +10,7 @@ import {
 } from "../sqlite/history.ts";
 import type { MigrationRun } from "../sqlite/migrate.ts";
 import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { DbSettings } from "../types.ts";
 import { assertSqliteDriver, introspectSqlite } from "./drizzle-kit.ts";
 import {
 	applyFtsLocal,
@@ -42,23 +42,16 @@ const CUSTOM_SQL = "-- Custom migration: write its SQL below.\n";
 
 export function sqliteFile(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
 ): string {
-	const named = scratch ?? env[options.fileVar];
-	const file = named ? named : options.path;
-	if (!file) {
-		throw new Error(
-			`No sqlite file: set ${options.fileVar} or the \`path\` option of db()`,
-		);
-	}
-	return resolve(cwd, file);
+	return resolve(cwd, scratch || env[options.fileVar] || options.path);
 }
 
 export function localTarget(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 ): string {
 	return options.dialect === "sqlite"
@@ -68,7 +61,7 @@ export function localTarget(
 
 function sqliteLocalUrl(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
 ): string {
@@ -309,7 +302,7 @@ export type ReviewPush = (plan: string[]) => Promise<boolean>;
  */
 export async function pushSchemaLocal(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	review: ReviewPush,
 ): Promise<boolean> {
@@ -317,7 +310,7 @@ export async function pushSchemaLocal(
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const file =
 			options.dialect === "d1"
-				? ensureMiniflareD1(cwd, options.databaseId ?? "", options.binding, env)
+				? ensureMiniflareD1(cwd, options.databaseId, options.binding, env)
 				: sqliteLocalUrl(cwd, options, env);
 		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
 		refuseNamespaceCollisions(cur, fts);
@@ -354,7 +347,7 @@ export async function pushSchemaLocal(
 
 export async function generateMigrations(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	{ custom = false, name }: { custom?: boolean; name?: string } = {},
 ): Promise<Array<{ name: string; sql: string }>> {
@@ -404,7 +397,7 @@ export async function generateMigrations(
 /** Whether `src/schema` differs from the newest migration's schema, or a full-text index from what the migrations create. */
 export async function schemaDrifted(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 ): Promise<boolean> {
 	const dir = migrationsDir(cwd, options);
@@ -418,7 +411,7 @@ export async function schemaDrifted(
 /** Applies the committed migrations to the deployed D1 that the binding names in a wrangler `environment` (`null`: the top-level one). An inherited `CLOUDFLARE_ENV` never picks it. */
 export async function applyMigrationsRemote(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	environment: string | null,
 ): Promise<void> {
@@ -432,7 +425,7 @@ export async function applyMigrationsRemote(
 
 export async function applyMigrationsLocal(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
 ): Promise<MigrationRun | null> {
