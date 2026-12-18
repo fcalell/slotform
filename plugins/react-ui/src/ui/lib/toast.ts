@@ -12,6 +12,10 @@ export interface ToastOptions {
 	act?: Offered<Act | LinkAct>;
 	/** Called once the toast has left, however it went. */
 	onGone?: () => void;
+	/** A toast standing under the same id is replaced in place, so one act's repeated failure keeps one toast and one Retry. */
+	id?: string;
+	/** The act the toast reports on, named before the sentence, so toasts of several acts read apart. */
+	subject?: string;
 }
 
 export interface ToastData extends ToastOptions {
@@ -24,12 +28,18 @@ export const toasts = Toast.createToastManager<ToastData>();
 /** Queues a toast: `sentence` is what happened (a sentence; wraps). */
 export function toast(sentence: string, options: ToastOptions = {}): void {
 	toasts.add({
+		id: options.id,
 		description: sentence,
 		data: { sentence, ...options },
 		onRemove: options.onGone,
 		timeout: TOAST_MS,
 		priority: options.tone === "failed" ? "high" : "low",
 	});
+}
+
+/** Takes down the toast standing under this id, if one stands. */
+export function dismiss(id: string): void {
+	toasts.close(id);
 }
 
 export const ToastEntry = createContext<

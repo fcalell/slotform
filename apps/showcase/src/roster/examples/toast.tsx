@@ -1,11 +1,16 @@
+import { OutcomeError } from "@slotform/api/client";
 import { Button } from "@slotform/react-ui/components/button";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import { toast } from "@slotform/react-ui/lib/toast";
 import type { PlaceSpec } from "@slotform/ui-core/descriptors";
+import { sent } from "@slotform/ui-core/form";
 import type { StoryObj } from "@storybook/react-vite";
-import { screen } from "storybook/test";
+import { useState } from "react";
+import { expect, screen, waitFor, within } from "storybook/test";
+import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
+import { hostOf } from "../host.ts";
 
 const PLACES: PlaceSpec[] = [
 	{ label: "Projects", icon: "Folder", route: "/projects" },
@@ -21,6 +26,59 @@ const deploys = (label: string, onAct: () => void) => (
 		</Panes>
 	</Shell>
 );
+
+const SENT: string[] = [];
+
+const SUBMIT = api.forms.submit.mutation();
+
+const INPUT = {
+	workspaceId: "acme",
+	title: "Rotate the deploy key",
+	kind: "change" as const,
+	seats: 1,
+	urgent: false,
+};
+
+function failingFirst(label: string, fails: number): typeof SUBMIT {
+	let call = 0;
+	return {
+		...SUBMIT,
+		options: {
+			...SUBMIT.options,
+			mutationFn: async () => {
+				SENT.push(label);
+				if (call++ < fails) throw new OutcomeError({ status: "failed" });
+				return null;
+			},
+		},
+	};
+}
+
+function Failing() {
+	const [rebuild] = useState(() => failingFirst("Rebuild", 9));
+	const [purge] = useState(() => failingFirst("Purge cache", 1));
+	SENT.length = 0;
+	return (
+		<Shell places={PLACES}>
+			<Panes title="Deploys">
+				<Pane>
+					<Button
+						glyph
+						icon="RefreshCw"
+						label="Rebuild"
+						send={sent(rebuild, INPUT)}
+					/>
+					<Button
+						glyph
+						icon="Trash2"
+						label="Purge cache"
+						send={sent(purge, INPUT)}
+					/>
+				</Pane>
+			</Panes>
+		</Shell>
+	);
+}
 
 const press =
 	(
@@ -58,6 +116,41 @@ export const examples = {
 					toast("The redeploy could not start.", { tone: "failed" }),
 				),
 			play: press("Redeploy", "alertdialog", "The redeploy could not start."),
+		},
+	},
+	"repeated-failures": {
+		rest: {
+			render: () => <Failing />,
+			play: async ({ canvas, loaded, userEvent }) => {
+				const host = hostOf(loaded);
+				const retries = async () =>
+					(await host.ax()).filter(
+						(node) => node.role === "button" && node.name === "Retry",
+					).length;
+				const press = async (name: string) =>
+					userEvent.click(await canvas.findByRole("button", { name }));
+				await press("Rebuild");
+				await waitFor(async () => expect(await retries()).toBe(1));
+				await press("Rebuild");
+				await waitFor(() => expect(SENT).toEqual(["Rebuild", "Rebuild"]));
+				await waitFor(async () => expect(await retries()).toBe(1));
+				await press("Purge cache");
+				await waitFor(async () => expect(await retries()).toBe(2));
+				const purged = screen
+					.getAllByRole("alertdialog")
+					.find((toast) => within(toast).queryByText(/Purge cache/));
+				if (!purged) throw new Error("no toast for Purge cache");
+				await userEvent.click(
+					within(purged).getByRole("button", { name: "Retry" }),
+				);
+				await waitFor(async () => expect(await retries()).toBe(1));
+				await expect(SENT).toEqual([
+					"Rebuild",
+					"Rebuild",
+					"Purge cache",
+					"Purge cache",
+				]);
+			},
 		},
 	},
 } satisfies Examples;

@@ -8,7 +8,7 @@ import type {
 import { createActs } from "@slotform/ui-core/react/acts";
 import type { ReactElement } from "react";
 import { navigate } from "./navigate.ts";
-import { toast } from "./toast.ts";
+import { dismiss, toast } from "./toast.ts";
 
 /** What pressing an act does: one of a callback, a mutation it sends or a sheet it opens. */
 export type Pressing =
@@ -61,4 +61,8 @@ export function wiringOf(act: Wiring & Pressing): Wiring & Pressing {
 	return { ...wiring, onAct: act.onAct };
 }
 
-export const { useAct, useHeldDraft } = createActs({ toast, open: navigate });
+export const { useAct, useHeldDraft } = createActs({
+	toast,
+	dismiss,
+	open: navigate,
+});

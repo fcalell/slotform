@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useId, useRef, useState } from "react";
 import {
 	type AttemptState,
 	drew,
@@ -206,16 +206,19 @@ export function useAttempt<K = true>(): Attempt<K> {
 	};
 }
 
-/** What a platform's toast offers: how the act it reports ended, an act (a route or a retry), and a call once it has left. */
+/** What a platform's toast offers: how the act it reports ended, the act it reports on (`subject`), an act (a route or a retry), a call once it has left, and an `id` under which a later toast replaces it in place. */
 export interface ToastOptions {
 	tone?: Tone;
 	act?: Act;
 	onGone?: () => void;
+	id?: string;
+	subject?: string;
 }
 
-/** The two calls the act sequence makes of its platform: a toast, and the opening of an act's `to`. */
+/** The calls the act sequence makes of its platform: a toast, its dismissal by id, and the opening of an act's `to`. */
 export interface ActPlatform {
 	toast(sentence: string, options?: ToastOptions): void;
+	dismiss(id: string): void;
 	open(href: string): unknown;
 }
 
@@ -233,8 +236,9 @@ export interface Acting<K> {
 	/** The latest attempt's failure, in words its outcome proves, or why its confirmation could not be shown. */
 	line: string | undefined;
 	/** Sends the failed act again, offered only for a mutation whose outcome proves repeating it is safe and whose act stands unchanged. */
-	retry: (() => void) | undefined;
-	attempt(key: K, act: Attemptable): void;
+	retry: (() => Promise<void> | undefined) | undefined;
+	/** Runs the act under its key; what it returns settles once a held attempt has, so a Retry that runs it holds its own pending state. */
+	attempt(key: K, act: Attemptable): Promise<void> | undefined;
 	/** The host names the act each key stands for now, from an effect after every render: a confirmation open for a key is withdrawn once its act is gone, blocked or its terms changed, the confirmed act is the current one, and a retry stands only while its act is unchanged. */
 	track(current: (key: K) => Attemptable | undefined): void;
 }
@@ -288,6 +292,8 @@ export function createActs(platform: ActPlatform): {
 		}>({});
 		const latest = useRef(0);
 		const occupied = useRef(false);
+		const own = useId();
+		const toastOf = (key: K) => `${own}:${stable(key)}`;
 		const asking = useRef<{
 			key: K;
 			terms: string;
@@ -357,9 +363,8 @@ export function createActs(platform: ActPlatform): {
 		};
 		const retryOf = (failure: Failure<K>) =>
 			repeatsSafely(port, failure.act, failure.error)
-				? () => {
-						if (unchanged(failure)) attempt(failure.key, failure.act);
-					}
+				? () =>
+						unchanged(failure) ? attempt(failure.key, failure.act) : undefined
 				: undefined;
 		const failed = (failure: Failure<K>) => {
 			drew(failure.error);
@@ -369,11 +374,13 @@ export function createActs(platform: ActPlatform): {
 			platform.toast(sentence(failure), {
 				tone: "failed",
 				act: retry ? { label: words.retry, onAct: retry } : undefined,
+				id: toastOf(failure.key),
+				subject: failure.act.label,
 			});
 			return undefined;
 		};
-		const attempt = (key: K, act: Attemptable) => {
-			if (occupied.current) return;
+		const attempt = (key: K, act: Attemptable): Promise<void> | undefined => {
+			if (occupied.current) return undefined;
 			occupied.current = true;
 			const seq = ++latest.current;
 			const settle = (failure?: Failure<K>) => {
@@ -385,16 +392,19 @@ export function createActs(platform: ActPlatform): {
 				result = act.confirm ? confirmed(key, act, act.confirm) : go(act);
 			} catch (error) {
 				settle(failed({ key, act, error }));
-				return;
+				return undefined;
 			}
-			if (!isThenable(result)) {
+			const succeeded = () => {
+				if (where === "toast") platform.dismiss(toastOf(key));
 				settle();
-				return;
+			};
+			if (!isThenable(result)) {
+				succeeded();
+				return undefined;
 			}
 			setState({ pending: key });
-			Promise.resolve(result).then(
-				() => settle(),
-				(error: unknown) => settle(failed({ key, act, error })),
+			return Promise.resolve(result).then(succeeded, (error: unknown) =>
+				settle(failed({ key, act, error })),
 			);
 		};
 		const { pending, failure } = state;
