@@ -64,7 +64,8 @@ config page (`node_modules/@slotform/auth/guide/config.md`) for auth's vars.
   must be declared again under `[[env.preview.<table>]]` with the same binding name and its own id;
   a missing one or the production id fails `slotform generate`.
 - Rate limiters get a namespace of their own; the framework's vars are copied, secrets are not:
-  set each with `wrangler secret put <NAME> --env preview`.
+  set each with `wrangler secret put <NAME> --env preview`. Every declared secret is required in
+  each environment, so Wrangler refuses a deploy that lacks one.
 - Crons and routes are off unless `[env.preview]` declares its own, so no schedule runs and no
   production route moves.
 - `db` reviews the seed against the environment's D1 and applies migrations and the seed there,

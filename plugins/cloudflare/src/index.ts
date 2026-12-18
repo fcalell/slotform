@@ -256,6 +256,8 @@ export const cloudflare = plugin("cloudflare", {
 				String(WRANGLER_DEV_PORT),
 				"--persist-to",
 				LOCAL_PERSIST,
+				"--var",
+				"SLOTFORM_DEV:1",
 			],
 			defaultPort: WRANGLER_DEV_PORT,
 			readyPattern: /Ready on/,

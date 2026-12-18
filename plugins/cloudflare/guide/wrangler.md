@@ -49,12 +49,15 @@ default, auth's `AUTH_SECRET` and `APP_URL` among them. It is yours to edit, and
 Generate only appends what it lacks (`SLOTFORM_DEV`, a var declared since) and mirrors the file into
 `.slotform/.dev.vars`, where wrangler reads it: after an edit, run `slotform generate` or restart
 `pnpm dev`. A var your own code reads is declared with
-`api({ env: [{ name, devDefault }] })`, never added to `.dev.vars` alone.
+`api({ env: [{ name, devDefault }] })`, never added to `.dev.vars` alone: the generated
+`wrangler.toml` lists the declared names under `[secrets] required` (and in every `[env.<name>]`),
+so wrangler loads only those from `.dev.vars`, and `slotform dev` passes `SLOTFORM_DEV` itself.
 
 ## `Env`
 
 `slotform generate` runs `wrangler types` into `.slotform/worker-configuration.d.ts`, which declares the
-global `Env`: every binding and var, a `.dev.vars` var typed `string`. Type the worker's env with
+global `Env`: every binding and var, and every declared secret typed `string` from `[secrets] required`,
+whether or not `.dev.vars` holds it. Type the worker's env with
 it (`AuthCallbacks<Env>`). `Env` types the procedure context too: a handler's `context.env` is
 `Env`, so `context.env.APP_URL` is a `string` and a var `Env` lacks is a type error. When `wrangler types` fails, generate fails and removes the file, so
 `Env` stops resolving rather than going stale: run

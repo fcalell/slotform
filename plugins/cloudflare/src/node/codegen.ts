@@ -162,6 +162,7 @@ export function aggregateWrangler(opts: {
 
 	overlayVars(root, opts.payload);
 	overlayEnvironments(root, arrayTables, opts.payload, String(root.name));
+	overlaySecrets(root, opts.payload);
 
 	const doc: TomlDocument = { root, arrayTables };
 	return renderToml(doc);
@@ -763,4 +764,58 @@ export function wranglerEnvironments(wrangler: string): string[] {
 	)
 		return [];
 	return Object.keys(environments);
+}
+
+function requiredSecrets(
+	existing: TomlValue | undefined,
+	declared: readonly string[],
+	where: string,
+): Record<string, TomlValue> {
+	let own: string[] = [];
+	if (existing !== undefined) {
+		const required =
+			typeof existing === "object" &&
+			existing !== null &&
+			!Array.isArray(existing)
+				? (existing as Record<string, TomlValue>).required
+				: undefined;
+		if (
+			!Array.isArray(required) ||
+			required.some((name) => typeof name !== "string")
+		) {
+			throw new Error(
+				`Invalid wrangler.toml: [${where}] must be a table whose \`required\` lists secret names.`,
+			);
+		}
+		own = required as string[];
+	}
+	return { required: [...new Set([...own, ...declared])].sort() };
+}
+
+function overlaySecrets(
+	root: Record<string, TomlValue>,
+	payload: CodegenWranglerPayload,
+): void {
+	if (payload.serve) {
+		delete root.secrets;
+		return;
+	}
+	const declared = payload.secrets.map((s) => s.name);
+	if (declared.length === 0) return;
+	root.secrets = requiredSecrets(root.secrets, declared, "secrets");
+	const environments = root.env;
+	if (
+		typeof environments !== "object" ||
+		environments === null ||
+		Array.isArray(environments)
+	)
+		return;
+	for (const [name, section] of Object.entries(environments)) {
+		const table = section as Record<string, TomlValue>;
+		table.secrets = requiredSecrets(
+			table.secrets,
+			declared,
+			`env.${name}.secrets`,
+		);
+	}
 }
