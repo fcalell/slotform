@@ -1,9 +1,9 @@
 import { existsSync, rmSync } from "node:fs";
 import type { DbSettings } from "../types.ts";
+import { d1All, d1Transaction, withLocalD1 } from "./local-d1.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import { sqliteFile } from "./push.ts";
 import { openSqlite } from "./sqlite.ts";
-import { executeSql, queryD1 } from "./wrangler.ts";
 
 interface StoredObject {
 	type: string;
@@ -21,7 +21,7 @@ function describe(objects: StoredObject[]): string {
 
 const q = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 
-function dropAll(objects: StoredObject[]): string {
+function dropStatements(objects: StoredObject[]): string[] {
 	const rank = (o: StoredObject): number =>
 		o.type === "trigger"
 			? 0
@@ -30,12 +30,9 @@ function dropAll(objects: StoredObject[]): string {
 				: /^CREATE VIRTUAL TABLE/i.test(o.sql ?? "")
 					? 2
 					: 3;
-	return [
-		"PRAGMA defer_foreign_keys = on",
-		...[...objects]
-			.sort((a, b) => rank(a) - rank(b))
-			.map((o) => `DROP ${o.type.toUpperCase()} IF EXISTS ${q(o.name)}`),
-	].join("; ");
+	return [...objects]
+		.sort((a, b) => rank(a) - rank(b))
+		.map((o) => `DROP ${o.type.toUpperCase()} IF EXISTS ${q(o.name)}`);
 }
 
 export async function resetLocal(
@@ -64,27 +61,26 @@ export async function resetLocal(
 				rmSync(`${file}${suffix}`, { force: true });
 			return true;
 		}
-		const databaseId = options.databaseId;
-		const objects = queryD1(
+		const objects = await withLocalD1(
 			cwd,
+			options.persist,
 			options.binding,
-			{ kind: "local", persist: options.persist },
-			OBJECTS,
-			env,
-		) as unknown as StoredObject[];
+			(db) => d1All<StoredObject>(db, OBJECTS),
+		);
 		if (objects.length === 0) return true;
 		const ok = await approve([
-			`Reset drops every object of the local D1 ${databaseId}: ${describe(objects)}.`,
+			`Reset drops every object of the local D1 ${options.databaseId}: ${describe(objects)}.`,
 			"Other local Worker state (other databases, KV, R2, Durable Objects) is untouched. Recovery: none once dropped.",
 		]);
 		if (!ok) return false;
-		executeSql(
-			cwd,
-			options.binding,
-			{ kind: "local", persist: options.persist },
-			dropAll(objects),
-			env,
-		);
+		await withLocalD1(cwd, options.persist, options.binding, async (db) => {
+			const now = await d1All<StoredObject>(db, OBJECTS);
+			if (JSON.stringify(now) !== JSON.stringify(objects))
+				throw new Error(
+					"The local D1 changed since this reset was reviewed: nothing was dropped. Review it again.",
+				);
+			await d1Transaction(db, dropStatements(objects));
+		});
 		return true;
 	});
 }

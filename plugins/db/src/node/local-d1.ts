@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GENERATED_DIR } from "@slotform/cli";
 import type { FtsDefinition } from "../fts.ts";
@@ -64,7 +64,7 @@ export async function withLocalD1<T>(
 	const wrangler = await loadWrangler(cwd);
 	const proxy = await wrangler.getPlatformProxy({
 		configPath: join(cwd, GENERATED_DIR, "wrangler.toml"),
-		persist: { path: join(cwd, persist, "v3") },
+		persist: { path: resolve(cwd, persist, "v3") },
 		remoteBindings: false,
 	});
 	try {
