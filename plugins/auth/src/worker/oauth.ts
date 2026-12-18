@@ -39,6 +39,7 @@ import {
 	organization as organizationScope,
 } from "../scope.ts";
 import { AUTH_PREFIX, CLIENT_IP_HEADER } from "../types.ts";
+import { publishAuthorityLoss } from "./authority.ts";
 import { fetchClientMetadataResource } from "./cimd-transport.ts";
 import type { OAuthGrant } from "./outputs.ts";
 import {
@@ -97,6 +98,10 @@ export interface GrantAdapter {
 		model: string;
 		where: { field: string; value: unknown }[];
 	}): Promise<T | null>;
+	findMany<T>(args: {
+		model: string;
+		where: { field: string; value: unknown }[];
+	}): Promise<T[]>;
 }
 
 interface GrantStore {
@@ -138,13 +143,35 @@ async function deleteTokens(
 	await adapter.deleteMany({ model: "oauthRefreshToken", where });
 }
 
+interface ConsentRef {
+	revision: string | null;
+	userId: string | null;
+	referenceId: string | null;
+}
+
+function grantEnded(consent: ConsentRef): void {
+	if (!consent.revision || !consent.userId || !consent.referenceId) return;
+	publishAuthorityLoss({
+		kind: "grant",
+		grantRevision: consent.revision,
+		userId: consent.userId,
+		organizationId: consent.referenceId,
+	});
+}
+
 async function deleteGrants(
 	adapter: GrantAdapter,
 	filter: GrantFilter,
 ): Promise<number> {
 	const where = grantWhere(filter);
+	const ended = await adapter.findMany<ConsentRef>({
+		model: "oauthConsent",
+		where,
+	});
 	await deleteTokens(adapter, where);
-	return adapter.deleteMany({ model: "oauthConsent", where });
+	const removed = await adapter.deleteMany({ model: "oauthConsent", where });
+	for (const consent of ended) grantEnded(consent);
+	return removed;
 }
 
 type UserRow = InferSelectModel<typeof userTable>;
@@ -429,6 +456,11 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 			| { clientId: string; userId: string | null; referenceId: string | null }
 			| undefined;
 		if (!removed?.referenceId || !removed.userId) return Boolean(removed);
+		grantEnded({
+			revision: id,
+			userId: removed.userId,
+			referenceId: removed.referenceId,
+		});
 		const filter = {
 			clientId: removed.clientId,
 			userId: removed.userId,
@@ -645,6 +677,12 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 							session.session.activeOrganizationId,
 						);
 						const filter = { clientId, userId: session.user.id, referenceId };
+						const replaced = await (
+							ctx.context.adapter as unknown as GrantAdapter
+						).findMany<ConsentRef>({
+							model: "oauthConsent",
+							where: grantWhere(filter),
+						});
 						await (deps.db as GrantStore)
 							.update(oauthConsent)
 							.set({ revision: crypto.randomUUID() })
@@ -660,6 +698,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 							ctx.context.adapter as unknown as GrantAdapter,
 							grantWhere(filter),
 						);
+						for (const consent of replaced) grantEnded(consent);
 					}),
 				},
 				{

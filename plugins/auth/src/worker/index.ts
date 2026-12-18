@@ -37,6 +37,11 @@ import {
 	CLIENT_IP_HEADER,
 	OAUTH_DISCOVERY_PREFIXES,
 } from "../types.ts";
+import {
+	type MemberAdapter,
+	membershipLoss,
+	publishAuthorityLoss,
+} from "./authority.ts";
 import { callerSession } from "./caller.ts";
 import { devicePlugins } from "./devices.ts";
 import {
@@ -71,7 +76,6 @@ import {
 import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
 import { type AuthRateLimiter, checkRateLimit } from "./rate-limit.ts";
 import { refuseReservedSlug, reservedSlugCheck } from "./reserved-slugs.ts";
-import { publishSessionEnded } from "./session-ended.ts";
 import { type PolicyAdapter, signUpPolicy } from "./sign-up-policy.ts";
 import { createTenancy, type Tenancy } from "./tenancy.ts";
 
@@ -373,16 +377,29 @@ function buildAuth(
 			Record<string, readonly string[]>
 		> = orgConfig.roles ?? defaultOrgRoles;
 		const reserved = new Set(options.reservedSlugs ?? []);
+		const membership = membershipLoss(
+			async () => (await authContext)?.adapter as unknown as MemberAdapter,
+		);
+		const grants = mcpSetup?.organizationHooks;
 		plugins.push(
 			reservedSlugCheck(reserved),
 			callerSession,
+			membership.plugin,
 			organization({
 				organizationHooks: {
 					beforeCreateOrganization: async ({ organization }) =>
 						refuseReservedSlug(reserved, organization.slug),
 					beforeUpdateOrganization: async ({ organization }) =>
 						refuseReservedSlug(reserved, organization.slug),
-					...mcpSetup?.organizationHooks,
+					beforeDeleteOrganization: membership.beforeDeleteOrganization,
+					afterRemoveMember: async (data) => {
+						await grants?.afterRemoveMember(data);
+						await membership.afterRemoveMember(data);
+					},
+					afterDeleteOrganization: async (data) => {
+						await grants?.afterDeleteOrganization(data);
+						await membership.afterDeleteOrganization(data);
+					},
 				},
 				ac,
 				roles: Object.fromEntries(
@@ -524,10 +541,21 @@ function buildAuth(
 				}
 			: undefined,
 		databaseHooks: {
-			...(policy ? { user: { create: { before: policy.beforeCreate } } } : {}),
+			user: {
+				...(policy ? { create: { before: policy.beforeCreate } } : {}),
+				delete: {
+					after: async (row) =>
+						publishAuthorityLoss({ kind: "account", userId: row.id }),
+				},
+			},
 			session: {
 				delete: {
-					after: async (row) => publishSessionEnded(row),
+					after: async (row) =>
+						publishAuthorityLoss({
+							kind: "session",
+							sessionId: row.id,
+							userId: row.userId,
+						}),
 				},
 			},
 		},

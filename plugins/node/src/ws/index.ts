@@ -18,7 +18,7 @@ export function defineChannel<
 	return { name, ...shape };
 }
 
-export const SESSION_ENDED = { code: 1008, reason: "session ended" };
+export const AUTHORITY_LOST = { code: 1008, reason: "authority lost" };
 
 export const clientFrameSchema = z.union([
 	z.object({ t: z.literal("ping") }),

@@ -1,9 +1,7 @@
 import type { NodeWorker } from "./worker.ts";
-import type { ConnectionSession } from "./ws-hub.ts";
+import type { ConnectionSession, HubCaller } from "./ws-hub.ts";
 
 const AUTH_PREFIX = "/api/auth";
-
-export const SESSION_ENDED_CHANNEL = "slotform:auth:session-ended";
 
 export function hasAuth(workerPaths: readonly string[]): boolean {
 	return workerPaths.includes(AUTH_PREFIX);
@@ -57,41 +55,73 @@ async function workerAllowsOrigin(
 	}
 }
 
+function forwarded(request: Request, credentials: readonly string[]): Headers {
+	const headers = new Headers({ accept: "application/json" });
+	for (const name of credentials) {
+		const value = request.headers.get(name);
+		if (value !== null) headers.set(name, value);
+	}
+	return headers;
+}
+
+async function readJson(
+	worker: NodeWorker,
+	env: unknown,
+	url: URL,
+	headers: Headers,
+): Promise<Record<string, unknown> | null> {
+	const response = await worker.fetch(
+		new Request(url, { headers }),
+		env,
+		undefined,
+	);
+	if (!response.ok) return null;
+	const body: unknown = await response.json();
+	return isRecord(body) ? body : null;
+}
+
+async function currentSession(
+	worker: NodeWorker | null,
+	env: unknown,
+	base: string,
+	headers: Headers,
+): Promise<ConnectionSession | null> {
+	if (!worker) return null;
+	try {
+		const body = await readJson(
+			worker,
+			env,
+			new URL(`${AUTH_PREFIX}/get-session?disableCookieCache=true`, base),
+			headers,
+		);
+		if (!body || !isRecord(body.user) || !isRecord(body.session)) return null;
+		if (typeof body.session.activeOrganizationId === "string") {
+			const member = await readJson(
+				worker,
+				env,
+				new URL(`${AUTH_PREFIX}/organization/get-active-member`, base),
+				headers,
+			);
+			if (member?.userId !== body.user.id) return null;
+		}
+		return { user: body.user, session: body.session };
+	} catch {
+		return null;
+	}
+}
+
 async function workerSession(
 	worker: NodeWorker | null,
 	env: unknown,
 	request: Request,
 	credentials: readonly string[],
 ): Promise<ConnectionSession | null> {
-	if (!worker) return null;
-	const headers = new Headers({ accept: "application/json" });
-	for (const name of credentials) {
-		const value = request.headers.get(name);
-		if (value !== null) headers.set(name, value);
-	}
-	try {
-		const response = await worker.fetch(
-			new Request(
-				new URL(
-					`${AUTH_PREFIX}/get-session?disableCookieCache=true`,
-					request.url,
-				),
-				{
-					headers,
-				},
-			),
-			env,
-			undefined,
-		);
-		if (!response.ok) return null;
-		const body: unknown = await response.json();
-		if (!isRecord(body) || !isRecord(body.user) || !isRecord(body.session)) {
-			return null;
-		}
-		return { user: body.user, session: body.session };
-	} catch {
-		return null;
-	}
+	return currentSession(
+		worker,
+		env,
+		request.url,
+		forwarded(request, credentials),
+	);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -121,28 +151,35 @@ export async function authorizeUpgrade(options: {
 	listenerOrigin: string | null;
 	authConfigured: boolean;
 	request: Request;
-}): Promise<WsUpgradeDecision> {
+}): Promise<
+	| { allow: true; caller: HubCaller }
+	| { allow: false; reason: "origin" | "session" }
+> {
 	const { worker, env, authConfigured, request } = options;
 	const origin = request.headers.get("origin");
 	const bearer = /^bearer\s/i.test(request.headers.get("authorization") ?? "");
 	const originAllowed = (await trustedOrigin(options)) === true;
 	const named = origin === null ? bearer : originAllowed;
-	const session =
-		named && authConfigured
-			? await workerSession(
-					worker,
-					env,
-					request,
-					origin === null ? BEARER_ONLY : EVERY_CREDENTIAL,
-				)
-			: null;
-	return wsUpgradeDecision({
+	const headers = forwarded(
+		request,
+		origin === null ? BEARER_ONLY : EVERY_CREDENTIAL,
+	);
+	const recheck = () => currentSession(worker, env, request.url, headers);
+	const decision = wsUpgradeDecision({
 		origin,
 		originAllowed,
 		bearer,
 		authConfigured,
-		session,
+		session: named && authConfigured ? await recheck() : null,
 	});
+	if (!decision.allow) return decision;
+	return {
+		allow: true,
+		caller: {
+			session: decision.session,
+			recheck: decision.session === null ? null : recheck,
+		},
+	};
 }
 
 export async function mountSession(options: {

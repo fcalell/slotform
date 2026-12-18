@@ -22,6 +22,7 @@ import {
 	type Scope,
 	type ScopeContext,
 } from "../scope.ts";
+import { publishAuthorityLoss } from "./authority.ts";
 import { type RedirectInput, unsafeCallbackField } from "./callback-url.ts";
 import { asCaller, type Caller } from "./caller.ts";
 import { DEVICE_EXPIRES_MAX_DAYS, DEVICE_NAME_MAX } from "./devices.ts";
@@ -824,14 +825,19 @@ export function deviceOperations(ops: AuthOperations) {
 				.mutation({ expose: CLIENT, auth: true, writes: ["apikey"] })
 				.use(interactive)
 				.input(z.object({ id: z.string().min(1) }))
-				.run(({ input, context }) =>
-					callAuth(context, (options) =>
+				.run(async ({ input, context }) => {
+					await callAuth(context, (options) =>
 						context.auth.api.deleteApiKey({
 							...options,
 							body: { keyId: input.id },
 						}),
-					),
-				),
+					);
+					publishAuthorityLoss({
+						kind: "session",
+						sessionId: input.id,
+						userId: context.user.id,
+					});
+				}),
 		},
 	};
 }

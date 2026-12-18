@@ -4,7 +4,7 @@ import type { Read } from "@slotform/ui-core/read";
 import { createStore } from "@slotform/ui-core/store";
 import type { z } from "zod";
 import type { ChannelDef, ClientFrame, MessageSchemas } from "../ws/index.ts";
-import { SESSION_ENDED, serverFrameSchema } from "../ws/index.ts";
+import { AUTHORITY_LOST, serverFrameSchema } from "../ws/index.ts";
 
 export const PAUSE_AFTER = 2000;
 
@@ -165,7 +165,7 @@ export function createWsClient(
 		});
 		ws.addEventListener("close", (event) => {
 			if (socket !== ws) return;
-			ended = event.code === SESSION_ENDED.code;
+			ended = event.code === AUTHORITY_LOST.code;
 			lose();
 		});
 	}
