@@ -273,6 +273,15 @@ if (record !== undefined) {
 	const pending = readdirSync(join(ROOT, ".changeset")).filter(
 		(file) => file.endsWith(".md") && file !== "README.md",
 	);
+	const major = pending.filter((file) =>
+		/^"[^"]+":\s*major\s*$/m.test(
+			readFileSync(join(ROOT, ".changeset", file), "utf8"),
+		),
+	);
+	if (version().startsWith("0.") && major.length > 0)
+		stop(
+			`on 0.x a breaking change bumps the minor (README.md#the-version-rule), and these changesets declare major: ${major.join(", ")}`,
+		);
 	if (pending.length > 0) {
 		run("pnpm", ["changeset", "version"]);
 		versionCommit(`v${version()}`);

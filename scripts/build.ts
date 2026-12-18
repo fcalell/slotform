@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import {
 	SOURCE_DIGEST,
 	sourceDigest,
 } from "../packages/cli/src/lib/source-digest.ts";
 
+rmSync("dist", { recursive: true, force: true });
 const result = spawnSync("tsc", ["-p", "tsconfig.build.json"], {
 	stdio: "inherit",
 });

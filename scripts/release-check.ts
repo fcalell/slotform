@@ -11,7 +11,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
 	PLUGIN_NAMES,
@@ -32,6 +32,8 @@ interface Consumer {
 	plugins: string;
 	build: readonly string[];
 	external?: boolean;
+	options?: Record<string, string>;
+	files?: Record<string, string>;
 	boot?: Boot;
 }
 
@@ -60,6 +62,22 @@ const CONSUMERS: Consumer[] = [
 		name: "node",
 		plugins: "node,db,auth,api,query,vite,react,react-ui,screens",
 		build: ["slotform", "build"],
+		options: { "organization: false": "organization: true" },
+		files: {
+			"src/worker/plugins/auth.ts": `import type { AuthCallbacks } from "@slotform/auth/runtime";
+
+const callbacks: AuthCallbacks = {
+	async sendOTP({ email, type }) {
+		console.log(\`code for \${email} (\${type})\`);
+	},
+	async sendInvitation({ invitationId, email }) {
+		console.log(\`invitation \${invitationId} for \${email}\`);
+	},
+};
+
+export default callbacks;
+`,
+		},
 		boot: { kind: "node" },
 	},
 	{
@@ -530,6 +548,24 @@ for (const consumer of CONSUMERS) {
 		["init", ".", "--plugins", consumer.plugins],
 		dir,
 	);
+	if (ok && consumer.options) {
+		const config = join(dir, "slotform.config.ts");
+		let text = readFileSync(config, "utf8");
+		for (const [call, configured] of Object.entries(consumer.options)) {
+			if (!text.includes(call)) {
+				fail(
+					`${consumer.name}: slotform.config.ts has no ${call} to configure`,
+				);
+				ok = false;
+			}
+			text = text.replace(call, configured);
+		}
+		writeFileSync(config, text);
+	}
+	for (const [path, content] of Object.entries(consumer.files ?? {})) {
+		mkdirSync(dirname(join(dir, path)), { recursive: true });
+		writeFileSync(join(dir, path), content);
+	}
 	if (ok && plugin)
 		ok = run(
 			`${name}-add`,

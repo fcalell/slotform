@@ -208,7 +208,7 @@ compares the archives with the exact public package set (every export target, th
 wildcard export and the `guide` and `templates` directories hold in the workspace, bin, license,
 no workspace or link range), then, from the packed CLI installed alone, inits each consumer
 (`static`, `external`: a `slotform plugin init` plugin packed and added from its tarball, `web`,
-`node`, `native`), installs it frozen, generates, builds and type-checks it, reads its lockfile
+`node`, with organizations, `native`), installs it frozen, generates, builds and type-checks it, reads its lockfile
 (every Slotform package once, from its tarball, none from the registry or a link, and the whole
 closure its plugins require), checks the guide index lists no missing page, and boots the static
 build and the Node bundle copied out of the consumer. `--only <consumers>` diagnoses and certifies
