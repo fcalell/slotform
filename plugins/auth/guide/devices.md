@@ -2,7 +2,7 @@
 
 `auth({ devices: true })` lets a signed-in member make a named, revocable key for a machine with no
 browser: an agent daemon, a sync client. The machine sends it as `Authorization: Bearer <key>` and
-acts as that member. It is accepted wherever a session is: `procedure({ auth: true })` and its
+acts as that member. It is accepted wherever a session is: `query({ auth: true })` or `mutation({ auth: true })` and its
 scopes, the `/ws` upgrade, and a service route.
 
 ```ts
@@ -57,27 +57,27 @@ http.mount("/sync", async (request) => {
 });
 ```
 
-A procedure sees the member as `context.user` and `context.session`. `session.id` is the key's id,
+An operation sees the member as `context.user` and `context.session`. `session.id` is the key's id,
 `activeOrganizationId` is unset (a key has no active organization: name the organization in the
 input, as a scope does), and a scope resolves the member's membership on every call, so removing
 the member from an organization ends the key's reach into it at once.
 
-A revoked, expired or unknown key answers `UNAUTHORIZED`; a key over its rate limit answers
-`TOO_MANY_REQUESTS`.
+A revoked, expired or unknown key refuses as `unauthenticated`; a key over its rate limit refuses
+as `limited`.
 
 ## What a key cannot do
 
 On the auth routes a key reaches the session lookup and the reads of its member's organizations,
 nothing else, so a stolen key cannot mint another key, change the sign-in, delete the account or
-change an organization. Those answer `FORBIDDEN` (`DEVICE_CREDENTIAL_REFUSED`). The key routes are
-off HTTP: only the `auth.devices.*` procedures reach them.
+change an organization. Those refuse as `forbidden`. The key routes are
+off HTTP: only the `auth.devices.*` operations reach them.
 
-Everything the app's own procedures allow its member, a key does. Give the machine its own member
+Everything the app's own operations allow its member, a key does. Give the machine its own member
 in the organization, with a narrower role, when it should do less than a person.
 
 ## Rules
 
-- A key counts each lookup: 600 a minute, and a procedure that also calls an auth endpoint counts
+- A key counts each lookup: 600 a minute, and an operation that also calls an auth endpoint counts
   two. A daemon batches its calls.
 - Revoking stops the next request, not a socket already open: a channel that must honour it closes
   the socket itself.
