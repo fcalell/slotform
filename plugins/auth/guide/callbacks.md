@@ -1,7 +1,7 @@
 # Auth callbacks
 
 `src/worker/plugins/auth.ts` holds the code auth runs for you: sending a code, an invitation, a
-deletion link. `slotform init` and `slotform add auth` scaffold it; the generated worker imports it.
+deletion link. You write it; nothing scaffolds it. When it exists, the generated worker imports it.
 
 ```ts
 // src/worker/plugins/auth.ts
@@ -35,17 +35,17 @@ through it. `AuthCallbacks<Env>` types it with the worker's `Env`; bare `AuthCal
 
 ## Rules
 
-- The scaffold is a stub: each callback logs its code or link in dev and throws
-  (`sendOTP is not implemented: edit src/worker/plugins/auth.ts`) when `SLOTFORM_DEV` is not `1`, so a
-  deployed stub never writes a sign-in code to the logs. `slotform deploy` refuses while the stub's
-  `// TODO` marker line stays for a callback the options require (`sendOTP` with `emailOtp`,
-  `sendMagicLink` with `magicLink`, `sendInvitation` with `organization`): implement the send, then
-  delete the marker.
+- Each enabled method requires its delivery: `emailOtp` (on by default: code sign-in, email
+  verification and recovery) requires `sendOTP`, `magicLink` requires `sendMagicLink`,
+  `organization` requires `sendInvitation`. With none of them on, the file is optional.
+- Under `pnpm dev` (`SLOTFORM_DEV=1`) a missing delivery writes the code, link or invitation to the
+  server console instead. Anywhere else the server refuses to start and names each missing callback
+  with the method that needs it (`the server is not ready:`, then one line per callback); on
+  Cloudflare the worker answers every request with that refusal.
+- `slotform deploy` on Cloudflare builds the worker as it deploys it (`wrangler deploy --dry-run`),
+  runs it locally, reads what it lacks and stops before anything deploys, with the same names.
 - Import only `@slotform/auth/runtime` here, never the package root: the file is bundled
   into the worker, and the root drags in the plugin's Node-only codegen.
-- While a callback is required (`sendOTP` with `emailOtp`, `sendMagicLink` with `magicLink`,
-  `sendInvitation` with `organization`), a missing file fails `slotform generate`, and a file
-  without it makes the worker refuse to start auth. With none of the three on the file is optional.
 - Key a `generateOTP` override on `type` as well as `email`: it runs for every code type.
 - Without `sendDeleteVerification`, deletion needs a session younger than `session.freshAge`;
   never set `freshAge: 0` to get around it.
@@ -98,4 +98,5 @@ Before writing one, check [sign-in](./sign-in.md): a flow every app needs is a s
 (`node_modules/@slotform/cli/guide/shortfall.md`).
 
 **Check:** `slotform generate`, then `pnpm check` passes, and under `pnpm dev` a sign-in code
-reaches `sendOTP`; `slotform deploy` stops at the `// TODO` marker until the stub is replaced.
+reaches `sendOTP`; while a required callback is missing, `slotform deploy` stops and the server
+refuses to start outside dev, both naming it.
