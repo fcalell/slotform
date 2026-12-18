@@ -161,6 +161,8 @@ export function aggregateWrangler(opts: {
 	}
 
 	overlayVars(root, opts.payload);
+	overlayEnvironments(root, arrayTables, opts.payload, String(root.name));
+	overlaySecrets(root, opts.payload);
 
 	const doc: TomlDocument = { root, arrayTables };
 	return renderToml(doc);
@@ -331,6 +333,7 @@ function extractConsumerQueues(
 function assertTriggersMatchHandler(
 	parsed: Record<string, TomlValue>,
 	hasHandler: boolean,
+	optional = false,
 ): void {
 	const raw = parsed.triggers;
 	let crons: TomlValue[] = [];
@@ -353,7 +356,7 @@ function assertTriggersMatchHandler(
 			"wrangler.toml [triggers] crons needs src/worker/scheduled.ts: a cron needs src/worker/scheduled.ts (default-export defineScheduled(...)), or remove the crons.",
 		);
 	}
-	if (crons.length === 0 && hasHandler) {
+	if (crons.length === 0 && hasHandler && !optional) {
 		throw new Error(
 			"src/worker/scheduled.ts runs on no cron: add [triggers] crons to the root wrangler.toml, or remove the file.",
 		);
@@ -634,4 +637,185 @@ export function escapeDevVarValue(value: string): string {
 		.replace(/\f/g, "\\f")
 		.replace(/\v/g, "\\v");
 	return `"${escaped}"`;
+}
+
+const RESOURCE_FIELDS = {
+	d1: { table: ["d1_databases"], resource: "database_id" },
+	kv: { table: ["kv_namespaces"], resource: "id" },
+	r2: { table: ["r2_buckets"], resource: "bucket_name" },
+	queue: { table: ["queues", "producers"], resource: "queue" },
+	analytics_engine: {
+		table: ["analytics_engine_datasets"],
+		resource: "dataset",
+	},
+} as const;
+
+function productionResource(binding: WranglerBindingSpec): string | null {
+	switch (binding.kind) {
+		case "d1":
+			return binding.databaseId;
+		case "kv":
+			return binding.id;
+		case "r2":
+			return binding.bucketName;
+		case "queue":
+			return binding.queue;
+		case "analytics_engine":
+			return binding.dataset;
+		default:
+			return null;
+	}
+}
+
+function tableAt(
+	section: Record<string, TomlValue>,
+	path: readonly string[],
+): TomlValue[] {
+	let at: TomlValue | undefined = section;
+	for (const key of path) {
+		if (typeof at !== "object" || at === null || Array.isArray(at)) return [];
+		at = (at as Record<string, TomlValue>)[key];
+	}
+	return Array.isArray(at) ? at : [];
+}
+
+function overlayEnvironments(
+	root: Record<string, TomlValue>,
+	arrayTables: Array<{ path: string[]; entries: Record<string, TomlValue> }>,
+	payload: CodegenWranglerPayload,
+	workerName: string,
+): void {
+	const raw = root.env;
+	if (raw === undefined) return;
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		throw new Error(
+			"Invalid wrangler.toml: `env` must be a table of environments.",
+		);
+	}
+	for (const [name, value] of Object.entries(raw)) {
+		if (typeof value !== "object" || value === null || Array.isArray(value)) {
+			throw new Error(`Invalid wrangler.toml: [env.${name}] must be a table.`);
+		}
+		const section = value as Record<string, TomlValue>;
+		for (const binding of payload.bindings) {
+			if (binding.kind === "var" || binding.kind === "rate_limiter") continue;
+			const own = productionResource(binding);
+			const { table, resource } = RESOURCE_FIELDS[binding.kind];
+			const declared = tableAt(section, table).find(
+				(entry) =>
+					typeof entry === "object" &&
+					entry !== null &&
+					!Array.isArray(entry) &&
+					entry.binding === binding.binding,
+			) as Record<string, TomlValue> | undefined;
+			if (declared === undefined) {
+				throw new Error(
+					`wrangler.toml [env.${name}] does not declare the ${binding.kind} binding "${binding.binding}": an environment never reaches the production resource. Add [[env.${name}.${table.join(".")}]] with binding = "${binding.binding}" and its own ${resource}.`,
+				);
+			}
+			if (declared[resource] === own) {
+				throw new Error(
+					`wrangler.toml [env.${name}] binds "${binding.binding}" to the production ${resource} "${own}": give the environment its own ${resource}.`,
+				);
+			}
+		}
+		for (const binding of payload.bindings) {
+			if (binding.kind !== "rate_limiter") continue;
+			arrayTables.push({
+				path: ["env", name, "unsafe", "bindings"],
+				entries: {
+					name: binding.binding,
+					type: "ratelimit",
+					namespace_id: rateLimitNamespaceId(
+						`${workerName}-${name}`,
+						binding.binding,
+					),
+					simple: {
+						limit: binding.simple.limit,
+						period: binding.simple.period,
+					},
+				},
+			});
+		}
+		overlayVars(section, payload);
+		if (section.triggers === undefined) {
+			section.triggers = { crons: [] };
+		} else {
+			assertTriggersMatchHandler(section, payload.scheduledHandler, true);
+		}
+		if (section.routes === undefined && section.route === undefined) {
+			section.routes = [];
+		}
+	}
+}
+
+export function customMain(consumerWrangler: string | null): string | null {
+	const main = parseConsumerWrangler(consumerWrangler).main;
+	if (typeof main !== "string" || GENERATED_MAIN_VALUES.has(main)) return null;
+	return main;
+}
+
+export function wranglerEnvironments(wrangler: string): string[] {
+	const environments = parseToml(wrangler).env;
+	if (
+		typeof environments !== "object" ||
+		environments === null ||
+		Array.isArray(environments)
+	)
+		return [];
+	return Object.keys(environments);
+}
+
+function requiredSecrets(
+	existing: TomlValue | undefined,
+	declared: readonly string[],
+	where: string,
+): Record<string, TomlValue> {
+	let own: string[] = [];
+	if (existing !== undefined) {
+		const required =
+			typeof existing === "object" &&
+			existing !== null &&
+			!Array.isArray(existing)
+				? (existing as Record<string, TomlValue>).required
+				: undefined;
+		if (
+			!Array.isArray(required) ||
+			required.some((name) => typeof name !== "string")
+		) {
+			throw new Error(
+				`Invalid wrangler.toml: [${where}] must be a table whose \`required\` lists secret names.`,
+			);
+		}
+		own = required as string[];
+	}
+	return { required: [...new Set([...own, ...declared])].sort() };
+}
+
+function overlaySecrets(
+	root: Record<string, TomlValue>,
+	payload: CodegenWranglerPayload,
+): void {
+	if (payload.serve) {
+		delete root.secrets;
+		return;
+	}
+	const declared = payload.secrets.map((s) => s.name);
+	if (declared.length === 0) return;
+	root.secrets = requiredSecrets(root.secrets, declared, "secrets");
+	const environments = root.env;
+	if (
+		typeof environments !== "object" ||
+		environments === null ||
+		Array.isArray(environments)
+	)
+		return;
+	for (const [name, section] of Object.entries(environments)) {
+		const table = section as Record<string, TomlValue>;
+		table.secrets = requiredSecrets(
+			table.secrets,
+			declared,
+			`env.${name}.secrets`,
+		);
+	}
 }

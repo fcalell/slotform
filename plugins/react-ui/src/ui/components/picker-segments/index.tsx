@@ -84,7 +84,7 @@ export function SegmentsBase<V extends string = string>(props: {
 	const { draft } = props;
 	const ended = draft.ended;
 	const painted = draft.painted && !ended;
-	const chosenValue = painted || ended ? "" : draft.value;
+	const chosenValue = draft.painted ? "" : draft.value;
 	const named = use(GroupName);
 	const track = useReveal(chosenValue);
 	return (

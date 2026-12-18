@@ -19,7 +19,7 @@ export type ActOutcome =
 	| "failed";
 
 export interface ReadPort {
-	/** A hook: observes the reads, each standing in its stand-in while it has no answer and mounted without redrawing where `silent`, and answers `combine` over their answers in order. */
+	/** A hook: observes the reads, each in its `role` and mounted without redrawing where `silent`, and answers `combine` over their answers in order. */
 	useReads: <R>(
 		observed: readonly Observed[],
 		combine: (answers: readonly ReadAnswer[]) => R,

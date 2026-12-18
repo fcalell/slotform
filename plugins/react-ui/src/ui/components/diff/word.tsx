@@ -22,10 +22,11 @@ export function WordDiff(props: {
 	const { label, before, after } = props;
 	const [from, to] = useSelections([before, after] as const);
 	const painted = paints(from) || paints(to);
-	const ended = from.painted || to.painted;
+	const was = from.painted ? undefined : from.value;
+	const is = to.painted ? undefined : to.value;
 	const runs = useMemo(() => {
-		if (ended) return [];
-		const parts = diffWords(from.value, to.value);
+		if (was === undefined || is === undefined) return [];
+		const parts = diffWords(was, is);
 		let at = 0;
 		const drawn: ReactNode[] = [];
 		parts.forEach((part, index) => {
@@ -63,7 +64,7 @@ export function WordDiff(props: {
 			drawn.push(trail);
 		});
 		return drawn;
-	}, [ended, from.value, to.value]);
+	}, [was, is]);
 	if (painted)
 		return (
 			<div inert className={CODE_CARD}>
@@ -74,7 +75,7 @@ export function WordDiff(props: {
 				</div>
 			</div>
 		);
-	if (ended) return null;
+	if (was === undefined || is === undefined) return null;
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a card holding one paragraph, no form group
 		<div role="group" aria-label={label} className={CODE_CARD}>

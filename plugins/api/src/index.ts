@@ -634,12 +634,17 @@ export const api = plugin("api", {
 		cliSlots.deployChecks.contribute(async (ctx) => {
 			const read = await ctx.resolve(self.slots.builtWorkerReadiness);
 			if (read === null) return undefined;
-			const missing = await read();
-			if (missing.length === 0) return undefined;
-			throw new SlotformError(
-				`the built worker is not ready, so it is not deployed:\n${missing.map((line) => `  - ${line}`).join("\n")}`,
-				"WORKER_NOT_READY",
-			);
+			return {
+				plugin: "api",
+				review: async () => {
+					const missing = await read();
+					if (missing.length === 0) return undefined;
+					throw new SlotformError(
+						`the built worker is not ready, so it is not deployed:\n${missing.map((line) => `  - ${line}`).join("\n")}`,
+						"WORKER_NOT_READY",
+					);
+				},
+			};
 		}),
 		self.slots.routePrefixes.contribute(() => self.options.prefix),
 		self.slots.routePrefixes.contribute(async (ctx) =>

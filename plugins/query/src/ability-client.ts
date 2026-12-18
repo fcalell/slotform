@@ -8,13 +8,7 @@ import {
 import { type PackRule, unpackRules } from "@casl/ability/extra";
 import { getRegisteredApiClient, isMissing } from "@slotform/api/client";
 import { type AbilityMark, ORG_RULES_PATH } from "@slotform/api/wire";
-import {
-	combine,
-	isStandIn,
-	placeholderData,
-	type Query,
-	type Selection,
-} from "@slotform/ui-core/read";
+import { combine, type Query, type Selection } from "@slotform/ui-core/read";
 import { read } from "./read.ts";
 
 export type PackedRulesLike = readonly unknown[];
@@ -107,14 +101,6 @@ export function orgRules(
 	});
 }
 
-const composed = (
-	rules: PackedRulesLike,
-	record?: PackedRulesLike,
-): MongoAbility =>
-	isStandIn(rules)
-		? (placeholderData() as MongoAbility)
-		: composeAbility(rules, record);
-
 export function ability<Tuple extends AbilityTuple = AbilityTuple>(
 	organizationId: string | undefined,
 	record?: Selection<RecordRules<Tuple> | undefined>,
@@ -125,6 +111,6 @@ export function ability(
 ): Selection<MongoAbility> {
 	const rules = orgRules(organizationId);
 	return record
-		? combine([rules, record], (r, rec) => composed(r, rec))
-		: rules.at((r) => composed(r));
+		? combine([rules, record], (r, rec) => composeAbility(r, rec))
+		: rules.at((r) => composeAbility(r));
 }

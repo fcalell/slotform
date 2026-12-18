@@ -159,8 +159,8 @@ name.
 | `@slotform/api/tanstack-query` | `Draft`, `useDraft` | `@slotform/ui-core/react/acts` | same |
 | `@slotform/api/tanstack-query` | `Run`, `useRun` | `@slotform/ui-core/react/acts` | `Attempt`, `useAttempt` |
 | `@slotform/api/tanstack-query` | `ScopeBoundary` | `@slotform/ui-core/react/scope` | same |
-| `@slotform/api/tanstack-query` | `More`, `WindowView`, `Datum`, `Drawn`, `DrawnPhase`, `Fielded`, `Held`, `Holds`, `Lifted`, `QueryOf`, `Query`, `ReadHow`, `ReadKind`, `Selection`, `Sorting`, `WindowState`, `combine`, `isRead`, `isSelection`, `lift`, `moreOf`, `pagesOf`, `paints`, `sameQuery`, `sampleOf`, `windowOf` | `@slotform/ui-core/read` | same |
-| `@slotform/api/tanstack-query` | `isPlaceholder` | `@slotform/ui-core/read` | `isStandIn` |
+| `@slotform/api/tanstack-query` | `More`, `WindowView`, `Datum`, `Drawn`, `DrawnPhase`, `Fielded`, `Held`, `Holds`, `Lifted`, `QueryOf`, `Query`, `ReadHow`, `ReadKind`, `Selection`, `Sorting`, `WindowState`, `combine`, `isRead`, `isSelection`, `lift`, `moreOf`, `pagesOf`, `paints`, `sameQuery`, `windowOf` | `@slotform/ui-core/read` | same |
+| `@slotform/api/tanstack-query` | `isPlaceholder` | none | removed: a selector runs only on real values |
 | `@slotform/api/tanstack-query` | `drew`, `Issue`, `isThenable` | `@slotform/ui-core/acts` | same |
 | `@slotform/api/tanstack-query` | `heldAct`, `issues`, `refusal` | `@slotform/query/acts` | same |
 | `@slotform/api/tanstack-query` | `read` | `@slotform/query/read` | same |
@@ -169,8 +169,8 @@ name.
 | `@slotform/api/tanstack-query` | `QueryListeners` | `@slotform/ui-core/listen` | same |
 | `@slotform/api/tanstack-query` | `ScopeIds` | `@slotform/ui-core/scope` | same |
 | `@slotform/api/tanstack-query` | `RouterClient` | `@slotform/api/client` | same |
-| `@slotform/api/read` | `Selection`, `ReadKind`, `QueryOf`, `Sorting`, `Query`, `ReadHow`, `WindowPage`, `WindowState`, `Datum`, `Lifted`, `Fielded`, `lift`, `DrawnPhase`, `Drawn`, `paints`, `placeholderData`, `sampleOf`, `isSelection`, `moreOf`, `sameQuery`, `combine`, `SortSchema`, `planSelections`, `isRead`, `Held`, `planFrame`, `pagesOf`, `windowOf`, `readsOf`, `readKey`, `dev`, `Holds`, `NO_HOLDS`, `holdsOf`, `holdReads` | `@slotform/ui-core/read` | same |
-| `@slotform/api/read` | `isPlaceholder`, `heldPlaceholder` | `@slotform/ui-core/read` | `isStandIn`, `heldStandIn` |
+| `@slotform/api/read` | `Selection`, `ReadKind`, `QueryOf`, `Sorting`, `Query`, `ReadHow`, `WindowPage`, `WindowState`, `Datum`, `Lifted`, `Fielded`, `lift`, `DrawnPhase`, `Drawn`, `paints`, `isSelection`, `moreOf`, `sameQuery`, `combine`, `SortSchema`, `planSelections`, `isRead`, `Held`, `planFrame`, `pagesOf`, `windowOf`, `readsOf`, `readKey`, `dev`, `Holds`, `NO_HOLDS`, `holdsOf`, `holdReads` | `@slotform/ui-core/read` | same |
+| `@slotform/api/read` | `isPlaceholder`, `heldPlaceholder` | none | removed: a selector runs only on real values |
 | `@slotform/api/read` | `HeldResult` | `@slotform/ui-core/read` | `ReadResult` |
 | `@slotform/api/read` | `Marks`, `createMarks` | `@slotform/ui-core/read` | `Flags`, `createFlags` |
 | `@slotform/api/read` | `read`, `withRead`, `isStreamQuery`, `retryOnce`, `watchUnheld`, `ensurePages` | `@slotform/query/read` | same (`holdOf` and `withHold` removed) |

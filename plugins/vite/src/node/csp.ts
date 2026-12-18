@@ -27,29 +27,30 @@ function parse(policy: string): Directive[] {
 
 const isNone = (source: string) => source.toLowerCase() === "'none'";
 
-function unionSources(a: string[], b: string[]): string[] {
+const denies = (sources: string[]) => sources.some(isNone);
+
+function unionSources(a: string[], b: string[]): string[] | undefined {
+	if (denies(a) || denies(b))
+		return denies(a) && denies(b) ? ["'none'"] : undefined;
 	const union: string[] = [];
 	for (const source of [...a, ...b]) {
 		if (!union.includes(source)) union.push(source);
 	}
-	const real = union.filter((source) => !isNone(source));
-	return real.length > 0 ? real : union;
+	return union;
 }
 
-export function mergeCsp(a: string, b: string): string {
+export function mergeCsp(a: string, b: string): string | undefined {
 	const merged = new Map<string, Directive>();
 	for (const directive of [...parse(a), ...parse(b)]) {
 		const id = directive.name.toLowerCase();
 		const held = merged.get(id);
-		merged.set(
-			id,
-			held === undefined
-				? directive
-				: {
-						name: held.name,
-						sources: unionSources(held.sources, directive.sources),
-					},
-		);
+		if (held === undefined) {
+			merged.set(id, directive);
+			continue;
+		}
+		const sources = unionSources(held.sources, directive.sources);
+		if (sources === undefined) return undefined;
+		merged.set(id, { name: held.name, sources });
 	}
 	return [...merged.values()]
 		.map((d) => [d.name, ...d.sources].join(" "))
@@ -73,7 +74,12 @@ export function allowScript(policy: string, source: string): string {
 	).find((d) => d !== undefined);
 	if (deciding === undefined || allowsEveryInline(deciding.sources))
 		return policy;
-	return mergeCsp(policy, `${deciding.name} ${source}`);
+	const allowed = mergeCsp(policy, `${deciding.name} ${source}`);
+	if (allowed === undefined)
+		throw new Error(
+			`the Content-Security-Policy's ${deciding.name} 'none' refuses the script ${source}`,
+		);
+	return allowed;
 }
 
 export function mergeClientHeader(

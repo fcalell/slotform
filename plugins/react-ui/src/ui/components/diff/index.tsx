@@ -168,10 +168,13 @@ function LineDiff({ label, hunks, before, after }: DiffProps) {
 	const [h, b, a] = useSelections([hunks, before, after] as const);
 	const frame = useFrame(isSelection(hunks) ? hunks : undefined);
 	const painted = h.painted || b.painted || a.painted;
+	const hunked = h.painted ? undefined : h.value;
+	const from = b.painted ? undefined : b.value;
+	const to = a.painted ? undefined : a.value;
 	const shown = useMemo(() => {
 		if (painted) return [];
-		return h.value ?? lineHunks(b.value as string, a.value as string);
-	}, [painted, h.value, b.value, a.value]);
+		return hunked ?? lineHunks(from as string, to as string);
+	}, [painted, hunked, from, to]);
 	const touch = useTouch();
 	const numbers = numbersAt(numbersOf(shown), touch);
 	const body = painted ? (

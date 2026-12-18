@@ -50,8 +50,9 @@ export function HeldCheckbox({
 	const ended = draft.ended;
 	const painted = given || (draft.painted && !ended);
 	const absent = painted || ended;
-	const value = draft.value;
-	const state = STATES[absent ? "false" : (`${value}` as const)];
+	const value = draft.painted ? undefined : draft.value;
+	const state =
+		STATES[absent || draft.painted ? "false" : (`${draft.value}` as const)];
 	return (
 		<Base.Root
 			nativeButton

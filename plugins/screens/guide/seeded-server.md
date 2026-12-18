@@ -77,7 +77,7 @@ worker: `fixtureControls(worker, ...extra)` from `@slotform/screens/serve`, wher
 
 ## Your own entry
 
-`--entry <file>` is for a server that needs fakes injected (its own `startNodeServer`, given `env: process.env`, a fake
+`--entry <file>` is for a server that needs fakes injected (its own `runNodeServer`, given `env: process.env`, a fake
 adapter). The command still owns the directory, the port and the printed line, and runs the file
 with `SLOTFORM_SERVE_DIR`, `SLOTFORM_SERVE_PORT` and `SLOTFORM_SERVE_URL` set; the file puts its state in that directory,
 listens on that port, admits that URL as its origin (under `--watch` it is Vite's, on another port), and wraps its worker with `fixtureControls` (passing `link` from `@slotform/auth/serve` for an app with email codes; a Node server lists

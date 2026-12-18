@@ -220,7 +220,6 @@ export const vite = plugin("vite", {
 		),
 
 		api.slots.devCorsOrigins.contribute(async (ctx) => {
-			if (ctx.app.origins !== undefined) return undefined;
 			const port = await ctx.resolve(self.slots.devServerPort);
 			return `http://localhost:${port}`;
 		}),

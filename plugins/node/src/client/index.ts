@@ -35,6 +35,7 @@ export interface WsClient {
 	): Subscription<C>;
 	reconnect(): void;
 	close(): void;
+	readonly destination: string;
 	readonly connection: Query<Connection>;
 }
 
@@ -73,7 +74,7 @@ export function createWsClient(
 	let connectTimer: ReturnType<typeof setTimeout> | undefined;
 	let uptimeTimer: ReturnType<typeof setTimeout> | undefined;
 	let pingTimer: ReturnType<typeof setTimeout> | undefined;
-	const queue: string[] = [];
+	const queue: Array<{ ch: string | null; text: string }> = [];
 	const current = createStore<WsStatus | undefined>(undefined);
 	let answered: string | undefined;
 
@@ -94,7 +95,7 @@ export function createWsClient(
 			socket.send(text);
 			return;
 		}
-		queue.push(text);
+		queue.push({ ch: "ch" in frame ? frame.ch : null, text });
 		if (queue.length > SEND_QUEUE_MAX) queue.shift();
 	}
 
@@ -155,7 +156,7 @@ export function createWsClient(
 			for (const ch of channelsOf()) {
 				ws.send(JSON.stringify({ t: "sub", ch }));
 			}
-			for (const text of queue.splice(0)) ws.send(text);
+			for (const { text } of queue.splice(0)) ws.send(text);
 			notify("open");
 		});
 		ws.addEventListener("message", (event) => {
@@ -256,10 +257,10 @@ export function createWsClient(
 
 	const connection = read<Connection>(
 		{
-			queryKey: ["ws", "connection"],
+			queryKey: ["ws", url, "connection"],
 			queryFn: ({ client, signal }) =>
 				new Promise<Connection>((settle) => {
-					const key = ["ws", "connection"];
+					const key = ["ws", url, "connection"];
 					let timer: ReturnType<typeof setTimeout> | undefined;
 					const write = (state: Connection["state"]) =>
 						client.setQueryData<Connection>(key, { state, answered });
@@ -296,6 +297,7 @@ export function createWsClient(
 	);
 
 	return {
+		destination: url,
 		connection,
 		subscribe(def, handlers) {
 			const live: LiveSubscription = {
@@ -329,6 +331,9 @@ export function createWsClient(
 				unsubscribe() {
 					if (!subscriptions.delete(live)) return;
 					if (channelsOf().has(def.name)) return;
+					for (let i = queue.length - 1; i >= 0; i--) {
+						if (queue[i]?.ch === def.name) queue.splice(i, 1);
+					}
 					if (socket && socket.readyState === WebSocket.OPEN) {
 						sendFrame({ t: "unsub", ch: def.name });
 					}
@@ -348,8 +353,10 @@ export function createWsClient(
 				clearTimeout(reconnectTimer);
 				reconnectTimer = null;
 			}
+			queue.length = 0;
 			socket?.close();
 			socket = null;
+			notify("closed");
 		},
 	};
 }

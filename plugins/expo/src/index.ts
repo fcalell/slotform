@@ -111,6 +111,7 @@ const providers = slot.list<ProviderSpec>({
 	source: SOURCE,
 	name: "providers",
 	sortBy: (a, b) => a.order - b.order,
+	uniqueBy: (p) => String(p.order),
 });
 
 const entryImports = slot.list<TsImportSpec>({
@@ -433,7 +434,6 @@ export const expo = plugin("expo", {
 		api.slots.nativeScheme.contribute(() => deepLinkScheme(self)),
 
 		api.slots.devCorsOrigins.contribute(async (ctx) => {
-			if (ctx.app.origins !== undefined) return undefined;
 			const port = await ctx.resolve(self.slots.devServerPort);
 			return `http://localhost:${port}`;
 		}),

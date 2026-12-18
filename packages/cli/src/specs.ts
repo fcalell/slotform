@@ -61,13 +61,24 @@ export type BuildStep =
 	  }
 	| { name: string; phase: Phase; run: () => Promise<void> };
 
-export type DeployStep = BuildStep;
+export interface DeployTarget {
+	environment: string | null;
+}
+
+export interface DeployStep {
+	name: string;
+	phase: Phase;
+	run(target: DeployTarget): Promise<void>;
+}
+
+export interface DeployPlan {
+	description: string;
+	items: { label: string; detail?: string }[];
+}
 
 export interface DeployCheck {
 	plugin: string;
-	description: string;
-	items: { label: string; detail?: string }[];
-	action: () => Promise<void>;
+	review(target: DeployTarget): Promise<DeployPlan | undefined>;
 }
 
 export interface PromptAskContext {

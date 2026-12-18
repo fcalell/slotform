@@ -6,6 +6,7 @@ import { type ContributionCtx, plugin, slot } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
+import type { DeployTarget } from "@slotform/cli/specs";
 import { cloudflare } from "@slotform/cloudflare";
 import { node } from "@slotform/node";
 import { screens } from "@slotform/screens";
@@ -398,16 +399,20 @@ export const db = plugin("db", {
 			}
 			return refresh;
 		};
-		let remoteSeed: Promise<SeedPlan | null> | undefined;
-		const remoteSeedPlan = (ctx: ContributionCtx) => {
-			remoteSeed ??= planSeed(
-				ctx.cwd,
-				self.options,
-				ctx.env,
-				{ kind: "remote", environment: null },
-				{ prune: false },
-			);
-			return remoteSeed;
+		const remoteSeeds = new Map<string | null, Promise<SeedPlan | null>>();
+		const remoteSeedPlan = (ctx: ContributionCtx, target: DeployTarget) => {
+			let plan = remoteSeeds.get(target.environment);
+			if (!plan) {
+				plan = planSeed(
+					ctx.cwd,
+					self.options,
+					ctx.env,
+					{ kind: "remote", environment: target.environment },
+					{ prune: false },
+				);
+				remoteSeeds.set(target.environment, plan);
+			}
+			return plan;
 		};
 		const migrationsPath = () =>
 			posix.normalize(self.options.migrations).replace(/\/$/, "");
@@ -623,56 +628,89 @@ export const db = plugin("db", {
 			})),
 
 			...[
-				cliSlots.deployChecks.contribute(() => {
-					if (!d1()) return undefined;
-					assertDeployableDatabaseId(self.options.databaseId);
-					return undefined;
-				}),
-
-				...MIGRATION_CHECKS.map((check) =>
-					cliSlots.deployChecks.contribute(async (ctx) => {
-						if (!d1()) return undefined;
-						const problem = await check.run(ctx.cwd, self.options, ctx.env);
-						if (problem) throw new SlotformError(problem, check.code);
-						return undefined;
-					}),
+				cliSlots.deployChecks.contribute(() =>
+					d1()
+						? {
+								plugin: "db",
+								review: async (target) => {
+									if (target.environment === null)
+										assertDeployableDatabaseId(self.options.databaseId);
+									return undefined;
+								},
+							}
+						: undefined,
 				),
 
-				cliSlots.deployChecks.contribute((ctx) => {
-					if (!d1()) return undefined;
-					const files = migrationFiles(migrationsDir(ctx.cwd, self.options));
-					if (files.length === 0) return undefined;
-					return {
-						plugin: "db",
-						description: `${files.length} committed migration(s); pending ones apply before the worker deploys`,
-						items: files.map((name) => ({ label: name })),
-						action: async () => {},
-					};
-				}),
+				...MIGRATION_CHECKS.map((check) =>
+					cliSlots.deployChecks.contribute((ctx) =>
+						d1()
+							? {
+									plugin: "db",
+									review: async () => {
+										const problem = await check.run(
+											ctx.cwd,
+											self.options,
+											ctx.env,
+										);
+										if (problem) throw new SlotformError(problem, check.code);
+										return undefined;
+									},
+								}
+							: undefined,
+					),
+				),
+
+				cliSlots.deployChecks.contribute((ctx) =>
+					d1()
+						? {
+								plugin: "db",
+								review: async () => {
+									const files = migrationFiles(
+										migrationsDir(ctx.cwd, self.options),
+									);
+									if (files.length === 0) return undefined;
+									return {
+										description: `${files.length} committed migration(s); pending ones apply before the worker deploys`,
+										items: files.map((name) => ({ label: name })),
+									};
+								},
+							}
+						: undefined,
+				),
 
 				cliSlots.deploySteps.contribute((ctx) =>
 					d1()
 						? {
 								name: "Database migrations",
 								phase: "pre",
-								run: () =>
-									applyMigrationsRemote(ctx.cwd, self.options, ctx.env, null),
+								run: (target) =>
+									applyMigrationsRemote(
+										ctx.cwd,
+										self.options,
+										ctx.env,
+										target.environment,
+									),
 							}
 						: undefined,
 				),
 
-				cliSlots.deployChecks.contribute(async (ctx) => {
-					if (!d1()) return undefined;
-					const plan = await remoteSeedPlan(ctx);
-					if (plan === null || plan.tables.length === 0) return undefined;
-					return {
-						plugin: "db",
-						description:
-							"Database seed upserts these tables and keeps every other row (`slotform db seed --remote` reviews a prune)",
-						items: describeSeedPlan(plan),
-						action: async () => {},
-					};
-				}),
+				cliSlots.deployChecks.contribute((ctx) =>
+					d1()
+						? {
+								plugin: "db",
+								review: async (target) => {
+									const plan = await remoteSeedPlan(ctx, target);
+									if (plan === null || plan.tables.length === 0)
+										return undefined;
+									return {
+										description:
+											"Database seed upserts these tables and keeps every other row (`slotform db seed --remote` reviews a prune)",
+										items: describeSeedPlan(plan),
+									};
+								},
+							}
+						: undefined,
+				),
 
 				cliSlots.deploySteps.contribute(async (ctx) => {
 					if (!d1() || !(await ctx.fileExists("src/schema/seed.ts")))
@@ -680,14 +718,14 @@ export const db = plugin("db", {
 					return {
 						name: "Database seed",
 						phase: "pre",
-						run: async () => {
-							const plan = await remoteSeedPlan(ctx);
+						run: async (target) => {
+							const plan = await remoteSeedPlan(ctx, target);
 							if (plan)
 								await executeSeed(
 									ctx.cwd,
 									self.options,
 									ctx.env,
-									{ kind: "remote", environment: null },
+									{ kind: "remote", environment: target.environment },
 									plan,
 								);
 						},

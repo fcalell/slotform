@@ -218,6 +218,17 @@ type OrganizationApi<TOptions> = TOptions extends { organization: infer O }
 		: InvitationApi
 	: object;
 
+/** With `devices: true`, the server issues a member a device key without a browser, as a host's own bootstrap does: the key is shown once, and `auth.devices.revoke` or deleting its row ends it. */
+export type DeviceApi = {
+	createApiKey: (opts: {
+		body: { name: string; userId: string; expiresIn?: number };
+	}) => Promise<{ id: string; key: string; name: string | null }>;
+};
+
+type DevicesApi<TOptions> = TOptions extends { devices: true }
+	? DeviceApi
+	: object;
+
 type OAuthContext<TOptions> = TOptions extends { mcp: true }
 	? { oauth: OAuth }
 	: object;
@@ -226,7 +237,7 @@ export interface AuthInstance<
 	TOptions extends AuthRuntimeInput = AuthRuntimeInput,
 > {
 	handler: (request: Request) => Promise<Response>;
-	api: AuthApi & OrganizationApi<TOptions>;
+	api: AuthApi & OrganizationApi<TOptions> & DevicesApi<TOptions>;
 	$Infer: {
 		Session: {
 			user: SessionUser;
