@@ -1,8 +1,7 @@
 import { existsSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { GuideEntry } from "../specs.ts";
 import { GENERATED_DIR } from "./generated-dir.ts";
-import { installedRoot } from "./package-info.ts";
 
 export const GUIDE_PATH = `${GENERATED_DIR}/guide.md`;
 
@@ -27,6 +26,14 @@ export const cliGuide: readonly { page: string; trigger: string }[] = [
 	},
 ];
 
+function installedAt(pkg: string, cwd: string): string | null {
+	for (let at = cwd; ; at = dirname(at)) {
+		const root = join(at, "node_modules", pkg);
+		if (existsSync(join(root, "package.json"))) return root;
+		if (dirname(at) === at) return null;
+	}
+}
+
 export interface MissingGuide {
 	entry: GuideEntry;
 	reason: string;
@@ -48,7 +55,7 @@ export function renderGuide(
 		const key = `${e.package}/${e.page}`;
 		if (seen.has(key)) continue;
 		seen.add(key);
-		const root = installedRoot(e.package, cwd);
+		const root = installedAt(e.package, cwd);
 		if (root === null) {
 			missing.push({
 				entry: e,
