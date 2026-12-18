@@ -1,31 +1,49 @@
-import { createHash, createHmac } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash, createHmac, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { LOCAL_PERSIST } from "@slotform/cloudflare";
-import { HISTORY_TABLE, migrationSetProblems } from "../sqlite/history.ts";
-import type { MigrationRun } from "../sqlite/migrate.ts";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { FtsDefinition } from "../fts.ts";
 import {
-	assertSqliteDriver,
-	runDrizzleKit,
-	writeDrizzleConfig,
-} from "./drizzle-kit.ts";
+	HISTORY_TABLE,
+	migrationSetProblems,
+	splitStatements,
+} from "../sqlite/history.ts";
+import type { MigrationRun } from "../sqlite/migrate.ts";
+import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
+import type { ResolvedDbOptions } from "../types.ts";
+import { assertSqliteDriver, introspectSqlite } from "./drizzle-kit.ts";
 import {
 	applyFtsLocal,
 	ftsKeepOut,
-	loadFtsDefinitions,
 	migratedFts,
 	pendingFtsMigrations,
 	resyncRecreatedContent,
 } from "./fts.ts";
-import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./layout.ts";
+import {
+	appendMigrations,
+	migrationSql,
+	migrationsDir,
+	type NewMigration,
+	newestSnapshot,
+} from "./layout.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import {
-	columnsBefore,
 	copyOnlyExisting,
 	expressionIndexes,
+	snapshotColumns,
 } from "./recreate.ts";
+import {
+	readSchemaSnapshot,
+	refuseNamespaceCollisions,
+	type SchemaDrops,
+	type SqliteSnapshot,
+	schemaDrops,
+	stagedStatements,
+} from "./schema.ts";
+import { openSqlite } from "./sqlite.ts";
 import { executeSql, MIGRATIONS_TABLE, migrationsApply } from "./wrangler.ts";
+
+const CUSTOM_SQL = "-- Custom migration: write its SQL below.\n";
 
 export function sqliteFile(
 	cwd: string,
@@ -98,34 +116,156 @@ function ensureMiniflareD1(
 	return path;
 }
 
+function forDiff(
+	introspected: SqliteSnapshot,
+	cur: SqliteSnapshot,
+): SqliteSnapshot {
+	const key = (fk: {
+		tableTo: string;
+		columnsFrom: string[];
+		columnsTo: string[];
+		onDelete?: string;
+		onUpdate?: string;
+	}) =>
+		JSON.stringify([
+			fk.tableTo,
+			fk.columnsFrom,
+			fk.columnsTo,
+			fk.onDelete ?? "no action",
+			fk.onUpdate ?? "no action",
+		]);
+	const tables: SqliteSnapshot["tables"] = {};
+	for (const [name, table] of Object.entries(introspected.tables)) {
+		const declared = new Map(
+			Object.values(cur.tables[name]?.foreignKeys ?? {}).map((fk) => [
+				key(fk),
+				fk.name,
+			]),
+		);
+		tables[name] = {
+			...table,
+			foreignKeys: Object.fromEntries(
+				Object.values(table.foreignKeys).map((fk) => {
+					const named = declared.get(key(fk)) ?? fk.name;
+					return [named, { ...fk, name: named }];
+				}),
+			),
+		};
+	}
+	return { ...introspected, tables };
+}
+
+async function changeSql(
+	prev: SqliteSnapshot,
+	cur: SqliteSnapshot,
+	fts: FtsDefinition[],
+): Promise<string | null> {
+	const statements = await stagedStatements(prev, cur);
+	if (statements.length === 0) return null;
+	return resyncRecreatedContent(
+		expressionIndexes(
+			copyOnlyExisting(migrationSql(statements), snapshotColumns(prev)),
+			snapshotColumns(cur),
+		),
+		fts,
+	);
+}
+
+const plural = (n: number, one: string): string =>
+	`${n} ${one}${n === 1 ? "" : "s"}`;
+
+function countLosses(file: string, drops: SchemaDrops): string[] {
+	const db = openSqlite(file, { readonly: true });
+	try {
+		const count = (sql: string): number =>
+			db.prepare<[], { n: number }>(sql).get()?.n ?? 0;
+		return [
+			...drops.tables.map(
+				(t) =>
+					`drops the table "${t}" and its ${plural(count(`SELECT count(*) AS n FROM ${ident(t)}`), "row")}`,
+			),
+			...drops.columns.map(
+				({ table, column }) =>
+					`drops the column "${column}" of "${table}" and its ${plural(count(`SELECT count(*) AS n FROM ${ident(table)} WHERE ${ident(column)} IS NOT NULL`), "value")}`,
+			),
+			...drops.views.map((v) => `drops the view "${v}"`),
+		];
+	} finally {
+		db.close();
+	}
+}
+
+const ident = (name: string): string => `"${name.replace(/"/g, '""')}"`;
+
+function applyStatements(file: string, statements: string[]): void {
+	const db = openSqlite(file);
+	try {
+		db.pragma(BUSY_TIMEOUT);
+		db.pragma("foreign_keys = OFF");
+		db.transaction(() => {
+			for (const statement of statements) db.exec(statement);
+			const broken = db.prepare("PRAGMA foreign_key_check").all();
+			if (broken.length > 0)
+				throw new Error(
+					`The change leaves ${plural(broken.length, "row")} whose foreign key points at nothing; nothing was changed`,
+				);
+		}).immediate();
+	} finally {
+		db.close();
+	}
+}
+
+/** A destructive push's review: the lines that describe it, and whether to go ahead. */
+export type ReviewPush = (plan: string[]) => Promise<boolean>;
+
+/**
+ * Brings the local database to `src/schema` directly, without a migration: reads what the database
+ * holds, derives the change in stages (never asking about a rename), and applies it in one
+ * transaction with its foreign keys checked. A change that drops a table, a column or a view is
+ * shown with what it removes and goes ahead only when `review` approves it. Returns false when
+ * the review declined.
+ */
 export async function pushSchemaLocal(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
-): Promise<void> {
+	review: ReviewPush,
+): Promise<boolean> {
 	assertSqliteDriver();
 	return withMigrationLock(migrationLockPath(cwd), async () => {
-		const configDir = join(cwd, DB_KIT_DIR);
-		mkdirSync(configDir, { recursive: true });
-
-		const dbUrl =
+		const file =
 			options.dialect === "d1"
 				? ensureMiniflareD1(cwd, options.databaseId ?? "", env)
 				: sqliteLocalUrl(cwd, options, env);
-
-		const configPath = join(configDir, "drizzle.config.ts");
-		const fts = loadFtsDefinitions(cwd, env);
-		const keepOut = ftsKeepOut(resolve(cwd, dbUrl), fts);
-		writeDrizzleConfig(configPath, {
-			schema: "./src/schema/index.ts",
-			dbCredentials: { url: dbUrl },
-			tablesFilter: [MIGRATIONS_TABLE, HISTORY_TABLE, ...keepOut].map(
-				(t) => `!${t}`,
+		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
+		refuseNamespaceCollisions(cur, fts);
+		const keepOut = ftsKeepOut(file, fts);
+		const held = forDiff(
+			introspectSqlite(
+				cwd,
+				file,
+				[MIGRATIONS_TABLE, HISTORY_TABLE, ...keepOut],
+				env,
 			),
-		});
-
-		runDrizzleKit(cwd, ["push", "--config", configPath], env);
-		applyFtsLocal(resolve(cwd, dbUrl), fts);
+			cur,
+		);
+		const sql = await changeSql(held, cur, fts);
+		if (sql !== null) {
+			const losses = countLosses(file, schemaDrops(held, cur));
+			const statements = splitStatements(sql);
+			if (
+				losses.length > 0 &&
+				!(await review([
+					`Push src/schema to ${file}:`,
+					...losses.map((l) => `  - ${l}`),
+					`  (${plural(statements.length, "statement")}; a renamed table or column is a drop and a create)`,
+				]))
+			)
+				return false;
+			applyStatements(file, statements);
+		}
+		applyFtsLocal(file, fts);
+		return true;
 	});
 }
 
@@ -145,64 +285,46 @@ export async function generateMigrations(
 					...broken.map((p) => `  - ${p}`),
 				].join("\n"),
 			);
-		const existing = new Set(migrationFiles(dir));
-
-		const configDir = join(cwd, DB_KIT_DIR);
-		mkdirSync(configDir, { recursive: true });
-
-		const configPath = join(configDir, "drizzle-generate.config.ts");
-		writeDrizzleConfig(configPath, {
-			schema: "./src/schema/index.ts",
-			out: options.migrations,
-		});
-
-		const kit = ["generate", "--config", configPath];
-		const newSql = (): string[] =>
-			migrationFiles(dir).filter((f) => !existing.has(f));
-
+		const prev = newestSnapshot(dir);
+		const adds: NewMigration[] = [];
 		if (custom) {
-			runDrizzleKit(
-				cwd,
-				[...kit, "--custom", ...(name ? ["--name", name] : [])],
-				env,
-				{ createOnConflict: true },
-			);
-			return newSql().map((entry) => ({
-				name: entry,
-				sql: readFileSync(join(dir, entry), "utf-8"),
-			}));
-		}
-
-		const before = columnsBefore(dir);
-		runDrizzleKit(cwd, kit, env, { createOnConflict: true });
-
-		const fts = loadFtsDefinitions(cwd, env);
-		const after = columnsBefore(dir);
-		for (const entry of newSql()) {
-			const file = join(dir, entry);
-			const sql = readFileSync(file, "utf-8");
-			const synced = resyncRecreatedContent(
-				expressionIndexes(copyOnlyExisting(sql, before), after),
-				fts,
-			);
-			if (synced !== sql) writeFileSync(file, synced, "utf-8");
-		}
-		for (const pending of pendingFtsMigrations(fts, migratedFts(dir))) {
-			const before = new Set(newSql());
-			runDrizzleKit(cwd, [...kit, "--custom", "--name", pending.name], env, {
-				createOnConflict: true,
+			adds.push({
+				name: name ?? "custom",
+				sql: CUSTOM_SQL,
+				snapshot: { ...prev, id: randomUUID() },
 			});
-			const [created] = newSql().filter((f) => !before.has(f));
-			if (!created)
-				throw new Error(`Could not write migration ${pending.name}`);
-			writeFileSync(join(dir, created), pending.sql, "utf-8");
+		} else {
+			const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
+			refuseNamespaceCollisions(cur, fts);
+			const sql = await changeSql(prev, cur, fts);
+			if (sql !== null) adds.push({ name: "schema", sql, snapshot: cur });
+			for (const pending of pendingFtsMigrations(fts, migratedFts(dir)))
+				adds.push({
+					name: pending.name,
+					sql: `${pending.sql.trimEnd()}\n`,
+					snapshot: { ...cur, id: randomUUID() },
+				});
 		}
-
-		return newSql().map((entry) => ({
+		if (adds.length === 0) return [];
+		return appendMigrations(dir, adds).map((entry, at) => ({
 			name: entry,
-			sql: readFileSync(join(dir, entry), "utf-8"),
+			sql: adds[at]?.sql ?? "",
 		}));
 	});
+}
+
+/** Whether `src/schema` differs from the newest migration's schema, or a full-text index from what the migrations create. */
+export async function schemaDrifted(
+	cwd: string,
+	options: ResolvedDbOptions,
+	env: NodeJS.ProcessEnv,
+): Promise<boolean> {
+	const dir = migrationsDir(cwd, options);
+	const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
+	return (
+		(await stagedStatements(newestSnapshot(dir), cur)).length > 0 ||
+		pendingFtsMigrations(fts, migratedFts(dir)).length > 0
+	);
 }
 
 export async function applyMigrationsRemote(

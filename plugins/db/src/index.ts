@@ -16,7 +16,6 @@ import {
 	createD1Database,
 	D1_PLACEHOLDER_ID,
 } from "./node/d1.ts";
-import { extractSchemaEntities } from "./node/entities.ts";
 import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./node/layout.ts";
 import { MIGRATION_CHECKS } from "./node/migration-safety.ts";
 import {
@@ -27,6 +26,7 @@ import {
 	pushSchemaLocal,
 } from "./node/push.ts";
 import { resetLocal } from "./node/reset.ts";
+import { readSchema } from "./node/schema.ts";
 import {
 	describeSeedPlan,
 	executeSeed,
@@ -127,13 +127,20 @@ export const db = plugin("db", {
 
 	commands: {
 		push: {
-			description: "Push schema to local database",
-			handler: async (ctx) => {
+			description:
+				"Push src/schema to the local database without a migration; a drop is reviewed first",
+			options: { approve: APPROVE_FLAG },
+			handler: async (ctx, flags) => {
 				ctx.log.info(
 					`Pushing schema to ${localTarget(ctx.cwd, ctx.options, ctx.env)}...`,
 				);
-				await pushSchemaLocal(ctx.cwd, ctx.options, ctx.env);
-				ctx.log.success("Schema pushed");
+				const done = await pushSchemaLocal(
+					ctx.cwd,
+					ctx.options,
+					ctx.env,
+					(plan) => approveDestructive(ctx, plan, flags.approve),
+				);
+				if (done) ctx.log.success("Schema pushed");
 			},
 		},
 		generate: {
@@ -269,7 +276,7 @@ export const db = plugin("db", {
 			handler: async (ctx) => {
 				const problems: string[] = [];
 				for (const check of MIGRATION_CHECKS) {
-					const problem = check.run(ctx.cwd, ctx.options, ctx.env);
+					const problem = await check.run(ctx.cwd, ctx.options, ctx.env);
 					if (problem) {
 						ctx.log.error(problem);
 						problems.push(check.problem);
@@ -338,7 +345,15 @@ export const db = plugin("db", {
 			let refresh = refreshes.get(cwd);
 			if (!refresh) {
 				refresh = coalesce(async () => {
-					await pushSchemaLocal(cwd, self.options, env);
+					await pushSchemaLocal(cwd, self.options, env, async (plan) => {
+						throw new SlotformError(
+							[
+								...plan,
+								"Not applied while serving: run `slotform db push` to review this change.",
+							].join("\n"),
+							"DB_PUSH_UNREVIEWED",
+						);
+					});
 					const store: SeedStore = { kind: "local" };
 					const plan = await planSeed(cwd, self.options, env, store, {
 						prune: false,
@@ -504,10 +519,8 @@ export const db = plugin("db", {
 			),
 
 			api.slots.entities.contribute(async (ctx) => {
-				const hasSchema = await ctx.fileExists("src/schema");
-				if (!hasSchema) return undefined;
-				const names = extractSchemaEntities(ctx.cwd);
-				return names ? [...names] : undefined;
+				const read = readSchema(ctx.cwd, ctx.env, { snapshot: false });
+				return read && read.entities.length > 0 ? read.entities : undefined;
 			}),
 
 			cliSlots.devReadySetup.contribute((ctx) => {
@@ -571,9 +584,9 @@ export const db = plugin("db", {
 				}),
 
 				...MIGRATION_CHECKS.map((check) =>
-					cliSlots.deployChecks.contribute((ctx) => {
+					cliSlots.deployChecks.contribute(async (ctx) => {
 						if (!d1()) return undefined;
-						const problem = check.run(ctx.cwd, self.options, ctx.env);
+						const problem = await check.run(ctx.cwd, self.options, ctx.env);
 						if (problem) throw new SlotformError(problem, check.code);
 						return undefined;
 					}),

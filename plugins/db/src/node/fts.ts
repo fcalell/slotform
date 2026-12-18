@@ -1,10 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type Database from "better-sqlite3";
 import {
 	createsFtsTriggers,
-	FTS_KEY_NAME,
 	FTS_REGISTRY,
 	type FtsDefinition,
 	ftsConvergeStatements,
@@ -15,45 +13,8 @@ import {
 	ftsShadowTables,
 } from "../fts.ts";
 import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
-import { runCommand } from "./exec.ts";
 import { migrationFiles } from "./layout.ts";
 import { openSqlite } from "./sqlite.ts";
-
-const LOADER = `
-const [file, key] = process.argv.slice(1);
-const mod = await import(file);
-const defs = [];
-for (const value of Object.values(mod)) {
-	const def = value?.[Symbol.for(key)];
-	if (def && !defs.includes(def)) defs.push(def);
-}
-process.stdout.write("\\n@@slotform-fts@@" + JSON.stringify(defs));
-`;
-
-export function loadFtsDefinitions(
-	cwd: string,
-	env: NodeJS.ProcessEnv,
-): FtsDefinition[] {
-	const schema = join(cwd, "src", "schema", "index.ts");
-	if (!existsSync(schema)) return [];
-	const { stdout } = runCommand(
-		process.execPath,
-		[
-			"--input-type=module",
-			"-e",
-			LOADER,
-			pathToFileURL(schema).href,
-			FTS_KEY_NAME,
-		],
-		cwd,
-		env,
-	);
-	const at = stdout.lastIndexOf("@@slotform-fts@@");
-	if (at < 0) return [];
-	return JSON.parse(
-		stdout.slice(at + "@@slotform-fts@@".length),
-	) as FtsDefinition[];
-}
 
 function assertUnique(defs: FtsDefinition[]): void {
 	const seen = new Set<string>();
