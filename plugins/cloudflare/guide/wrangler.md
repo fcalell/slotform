@@ -56,7 +56,7 @@ Generate only appends what it lacks (`SLOTFORM_DEV`, a var declared since) and m
 `slotform generate` runs `wrangler types` into `.slotform/worker-configuration.d.ts`, which declares the
 global `Env`: every binding and var, a `.dev.vars` var typed `string`. Type the worker's env with
 it (`AuthCallbacks<Env>`). `Env` types the procedure context too: a handler's `context.env` is
-`Env`, so `context.env.APP_URL` is a `string` and a var `Env` lacks is a type error. When `wrangler types` fails, generate warns and removes the file, so
+`Env`, so `context.env.APP_URL` is a `string` and a var `Env` lacks is a type error. When `wrangler types` fails, generate fails and removes the file, so
 `Env` stops resolving rather than going stale: run
 `pnpm exec wrangler types .slotform/worker-configuration.d.ts -c .slotform/wrangler.toml` to see why.
 

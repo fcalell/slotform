@@ -1,52 +1,64 @@
 import { intro, log, outro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import { confirm } from "../lib/prompt.ts";
-import { runStep } from "../lib/run-step.ts";
+import type { DeployTarget } from "../specs.ts";
 import { buildApp } from "./build.ts";
 
 interface DeployOptions {
 	config: string;
 	env: NodeJS.ProcessEnv;
+	environment: string | null;
+	yes: boolean;
 }
 
+const PHASES = ["pre", "main", "post"] as const;
+
 export async function deploy(options: DeployOptions): Promise<void> {
-	intro("slotform deploy");
+	const target: DeployTarget = { environment: options.environment };
+	const named = target.environment ?? "production";
+	intro(`slotform deploy (${named})`);
 
 	const graph = await buildApp(options.config, options.env);
 	const [checks, steps] = await Promise.all([
 		graph.resolve(cliSlots.deployChecks),
 		graph.resolve(cliSlots.deploySteps),
 	]);
+	if (steps.length === 0) {
+		throw new Error(
+			"Nothing deploys this app: no plugin of slotform.config.ts contributes a deploy step (a Node server is shipped from `slotform build`'s bundle).",
+		);
+	}
 
-	if (checks.length > 0) {
-		log.info("Deploy plan:");
-		for (const check of checks) {
-			log.info(`  ${check.plugin}: ${check.description}`);
-			for (const item of check.items) {
-				log.info(
-					`    - ${item.label}${item.detail ? ` (${item.detail})` : ""}`,
-				);
-			}
+	log.info(`Deploy plan for ${named}:`);
+	for (const check of checks) {
+		log.info(`  ${check.plugin}: ${check.description}`);
+		for (const item of check.items) {
+			log.info(`    - ${item.label}${item.detail ? ` (${item.detail})` : ""}`);
 		}
+	}
+	const ordered = PHASES.flatMap((phase) =>
+		steps.filter((step) => step.phase === phase),
+	);
+	for (const step of ordered) log.info(`  then: ${step.name}`);
 
-		if (process.stdin.isTTY) {
-			const ok = await confirm("Proceed with deployment?");
-			if (!ok) {
-				outro("Aborted.");
-				return;
-			}
+	if (!options.yes) {
+		if (!process.stdin.isTTY) {
+			throw new Error(
+				"slotform deploy changes remote state: approve the plan above with --yes when no terminal can confirm it.",
+			);
 		}
-
-		for (const check of checks) {
-			await check.action();
+		if (!(await confirm(`Deploy to ${named}?`))) {
+			outro("Aborted.");
+			return;
 		}
 	}
 
-	for (const step of steps) {
+	for (const check of checks) await check.action();
+	for (const step of ordered) {
 		log.step(`Deploying: ${step.name}`);
-		await runStep(step, options.env);
+		await step.run(target);
 		log.success(`${step.name} deployed`);
 	}
 
-	outro("Deployed");
+	outro(`Deployed to ${named}`);
 }

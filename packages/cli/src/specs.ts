@@ -59,7 +59,15 @@ export type BuildStep =
 	  }
 	| { name: string; phase: Phase; run: () => Promise<void> };
 
-export type DeployStep = BuildStep;
+export interface DeployTarget {
+	environment: string | null;
+}
+
+export interface DeployStep {
+	name: string;
+	phase: Phase;
+	run(target: DeployTarget): Promise<void>;
+}
 
 export interface DeployCheck {
 	plugin: string;

@@ -23,6 +23,7 @@ const { positionals, values } = parseArgs({
 		dir: { type: "string" },
 		yes: { type: "boolean", short: "y", default: false },
 		force: { type: "boolean", default: false },
+		env: { type: "string" },
 	},
 });
 
@@ -115,11 +116,16 @@ const COMMANDS: Record<string, CoreCommand> = {
 		},
 	},
 	deploy: {
-		usage: "slotform deploy",
-		summary: "Deploy to production",
+		usage: "slotform deploy [--env <environment>] [--yes]",
+		summary: "Deploy to production or a named environment",
 		run: async () => {
 			const { deploy } = await import("./commands/deploy.ts");
-			await deploy({ config: configPath, env });
+			await deploy({
+				config: configPath,
+				env,
+				environment: string(values.env) ?? null,
+				yes: values.yes === true,
+			});
 		},
 	},
 	link: {

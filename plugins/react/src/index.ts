@@ -167,7 +167,7 @@ const providersSource = slot.derived({
 	source: SOURCE,
 	name: "providersSource",
 	inputs: { providers },
-	compute: (inp): string | null => aggregateProviders(inp.providers),
+	compute: (inp): string => aggregateProviders(inp.providers),
 });
 
 const routesDtsSource = slot.derived({

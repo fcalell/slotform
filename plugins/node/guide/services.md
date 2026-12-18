@@ -12,23 +12,26 @@ import { board } from "../../shared/channels.ts";
 
 export default defineService({
   name: "board-watcher",
-  start({ log, ws, http }) {
+  start({ log, ws, http, defer }) {
     const channel = ws.channel(board, {
       onSubscribe(conn) {
         conn.send("snapshot", { cards: [] });
       },
     });
     const timer = setInterval(() => channel.broadcast("tick", { at: Date.now() }), 5000);
+    defer(() => clearInterval(timer));
     log.info("watching");
-    return () => clearInterval(timer);
   },
 });
 ```
 
-`start` runs before the server listens, one service after another: the services plugins add, then
-yours in file-name order. It may
-return a stop function, which runs on shutdown in reverse order. A `start` that throws stops the
-process.
+`start` runs after every listener is bound and the boot prerequisites (the migrations) have run, but
+before the server admits a request: until then every request answers 503. Services start one after
+another: the services plugins add, then yours in file-name order. Hand each resource to `defer` the
+moment it exists: on shutdown, or when a later step of the start fails, every deferred release runs
+once, in reverse order, even for a service whose own `start` threw halfway. A `start` that throws
+stops the start: what was acquired is released, the listeners close and the process exits 1 with
+`slotform node: failed to start: service <name>: ...`.
 
 ## Order: `start` then `ready`
 
@@ -36,7 +39,7 @@ That is the only order, so a `start` must not rely on another service having sta
 `notifications.ts` starts before `jobs.ts`, and a `start` that enqueues a job would run before the runner
 that takes it exists. Work that needs the other services goes in `ready`: it runs for every
 service, in the same file-name order, once every `start` has resolved, and still before the server
-listens.
+admits a request.
 
 ```ts
 export default defineService({
@@ -51,9 +54,8 @@ export default defineService({
 });
 ```
 
-`ready` takes the same context as `start` and may return a stop function too. Stops run in reverse
-over `start`s and `ready`s together, so every `ready` stop runs before any `start` stop. A
-`ready` that throws stops the process like a `start`. Keep `ready` short (it holds the listen):
+`ready` takes the same context as `start`; what it defers is released before anything a `start`
+deferred. A `ready` that throws fails the start like a `start`. Keep `ready` short (it holds admission):
 enqueue the work and return. Two `ready`s still run in file-name order, so one `ready` must not
 wait on another's.
 
@@ -67,6 +69,8 @@ wait on another's.
 | `http.session(request)` | The `{ user, session }` the request holds, by `/ws`'s rule ([who is connected](channels.md#who-is-connected)); `null` when there is none, it is refused, or the app has no `auth()` |
 | `http.port` | The listen port |
 | `jobContext()` | The app's job context (`db`, `env`, the `auth` runtime, `tenancy`), the one a Cloudflare queue handler gets (the `api` plugin's `background.md`, "The context"), built afresh on each call; `null` when the app has no worker (no routes and no plugin runtime) |
+| `signal` | An `AbortSignal` that aborts when the server stops, including during this service's own `start`: pass it to a long wait or a fetch |
+| `defer(release)` | Hands a release (a timer, a watcher, a connection) to the server as soon as it is acquired |
 
 ## Writing to the database
 
@@ -81,7 +85,7 @@ import { items } from "../../schema/index.ts";
 
 export default defineService({
   name: "importer",
-  start({ log, jobContext }) {
+  start({ log, jobContext, defer }) {
     const tick = async () => {
       try {
         const { db } = await jobContext();
@@ -92,7 +96,7 @@ export default defineService({
     };
     void tick();
     const timer = setInterval(() => void tick(), 60_000);
-    return () => clearInterval(timer);
+    defer(() => clearInterval(timer));
   },
 });
 ```
@@ -101,7 +105,7 @@ Call `jobContext()` once per unit of work (a tick, a batch), never once at boot:
 context as a job's is built, and the plugins keep their costly parts themselves. Catch each tick's
 error: a throw from a timer callback ends the process, and under `pnpm dev` the schema push runs
 after the server listens, so the first tick on a fresh database finds no tables and the next one
-retries. `start` and `ready` hold the listen, so start the loop in either and return without
+retries. `start` and `ready` hold admission, so start the loop in either and return without
 awaiting it. The context has no session: the service acts as the app, so check what the work may
 touch in the service.
 
@@ -114,7 +118,8 @@ touch in the service.
   its own.
 - A mount prefix starts with `/`, is not `/`, and has no trailing `/`; never mount under a worker
   path (`/rpc`, `/api/auth`) or `/ws`.
-- Release everything `start` and `ready` acquire in the stop function: a timer, a watcher, a connection.
+- Defer the release of everything `start` and `ready` acquire, as soon as it is acquired: a timer, a
+  watcher, a connection.
 - A service that runs what a directory holds (a job runner over `jobs/*.ts`) lists it with
   `loadModules`, never `readdir`, and starts a thread as `new Worker(new URL("./x.ts",
   import.meta.url))`: the bundle follows only those ([files the build follows](bundle.md#files-the-build-follows)).

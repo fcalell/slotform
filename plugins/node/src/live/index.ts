@@ -18,7 +18,7 @@ export function channelRead<
 	C extends MessageSchemas,
 	T,
 >(ws: WsClient, def: ChannelDef<S, C>, fold: Fold<S, T>): Read<T> {
-	const queryKey = ["ws", def.name];
+	const queryKey = ["ws", ws.destination, "channel", def.name];
 	return read<T>(
 		{
 			queryKey,

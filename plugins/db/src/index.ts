@@ -6,6 +6,7 @@ import { type ContributionCtx, plugin, slot } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
+import type { DeployTarget } from "@slotform/cli/specs";
 import { cloudflare, LOCAL_PERSIST } from "@slotform/cloudflare";
 import { node } from "@slotform/node";
 import { screens } from "@slotform/screens";
@@ -38,6 +39,14 @@ const schemaModules = slot.list<string>({
 	source: "db",
 	name: "schemaModules",
 });
+
+function productionOnly(target: DeployTarget): void {
+	if (target.environment === null) return;
+	throw new SlotformError(
+		`db applies D1 migrations and the seed to the production database only, so it refuses environment "${target.environment}" before any change: deploy that environment without db, or deploy production.`,
+		"DB_ENVIRONMENT_UNSUPPORTED",
+	);
+}
 
 function withReexports(template: string, modules: string[]): string {
 	if (modules.length === 0) return template;
@@ -553,8 +562,10 @@ export const db = plugin("db", {
 						? {
 								name: "Database migrations",
 								phase: "pre",
-								run: () =>
-									applyMigrationsRemote(ctx.cwd, self.options, ctx.env),
+								run: async (target) => {
+									productionOnly(target);
+									await applyMigrationsRemote(ctx.cwd, self.options, ctx.env);
+								},
 							}
 						: undefined,
 				),
@@ -579,7 +590,8 @@ export const db = plugin("db", {
 					return {
 						name: "Database seed",
 						phase: "pre",
-						run: async () => {
+						run: async (target) => {
+							productionOnly(target);
 							await applySeed(ctx.cwd, self.options, ctx.env, {
 								remote: true,
 							});

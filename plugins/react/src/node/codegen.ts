@@ -17,9 +17,7 @@ export function aggregateEntry(payload: CodegenEntryPayload): string | null {
 	return `${importsBlock}\n\n${payload.mount.body}\n`;
 }
 
-export function aggregateProviders(providers: ProviderSpec[]): string | null {
-	if (providers.length === 0) return null;
-
+export function aggregateProviders(providers: ProviderSpec[]): string {
 	let inner: TsExpression = {
 		kind: "member",
 		object: { kind: "identifier", name: "props" },
