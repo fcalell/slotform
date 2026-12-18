@@ -22,11 +22,11 @@ import { ChipBase } from "../../atoms/chip/base.tsx";
 import { useAct } from "../../lib/act.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
-import { useCoarse } from "../../lib/media.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { ButtonBase } from "../button/base.tsx";
 import { PickerField } from "../picker/index.tsx";
 import { SheetBase } from "../sheet/base.tsx";
+import { useRaised } from "../sheet/layer.tsx";
 
 type Readable<F> = F extends { options: infer O }
 	? Omit<F, "options"> & { options: Fielded<O, OptionText> }
@@ -80,18 +80,19 @@ function Fields(props: { filters: readonly FilterProp[]; set: number }) {
 	);
 }
 
-/** The one act a toolbar draws for its filters where they fold (three or more on the desktop, any on touch), "Filters" and the count of those set: it opens the filters as labelled picks, in a popover under it on the desktop and a sheet on touch. */
+/** The one act a toolbar draws for its filters where they fold (three or more, or any where the strip is narrow), "Filters" and the count of those set (its glyph alone where `glyph`): it opens the filters as labelled picks, in a popover under it where the viewport is wide and a sheet where it is narrow (`useRaised`), open across a crossing. */
 export function FiltersAct(props: {
 	filters: readonly FilterProp[];
 	set: number;
+	glyph: boolean;
 }) {
 	const words = useWords();
-	const touch = useCoarse();
+	const raised = useRaised();
 	const container = use(PortalContainer);
 	useQuietGuards();
 	const [open, setOpen] = useState(false);
 	const [sheet] = useState(() => Drawer.createHandle<unknown>());
-	const act = touch ? (
+	const act = props.glyph ? (
 		<IconButtonBase icon="ListFilter" label={words.filters} pending={false} />
 	) : (
 		<ButtonBase
@@ -103,7 +104,7 @@ export function FiltersAct(props: {
 		/>
 	);
 	const fields = <Fields filters={props.filters} set={props.set} />;
-	if (touch)
+	if (raised)
 		return (
 			<>
 				<Drawer.Trigger handle={sheet} render={act} />

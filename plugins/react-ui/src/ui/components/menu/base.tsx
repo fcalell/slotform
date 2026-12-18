@@ -24,11 +24,10 @@ import type { Act, MenuEntry } from "../../lib/act.ts";
 import { useAct } from "../../lib/act.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
-import { useCoarse } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { SheetHead } from "../sheet/head.tsx";
-import { SheetLayer } from "../sheet/layer.tsx";
+import { SheetLayer, useRaised } from "../sheet/layer.tsx";
 
 const POPUP = "flex flex-col outline-none";
 const GROUP = "flex flex-col";
@@ -147,7 +146,7 @@ export function MenuBase({
 }: {
 	/** The trigger's accessible name and the menu's (a short phrase). */
 	label: string;
-	/** The touch sheet's title: the row's name. */
+	/** The sheet's title where the viewport is narrow: the row's name. */
 	title: string;
 	/** The acts that run and the links that go; destructive ones stand last under a hairline. An item's `key` keeps its pending work with it where its holder shares the attempt (a bar's overflow). */
 	items: readonly Item[];
@@ -157,7 +156,7 @@ export function MenuBase({
 	/** `-1` where the trigger's host holds the tab stop (a tree's row); absent, the trigger keeps its own. */
 	tabIndex?: -1;
 }) {
-	const touch = useCoarse();
+	const raised = useRaised();
 	const container = use(PortalContainer);
 	useQuietGuards();
 	const own = useAct<string>("toast");
@@ -174,7 +173,7 @@ export function MenuBase({
 	const disabled = acting.holds && !pending;
 	const [open, setOpen] = useState(false);
 	const [sheet] = useState(() => Drawer.createHandle<unknown>());
-	if (touch) {
+	if (raised) {
 		return (
 			<>
 				<Drawer.Trigger
@@ -236,7 +235,7 @@ export function MenuBase({
 		);
 	}
 	return (
-		<Control.Root modal={false}>
+		<Control.Root modal={false} open={open} onOpenChange={setOpen}>
 			<Control.Trigger
 				render={
 					<IconButtonBase

@@ -3,13 +3,18 @@ import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
 	IconLinkAct,
+	Keyed,
 	LinkAct,
 	Route,
 	Run,
 } from "@slotform/ui-core/descriptors";
 import { BACK_GLYPH } from "@slotform/ui-core/list-state";
-import { actsSplit, trailSplit } from "@slotform/ui-core/overflow";
-import { useMoreMenu, useOffers } from "@slotform/ui-core/react/acts";
+import { trailSplit } from "@slotform/ui-core/overflow";
+import {
+	type Attemptable,
+	useMoreMenu,
+	useOffers,
+} from "@slotform/ui-core/react/acts";
 import { type Frame, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, isEnded, paints } from "@slotform/ui-core/read";
@@ -25,20 +30,29 @@ import { text } from "@slotform/ui-core/roster/shared";
 import type { TrailPart } from "@slotform/ui-core/route";
 import { isCode, partRuns, partText } from "@slotform/ui-core/runs";
 import type { Tone } from "@slotform/ui-core/tokens";
-import { Fragment, use } from "react";
+import { Fragment, use, useEffect } from "react";
 import {
 	IconButtonBase,
 	IconButtonLink,
 	PaintedAct,
 } from "../../atoms/button/glyph.tsx";
-import { type IconAct, type MenuEntry, wiringOf } from "../../lib/act.ts";
+import {
+	type IconAct,
+	type MenuEntry,
+	type PaneAct,
+	useAct,
+	wiringOf,
+} from "../../lib/act.ts";
 import { RunText } from "../../lib/code.tsx";
 import { ShellMenu } from "../../lib/container.ts";
+import { useFits } from "../../lib/fit.ts";
+import { ActInert } from "../../lib/form.ts";
 import { follow, isPage } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { BusyMark, FrameLine } from "../../lib/read.tsx";
+import { ButtonBase } from "../button/base.tsx";
 import { ActFace, IconActFace } from "../button/face.tsx";
-import { Button } from "../button/index.tsx";
+import { AttemptGlyph, Button } from "../button/index.tsx";
 import { codeName, drawsNoName } from "../item-header/base.tsx";
 import { MenuBase } from "../menu/base.tsx";
 import type { PickOneProps } from "../picker/index.tsx";
@@ -66,10 +80,12 @@ const CRUMB = "shrink-0 whitespace-nowrap";
 const CRUMB_NEAR = "min-w-0 truncate";
 const CRUMB_LINK = "hover:text-ink-body active:text-ink-body";
 
+const isPrimary = (act: IconAct | IconLinkAct) => act.primary === true;
+
 /** What a Pane gives its bar and its body: the acts, the context and the kind of record it shows. */
 export interface PaneBar {
-	/** Icon acts after the title, the primary first: the first stands, with its label where the bar holds the title's two fifths, the context pick and the labelled act, else at its icon, and the rest lead the bar's more menu. */
-	acts?: readonly Offered<IconAct | IconLinkAct>[];
+	/** Icon acts after the title, each with a `key` stable across renders and reorders, so its pending work, confirmation and failure stay with it wherever it stands. A `primary` act or link stands, with its label where the bar holds the title's two fifths, the context pick and the labelled act, else at its icon; the others stand at their icons where the bar is at least `tablet` wide and lead the bar's more menu where it is narrower. Every act of the bar runs under one attempt, so another waits while one pends. */
+	acts?: readonly Offered<PaneAct>[];
 	/** The acts past the acts, in a menu under the more act. */
 	more?: Offered<readonly MenuEntry[]>;
 	/** The scope the page reads in, picked in the bar: an outlined pill after the title, folding into the first row of More where the Pane is too narrow. */
@@ -117,7 +133,9 @@ export function PaneHead(
 	const words = useWords();
 	const menu = use(ShellMenu);
 	const [name] = useSelections([title]);
-	const offers = useOffers<IconAct | IconLinkAct>(acts ?? []);
+	const acting = useAct<string>("toast");
+	const [wide, bar] = useFits();
+	const offers = useOffers<PaneAct>(acts ?? []);
 	const moreOf = useMoreMenu<MenuEntry>(more);
 	const goBack =
 		back === undefined ? null : (
@@ -131,33 +149,84 @@ export function PaneHead(
 				<Button glyph icon={menu.icon} label={menu.label} {...wiringOf(menu)} />
 			</span>
 		) : null;
-	const split = actsSplit(offers);
-	const standing = split.standing.map((one, at) =>
-		one.given ? (
-			<Fragment key={at}>
-				<span className={cn(PAGE_ACT, LABELLED)}>
-					<ActFace
-						act={one.given}
-						kind={kindOf({
-							primary: true,
-							destructive: "href" in one.given ? false : one.given.destructive,
-						})}
-						icon={one.given.icon}
-					/>
-				</span>
-				<span className={GLYPHED}>
-					<IconActFace act={one.given} />
-				</span>
-			</Fragment>
-		) : (
-			<PaintedAct key={at} />
-		),
+	const keyed = offers.map((one, at) => {
+		const key =
+			one.given !== undefined && "key" in one.given ? one.given.key : `#${at}`;
+		return {
+			key,
+			given: one.given && { ...one.given, key },
+		};
+	});
+	const primary = keyed.filter(
+		(one) => one.given !== undefined && isPrimary(one.given),
 	);
-	const folded = split.folded.flatMap((one): readonly MenuEntry[] =>
-		one.given ? [one.given] : [],
-	);
-	const items: readonly MenuEntry[] = [...folded, ...moreOf.items];
+	const others = keyed.filter((one) => !primary.includes(one));
+	const folded = wide
+		? []
+		: others.flatMap((one): readonly Keyed<MenuEntry>[] =>
+				one.given ? [one.given] : [],
+			);
+	const items: readonly Keyed<MenuEntry>[] = [
+		...folded,
+		...moreOf.items.map((item, at) => ({ ...item, key: `more:${at}` })),
+	];
 	const named = name.painted ? "" : partText(name.value);
+	const sheetTitle = named === "" ? words.more : named;
+	const glyph = (one: (typeof keyed)[number]) => {
+		const act = one.given;
+		if (act === undefined) return <PaintedAct />;
+		if ("href" in act) return <IconActFace act={act} />;
+		const running = acting.pending === one.key;
+		return (
+			<ActInert value={acting.holds && !running}>
+				<AttemptGlyph
+					icon={act.icon}
+					label={act.label}
+					act={act.destructive ? "destructive" : undefined}
+					blocked={act.blocked}
+					pending={running}
+					onAct={() => acting.attempt(one.key, act)}
+				/>
+			</ActInert>
+		);
+	};
+	const labelled = (one: (typeof keyed)[number]) => {
+		const act = one.given;
+		if (act === undefined || "href" in act)
+			return <ActFace act={act} kind="primary" icon={act?.icon} />;
+		const running = acting.pending === one.key;
+		return (
+			<ActInert value={acting.holds && !running}>
+				<ButtonBase
+					act={kindOf({ primary: true, destructive: act.destructive })}
+					icon={act.icon}
+					label={act.label}
+					blocked={act.blocked}
+					pending={running}
+					onAct={() => acting.attempt(one.key, act)}
+				/>
+			</ActInert>
+		);
+	};
+	const standing = gone
+		? null
+		: [
+				...primary.map((one) => (
+					<Fragment key={one.key}>
+						<span className={cn(PAGE_ACT, LABELLED)}>{labelled(one)}</span>
+						<span className={GLYPHED}>{glyph(one)}</span>
+					</Fragment>
+				)),
+				...(wide
+					? others.map((one) => <Fragment key={one.key}>{glyph(one)}</Fragment>)
+					: []),
+			];
+	const tracked = new Map<string, Attemptable>(
+		[...keyed.flatMap((one) => (one.given ? [one.given] : [])), ...items]
+			.filter((one): one is Keyed<IconAct> => !("href" in one))
+			.map((one) => [one.key, one]),
+	);
+	useEffect(() => acting.track((key) => tracked.get(key)));
 	const widen =
 		expand === undefined || gone ? null : (
 			<span className={EXPAND}>
@@ -168,28 +237,35 @@ export function PaneHead(
 				/>
 			</span>
 		);
-	const sheetTitle = named === "" ? words.more : named;
 	const overflow =
 		!gone && (moreOf.painted || items.length) ? (
 			<MenuBase
+				acting={acting}
 				label={words.more}
 				title={sheetTitle}
 				items={items}
 				painted={moreOf.painted && folded.length === 0}
 			/>
 		) : null;
-	const end = (folded?: Folded) => (
+	const end = (context?: Folded) => (
 		<span className={ACTS}>
 			{widen}
-			{gone ? null : standing}
-			{folded ? (
+			{standing}
+			{context ? (
 				<>
 					<span className={MORE_WHOLE}>{overflow}</span>
 					<span className={MORE_FOLDED}>
 						<MenuBase
+							acting={acting}
 							label={words.more}
 							title={sheetTitle}
-							items={[...folded.lead, ...(gone ? [] : items)]}
+							items={[
+								...context.lead.map((item, at) => ({
+									...item,
+									key: `context:${at}`,
+								})),
+								...(gone ? [] : items),
+							]}
 						/>
 					</span>
 				</>
@@ -252,7 +328,7 @@ export function PaneHead(
 	) : null;
 	return (
 		<header className={cn(PAGE_HEAD, HEAD)}>
-			<div className={cn(PAGE_TOP_BAR, ROW)}>
+			<div ref={bar} className={cn(PAGE_TOP_BAR, ROW)}>
 				{goBack}
 				{pick}
 				<div className={cn(PAGE_TITLE_FLOOR, TITLE)}>

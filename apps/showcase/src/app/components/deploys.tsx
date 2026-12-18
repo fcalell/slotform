@@ -319,6 +319,8 @@ export function DeployList() {
 			empty={{ sentence: "No deploy has run on this project." }}
 			acts={[
 				{
+					key: "deploy",
+					primary: true,
 					icon: "Plus",
 					label: "Deploy",
 					onAct: () =>
@@ -327,6 +329,7 @@ export function DeployList() {
 						}),
 				},
 				{
+					key: "refresh",
 					icon: "RefreshCw",
 					label: "Refresh",
 					onAct: () => refresh(deploys),

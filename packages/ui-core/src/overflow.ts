@@ -10,18 +10,6 @@ import {
 	SANS_ADVANCE,
 } from "./tokens.ts";
 
-const ACTS_STAND = 1;
-
-export function actsSplit<T>(acts: readonly T[]): {
-	standing: readonly T[];
-	folded: readonly T[];
-} {
-	return {
-		standing: acts.slice(0, ACTS_STAND),
-		folded: acts.slice(ACTS_STAND),
-	};
-}
-
 function shareOf(name: string, classes: string, utility: string): number {
 	const [, over, under] =
 		new RegExp(`\\b${utility}-(\\d+)/(\\d+)\\b`).exec(classes) ?? [];

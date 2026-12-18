@@ -8,13 +8,13 @@ The strip over a list.
 
 - `tabs`: `{ label, href }` views, the one the location selects marked.
 - `search`: `{ value, onChange, placeholder? }`. Absent, the strip has none.
-- `filters`: a `Picker`'s own props (`label`, `options`, `value`, `onChange`; an array `value` picks several). Two or fewer stand beside the acts on the desktop; three or more fold behind one Filters act that counts those set; on touch every filter folds.
+- `filters`: a `Picker`'s own props (`label`, `options`, `value`, `onChange`; an array `value` picks several). Two or fewer stand beside the acts; three or more fold behind one Filters act that counts those set; where the toolbar itself is narrower than `tablet` every filter folds and the act is its glyph alone. The set filters stand as chips under the bar whenever they are folded. The pointer never folds them.
 - `chips`: `{ label, family, onRemove }`, the applied filters of the app's own, in a row under the strip.
 - `children`: the acts at the bar fit, never a filled act: the create act is the page's.
 
 ## Rules
 
-Rows of inline terms. `rules` is a list of `{ id, terms, onRemove? }` with `terms` a pair (`from`, `to`) or a condition (`field`, `operator`, `value`); `add` is the act that ends the list.
+Rows of inline terms. `rules` is a list of `{ id, terms, onRemove? }` with `terms` a pair (`from`, `to`) or a condition (`field`, `operator`, `value`); `add` is the act that ends the list. A rule is one row while the list is wide enough for its terms side by side (`rulesOneRow`); narrower, its terms stack in the same order with Remove kept on the last term's line. The pointer never changes the arrangement.
 
 ## Thread
 

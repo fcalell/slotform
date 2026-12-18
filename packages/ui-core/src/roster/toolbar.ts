@@ -22,9 +22,9 @@ export interface ToolbarChip extends ChipMark {
 
 export const TOOLBAR_ROW = "gap-gap";
 export const TOOLBAR_LINE = `py-gap ${BAR_HEIGHT}`;
-export const TOOLBAR_TABS = "min-w-0 touch:w-full";
+export const TOOLBAR_TABS = "min-w-0";
 export const TOOLBAR_SEARCH =
-	"grow min-w-0 basis-[min(100%,var(--container-measure-short))] max-w-column touch:max-w-none";
+	"grow min-w-0 basis-[min(100%,var(--container-measure-short))] max-w-column";
 export const TOOLBAR_CHIPS = "gap-gap";
 export const TOOLBAR_FILTERS = "gap-stack";
 export const TOOLBAR_FILTERS_POPOVER = "w-column p-gap";

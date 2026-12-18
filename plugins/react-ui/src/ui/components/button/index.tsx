@@ -19,6 +19,7 @@ import { InlineAction } from "../../atoms/button/look.ts";
 import { CountBase } from "../../atoms/count/base.tsx";
 import { useAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
+import { ActInert } from "../../lib/form.ts";
 import { ButtonBase } from "./base.tsx";
 
 interface Named extends Closed {
@@ -268,7 +269,7 @@ function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
 	);
 }
 
-/** The icon form that runs, holding its own attempt: a rejection raises a failed toast. A host whose rows stand in one Tab stop (a grid) hands it `tabIndex={-1}`. Outside the package's exports. */
+/** The icon form that runs, holding its own attempt (a rejection raises a failed toast), or, given `pending`, its host's: then a press calls `onAct`, which attempts it under the host's key, and the glyph stays inert while the host holds another. A host whose rows stand in one Tab stop (a grid) hands it `tabIndex={-1}`. Outside the package's exports. */
 export function AttemptGlyph({
 	act,
 	fit,
@@ -277,15 +278,24 @@ export function AttemptGlyph({
 	blocked,
 	onAct,
 	tabIndex,
+	pending: given,
 	...wiring
 }: Omit<ButtonGlyphProps, "glyph" | "blocked"> & {
 	blocked?: string;
 	tabIndex?: -1;
+	pending?: boolean;
 }) {
 	const acting = useAct("toast");
 	const host = use(ReasonHostContext);
+	const inert = use(ActInert) && given !== true;
 	const held = blocked !== undefined && host !== undefined;
 	const destructive = act === "destructive";
+	const press = () => {
+		if (held) host();
+		else if (given === undefined)
+			acting.attempt(true, { onAct, label, destructive, ...wiring });
+		else onAct?.();
+	};
 	return (
 		<IconButtonBase
 			icon={icon}
@@ -293,20 +303,11 @@ export function AttemptGlyph({
 			label={label}
 			destructive={destructive}
 			primary={act === "primary"}
-			disabled={blocked !== undefined && !held}
+			disabled={(blocked !== undefined && !held) || inert}
 			blocked={held || undefined}
-			pending={acting.pending !== undefined}
+			pending={given ?? acting.pending !== undefined}
 			tabIndex={tabIndex}
-			onClick={() =>
-				held
-					? host()
-					: acting.attempt(true, {
-							onAct,
-							label,
-							destructive,
-							...wiring,
-						})
-			}
+			onClick={press}
 		/>
 	);
 }

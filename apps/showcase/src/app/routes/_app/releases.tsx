@@ -28,6 +28,8 @@ function Releases() {
 		<Pane
 			acts={[
 				{
+					key: "promote",
+					primary: true,
 					icon: "ArrowUpRight",
 					label: "Promote",
 					blocked: quota.at((q) =>
