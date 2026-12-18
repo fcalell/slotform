@@ -398,6 +398,7 @@ function createAppBuilder<
 							executor,
 							instructions: mount.mcp.instructions,
 							name: mount.name,
+							...(mount.mcp.tools ? { provider: mount.mcp.tools } : {}),
 						}),
 					}
 				: null;

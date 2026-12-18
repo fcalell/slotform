@@ -9,6 +9,7 @@ import type { Context } from "hono";
 import type { z } from "zod";
 import { delegated, type Identity } from "../credential.ts";
 import type { Executor } from "../execute.ts";
+import type { McpProvidedTool, McpProvider } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type { OperationDescriptor, Outcome } from "../operation.ts";
 import { inputJsonSchema, type JsonSchema } from "../schema.ts";
@@ -263,12 +264,35 @@ export interface McpEndpoint {
 	readBody(request: Request): Promise<string | null>;
 }
 
+function providedTool(
+	provided: McpProvidedTool,
+	tools: Map<string, McpTool>,
+): Tool {
+	if (!TOOL_NAME.test(provided.name)) {
+		throw new Error(
+			`MCP tool "${provided.name}" is not a valid name: MCP names hold 1 to 128 letters, digits, \`_\`, \`-\` and \`.\``,
+		);
+	}
+	if (tools.has(provided.name)) {
+		throw new Error(
+			`MCP tool "${provided.name}" is an operation's name, so the provider cannot serve it.`,
+		);
+	}
+	return {
+		name: provided.name,
+		description: provided.summary,
+		inputSchema: provided.input as Tool["inputSchema"],
+		...(provided.readOnly ? { annotations: { readOnlyHint: true } } : {}),
+	};
+}
+
 export function createMcpEndpoint(options: {
 	executor: Executor;
 	instructions: string;
 	name: string;
+	provider?: McpProvider;
 }): McpEndpoint {
-	const { executor } = options;
+	const { executor, provider } = options;
 	const tools = buildMcpTools(executor);
 
 	let sdk: Promise<Sdk> | undefined;
@@ -309,20 +333,31 @@ export function createMcpEndpoint(options: {
 			);
 			server.setRequestHandler("tools/list", async () => {
 				const found = await executor.discover(extra.context, "mcp");
+				const provided = provider ? await provider.list(extra.context) : [];
 				return {
-					tools: found.flatMap(({ name }) => {
-						const tool = tools.get(name);
-						return tool ? [tool.tool] : [];
-					}),
+					tools: [
+						...found.flatMap(({ name }) => {
+							const tool = tools.get(name);
+							return tool ? [tool.tool] : [];
+						}),
+						...provided.map((tool) => providedTool(tool, tools)),
+					],
 				};
 			});
 			server.setRequestHandler("tools/call", async ({ params }) => {
 				const tool = tools.get(params.name);
-				const outcome = await executor.execute(
-					params.name,
-					tool ? tool.convert(params.arguments ?? {}) : params.arguments,
-					{ context: extra.context, via: "mcp" },
-				);
+				const outcome =
+					tool || !provider
+						? await executor.execute(
+								params.name,
+								tool ? tool.convert(params.arguments ?? {}) : params.arguments,
+								{ context: extra.context, via: "mcp" },
+							)
+						: await provider.call(
+								extra.context,
+								params.name,
+								params.arguments ?? {},
+							);
 				if (
 					outcome.status === "refused" &&
 					outcome.refusal.reason === "unknown"
