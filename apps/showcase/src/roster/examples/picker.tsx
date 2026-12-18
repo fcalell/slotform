@@ -1,7 +1,9 @@
 import { Picker } from "@slotform/react-ui/components/picker";
+import { useState } from "react";
 import type { Option, OptionGroup } from "@slotform/ui-core/descriptors";
 import { expect, screen, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
+import { hostOf } from "../host.ts";
 import { readIn } from "../reads.ts";
 
 const OWNERS: Option[] = [
@@ -60,6 +62,29 @@ const REGIONS: Option[] = [
 	"Sydney",
 	"Tokyo",
 ].map((label) => ({ value: label.toLowerCase(), label }));
+
+function Regions() {
+	const [region, setRegion] = useState<string | null>("paris");
+	const [changes, setChanges] = useState(0);
+	return (
+		<div>
+			<output aria-label="Changes">{changes}</output>
+			<Picker<string | null>
+				label="Region"
+				options={REGIONS}
+				value={region}
+				onChange={(next) => {
+					setChanges((was) => was + 1);
+					setRegion(next);
+				}}
+			/>
+		</div>
+	);
+}
+
+const lit = () =>
+	document.querySelector<HTMLElement>("[role=option][data-highlighted]")
+		?.textContent;
 
 const GROUPED: OptionGroup[] = [
 	{
@@ -275,6 +300,37 @@ export const examples = {
 			),
 			play: async ({ canvas, userEvent }) => {
 				await userEvent.click(canvas.getByLabelText(/^Service/));
+			},
+		},
+	},
+	regionCross: {
+		focus: {
+			render: () => <Regions />,
+			play: async ({ canvas, loaded, userEvent }) => {
+				const host = hostOf(loaded);
+				const wide = innerWidth;
+				const across = wide >= 768 ? 320 : 1920;
+				await userEvent.click(canvas.getByLabelText(/^Region/));
+				const search = await screen.findByRole("combobox", { name: "Search" });
+				await userEvent.click(search);
+				await userEvent.keyboard("o");
+				await userEvent.keyboard("{ArrowDown}");
+				const query = (search as HTMLInputElement).value;
+				const chosen = lit();
+				await expect(query).toBe("o");
+				await expect(chosen).toBeTruthy();
+				for (const width of [across, wide, across, wide]) {
+					await host.width(width);
+					await waitFor(() =>
+						expect(
+							screen.getByRole("combobox", { name: "Search" }),
+						).toHaveFocus(),
+					);
+					const now = screen.getByRole("combobox", { name: "Search" });
+					await expect(now).toHaveValue(query);
+					await waitFor(() => expect(lit()).toBe(chosen));
+				}
+				await expect(canvas.getByLabelText("Changes")).toHaveTextContent("0");
 			},
 		},
 	},

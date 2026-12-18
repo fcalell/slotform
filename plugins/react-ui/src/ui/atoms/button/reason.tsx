@@ -10,7 +10,7 @@ import { RunText } from "../../lib/code.tsx";
 import { TEXT_PRESS } from "./link.tsx";
 
 const END = "text-end";
-const END_DESKTOP = "text-end touch:text-start";
+const END_BANNER = "text-end @max-list/banner:text-start";
 const KEPT = "invisible";
 
 /** A blocked act's reason or a failed act's outcome, drawn once `shown`: a line, so it fades in on `fast` and pushes what follows at once, and leaves at once. A `retry` ends it with Retry, the one way to send the act again. */
@@ -18,13 +18,13 @@ export function Reason(props: {
 	shown: boolean;
 	kept?: boolean;
 	failed?: boolean;
-	end?: boolean | "desktop";
+	end?: boolean | "banner";
 	retry?: () => void;
 	children: string;
 }) {
 	const words = useWords();
 	if (!(props.shown || props.kept)) return null;
-	const end = props.end === "desktop" ? END_DESKTOP : props.end && END;
+	const end = props.end === "banner" ? END_BANNER : props.end && END;
 	const sentence = props.children;
 	const said = props.failed ? partRuns(markedRuns(sentence)) : [sentence];
 	const drawn =
@@ -67,7 +67,7 @@ export function Reason(props: {
 
 export function useReasonLine(
 	blocked: string | undefined,
-	end?: boolean | "desktop",
+	end?: boolean | "banner",
 ) {
 	const { host, reason } = useReasonShown(blocked);
 	const line =

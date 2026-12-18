@@ -26,8 +26,9 @@ import { useReducedMotion } from "../../lib/media.ts";
 import type { VarStyle } from "../../lib/style.ts";
 import { ActFace } from "../button/face.tsx";
 
-const BAR = "flex flex-col items-end touch:items-stretch";
-const ROW = "flex items-center self-stretch touch:flex-col touch:items-stretch";
+const BAR = "@container/banner flex flex-col";
+const ROW =
+	"flex items-center @max-list/banner:flex-col @max-list/banner:items-stretch";
 const TRACK = `relative flex items-center grow ${YIELDS_FIRST} min-w-0 overflow-hidden`;
 const FILL = "absolute bottom-0 inset-x-0 motion-safe:animate-pending-fill";
 const SPINNER_REGION = "relative flex shrink-0 text-ink-meta";
@@ -57,11 +58,11 @@ export interface PendingBarProps extends Closed {
 	act?: Offered<Act | LinkAct>;
 }
 
-/** One line on the group ground: the spinner, or a meta-ink line along the track's foot filling toward `until` with the time left beside the sentence, which alone is the live region; the act beside it on the desktop, under it on touch. */
+/** One line on the group ground: the spinner, or a meta-ink line along the track's foot filling toward `until` with the time left beside the sentence, which alone is the live region; the act beside it, under it where the bar is narrower than a list. */
 export function PendingBar({ sentence, until, act }: PendingBarProps) {
 	const { end, attempt, now } = usePending(until);
 	const { drawn, given, blocked } = useOffer<Act | LinkAct>(act);
-	const { host, line } = useReasonLine(blocked);
+	const { host, line } = useReasonLine(blocked, "banner");
 	return (
 		<div className={cn(PENDING_BAR, BAR)}>
 			<div className={cn(PENDING_ROW, ROW)}>

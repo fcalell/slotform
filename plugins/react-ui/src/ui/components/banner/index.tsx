@@ -61,7 +61,7 @@ export interface BannerProps extends Closed {
 	sentence: Datum<Run | Runs | undefined>;
 	/** The one act it offers, at the line's end (a `{ label, href }` is a link to a route, an anchor); a blocked act's reason draws on the banner's own line, under it. */
 	act?: Offered<Act | LinkAct | undefined>;
-	/** When the run the banner tells of ends (use with `tone="running"`): the banner draws the time left after the sentence, before the act as one end (on the sentence's first line, under the sentence on touch), and a line along its foot that fills toward it at a constant pace, and the clock stops at 0:00. */
+	/** When the run the banner tells of ends (use with `tone="running"`): the banner draws the time left after the sentence, before the act as one end (on the sentence's first line, under the sentence where the banner is narrow), and a line along its foot that fills toward it at a constant pace, and the clock stops at 0:00. */
 	until?: Date;
 }
 
@@ -72,7 +72,7 @@ export function Banner({ tone, sentence, act, until }: BannerProps) {
 	const drawn = (picked.painted ? undefined : picked.value) ?? "active";
 	const { end, attempt, now } = usePending(until);
 	const waits = picked.painted || offer.waits;
-	const reason = useReasonLine(offer.blocked, "desktop");
+	const reason = useReasonLine(offer.blocked, "banner");
 	const running = end !== undefined && offer.drawn;
 	if (said.painted || said.value === undefined) return null;
 	const beside = !running && end === undefined && offer.drawn;

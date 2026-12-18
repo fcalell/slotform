@@ -23,7 +23,6 @@ import {
 	DEFINITION_LABEL,
 	DEFINITION_LINE,
 	DEFINITION_NAME,
-	DEFINITION_STACKED,
 } from "@slotform/ui-core/roster/form-field";
 import {
 	DEFINITION_ABSENT,
@@ -767,7 +766,6 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				labelled
 					? cn(
 							DEFINITION_BOX,
-							DEFINITION_STACKED,
 							ROW_LABELLED,
 							(twoLined || onFirst) && "items-start",
 							aside && DEFINITION_ASIDE,

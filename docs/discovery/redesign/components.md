@@ -77,7 +77,7 @@ These are checks of the running redesign. Require both a control's own state cha
 
 **Not exercised:** screen reader output, forced colors, reduced motion, short landscape, zoom and a real coarse pointer; a Sheet crossing the viewport floor while open (the story tool cannot resize the viewport from a play); reading position by subject after a Table crossing (the form remounts and its scroll is not restored); Back restoring a list's filter and originating row after a Pane narrows; the adaptive inspector docking beside a workspace (not built).
 
-**Still chosen by the pointer, owned by controls (F7):** Menu and Picker open a sheet rather than a popover on a coarse pointer; Toolbar folds filters by pointer and count; Rules and the form field stack with `touch:`; the action bar's pending row stacks with `touch:`.
+**Controls moved to space (F7, `rd/f7` third pass, built):** Menu, Picker and the Filters act open a sheet where the viewport is narrower than `tablet` (`useRaised`) and a popover elsewhere, and an open list stays open across a crossing (a searching Picker keeps its query, highlighted option and focus); Toolbar folds filters by its own width (`useFits`) and count; Rules stack by their list's width alone (`rules-stacked`), one arrangement at every pointer; the form field stacks by its page's width (`definitions-stacked`), and a modal sheet is a page container; the action bar's pending row stacks by its own width (`@max-list/banner`), as a Banner does.
 
 ### Fields and selection
 
