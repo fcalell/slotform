@@ -69,6 +69,7 @@ interface BaseOptions<TEntity extends string = string> {
 	sort?: readonly [string, ...string[]];
 	reads?: readonly TEntity[];
 	writes?: readonly TEntity[];
+	records?: Partial<Record<TEntity, string>>;
 	repeatable?: true;
 	lifetime?: DeclaredLifetime;
 }
@@ -400,6 +401,7 @@ export interface OperationDefinition {
 	readonly repeatable: boolean;
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
+	readonly records: Readonly<Record<string, string>>;
 	readonly lifetime: Lifetime;
 	readonly maxAge: number | null;
 	readonly input: z.ZodType | null;
@@ -725,6 +727,28 @@ function lifetimeOf(declared: DeclaredLifetime | undefined): {
 	return { lifetime: declared ?? "retained", maxAge: null };
 }
 
+function recordProblems(
+	kind: OperationKind,
+	opts: BaseOptions,
+	input: z.ZodType | null,
+): string[] {
+	const declared = kind === "query" ? "reads" : "writes";
+	const entities = opts[declared] ?? [];
+	const fields = input instanceof z.ZodObject ? Object.keys(input.shape) : [];
+	return Object.entries(opts.records ?? {}).flatMap(([entity, field]) => [
+		...(entities.includes(entity)
+			? []
+			: [
+					`\`records\` names "${entity}", which the ${kind} does not list in \`${declared}\`: add it there or drop it from \`records\``,
+				]),
+		...(typeof field === "string" && fields.includes(field)
+			? []
+			: [
+					`\`records\` names the record of "${entity}" by "${String(field)}", which is not a field of the input: name the input field that holds its id`,
+				]),
+	]);
+}
+
 function kindProblems(
 	kind: OperationKind,
 	declared: Declared,
@@ -798,6 +822,7 @@ function createBuilder(
 			...kindProblems(kind, declared, state),
 		];
 		const input = mergeInput(declared.baseShape, state.input, problems);
+		problems.push(...recordProblems(kind, declared.opts, input));
 		const definition: OperationDefinition = {
 			kind,
 			expose: declared.opts.expose ?? {},
@@ -807,6 +832,11 @@ function createBuilder(
 			repeatable: declared.opts.repeatable === true,
 			reads: declared.opts.reads ?? [],
 			writes: declared.opts.writes ?? [],
+			records: Object.fromEntries(
+				Object.entries(declared.opts.records ?? {}).filter(
+					(entry): entry is [string, string] => typeof entry[1] === "string",
+				),
+			),
 			...lifetimeOf(declared.opts.lifetime),
 			input,
 			output: state.output ? envelope(declared.paging, state.output) : null,

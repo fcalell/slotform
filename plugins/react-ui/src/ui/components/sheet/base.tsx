@@ -74,7 +74,7 @@ export function submitAct(
 	submit: SheetSubmit,
 	close: () => void,
 ): Offered<BarAct> {
-	if (isSelection(submit)) return submit.at(asSubmit);
+	if (isSelection(submit)) return submit.select(asSubmit);
 	if (acknowledges(submit))
 		return asSubmit({ label: submit.label, onAct: close });
 	return asSubmit(submit);

@@ -57,7 +57,7 @@ function Settings() {
 			<Section
 				title="Webhooks"
 				description="Where Acme posts deploy events."
-				items={endpoints.at((rows) =>
+				items={endpoints.select((rows) =>
 					rows.map((each) => ({
 						key: each.id,
 						leading: { icon: "Webhook" as const },
@@ -130,7 +130,7 @@ function Settings() {
 			<Section
 				title="Devices"
 				description="Phones paired with the Acme app get deploy alerts there."
-				items={paired.at((devices) =>
+				items={paired.select((devices) =>
 					devices.map((device) => ({
 						key: device,
 						leading: { icon: "Smartphone" as const },

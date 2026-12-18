@@ -106,7 +106,7 @@ export interface OperationInfo {
 	readonly repeatable: boolean;
 }
 
-/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema, kind, scope key, paging, repeatability, the resources a query reads and a mutation writes, a query's lifetime and the age past which an observed answer is dropped, exposure, and the revision a submission must match. Holds no handler, credential or grant. */
+/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema, kind, scope key, paging, repeatability, the resources a query reads and a mutation writes and the records it names of them, a query's lifetime and the age past which an observed answer is dropped, exposure, and the revision a submission must match. Holds no handler, credential or grant. */
 export interface OperationDescriptor {
 	readonly kind: OperationKind;
 	readonly summary: string | null;
@@ -118,6 +118,8 @@ export interface OperationDescriptor {
 	readonly repeatable: boolean;
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
+	/** The entities of `reads` or `writes` the call names one record of, each by the input field that holds its id: a change to one record refreshes the reads of that record and every read of the entity as a whole, and leaves the reads of its other records. */
+	readonly records: Readonly<Record<string, string>>;
 	readonly lifetime: Lifetime;
 	readonly maxAge: number | null;
 	readonly expose: Exposure;

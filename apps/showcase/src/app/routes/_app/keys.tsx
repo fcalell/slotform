@@ -40,7 +40,7 @@ function Preview({ draft }: { draft: Draft }) {
 	if (said) return <Text kind="meta">Nothing to send yet.</Text>;
 	return (
 		<Code
-			text={preview.at((facts) =>
+			text={preview.select((facts) =>
 				facts.map((fact) => `${fact.label}: ${fact.value}`).join("\n"),
 			)}
 		/>

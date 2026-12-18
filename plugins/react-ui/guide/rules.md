@@ -21,7 +21,7 @@ the list's route renders an `<Outlet />` after its Pane, and the record's one in
 // routes/projects.tsx: the place's Pane, then whatever record is open
 <><ProjectsPane /><Outlet /></>
 // routes/projects/$project.tsx: the record's Pane; the tab routes render inside its body
-<Pane title={project.at((p) => p.name)} record={head} noun="project" acts={[edit]}>
+<Pane title={project.select((p) => p.name)} record={head} noun="project" acts={[edit]}>
   <Tabs /><Outlet />
 </Pane>
 ```

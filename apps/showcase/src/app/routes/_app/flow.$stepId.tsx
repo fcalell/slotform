@@ -11,16 +11,16 @@ export const Route = createFileRoute("/_app/flow/$stepId")({
 function Step() {
 	const { stepId } = Route.useParams();
 	const graph = api.flow.graph.query();
-	const step = graph.at((data) =>
+	const step = graph.select((data) =>
 		data.steps.find((each) => each.id === stepId),
 	);
 	return (
 		<Pane
 			read={graph}
 			noun="step"
-			title={step.at((each) => each?.title ?? "")}
+			title={step.select((each) => each?.title ?? "")}
 			record={{
-				description: step.at((each) => each?.line ?? ""),
+				description: step.select((each) => each?.line ?? ""),
 			}}
 		/>
 	);

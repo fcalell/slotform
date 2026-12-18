@@ -28,7 +28,7 @@ const places: PlaceSpec[] = boards.map((p) => ({
 }));
 
 // A collection that orders its rows:
-<Section items={queue.at((rows) => rows.map(toRow))}   // toRow gives each row `drag: { kind: "task", picked: { ids: [id] } }`
+<Section items={queue.select((rows) => rows.map(toRow))}   // toRow gives each row `drag: { kind: "task", picked: { ids: [id] } }`
   reorder={{ onMove: (id, to) => move.mutateAsync({ id, after: to.after, before: to.before }), done: "Queue updated" }} />
 ```
 

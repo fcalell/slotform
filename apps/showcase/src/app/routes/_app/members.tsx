@@ -92,7 +92,7 @@ const ROW: RowRegions<Member> = {
 function TeamSheet(props: { id: string }) {
 	const member = api.members.list
 		.query()
-		.at((list) => list.find((each) => each.id === props.id));
+		.select((list) => list.find((each) => each.id === props.id));
 	const name = useQuery(member).data?.name;
 	return (
 		<ActSheet
@@ -102,7 +102,7 @@ function TeamSheet(props: { id: string }) {
 			form={{
 				act: api.members.update.mutation(),
 				given: { id: props.id },
-				values: member.at((each) => ({ team: each?.team })),
+				values: member.select((each) => ({ team: each?.team })),
 				fields: { team: { label: "Team" } },
 				submit: { label: "Save", done: "Team saved" },
 			}}

@@ -24,12 +24,12 @@ import {
 } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import {
-	combine,
 	type Datum,
 	isEnded,
 	isSelection,
 	pagesOf,
 	type Selection,
+	select,
 } from "@slotform/ui-core/read";
 import { SECTION, SECTION_BODY } from "@slotform/ui-core/roster/section";
 import { ROWS } from "@slotform/ui-core/roster/shared";
@@ -207,7 +207,7 @@ function SheetSection<V extends string | null, Q>(props: Sheet<V, Q>) {
 	const whole =
 		lone || together.length === 0
 			? items
-			: combine(together as [Selection<unknown>], (...values) =>
+			: select(together as [Selection<unknown>], (...values) =>
 					isSelection(items) ? values[0] : items,
 				);
 	const collection = useCollection(whole as Datum<readonly Row<V, Q>[]>);
@@ -280,7 +280,7 @@ function PicksLine({ rows }: { rows: readonly Row[] }) {
 	const picks =
 		options.length === 0
 			? undefined
-			: combine(options as [Selection<unknown>], () => null);
+			: select(options as [Selection<unknown>], () => null);
 	const { drawn, retry } = useOptions(picks);
 	if (!drawn.painted) return null;
 	if (drawn.phase === "failed")

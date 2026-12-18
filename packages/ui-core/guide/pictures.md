@@ -16,6 +16,6 @@ it carries stands beside it as a `Code` with `copy`, the way in for a device wit
 ```tsx
 const invite = api.devices.invite.query();
 
-<QrCode value={invite.at((i) => i.url)} label="Code that adds a device" />
-<Code text={invite.at((i) => i.url)} copy />
+<QrCode value={invite.select((i) => i.url)} label="Code that adds a device" />
+<Code text={invite.select((i) => i.url)} copy />
 ```

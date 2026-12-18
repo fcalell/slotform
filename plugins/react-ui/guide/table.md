@@ -76,7 +76,7 @@ function TeamSheet(props: { id: string }) {
     <ActSheet
       title="Change team"
       read={member}
-      form={{ act: api.members.update.mutation(), given: { id: props.id }, values: member.at((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
+      form={{ act: api.members.update.mutation(), given: { id: props.id }, values: member.select((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
     />
   );
 }

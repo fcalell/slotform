@@ -31,7 +31,7 @@ function Connect() {
 		>
 			<Section
 				title="Workspaces"
-				items={workspaces.at((rows) =>
+				items={workspaces.select((rows) =>
 					rows.map((item) => ({
 						key: item.name,
 						title: item.name,

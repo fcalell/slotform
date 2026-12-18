@@ -180,7 +180,7 @@ export interface FormModel<P extends Mutation, A, E = never> {
 }
 
 const keyedOf = (listed: Datum<FieldOptions<unknown>>): Choices =>
-	isSelection(listed) ? listed.at(keyedOptions) : keyedOptions(listed);
+	isSelection(listed) ? listed.select(keyedOptions) : keyedOptions(listed);
 
 function pickOf(
 	derived: Derived,
@@ -208,7 +208,7 @@ function pickOf(
 			: [empty, ...all];
 	return {
 		as: "one",
-		options: isSelection(listed) ? listed.at(led) : led(listed),
+		options: isSelection(listed) ? listed.select(led) : led(listed),
 	};
 }
 
@@ -254,7 +254,7 @@ export function useFormModel<P extends Mutation, A, E = never>(
 	const organizationId = registeredScope().organizationId;
 	const may = can && port.may(organizationId, can);
 	const mayHere = may
-		? may.at((yes) => (yes ? (true as const) : words.denied))
+		? may.select((yes) => (yes ? (true as const) : words.denied))
 		: true;
 	const [loaded, allowed] = useSelections([props?.values, mayHere] as const);
 	const groupLoaded = useSelections(
@@ -532,7 +532,7 @@ export function useFormModel<P extends Mutation, A, E = never>(
 	const initial = (key: string, derived: Derived): Datum<Held | undefined> => {
 		const source = valuesOf(key);
 		return isSelection(source)
-			? (source as Selection<Values | undefined>).at((all) =>
+			? (source as Selection<Values | undefined>).select((all) =>
 					derived.control === "secret"
 						? undefined
 						: toShown(derived, all?.[key]),

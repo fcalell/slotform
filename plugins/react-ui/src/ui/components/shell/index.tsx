@@ -130,7 +130,7 @@ function placesOf(group: ShellGroup): Datum<readonly PlaceSpec[]> {
 	const { value, places } = group;
 	const of = (one: string | undefined) =>
 		one === undefined ? [] : places(one);
-	return isSelection(value) ? value.at(of) : of(value);
+	return isSelection(value) ? value.select(of) : of(value);
 }
 
 /** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing; where the frame is narrower than the split floor the places open as a modal drawer instead of standing beside the column, whatever the pointer. */

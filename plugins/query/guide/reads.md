@@ -4,16 +4,16 @@
 idle), typed from its result, its paging taken from the declaration. For a query of your own,
 `read(options, { missing, kind })` from `@slotform/query/read` makes one: `missing` tells the error
 that reads as not found (default `isMissing`) and `kind` is `"query"`, `"pages"` or `"stream"`
-([pages and streams](./pages-and-streams.md)). A query is its own selection; `query.at(fn)` selects
-from it, and `combine([a, b], fn)` (`@slotform/ui-core/read`) selects from several. Which region holds a read and draws its failure is
+([pages and streams](./pages-and-streams.md)). A query is its own selection; `query.select(fn)` selects
+from it, and `select([a, b], fn)` (`@slotform/ui-core/read`) selects from several. Which region holds a read and draws its failure is
 `node_modules/@slotform/ui-core/guide/frames.md`.
 
 ```tsx
 const deploy = api.deploys.get.query({ id });
-const title = deploy.at((d) => d.commit);
-const summary = combine([deploy, api.usage.query()], (d, u) => `${d.commit}: ${u.used}`);
+const title = deploy.select((d) => d.commit);
+const summary = select([deploy, api.usage.query()], (d, u) => `${d.commit}: ${u.used}`);
 <Section read={deploy} title="Steps">
-  <List items={deploy.at((d) => d.steps)} row={{ key: (s) => s.id, title: (s) => s.label }} />
+  <List items={deploy.select((d) => d.steps)} row={{ key: (s) => s.id, title: (s) => s.label }} />
 </Section>
 ```
 

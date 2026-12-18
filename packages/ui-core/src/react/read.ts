@@ -12,7 +12,6 @@ import {
 	useSyncExternalStore,
 } from "react";
 import {
-	combine,
 	createFlags,
 	type Datum,
 	type Drawn,
@@ -37,6 +36,7 @@ import {
 	readState,
 	readsOf,
 	type Selection,
+	select,
 	type WindowState,
 	type WindowView,
 } from "../read.ts";
@@ -220,7 +220,7 @@ export function useCollection<T>(items: Datum<readonly T[]>) {
 export function useRow(data: readonly unknown[]) {
 	const selection = useMemo(() => {
 		const drawn = data.filter(isSelection);
-		return drawn.length > 0 ? combine(drawn, () => null) : undefined;
+		return drawn.length > 0 ? select(drawn, () => null) : undefined;
 	}, [data]);
 	const frame = useFrame(selection);
 	const ended = frame.holds && isEnded(frame.shape) ? frame.shape : undefined;

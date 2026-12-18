@@ -156,6 +156,7 @@ export function descriptorOf(
 		repeatable: definition.repeatable,
 		reads: definition.reads,
 		writes: definition.writes,
+		records: definition.records,
 		lifetime: definition.lifetime,
 		maxAge: definition.maxAge,
 		expose: definition.expose,

@@ -36,7 +36,7 @@ reopens one whose session ended.
 A frame holds the read, and a leaf draws a selection of it, as with any read:
 
 ```tsx
-const critical = alerts.at((a) => a.items.filter((alert) => alert.level === "critical"));
+const critical = alerts.select((a) => a.items.filter((alert) => alert.level === "critical"));
 
 <Pane title="Alerts" read={alerts}>
   <List items={critical} />

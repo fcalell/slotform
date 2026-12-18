@@ -82,10 +82,11 @@ export const projects = {
 | `sort` | A query with `paginated`: the columns a caller may order by (`sort: ["createdAt", "title"]`); the input gains `sort?: { column, direction }`, typed to them, and a `Table` over the read sends its header sort there |
 | `reads` | A query: the entities it reads, autocompleting from the Drizzle schema's exports, auth's tables and the names `api`'s `entities` option adds |
 | `writes` | A mutation: the entities it writes, from the same names |
+| `records` | The entities of `reads` or `writes` the call names one record of, each by the input field holding its id (`records: { project: "id" }`): a change then refreshes that record's reads and the entity's whole reads, not its other records'. A name outside `reads`/`writes` or a field outside the input is a generation diagnostic |
 | `repeatable: true` | A mutation safe to submit again unchanged. Nothing else is retried |
 | `lifetime` | A query: `"observed"` keeps its answer only while a view observes it, never preloaded or drawn stale; `"retained"` (the default) keeps it cached |
 
-The generated schema carries `reads`, `writes` and `lifetime`; a mutation that may have applied
+The generated schema carries `reads`, `writes`, `records` and `lifetime`; a mutation that may have applied
 refreshes every query whose `reads` meet its `writes` ([client](./client.md)), and an operation
 that declares nothing refreshes nothing. A query with `writes` or `repeatable`, and a mutation
 with `paginated`, `sort`, `reads` or `lifetime`, is a type error

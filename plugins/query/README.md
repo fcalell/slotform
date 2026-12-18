@@ -35,7 +35,7 @@ Drawing the api's reads lives in `guide/`, indexed into a consumer's `.slotform/
 | `@slotform/query/preload` | `preload()`: a route's reads warmed before it mounts; `hold()`: the same, settling once they answered, for a route's head |
 | `@slotform/query/net` | `listen`: the phone's network (`expo-network`) and foreground (`AppState`) for `QueryProvider listen` (source, for the bundler) |
 
-The model these build on (`Query`, `Selection`, `Datum`, `combine`, the hooks) is `@slotform/ui-core`'s `read`, `acts`, `scope` and `react/*` subpaths.
+The model these build on (`Query`, `Selection`, `Datum`, `select`, the hooks) is `@slotform/ui-core`'s `read`, `acts`, `scope` and `react/*` subpaths.
 
 ## License
 

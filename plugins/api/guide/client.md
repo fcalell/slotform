@@ -74,8 +74,9 @@ Write no invalidation code. An operation declares what it reads and writes (`rea
 them alone:
 
 - A mutation that committed, or may have (a lost response, `applied`, `unknown`), refreshes every
-  cached query whose `reads` meet its `writes`, every member of that resource alike, so a list
-  gains a record its filter now matches. A query asked in another id of the mutation's own scope
+  cached query whose `reads` meet its `writes`, so a list gains a record its filter now matches.
+  Where both name one record of a resource (`records`), only the same record meets: renaming
+  project A refreshes A's `projects.get` and every list of projects, never B's. A query asked in another id of the mutation's own scope
   (another organization) is left alone. A refusal, a failure before the handler and a decision
   refresh nothing.
 - The send resolves once the active queries it met have refetched. A query nobody observes is
@@ -84,7 +85,8 @@ them alone:
 - The client only refetches: it never writes a mutation's result into a query's answer, so a
   summary never takes detail the caller's query did not ask for.
 - A change the API never answered (a socket frame) calls
-  `invalidateForWrites(queryClient, ["member"], scope)` from `@slotform/api/query-invalidation`.
+  `invalidateForWrites(queryClient, ["member"], scope, { member: id })` from
+  `@slotform/api/query-invalidation`, the records left out when it changed the resource as a whole.
 - The names are the app's `Entity` (the union in `.slotform/operations.ts`, also exported from
   `.slotform/worker`), so a typo fails `tsc` on web and phone.
 

@@ -3,7 +3,11 @@
 import { SCHEMA } from "virtual:slotform-schema";
 import type { AbilityTuple, MongoAbility } from "@casl/ability";
 import { type ClientConfig, createClient } from "@slotform/api/client";
-import { type ReadsMeta, readsMeet } from "@slotform/api/query-invalidation";
+import {
+	type ReadsMeta,
+	readsMeet,
+	recordsOf,
+} from "@slotform/api/query-invalidation";
 import {
 	ability,
 	composeAbility,
@@ -131,6 +135,7 @@ function refreshingMutationCache(
 			const input = (variables as Sent | undefined)?.input;
 			const meets = readsMeet({
 				writes,
+				records: recordsOf(mutation.meta?.records ?? {}, input),
 				scope: key
 					? { key, id: (input as Record<string, unknown> | undefined)?.[key] }
 					: null,
@@ -434,7 +439,9 @@ function readPort(client: QueryClient): ReadPort {
 			return SCHEMA[path];
 		},
 		may(organizationId, can) {
-			return ability(organizationId).at((rules) => rules.can(can[0], can[1]));
+			return ability(organizationId).select((rules) =>
+				rules.can(can[0], can[1]),
+			);
 		},
 		warm(route, params) {
 			if (!("preload" in route)) return;
