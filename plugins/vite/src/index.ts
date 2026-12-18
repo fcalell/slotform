@@ -230,6 +230,11 @@ export const vite = plugin("vite", {
 
 		emitArtifact(`${GENERATED_DIR}/vite.config.ts`, self.slots.viteConfig),
 
+		cliSlots.artifactFiles.contribute(() => ({
+			path: `${GENERATED_DIR}/vite-env.d.ts`,
+			content: '/// <reference types="vite/client" />\n',
+		})),
+
 		cliSlots.devProcesses.contribute(async (ctx) => {
 			const port = await ctx.resolve(self.slots.devServerPort);
 			const opts = self.options;
