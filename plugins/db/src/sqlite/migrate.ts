@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
 import { HISTORY_TABLE, type Migration, readMigrations } from "./history.ts";
@@ -90,6 +90,7 @@ export function inspectSqliteMigrations(
 	folder: string,
 ): MigrationState {
 	const migrations = readMigrations(folder);
+	if (!existsSync(file)) return compare(migrations, []);
 	const db = new Database(file, { readonly: true, fileMustExist: true });
 	try {
 		db.pragma(BUSY_TIMEOUT);
