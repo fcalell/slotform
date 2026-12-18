@@ -58,6 +58,8 @@ export interface ChannelHandlers<
 > {
 	/** The application's decision on a join, read before the connection joins: false leaves it outside, so it receives nothing and its messages on the channel are dropped, exactly as for a channel it never asked for. */
 	admit?(conn: ChannelConnection<S>): boolean | Promise<boolean>;
+	/** The application's decision on each frame a joined connection would receive, read before it is sent: false sends nothing and leaves the connection outside the channel, as a refused join does. */
+	receives?(conn: ChannelConnection<S>): boolean;
 	onSubscribe?(conn: ChannelConnection<S>): void | Promise<void>;
 	onUnsubscribe?(conn: ChannelConnection<S>): void | Promise<void>;
 	onMessage?: {
@@ -201,12 +203,28 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 						`ws channel ${registered.def.name}: unknown server message type "${String(type)}"`,
 					);
 				}
-				deliver(
+				deliverOn(
+					registered,
 					socket,
 					frameFor(registered.def.name, type, schema.parse(payload)),
 				);
 			},
 		};
+	}
+
+	function deliverOn(
+		registered: RegisteredChannel,
+		socket: HubSocket,
+		frame: string,
+	): void {
+		const caller = open.get(socket);
+		if (!caller) return;
+		const { receives } = registered.handlers;
+		if (receives && !receives(connectionFor(registered, socket, caller))) {
+			unsubscribe(registered, socket, caller);
+			return;
+		}
+		deliver(socket, frame);
 	}
 
 	const hub: WsHub = {
@@ -229,8 +247,9 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 						);
 					}
 					const frame = frameFor(def.name, type, schema.parse(payload));
-					for (const socket of registered.sockets) {
-						if (socket.readyState === OPEN) deliver(socket, frame);
+					for (const socket of [...registered.sockets]) {
+						if (socket.readyState === OPEN)
+							deliverOn(registered, socket, frame);
 					}
 				},
 			};
