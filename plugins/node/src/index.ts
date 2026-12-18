@@ -1,4 +1,10 @@
-import { rmSync, writeFileSync } from "node:fs";
+import {
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, join, relative } from "node:path";
 import { api } from "@slotform/api";
 import { isLocalOrigin } from "@slotform/api/local-origin";
@@ -186,6 +192,26 @@ function devEnv(
 		if (env[spec.name] === undefined) dev[spec.name] = spec.devDefault;
 	}
 	return dev;
+}
+
+function workspacePackages(cwd: string): string[] {
+	const manifest = JSON.parse(
+		readFileSync(join(cwd, "package.json"), "utf8"),
+	) as {
+		dependencies?: Record<string, string>;
+		devDependencies?: Record<string, string>;
+	};
+	return Object.entries({
+		...manifest.devDependencies,
+		...manifest.dependencies,
+	})
+		.filter(([, range]) => range.startsWith("workspace:"))
+		.flatMap(([name]) => {
+			const root = realpathSync(join(cwd, "node_modules", name));
+			return readdirSync(root)
+				.filter((entry) => entry !== "node_modules")
+				.map((entry) => join(root, entry));
+		});
 }
 
 export const node = plugin("node", {
@@ -389,6 +415,7 @@ export const node = plugin("node", {
 				...((await ctx.resolve(api.slots.workerSource)) === null
 					? []
 					: [`${GENERATED_DIR}/worker.ts`]),
+				...workspacePackages(ctx.cwd),
 			];
 			return {
 				name: "node",
