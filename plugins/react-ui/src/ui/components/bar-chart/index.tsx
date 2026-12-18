@@ -2,6 +2,7 @@ import {
 	axisStride,
 	type Bar,
 	band,
+	type ChartSpan,
 	type ChartUnit,
 	categoryGroups,
 	chartHead,
@@ -14,6 +15,7 @@ import {
 	lifts,
 	mark,
 	partOf,
+	readingsOf,
 	spanFlat,
 	spanText,
 	spanUnit,
@@ -38,6 +40,7 @@ import {
 	CHART_KEYS,
 	CHART_LEVEL,
 	CHART_MAIN,
+	CHART_MISSING,
 	CHART_PARTIAL,
 	CHART_SELECTED,
 	CHART_TICK_LANE,
@@ -191,8 +194,8 @@ function formatters(
 export interface BarRegions<T> {
 	/** The item's React key, unique in the chart. */
 	key: (item: T) => string;
-	/** The bar's total. */
-	value: (item: T) => number;
+	/** The bar's total, or `null` where the item has no reading (the sensor was down, the day was not counted): its region draws an empty dashed frame and reads "no reading", never 0, and the head's total and spans leave it out. */
+	value: (item: T) => number | null;
 	/** The bar's parts' values by the chart's `keys`; a key it lacks is 0. */
 	parts?: (item: T) => Readonly<Record<string, number>> | undefined;
 	/** The time drawn under its own bar (a word; never wraps or cuts): the first bar's and the last's always, and those between at evenly spaced strides (every 12th, 6th, 2nd bar, then each) as the plot's width holds them, so give every bar its time. */
@@ -223,6 +226,8 @@ export type BarChartProps<T = unknown> = Closed & {
 
 const NONE: readonly never[] = [];
 
+const PAINTED_SPAN: ChartSpan = { low: 0, high: 0 };
+
 const BarRegion = memo(function BarRegion(props: {
 	bar: Bar;
 	keys: readonly string[] | undefined;
@@ -236,18 +241,21 @@ const BarRegion = memo(function BarRegion(props: {
 		"--fill": value / top,
 		"--stack": `calc(${percent(under / top)} + ${gap} * var(--spacing-hairline))`,
 	});
+	const { value } = bar;
 	const values = keys ? partValues(bar, keys) : [];
 	const gaps = lifts(values);
 	const travel = (value: number): VarStyle => ({
 		"--travel": percent(1 - chartShare(value, { floor, top })),
 	});
 	let columns: ReactNode;
-	if (level)
+	if (value === null)
+		columns = <div data-missing="" className={CHART_MISSING} />;
+	else if (level)
 		columns = (keys ?? [undefined]).map((key, at) => (
 			<div
 				key={key ?? ""}
 				className={CHART_LEVEL}
-				style={travel(key === undefined ? bar.value : (values[at] ?? 0))}
+				style={travel(key === undefined ? value : (values[at] ?? 0))}
 			>
 				<div
 					className={cn(
@@ -271,7 +279,7 @@ const BarRegion = memo(function BarRegion(props: {
 		columns = (
 			<div
 				className={cn(chartFill({ series: CHART_SERIES[0] }), CHART_BAR)}
-				style={fill(bar.value, 0, 0)}
+				style={fill(value, 0, 0)}
 			/>
 		);
 	return (
@@ -284,7 +292,12 @@ const BarRegion = memo(function BarRegion(props: {
 				bar.selected && CHART_SELECTED,
 			)}
 		>
-			<div className={cn(COLUMN, bar.partial && !level && CHART_PARTIAL)}>
+			<div
+				className={cn(
+					COLUMN,
+					bar.partial && !level && value !== null && CHART_PARTIAL,
+				)}
+			>
 				{columns}
 			</div>
 		</div>
@@ -333,14 +346,16 @@ export function BarChart<T>(props: BarChartProps<T>) {
 			: NONE;
 	const labels = keys ?? [];
 	const peaks = series.map((bar) =>
-		keys ? sum(partValues(bar, keys)) : bar.value,
+		keys && bar.value !== null ? sum(partValues(bar, keys)) : bar.value,
 	);
-	const peak = Math.max(0, ...peaks);
+	const peak = Math.max(0, ...readingsOf(peaks));
 	const leveled = level ?? levelUnit(unit);
 	const scale = leveled
 		? levelScale(
 				keys
-					? series.flatMap((bar) => partValues(bar, keys))
+					? series.flatMap((bar) =>
+							bar.value === null ? [] : partValues(bar, keys),
+						)
 					: series.map((bar) => bar.value),
 			)
 		: chartScale(
@@ -350,9 +365,9 @@ export function BarChart<T>(props: BarChartProps<T>) {
 	const { step, top, bands, floor } = scale;
 	const { figure, tick } = formatters(top, step, unit);
 	const head = chartHead(series, labels, leveled);
-	const { total } = head;
-	const said = (span: { low: number; high: number }) =>
-		painted || !leveled || !spanFlat(span, figure.format);
+	const total = painted ? PAINTED_SPAN : head.total;
+	const said = (span: ChartSpan | null): span is ChartSpan =>
+		span !== null && (painted || !leveled || !spanFlat(span, figure.format));
 	const edge = (kind: "axis" | "grid", index: number) =>
 		chartBand({ kind, rule: band(index, bands) });
 	const barAt = (index: number) => series[index] as Bar;
@@ -364,8 +379,9 @@ export function BarChart<T>(props: BarChartProps<T>) {
 		"--space": space,
 		insetInlineStart: percent((index + 0.5) / regionCount),
 	});
-	const word = unit ? spanUnit(unit, total) : undefined;
-	const reading = (value: number) => {
+	const word = unit && total ? spanUnit(unit, total) : undefined;
+	const reading = (value: number | null) => {
+		if (value === null) return words.noReading;
 		const span = { low: value, high: value };
 		const named = unit ? spanUnit(unit, span) : undefined;
 		const figured = spanText(span, figure.format) + (unitSymbol(unit) ?? "");
@@ -373,7 +389,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 	};
 	const keyTotals = labels.map((label, at) => ({
 		label,
-		value: head.parts[at] ?? { low: 0, high: 0 },
+		value: painted ? PAINTED_SPAN : (head.parts[at] ?? null),
 	}));
 	const totalLine = !said(total) ? null : (
 		<div className={cn(CHART_TOTAL, TOTAL)}>
@@ -395,7 +411,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 		</div>
 	);
 	const windowed = series.length >= VIRTUAL_FROM;
-	const ticks = !painted && (leveled ? series.length > 0 : peak > 0);
+	const ticks = !painted && (leveled ? total !== null : peak > 0);
 	const scroll = useScroller();
 	const chosenAt = series.findIndex((one) => one.selected);
 	useChosenKept(
@@ -604,7 +620,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 												</td>
 												{labels.map((key, at) => (
 													<td key={key}>
-														{`${key}: ${reading(partValues(one, labels)[at] ?? 0)}`}
+														{`${key}: ${reading(one.value === null ? null : (partValues(one, labels)[at] ?? 0))}`}
 													</td>
 												))}
 											</tr>

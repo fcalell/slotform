@@ -24,13 +24,16 @@ export interface ChartScale {
 	readonly floor: number;
 }
 
+export const readingsOf = (values: readonly (number | null)[]) =>
+	values.filter((value): value is number => value !== null);
+
 export function chartScale(
-	peaks: readonly number[],
-	figures: readonly number[] = peaks,
+	peaks: readonly (number | null)[],
+	figures: readonly (number | null)[] = peaks,
 ): ChartScale {
-	const peak = Math.max(0, ...peaks);
+	const peak = Math.max(0, ...readingsOf(peaks));
 	const step = peak <= 0 ? 1 : niceOf(peak / BANDS);
-	if (step < 1 && figures.every(Number.isInteger)) {
+	if (step < 1 && readingsOf(figures).every(Number.isInteger)) {
 		const bands = Math.max(1, Math.ceil(peak));
 		return { step: 1, bands, top: bands, floor: 0 };
 	}
@@ -54,8 +57,8 @@ function roundOf(raw: number): number {
 	return tidy(times * magnitude);
 }
 
-export function levelScale(readings: readonly number[]): ChartScale {
-	const figures = readings.filter(Number.isFinite);
+export function levelScale(readings: readonly (number | null)[]): ChartScale {
+	const figures = readingsOf(readings).filter(Number.isFinite);
 	if (figures.length === 0) return chartScale([]);
 	const low = Math.min(...figures);
 	const high = Math.max(...figures);
@@ -127,7 +130,7 @@ export function unitSymbol(unit: ChartUnit | undefined): string | undefined {
 }
 
 interface HeadBar {
-	readonly value: number;
+	readonly value: number | null;
 	readonly parts?: Readonly<Record<string, number>>;
 }
 
@@ -139,15 +142,19 @@ export interface ChartSpan {
 }
 
 export interface ChartHead {
-	readonly total: ChartSpan;
-	readonly parts: readonly ChartSpan[];
+	readonly total: ChartSpan | null;
+	readonly parts: readonly (ChartSpan | null)[];
 }
 
-const one = (value: number): ChartSpan => ({ low: value, high: value });
-
-function spanOf(values: readonly number[]): ChartSpan {
-	if (values.length === 0) return one(0);
+function spanOf(values: readonly number[]): ChartSpan | null {
+	if (values.length === 0) return null;
 	return { low: Math.min(...values), high: Math.max(...values) };
+}
+
+function sumOf(values: readonly number[]): ChartSpan | null {
+	if (values.length === 0) return null;
+	const total = values.reduce((sum, value) => sum + value, 0);
+	return { low: total, high: total };
 }
 
 export function chartHead(
@@ -155,16 +162,13 @@ export function chartHead(
 	keys: readonly string[],
 	level: boolean,
 ): ChartHead {
-	if (level)
-		return {
-			total: spanOf(series.map((bar) => bar.value)),
-			parts: keys.map((key) => spanOf(series.map((bar) => partOf(bar, key)))),
-		};
+	const read = series.flatMap((bar) =>
+		bar.value === null ? [] : [{ ...bar, value: bar.value }],
+	);
+	const fold = level ? spanOf : sumOf;
 	return {
-		total: one(series.reduce((sum, bar) => sum + bar.value, 0)),
-		parts: keys.map((key) =>
-			one(series.reduce((sum, bar) => sum + partOf(bar, key), 0)),
-		),
+		total: fold(read.map((bar) => bar.value)),
+		parts: keys.map((key) => fold(read.map((bar) => partOf(bar, key)))),
 	};
 }
 
@@ -210,7 +214,7 @@ export function mark(at: number) {
 
 export interface Bar {
 	key: string;
-	value: number;
+	value: number | null;
 	parts?: Readonly<Record<string, number>>;
 	partial?: boolean;
 	selected?: boolean;
