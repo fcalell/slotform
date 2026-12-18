@@ -16,7 +16,6 @@ import {
 	DEFINITION_LINE,
 	DEFINITION_NAME,
 	DEFINITION_NAME_AREA,
-	DEFINITION_STACKED,
 	DEFINITION_UNDER,
 	DEFINITION_VALUE,
 	FIELD_ALONE,
@@ -53,26 +52,14 @@ import { RunText } from "../../lib/code.tsx";
 import { type Fielded, GroupName } from "../../lib/field.ts";
 import { firstTabbable } from "../../lib/focus.ts";
 
-const STACKED_OPTIONAL_NAME = "definitions-stacked:pt-0";
-const STACKED_NAME_AREA = "definitions-stacked:mt-0";
-const STACKED_SPLIT =
-	"definitions-stacked:flex-col definitions-stacked:items-stretch";
-const STACKED_SPLIT_VALUE = "definitions-stacked:w-auto";
-const STACKED_SPLIT_FREE = "definitions-stacked:max-w-full";
-const STACKED_ALONE_ROW =
-	"[.rows-host>&]:definitions-stacked:flex [.rows-host>&]:definitions-stacked:flex-col [.rows-host>&]:definitions-stacked:items-stretch";
-const STACKED_ALONE_ROW_AREA =
-	"[.rows-host>&]:definitions-stacked:items-stretch";
-const STACKED_ALONE_LINE_AREA = "[.rows-host>*>&]:definitions-stacked:mt-0";
-const STACKED_ALONE_UNDER = "[.rows-host>*>&]:definitions-stacked:col-start-1";
 const END_GROUP = "flex shrink-0 items-center ms-auto h-line-body";
 const DISABLED = "text-ink-disabled";
 const LABEL = "wrap-normal";
 const NAME_GROWS = "grow";
 const TOGGLE_GRID =
-	"touch:grid touch:grid-cols-subgrid definitions-stacked:grid definitions-stacked:grid-cols-subgrid";
+	"definitions-stacked:grid definitions-stacked:grid-cols-subgrid";
 const TOGGLE_UNDER =
-	"touch:col-start-1 touch:col-span-2 definitions-stacked:col-start-1 definitions-stacked:col-span-2";
+	"definitions-stacked:col-start-1 definitions-stacked:col-span-2";
 
 type FieldLayout = "beside" | "top" | "end" | "own" | "group";
 
@@ -101,7 +88,7 @@ interface FieldProps<T> extends FieldFacts {
 	children: (held: Held<T>) => ReactNode;
 }
 
-/** One row of its form: the label (the body role) in the label column, as wide as the form's widest, the control filling the value line (a switch at its end) and the description (meta) or the error under the control; on touch, and in a Pane too narrow for a label and a value side by side (`definitionsOneRow`), the label stands over the control, but for a toggle, which keeps its label's line. */
+/** One row of its form: the label (the body role) in the label column, as wide as the form's widest, the control filling the value line (a switch at its end) and the description (meta) or the error under the control: in a page (a Pane or a sheet) too narrow for a label and a value side by side (`definitionsOneRow`), the label stands over the control, but for a toggle, which keeps its label's line. */
 export function Field<T>(props: FieldProps<T>) {
 	const {
 		label,
@@ -161,10 +148,10 @@ export function Field<T>(props: FieldProps<T>) {
 	const name = cn(
 		text({ role: "body" }),
 		DEFINITION_NAME,
-		area && !alone && cn(DEFINITION_NAME_AREA, STACKED_NAME_AREA),
+		area && !alone && DEFINITION_NAME_AREA,
 		alone && atEnd && NAME_GROWS,
 		LABEL,
-		stacked && cn(FIELD_OPTIONAL_NAME, STACKED_OPTIONAL_NAME),
+		stacked && FIELD_OPTIONAL_NAME,
 		disabled && DISABLED,
 	);
 	const named = (
@@ -177,7 +164,7 @@ export function Field<T>(props: FieldProps<T>) {
 		</Base.Label>
 	);
 	let under: string | undefined;
-	if (alone) under = cn(FIELD_ALONE_UNDER, STACKED_ALONE_UNDER);
+	if (alone) under = FIELD_ALONE_UNDER;
 	else if (!splits) under = cn(DEFINITION_UNDER, atEnd && TOGGLE_UNDER);
 	const line = error ? cn(FIELD_ERROR_LINE, FLOW_IN) : text({ role: "meta" });
 	let said: ReactNode = null;
@@ -217,10 +204,7 @@ export function Field<T>(props: FieldProps<T>) {
 			mark
 		) : (
 			<div
-				className={cn(
-					FIELD_ALONE_LINE,
-					lined && area && cn(FIELD_ALONE_LINE_AREA, STACKED_ALONE_LINE_AREA),
-				)}
+				className={cn(FIELD_ALONE_LINE, lined && area && FIELD_ALONE_LINE_AREA)}
 			>
 				{mark}
 				{group ? groupTitle : named}
@@ -245,8 +229,8 @@ export function Field<T>(props: FieldProps<T>) {
 				{...rooted}
 				className={cn(
 					FIELD_ALONE,
-					lined && cn(FIELD_ALONE_ROW, STACKED_ALONE_ROW),
-					lined && area && cn(FIELD_ALONE_ROW_AREA, STACKED_ALONE_ROW_AREA),
+					lined && FIELD_ALONE_ROW,
+					lined && area && FIELD_ALONE_ROW_AREA,
 				)}
 			>
 				{head}
@@ -262,7 +246,6 @@ export function Field<T>(props: FieldProps<T>) {
 				className={cn(
 					row({ state: "rest" }),
 					DEFINITION_BOX,
-					DEFINITION_STACKED,
 					stacked && FIELD_OPTIONAL_BOX,
 				)}
 			>
@@ -283,14 +266,14 @@ export function Field<T>(props: FieldProps<T>) {
 			</div>
 		);
 	}
-	let valueBox = cn(FIELD_SPLIT_VALUE, STACKED_SPLIT_VALUE);
+	let valueBox = FIELD_SPLIT_VALUE;
 	if (atEnd) valueBox = cn(ROW_END, END_GROUP);
-	else if (free) valueBox = cn(FIELD_SPLIT_FREE, STACKED_SPLIT_FREE);
+	else if (free) valueBox = FIELD_SPLIT_FREE;
 	if (splits)
 		return (
 			<Base.Root
 				{...rooted}
-				className={cn(row({ state: "rest" }), FIELD_SPLIT, STACKED_SPLIT)}
+				className={cn(row({ state: "rest" }), FIELD_SPLIT)}
 			>
 				<div className={FIELD_SPLIT_TEXT}>
 					<div className={FIELD_ALONE_LINE}>
@@ -308,7 +291,6 @@ export function Field<T>(props: FieldProps<T>) {
 			className={cn(
 				row({ state: "rest" }),
 				DEFINITION_BOX,
-				DEFINITION_STACKED,
 				area && DEFINITION_BOX_AREA,
 				stacked && FIELD_OPTIONAL_BOX,
 				atEnd && cn(DEFINITION_ASIDE, TOGGLE_GRID),

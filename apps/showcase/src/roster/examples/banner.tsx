@@ -1,5 +1,6 @@
 import { Banner } from "@slotform/react-ui/components/banner";
 import type { Examples } from "../example.ts";
+import { blockedLink } from "../host.ts";
 
 export const examples = {
 	notice: {
@@ -55,5 +56,21 @@ export const examples = {
 				act={{ label: "Cancel", onAct: () => {} }}
 			/>
 		),
+	},
+	"blocked-link": {
+		rest: {
+			render: () => (
+				<Banner
+					tone="active"
+					sentence="A newer version of the agent is ready."
+					act={{
+						label: "Review changes",
+						href: "/agents/review",
+						blocked: "Only an owner can review agent changes.",
+					}}
+				/>
+			),
+			play: blockedLink("Review changes", /Only an owner/),
+		},
 	},
 } satisfies Examples;

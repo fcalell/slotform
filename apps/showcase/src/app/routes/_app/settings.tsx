@@ -47,6 +47,7 @@ function Settings() {
 		<Pane
 			acts={[
 				{
+					key: "refresh",
 					icon: "RefreshCw",
 					label: "Refresh",
 					onAct: () => refresh(workspace),

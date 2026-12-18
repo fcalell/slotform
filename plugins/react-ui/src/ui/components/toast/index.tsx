@@ -12,6 +12,7 @@ import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
+import { RunText } from "../../lib/code.tsx";
 import { type ToastData, ToastEntry } from "../../lib/toast.ts";
 import { ActFace } from "../button/face.tsx";
 
@@ -23,10 +24,11 @@ const GLYPH = "flex shrink-0";
 const SENTENCE = `min-w-0 grow ${YIELDS_FIRST}`;
 const ACT = "flex min-w-0 max-w-full";
 
-type ToastProps = Closed & Pick<ToastData, "sentence" | "tone" | "act">;
+type ToastProps = Closed &
+	Pick<ToastData, "sentence" | "tone" | "act" | "subject">;
 
-/** A raised toast: the tone's glyph, the sentence, its act and the dismiss act. */
-export function Toast({ sentence, tone = "done", act }: ToastProps) {
+/** A raised toast: the tone's glyph, the act it reports on and the sentence, its act and the dismiss act. */
+export function Toast({ sentence, tone = "done", act, subject }: ToastProps) {
 	const words = useWords();
 	const entry = use(ToastEntry);
 	const { drawn, given } = useOffer<Act | LinkAct>(act);
@@ -51,7 +53,11 @@ export function Toast({ sentence, tone = "done", act }: ToastProps) {
 				render={<span />}
 				className={cn(text({ role: "body" }), SENTENCE)}
 			>
-				{sentence}
+				{subject === undefined ? (
+					sentence
+				) : (
+					<RunText runs={[{ strong: subject }, ` ${sentence}`]} whole />
+				)}
 			</Control.Title>
 			{drawn ? (
 				<span className={ACT}>

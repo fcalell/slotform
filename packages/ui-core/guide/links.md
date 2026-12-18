@@ -40,19 +40,20 @@ tooltip.
 | `IconAct` | an [`Act`](./acts.md#the-wiring-is-data) whose `icon` is required: `icon`, `label`, `onAct`, then `confirm`, `done`, `to` and `blocked` as any act's |
 | `IconLinkAct` | a `LinkAct` whose `icon` is required: `icon`, `label`, `href`, `blocked` |
 
-## Acts fold by one rule
+## Acts fold by purpose
 
-Acts that stand side by side fold by one rule, never by the space: the first stands and the rest
-stand in the more menu, in their order, at every width.
+What stands is decided by an act's purpose, never its position; the space decides only whether the
+others stand beside it or wait in the more menu. Each act carries a `key` stable across renders, so
+its pending work, confirmation and failure stay with it wherever it stands, and one attempt holds
+the whole bar: while one act pends, the others wait.
 
-- A `Pane`'s first `acts` entry stands and the rest lead its `more`, the act named More, its sheet on
-  touch titled by the Pane's title (a record's name). The first stands as the bar's filled act with
-  its label where the bar holds the title's two fifths, the context pick and the labelled act, and
-  at its icon where it does not.
+- A `Pane`'s `primary` acts stand, as the bar's filled act with its label where the bar holds the
+  title's two fifths, the context pick and the labelled act, and at its icon where it does not. Its
+  other acts stand at their icons where the bar is at least `tablet` wide and lead its `more`, the
+  act named More, where it is narrower; More's sheet (where the viewport is narrow) is titled by the
+  Pane's title (a record's name).
 - A row's `act` is its one act and its others are its `more`, its sheet titled by the row.
 - A chosen bar stands the first of choose-all and clear that applies.
-
-Put the act used most first.
 
 ## Acts that stay functions
 

@@ -75,6 +75,9 @@ export function aggregateWorker(payload: WorkerPayload): string {
 			},
 			{ key: "name", value: { kind: "string", value: payload.mcp.name } },
 		);
+		if (payload.mcp.oauth) {
+			mount.push({ key: "oauth", value: { kind: "boolean", value: true } });
+		}
 	}
 	if (payload.queue) {
 		mount.push({

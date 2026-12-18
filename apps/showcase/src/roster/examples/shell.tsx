@@ -3,6 +3,7 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import type { PlaceSpec } from "@slotform/ui-core/descriptors";
+import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import { expect, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
 
@@ -104,13 +105,13 @@ export const examples = {
 				</div>
 			),
 			play: async ({ canvas, canvasElement }) => {
-				if (innerWidth < 900) {
+				const region =
+					canvasElement.querySelector<HTMLElement>("[data-region]");
+				if ((region?.offsetWidth ?? 0) < BREAKPOINT_PX.tablet) {
 					expect(standing(canvasElement)).toBe(false);
 					expect(canvas.getByRole("button", { name: "Places" })).toBeDefined();
 					return;
 				}
-				const region =
-					canvasElement.querySelector<HTMLElement>("[data-region]");
 				const page = canvasElement.querySelector<HTMLElement>("[data-page]");
 				const root = document.documentElement;
 				expect(standing(canvasElement)).toBe(true);

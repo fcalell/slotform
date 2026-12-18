@@ -1,4 +1,5 @@
 import type { Register } from "@slotform/api/procedure";
+import type { Identity } from "@slotform/api/runtime";
 import type { Release } from "./lifecycle.ts";
 import type { ServiceLogger } from "./log.ts";
 import type { NodeWorker } from "./worker.ts";
@@ -13,6 +14,8 @@ export interface ServiceHttp {
 	session(request: Request): Promise<ConnectionSession | null>;
 }
 
+type ServeMcp = (request: Request, identity: Identity) => Promise<Response>;
+
 export interface ServiceContext {
 	log: ServiceLogger;
 	ws: WsHub;
@@ -21,7 +24,11 @@ export interface ServiceContext {
 		? () => Promise<TContext>
 		: (() => ReturnType<NodeWorker["jobContext"]>) | null;
 	/** Runs an operation by its dotted name as the caller in `context`, through the same policy a request gets (`jobContext()` for the job's own authority); null without a worker. */
-	call: NodeWorker["callByName"] | null;
+	call: Register extends { jobContext: unknown }
+		? NodeWorker["callByName"]
+		: NodeWorker["callByName"] | null;
+	/** Serves one MCP request to a caller this service established on a listener of its own, such as an agent's socket, as `worker.mcp` does; null without a worker. */
+	mcp: Register extends { jobContext: unknown } ? ServeMcp : ServeMcp | null;
 	/** Aborts when the server stops, including a stop that interrupts this service's own start. */
 	signal: AbortSignal;
 	/** Hands a resource to the server the moment it is acquired: it is released once, in reverse order, when the server stops or a later start step fails. */

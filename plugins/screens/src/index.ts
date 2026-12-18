@@ -48,7 +48,7 @@ import type {
 	ServeStep,
 	ServeTarget,
 } from "./types.ts";
-import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "./widths.ts";
+import { ASKABLE_WIDTHS, HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "./widths.ts";
 
 const SOURCE = "screens";
 
@@ -479,7 +479,7 @@ export const screens = plugin("screens", {
 				},
 				width: {
 					type: "string" as const,
-					description: `Draw at these widths only (a comma list of ${WIDTHS.join(", ")}; default: all)`,
+					description: `Draw at these widths only (a comma list of ${ASKABLE_WIDTHS.join(", ")}; default: ${WIDTHS.join(", ")})`,
 				},
 				mode: {
 					type: "string" as const,

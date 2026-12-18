@@ -262,8 +262,8 @@ export function optionMeta(
 
 export const FOLD_FILTERS_AT = 3;
 
-export function filtersFold(count: number, touch: boolean): boolean {
-	return touch ? count > 0 : count >= FOLD_FILTERS_AT;
+export function filtersFold(count: number, narrow: boolean): boolean {
+	return narrow ? count > 0 : count >= FOLD_FILTERS_AT;
 }
 
 type Filtered = Pick<ToolbarFilter, "label" | "value">;

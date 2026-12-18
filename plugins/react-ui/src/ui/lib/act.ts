@@ -1,5 +1,6 @@
 import type {
 	ActText,
+	IconLinkAct,
 	IconName,
 	Keyed,
 	LinkAct,
@@ -8,7 +9,7 @@ import type {
 import { createActs } from "@slotform/ui-core/react/acts";
 import type { ReactElement } from "react";
 import { navigate } from "./navigate.ts";
-import { toast } from "./toast.ts";
+import { dismiss, toast } from "./toast.ts";
 
 /** What pressing an act does: one of a callback, a mutation it sends or a sheet it opens. */
 export type Pressing =
@@ -45,6 +46,8 @@ export type IconAct = Act & { icon: IconName };
 export type MenuEntry = Act | LinkAct;
 /** An act or a link in a bar, with its identity. */
 export type BarAct = Keyed<Act | LinkAct>;
+/** An icon act or icon link in a Pane's bar, with its identity. */
+export type PaneAct = Keyed<IconAct | IconLinkAct>;
 
 type Wiring = Pick<ActText, "confirm" | "done" | "to" | "close">;
 
@@ -61,4 +64,8 @@ export function wiringOf(act: Wiring & Pressing): Wiring & Pressing {
 	return { ...wiring, onAct: act.onAct };
 }
 
-export const { useAct, useHeldDraft } = createActs({ toast, open: navigate });
+export const { useAct, useHeldDraft } = createActs({
+	toast,
+	dismiss,
+	open: navigate,
+});
