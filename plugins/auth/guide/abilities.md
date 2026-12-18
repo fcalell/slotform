@@ -22,7 +22,7 @@ export function expenseAbility(userId: string, isOrganizer: boolean) {
 }
 ```
 
-In the procedure, gate with `assertCan`, tagging the row with `subject`:
+In the operation, gate with `assertCan`, tagging the row with `subject`:
 
 ```ts
 import { assertCan, packAbility, subject } from "@slotform/auth/ability";
@@ -32,8 +32,8 @@ assertCan(ability, "update", subject("Expense", expense));
 return { expense, rules: packAbility(ability) };
 ```
 
-`assertCan` returns when allowed and throws `FORBIDDEN` when denied. `{ cloak: true }` throws
-`NOT_FOUND` instead, at a site that must not reveal the record exists; `{ message }` replaces the
+`assertCan` returns when allowed and throws `refuse(...)` as `forbidden` when denied. `{ cloak: true }` refuses
+as `missing` instead, at a site that must not reveal the record exists; `{ message }` replaces the
 denial copy.
 
 ## On the client
@@ -51,7 +51,7 @@ Outside an organization, `unpackAbility(rules)` rebuilds it, typed the same.
   its queries know.
 - Never install or import `@casl/ability`: the subpath re-exports what an app uses.
 - Never call an action `"manage"` or a subject `"all"`: both are wildcards and grant everything.
-- Gate organization-wide permissions with the procedure's `can`, and keep abilities for what
+- Gate organization-wide permissions with the operation's `can`, and keep abilities for what
   differs per record.
 
-**Check:** `pnpm check` passes, and the procedure answers `FORBIDDEN` to a caller the rule refuses.
+**Check:** `pnpm check` passes, and the operation refuses as `forbidden` a caller the rule refuses.

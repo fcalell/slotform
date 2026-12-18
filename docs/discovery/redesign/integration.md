@@ -67,6 +67,8 @@ I: inventoried. R: source reviewed in depth by behavior. F: findings and propose
 
 ### Slotform and Stead integration review
 
+**Shipped on `rd/f2`.** The contract-generation row below is built on the Slotform side: an operation is defined once with `query(config)` or `mutation(config)`, one executor applies exposure, policy (`discover`, `authorize`, `project`), revisions and result validation on the client, MCP, CLI and direct calls, and answers a typed outcome (see the [architecture](../../architecture.md#operations)). Auth declares every query's output and the outputs its callers read, and the session answers without its token. Observed by script on auth's definitions (24 operations, no problems; the projection drops the token and keeps custom fields; every output describes as JSON Schema) and by the showcase, which generates and builds on the new surface. Open: no app with auth generates end to end until Stead moves to the surface (J2), so the real organization proof and the MCP exercise stay open; the reserved-slug refusal reaches the client as a message with no field issue, which a form cannot place on the slug field.
+
 Paths in this section are relative to Slotform unless marked Stead. These are source findings, not benchmarks.
 
 | Area | Keep | Change or investigate |

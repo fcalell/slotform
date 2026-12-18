@@ -96,7 +96,7 @@ Each `package.json` script and CI step that runs `stack <command>` runs `slotfor
 ### Virtual modules
 
 Each `virtual:stack-<name>` import, and each tsconfig `paths` key that names one, is
-`virtual:slotform-<name>`: the routes import `virtual:slotform-procedure`, and a Storybook preview
+`virtual:slotform-<name>`: the routes import `virtual:slotform-operations` (a consumer written before `stack-procedure` was renamed imports `virtual:stack-procedure`), and a Storybook preview
 that composes the providers imports `virtual:slotform-providers`.
 
 **Check:** `git grep -n 'virtual:stack-'`
@@ -409,8 +409,27 @@ Each bullet is what the consumer does.
 
 **Api, auth and database**
 
-- A `.handler()` procedure generates as a mutation, so cache invalidation follows it.
-- `procedure({ sort })` without `paginated` throws at build. Add `paginated` or drop `sort`.
+- An operation is defined with `query(config)` or `mutation(config)` from `virtual:slotform-operations`,
+  which replaces `procedure(config)` from `virtual:slotform-procedure` (`virtual:stack-procedure`
+  before the rename); the terminal `.query(fn)` or `.mutation(fn)` becomes `.run(fn)`, and a
+  `.handler()` procedure is a `mutation(...)`. Move each route file's `procedure({ ... }).query` to
+  `query({ ... }).run` and `.mutation` to `mutation({ ... }).run`; `sort` and `paginated` belong to a
+  query, `writes` and `repeatable` to a mutation, and the wrong kind is a type error and a generation
+  diagnostic. A query that `writes` is a mutation.
+- An operation is served to the client or MCP only when it says so: add `expose: { client: true }`
+  (and `{ mcp: true }` with a `summary`) to each one the app calls; an operation with none is
+  internal to direct calls. An exposed query declares `.output()`. A mutation without `.output()` answers
+  `null` on every adapter and to a direct call, so one whose caller reads a result declares it.
+- A handler refuses with `throw refuse(message, { reason, issues })` from `@slotform/api/operation`,
+  which replaces `ApiError`; `@slotform/api/error` is gone. A client call throws an `OutcomeError`
+  (`outcomeOf(error)` reads the refusal), `isNotFound` is `isMissing`, and `x-slotform-not-found`
+  is gone. `sort` outside the declared columns and a bad cursor refuse as `invalid`.
+- `createProcedure`, `ProcedureFactory`, `ProcedureBuilder` and `ProcedureConfig` are
+  `createOperations`, `OperationFactory`, `OperationBuilder` and `OperationConfig`;
+  A plugin's `routes` hook receives `{ query, mutation }`. `routerSchema()` is gone:
+  `.slotform/schema.ts` holds each exposed operation's descriptor.
+- `auth.session` answers the session without its `token`, beside any field the app's
+  `customSession` adds.
 - `rbac` takes a non-empty action list. Fix an empty one; the type rejects it.
 - A sort key outside `sorts` falls back to its table column, a cursor value is checked against its
   column type, and a bad cursor answers 400 instead of an empty page.
@@ -439,9 +458,9 @@ Each bullet is what the consumer does.
   name binds. Run `slotform generate` and commit the rewritten barrel.
 - A service's `start` and `ready` receive `jobContext()`, the app's job context; a service that
   opened its own database or called the app's procedures over HTTP writes through it instead. A
-  node app with a single `tsconfig.json` adds `.slotform/worker.ts` and `.slotform/procedure.ts` to its
+  node app with a single `tsconfig.json` adds `.slotform/worker.ts` and `.slotform/operations.ts` to its
   `include`, which `slotform init` writes, so `jobContext()` is typed where no route imports
-  `virtual:slotform-procedure`.
+  `virtual:slotform-operations`.
 - A worker passed to `createNodeServer` or `startNodeServer` by hand, a test's fake worker among
   them, has the shape `NodeWorker`;
   `checkEnv` was optional and `jobContext` is new.

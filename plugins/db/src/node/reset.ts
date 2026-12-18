@@ -68,8 +68,8 @@ export async function resetLocal(
 		if (!databaseId) throw new Error("Cannot reset: no databaseId configured");
 		const objects = queryD1(
 			cwd,
-			databaseId,
-			"local",
+			options.binding,
+			{ kind: "local" },
 			OBJECTS,
 			env,
 		) as unknown as StoredObject[];
@@ -79,7 +79,7 @@ export async function resetLocal(
 			"Other local Worker state (other databases, KV, R2, Durable Objects) is untouched. Recovery: none once dropped.",
 		]);
 		if (!ok) return false;
-		executeSql(cwd, databaseId, "local", dropAll(objects), env);
+		executeSql(cwd, options.binding, { kind: "local" }, dropAll(objects), env);
 		return true;
 	});
 }

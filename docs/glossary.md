@@ -43,20 +43,21 @@ Package guides describe the installed API. [Framework review](roadmaps/redesign.
 - **action**: An intention to navigate, execute a command or open an interaction. Avoid: button.
 - **interaction**: A task with its own state, distinct from the surface that presents it. Avoid: sheet.
 
-- **procedure**: A typed API endpoint. In the redesign it is the API view of an operation.
+- **operation**: One business result, defined once with `query(config)` or `mutation(config)` and run by every adapter (client, CLI, MCP, direct call). A query reads; a mutation changes state, starts work, issues a credential or records evidence. Avoid: procedure, endpoint.
+- **outcome**: What every adapter answers for an operation: done, decision, refused with a reason, failed, applied or unknown.
 - **client**: The consumer's typed access to available operations.
 - **wire contract**: The data and conventions shared by a server and its clients.
 - **update wall**: An app-owned screen asking the owner to update an outdated phone build before continuing. Avoid: upgrade screen.
-- **entity**: A name for a piece of state a procedure reads or writes: a table, or state outside any table that the consumer names.
-- **reads / writes**: The entities a procedure declares it reads and writes, which drive cache invalidation.
+- **entity**: A name for a piece of state an operation reads or writes: a table, or state outside any table that the consumer names.
+- **reads / writes**: The entities an operation declares it reads and writes, which drive cache invalidation.
 - **cache invalidation**: Marking a result as no longer current when a dependency changes.
 - **chosen**: The rows a person has ticked in a `Table`, which its chosen bar acts on and which an api mutation takes as ids or as a where. Avoid: selection, which is a read's typed path.
 - **keyset segment**: One statement of a cursor page: the rows after the cursor up to the next null boundary of a nullable order column.
-- **scope**: A tenancy tier a procedure runs inside, such as an organization or a project, whose id the procedure takes in its input.
+- **scope**: A tenancy tier an operation runs inside, such as an organization or a project, whose id the operation takes in its input.
 - **tier**: One step of a tenancy, from the organization down through each scope a consumer declares. Avoid: level.
 - **scope boundary**: The point in navigation that establishes the active scope for nested calls.
-- **scope key**: The input key a scoped procedure takes its scope's id under (`organizationId`, `projectId`). [the route scopes the client](architecture.md#scope-and-reads)
-- **command steps**: The ordered roots a CLI command resolves, one row per command. Avoid: procedure, which is an API call.
+- **scope key**: The input key a scoped operation takes its scope's id under (`organizationId`, `projectId`). [the route scopes the client](architecture.md#scope-and-reads)
+- **command steps**: The ordered roots a CLI command resolves, one row per command. Avoid: operation, which is an API call.
 - **tenancy**: The relationship between an organization, its nested scopes and their members.
 - **access control**: The consumer's statements of which roles may take which actions on which resources in an organization.
 - **ability**: What the caller may do, built from its org rules and an optional record layer, and asked with `can`.
@@ -194,7 +195,7 @@ Package guides describe the installed API. [Framework review](roadmaps/redesign.
 - **ActSheet**: The Sheet an act opens, drawn by a component of the app's that the act names with the ids it needs; its state and its reads are its own.
 - **save**: A control keeping its new value through a promise until the value's reads refresh, and falling back to the datum when it fails.
 - **commit moment**: When a typing control's value is final: leaving the field, or Enter on one line, having changed it.
-- **Form**: A component made from the procedure it submits and its field labels; its fields, controls and checks are derived from the procedure's input schema.
+- **Form**: A component made from the mutation it submits and its field labels; its fields, controls and checks are derived from the mutation's input schema.
 - **leave**: The question a Form asks when a viewer leaves it edited: discard the edit or keep editing.
 - **ActionBar**: The row of acts that closes a form, a Sheet or a decision, or applies to the chosen rows.
 - **drag**: A row carrying what it moves to a place or a row that takes it, given as data on both ends.
@@ -215,7 +216,7 @@ Package guides describe the installed API. [Framework review](roadmaps/redesign.
 - **choosing rule**: A rule in a platform's `rules.md` that says which component or form a screen takes, and when; the props it names live on the topic page. Avoid: usage rule.
 - **face page**: One of ui-core's `face-*.md` guide pages, each holding the look decisions of one part of the face (the shell, rows, type, motion); `voice.md` indexes them. Avoid: style page.
 - **screens workbench**: The Storybook host the `screens` plugin runs that serves every route of an app in each state its queries can take, from fixtures, with no backend.
-- **fixture**: A typed answer the workbench gives a procedure or another worker endpoint (an app's own Better Auth plugin's), plus the example route params and search a screen is drawn at.
+- **fixture**: A typed answer the workbench gives an operation or another worker endpoint (an app's own Better Auth plugin's), plus the example route params and search a screen is drawn at.
 - **state**: One of the forms the workbench forces a screen's reads into: data, loading, error, not found or empty.
 - **container route**: A route the api and auth plugins serve for the app's container (the scope lookup, the caller's rules), which answers from its fixture in every state.
 - **session read**: The read of the signed-in session, which answers data in every state, since the auth guard hangs on it.

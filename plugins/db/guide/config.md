@@ -14,6 +14,10 @@ db({ dialect: "sqlite", path: "./data/app.sqlite" })
 
 ## Dialects
 
+The dialect follows the server: `d1` needs `cloudflare()`, `sqlite` needs `node()`. `slotform init`
+and `slotform add db` offer the one the configured server takes, and generation refuses a dialect
+no configured server runs, naming the one that fits.
+
 - **`d1`**: Cloudflare D1. The worker reads it through the `DB_MAIN` binding, which the plugin
   declares in the generated wrangler config. In dev, the schema is pushed into the local D1 that
   `slotform dev` serves. On deploy, the committed migrations apply to the

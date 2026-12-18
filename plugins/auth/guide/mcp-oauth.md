@@ -42,13 +42,13 @@ same way.
 
 ## The endpoint
 
-`src/worker/mcp.ts` lists the procedures an agent may call, and the worker serves them at
+`src/worker/mcp.ts` lists the operations an agent may call, and the worker serves them at
 `POST /mcp` behind this verification (api's `mcp` page). `mcp` is then a
 reserved organization slug.
 
 ## Verifying a call
 
-`context.oauth` is on a procedure's context beside `tenancy`. `verify(request)` reads only the
+`context.oauth` is on an operation's context beside `tenancy`. `verify(request)` reads only the
 `Authorization` header and answers the grant's member, or the `Response` the client reads:
 
 ```ts
@@ -81,7 +81,7 @@ const revoke = orpc.auth.oauth.grants.revoke.mutationOptions(); // { id }; the l
 `name` is the client's name, or its client id when it has none; `uri` is its address or `null`. The
 list holds the member's grants in every organization, so one client connected to two organizations
 is two rows, told apart by `organizationId`. A grant that is not the caller's, or does not exist, is
-`NOT_FOUND` from `revoke`, so a member cannot learn another's grant ids. Better Auth's own consent
+refused as `missing` by `revoke`, so a member cannot learn another's grant ids. Better Auth's own consent
 routes (`/oauth2/get-consent` and the others) stay closed.
 
 ## Rules

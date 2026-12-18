@@ -24,7 +24,7 @@ How to build an app on Slotform lives in `guide/`, and each plugin ships its own
 | `@slotform/cli/graph` | `buildGraph(plugins, ctxFactory)`, the low-level graph engine |
 | `@slotform/cli/build-graph` | `buildGraphFromConfig({ config, cwd })`, `buildGraphFromDiscovered()`: validate, discover, collect, then `buildGraph` with the CLI's own contributions. `init`, `add` and `remove` build from the plugins they loaded, every other command from the config |
 | `@slotform/cli/css` | CSS escape and validation primitives: `cssString`, `cssUrl`, `cssIdent`, `isCssIdent`, `cssVarName`, `cssTokenValue`, `cssSupportsExpression`, `isCssSupportsExpression`. The shared render boundary both UI plugins wrap with their own label |
-| `@slotform/cli/specs` | Spec types: `GeneratedFile`, `ProcessSpec`, `WatcherSpec`, `BuildStep`, `DeployStep`, `DeployCheck`, `PromptSpec`, `DevReadyTask` |
+| `@slotform/cli/specs` | Spec types: `GeneratedFile`, `ProcessSpec`, `WatcherSpec`, `BuildStep`, `DeployStep`, `DeployCheck`, `PromptSpec`, `DevSetupTask` |
 | `@slotform/cli/ast` | TS, TOML and HTML spec types, their printers, `literalToProps` and `dedupeImports` |
 | `@slotform/cli/write-artifact` | `writeArtifact`, the atomic, skip-unchanged write `generate` uses |
 | `@slotform/cli/discovery` | `discoverPlugins(config, cwd)`, `loadInstalledPlugins(names, cwd)`, `resolveRequiresClosure()`, `validateDependencies()` |
