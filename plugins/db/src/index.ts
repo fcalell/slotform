@@ -458,20 +458,29 @@ export const db = plugin("db", {
 			posix.normalize(self.options.migrations).replace(/\/$/, "");
 
 		return [
-			cliSlots.initPrompts.contribute((ctx) => ({
+			cliSlots.initPrompts.contribute(() => ({
 				plugin: "db",
-				ask: async ({ prompt }) =>
-					ctx.has("cloudflare")
-						? {
-								databaseId: await prompt.text("D1 database ID:", {
-									default: self.options.databaseId,
-								}),
-							}
+				ask: async ({ prompt, plugins }) =>
+					plugins.includes("cloudflare")
+						? {}
 						: {
 								path: await prompt.text("SQLite file path:", {
 									default: self.options.path,
 								}),
 							},
+			})),
+
+			cliSlots.initPrompts.contribute(() => ({
+				plugin: "db",
+				joins: ["cloudflare"],
+				ask: async ({ prompt, plugins }) =>
+					plugins.includes("cloudflare")
+						? {
+								databaseId: await prompt.text("D1 database ID:", {
+									default: self.options.databaseId,
+								}),
+							}
+						: {},
 			})),
 
 			cliSlots.initScaffolds.contribute(async (ctx) => {
