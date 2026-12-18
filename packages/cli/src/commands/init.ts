@@ -4,7 +4,6 @@ import { basename, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { intro, log, note, outro } from "@clack/prompts";
 import { Change } from "../lib/change.ts";
-import { cliSlots } from "../lib/cli-slots.ts";
 import { DEFAULT_CONFIG } from "../lib/command-router.ts";
 import { SlotformError } from "../lib/errors.ts";
 import { PLUGIN_NAMES, pluginPackage } from "../lib/first-party.ts";
@@ -20,6 +19,7 @@ import {
 	applyScaffold,
 	DEFAULT_DOMAIN,
 	installPackages,
+	planScaffold,
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
 import { ask, multi } from "../lib/prompt.ts";
@@ -32,7 +32,6 @@ import {
 	type ConfigEntry,
 	slotformConfigTemplate,
 } from "../templates/slotform-config.ts";
-import { tsconfigLayout, tsconfigTemplate } from "../templates/tsconfig.ts";
 import { chooseRequirement, regenerateFresh } from "./add.ts";
 
 interface InitOptions {
@@ -151,11 +150,6 @@ export async function scaffold(
 		});
 		const workspaceRoot = slotformWorkspaceRoot(dir, env);
 		const base: Array<[string, string]> = [
-			...tsconfigTemplate({
-				...tsconfigLayout(names),
-				procedurePaths: await project.graph.resolve(cliSlots.tsconfigPaths),
-				nativeTypes: await project.graph.resolve(cliSlots.tsconfigTypes),
-			}),
 			[".gitignore", gitignoreTemplate()],
 			[
 				"biome.json",
@@ -189,7 +183,7 @@ export async function scaffold(
 				: null,
 		);
 		if (claude !== null) change.write(join(dir, "CLAUDE.md"), claude);
-		written.push(...(await applyScaffold(change, project, names)));
+		written.push(...applyScaffold(change, await planScaffold(project, names)));
 		if (written.length > 0) log.success(`Created: ${written.join(", ")}`);
 		change.install(installRoot(dir, env), [join(dir, "package.json")], () =>
 			installSlotform(dir, env),

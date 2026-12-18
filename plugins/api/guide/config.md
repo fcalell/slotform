@@ -1,6 +1,8 @@
 # API options
 
 `api()` in `slotform.config.ts` serves the operations under `src/worker/routes/` from the worker.
+The worker exists from the moment `api()` is configured, answering no operation until the first
+route file; only a client of another app's server (`server`, below) owns none.
 Its CORS allow-list is no option of its own: it derives from `app.domain` and `app.origins`
 (`node_modules/@slotform/cli/guide/config.md`), plus, on a request a deploy target's listener
 names an origin for (`SLOTFORM_ORIGIN` on the env, the node target's further listeners), that

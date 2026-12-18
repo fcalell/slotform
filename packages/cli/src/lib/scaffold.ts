@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { log } from "@clack/prompts";
 import type { ScaffoldSpec } from "../ast/index.ts";
 import { gitignoreTemplate } from "../templates/gitignore.ts";
-import type { Change } from "./change.ts";
 import { SlotformError } from "./errors.ts";
 import { insideProject } from "./inside-project.ts";
 import { isRecord } from "./is-record.ts";
@@ -19,11 +18,17 @@ export function writeIfMissingString(path: string, content: string): boolean {
 	return true;
 }
 
-export async function createScaffolds(
-	change: Change,
+export interface ScaffoldFile {
+	target: string;
+	path: string;
+	content: string;
+	edit: boolean;
+}
+
+export async function planScaffolds(
 	specs: readonly ScaffoldSpec[],
 	cwd: string,
-): Promise<{ created: string[]; edited: string[] }> {
+): Promise<ScaffoldFile[]> {
 	const seen = new Map<string, string>();
 	for (const spec of specs) {
 		const prior = seen.get(spec.target);
@@ -35,31 +40,23 @@ export async function createScaffolds(
 		}
 		seen.set(spec.target, spec.plugin);
 	}
-	const created: string[] = [];
-	const edited: string[] = [];
+	const files: ScaffoldFile[] = [];
 	for (const spec of specs) {
-		const target = insideProject(cwd, spec.target);
-		if (existsSync(target)) {
-			const current = readFileSync(target, "utf8");
+		const path = insideProject(cwd, spec.target);
+		if (existsSync(path)) {
+			const current = readFileSync(path, "utf8");
 			const next = spec.amend?.(current) ?? null;
 			if (next !== null && next !== current) {
-				change.write(target, next);
-				edited.push(spec.target);
+				files.push({ target: spec.target, path, content: next, edit: true });
 			}
 			continue;
 		}
 		const content = spec.source
 			? await readFile(spec.source, "utf8")
 			: spec.content;
-		if (change.create(target, content)) created.push(spec.target);
+		files.push({ target: spec.target, path, content, edit: false });
 	}
-	return { created, edited };
-}
-
-export function announceCreated(created: readonly string[]): void {
-	if (created.length > 0) {
-		log.success(`Created: ${created.join(", ")}`);
-	}
+	return files;
 }
 
 export function gitignoreWith(

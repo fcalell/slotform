@@ -6,6 +6,7 @@ import { Change } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import {
 	appendPluginCall,
+	mergePluginOptions,
 	planConfigEdit,
 	removePluginCall,
 } from "../lib/config-writer.ts";
@@ -19,6 +20,8 @@ import {
 import {
 	applyScaffold,
 	packageOf,
+	planLines,
+	planScaffold,
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
 import { type ChooseRequirement, loadProject } from "../lib/project.ts";
@@ -84,6 +87,9 @@ export async function add(
 			for (const plugin of selection.displaced) {
 				removePluginCall(ast, current.config, plugin.package);
 			}
+			for (const { plugin, answers } of selection.amended) {
+				mergePluginOptions(ast, current.config, plugin.package, answers);
+			}
 			for (const candidate of selection.added) {
 				appendPluginCall(ast, current.config, {
 					from: candidate.plugin.package,
@@ -95,6 +101,14 @@ export async function add(
 
 		const source = formattedSource(cwd, current.config, edited, env);
 		const drop = droppedPackages(cwd, selection.displaced, kept);
+		const plan = await planScaffold(selection.project, addedNames, {
+			drop,
+			previous: new Set(
+				(await current.graph.resolve(cliSlots.initScaffolds)).map(
+					(s) => s.target,
+				),
+			),
+		});
 		note(
 			[
 				`Add: ${selection.added.map((c) => `${c.plugin.label} (${c.plugin.package})`).join(", ")}`,
@@ -103,7 +117,14 @@ export async function add(
 							`Replace: ${selection.displaced.map((p) => p.name).join(", ")}; their scaffolded files stay yours`,
 						]
 					: []),
+				...selection.amended.map(
+					({ plugin, answers }) =>
+						`Change: ${plugin.label} (${Object.entries(answers)
+							.map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+							.join(", ")})`,
+				),
 				`Edit: ${relative(cwd, current.config)}, package.json`,
+				...planLines(plan),
 				...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
 			].join("\n"),
 			"Plan",
@@ -118,15 +139,7 @@ export async function add(
 			if (!(await confirm("Apply this change?"))) throw new CancelledError();
 		}
 
-		const previous = new Set(
-			(await current.graph.resolve(cliSlots.initScaffolds)).map(
-				(s) => s.target,
-			),
-		);
-		await applyScaffold(change, selection.project, addedNames, {
-			drop,
-			previous,
-		});
+		applyScaffold(change, plan);
 		change.write(current.config, source);
 		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 			installSlotform(cwd, env),

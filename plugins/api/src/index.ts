@@ -458,8 +458,8 @@ const workerSource = slot.derived({
 		policy: policyHandler,
 		callbacks,
 	},
-	compute: (inp): string | null => {
-		if (inp.runtimes.length === 0 && inp.handler === null) return null;
+	compute: (inp, ctx: ContributionCtx<ParsedOptions>): string | null => {
+		if (ctx.options.server !== undefined) return null;
 
 		const payload: WorkerPayload = {
 			imports: [...inp.imports, ...inp.middlewareImports],
@@ -490,8 +490,8 @@ const operationsSource = slot.derived({
 		entities,
 		handler: routesHandler,
 	},
-	compute: (inp): string | null => {
-		if (inp.runtimes.length === 0 && inp.handler === null) return null;
+	compute: (inp, ctx: ContributionCtx<ParsedOptions>): string | null => {
+		if (ctx.options.server !== undefined) return null;
 		const procedureImports = (imports: TsImportSpec[]) =>
 			imports.filter((imp) => !WORKER_ONLY_IMPORTS.has(imp.source));
 		return aggregateOperations({
