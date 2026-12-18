@@ -34,6 +34,7 @@ interface Consumer {
 	external?: boolean;
 	options?: Record<string, string>;
 	files?: Record<string, string>;
+	before?: readonly (readonly string[])[];
 	boot?: Boot;
 }
 
@@ -63,6 +64,7 @@ const CONSUMERS: Consumer[] = [
 		plugins: "node,db,auth,api,query,vite,react,react-ui,screens",
 		build: ["slotform", "build"],
 		options: { "organization: false": "organization: true" },
+		before: [["slotform", "db", "generate"]],
 		files: {
 			"src/worker/plugins/auth.ts": `import type { AuthCallbacks } from "@slotform/auth/runtime";
 
@@ -423,15 +425,17 @@ async function answers(url: string, host?: string): Promise<string | null> {
 	return null;
 }
 
-async function boot(consumer: Consumer, dir: string): Promise<void> {
+async function boot(consumer: Consumer, dir: string): Promise<boolean> {
 	if (consumer.boot?.kind === "static") {
 		const pages = walk(join(dir, "dist")).filter((f) =>
 			f.endsWith("index.html"),
 		);
-		if (pages.length === 0)
+		if (pages.length === 0) {
 			fail(`${consumer.name}: the build wrote no index.html under dist/`);
-		else console.log(`  boot: ${relative(dir, pages[0] ?? "")} built`);
-		return;
+			return false;
+		}
+		console.log(`  boot: ${relative(dir, pages[0] ?? "")} built`);
+		return true;
 	}
 	const copy = join(out, "boot", consumer.name);
 	cpSync(join(dir, "dist"), join(copy, "dist"), { recursive: true });
@@ -456,14 +460,14 @@ async function boot(consumer: Consumer, dir: string): Promise<void> {
 		join(logs, `consumer-${consumer.name}-boot.log`),
 		lines.join(""),
 	);
-	if (answer === null || !answer.startsWith("200"))
+	if (answer === null || !answer.startsWith("200")) {
 		fail(
 			`${consumer.name}: the copied bundle did not answer / with 200 (${answer ?? "no answer"}), see consumer-${consumer.name}-boot.log`,
 		);
-	else
-		console.log(
-			`  boot: / answered ${answer.slice(0, 60).replace(/\s+/g, " ")}`,
-		);
+		return false;
+	}
+	console.log(`  boot: / answered ${answer.slice(0, 60).replace(/\s+/g, " ")}`);
+	return true;
 }
 
 let cli: string | undefined;
@@ -591,10 +595,18 @@ for (const consumer of CONSUMERS) {
 				`${consumer.name}: .slotform/guide.md does not list the external plugin's page`,
 			);
 	}
+	for (const [index, command] of (consumer.before ?? []).entries())
+		if (ok)
+			ok = run(
+				`${name}-before-${index + 1}`,
+				"pnpm",
+				["exec", ...command],
+				dir,
+			);
 	if (ok) ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
 	if (ok) ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
 	if (ok) checkInstall(consumer, dir);
-	if (ok && consumer.boot) await boot(consumer, dir);
+	if (ok && consumer.boot) ok = await boot(consumer, dir);
 	if (ok) ran.push(consumer.name);
 	if (!values.keep)
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
