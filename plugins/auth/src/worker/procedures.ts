@@ -696,6 +696,19 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 					}),
 				)
 				.mutation(async ({ input, context }): Promise<CreatedDevice> => {
+					const { apiKeys } = await callAuth(context, (options) =>
+						context.auth.api.listApiKeys(options),
+					);
+					const now = Date.now();
+					const live = apiKeys.filter(
+						(row) => !row.expiresAt || row.expiresAt.getTime() > now,
+					);
+					if (live.length >= DEVICES_MAX) {
+						throw new ORPCError("BAD_REQUEST", {
+							message: `At most ${DEVICES_MAX} devices at once. Revoke one first.`,
+							data: { code: "DEVICE_LIMIT" },
+						});
+					}
 					const created = await callAuth(context, (options) =>
 						context.auth.api.createApiKey({
 							...options,
@@ -707,25 +720,6 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 							},
 						}),
 					);
-					const { apiKeys } = await callAuth(context, (options) =>
-						context.auth.api.listApiKeys(options),
-					);
-					const now = Date.now();
-					const live = apiKeys.filter(
-						(row) => !row.expiresAt || row.expiresAt.getTime() > now,
-					);
-					if (live.length > DEVICES_MAX) {
-						await callAuth(context, (options) =>
-							context.auth.api.deleteApiKey({
-								...options,
-								body: { keyId: created.id },
-							}),
-						);
-						throw new ORPCError("BAD_REQUEST", {
-							message: `At most ${DEVICES_MAX} devices at once. Revoke one first.`,
-							data: { code: "DEVICE_LIMIT" },
-						});
-					}
 					return { device: deviceOf(created), key: created.key };
 				}),
 			revoke: factory({ auth: true, writes: ["apikey"] })
