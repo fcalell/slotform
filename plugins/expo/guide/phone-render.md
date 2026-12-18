@@ -63,7 +63,7 @@ setsid slotform dev > dev.log 2>&1 & DEV=$!
 setsid slotform expo dev > metro.log 2>&1 & METRO=$!
 
 PKG=$(node -p 'require("./.slotform/app.config.cjs").android.package')
-SCHEME=$(node -p 'require("./.slotform/app.config.cjs").scheme')
+SCHEME=$(node -p 'require("./app.json").expo.scheme')
 worker_pid() { ss -Htlnp 'sport = :8787' | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u; }
 ```
 

@@ -44,14 +44,16 @@ prefix it with `../`.
 
 ## `.dev.vars`
 
-`.dev.vars` at the root holds the dev values: `SLOTFORM_DEV=1` and every declared env var at its dev
-default, auth's `AUTH_SECRET` and `APP_URL` among them. It is yours to edit, and gitignored.
-Generate only appends what it lacks (`SLOTFORM_DEV`, a var declared since) and mirrors the file into
+`.dev.vars` at the root holds the dev values: every declared env var at its dev default, auth's
+`AUTH_SECRET` and `APP_URL` among them. It is yours to edit, and gitignored.
+Generate only appends what it lacks (a var declared since) and mirrors the file into
 `.slotform/.dev.vars`, where wrangler reads it: after an edit, run `slotform generate` or restart
 `pnpm dev`. A var your own code reads is declared with
 `api({ env: [{ name, devDefault }] })`, never added to `.dev.vars` alone: the generated
 `wrangler.toml` lists the declared names under `[secrets] required` (and in every `[env.<name>]`),
-so wrangler loads only those from `.dev.vars`, and `slotform dev` passes `SLOTFORM_DEV` itself.
+so wrangler loads only those from `.dev.vars`, and `slotform dev` passes `SLOTFORM_DEV` itself. The
+table is written even when nothing is declared, so `Env` comes from the config alone and never from
+whatever `.dev.vars` holds.
 
 ## `Env`
 
@@ -87,7 +89,7 @@ the first `env.BROWSER` launch waits for it and needs network access.
 
 - Set a deployed secret with `wrangler secret put`, never in a `[vars]` table or a committed file:
   see [deploy](./deploy.md).
-- Never set `SLOTFORM_DEV` outside `.dev.vars`: it switches the worker to dev origins and dev
-  checks.
+- Never set `SLOTFORM_DEV` yourself: it switches the worker to dev origins and dev checks, and
+  generate refuses it in any `[vars]` or `[secrets] required`.
 
 **Check:** `slotform generate` exits cleanly, then `pnpm check` passes.

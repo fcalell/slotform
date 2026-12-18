@@ -4,6 +4,7 @@ import { api } from "@slotform/api";
 import { isLocalOrigin } from "@slotform/api/local-origin";
 import type { ContributionCtx, Slot } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
+import type { TsTypeRef } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { writeOutput } from "@slotform/cli/outputs";
 import { screens } from "@slotform/screens";
@@ -227,6 +228,21 @@ export const node = plugin("node", {
 	},
 
 	contributes: (self) => [
+		api.slots.envType.contribute(
+			async (ctx): Promise<TsTypeRef | undefined> => {
+				const declared = await ctx.resolve(api.slots.env);
+				if (declared.length === 0) return undefined;
+				return {
+					kind: "object",
+					members: declared.map((spec) => ({
+						name: spec.name,
+						type: { kind: "reference", name: "string" },
+						readonly: true,
+					})),
+				};
+			},
+		),
+
 		emitArtifact(`${GENERATED_DIR}/server.ts`, self.slots.serverSource),
 		emitArtifact(
 			"src/server/services/index.ts",

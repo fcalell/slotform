@@ -74,6 +74,12 @@ const apiOptionsSchema = z.object({
 		)
 		.default([]),
 	server: z.string().min(1).optional(),
+	minNativeBuild: z
+		.object({
+			ios: z.number().int().min(0).default(0),
+			android: z.number().int().min(0).default(0),
+		})
+		.optional(),
 });
 
 export type ApiOptions = z.input<typeof apiOptionsSchema>;
@@ -706,6 +712,38 @@ export const api = plugin("api", {
 				return { source: importSource(POLICY_FILE), default: mount.identifier };
 			},
 		),
+
+		self.slots.middlewareEntries.contribute((): MiddlewareSpec | undefined => {
+			const floor = self.options.minNativeBuild;
+			if (!floor || (floor.ios === 0 && floor.android === 0)) return undefined;
+			return {
+				imports: [
+					{ source: "@slotform/api/version-gate", named: ["versionGate"] },
+				],
+				call: {
+					kind: "call",
+					callee: { kind: "identifier", name: "versionGate" },
+					args: [
+						{
+							kind: "object",
+							properties: [
+								{ key: "ios", value: { kind: "number", value: floor.ios } },
+								{
+									key: "android",
+									value: { kind: "number", value: floor.android },
+								},
+								{
+									key: "prefix",
+									value: { kind: "string", value: self.options.prefix },
+								},
+							],
+						},
+					],
+				},
+				phase: "after-cors",
+				order: 0,
+			};
+		}),
 
 		self.slots.middlewareEntries.contribute(async (ctx) => {
 			if (!(await ctx.fileExists(MIDDLEWARE_FILE))) return undefined;

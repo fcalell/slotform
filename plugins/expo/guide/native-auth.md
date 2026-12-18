@@ -8,17 +8,32 @@ signing in.
 
 `auth({ expo: true })` adds Better Auth's Expo plugin to the worker, trusts the app's deep-link
 scheme (`<scheme>://` and `<scheme>://*`) and sets the session cookies to `sameSite: "none"`,
-since a phone client is always cross-site. The scheme is the one the app config registers:
-`expo({ scheme })`, by default the slug of `app.name`. In a separate server project without the Expo plugin, set `auth({ expo: { scheme } })` to match the phone app.
+since a phone client is always cross-site. The scheme is `app.json`'s `expo.scheme` ([the app's identity](./options.md#the-apps-identity)). In a separate server project without the Expo plugin, set `auth({ expo: { scheme } })` to match the phone app.
 
 ## The client
 
-Create the client in the app with `createAuthClient` from `@slotform/auth/expo`. Pass `baseURL`, the registered `scheme`, a compatible `storage` adapter and the worker's `cookiePrefix`. Mount `AuthProvider` from the same package with that client above the sign-in screens. The Expo plugin does not scaffold the auth client or mount the provider.
+Build one auth client per server, from the [destination](./api-client.md#the-server) the app talks to,
+with `createAuthClient` from `@slotform/auth/expo`:
 
-Match the worker's cookie prefix exactly or the app may appear signed out. Use the same worker origin as [the API client](./api-client.md). It may be a function, `baseURL: () => server.url`, for an app
-whose server is chosen while it runs: the client you hold stands in for the one built for the
-address now, and builds a new one (with no session) when the address moves. Sign out of the old
-server first.
+```tsx
+const client = createAuthClient({
+  baseURL: destination.origin,
+  fetch: destination.fetch,
+  scheme,
+  storagePrefix: authStoragePrefix(destination),
+  storage: SecureStore,
+  cookiePrefix: "app",
+});
+```
+
+`scheme`, `authStoragePrefix` and the destination come from `.slotform/native`. The storage prefix
+names the server, so the session one server issued stays in its own secure-store keys and is never
+sent to another; switching back finds it again. `destination.fetch` drops an answer that lands after a
+switch. Match the worker's cookie prefix exactly or the app may appear signed out. Mount
+`AuthProvider` from the same package with that client above the sign-in screens, inside the
+entry's `DestinationRoot`, so a switch remounts it with the new server's client: build it in the component that mounts the provider,
+`useState(() => createAuthClient({ ... }))` with `useDestination(destinations)`. The Expo plugin does not scaffold the auth client or mount the
+provider.
 
 ## A sign-in screen
 

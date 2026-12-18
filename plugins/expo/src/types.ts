@@ -1,5 +1,6 @@
 import type { ProviderSpec, TsImportSpec } from "@slotform/cli/ast";
 import { z } from "zod";
+import type { AppIdentity } from "./node/identity.ts";
 
 const expoConfigPluginSchema = z.object({
 	name: z.string().min(1),
@@ -9,15 +10,8 @@ const configPluginSchema = expoConfigPluginSchema.extend({
 	dependencies: z.record(z.string(), z.string()).optional(),
 });
 
-const minNativeBuildSchema = z.object({
-	ios: z.number().int().min(0).optional(),
-	android: z.number().int().min(0).optional(),
-});
-
 export const expoOptionsSchema = z.object({
 	port: z.number().int().min(1).max(65535).optional(),
-	minNativeBuild: minNativeBuildSchema.optional(),
-	appStoreId: z.number().int().positive().optional(),
 	routes: z
 		.union([
 			z.literal(false),
@@ -26,7 +20,6 @@ export const expoOptionsSchema = z.object({
 			}),
 		])
 		.optional(),
-	scheme: z.string().min(1).optional(),
 	easProfiles: z.array(z.string().min(1)).min(1).optional(),
 	updateChannel: z.string().min(1).optional(),
 	configPlugins: z.array(configPluginSchema).optional(),
@@ -53,12 +46,7 @@ export interface CodegenMetroPayload {
 export type ExpoConfigPlugin = z.infer<typeof expoConfigPluginSchema>;
 
 export interface CodegenExpoConfigPayload {
-	name: string;
-	slug: string;
-	scheme: string;
-	bundleIdentifier: string;
-	androidPackage: string;
-	appStoreId: number | undefined;
+	identity: AppIdentity;
 	plugins: ExpoConfigPlugin[];
 }
 

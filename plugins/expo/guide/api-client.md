@@ -2,33 +2,45 @@
 
 `src/lib/api.ts` is the phone app's typed client for the worker's procedures. `slotform init` (or
 `slotform add expo`) writes it once and it is yours from then on; queries, mutations and cache
-invalidation work as on the web (`node_modules/@slotform/api/guide/client.md`). The
-starter it is written from is `node_modules/@slotform/expo/templates/lib-api.ts`: a
-`createApi<AppRouter>` whose `fetch` is `createVersionGatedFetch()`, exported as `api`. It imports `AppRouter` from `.slotform/worker` type-only, so no
-worker code (or its Node or Workers dependencies) enters the app bundle; the app's type-check
-reads the type from the worker project's declarations (`.slotform/types/`).
+invalidation work as on the web (`node_modules/@slotform/api/guide/client.md`). The starter
+(`node_modules/@slotform/expo/templates/lib-api.ts`) exports `apiFor(destination)`: a
+`createApi<AppRouter>` over the destination's RPC URL (`rpcUrl`, from `api({ prefix })`) and its
+`fetch`. It imports `AppRouter` from `.slotform/worker` type-only, so no worker code (or its Node or
+Workers dependencies) enters the app bundle.
 
 The template imports `@slotform/query/tanstack-query`. Include `query()` with `api()` and mount the provider as described in `node_modules/@slotform/query/guide/provider.md`. A screen can use `useQuery(api.projects.list.query({ organizationId }))` for a matching procedure. The app renders the result and its loading and failure states.
 
 If `api({ server })` points at a separate server project, use the generated `.slotform/server` type export instead of the template's local worker import. See `node_modules/@slotform/api/guide/config.md`.
 
-## The URL
+## The server
 
-Set `EXPO_PUBLIC_API_URL` in `.env` to the deployed worker's origin. Unset, the client calls
-`http://localhost:8787`, the local worker under `slotform dev`. An Android emulator or a physical
-device has its own `localhost`, so the fallback reaches the worker only when something carries the
-port over. A device on the LAN needs `EXPO_PUBLIC_API_URL` set to the machine's LAN address. An
-emulator needs no URL when `adb reverse tcp:8787 tcp:8787` carries its port 8787 to the worker
-([the render page](./phone-render.md)); without the reverse, set the variable. Expo inlines `EXPO_PUBLIC_*` variables into the bundle at
-build time: never put a secret in one. A server chosen while the app runs
-(typed at sign-in) is `url: () => server.url` (`createClient`) and `baseURL: () => server.url`
-(`createAuthClient`): each is read on every use, so changing the address needs no restart.
+`.slotform/native.ts`, generated, holds what the app knows of its server: `destinations`, the
+server the app talks to now, starting at `EXPO_PUBLIC_API_URL` or, unset, the dev origin of the
+app's own target (`http://localhost:8787` on Cloudflare, the node server's port on Node; a client of
+another app's server has none and requires the variable); `rpcUrl(destination)`; `scheme`; and
+`authStoragePrefix(destination)`. Expo inlines `EXPO_PUBLIC_*` variables into the bundle at build
+time: never put a secret in one. An emulator reaches a dev origin on `localhost` through
+`adb reverse tcp:8787 tcp:8787` ([the render page](./phone-render.md)); a device on the LAN needs the
+variable set to the machine's LAN address.
+
+A destination (`@slotform/expo/client`) is one server and everything the app keeps for it:
+
+| Part | What it does |
+| --- | --- |
+| `origin`, `key` | The server, and its storage-safe name for per-server keys. |
+| `fetch` | Stamps the version headers, refuses to send once the app has left the server, and rejects an answer that lands after it left (`DestinationLeft`), so a pending mutation's confirmation never shows against the next server. |
+| `updateRequired` | Set by the server's `426` and kept for that server, mounted or not ([the update wall](./version-gate.md#the-update-wall)). |
+| `signal` | Aborted when the app leaves the server. |
+
+`destinations.switchTo(origin)` leaves the current server (aborting its requests) and makes another
+current. The generated entry mounts `DestinationRoot` outermost, so a switch remounts every provider
+and screen: the query cache, the auth client and the screens start fresh against the new server.
+Build the API with `apiFor(useDestination(destinations))` where the query provider mounts. A
+submission made against one server is never sent to another: the old `fetch` refuses it.
 
 ## The version headers
 
-`createVersionGatedFetch()` stamps the build number and platform on every request, whether or
-not a floor is set, so the [version gate](./version-gate.md) can turn on later without a client
-release. `createVersionGatedFetch(base?)` from `@slotform/expo/client` wraps `fetch` (the
-global unless given): it merges the two headers, read from `expo-application`'s
-`nativeBuildVersion` and `Platform.OS` and left out when either is unknown, into each request's
-own. A `426` notifies subscribers. The app owns the [update wall](./version-gate.md#the-update-wall).
+Every request through a destination's `fetch` carries the build number and platform
+(`expo-application`'s `nativeBuildVersion` and `Platform.OS`, left out when either is unknown),
+whether or not the server sets a floor, so the [version gate](./version-gate.md) can turn on later
+without a client release.

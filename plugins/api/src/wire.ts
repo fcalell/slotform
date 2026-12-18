@@ -66,3 +66,6 @@ export type AuthorityLoss =
 	| { readonly kind: "account"; readonly userId: string };
 
 export const STILL_AUTHORIZED_PATH = "/still-authorized";
+
+export const CLIENT_BUILD_HEADER = "x-slotform-client-build";
+export const CLIENT_PLATFORM_HEADER = "x-slotform-client-platform";

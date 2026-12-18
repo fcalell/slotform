@@ -1,8 +1,11 @@
-import { createVersionGatedFetch } from "@slotform/expo/client";
+import type { Destination } from "@slotform/expo/client";
 import { createApi } from "@slotform/query/tanstack-query";
+import { rpcUrl } from "../../.slotform/native";
 import type { AppRouter } from "../../.slotform/worker";
 
-export const api = createApi<AppRouter>({
-	url: `${process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8787"}/rpc`,
-	fetch: createVersionGatedFetch(),
-});
+export function apiFor(destination: Destination) {
+	return createApi<AppRouter>({
+		url: rpcUrl(destination),
+		fetch: destination.fetch,
+	});
+}

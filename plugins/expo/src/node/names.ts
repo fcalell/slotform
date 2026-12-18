@@ -1,5 +1,3 @@
-import type { ExpoOptions } from "../types.ts";
-
 function slugify(name: string, separator: "-" | "_"): string {
 	return name
 		.toLowerCase()
@@ -9,17 +7,6 @@ function slugify(name: string, separator: "-" | "_"): string {
 
 export function appSlug(name: string): string {
 	return slugify(name, "-") || "app";
-}
-
-export function deepLinkScheme(ctx: {
-	options: ExpoOptions;
-	app: { name: string };
-}): string {
-	return ctx.options.scheme ?? appSlug(ctx.app.name);
-}
-
-export function versionGateDataset(appName: string): string {
-	return `${slugify(appName, "_") || "stack_app"}_version_gate`;
 }
 
 function packageSegment(raw: string): string {

@@ -44,7 +44,7 @@ the routes; with a queue, `pnpm exec wrangler queues list` names it.
 
 ## 3. Set every secret
 
-Each declared env var's production value is a secret, set once per var. List them from `.dev.vars` (every line but `SLOTFORM_DEV`) and set each:
+Each declared env var's production value is a secret, set once per var. List them from `[secrets] required` in `.slotform/wrangler.toml` and set each:
 
 ```bash
 pnpm exec wrangler secret put AUTH_SECRET --config .slotform/wrangler.toml
