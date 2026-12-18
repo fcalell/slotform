@@ -272,7 +272,7 @@ for (const consumer of CONSUMERS) {
 	let ok = run(
 		`${name}-init`,
 		"node",
-		[cli, "init", ".", "--plugins", consumer.plugins, "-y", "--force"],
+		[cli, "init", ".", "--plugins", consumer.plugins],
 		dir,
 	);
 	if (ok) {

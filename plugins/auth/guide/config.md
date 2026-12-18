@@ -27,7 +27,7 @@ and with `organization` the organization list, `create`, `delete`, `setActive` a
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `cookies.prefix` / `cookies.domain` | `better-auth` / unset | The session cookie's name prefix and domain |
+| `cookies.prefix` / `cookies.domain` | `better-auth` / unset | The session cookie's name prefix (a cookie-name token, no spaces; init offers the app name as a slug) and domain |
 | `session.expiresIn` | 7 days | Session length, in seconds |
 | `session.updateAge` | unset | How often, in seconds, a session's expiry is refreshed |
 | `session.freshAge` | 1 day | How young a session must be to count as fresh. `0` turns the check off, so any stolen cookie can delete its account |

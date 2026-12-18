@@ -18,13 +18,9 @@ import { cliManifest } from "../lib/manifest.ts";
 import {
 	applyScaffold,
 	DEFAULT_DOMAIN,
+	installPackages,
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
-import {
-	candidatePlugin,
-	loadPluginPackage,
-	resolveProject,
-} from "../lib/project.ts";
 import { ask, multi } from "../lib/prompt.ts";
 import { biomeTemplate } from "../templates/biome.ts";
 import { claudeMdTemplate } from "../templates/claude-md.ts";
@@ -84,9 +80,9 @@ export async function init(dir: string, options: InitOptions): Promise<void> {
 		(tty ? await ask("Domain", DEFAULT_DOMAIN) : DEFAULT_DOMAIN);
 
 	mkdirSync(dir, { recursive: true });
+	const manifestPath = join(dir, "package.json");
 	const change = Change.begin(dir, "init");
 	try {
-		const manifestPath = join(dir, "package.json");
 		if (!existsSync(manifestPath)) {
 			change.write(
 				manifestPath,
@@ -97,18 +93,56 @@ export async function init(dir: string, options: InitOptions): Promise<void> {
 				}),
 			);
 		}
+		installPackages(change, dir, ["@slotform/cli"], options.env);
+		change.commit();
+	} catch (error) {
+		throw change.abandon(error, options.env);
+	}
+	const installedCli = createRequire(manifestPath).resolve("@slotform/cli");
+	const installed = (await import(
+		new URL("./commands/init.js", pathToFileURL(installedCli)).href
+	)) as typeof import("./init.ts");
+	await installed.scaffold(
+		dir,
+		{ name: appName, domain, picked, cli: cliManifest.version, tty },
+		options.env,
+	);
+	note("slotform dev", "Next steps");
+	outro("Done!");
+}
+
+export async function scaffold(
+	dir: string,
+	request: {
+		name: string;
+		domain: string;
+		picked: readonly string[];
+		cli: string;
+		tty: boolean;
+	},
+	env: NodeJS.ProcessEnv,
+): Promise<void> {
+	if (request.cli !== cliManifest.version) {
+		log.warn(
+			`The app installs @slotform/cli ${cliManifest.version}; it scaffolds instead of ${request.cli}.`,
+		);
+	}
+	const change = Change.begin(dir, "init");
+	try {
 		const selection = await selectPlugins({
 			change,
 			cwd: dir,
 			config: join(dir, DEFAULT_CONFIG),
-			app: { name: appName, domain },
+			app: { name: request.name, domain: request.domain },
 			existing: [],
-			picked,
-			choose: tty ? chooseRequirement : null,
-			nonInteractive: !tty,
-			env: options.env,
+			picked: request.picked,
+			choose: request.tty ? chooseRequirement : null,
+			nonInteractive: !request.tty,
+			env,
 		});
-		const entries: ConfigEntry[] = selection.project.plugins.map((p) => {
+		const project = selection.project;
+		const names = project.plugins.map((p) => p.name);
+		const entries: ConfigEntry[] = project.plugins.map((p) => {
 			const candidate = selection.added.find((c) => c.plugin.name === p.name);
 			return {
 				package: p.package,
@@ -116,57 +150,6 @@ export async function init(dir: string, options: InitOptions): Promise<void> {
 				answers: candidate?.answers ?? {},
 			};
 		});
-		change.commit();
-		const installedCli = createRequire(manifestPath).resolve("@slotform/cli");
-		const installed = (await import(
-			new URL("./commands/init.js", pathToFileURL(installedCli)).href
-		)) as typeof import("./init.ts");
-		await installed.scaffold(
-			dir,
-			{ name: appName, domain, plugins: entries, cli: cliManifest.version },
-			options.env,
-		);
-	} catch (error) {
-		throw change.settled ? error : change.abandon(error, options.env);
-	}
-	note("slotform dev", "Next steps");
-	outro("Done!");
-}
-
-export async function scaffold(
-	dir: string,
-	selection: {
-		name: string;
-		domain: string;
-		plugins: readonly ConfigEntry[];
-		cli: string;
-	},
-	env: NodeJS.ProcessEnv,
-): Promise<void> {
-	if (selection.cli !== cliManifest.version) {
-		log.warn(
-			`The app installs @slotform/cli ${cliManifest.version}; it scaffolds instead of ${selection.cli}.`,
-		);
-	}
-	const plugins = await Promise.all(
-		selection.plugins.map(async (entry) =>
-			candidatePlugin(
-				(await loadPluginPackage(entry.package, dir)).cli,
-				entry.answers,
-			),
-		),
-	);
-	const configPath = join(dir, DEFAULT_CONFIG);
-	const project = resolveProject({
-		config: configPath,
-		app: { name: selection.name, domain: selection.domain },
-		plugins,
-		cwd: dir,
-		env,
-	});
-	const names = project.plugins.map((p) => p.name);
-	const change = Change.begin(dir, "init scaffold");
-	try {
 		const workspaceRoot = slotformWorkspaceRoot(dir);
 		const base: Array<[string, string]> = [
 			...tsconfigTemplate({
@@ -192,9 +175,9 @@ export async function scaffold(
 			[
 				DEFAULT_CONFIG,
 				slotformConfigTemplate({
-					name: selection.name,
-					domain: selection.domain,
-					plugins: selection.plugins,
+					name: request.name,
+					domain: request.domain,
+					plugins: entries,
 				}),
 			],
 		];

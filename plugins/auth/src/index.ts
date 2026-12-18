@@ -1,6 +1,6 @@
 import type { PluginRuntimeEntry } from "@slotform/api";
 import { api } from "@slotform/api";
-import { RESERVED_SLUGS } from "@slotform/api/lib/slugify";
+import { RESERVED_SLUGS, slugify } from "@slotform/api/lib/slugify";
 import type { ContributionCtx } from "@slotform/cli";
 import { callback, GENERATED_DIR, plugin, slot } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
@@ -290,7 +290,7 @@ export const auth = plugin("auth", {
 
 	contributes: (self) => [
 		cliSlots.initPrompts.contribute((ctx) => {
-			const cookiePrefixDefault = ctx.app.name;
+			const cookiePrefixDefault = slugify(ctx.app.name);
 			return {
 				plugin: "auth",
 				ask: async ({ prompt }) => {
