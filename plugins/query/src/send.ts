@@ -1,4 +1,5 @@
 import { isMissing } from "@slotform/api/client";
+import { drew } from "@slotform/ui-core/acts";
 import { type Query, queryOf, type ReadAnswer } from "@slotform/ui-core/read";
 import {
 	hashKey,
@@ -65,6 +66,7 @@ const answers = new WeakMap<MutationState, ReadAnswer>();
 function answerOf(state: MutationState): ReadAnswer {
 	const known = answers.get(state);
 	if (known) return known;
+	if (state.status === "error") drew(state.error);
 	const answer: ReadAnswer =
 		state.status === "idle"
 			? IDLE
@@ -89,7 +91,7 @@ function answerOf(state: MutationState): ReadAnswer {
 	return answer;
 }
 
-/** A send read's answer: its latest send's state; with none, waiting where the hook sends it itself and idle otherwise. */
+/** A send read's answer: its latest send's state, whose failure it draws; with none, waiting where the hook sends it itself and idle otherwise. */
 export function sendAnswer(
 	cache: MutationCache,
 	read: Query<unknown>,
