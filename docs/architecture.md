@@ -16,7 +16,7 @@ An app defines an operation once, with `query(config)` or `mutation(config)` fro
 
 One executor (`plugins/api/src/execute.ts`) runs every call, whether it arrives by the generated client, MCP, the CLI or a direct `worker.call`. It checks exposure, identity, the application's policy (`src/worker/policy.ts`: `discover`, `authorize`, `project`), the submission's revision, input, scope and role, runs the handler and validates the projected result. It answers one typed outcome: done, decision, refused with a reason, failed, applied (committed, result withheld) or unknown. The client throws everything but done as an `OutcomeError`. A mutation without `.output()` answers `null` everywhere. An operation reaches an adapter only when it declares `expose`; `.slotform/schema.ts` holds the descriptors of the client-exposed ones, never a handler or credential. The cost is that every adapter shares the executor's outcome vocabulary, so a transport-specific error code is not part of the contract. The contract types are `@slotform/api/operation`.
 
-**Not yet shipped.** The Stead consumer (J2) has not moved to this surface, no app with auth generates end to end, and the real organization proof and MCP exercise wait on it. See the [integration findings](discovery/redesign/integration.md#slotform-and-stead-integration-review).
+Stead consumes this surface (J2). A state-changing organization operation answers the same outcome through the client, the CLI, a direct call, MCP over an OAuth grant and MCP to an identity the app established; see the [integration findings](discovery/redesign/integration.md#slotform-and-stead-integration-review).
 
 ## Identity and access
 
