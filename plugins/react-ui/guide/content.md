@@ -21,7 +21,7 @@ Rows of inline terms. `rules` is a list of `{ id, terms, onRemove? }` with `term
 A conversation: `items` drawn through `message`, over a `composer`.
 
 - `message`: regions each reading only its item: `key`, `author`, `name`, `body`, `at`, `attachments`, `from`, `streaming`, `onOpen`, `detail`.
-- `composer`: `value`, `onChange`, `attachments`, `onAttach`, `onDetach`, `placeholder`, `notice`, `working`, `onSend`, `onStop`, `disabled`. An attached image's file carries `src`, an object URL to draw it from before it is uploaded; it stays until you revoke it (`URL.revokeObjectURL(file.src)`) once you drop the attachment. A `file` `Input`'s file carries no `src`.
+- `composer`: `value`, `onChange`, `attachments`, `onAttach`, `onDetach`, `placeholder`, `notice`, `working`, `onSend`, `onStop`, `disabled`. An attached image's file carries `src`, an object URL to draw it from before it is uploaded; it stays until you revoke it (`URL.revokeObjectURL(file.src)`) once you drop the attachment. A `file` `Input`'s file carries no `src`. Enter breaks the line in every host; Ctrl+Enter (Command+Enter on Apple systems) sends as Send does, with the same availability and pending state, and never while an input method is composing. The composer keeps one arrangement at every width, so the draft, caret and focus carry through a resize.
 - `sheet`: docks in the input's place.
 - `replying`: a reply from the other author is on its way; the loaded log ends on a waiting message of theirs until it is cleared.
 - `reply`: the turn being written, a stream the app declares (`node_modules/@slotform/query/guide/pages-and-streams.md`). It draws after the items and steps aside once the last item has its key.

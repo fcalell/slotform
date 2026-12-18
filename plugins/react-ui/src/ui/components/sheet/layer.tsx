@@ -20,9 +20,9 @@ import {
 	useRef,
 } from "react";
 import { PageTitle } from "../../lib/container.ts";
+import { useViewportFits } from "../../lib/fit.ts";
 import { firstTabbable } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
-import { useTouch } from "../../lib/media.ts";
 import { typesInto } from "../../lib/modality.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { SHEET_BACKDROP } from "../../lib/walk-classes.ts";
@@ -36,11 +36,17 @@ const BOX_VIEW = "relative size-full pointer-events-none";
 const BOX_BOTTOM = "max-h-full pb-safe [anchor-name:--docked-foot]";
 const BOX_TALL = "grow";
 const BOX_FLOAT = "max-w-full";
+const CONTENT = "contents";
 
 /** The id of the title that names the layer, which its `SheetHead` draws. Outside the package's exports. */
 export const SheetLayerContext = createContext("");
 
-/** A modal layer over the scrim: on touch a box raised from the bottom edge that a swipe down dismisses, on the desktop a card under a static top inset, a decision's card centred, a view over the whole layer. */
+/** Where the viewport is narrower than the split floor the layer is a box raised from the bottom edge, elsewhere a card under a static top inset (a decision's card centred); the pointer never chooses. */
+export function useRaised(): boolean {
+	return !useViewportFits();
+}
+
+/** A modal layer over the scrim: raised from the bottom edge where the viewport is narrow (`useRaised`), else a card under a static top inset, a decision's card centred, a view over the whole layer. One drawer draws both, so crossing the floor keeps its contents, focus and edits; a swipe down dismisses either. */
 export function SheetLayer({
 	open,
 	onOpen,
@@ -78,15 +84,15 @@ export function SheetLayer({
 	nested?: ReactNode;
 	children?: ReactNode;
 }) {
-	const touch = useTouch();
+	const raised = useRaised();
 	const container = use(PortalContainer);
 	const titleId = useId();
 	const popup = useRef<HTMLDivElement>(null);
 	const firstField = () => firstTabbable(popup.current, typesInto) ?? true;
-	const centred = place === "centred" && !touch;
+	const centred = place === "centred" && !raised;
 	const view = place === "view";
-	const bottom = touch && !view;
-	const Layer = bottom ? Drawer : Dialog;
+	const bottom = raised && !view;
+	const Layer = view ? Dialog : Drawer;
 	const named = label === undefined ? titleId : undefined;
 	const boxOf = () => {
 		if (view) return cn(BOX_VIEW, LAYER_CARD);
@@ -127,7 +133,15 @@ export function SheetLayer({
 					>
 						<SheetLayerContext value={titleId}>
 							<PageTitle value={named}>
-								<HeadingContext value={3}>{children}</HeadingContext>
+								<HeadingContext value={3}>
+									{view ? (
+										children
+									) : (
+										<Drawer.Content className={CONTENT}>
+											{children}
+										</Drawer.Content>
+									)}
+								</HeadingContext>
 							</PageTitle>
 						</SheetLayerContext>
 					</Layer.Popup>

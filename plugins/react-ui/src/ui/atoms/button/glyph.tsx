@@ -15,7 +15,7 @@ import {
 import { POPOVER_POSITIONER } from "@slotform/ui-core/roster/shared";
 import { type ReactElement, type ReactNode, use, useContext } from "react";
 import { spacing } from "../../lib/measure.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useCoarse } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
 import { PAINT_BOX } from "../../lib/paint.tsx";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -171,7 +171,7 @@ export function Named(props: {
 	off?: boolean;
 	children: ReactElement;
 }) {
-	const touch = useTouch();
+	const touch = useCoarse();
 	return (
 		<Tooltip.Root
 			disabled={touch || props.off}

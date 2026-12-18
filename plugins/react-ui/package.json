@@ -79,7 +79,6 @@
 		"./lib/age": "./src/ui/lib/age.ts",
 		"./lib/canvas-layout": "./src/ui/lib/canvas-layout.ts",
 		"./lib/lockup": "./src/ui/lib/lockup.tsx",
-		"./lib/media": "./src/ui/lib/media.ts",
 		"./lib/moment": "./src/ui/lib/moment.ts",
 		"./lib/navigate": "./src/ui/lib/navigate.ts",
 		"./lib/not-found": "./src/ui/lib/not-found.tsx",

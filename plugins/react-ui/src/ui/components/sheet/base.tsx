@@ -20,19 +20,18 @@ import type { ReactNode } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import { type Act, type BarAct, useAct } from "../../lib/act.ts";
 import { useLeaving } from "../../lib/leave.ts";
-import { useTouch } from "../../lib/media.ts";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
 import { SheetHead } from "./head.tsx";
 import type { SheetProps } from "./index.tsx";
-import { SheetLayer } from "./layer.tsx";
+import { SheetLayer, useRaised } from "./layer.tsx";
 
 const BODY = `flex flex-col grow min-h-0 overscroll-contain ${SCROLL_Y}`;
 const PARTS = "flex flex-col";
-const FOOT =
-	"flex items-center rounded-b-sheet touch:flex-col touch:items-stretch touch:rounded-b-none";
+const FOOT = "flex items-center rounded-b-sheet";
+const FOOT_RAISED = "flex-col items-stretch rounded-b-none";
 const END_ONLY = "justify-end";
 
 /** A submit that runs nothing: the viewer says they have taken in what the sheet shows ("I saved them"), and the press closes the sheet. */
@@ -98,7 +97,7 @@ interface SheetBaseProps
 	nested?: ReactNode;
 }
 
-/** A sheet over the scrim: on touch raised from the bottom edge, its submit alone in the foot after the body, a blocked submit's reason under it; on the desktop a card centred across the page, its top a static inset under the viewport's top, capped at the viewport less the page inset, its body scrolling, with the submit after Cancel in the foot (alone where it acknowledges), or a decision centred. */
+/** A sheet over the scrim: where the viewport is narrow raised from the bottom edge, its submit alone in the foot after the body, a blocked submit's reason under it elsewhere a card centred across the page, its top a static inset under the viewport's top, capped at the viewport less the page inset, its body scrolling, with the submit after Cancel in the foot (alone where it acknowledges), or a decision centred. */
 export function SheetBase({
 	open,
 	onClose,
@@ -117,7 +116,7 @@ export function SheetBase({
 	fields,
 	nested,
 }: SheetBaseProps) {
-	const touch = useTouch();
+	const raised = useRaised();
 	const frame = useFrame(read);
 	const words = useWords();
 	const own = useAct<string>("line");
@@ -149,7 +148,7 @@ export function SheetBase({
 	useScrolls(scroll.node);
 	const leaving = useLeaving(leave, onClose);
 	const dismiss = decision ? onClose : leaving;
-	const centred = decision === true && !touch;
+	const centred = decision === true && !raised;
 	usePageTurn(open, title, description, () => setTouched(false));
 	const head = (
 		<SheetHead
@@ -165,7 +164,7 @@ export function SheetBase({
 	const bar =
 		acts ??
 		(offered &&
-			(touch || acknowledging
+			(raised || acknowledging
 				? [offered]
 				: [{ key: "cancel", label: words.cancel, onAct: dismiss }, offered]));
 	const actionBar = bar ? (
@@ -177,7 +176,9 @@ export function SheetBase({
 		/>
 	) : null;
 	const footer = actionBar ? (
-		<div className={cn(SHEET_FOOT, FOOT, END_ONLY)}>{actionBar}</div>
+		<div className={cn(SHEET_FOOT, FOOT, raised && FOOT_RAISED, END_ONLY)}>
+			{actionBar}
+		</div>
 	) : null;
 	const content = centred ? (
 		<>

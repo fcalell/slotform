@@ -1,6 +1,6 @@
 # The sidebar
 
-How the `Shell`'s sidebar draws: one tree of places, its sections, how it hides and peeks on the desktop, the drawer on touch. What the `Shell` takes is [shell](./shell.md).
+How the `Shell`'s sidebar draws: one tree of places, its sections, how it hides and peeks on the desktop, the drawer where the frame is narrow. What the `Shell` takes is [shell](./shell.md).
 
 ## Order and sections
 
@@ -18,7 +18,7 @@ While it is hidden, a thin strip at the window's start edge stands over the page
 
 ## Touch
 
-On touch no sidebar stands. The menu act in the place's Pane bar opens the places in a drawer from the start edge, at the sidebar's width over the scrim; a swipe toward the start edge, a press on the scrim, Escape, the close act or a press on a place closes it, and a change of route closes it too.
+Where the Shell's frame is narrower than the split floor (`tablet`, 768 px) no sidebar stands, whatever the pointer. The menu act in the place's Pane bar opens the places in a drawer from the start edge, at the sidebar's width over the scrim; a swipe toward the start edge, a press on the scrim, Escape, the close act or a press on a place closes it, and a change of route closes it too.
 
 ## The tree
 

@@ -17,7 +17,7 @@ import { DragLayer } from "./drag.tsx";
 const MAIN = "relative flex flex-col grow min-h-0";
 const PORTAL = "fixed top-0 left-0 size-0 z-(--layer-popover)";
 const TOASTS_LAYER =
-	"fixed inset-0 bottom-[anchor(--docked-foot_top,0px)] min-h-[calc(var(--toast-frontmost-height,0px)+2*var(--spacing-page))] z-(--layer-toasts) flex flex-col items-end justify-end pointer-events-none touch:items-center";
+	"fixed inset-0 bottom-[anchor(--docked-foot_top,0px)] min-h-[calc(var(--toast-frontmost-height,0px)+2*var(--spacing-page))] z-(--layer-toasts) flex flex-col items-end justify-end pointer-events-none max-tablet:items-center";
 
 /** What a root container (the Shell, the Gate) mounts around itself: the `toast()` queue, the sheets acts open, the `confirm()` decisions, the tooltips' shared window, the one tooltip for cut text, the layer a drag draws on and the modality its rings read. */
 export function ContainerHost({ children }: { children: ReactNode }) {

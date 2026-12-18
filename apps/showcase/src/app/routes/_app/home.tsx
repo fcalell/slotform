@@ -2,7 +2,6 @@ import { preload } from "@slotform/query/preload";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { Composer, Thread } from "@slotform/react-ui/components/thread";
-import { useTouch } from "@slotform/react-ui/lib/media";
 import { navigate } from "@slotform/react-ui/lib/navigate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -29,7 +28,6 @@ const LATEST = [
 
 function Home() {
 	const tasks = api.tasks.list.query();
-	const touch = useTouch();
 	const [value, setValue] = useState("");
 	const [reading, setReading] = useState<string | null>("production");
 	const composer = {
@@ -54,7 +52,7 @@ function Home() {
 					},
 				],
 			}}
-			foot={touch ? <Composer {...composer} /> : undefined}
+			foot={<Composer {...composer} />}
 		>
 			<Section
 				title="Tasks"
@@ -78,7 +76,6 @@ function Home() {
 						name: (turn) => NAME[turn.author],
 						body: (turn) => turn.body,
 					}}
-					composer={touch ? undefined : composer}
 				/>
 			</Section>
 		</Pane>

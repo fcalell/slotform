@@ -1,6 +1,6 @@
 # Shell
 
-The container of the app: a sidebar of places on the desktop, the column alone on touch with the places in a drawer. The sidebar is one tree: the plain places, then each group as a section, then the footer places. How it draws, hides and peeks is [sidebar](./sidebar.md); the `Panes` it holds are below.
+The container of the app: a sidebar of places beside the column where the frame reaches the split floor (`tablet`, 768 px), the column alone with the places in a drawer where it is narrower; the pointer never chooses. The sidebar is one tree: the plain places, then each group as a section, then the footer places. How it draws, hides and peeks is [sidebar](./sidebar.md); the `Panes` it holds are below.
 
 ## Props
 

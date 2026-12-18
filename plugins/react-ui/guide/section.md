@@ -22,7 +22,7 @@ A `Section` with `items` is a frame of its rows' reads: `items` and `groups` eac
 
 ## How a row draws
 
-The badges follow the title on its line where the row is one line, without wrapping, the last one that does not fit cut with an ellipsis, and stand under the title where it is two (on touch, wherever the row has a status, a warning, a lock, a chip or a mark with words, and a row with only words below the row's one-line width); under a `wrap` title they wrap freely. A cut badge shows the cut text in a tooltip on a pointer, and a fact that is one `{ code }` run among others is cut in its middle with its tail whole. A blocked tick's reason is the first badge, plain.
+The badges follow the title on its line where the row is one line, without wrapping, the last one that does not fit cut with an ellipsis, and stand under the title where it is two (wherever the row has a status, a warning, a lock, a chip or a mark with words, and a row with only words below the row's one-line width, at any pointer); under a `wrap` title they wrap freely. A cut badge shows the cut text in a tooltip on a pointer, and a fact that is one `{ code }` run among others is cut in its middle with its tail whole. A blocked tick's reason is the first badge, plain.
 
 `title: { code, copy: true }` is a copyable identifier, cut in its middle where it is too long for its space; with `wrap`, and in a fact whose `label` stands before it, it stands whole on as many lines as it takes, at a path's or URL's separators first, then anywhere. A lone `{ code }` fact, where the facts stand under the title, wraps whole at a path's slashes first, so a long path keeps its file's extension.
 

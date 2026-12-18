@@ -15,7 +15,7 @@ import { text } from "@slotform/ui-core/roster/shared";
 import { textStrong } from "@slotform/ui-core/roster/text";
 import { useEffect } from "react";
 import { useHeldDraft } from "../../lib/act.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useFits } from "../../lib/fit.ts";
 import { NOOP } from "../../lib/noop.ts";
 import { player, usePlayer, usePlayerTime } from "../../lib/player.ts";
 import { store } from "../../lib/player-store.ts";
@@ -76,7 +76,8 @@ function taken(event: KeyboardEvent) {
 /** The player's dock, for a `Shell`'s `foot`: while a track is loaded, its name, transport, seek and volume under the place. */
 export function Dock() {
 	const state = usePlayer();
-	const touch = useTouch();
+	const [fits, fit] = useFits();
+	const narrow = !fits;
 	const words = useWords();
 	const { track } = state;
 	const [cover] = useSelections([track?.image ?? ""]);
@@ -131,7 +132,7 @@ export function Dock() {
 	const progress = <Progress track={track} />;
 
 	return (
-		<aside aria-label={words.player} className={cn(DOCK, COLUMN)}>
+		<aside ref={fit} aria-label={words.player} className={cn(DOCK, COLUMN)}>
 			<div className={cn(DOCK_BAR, BAR)}>
 				<div className={ZONE}>
 					<PictureTile
@@ -162,7 +163,7 @@ export function Dock() {
 					</div>
 				</div>
 				{transport}
-				{touch ? (
+				{narrow ? (
 					close
 				) : (
 					<div className={ZONE}>
@@ -172,7 +173,7 @@ export function Dock() {
 					</div>
 				)}
 			</div>
-			{touch ? <div className={cn(DOCK_BAR, BAR)}>{progress}</div> : null}
+			{narrow ? <div className={cn(DOCK_BAR, BAR)}>{progress}</div> : null}
 		</aside>
 	);
 }

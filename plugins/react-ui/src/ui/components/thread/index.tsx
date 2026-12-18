@@ -40,7 +40,6 @@ import { WaitingReply } from "../../atoms/message/waiting.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { PageTitle, useFootRegion } from "../../lib/container.ts";
 import type { Empty } from "../../lib/empty.tsx";
-import { useTouch } from "../../lib/media.ts";
 import { FrameBody, FrameLine, StateLine, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller, Window } from "../../lib/window.tsx";
@@ -318,7 +317,7 @@ function Log<T>(props: {
 	const { thread, drawn, frame, regions } = props;
 	const ended = isEnded(frame.shape);
 	const empty = frame.shape === "empty";
-	const column = !useTouch() && THREAD_COLUMN;
+	const column = THREAD_COLUMN;
 	const count = ended
 		? 0
 		: drawn.painted

@@ -27,14 +27,14 @@ A task over the page: a create, an edit, a decision, an acknowledgement. A recor
 | `open`, `onClose` | its holder owns both; the sheet an act opens is a component of yours that renders `ActSheet`, which takes the rest, its `open` and `onClose` the outlet's (`node_modules/@slotform/ui-core/guide/sheets.md`) |
 | `title` | the heading, which names it |
 | `description` | the sentence under it |
-| `back` | a function, a second page's way back, first in the head (on touch in the close act's place) |
+| `back` | a function, a second page's way back, first in the head (in the close act's place where the sheet is raised from the bottom edge) |
 | `submit` | the act that completes the task, an `Act` with its `blocked` (a string or a selection, [acts](./acts.md#a-blocked-act-from-a-read)), `confirm`, `done` and `to`, or `{ label }` alone, which acknowledges |
 | `read` | the body's read: while it waits the body and the submit paint, inert; its failure stands in the body's place, the submit blocked |
 | `empty` | the body's sentence when the `read` is empty |
 | `children` | the body's parts, ahead of the `form`, at the card inset |
 | `form` | a `Form`'s props ([forms](./forms.md); in a sheet, `node_modules/@slotform/ui-core/guide/forms.md#a-form-in-a-sheet-or-a-gate`): its `after` follows its fields with the form's bar after it, pinned to the sheet's foot, so the submit never ends above the preview |
 
-The submit stands in the foot after the body, so it follows the fields it submits: after Cancel on the desktop, alone on touch, where the close act leads the head. A `submit` with no `onAct` (`{ label: "I saved them" }`) acknowledges what the sheet shows: its press closes the sheet, and no Cancel stands beside it.
+The submit stands in the foot after the body, so it follows the fields it submits: after Cancel on a card, alone where the sheet is raised from the bottom edge (a viewport narrower than the split floor, whatever the pointer), where the close act leads the head. Crossing the floor while the sheet is open keeps its fields, edits, focus and pending submit: one drawer draws both. A `submit` with no `onAct` (`{ label: "I saved them" }`) acknowledges what the sheet shows: its press closes the sheet, and no Cancel stands beside it.
 
 A `submit` that cannot run says why with `blocked: "the reason"`, a sentence the viewer can act on ("Write the trigger's words."): the submit stands blocked, and its reason stands in the foot's line under the acts, at the submit's edge, once the viewer presses it or the sheet has taken input, never before. A sheet with no foot (no `submit`) ends on its last part, which keeps a sections gap under it, so a banner that closes a sheet stands off its bottom edge.
 

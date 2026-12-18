@@ -24,8 +24,8 @@ import { useReasonLine } from "../../atoms/button/reason.tsx";
 import { Turn } from "../../atoms/turn.tsx";
 import type { IconAct, MenuEntry } from "../../lib/act.ts";
 import { RunText } from "../../lib/code.tsx";
+import { useFits } from "../../lib/fit.ts";
 import { HeadingContext } from "../../lib/heading.ts";
-import { useTouch } from "../../lib/media.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { BusyMark, FrameLine } from "../../lib/read.tsx";
 import { IconActFace } from "../button/face.tsx";
@@ -38,9 +38,10 @@ const HEAD = "flex flex-col";
 const HEAD_ROW = "flex items-center";
 const TITLE_BLOCK = "flex flex-col grow min-w-0";
 const TITLE_FOLD = "flex min-w-0";
-const TITLE = "truncate touch:whitespace-normal touch:break-words";
-const NAME =
-	"flex items-baseline min-w-0 h-[1lh] touch:h-auto touch:min-h-[1lh]";
+const TITLE = "truncate";
+const TITLE_WRAPS = "whitespace-normal break-words";
+const NAME = "flex items-baseline min-w-0 h-[1lh]";
+const NAME_WRAPS = "h-auto min-h-[1lh]";
 const TOGGLE =
 	"flex items-center grow min-w-0 -ms-gap leading-caption -my-[calc((var(--spacing-target)-1lh)*0.5)] text-start text-ink-meta hover:bg-wash-hover hover:text-ink-body active:bg-wash-press active:text-ink-body touch:my-0 touch:min-h-target";
 const LAST = "whitespace-nowrap";
@@ -119,14 +120,15 @@ export function SectionHead(props: {
 				<IconActFace act={given} />
 			</ReasonHostContext>
 		);
-	const touch = useTouch();
+	const [fits, fit] = useFits();
+	const wraps = !fits;
 	const [lead, last] =
 		heading === undefined ? [[], []] : lastCharacter(partRuns(heading));
 	const drawnTitle = () => {
 		if (heading === undefined) {
 			return paints(named) ? <Painted role="title" /> : null;
 		}
-		if (touch && tally !== null) {
+		if (wraps && tally !== null) {
 			return (
 				<>
 					<RunText runs={lead} fit="name" bound wraps />
@@ -147,17 +149,18 @@ export function SectionHead(props: {
 					SECTION_LABEL,
 					SECTION_TITLE,
 					NAME,
+					wraps && NAME_WRAPS,
 				)}
 			>
-				<span className={TITLE}>{drawnTitle()}</span>
-				{touch && heading !== undefined ? null : tally}
+				<span className={cn(TITLE, wraps && TITLE_WRAPS)}>{drawnTitle()}</span>
+				{wraps && heading !== undefined ? null : tally}
 			</span>
 			<BusyMark frame={frame} />
 		</>
 	);
 	if (named.painted && !paints(named)) return null;
 	return (
-		<div className={cn(SECTION_HEAD, HEAD)}>
+		<div ref={fit} className={cn(SECTION_HEAD, HEAD)}>
 			<div className={cn(SECTION_HEAD_ROW, HEAD_ROW)}>
 				<div className={cn(TITLE_BLOCK, PAGE_TITLE_FLOOR)}>
 					{foldable ? (

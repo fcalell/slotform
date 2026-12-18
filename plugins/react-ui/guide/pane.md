@@ -44,13 +44,11 @@ A Pane with no `empty` leaves its empty read to its Sections, which draw their o
 
 ## The foot
 
-The route gives the foot, so the Pane decides it from its props and nothing in its body hands anything up. A `Table`'s chosen bar is an `ActionBar` with `chosen` ([acts](./acts.md#the-chosen-bar)). A `Thread` that fills its Pane stands its composer at the foot itself; one standing among a Pane's sections keeps its composer under its log, and where the field should stay in reach however long the list (on touch, above the tab bar) the route gives the Pane the composer as its `foot` (`<Composer {...composer} />`) and the docked sheet as its `sheet`, and the `Thread` neither:
+The route gives the foot, so the Pane decides it from its props and nothing in its body hands anything up. A `Table`'s chosen bar is an `ActionBar` with `chosen` ([acts](./acts.md#the-chosen-bar)). A `Thread` that fills its Pane stands its composer at the foot itself; one standing among a Pane's sections keeps its composer under its log. Where the field should stay in reach however long the list, the route gives the Pane the composer as its `foot` (`<Composer {...composer} />`) and the docked sheet as its `sheet`, and the `Thread` neither, at every width: one placement, never a device branch, so the draft and focus carry through a resize.
 
 ```tsx
-const touch = useTouch();
-
-<Pane title="Now" foot={touch ? <Composer {...composer} /> : undefined} sheet={touch ? question : undefined}>
-  <Section title="Ask"><Thread items={lines} message={message} composer={touch ? undefined : composer} sheet={touch ? undefined : question} /></Section>
+<Pane title="Now" foot={<Composer {...composer} />} sheet={question}>
+  <Section title="Ask"><Thread items={lines} message={message} /></Section>
 </Pane>
 ```
 
