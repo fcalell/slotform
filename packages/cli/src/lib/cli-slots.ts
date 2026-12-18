@@ -3,7 +3,7 @@ import type {
 	BuildStep,
 	DeployCheck,
 	DeployStep,
-	DevReadyTask,
+	DevSetupTask,
 	GeneratedFile,
 	GuideEntry,
 	LintPlugin,
@@ -69,9 +69,9 @@ export const cliSlots = {
 		name: "devWatchers",
 		uniqueBy: (w) => w.name,
 	}),
-	devReadySetup: slot.list<DevReadyTask>({
+	devSetup: slot.list<DevSetupTask>({
 		source: SOURCE,
-		name: "devReadySetup",
+		name: "devSetup",
 		uniqueBy: (t) => t.name,
 	}),
 	buildSteps: slot.list<BuildStep>({

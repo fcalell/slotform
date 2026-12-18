@@ -523,7 +523,7 @@ export const db = plugin("db", {
 				return read && read.entities.length > 0 ? read.entities : undefined;
 			}),
 
-			cliSlots.devReadySetup.contribute((ctx) => {
+			cliSlots.devSetup.contribute((ctx) => {
 				const refresh = localRefresh(ctx);
 				return {
 					name: "db-refresh",

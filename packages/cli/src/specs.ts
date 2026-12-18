@@ -76,7 +76,8 @@ export interface PromptSpec {
 	) => Promise<Record<string, unknown>>;
 }
 
-export interface DevReadyTask {
+/** A prerequisite `slotform dev` runs after generating and before it starts any dev process, such as bringing the local database to the schema. A failure stops `slotform dev`. */
+export interface DevSetupTask {
 	name: string;
 	run: () => Promise<void>;
 }
