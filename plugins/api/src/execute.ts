@@ -16,6 +16,7 @@ import {
 	DEFINITION,
 	definitionOf,
 	type OperationDefinition,
+	type Step,
 } from "./procedure.ts";
 import { describeSchema } from "./schema.ts";
 import type { Operation } from "./types.ts";
@@ -364,16 +365,22 @@ export function createExecutor(
 		async discover(context, via) {
 			const found: Array<{ name: string; descriptor: OperationDescriptor }> =
 				[];
+			const identified = new Map<Step, Promise<Record<string, unknown>>>();
+			const identify = (step: Step) => {
+				let known = identified.get(step);
+				if (!known) {
+					known = step.run({ context, input: undefined });
+					identified.set(step, known);
+				}
+				return known;
+			};
 			for (const [name, definition] of catalog) {
 				if (!exposedTo(definition, via)) continue;
 				let caller = context;
 				try {
 					for (const step of definition.steps) {
 						if (!step.identifies) continue;
-						caller = {
-							...caller,
-							...(await step.run({ context: caller, input: undefined })),
-						};
+						caller = { ...caller, ...(await identify(step)) };
 					}
 					if (!(await discoverable(name, definition, caller, via))) continue;
 				} catch {
