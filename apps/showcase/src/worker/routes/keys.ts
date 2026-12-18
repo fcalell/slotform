@@ -6,7 +6,7 @@ const scope = z.enum(["read", "write", "admin"]);
 const fact = z.object({ label: z.string(), value: z.string() });
 
 export const keys = {
-	preview: procedure({ reads: ["keys"] })
+	preview: procedure({ expose: { client: true }, reads: ["keys"] })
 		.input(
 			z.object({
 				name: z.string().optional(),
@@ -17,7 +17,7 @@ export const keys = {
 		.output(z.array(fact))
 		.query(() => []),
 
-	create: procedure({ writes: ["keys"] })
+	create: procedure({ expose: { client: true }, writes: ["keys"] })
 		.input(
 			z.object({
 				name: z.string().min(1),

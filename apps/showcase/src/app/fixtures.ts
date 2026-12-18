@@ -1,4 +1,4 @@
-import { ApiError } from "@slotform/api/error";
+import { refuse } from "@slotform/api/operation";
 import { defineFixtures } from "@slotform/screens/fixtures";
 import type { AppRouter } from "../../.slotform/worker";
 import { HOURS, WEEKS } from "./fixtures/activity.ts";
@@ -13,7 +13,7 @@ type Member = AppRouter["members"]["list"]["__output"][number];
 type Turn = AppRouter["assistant"]["history"]["__output"][number];
 
 function found<T>(record: T | undefined): T {
-	if (record === undefined) throw new ApiError("NOT_FOUND");
+	if (record === undefined) throw refuse("Not found", { reason: "missing" });
 	return record;
 }
 

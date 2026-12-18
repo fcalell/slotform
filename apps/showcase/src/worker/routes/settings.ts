@@ -1,10 +1,10 @@
 import { procedure } from "virtual:slotform-procedure";
-import { ApiError } from "@slotform/api/error";
+import { refuse } from "@slotform/api/operation";
 import { z } from "@slotform/api/schema";
 import { region } from "../schemas.ts";
 
 export const settings = {
-	general: procedure({ reads: ["settings"] })
+	general: procedure({ expose: { client: true }, reads: ["settings"] })
 		.output(
 			z.object({
 				name: z.string(),
@@ -14,10 +14,10 @@ export const settings = {
 			}),
 		)
 		.query(() => {
-			throw new ApiError("NOT_FOUND");
+			throw refuse("Not found", { reason: "missing" });
 		}),
 
-	save: procedure({ writes: ["settings"] })
+	save: procedure({ expose: { client: true }, writes: ["settings"] })
 		.input(
 			z.object({
 				name: z.string().optional(),
@@ -45,7 +45,7 @@ export const settings = {
 };
 
 export const webhooks = {
-	list: procedure({ reads: ["webhooks"] })
+	list: procedure({ expose: { client: true }, reads: ["webhooks"] })
 		.output(
 			z.array(
 				z.object({
@@ -60,11 +60,11 @@ export const webhooks = {
 };
 
 export const devices = {
-	list: procedure({ reads: ["devices"] })
+	list: procedure({ expose: { client: true }, reads: ["devices"] })
 		.output(z.array(z.string()))
 		.query(() => []),
 
-	unpair: procedure({ writes: ["devices"] })
+	unpair: procedure({ expose: { client: true }, writes: ["devices"] })
 		.input(z.object({ name: z.string() }))
 		.mutation(() => undefined),
 };

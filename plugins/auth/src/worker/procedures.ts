@@ -1,10 +1,10 @@
 import type { apiKey } from "@better-auth/api-key";
 import type { oauthProvider } from "@better-auth/oauth-provider";
 import { createMongoAbility } from "@casl/ability";
-import { ORPCError } from "@orpc/server";
+import { type RefusalReason, refuse } from "@slotform/api/operation";
 import { noSuch, type ProcedureFactory } from "@slotform/api/procedure";
 import { z } from "@slotform/api/schema";
-import type { Procedure } from "@slotform/api/types";
+import type { Operation } from "@slotform/api/types";
 import { getTableName } from "@slotform/db/orm";
 import { isAPIError } from "better-auth/api";
 import type { betterAuth } from "better-auth/minimal";
@@ -39,6 +39,8 @@ import type {
 } from "./outputs.ts";
 import type { AuthRateLimiter } from "./rate-limit.ts";
 import { resolveGrants, type Tenancy } from "./tenancy.ts";
+
+const CLIENT = { client: true } as const;
 
 const DEVICES_MAX = 25;
 
@@ -85,24 +87,19 @@ interface CallOptions {
 	returnHeaders: true;
 }
 
-const ORPC_CODES: Record<number, ORPCError<string, unknown>["code"]> = {
-	400: "BAD_REQUEST",
-	401: "UNAUTHORIZED",
-	403: "FORBIDDEN",
-	404: "NOT_FOUND",
-	429: "TOO_MANY_REQUESTS",
+const REASONS: Record<number, Exclude<RefusalReason, "unknown" | "stale">> = {
+	400: "invalid",
+	401: "unauthenticated",
+	403: "forbidden",
+	404: "missing",
+	429: "limited",
 };
 
 function refusal(error: unknown): unknown {
 	if (!isAPIError(error)) return error;
-	const { message, cause, ...data } = error.body ?? {};
-	return new ORPCError(
-		ORPC_CODES[error.statusCode] ?? "INTERNAL_SERVER_ERROR",
-		{
-			message: message ?? error.message,
-			data,
-		},
-	);
+	const reason = REASONS[error.statusCode];
+	if (!reason) return error;
+	return refuse(error.body?.message ?? error.message, { reason });
 }
 
 async function callAuth<R>(
@@ -125,7 +122,7 @@ async function callAuth<R>(
 	}
 }
 
-/** Invites `email` to `organizationId` as the procedure's caller (a member's session or an agent's grant), then runs `write` with the invitation and cancels it when `write` throws; Better Auth's checks apply and a refusal is an `ORPCError`, as `auth.organization.invitations.create` answers it. */
+/** Invites `email` to `organizationId` as the procedure's caller (a member's session or an agent's grant), then runs `write` with the invitation and cancels it when `write` throws; Better Auth's checks apply and a refusal is a `RefusalError`, as `auth.organization.invitations.create` answers it. */
 export function inviteMember(
 	context: CallContext & {
 		auth: { api: InvitationApi };
@@ -169,9 +166,7 @@ async function limitEmail(
 	if (!limiter || context._devMode) return;
 	const { success } = await limiter.limit({ key: emailKey(email) });
 	if (!success) {
-		throw new ORPCError("TOO_MANY_REQUESTS", {
-			message: "Rate limit exceeded. Please try again later.",
-		});
+		throw refuse("Too many attempts. Try again later.", { reason: "limited" });
 	}
 }
 
@@ -181,9 +176,13 @@ function assertRedirects(
 ): void {
 	const field = unsafeCallbackField(input, context._trustedOrigins ?? []);
 	if (field) {
-		throw new ORPCError("BAD_REQUEST", {
-			message: `\`${field}\` must be a path on this app or a URL on a trusted origin.`,
-			data: { code: "INVALID_CALLBACK_URL", field },
+		throw refuse("Use a path on this app or a URL on a trusted origin", {
+			issues: [
+				{
+					path: [field],
+					message: "Use a path on this app or a URL on a trusted origin",
+				},
+			],
 		});
 	}
 }
@@ -207,7 +206,7 @@ const METADATA = z.record(z.string(), z.unknown());
 
 export function sessionProcedures(factory: AuthProcedureFactory) {
 	return {
-		session: factory({ reads: ["session"] })
+		session: factory({ expose: CLIENT, reads: ["session"] })
 			.input(
 				z.object({ disableCookieCache: z.boolean().optional() }).optional(),
 			)
@@ -219,11 +218,16 @@ export function sessionProcedures(factory: AuthProcedureFactory) {
 					}),
 				),
 			),
-		signOut: factory({ writes: ["session"] }).mutation(({ context }) =>
-			callAuth(context, (options) => context.auth.api.signOut(options)),
+		signOut: factory({ expose: CLIENT, writes: ["session"] }).mutation(
+			({ context }) =>
+				callAuth(context, (options) => context.auth.api.signOut(options)),
 		),
 		user: {
-			update: factory({ auth: true, writes: ["session", "member"] })
+			update: factory({
+				expose: CLIENT,
+				auth: true,
+				writes: ["session", "member"],
+			})
 				.input(
 					z.object({
 						name: z.string().min(1).optional(),
@@ -250,7 +254,7 @@ const VERIFY_OTP_INPUT = z.object({
 
 export function emailOtpProcedures(factory: AuthProcedureFactory) {
 	return {
-		sendOtp: factory()
+		sendOtp: factory({ expose: CLIENT })
 			.input(z.object({ email: EMAIL }))
 			.mutation(async ({ input, context }) => {
 				await limitEmail(context, input.email);
@@ -261,7 +265,7 @@ export function emailOtpProcedures(factory: AuthProcedureFactory) {
 					}),
 				);
 			}),
-		verifyOtp: factory({ writes: ["session"] })
+		verifyOtp: factory({ expose: CLIENT, writes: ["session"] })
 			.input(VERIFY_OTP_INPUT)
 			.mutation(({ input, context }) =>
 				callAuth(context, (options) =>
@@ -274,7 +278,7 @@ export function emailOtpProcedures(factory: AuthProcedureFactory) {
 export function emailOtpOauthProcedures(factory: AuthProcedureFactory) {
 	return {
 		...emailOtpProcedures(factory),
-		verifyOtp: factory({ writes: ["session"] })
+		verifyOtp: factory({ expose: CLIENT, writes: ["session"] })
 			.input(VERIFY_OTP_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
 			.mutation(({ input: { oauthQuery, ...input }, context }) =>
 				callAuth<
@@ -300,7 +304,7 @@ const MAGIC_LINK_INPUT = z.object({
 
 export function magicLinkProcedures(factory: AuthProcedureFactory) {
 	return {
-		magicLink: factory()
+		magicLink: factory({ expose: CLIENT })
 			.input(MAGIC_LINK_INPUT)
 			.mutation(async ({ input, context }) => {
 				assertRedirects(context, input);
@@ -314,7 +318,7 @@ export function magicLinkProcedures(factory: AuthProcedureFactory) {
 
 export function magicLinkOauthProcedures(factory: AuthProcedureFactory) {
 	return {
-		magicLink: factory()
+		magicLink: factory({ expose: CLIENT })
 			.input(MAGIC_LINK_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
 			.mutation(async ({ input: { oauthQuery, ...input }, context }) => {
 				assertRedirects(context, input);
@@ -344,13 +348,7 @@ function slugFor(input: { name: string; slug?: string }): string {
 	const slug = input.slug ?? slugOf(input.name);
 	if (slug === "") {
 		const message = "Choose an address: the name gives none.";
-		throw new ORPCError("BAD_REQUEST", {
-			message,
-			data: {
-				code: "ORGANIZATION_SLUG_REQUIRED",
-				fieldErrors: { slug: message },
-			},
-		});
+		throw refuse(message, { issues: [{ path: ["slug"], message }] });
 	}
 	return slug;
 }
@@ -372,13 +370,17 @@ const SET_ACTIVE_INPUT = z.object({
 export function organizationProcedures(factory: AuthProcedureFactory) {
 	return {
 		organization: {
-			list: factory({ auth: true, reads: ["organization", "member"] }).query(
-				({ context }) =>
-					callAuth(context, (options) =>
-						context.auth.api.listOrganizations(options),
-					),
+			list: factory({
+				expose: CLIENT,
+				auth: true,
+				reads: ["organization", "member"],
+			}).query(({ context }) =>
+				callAuth(context, (options) =>
+					context.auth.api.listOrganizations(options),
+				),
 			),
 			create: factory({
+				expose: CLIENT,
 				auth: true,
 				writes: ["organization", "member", "session"],
 			})
@@ -399,7 +401,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 						}),
 					),
 				),
-			update: factory({ auth: true, writes: ["organization"] })
+			update: factory({ expose: CLIENT, auth: true, writes: ["organization"] })
 				.input(
 					z.object({
 						name: ORGANIZATION_FIELDS.name.optional(),
@@ -418,6 +420,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 					),
 				),
 			delete: factory({
+				expose: CLIENT,
 				auth: true,
 				writes: ["organization", "member", "session"],
 			})
@@ -427,21 +430,24 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 						context.auth.api.deleteOrganization({ ...options, body: input }),
 					),
 				),
-			setActive: factory({ auth: true, writes: ["session"] })
+			setActive: factory({ expose: CLIENT, auth: true, writes: ["session"] })
 				.input(SET_ACTIVE_INPUT)
 				.mutation(({ input, context }) =>
 					callAuth<ActiveOrganization | null>(context, (options) =>
 						context.auth.api.setActiveOrganization({ ...options, body: input }),
 					),
 				),
-			activeMember: factory({ auth: true, reads: ["member", "session"] }).query(
-				({ context }) =>
-					callAuth(context, (options) =>
-						context.auth.api.getActiveMember(options),
-					),
+			activeMember: factory({
+				expose: CLIENT,
+				auth: true,
+				reads: ["member", "session"],
+			}).query(({ context }) =>
+				callAuth(context, (options) =>
+					context.auth.api.getActiveMember(options),
+				),
 			),
 			members: {
-				updateRole: factory({ auth: true, writes: ["member"] })
+				updateRole: factory({ expose: CLIENT, auth: true, writes: ["member"] })
 					.input(
 						z.object({
 							memberId: z.string().min(1),
@@ -454,7 +460,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 							context.auth.api.updateMemberRole({ ...options, body: input }),
 						),
 					),
-				remove: factory({ auth: true, writes: ["member"] })
+				remove: factory({ expose: CLIENT, auth: true, writes: ["member"] })
 					.input(
 						z.object({
 							memberIdOrEmail: z.string().min(1),
@@ -468,7 +474,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 					),
 			},
 			invitations: {
-				create: factory({ auth: true, writes: ["invitation"] })
+				create: factory({ expose: CLIENT, auth: true, writes: ["invitation"] })
 					.input(
 						z.object({
 							email: EMAIL,
@@ -482,7 +488,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 							context.auth.api.createInvitation({ ...options, body: input }),
 						),
 					),
-				cancel: factory({ auth: true, writes: ["invitation"] })
+				cancel: factory({ expose: CLIENT, auth: true, writes: ["invitation"] })
 					.input(z.object({ invitationId: z.string().min(1) }))
 					.mutation(({ input, context }) =>
 						callAuth<Invitation | null>(context, (options) =>
@@ -490,6 +496,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 						),
 					),
 				accept: factory({
+					expose: CLIENT,
 					auth: true,
 					writes: ["invitation", "member", "organization", "session"],
 				})
@@ -499,7 +506,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 							context.auth.api.acceptInvitation({ ...options, body: input }),
 						),
 					),
-				reject: factory({ auth: true, writes: ["invitation"] })
+				reject: factory({ expose: CLIENT, auth: true, writes: ["invitation"] })
 					.input(z.object({ invitationId: z.string().min(1) }))
 					.mutation(({ input, context }) =>
 						callAuth<RejectedInvitation>(context, (options) =>
@@ -512,7 +519,7 @@ export function organizationProcedures(factory: AuthProcedureFactory) {
 }
 
 export function setActiveOauthProcedure(factory: AuthProcedureFactory) {
-	return factory({ auth: true, writes: ["session"] })
+	return factory({ expose: CLIENT, auth: true, writes: ["session"] })
 		.input(SET_ACTIVE_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
 		.mutation(({ input: { oauthQuery, ...input }, context }) =>
 			callAuth<ActiveOrganization | null | OAuthRedirect>(context, (options) =>
@@ -543,6 +550,7 @@ export function orgRulesProcedure(
 	roles: Record<string, unknown>,
 ) {
 	return factory({
+		expose: CLIENT,
 		auth: true,
 		scope: organizationScope,
 		reads: ["member"],
@@ -553,7 +561,7 @@ export function orgRulesProcedure(
 	});
 }
 
-export type ScopeLookup<S extends Scope> = Procedure<
+export type ScopeLookup<S extends Scope> = Operation<
 	{ slug: string } | { slug: string; parentId: string },
 	ScopeContext<S>
 >;
@@ -562,7 +570,7 @@ export function bySlugProcedure<S extends Scope>(
 	factory: AuthProcedureFactory,
 	scope: S,
 ): ScopeLookup<S> {
-	return factory({ auth: true, reads: scopeReads(scope) })
+	return factory({ expose: CLIENT, auth: true, reads: scopeReads(scope) })
 		.input(scope.parent ? SCOPE_LOOKUP : ORGANIZATION_LOOKUP)
 		.query(async ({ input, context }) => {
 			const found = await context.tenancy.bySlug(
@@ -583,7 +591,7 @@ export function bySlugProcedure<S extends Scope>(
 export function oauthProcedures(factory: AuthProcedureFactory) {
 	return {
 		oauth: {
-			client: factory({ auth: true })
+			client: factory({ expose: CLIENT, auth: true })
 				.input(z.object({ clientId: z.string().min(1) }))
 				.query(({ input, context }) =>
 					callAuth<OAuthClientPublic>(context, (options) =>
@@ -593,7 +601,7 @@ export function oauthProcedures(factory: AuthProcedureFactory) {
 						}),
 					),
 				),
-			consent: factory({ auth: true, writes: ["oauthConsent"] })
+			consent: factory({ expose: CLIENT, auth: true, writes: ["oauthConsent"] })
 				.input(
 					z.object({
 						accept: z.boolean(),
@@ -611,17 +619,22 @@ export function oauthProcedures(factory: AuthProcedureFactory) {
 				),
 			grants: {
 				list: factory({
+					expose: CLIENT,
 					auth: true,
 					reads: ["oauthConsent", "oauthClient"],
 				}).query(
 					({ context }): Promise<OAuthGrant[]> =>
 						context.oauth.listGrants(context.user.id),
 				),
-				revoke: factory({ auth: true, writes: ["oauthConsent"] })
+				revoke: factory({
+					expose: CLIENT,
+					auth: true,
+					writes: ["oauthConsent"],
+				})
 					.input(z.object({ id: z.string().min(1) }))
 					.mutation(async ({ input, context }) => {
 						if (!(await context.oauth.revokeGrant(input.id, context.user.id))) {
-							throw new ORPCError("NOT_FOUND");
+							throw refuse("No such grant", { reason: "missing" });
 						}
 					}),
 			},
@@ -654,7 +667,7 @@ const SECONDS_PER_DAY = 86_400;
 export function deviceProcedures(factory: AuthProcedureFactory) {
 	return {
 		devices: {
-			list: factory({ auth: true, reads: ["apikey"] }).query(
+			list: factory({ expose: CLIENT, auth: true, reads: ["apikey"] }).query(
 				async ({ context }): Promise<Device[]> => {
 					const { apiKeys } = await callAuth(context, (options) =>
 						context.auth.api.listApiKeys(options),
@@ -664,7 +677,7 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 						.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 				},
 			),
-			create: factory({ auth: true, writes: ["apikey"] })
+			create: factory({ expose: CLIENT, auth: true, writes: ["apikey"] })
 				.input(
 					z.object({
 						name: z.string().trim().min(1).max(DEVICE_NAME_MAX),
@@ -702,14 +715,13 @@ export function deviceProcedures(factory: AuthProcedureFactory) {
 								body: { keyId: created.id },
 							}),
 						);
-						throw new ORPCError("BAD_REQUEST", {
-							message: `At most ${DEVICES_MAX} devices at once. Revoke one first.`,
-							data: { code: "DEVICE_LIMIT" },
-						});
+						throw refuse(
+							`At most ${DEVICES_MAX} devices at once. Revoke one first.`,
+						);
 					}
 					return { device: deviceOf(created), key: created.key };
 				}),
-			revoke: factory({ auth: true, writes: ["apikey"] })
+			revoke: factory({ expose: CLIENT, auth: true, writes: ["apikey"] })
 				.input(z.object({ id: z.string().min(1) }))
 				.mutation(({ input, context }) =>
 					callAuth(context, (options) =>

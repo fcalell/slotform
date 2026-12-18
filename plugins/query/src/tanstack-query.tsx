@@ -2,11 +2,7 @@
 
 import { SCHEMA } from "virtual:slotform-schema";
 import type { AbilityTuple, MongoAbility } from "@casl/ability";
-import {
-	createTanstackQueryUtils,
-	OPERATION_CONTEXT_SYMBOL,
-} from "@orpc/tanstack-query";
-import { registerOperationContext } from "@slotform/api/client";
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import {
 	type EntityName,
 	readsMeet,
@@ -158,7 +154,6 @@ export type ApiQueryUtils<TRouter> = ReturnType<
 export function createApiQueryUtils<TRouter>(
 	client: RouterClient<TRouter>,
 ): ApiQueryUtils<TRouter> {
-	registerOperationContext(OPERATION_CONTEXT_SYMBOL);
 	return withRead(
 		withScope(createTanstackQueryUtils(client), SCHEMA),
 		SCHEMA,

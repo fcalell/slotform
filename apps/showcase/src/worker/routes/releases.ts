@@ -13,7 +13,7 @@ const release = z.object({
 });
 
 export const releases = {
-	list: procedure({ reads: ["releases"] })
+	list: procedure({ expose: { client: true }, reads: ["releases"] })
 		.input(
 			z.object({
 				stage: stage.optional(),
@@ -22,11 +22,11 @@ export const releases = {
 		.output(z.array(release))
 		.query(() => []),
 
-	quota: procedure({ reads: ["releases"] })
+	quota: procedure({ expose: { client: true }, reads: ["releases"] })
 		.output(z.object({ left: z.number(), resets: z.string() }))
 		.query(() => ({ left: 0, resets: "" })),
 
-	stages: procedure({ reads: ["releases"] })
+	stages: procedure({ expose: { client: true }, reads: ["releases"] })
 		.output(
 			z.array(
 				z.object({
@@ -38,11 +38,11 @@ export const releases = {
 		)
 		.query(() => []),
 
-	shipped: procedure({ reads: ["releases"] })
+	shipped: procedure({ expose: { client: true }, reads: ["releases"] })
 		.output(z.object({ count: z.number() }))
 		.query(() => ({ count: 0 })),
 
-	rolledBack: procedure({ reads: ["releases"] })
+	rolledBack: procedure({ expose: { client: true }, reads: ["releases"] })
 		.output(z.object({ count: z.number() }))
 		.query(() => ({ count: 0 })),
 };

@@ -537,6 +537,59 @@ export const api = plugin("api", {
 		},
 	],
 
+	commands: {
+		call: {
+			description:
+				"Call an operation as the caller a token names, or list what that caller may discover",
+			options: {
+				url: {
+					type: "string" as const,
+					description: "The app's RPC endpoint, like http://localhost:8787/rpc",
+				},
+				operation: {
+					type: "string" as const,
+					description: "The dotted name; without it, list the operations",
+				},
+				input: {
+					type: "string" as const,
+					description: "The input as JSON",
+				},
+				token: {
+					type: "string" as const,
+					description: "A bearer credential for the caller",
+				},
+			},
+			handler: async (_ctx, flags) => {
+				const { callOperation, discoverOperations, EXIT } = await import(
+					"./cli.ts"
+				);
+				if (typeof flags.url !== "string") {
+					throw new Error("call: pass --url, the app's RPC endpoint");
+				}
+				const transport = {
+					url: flags.url,
+					headers:
+						typeof flags.token === "string"
+							? { authorization: `Bearer ${flags.token}` }
+							: undefined,
+				};
+				if (typeof flags.operation !== "string") {
+					process.stdout.write(
+						`${JSON.stringify(await discoverOperations(transport), null, 2)}\n`,
+					);
+					return;
+				}
+				const outcome = await callOperation(
+					transport,
+					flags.operation,
+					typeof flags.input === "string" ? JSON.parse(flags.input) : undefined,
+				);
+				process.stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
+				process.exitCode = EXIT[outcome.status];
+			},
+		},
+	},
+
 	slots: {
 		workerImports,
 		pluginRuntimes,

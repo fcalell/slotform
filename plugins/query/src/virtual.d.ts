@@ -1,5 +1,5 @@
 declare module "virtual:slotform-schema" {
-	import type { ProcedureSchema } from "@slotform/ui-core/form";
+	import type { OperationDescriptor } from "@slotform/api/operation";
 
-	export const SCHEMA: Readonly<Record<string, ProcedureSchema>>;
+	export const SCHEMA: Readonly<Record<string, OperationDescriptor>>;
 }

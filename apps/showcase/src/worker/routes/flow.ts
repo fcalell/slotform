@@ -18,7 +18,7 @@ const link = z.object({
 });
 
 export const flow = {
-	graph: procedure({ reads: ["flow"] })
+	graph: procedure({ expose: { client: true }, reads: ["flow"] })
 		.output(z.object({ steps: z.array(step), links: z.array(link) }))
 		.query(() => ({ steps: [], links: [] })),
 };

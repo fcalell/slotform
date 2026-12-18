@@ -15,21 +15,16 @@ const query = z.object({ q: z.string().optional() });
 
 export const requests = {
 	list: procedure({
+		expose: { client: true },
 		reads: ["requests"],
 		paginated: "window",
 		sort: ["at", "path", "took"],
 	})
 		.input(query)
-		.output(
-			z.object({
-				data: z.array(request),
-				total: z.number(),
-				offset: z.number(),
-			}),
-		)
+		.output(request)
 		.query(() => ({ data: [], total: 0, offset: 0 })),
 
-	remove: procedure({ writes: ["requests"] })
+	remove: procedure({ expose: { client: true }, writes: ["requests"] })
 		.input(z.object({ requests: selector(query) }))
 		.mutation(() => undefined),
 };

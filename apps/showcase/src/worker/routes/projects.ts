@@ -8,7 +8,7 @@ const project = z.object({
 });
 
 export const projects = {
-	list: procedure({ reads: ["projects"] })
+	list: procedure({ expose: { client: true }, reads: ["projects"] })
 		.input(z.object({ stage: z.enum(["building", "preview", "production"]) }))
 		.output(z.array(project))
 		.query(() => []),

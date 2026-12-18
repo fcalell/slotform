@@ -2,7 +2,7 @@ import { procedure } from "virtual:slotform-procedure";
 import { z } from "@slotform/api/schema";
 
 export const forms = {
-	submit: procedure({ writes: ["forms"] })
+	submit: procedure({ expose: { client: true }, writes: ["forms"] })
 		.input(
 			z.object({
 				workspaceId: z.string(),
@@ -23,7 +23,7 @@ export const forms = {
 		)
 		.mutation(() => ({ id: "request-1" })),
 
-	alert: procedure({ writes: ["forms"] })
+	alert: procedure({ expose: { client: true }, writes: ["forms"] })
 		.input(
 			z.object({
 				workspaceId: z.string(),
@@ -35,7 +35,7 @@ export const forms = {
 		)
 		.mutation(() => ({ id: "alert-1" })),
 
-	rename: procedure({ writes: ["forms"] })
+	rename: procedure({ expose: { client: true }, writes: ["forms"] })
 		.input(z.object({ workspaceId: z.string(), name: z.string().min(1) }))
 		.mutation(() => ({ id: "workspace-1" })),
 };

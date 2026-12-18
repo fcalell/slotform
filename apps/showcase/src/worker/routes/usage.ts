@@ -21,28 +21,30 @@ const planFact = z.object({
 });
 
 export const usage = {
-	month: procedure({ reads: ["usage"] })
+	month: procedure({ expose: { client: true }, reads: ["usage"] })
 		.output(z.object({ resets: z.string(), meters: z.array(meter) }))
 		.query(() => ({ resets: "", meters: [] })),
 
-	requests: procedure({ reads: ["usage"] })
+	requests: procedure({ expose: { client: true }, reads: ["usage"] })
 		.output(z.array(day))
 		.query(() => []),
 
-	minutes: procedure({ reads: ["usage"] })
+	minutes: procedure({ expose: { client: true }, reads: ["usage"] })
 		.output(z.array(day))
 		.query(() => []),
 
-	cron: procedure({ reads: ["usage"] })
+	cron: procedure({ expose: { client: true }, reads: ["usage"] })
 		.output(z.array(day))
 		.query(() => []),
 
-	plan: procedure({ reads: ["usage"] })
+	plan: procedure({ expose: { client: true }, reads: ["usage"] })
 		.output(z.object({ billed: planFact, facts: z.array(planFact) }))
 		.query(() => ({
 			billed: { label: "Billed", values: ["", ""] },
 			facts: [],
 		})),
 
-	upgrade: procedure({ writes: ["usage"] }).mutation(() => undefined),
+	upgrade: procedure({ expose: { client: true }, writes: ["usage"] }).mutation(
+		() => undefined,
+	),
 };

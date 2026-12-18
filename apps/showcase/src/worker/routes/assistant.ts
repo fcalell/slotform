@@ -10,13 +10,13 @@ const turn = z.object({
 });
 
 export const assistant = {
-	history: procedure({ reads: ["turns"] })
+	history: procedure({ expose: { client: true }, reads: ["turns"] })
 		.output(z.array(turn))
 		.query(() => []),
 };
 
 export const tasks = {
-	list: procedure({ reads: ["tasks"] })
+	list: procedure({ expose: { client: true }, reads: ["tasks"] })
 		.output(
 			z.array(
 				z.object({ id: z.string(), title: z.string(), meta: z.string() }),

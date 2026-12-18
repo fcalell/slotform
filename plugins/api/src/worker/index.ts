@@ -25,6 +25,7 @@ import {
 } from "../procedure.ts";
 import type { Operation } from "../types.ts";
 import {
+	DISCOVERY,
 	listenerOrigin,
 	SLOTFORM_EXPOSED_HEADERS,
 	SLOTFORM_READS_HEADER,
@@ -37,9 +38,6 @@ import { createMcpEndpoint, createMcpRoute } from "./mcp.ts";
 import { requestLogger } from "./request-log.ts";
 
 export { isForbiddenOrigin, RATE_LIMITER_RPC } from "./guards.ts";
-
-/** The path under the RPC prefix that lists the operations the caller may discover through the client and the CLI. */
-export const DISCOVERY = "~operations";
 
 export interface WorkerExport<
 	TRouter extends Record<string, unknown> = Record<string, unknown>,
@@ -397,25 +395,15 @@ function createAppBuilder<
 				}
 				node[last] = os
 					.$context<Record<string, unknown>>()
+					.route({ method: definition.kind === "query" ? "GET" : "POST" })
 					.handler(async ({ context, input }) => {
-						const request = context.httpRequest as Request;
 						const headers = context.reqHeaders as Headers;
-						const outcome: Outcome =
-							definition.kind === "mutation" && request.method === "GET"
-								? {
-										status: "refused",
-										refusal: {
-											reason: "invalid",
-											message: "A mutation is submitted, never fetched",
-											issues: [],
-										},
-									}
-								: await executor.execute(name, input, {
-										context,
-										via: "client",
-										revision: headers.get(SLOTFORM_REVISION_HEADER),
-										submission: headers.get(SLOTFORM_SUBMISSION_HEADER),
-									});
+						const outcome = await executor.execute(name, input, {
+							context,
+							via: "client",
+							revision: headers.get(SLOTFORM_REVISION_HEADER),
+							submission: headers.get(SLOTFORM_SUBMISSION_HEADER),
+						});
 						const resHeaders = context.resHeaders as Headers;
 						if (definition.reads.length > 0) {
 							resHeaders.set(SLOTFORM_READS_HEADER, definition.reads.join(","));
@@ -553,7 +541,16 @@ function createAppBuilder<
 				}
 
 				if (c.req.path === `${rpcPrefix}/${DISCOVERY}`) {
-					return c.json(await executor.discover(ctx, "client"));
+					return c.json(
+						await executor.discover(
+							{
+								...ctx,
+								reqHeaders: c.req.raw.headers,
+								resHeaders: new Headers(),
+							},
+							"client",
+						),
+					);
 				}
 
 				const { matched, response } = await rpcHandler.handle(c.req.raw, {

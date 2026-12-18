@@ -1,6 +1,6 @@
 import type { ClientContext } from "@orpc/client";
 import type { ProcedureUtils } from "@orpc/tanstack-query";
-import { isNotFound } from "@slotform/api/client";
+import { isMissing } from "@slotform/api/client";
 import {
 	dev,
 	heldStandIn,
@@ -232,7 +232,7 @@ export function read<T, E = unknown, Q = unknown>(
 		readOf<T, Q>(readOptions, hashKey(readOptions.queryKey), {
 			...how,
 			kind,
-			missing: how.missing ?? isNotFound,
+			missing: how.missing ?? isMissing,
 		});
 	if (isPagesOptions(options)) {
 		const pageFn = options.queryFn;
@@ -456,7 +456,7 @@ function windowRead(target: any, input: unknown, how: ReadHow): Read<unknown> {
 }
 
 export function retryOnce(failures: number, error: unknown): boolean {
-	return !isNotFound(error) && failures < 1;
+	return !isMissing(error) && failures < 1;
 }
 
 export function watchUnheld(cache: QueryCache): () => void {

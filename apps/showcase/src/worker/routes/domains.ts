@@ -9,11 +9,11 @@ const domain = z.object({
 });
 
 export const domains = {
-	list: procedure({ reads: ["domains"] })
+	list: procedure({ expose: { client: true }, reads: ["domains"] })
 		.output(z.array(domain))
 		.query(() => []),
 
-	verify: procedure({ writes: ["domains"] })
+	verify: procedure({ expose: { client: true }, writes: ["domains"] })
 		.input(z.object({ name: z.string(), code: z.string().length(6) }))
 		.mutation(() => undefined),
 };

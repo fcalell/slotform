@@ -1,4 +1,4 @@
-import { fallbackORPCErrorMessage, ORPCError } from "@orpc/client";
+import { outcomeOf } from "@slotform/api/client";
 import {
 	type Issue,
 	isThenable,
@@ -19,55 +19,32 @@ function asSentence(message: string): string {
 	return /[?!]$/.test(body) ? body : `${body}.`;
 }
 
-function segment(step: unknown): string | number {
-	const key =
-		typeof step === "object" && step !== null && "key" in step
-			? (step as { key: unknown }).key
-			: step;
-	return typeof key === "number" ? key : String(key);
-}
-
-/** What the server's input schema refused: each issue's message and path from a `BAD_REQUEST` that failed validation, in the schema's order; none for any other error. */
+/** What the server refused in the input: each issue's message and path, in the schema's order; none for any other outcome. */
 export function issues(error: unknown): Issue[] {
-	if (!(error instanceof ORPCError) || error.code !== "BAD_REQUEST") return [];
-	const { data } = error;
-	if (typeof data !== "object" || data === null || !("issues" in data)) {
-		return [];
-	}
-	const listed = (data as { issues: unknown }).issues;
-	if (!Array.isArray(listed)) return [];
-	return listed.flatMap((item: unknown) => {
-		if (typeof item !== "object" || item === null) return [];
-		const { message, path } = item as { message?: unknown; path?: unknown };
-		if (typeof message !== "string" || message.trim() === "") return [];
-		return [
-			{
-				path: Array.isArray(path) ? path.map(segment) : [],
-				message: asSentence(message.trim()),
-			},
-		];
-	});
+	const outcome = outcomeOf(error);
+	if (outcome?.status !== "refused") return [];
+	return outcome.refusal.issues.flatMap((issue) =>
+		issue.message.trim() === ""
+			? []
+			: [{ path: [...issue.path], message: asSentence(issue.message.trim()) }],
+	);
 }
 
 export function refusal(error: unknown): string | undefined {
-	if (!(error instanceof ORPCError)) return undefined;
-	const { status, code, message } = error;
-	if (status < 400 || status >= 500) return undefined;
+	const outcome = outcomeOf(error);
+	if (outcome?.status !== "refused") return undefined;
 	const [first] = issues(error);
 	if (first) return first.message;
-	const text = message.trim();
-	if (text === "" || text === fallbackORPCErrorMessage(code, undefined)) {
-		return undefined;
-	}
-	return asSentence(text);
+	const text = outcome.refusal.message.trim();
+	return text === "" ? undefined : asSentence(text);
 }
 
 export function retries(error: unknown): boolean {
 	if (error instanceof Unreached) return false;
-	if (!(error instanceof ORPCError)) return true;
-	const { status } = error;
-	if (status === 408 || status === 429) return true;
-	return status < 400 || status >= 500;
+	const outcome = outcomeOf(error);
+	if (outcome === null) return true;
+	if (outcome.status === "refused") return outcome.refusal.reason === "limited";
+	return outcome.status === "failed";
 }
 
 export function heldAct(cache: MutationCache, onAct: () => unknown): unknown {

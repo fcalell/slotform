@@ -5,12 +5,12 @@ const email = z.object({ email: z.string().min(1) });
 
 export const auth = {
 	signIn: {
-		sendOtp: procedure({ writes: ["requests"] })
+		sendOtp: procedure({ expose: { client: true }, writes: ["requests"] })
 			.input(email)
 			.output(email)
 			.mutation(({ input }) => input),
 
-		verifyOtp: procedure({ writes: ["requests"] })
+		verifyOtp: procedure({ expose: { client: true }, writes: ["requests"] })
 			.input(email.extend({ code: z.string().length(6) }))
 			.mutation(() => undefined),
 	},
