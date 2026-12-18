@@ -2,5 +2,5 @@ import type { WorkerExport } from "@slotform/api/runtime";
 
 export type NodeWorker = Pick<
 	WorkerExport,
-	"fetch" | "checkEnv" | "jobContext" | "mcp"
+	"fetch" | "checkEnv" | "jobContext" | "callByName" | "mcp"
 >;

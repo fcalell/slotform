@@ -357,6 +357,7 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 			ws: hub,
 			http: { port, mount, session },
 			jobContext: worker ? () => worker.jobContext(env) : null,
+			call: worker ? worker.callByName : null,
 			mcp: worker
 				? (request, identity) => worker.mcp(request, { env, identity })
 				: null,

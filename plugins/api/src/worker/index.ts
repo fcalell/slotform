@@ -67,6 +67,12 @@ export interface WorkerExport<
 		input: TInput,
 		options: { context: Record<string, unknown>; submission?: string },
 	): Promise<Outcome<TOutput, TDecision>>;
+	/** Runs the operation named `name` directly, as `call` does, for code that holds a stored call's dotted name rather than its definition. An unknown name refuses as unknown. */
+	callByName(
+		name: string,
+		input: unknown,
+		options: { context: Record<string, unknown>; submission?: string },
+	): Promise<Outcome>;
 	/** Serves one MCP request (`src/worker/mcp.ts`) to a caller the app established on a listener of its own, such as an agent's socket: the operations run as `identity`, a delegated credential, with the discovery, projection and refusals of every other adapter. The app answers for the listener: who reaches it is who `identity` names. Throws when the app defines no MCP. */
 	mcp(
 		request: Request,
@@ -650,6 +656,12 @@ function createAppBuilder<
 						submission: options.submission ?? null,
 					})) as never;
 				},
+				callByName: (name, input, options) =>
+					executor.execute(name, input, {
+						context: options.context,
+						via: "direct",
+						submission: options.submission ?? null,
+					}),
 				mcp: async (request, options) => {
 					if (!mcp) {
 						throw new Error(

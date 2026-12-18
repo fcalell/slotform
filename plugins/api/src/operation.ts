@@ -124,8 +124,9 @@ export interface OperationDescriptor {
 	readonly revision: string;
 }
 
-/** The application's decision, applied by every adapter and by direct calls before any operation runs or discloses: `discover` hides an operation from a caller (a hidden operation refuses as unknown, even called by name), `authorize` refuses a validated call, `project` narrows a result to what the caller may see before the result schema validates it. */
-export interface OperationPolicy<C = Record<string, unknown>> {
+/** The application's decision, applied by every adapter and by direct calls before any operation runs or discloses: `discover` hides an operation from a caller (a hidden operation refuses as unknown, even called by name), `authorize` refuses a validated call or, for a mutation, returns `decide(value)` to answer the policy's own next step (an approval to ask for) instead of running it, `project` narrows a result to what the caller may see before the result schema validates it. `decision` is the schema of that next step: every mutation's description carries it. */
+export interface OperationPolicy<C = Record<string, unknown>, D = unknown> {
+	decision?: z.ZodType<D>;
 	discover?(request: {
 		operation: OperationInfo;
 		context: C;
@@ -136,7 +137,11 @@ export interface OperationPolicy<C = Record<string, unknown>> {
 		context: C;
 		input: unknown;
 		via: Via;
-	}): Refusal | undefined | Promise<Refusal | undefined>;
+	}):
+		| Refusal
+		| Decision<D>
+		| undefined
+		| Promise<Refusal | Decision<D> | undefined>;
 	project?(request: {
 		operation: OperationInfo;
 		context: C;
@@ -146,9 +151,9 @@ export interface OperationPolicy<C = Record<string, unknown>> {
 }
 
 /** `src/worker/policy.ts` default-exports one: the application's discovery, authorization and projection for every operation. */
-export function definePolicy<C = Record<string, unknown>>(
-	policy: OperationPolicy<C>,
-): OperationPolicy<C> {
+export function definePolicy<C = Record<string, unknown>, D = unknown>(
+	policy: OperationPolicy<C, D>,
+): OperationPolicy<C, D> {
 	return policy;
 }
 

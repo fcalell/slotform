@@ -69,6 +69,7 @@ wait on another's.
 | `http.session(request)` | The `{ user, session }` the request holds, by `/ws`'s rule ([who is connected](channels.md#who-is-connected)); `null` when there is none, it is refused, or the app has no `auth()` |
 | `http.port` | The listen port |
 | `jobContext()` | The app's job context (`db`, `env`, the `auth` runtime, `tenancy`), the one a Cloudflare queue handler gets (the `api` plugin's `background.md`, "The context"), built afresh on each call; `null` when the app has no worker (no routes and no plugin runtime) |
+| `call(name, input, { context })` | Runs one of the app's operations by its dotted name, through the same discovery, validation, policy and outcome a request gets, as the caller in `context` (a stored request's caller, or `jobContext()`); for a call the service holds by name, such as one approved later. `null` without a worker |
 | `mcp(request, identity)` | Serves one MCP request to a caller this service established on a listener of its own, such as an agent's socket, with the app's tools and policy (the `api` plugin's `mcp.md`); `null` when the app has no worker, and it throws when the app has no `src/worker/mcp.ts` |
 | `signal` | An `AbortSignal` that aborts when the server stops, including during this service's own `start`: pass it to a long wait or a fetch |
 | `defer(release)` | Hands a release (a timer, a watcher, a connection) to the server as soon as it is acquired |

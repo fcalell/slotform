@@ -132,13 +132,19 @@ function canonical(value: unknown): string {
 	return JSON.stringify(value);
 }
 
-/** An exposed operation's description for clients and agents. Throws when its input, result or decision has no JSON Schema form. */
+/** An exposed operation's description for clients and agents; a mutation's decision is its own or the policy's next step. Throws when its input, result or decision has no JSON Schema form. */
 export function descriptorOf(
 	definition: OperationDefinition,
+	policyDecision: z.ZodType | null = null,
 ): OperationDescriptor {
 	const input = describeSchema(definition.input, "input");
 	const output = describeSchema(definition.output, "output");
-	const decision = describeSchema(definition.decision, "output");
+	const own = describeSchema(definition.decision, "output");
+	const policy =
+		definition.kind === "mutation"
+			? describeSchema(policyDecision, "output")
+			: null;
+	const decision = own && policy ? { anyOf: [own, policy] } : (own ?? policy);
 	return {
 		kind: definition.kind,
 		summary: definition.summary,
@@ -182,6 +188,8 @@ export interface CallRequest {
 
 export interface Executor {
 	readonly catalog: Catalog;
+	/** The description of `name` this executor serves, with the policy's decision; null when it has none. */
+	describe(name: string): OperationDescriptor | null;
 	/** The revision a submission to `name` must carry. */
 	revision(name: string): string | null;
 	/** The operations exposed through `via` that the caller in `context` may discover, with their descriptions. */
@@ -199,6 +207,7 @@ export function createExecutor(
 	catalog: Catalog,
 	policy: OperationPolicy | null,
 ): Executor {
+	const policyDecision = policy?.decision ?? null;
 	const descriptors = new Map<string, OperationDescriptor | null>();
 	const names = new Map<OperationDefinition, string>();
 	for (const [name, definition] of catalog) names.set(definition, name);
@@ -209,7 +218,7 @@ export function createExecutor(
 			let descriptor: OperationDescriptor | null = null;
 			if (definition) {
 				try {
-					descriptor = descriptorOf(definition);
+					descriptor = descriptorOf(definition, policyDecision);
 				} catch {
 					descriptor = null;
 				}
@@ -222,7 +231,7 @@ export function createExecutor(
 	for (const [name, definition] of catalog) {
 		if (Object.keys(definition.expose).length === 0) continue;
 		try {
-			descriptors.set(name, descriptorOf(definition));
+			descriptors.set(name, descriptorOf(definition, policyDecision));
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			throw new Error(`${name}: an exposed operation ${reason}`);
@@ -291,6 +300,19 @@ export function createExecutor(
 			input,
 			via,
 		});
+		if (isDecision(denied)) {
+			const next =
+				definition.kind === "mutation" && policyDecision
+					? await policyDecision.safeParseAsync(denied.decision)
+					: null;
+			if (!next?.success) {
+				console.error(
+					`[api] the policy answered ${name} with a decision it does not declare`,
+				);
+				return { status: "failed" };
+			}
+			return { status: "decision", decision: next.data };
+		}
 		if (denied) return { status: "refused", refusal: denied };
 
 		let value: unknown;
@@ -362,6 +384,7 @@ export function createExecutor(
 
 	return {
 		catalog,
+		describe,
 		revision: (name) => describe(name)?.revision ?? null,
 		async discover(context, via) {
 			const found: Array<{ name: string; descriptor: OperationDescriptor }> =

@@ -23,6 +23,10 @@ export interface ServiceContext {
 	jobContext: Register extends { jobContext: infer TContext }
 		? () => Promise<TContext>
 		: (() => ReturnType<NodeWorker["jobContext"]>) | null;
+	/** Runs an operation by its dotted name as the caller in `context`, through the same policy a request gets (`jobContext()` for the job's own authority); null without a worker. */
+	call: Register extends { jobContext: unknown }
+		? NodeWorker["callByName"]
+		: NodeWorker["callByName"] | null;
 	/** Serves one MCP request to a caller this service established on a listener of its own, such as an agent's socket, as `worker.mcp` does; null without a worker. */
 	mcp: Register extends { jobContext: unknown } ? ServeMcp : ServeMcp | null;
 	/** Aborts when the server stops, including a stop that interrupts this service's own start. */
