@@ -10,7 +10,7 @@ import { BUSY_TIMEOUT, FOREIGN_KEYS } from "../sqlite/pragmas.ts";
 import type { ResolvedDbOptions } from "../types.ts";
 import { sqliteFile } from "./push.ts";
 import { openSqlite } from "./sqlite.ts";
-import { executeSqlFile, queryD1 } from "./wrangler.ts";
+import { type D1Store, executeSqlFile, queryD1 } from "./wrangler.ts";
 
 const MAX_PARAMS_PER_STATEMENT = 100;
 
@@ -220,7 +220,7 @@ export async function loadSeed(cwd: string): Promise<LoadedSeed | null> {
 export type SeedStore =
 	| { kind: "scratch"; scratch: string }
 	| { kind: "local" }
-	| { kind: "remote" };
+	| { kind: "remote"; environment: string | null };
 
 /** What deleting a pruned table's rows does to another table through a foreign key. */
 export interface SeedEffect {
@@ -401,23 +401,18 @@ function readStore(
 		}
 	}
 	return pruneEffects(
-		(sql) =>
-			queryD1(
-				cwd,
-				d1Name(options),
-				store.kind === "remote" ? "remote" : "local",
-				sql,
-				env,
-				store.kind === "scratch" ? store.scratch : undefined,
-			),
+		(sql) => queryD1(cwd, options.binding, d1Store(store), sql, env),
 		specs,
 	);
 }
 
-function d1Name(options: ResolvedDbOptions): string {
-	if (!options.databaseId)
-		throw new Error("Cannot seed: no databaseId configured");
-	return options.databaseId;
+function d1Store(store: SeedStore): D1Store {
+	if (store.kind === "remote")
+		return { kind: "remote", environment: store.environment };
+	return {
+		kind: "local",
+		persist: store.kind === "scratch" ? store.scratch : undefined,
+	};
 }
 
 /** The seed's effect on one store, read once: what each table receives and, when `prune` is asked, how many rows it would delete there and what those deletions do through foreign keys. Null without `src/schema/seed.ts`. */
@@ -535,14 +530,7 @@ export async function executeSeed(
 	try {
 		const file = join(dir, "seed.sql");
 		writeFileSync(file, plan.sql, { encoding: "utf-8", mode: 0o600 });
-		executeSqlFile(
-			cwd,
-			d1Name(options),
-			store.kind === "remote" ? "remote" : "local",
-			file,
-			env,
-			scratch,
-		);
+		executeSqlFile(cwd, options.binding, d1Store(store), file, env);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

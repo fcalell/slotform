@@ -73,6 +73,22 @@ function assertDialectTarget(
 	);
 }
 
+const ENV_FLAG = {
+	type: "string" as const,
+	description:
+		"With --remote: the wrangler environment whose D1 the binding names (default: the top-level one)",
+};
+
+function remoteEnvironment(flags: Record<string, unknown>): string | null {
+	if (typeof flags.env !== "string") return null;
+	if (!flags.remote)
+		throw new SlotformError(
+			"`--env` applies to `--remote` only.",
+			"DB_ENV_LOCAL",
+		);
+	return flags.env;
+}
+
 const d1Only = (command: string): string =>
 	`\`slotform db ${command}\` only applies to the d1 dialect.`;
 
@@ -199,10 +215,16 @@ export const db = plugin("db", {
 					description: "Apply to remote D1",
 					default: false,
 				},
+				env: ENV_FLAG,
 			},
 			handler: async (ctx, flags) => {
 				if (flags.remote) {
-					await applyMigrationsRemote(ctx.cwd, ctx.options, ctx.env);
+					await applyMigrationsRemote(
+						ctx.cwd,
+						ctx.options,
+						ctx.env,
+						remoteEnvironment(flags),
+					);
 					ctx.log.success("Migrations applied");
 					return;
 				}
@@ -227,10 +249,12 @@ export const db = plugin("db", {
 					description: "Read the remote D1",
 					default: false,
 				},
+				env: ENV_FLAG,
 			},
 			handler: async (ctx, flags) => {
 				const status = await migrationStatus(ctx.cwd, ctx.options, ctx.env, {
 					remote: Boolean(flags.remote),
+					environment: remoteEnvironment(flags),
 				});
 				ctx.log.info(status.target);
 				for (const line of status.lines) ctx.log.info(line);
@@ -309,11 +333,13 @@ export const db = plugin("db", {
 					description: "Seed the remote (deployed) database",
 					default: false,
 				},
+				env: ENV_FLAG,
 				approve: APPROVE_FLAG,
 			},
 			handler: async (ctx, flags) => {
+				const environment = remoteEnvironment(flags);
 				const store: SeedStore = flags.remote
-					? { kind: "remote" }
+					? { kind: "remote", environment }
 					: { kind: "local" };
 				const plan = await planSeed(ctx.cwd, ctx.options, ctx.env, store, {
 					prune: true,
@@ -323,7 +349,7 @@ export const db = plugin("db", {
 					return;
 				}
 				const target = flags.remote
-					? `the remote D1 ${ctx.options.databaseId}`
+					? `the remote D1 ${ctx.options.binding}${environment ? ` of environment "${environment}"` : ""}`
 					: localTarget(ctx.cwd, ctx.options, ctx.env);
 				const items = describeSeedPlan(plan).map(
 					(i) => `  - ${i.label}: ${i.detail}`,
@@ -378,7 +404,7 @@ export const db = plugin("db", {
 				ctx.cwd,
 				self.options,
 				ctx.env,
-				{ kind: "remote" },
+				{ kind: "remote", environment: null },
 				{ prune: false },
 			);
 			return remoteSeed;
@@ -627,7 +653,7 @@ export const db = plugin("db", {
 								name: "Database migrations",
 								phase: "pre",
 								run: () =>
-									applyMigrationsRemote(ctx.cwd, self.options, ctx.env),
+									applyMigrationsRemote(ctx.cwd, self.options, ctx.env, null),
 							}
 						: undefined,
 				),
@@ -658,7 +684,7 @@ export const db = plugin("db", {
 									ctx.cwd,
 									self.options,
 									ctx.env,
-									{ kind: "remote" },
+									{ kind: "remote", environment: null },
 									plan,
 								);
 						},

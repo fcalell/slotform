@@ -17,9 +17,9 @@ schema change is done only when its migration is generated and committed.
 | `slotform db check` | Before committing a schema change; deploy runs the same checks. Page: [migration safety](./migration-safety.md) |
 | `slotform db push [--approve <digest>]` | The local database lags the schema outside `slotform dev`, or `slotform dev` held back a push that drops something. It reads what the database holds, lists each table, column and view the change drops with the rows or values it holds, and asks first; without a terminal it needs the digest it printed. The change applies in one transaction with foreign keys checked, so a change that would orphan rows leaves the database as it was |
 | `slotform db apply` | Applying the committed migrations to the local database. On sqlite it prints what it applied, or that the database is current |
-| `slotform db status [--remote]` | Which migrations a database has applied and which are pending; on sqlite it refuses a database whose history is not a prefix of `src/migrations/` |
-| `slotform db apply --remote` | Applying them to the deployed D1 by hand; deploy does it on its own |
-| `slotform db seed [--remote] [--approve <digest>]` | Re-running the seed, and the only way `prune` deletes from a kept database. Page: [seed](./seed.md) |
+| `slotform db status [--remote [--env <name>]]` | Which migrations a database has applied and which are pending; on sqlite it refuses a database whose history is not a prefix of `src/migrations/` |
+| `slotform db apply --remote [--env <name>]` | Applying them to the deployed D1 by hand; deploy does it on its own. Every remote command reaches the D1 the binding names in the wrangler environment `--env` names, the top-level one without it; an exported `CLOUDFLARE_ENV` never chooses it |
+| `slotform db seed [--remote [--env <name>]] [--approve <digest>]` | Re-running the seed, and the only way `prune` deletes from a kept database. Page: [seed](./seed.md) |
 | `slotform db create [--name <n>]` | d1, once: creates the D1 database (named after the app's directory by default) and prints the `databaseId` to set |
 | `slotform db reset [--approve <digest>]` | The local database is in a state a push cannot fix. On sqlite it deletes the one file (with its `-wal` and `-shm`); on d1 it drops every object of the local D1 and leaves the rest of the local worker state. It prints what it removes and asks first; without a terminal it needs the digest it printed. The next `slotform dev` recreates the database |
 

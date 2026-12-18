@@ -103,11 +103,12 @@ function miniflareD1Path(cwd: string, databaseId: string): string {
 function ensureMiniflareD1(
 	cwd: string,
 	databaseId: string,
+	binding: string,
 	env: NodeJS.ProcessEnv,
 ): string {
 	const path = miniflareD1Path(cwd, databaseId);
 	if (existsSync(path)) return path;
-	executeSql(cwd, databaseId, "local", "SELECT 1", env);
+	executeSql(cwd, binding, { kind: "local" }, "SELECT 1", env);
 	if (!existsSync(path)) {
 		throw new Error(
 			"Could not materialize the local D1 database. Run `slotform dev` once, then retry.",
@@ -235,7 +236,7 @@ export async function pushSchemaLocal(
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const file =
 			options.dialect === "d1"
-				? ensureMiniflareD1(cwd, options.databaseId ?? "", env)
+				? ensureMiniflareD1(cwd, options.databaseId ?? "", options.binding, env)
 				: sqliteLocalUrl(cwd, options, env);
 		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
 		refuseNamespaceCollisions(cur, fts);
@@ -327,22 +328,18 @@ export async function schemaDrifted(
 	);
 }
 
+/** Applies the committed migrations to the deployed D1 that the binding names in a wrangler `environment` (`null`: the top-level one). An inherited `CLOUDFLARE_ENV` never picks it. */
 export async function applyMigrationsRemote(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
+	environment: string | null,
 ): Promise<void> {
 	if (options.dialect === "sqlite") {
 		throw new Error("Remote migrations not supported for sqlite dialect");
 	}
-
-	const databaseName = options.databaseId;
-	if (!databaseName) {
-		throw new Error("Cannot apply remote migrations: no databaseId configured");
-	}
-
 	return withMigrationLock(migrationLockPath(cwd), async () => {
-		migrationsApply(cwd, databaseName, "remote", env);
+		migrationsApply(cwd, options.binding, { kind: "remote", environment }, env);
 	});
 }
 
@@ -360,12 +357,13 @@ export async function applyMigrationsLocal(
 			migrationsDir(cwd, options),
 		);
 	}
-	const databaseName = options.databaseId;
-	if (!databaseName) {
-		throw new Error("Cannot apply local migrations: no databaseId configured");
-	}
 	return withMigrationLock(migrationLockPath(cwd), async () => {
-		migrationsApply(cwd, databaseName, "local", env, scratch);
+		migrationsApply(
+			cwd,
+			options.binding,
+			{ kind: "local", persist: scratch },
+			env,
+		);
 		return null;
 	});
 }
