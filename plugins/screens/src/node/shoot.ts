@@ -148,7 +148,7 @@ export class Page {
 
 	readonly tab: Tab;
 	readonly target: Target;
-	readonly width: number;
+	width: number;
 	readonly mode: string;
 
 	private constructor(tab: Tab, target: Target, width: number, mode: string) {
@@ -174,6 +174,12 @@ export class Page {
 
 	async goto(path: string): Promise<void> {
 		await this.tab.goto(new URL(path, this.target.url).href);
+		await this.quiet();
+	}
+
+	async resize(width: number): Promise<void> {
+		this.width = width;
+		await this.tab.device(width, HEIGHT);
 		await this.quiet();
 	}
 
