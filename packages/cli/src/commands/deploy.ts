@@ -1,7 +1,7 @@
 import { intro, log, outro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import { confirm } from "../lib/prompt.ts";
-import type { DeployTarget } from "../specs.ts";
+import type { DeployPlan, DeployTarget } from "../specs.ts";
 import { buildApp } from "./build.ts";
 
 interface DeployOptions {
@@ -29,10 +29,15 @@ export async function deploy(options: DeployOptions): Promise<void> {
 		);
 	}
 
-	log.info(`Deploy plan for ${named}:`);
+	const plans: { plugin: string; plan: DeployPlan }[] = [];
 	for (const check of checks) {
-		log.info(`  ${check.plugin}: ${check.description}`);
-		for (const item of check.items) {
+		const plan = await check.review(target);
+		if (plan) plans.push({ plugin: check.plugin, plan });
+	}
+	log.info(`Deploy plan for ${named}:`);
+	for (const { plugin, plan } of plans) {
+		log.info(`  ${plugin}: ${plan.description}`);
+		for (const item of plan.items) {
 			log.info(`    - ${item.label}${item.detail ? ` (${item.detail})` : ""}`);
 		}
 	}
@@ -53,7 +58,6 @@ export async function deploy(options: DeployOptions): Promise<void> {
 		}
 	}
 
-	for (const check of checks) await check.action();
 	for (const step of ordered) {
 		log.step(`Deploying: ${step.name}`);
 		await step.run(target);

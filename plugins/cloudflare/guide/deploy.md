@@ -67,8 +67,10 @@ config page (`node_modules/@slotform/auth/guide/config.md`) for auth's vars.
   set each with `wrangler secret put <NAME> --env preview`.
 - Crons and routes are off unless `[env.preview]` declares its own, so no schedule runs and no
   production route moves.
-- `db` applies migrations and the seed to the production database only, so with a D1 database it
-  refuses `--env` before any change.
+- `db` reviews the seed against the environment's D1 and applies migrations and the seed there,
+  through the binding Wrangler resolves under `--env`.
+- An `--env` the root `wrangler.toml` does not declare refuses the deploy before any step runs,
+  since Wrangler would otherwise fall back to the production Worker and its resources.
 
 ## 4. Deploy
 

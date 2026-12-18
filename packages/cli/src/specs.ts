@@ -71,11 +71,14 @@ export interface DeployStep {
 	run(target: DeployTarget): Promise<void>;
 }
 
-export interface DeployCheck {
-	plugin: string;
+export interface DeployPlan {
 	description: string;
 	items: { label: string; detail?: string }[];
-	action: () => Promise<void>;
+}
+
+export interface DeployCheck {
+	plugin: string;
+	review(target: DeployTarget): Promise<DeployPlan | undefined>;
 }
 
 export interface PromptAskContext {

@@ -12,6 +12,7 @@ import {
 } from "@slotform/cli";
 import type { TsTypeRef } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
+import { SlotformError } from "@slotform/cli/errors";
 import { screens } from "@slotform/screens";
 import { startServer } from "@slotform/screens/node";
 import { vite } from "@slotform/vite";
@@ -21,6 +22,7 @@ import {
 	customMain,
 	escapeDevVarValue,
 	sanitizeWranglerName,
+	wranglerEnvironments,
 } from "./node/codegen.ts";
 import { assertEnvName, declaresDevVar } from "./node/dev-vars.ts";
 import { builtWorkerReadiness } from "./node/readiness.ts";
@@ -339,6 +341,26 @@ export const cloudflare = plugin("cloudflare", {
 					tsconfig,
 					env: ctx.env,
 				});
+		}),
+
+		cliSlots.deployChecks.contribute(async (ctx) => {
+			const declared = wranglerEnvironments(
+				await ctx.resolve(self.slots.wranglerToml),
+			);
+			return {
+				plugin: "cloudflare",
+				review: async (target) => {
+					if (
+						target.environment === null ||
+						declared.includes(target.environment)
+					)
+						return undefined;
+					throw new SlotformError(
+						`wrangler.toml declares no [env.${target.environment}], so nothing deploys: wrangler would fall back to the production worker and its resources. Declare the environment${declared.length > 0 ? ` or deploy one of: ${declared.join(", ")}` : ""}.`,
+						"CLOUDFLARE_UNKNOWN_ENVIRONMENT",
+					);
+				},
+			};
 		}),
 
 		cliSlots.deploySteps.contribute(async (ctx) => {

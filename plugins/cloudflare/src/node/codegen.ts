@@ -753,3 +753,14 @@ export function customMain(consumerWrangler: string | null): string | null {
 	if (typeof main !== "string" || GENERATED_MAIN_VALUES.has(main)) return null;
 	return main;
 }
+
+export function wranglerEnvironments(wrangler: string): string[] {
+	const environments = parseToml(wrangler).env;
+	if (
+		typeof environments !== "object" ||
+		environments === null ||
+		Array.isArray(environments)
+	)
+		return [];
+	return Object.keys(environments);
+}
