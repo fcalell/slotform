@@ -47,6 +47,7 @@ import { MessageBase } from "../message/base.tsx";
 import {
 	MessageInput,
 	type MessageInputProps,
+	type TextPlace,
 } from "../message-input/index.tsx";
 import { SheetDocked } from "../sheet/docked.tsx";
 import type { SheetProps } from "../sheet/index.tsx";
@@ -54,6 +55,8 @@ import { Latest } from "./latest.tsx";
 
 /** The input under the messages. */
 export type ComposerProps = MessageInputProps;
+
+export type { TextPlace };
 
 /** The input of a `Thread` drawn on its own, to give a `Pane`'s `foot` (a short run of text in a field, its attachments, the notice under it, Send and Stop; the props are the Thread's `composer`). */
 export function Composer(props: ComposerProps) {
