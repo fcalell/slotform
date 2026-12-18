@@ -5,9 +5,11 @@ import { ActSheet, Sheet } from "@slotform/react-ui/components/sheet";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import type { Option, PlaceSpec } from "@slotform/ui-core/descriptors";
 import type { State } from "@slotform/ui-core/roster";
-import { screen } from "storybook/test";
+import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
+import { hostOf } from "../host.ts";
 import { readIn } from "../reads.ts";
 
 const PLACES: PlaceSpec[] = [
@@ -144,10 +146,50 @@ function PruneSheet() {
 	);
 }
 
+const raised = (popup: Element) => {
+	const box = popup.getBoundingClientRect();
+	return Math.round(box.bottom) === innerHeight && Math.round(box.left) === 0;
+};
+
 export const examples = {
 	invite: {
 		rest: () => invite("jonas.becker@acme.app"),
 		disabled: () => invite(),
+		focus: {
+			render: () => invite("jonas.becker@acme.app"),
+			play: async ({ loaded, userEvent }) => {
+				const host = hostOf(loaded);
+				const start = innerWidth;
+				const name = "Invite members";
+				const dialog = await screen.findByRole("dialog", { name });
+				const field = within(dialog).getByRole("textbox", {
+					name: "Email",
+				}) as HTMLInputElement;
+				await userEvent.clear(field);
+				await userEvent.type(field, "mei.tanaka@acme.app");
+				field.setSelectionRange(3, 3);
+				const other = start < BREAKPOINT_PX.tablet ? 1920 : 390;
+				for (const width of [other, start, other, start]) {
+					await host.width(width);
+					await waitFor(() =>
+						expect(raised(dialog)).toBe(width < BREAKPOINT_PX.tablet),
+					);
+					expect(screen.getByRole("dialog", { name })).toBe(dialog);
+					expect(within(dialog).getByRole("textbox", { name: "Email" })).toBe(
+						field,
+					);
+					expect(document.activeElement).toBe(field);
+					expect(field).toHaveValue("mei.tanaka@acme.app");
+					expect(field.selectionStart).toBe(3);
+					expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+						innerWidth,
+					);
+				}
+				await host.key("Escape");
+				expect(await screen.findByText("Discard your edit?")).toBeVisible();
+				expect(field).toHaveValue("mei.tanaka@acme.app");
+			},
+		},
 	},
 	removePreviews: {
 		rest: () => removePreviews("rest"),

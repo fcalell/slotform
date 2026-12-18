@@ -14,6 +14,7 @@ export function ToastList() {
 				<ToastEntry key={entry.id} value={entry}>
 					<Toast
 						sentence={entry.data?.sentence ?? ""}
+						subject={entry.data?.subject}
 						tone={entry.data?.tone}
 						act={entry.data?.act}
 					/>
