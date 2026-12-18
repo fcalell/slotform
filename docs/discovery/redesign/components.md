@@ -89,6 +89,12 @@ These are checks of the running redesign. Require both a control's own state cha
 
 **F7 plays written on `rd/f8`, not run (verification deferred):** `form` `connect` `error`: a repository picked under one provider clears when the provider changes, a failed submit focuses the repository field and marks it invalid, the typed secret stays masked and appears in neither the page text nor the accessibility tree, and the nearby rename form keeps its edit. `action-bar` `crossing` `pending`: Tab walks Later, Discard, Save in reading order, Enter starts Save, and four crossings keep one busy act, its focus and the order; a second Enter starts nothing. `pane` `folding` `pending`: the More menu opens from the keyboard, ArrowDown moves, Escape returns focus to More; a pending Refresh stands busy as a glyph where the bar is wide and busies More where it folds, with Redeploy waiting and drawn once.
 
+**Roster reconciliation (F8, `rd/f8`, counted from source):** the inventory's 47 component directories, 20 atoms and 35 web entries still hold, with one recount.
+- 47 directories under `plugins/react-ui/src/ui/components`: 34 exported (`package.json` `./components/*`) and 13 internal, each with its host: avatar (atom row, picker, shell), chip (message, picker, toolbar), count (canvas, item header, section), file row (section), form field (form, input, the pickers, sheet, slider, switch), item header (pane), menu (action bar, pane, row, section), message and message input (thread), missing (`lib`, every frame), row (message, section, table), step count (gate), toast (shell). Toast is also a roster entry; the inventory counted it through its library, hence 12 internal plus Toast.
+- Atoms: 19 `.tsx` files under `atoms` (12 directories and `turn.tsx`); one fewer than the inventory's 20, a difference not yet traced to a file (Git history of `atoms` is the place to look).
+- 35 web entries in `packages/ui-core/src/roster.ts` (5 atom, 8 layout, 7 shared, 15 content), 32 with a roster example file. Dock, Waveform and Canvas have none: Canvas stands only in the showcase app (`_app/flow.tsx`), and Dock and Waveform in no showcase host at all. Their roster examples are owed, so their continuity is not demonstrated outside Stead.
+- Additions since the inventory: Toolbar `scopes`; Rules `on`, `amount`, `choice` terms and a rule `error`; the adaptive inspector (Pane `sheet` over `fill`); `host.size` and `host.media` in the runner.
+
 ### Fields and selection
 
 - [ ] Input
