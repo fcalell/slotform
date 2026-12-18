@@ -1,4 +1,4 @@
-import { holdOf, read } from "@slotform/query/read";
+import { read } from "@slotform/query/read";
 import type { Read } from "@slotform/ui-core/read";
 import type { QueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
@@ -27,10 +27,6 @@ export function channelRead<
 					const query = () =>
 						client.getQueryCache().find({ queryKey, exact: true });
 					let timer: ReturnType<typeof setTimeout> | undefined;
-					const began = Date.now();
-					let loading = client.getQueryData<T>(queryKey) === undefined;
-					let unwritten: T | undefined;
-					let due: ReturnType<typeof setTimeout> | undefined;
 					const onMessage: Record<string, (payload: never) => void> = {};
 					for (const [type, handler] of Object.entries(
 						fold as Record<string, NonNullable<Fold<S, T>[string]>>,
@@ -38,24 +34,10 @@ export function channelRead<
 						onMessage[type] = (payload) => {
 							try {
 								const next = handler(
-									unwritten ?? client.getQueryData<T>(queryKey),
+									client.getQueryData<T>(queryKey),
 									payload,
 									{ client },
 								);
-								if (next !== undefined && loading) {
-									const wait = holdOf(client, Date.now() - began);
-									if (due !== undefined || wait > 0) {
-										unwritten = next;
-										due ??= setTimeout(() => {
-											due = undefined;
-											loading = false;
-											client.setQueryData(queryKey, unwritten);
-											unwritten = undefined;
-										}, wait);
-										return;
-									}
-									loading = false;
-								}
 								client.setQueryData(queryKey, next);
 							} catch (error) {
 								end();
@@ -84,7 +66,6 @@ export function channelRead<
 					});
 					function end(): void {
 						clearTimeout(timer);
-						clearTimeout(due);
 						signal.removeEventListener("abort", onAbort);
 						sub.unsubscribe();
 					}

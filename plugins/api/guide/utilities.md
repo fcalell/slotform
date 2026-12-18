@@ -88,9 +88,10 @@ return paginateWindow(db.query.tasks, {
 
 A key `sorts` does not name sorts by the column of that name (and an unknown key answers
 `BAD_REQUEST`). The page is read ids first: one statement orders and pages the ids alone (a sorter
-holding a key and an id, not every column of a wide row), then the rows are read by id, so a deep
-offset over tens of thousands of rows stays a narrow sort. Keep the filter's columns indexed: the
-count scans the matches.
+holding a key and an id, not every column of a wide row), then the rows are read by id among the ids the filter still matches, so a deep offset over tens of
+thousands of rows stays a narrow sort and a row that left the filter between the two reads never
+returns. The count and the ids are distinct ids, so a join that repeats a row counts and pages it
+once. Keep the filter's columns indexed: the count scans the matches.
 
 `paginate` takes `sorts` too, columns only: a keyset reads the order values off the row, which an
 expression is not. Order a cursor list by a column, or window it.
@@ -110,12 +111,20 @@ const where = ({ q }: z.infer<typeof query>) => (q ? like(tasks.title, `%${q}%`)
 remove: procedure({ auth: true, writes: ["tasks"] })
   .input(z.object({ tasks: selector(query) }))
   .mutation(({ input, context }) =>
-    context.db.delete(tasks).where(chosenWhere(input.tasks, { id: tasks.id, where })),
+    context.db.delete(tasks).where(
+      chosenWhere(input.tasks, {
+        id: tasks.id,
+        where,
+        permitted: eq(tasks.ownerId, context.session.user.id),
+      }),
+    ),
   ),
 ```
 
 Build the list's `where` from the same `query` function, so the selection and the table mean the
-same rows. Each id list binds one value, so a selection of any length fits a D1 statement. The
+same rows. `permitted` is the condition the list adds for the caller, its scope and access rule:
+both forms resolve inside it when the mutation runs, so an id ticked before its row moved out of
+reach, or named by hand, is skipped rather than acted on. Each id list binds one value, so a selection of any length fits a D1 statement. The
 client passes the table's `picked` whole: `mutateAsync({ tasks: picked })`.
 
 ## Slugs

@@ -1,6 +1,14 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join } from "node:path";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
+import { join, relative } from "node:path";
+import { migrationSetProblems } from "../sqlite/history.ts";
+import { applySqliteMigrations } from "../sqlite/migrate.ts";
 import type { ResolvedDbOptions } from "../types.ts";
 import { runDrizzleKit, writeDrizzleConfig } from "./drizzle-kit.ts";
 import {
@@ -13,15 +21,13 @@ import {
 	DB_KIT_DIR,
 	migrationFiles,
 	migrationsDir,
+	missingSnapshots,
 	readJournal,
 	readSnapshot,
 	type Snapshot,
 } from "./layout.ts";
 
 const ALLOW_DESTRUCTIVE_MARKER = "slotform:allow-destructive";
-
-const DRIFT_DIR = `${DB_KIT_DIR}/drift`;
-const DRIFT_CONFIG = `${DB_KIT_DIR}/drift.config.ts`;
 
 interface DropReport {
 	tables: string[];
@@ -83,16 +89,14 @@ function formatDropReport(migration: string, report: DropReport): string {
 	].join("\n");
 }
 
-/** The newest schema change's unacknowledged drops, formatted; null when it drops nothing or carries the marker. */
 export function formatUnacknowledgedDrops(
 	cwd: string,
 	options: ResolvedDbOptions,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
 	const entries = readJournal(dir) ?? [];
-	for (let at = entries.length - 1; at >= 0; at--) {
-		const entry = entries[at];
-		if (!entry) continue;
+	const reports: string[] = [];
+	for (const [at, entry] of entries.entries()) {
 		const prevEntry = entries[at - 1];
 		const prev = prevEntry ? readSnapshot(dir, prevEntry) : {};
 		const next = readSnapshot(dir, entry);
@@ -103,10 +107,30 @@ export function formatUnacknowledgedDrops(
 		const sql = existsSync(sqlPath) ? readFileSync(sqlPath, "utf-8") : "";
 		const drops =
 			report.tables.length + report.columns.length + report.views.length;
-		if (drops === 0 || sql.includes(ALLOW_DESTRUCTIVE_MARKER)) return null;
-		return formatDropReport(migration, report);
+		if (drops === 0 || acknowledged(sql)) continue;
+		reports.push(formatDropReport(migration, report));
 	}
-	return null;
+	return reports.length > 0 ? reports.join("\n\n") : null;
+}
+
+const acknowledged = (sql: string): boolean =>
+	sql
+		.split("\n")
+		.some((line) => line.trim() === `-- ${ALLOW_DESTRUCTIVE_MARKER}`);
+
+export function formatIncompleteSet(
+	cwd: string,
+	options: ResolvedDbOptions,
+): string | null {
+	const dir = migrationsDir(cwd, options);
+	if (!existsSync(dir)) return null;
+	const problems = [...migrationSetProblems(dir), ...missingSnapshots(dir)];
+	if (problems.length === 0) return null;
+	return [
+		`The migrations in ${options.migrations} are not a complete ordered set:`,
+		...problems.map((p) => `  - ${p}`),
+		"Restore the missing files from version control. Never hand-edit the journal.",
+	].join("\n");
 }
 
 /** The drift problem, formatted: the schema, or a full-text index, changed with no committed migration; null when the migrations match. */
@@ -116,18 +140,17 @@ export function formatDrift(
 	env: NodeJS.ProcessEnv,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
-	const driftAbs = join(cwd, DRIFT_DIR);
-	const configAbs = join(cwd, DRIFT_CONFIG);
-
-	rmSync(driftAbs, { recursive: true, force: true });
-	mkdirSync(driftAbs, { recursive: true });
+	mkdirSync(join(cwd, DB_KIT_DIR), { recursive: true });
+	const scratch = mkdtempSync(join(cwd, DB_KIT_DIR, "drift-"));
+	const driftAbs = join(scratch, "migrations");
+	const configAbs = join(scratch, "drizzle.config.ts");
 	try {
 		if (existsSync(dir)) cpSync(dir, driftAbs, { recursive: true });
 		const before = migrationFiles(driftAbs).length;
 
 		writeDrizzleConfig(configAbs, {
 			schema: "./src/schema/index.ts",
-			out: `./${DRIFT_DIR}`,
+			out: `./${relative(cwd, driftAbs)}`,
 		});
 
 		runDrizzleKit(cwd, ["generate", "--config", configAbs], env, {
@@ -142,8 +165,7 @@ export function formatDrift(
 			? "Schema drift: `src/schema` has changes with no committed migration. Run `slotform db generate` and commit the migration."
 			: null;
 	} finally {
-		rmSync(driftAbs, { recursive: true, force: true });
-		rmSync(configAbs, { force: true });
+		rmSync(scratch, { recursive: true, force: true });
 	}
 }
 
@@ -170,47 +192,33 @@ export function formatDeadTriggers(
 	].join("\n");
 }
 
-/** The first committed migration that fails to build a database from nothing, applied in order to a scratch in-memory sqlite, as `slotform db apply` and a fresh deploy would; null when all apply. */
 export function formatFailedMigration(
 	cwd: string,
 	options: ResolvedDbOptions,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
-	const journaled = readJournal(dir)?.map((e) => `${e.tag}.sql`);
-	const files = (journaled ?? migrationFiles(dir)).filter((f) =>
-		existsSync(join(dir, f)),
-	);
-	if (files.length === 0) return null;
-	const Database = createRequire(import.meta.url)("better-sqlite3");
-	const db = new Database(":memory:");
+	if (migrationFiles(dir).length === 0) return null;
 	try {
-		for (const file of files) {
-			const statements = readFileSync(join(dir, file), "utf-8")
-				.split("--> statement-breakpoint")
-				.map((s) => s.trim())
-				.filter(Boolean);
-			for (const statement of statements) {
-				try {
-					db.exec(statement);
-				} catch (err) {
-					const why = err instanceof Error ? err.message : String(err);
-					return [
-						`Migration ${file} fails to apply to an empty database: ${why}`,
-						`  ${statement.split("\n")[0]?.slice(0, 160)}`,
-						"",
-						"Fix the schema and run `slotform db generate` again, or, for a migration not yet applied anywhere, correct the statement in the file.",
-					].join("\n");
-				}
-			}
-		}
+		applySqliteMigrations(":memory:", dir);
 		return null;
-	} finally {
-		db.close();
+	} catch (err) {
+		const why = err instanceof Error ? err.message : String(err);
+		return [
+			`The committed migrations fail to build a database from nothing: ${why}`,
+			"",
+			"Fix the schema and run `slotform db generate` again, or, for a migration not yet applied anywhere, correct the statement in the file.",
+		].join("\n");
 	}
 }
 
 /** The checks `slotform db check` runs and a d1 deploy refuses on, in that order: each formats its problem, or returns null. */
 export const MIGRATION_CHECKS = [
+	{
+		problem: "incomplete migration set",
+		code: "DB_MIGRATION_SET",
+		pass: "The migrations are a complete ordered set.",
+		run: formatIncompleteSet,
+	},
 	{
 		problem: "drift",
 		code: "DB_DRIFT",

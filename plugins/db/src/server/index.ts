@@ -1,13 +1,8 @@
-import { existsSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RuntimePlugin } from "@slotform/cli/runtime";
-import Database from "better-sqlite3";
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { createClient } from "../sqlite/client.ts";
-import { BUSY_TIMEOUT, WAL } from "../sqlite/pragmas.ts";
+import { applySqliteMigrations } from "../sqlite/migrate.ts";
 
 export default function dbRuntime<
 	TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -34,23 +29,14 @@ export default function dbRuntime<
 	};
 }
 
-/** The node server's boot task: applies the committed migrations (`folder`: the app's own from source, their copy beside the bundle) to the database file the env var `fileVar` names in the env the server boots with, the ones `slotform db apply` would, in the same journal, so the box needs no CLI. */
+/** The node server's boot task: applies the committed migrations (`folder`: the app's own from source, their copy beside the bundle) to the database file the env var `fileVar` names, before the server admits work. A missing journal, an incomplete set or a database migrated by a different history refuses the start. */
 export function migrateSqlite(options: {
 	fileVar: string;
 	folder: URL;
 }): (env: NodeJS.ProcessEnv) => void {
 	return (env) => {
 		const file = env[options.fileVar];
-		const folder = fileURLToPath(options.folder);
-		if (!file || !existsSync(join(folder, "meta", "_journal.json"))) return;
-		mkdirSync(dirname(file), { recursive: true });
-		const sqlite = new Database(file);
-		try {
-			sqlite.pragma(WAL);
-			sqlite.pragma(BUSY_TIMEOUT);
-			migrate(drizzle(sqlite), { migrationsFolder: folder });
-		} finally {
-			sqlite.close();
-		}
+		if (!file) throw new Error(`Missing env var: ${options.fileVar}`);
+		applySqliteMigrations(file, fileURLToPath(options.folder));
 	};
 }

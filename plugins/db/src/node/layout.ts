@@ -39,12 +39,24 @@ export interface Snapshot {
 	views?: Record<string, unknown>;
 }
 
-/** The snapshot drizzle-kit wrote with a journal entry, named by its tag's prefix as drizzle-kit names it; empty where there is none. */
+const snapshotPath = (dir: string, entry: JournalEntry): string =>
+	join(dir, "meta", `${entry.tag.split("_")[0]}_snapshot.json`);
+
 export function readSnapshot(dir: string, entry: JournalEntry): Snapshot {
-	const prefix = entry.tag.split("_")[0];
-	const path = join(dir, "meta", `${prefix}_snapshot.json`);
-	if (!existsSync(path)) return {};
+	const path = snapshotPath(dir, entry);
+	if (!existsSync(path))
+		throw new Error(
+			`${entry.tag} has no snapshot (meta/${entry.tag.split("_")[0]}_snapshot.json): the migration set is incomplete`,
+		);
 	return JSON.parse(readFileSync(path, "utf-8")) as Snapshot;
+}
+
+export function missingSnapshots(dir: string): string[] {
+	return (readJournal(dir) ?? []).flatMap((entry) =>
+		existsSync(snapshotPath(dir, entry))
+			? []
+			: [`${entry.tag} has no snapshot in meta/`],
+	);
 }
 
 /** The newest journal entry's snapshot; empty where there is none. */

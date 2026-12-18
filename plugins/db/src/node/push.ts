@@ -2,6 +2,8 @@ import { createHash, createHmac } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { LOCAL_PERSIST } from "@slotform/cloudflare";
+import { HISTORY_TABLE, migrationSetProblems } from "../sqlite/history.ts";
+import type { MigrationRun } from "../sqlite/migrate.ts";
 import type { ResolvedDbOptions } from "../types.ts";
 import {
 	assertSqliteDriver,
@@ -10,8 +12,7 @@ import {
 } from "./drizzle-kit.ts";
 import {
 	applyFtsLocal,
-	existingFtsNames,
-	ftsTablesFilter,
+	ftsKeepOut,
 	loadFtsDefinitions,
 	migratedFts,
 	pendingFtsMigrations,
@@ -114,18 +115,17 @@ export async function pushSchemaLocal(
 
 		const configPath = join(configDir, "drizzle.config.ts");
 		const fts = loadFtsDefinitions(cwd, env);
-		const ftsNames = new Set([
-			...fts.map((d) => d.name),
-			...(await existingFtsNames(resolve(cwd, dbUrl))),
-		]);
+		const keepOut = ftsKeepOut(resolve(cwd, dbUrl), fts);
 		writeDrizzleConfig(configPath, {
 			schema: "./src/schema/index.ts",
 			dbCredentials: { url: dbUrl },
-			tablesFilter: [`!${MIGRATIONS_TABLE}`, ...ftsTablesFilter([...ftsNames])],
+			tablesFilter: [MIGRATIONS_TABLE, HISTORY_TABLE, ...keepOut].map(
+				(t) => `!${t}`,
+			),
 		});
 
 		runDrizzleKit(cwd, ["push", "--config", configPath], env);
-		await applyFtsLocal(cwd, dbUrl, fts);
+		applyFtsLocal(resolve(cwd, dbUrl), fts);
 	});
 }
 
@@ -137,6 +137,14 @@ export async function generateMigrations(
 ): Promise<Array<{ name: string; sql: string }>> {
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const dir = migrationsDir(cwd, options);
+		const broken = existsSync(dir) ? migrationSetProblems(dir) : [];
+		if (broken.length > 0)
+			throw new Error(
+				[
+					`Not generating over an incomplete migration set in ${dir}:`,
+					...broken.map((p) => `  - ${p}`),
+				].join("\n"),
+			);
 		const existing = new Set(migrationFiles(dir));
 
 		const configDir = join(cwd, DB_KIT_DIR);
@@ -221,31 +229,21 @@ export async function applyMigrationsLocal(
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
-): Promise<void> {
+): Promise<MigrationRun | null> {
+	if (options.dialect === "sqlite") {
+		assertSqliteDriver();
+		const { applySqliteMigrations } = await import("../sqlite/migrate.ts");
+		return applySqliteMigrations(
+			sqliteFile(cwd, options, env, scratch),
+			migrationsDir(cwd, options),
+		);
+	}
+	const databaseName = options.databaseId;
+	if (!databaseName) {
+		throw new Error("Cannot apply local migrations: no databaseId configured");
+	}
 	return withMigrationLock(migrationLockPath(cwd), async () => {
-		if (options.dialect === "sqlite") {
-			assertSqliteDriver();
-			const configDir = join(cwd, DB_KIT_DIR);
-			mkdirSync(configDir, { recursive: true });
-
-			const configPath = join(configDir, "drizzle-migrate.config.ts");
-			writeDrizzleConfig(configPath, {
-				schema: "./src/schema/index.ts",
-				out: options.migrations,
-				dbCredentials: { url: sqliteLocalUrl(cwd, options, env, scratch) },
-			});
-
-			runDrizzleKit(cwd, ["migrate", "--config", configPath], env);
-			return;
-		}
-
-		const databaseName = options.databaseId;
-		if (!databaseName) {
-			throw new Error(
-				"Cannot apply local migrations: no databaseId configured",
-			);
-		}
-
 		migrationsApply(cwd, databaseName, "local", env, scratch);
+		return null;
 	});
 }

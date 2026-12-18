@@ -14,6 +14,8 @@ export const FTS_KEY = Symbol.for(FTS_KEY_NAME);
 
 const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
 
+export const FTS_REGISTRY = "__slotform_fts";
+
 export interface FtsDefinition {
 	name: string;
 	content: string;
@@ -168,9 +170,22 @@ const triggersAndRebuild = (def: FtsDefinition): string[] => [
 	`INSERT INTO ${q(def.name)}(${q(def.name)}) VALUES ('rebuild');`,
 ];
 
+const registryTable = `CREATE TABLE IF NOT EXISTS ${q(FTS_REGISTRY)} (${q("name")} text PRIMARY KEY NOT NULL, ${q("hash")} text NOT NULL);`;
+
+const register = (def: FtsDefinition): string[] => [
+	registryTable,
+	`INSERT INTO ${q(FTS_REGISTRY)}(${q("name")}, ${q("hash")}) VALUES (${str(def.name)}, ${str(def.hash)}) ON CONFLICT(${q("name")}) DO UPDATE SET ${q("hash")} = excluded.${q("hash")};`,
+];
+
+export const ftsUnregister = (name: string): string[] => [
+	registryTable,
+	`DELETE FROM ${q(FTS_REGISTRY)} WHERE ${q("name")} = ${str(name)};`,
+];
+
 const creationStatements = (def: FtsDefinition): string[] => [
 	`${def.create};`,
 	...triggersAndRebuild(def),
+	...register(def),
 ];
 
 const resyncStatements = (def: FtsDefinition): string[] => [
@@ -178,9 +193,8 @@ const resyncStatements = (def: FtsDefinition): string[] => [
 	...triggersAndRebuild(def),
 ];
 
-/** Whether `sql` creates the index's triggers: the insert trigger, the first of the three, stands for them. */
 export const createsFtsTriggers = (sql: string, def: FtsDefinition): boolean =>
-	sql.includes(`CREATE TRIGGER ${q(triggerName(def.name, "ai"))}`);
+	def.triggers.every((t) => sql.includes(t.sql));
 
 const ftsMarker = (def: Pick<FtsDefinition, "name" | "hash">): string =>
 	`-- slotform:fts ${def.name} ${def.hash}`;
@@ -200,11 +214,14 @@ export function ftsMigrationSql(
 	return `${ftsMarker(def)}\n${join([...head, ...creationStatements(def)])}`;
 }
 
+export const ftsDropStatements = (name: string): string[] => [
+	...dropTriggers(name),
+	`DROP TABLE IF EXISTS ${q(name)};`,
+	...ftsUnregister(name),
+];
+
 export function ftsDropMigrationSql(name: string): string {
-	return `${ftsDropMarker(name)}\n${join([
-		...dropTriggers(name),
-		`DROP TABLE IF EXISTS ${q(name)};`,
-	])}`;
+	return `${ftsDropMarker(name)}\n${join(ftsDropStatements(name))}`;
 }
 
 export function ftsResyncSql(def: FtsDefinition): string {
@@ -219,8 +236,8 @@ export function ftsConvergeStatements(
 	const triggersOk = def.triggers.every(
 		(t) => state.triggers.get(t.name) === t.sql,
 	);
-	if (tableOk && triggersOk) return [];
-	if (tableOk) return resyncStatements(def);
+	if (tableOk && triggersOk) return register(def);
+	if (tableOk) return [...resyncStatements(def), ...register(def)];
 	return [
 		...dropTriggers(def.name),
 		`DROP TABLE IF EXISTS ${q(def.name)};`,
@@ -241,6 +258,16 @@ function rowidColumn(
 		const column = columns[explicit];
 		if (!column) {
 			throw new Error(`ftsTable: "${table}" has no column "${explicit}"`);
+		}
+		if (
+			column.dataType !== "number" ||
+			column.columnType !== "SQLiteInteger" ||
+			!column.notNull ||
+			!(column.primary || column.isUnique)
+		) {
+			throw new Error(
+				`ftsTable: the rowid column "${explicit}" of "${table}" must be an integer, not null and unique (\`integer().notNull().unique()\`), so each index row addresses exactly one row`,
+			);
 		}
 		return column.name;
 	}

@@ -821,7 +821,6 @@ const MOTION_DEFAULTS = {
 	lift: 1.02,
 	waitDelay: 400,
 	actDelay: 300,
-	waitMin: 0,
 } satisfies Record<MotionKnobName, number>;
 
 export const DURATION_MS: Record<Duration, number> = {
@@ -852,8 +851,7 @@ export type MotionKnobName =
 	| "press"
 	| "lift"
 	| "waitDelay"
-	| "actDelay"
-	| "waitMin";
+	| "actDelay";
 
 export interface MotionKnob {
 	name: MotionKnobName;
@@ -960,15 +958,6 @@ export const MOTION_KNOBS: readonly MotionKnob[] = [
 		name: "actDelay",
 		cssVar: "--act-delay",
 		default: MOTION_DEFAULTS.actDelay,
-		unit: "ms",
-		min: 0,
-		max: 1000,
-		step: 50,
-	},
-	{
-		name: "waitMin",
-		cssVar: "--wait-min",
-		default: MOTION_DEFAULTS.waitMin,
 		unit: "ms",
 		min: 0,
 		max: 1000,

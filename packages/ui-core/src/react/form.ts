@@ -1,4 +1,3 @@
-import { type UseMutationOptions, useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { drew, type Issue, placed } from "../acts.ts";
 import type {
@@ -59,7 +58,7 @@ type Choices = Datum<PickOptions<string>>;
 interface FormModelBase<P extends ProcedureCall, A> {
 	/** The procedure the form submits: its input schema gives every field its control, its optionality and its issue line. */
 	act: P & {
-		mutationOptions: () => UseMutationOptions<OutputOf<P>, Error, InputOf<P>>;
+		mutationOptions: () => object;
 	};
 	/** The input keys the screen supplies (a scope id, a record id): sent with the input, never drawn. */
 	given?: Partial<InputOf<P>>;
@@ -233,7 +232,9 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 ): FormModel<P, A, E> | { clear: () => void; fields?: undefined } {
 	const port = usePort();
 	const words = useWords();
-	const { mutateAsync: send } = useMutation(props?.act.mutationOptions() ?? {});
+	const send = port.useSend<InputOf<P>, OutputOf<P>>(
+		props?.act.mutationOptions(),
+	);
 	const [draft, setDraft] = useState<Edits>({});
 	const now = useRef(draft);
 	useEffect(() => {

@@ -62,9 +62,11 @@ The refusal's message is `No such <scope>`, the scope's name in plain words: `li
 
 Each scope with a `slug`, the organization included, gets a procedure that resolves a URL's slug
 to its chain: `auth.scope.<name>.bySlug`, taking `{ slug }` for the organization and
-`{ slug, parentId }` below it. It answers the same rows a scoped procedure loads, or `NOT_FOUND`.
+`{ slug, parentId }` below it. It answers the chain of ids, one `<name>Id` per tier from the
+organization down (`{ organizationId, projectId }`), the same keys a scoped procedure takes, or
+`NOT_FOUND`; never the rows or the membership. Read what a page shows through a scoped query.
 The worker's `AppRouter` types it: `AppRouter["auth"]["scope"]` has a key for each scope with a
-`slug`, and each `bySlug` answers `ScopeContext<typeof scope>`.
+`slug`, and each `bySlug` answers `ScopeChain<typeof scope>`.
 It declares `reads` on `member` and on each table of its chain by the table's SQL name, so a
 mutation that declares `writes: ["project"]` refreshes it. A table only a predicate reads is not
 among them.

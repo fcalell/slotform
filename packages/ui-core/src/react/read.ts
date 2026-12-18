@@ -1,12 +1,4 @@
 import {
-	keepPreviousData,
-	skipToken,
-	type UseQueryOptions,
-	useInfiniteQuery,
-	useQueries,
-	useQuery,
-} from "@tanstack/react-query";
-import {
 	createContext,
 	createElement,
 	type ReactNode,
@@ -19,7 +11,6 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { reached } from "../reached.ts";
 import {
 	combine,
 	createFlags,
@@ -34,19 +25,16 @@ import {
 	holdReads,
 	holdsOf,
 	isEnded,
-	isPagesOptions,
 	isSelection,
 	lift,
 	type More,
 	moreOf,
 	NO_HOLDS,
-	type Observed,
 	placeholderData,
 	planFrame,
 	planSelections,
 	type Read,
 	type ReadAnswer,
-	type ReadOptions,
 	type Selection,
 	type WindowState,
 	type WindowView,
@@ -58,45 +46,37 @@ import { usePort } from "./port.ts";
 
 type Unwrap<D> = D extends Selection<infer T> ? T : D;
 
-const optionsOf = (o: Observed): ReadOptions => ({
-	...o.read.options,
-	...(o.standIn && { placeholderData: o.standIn }),
-	...(o.silent && { notifyOnChangeProps: [] }),
-});
-
 export function useSelections<const V extends readonly unknown[]>(
 	values: V,
 ): {
 	readonly [K in keyof V]: Drawn<Unwrap<V[K]>>;
 } {
+	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
-	return useQueries({
-		queries: plan.queries(placeholderData).map(optionsOf),
-		combine: plan.draw,
-	}) as never;
+	return port.useReads(plan.queries(placeholderData), plan.draw) as never;
 }
 
 export function useDrawsFailure(values: readonly unknown[]): void {
+	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
-	useQueries({
-		queries: plan.painted.map((read) =>
-			optionsOf({ read, standIn: heldStandIn, silent: true }),
-		),
-	});
+	port.useReads(
+		plan.painted.map((read) => ({ read, standIn: heldStandIn, silent: true })),
+		NOTHING,
+	);
 }
 
 export function usePainted(values: readonly unknown[]): boolean {
+	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
 	const combine = useMemo(
 		() => (results: readonly ReadAnswer[]) =>
 			plan.draw(results).some((drawn) => drawn.painted),
 		[plan],
 	);
-	return useQueries({
-		queries: plan.queries(placeholderData).map(optionsOf),
-		combine,
-	});
+	return port.useReads(plan.queries(placeholderData), combine);
 }
+
+const NOTHING = () => undefined;
 
 const HoldsContext = createContext<Holds>(NO_HOLDS);
 
@@ -141,10 +121,7 @@ export function useFrameRead<S>(
 		() => holdReads(plan.held ? [plan.held, ...plan.extra] : []),
 		[plan],
 	);
-	const state = useQueries({
-		queries: plan.queries.map(optionsOf),
-		combine: plan.combine,
-	});
+	const state = port.useReads(plan.queries, plan.combine);
 	const retry = () => (plan.held ? port.retry(plan.held) : Promise.resolve());
 	return { state, retry, holding: plan.held !== undefined, flags, holds };
 }
@@ -231,45 +208,24 @@ function rowsOf(state: WindowState): unknown[] {
 	return rows;
 }
 
-const IDLE: UseQueryOptions = {
-	queryKey: ["slotform", "window", "idle"],
-	queryFn: skipToken,
-};
-
 function useWindowState(read: Read<unknown> | undefined): {
 	state: WindowState | undefined;
 	kept: boolean;
 } {
-	const options = read?.options ?? IDLE;
-	if (isPagesOptions(options)) {
-		throw new Error(
-			`The read ${read?.key} is a pages read, so it has no window.`,
-		);
+	if (read && read.kind !== "window") {
+		throw new Error(`The read ${read.key} is not a window read.`);
 	}
-	const query = useQuery({
-		...options,
-		enabled: false,
-		placeholderData: keepPreviousData,
-	});
-	const state: WindowState | undefined = query.data;
-	return { state, kept: query.isPlaceholderData };
+	return usePort().useWindowState(read);
 }
 
 /** A pages read's next page, observed without fetching by mounting. */
 export function useNextPage(read: Read<unknown>): More {
-	const { options } = read;
-	if (!isPagesOptions(options)) {
+	if (read.kind !== "pages") {
 		throw new Error(
 			`The read ${read.key} is not a pages read, so it has no next page.`,
 		);
 	}
-	const query = useInfiniteQuery({ ...options, enabled: false });
-	return {
-		next: query.hasNextPage,
-		fetching: query.isFetchingNextPage,
-		failed: query.isFetchNextPageError,
-		fetch: () => query.fetchNextPage(),
-	};
+	return usePort().useNextPage(read);
 }
 
 /** A collection's side of a window read: the same query the frame holds and the leaf draws, observed with the previous query's data kept until the new one has a first page (a changed input is a new key; the old rows stay drawn). */
@@ -313,7 +269,7 @@ export function useWindowMore(read: Read<unknown>): More {
 		setPending(true);
 		setFailed(false);
 		try {
-			await port.ensurePages(read, [reached(state)]);
+			await port.extend(read);
 		} catch {
 			setFailed(true);
 		} finally {

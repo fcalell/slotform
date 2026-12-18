@@ -187,6 +187,20 @@ export class Page {
 		this.failures.push(`${this.label}: ${line}`);
 	}
 
+	review(remaining: number): boolean {
+		for (const dialog of this.tab.dialogs)
+			this.report(`${dialog}: dismissed, never accepted`);
+		const { writes } = this.tab;
+		if (writes.length === 0) return false;
+		const wrote = `wrote ${writes.join(", ")}`;
+		if (remaining === 0) this.notes.push(`${this.label}: ${wrote}`);
+		else
+			this.report(
+				`${wrote}; the ${remaining} remaining size${remaining === 1 ? "" : "s"} did not run, so the write is not replayed`,
+			);
+		return true;
+	}
+
 	get label(): string {
 		return `${this.width}px ${this.mode}`;
 	}
@@ -261,25 +275,27 @@ export async function shoot(
 	await withLease(env, async (lease) => {
 		const scope = await lease.context();
 		await signIn(scope, app);
-		for (const mode of modes) {
-			for (const width of widths) {
-				const page = await Page.open(scope, app, width, mode);
-				pages.push(page);
-				await closeAfter(page.tab, async () => {
-					for (const route of routes) {
-						try {
-							await page.goto(route);
-							await page.shoot(routeSlug(route));
-							if (open) {
-								await page.open(open);
-								await page.shoot(routeSlug(route), open);
-							}
-						} catch (error) {
-							page.report(`${route}: ${messageOf(error)}`);
+		const each = modes.flatMap((mode) =>
+			widths.map((width) => ({ width, mode })),
+		);
+		for (const [index, { width, mode }] of each.entries()) {
+			const page = await Page.open(scope, app, width, mode);
+			pages.push(page);
+			await closeAfter(page.tab, async () => {
+				for (const route of routes) {
+					try {
+						await page.goto(route);
+						await page.shoot(routeSlug(route));
+						if (open) {
+							await page.open(open);
+							await page.shoot(routeSlug(route), open);
 						}
+					} catch (error) {
+						page.report(`${route}: ${messageOf(error)}`);
 					}
-				});
-			}
+				}
+			});
+			if (page.review(each.length - index - 1)) break;
 		}
 	});
 	printRun("slotform screens shoot", pages);
