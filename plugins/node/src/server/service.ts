@@ -20,6 +20,8 @@ export interface ServiceContext {
 	jobContext: Register extends { jobContext: infer TContext }
 		? () => Promise<TContext>
 		: (() => ReturnType<NodeWorker["jobContext"]>) | null;
+	/** Runs an operation by its dotted name as the caller in `context`, through the same policy a request gets (`jobContext()` for the job's own authority); null without a worker. */
+	call: NodeWorker["callByName"] | null;
 	/** Aborts when the server stops, including a stop that interrupts this service's own start. */
 	signal: AbortSignal;
 	/** Hands a resource to the server the moment it is acquired: it is released once, in reverse order, when the server stops or a later start step fails. */

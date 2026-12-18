@@ -8,7 +8,7 @@ import type {
 import type { Context } from "hono";
 import type { z } from "zod";
 import { type Credential, delegated } from "../credential.ts";
-import { descriptorOf, type Executor } from "../execute.ts";
+import type { Executor } from "../execute.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type { OperationDescriptor, Outcome } from "../operation.ts";
 import { inputJsonSchema, type JsonSchema } from "../schema.ts";
@@ -159,7 +159,8 @@ export function buildMcpTools(executor: Executor): Map<string, McpTool> {
 			);
 		}
 		try {
-			const descriptor = descriptorOf(definition);
+			const descriptor = executor.describe(name);
+			if (!descriptor) throw new Error("has no JSON Schema form");
 			const inputSchema = inputJsonSchema(
 				descriptor.input,
 			) as Tool["inputSchema"];

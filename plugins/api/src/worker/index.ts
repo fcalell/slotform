@@ -66,6 +66,12 @@ export interface WorkerExport<
 		input: TInput,
 		options: { context: Record<string, unknown>; submission?: string },
 	): Promise<Outcome<TOutput, TDecision>>;
+	/** Runs the operation named `name` directly, as `call` does, for code that holds a stored call's dotted name rather than its definition. An unknown name refuses as unknown. */
+	callByName(
+		name: string,
+		input: unknown,
+		options: { context: Record<string, unknown>; submission?: string },
+	): Promise<Outcome>;
 	_router: TRouter;
 }
 
@@ -638,6 +644,12 @@ function createAppBuilder<
 						submission: options.submission ?? null,
 					})) as never;
 				},
+				callByName: (name, input, options) =>
+					executor.execute(name, input, {
+						context: options.context,
+						via: "direct",
+						submission: options.submission ?? null,
+					}),
 				...(queueRun
 					? {
 							queue: async (batch: JobBatch, env: unknown, ctx: unknown) =>
