@@ -382,10 +382,18 @@ export const node = plugin("node", {
 			}
 			const port = await ctx.resolve(self.slots.serverPort);
 			const env = devEnv(await ctx.resolve(api.slots.env), ctx.env);
+			const entry = `${GENERATED_DIR}/server.ts`;
+			const watched = [
+				...((await ctx.fileExists("src")) ? ["src"] : []),
+				entry,
+				...((await ctx.resolve(api.slots.workerSource)) === null
+					? []
+					: [`${GENERATED_DIR}/worker.ts`]),
+			];
 			return {
 				name: "node",
 				command: "node",
-				args: ["--watch", `${GENERATED_DIR}/server.ts`],
+				args: [...watched.map((path) => `--watch-path=${path}`), entry],
 				defaultPort: port,
 				readyPattern: new RegExp(READY_LINE),
 				env,

@@ -113,6 +113,7 @@
 		"@orpc/server": "^1.16.2",
 		"@react-native-google-signin/google-signin": "^17.0.0",
 		"@slotform/cloudflare": "workspace:^",
+		"@slotform/expo": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"better-auth": "1.7.25",
@@ -127,6 +128,9 @@
 			"optional": true
 		},
 		"@slotform/cloudflare": {
+			"optional": true
+		},
+		"@slotform/expo": {
 			"optional": true
 		},
 		"@slotform/react": {
@@ -153,6 +157,7 @@
 		"@orpc/server": "^1.16.2",
 		"@react-native-google-signin/google-signin": "^17.0.0",
 		"@slotform/cloudflare": "workspace:^",
+		"@slotform/expo": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",

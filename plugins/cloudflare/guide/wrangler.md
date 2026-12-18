@@ -47,8 +47,10 @@ prefix it with `../`.
 `.dev.vars` at the root holds the dev values: every declared env var at its dev default, auth's
 `AUTH_SECRET` and `APP_URL` among them. It is yours to edit, and gitignored.
 Generate only appends what it lacks (a var declared since) and mirrors the file into
-`.slotform/.dev.vars`, where wrangler reads it: after an edit, run `slotform generate` or restart
-`pnpm dev`. A var your own code reads is declared with
+`.slotform/dev.vars`, which `slotform dev` hands to `wrangler dev` with `--env-file`: after an edit, run
+`slotform generate` or restart `pnpm dev`. Nothing sits beside the generated `wrangler.toml` under the
+name wrangler looks for, so `wrangler dev --config .slotform/wrangler.toml` run by hand reads no dev
+value: a secret it needs comes from the shell, as in production. A var your own code reads is declared with
 `api({ env: [{ name, devDefault }] })`, never added to `.dev.vars` alone: the generated
 `wrangler.toml` lists the declared names under `[secrets] required` (and in every `[env.<name>]`),
 so wrangler loads only those from `.dev.vars`, and `slotform dev` passes `SLOTFORM_DEV` itself. The
