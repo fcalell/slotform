@@ -39,6 +39,7 @@ import {
 import { isNode, READ_KEYS, type ReadKey } from "./read-keys.ts";
 
 const WINDOW_PAGES = 24;
+const PAGE_REQUESTS = 2;
 const RETRY_AFTER = 2000;
 
 const idOf = (row: unknown): unknown =>
@@ -84,6 +85,23 @@ interface Loads {
 	controller: AbortController;
 	running: Map<number, Promise<void>>;
 	failedAt: Map<number, number>;
+	active: number;
+	queue: (() => void)[];
+	wanted: ReadonlySet<number>;
+}
+
+function slot(loads: Loads): Promise<void> {
+	if (loads.active < PAGE_REQUESTS) {
+		loads.active++;
+		return Promise.resolve();
+	}
+	return new Promise((take) => loads.queue.push(take));
+}
+
+function free(loads: Loads): void {
+	const next = loads.queue.shift();
+	if (next) next();
+	else loads.active--;
 }
 
 const loading = new WeakMap<QueryClient, Map<string, Loads>>();
@@ -99,6 +117,9 @@ function loadsOf(client: QueryClient, hash: string, generation: number): Loads {
 		controller: new AbortController(),
 		running: new Map(),
 		failedAt: new Map(),
+		active: 0,
+		queue: [],
+		wanted: new Set(),
 	};
 	all.set(hash, fresh);
 	return fresh;
@@ -124,6 +145,8 @@ function ask(
 	const pages = want.extend ? [state.reach] : want.pages;
 	const shown = want.extend ? state.visible : want.pages;
 	const loads = loadsOf(client, read.key, state.generation);
+	if (!want.extend) loads.wanted = new Set(want.pages);
+	const still = (at: number) => want.extend || loads.wanted.has(at);
 	const land = (at: number, rows: readonly unknown[]) => {
 		const now = client.getQueryData<WindowState>(queryKey);
 		if (!now || now.generation !== state.generation) return;
@@ -149,8 +172,17 @@ function ask(
 					return Promise.reject(new Error(`Page ${at} failed`));
 				}
 				const { signal } = loads.controller;
-				const load = page(at * state.size, signal)
+				const load = slot(loads)
+					.then(async () => {
+						try {
+							if (signal.aborted || !still(at)) return undefined;
+							return await page(at * state.size, signal);
+						} finally {
+							free(loads);
+						}
+					})
 					.then((answer) => {
+						if (!answer) return;
 						loads.failedAt.delete(at);
 						if (signal.aborted) return;
 						const now = client.getQueryData<WindowState>(queryKey);
@@ -177,7 +209,7 @@ function ask(
 	).then(() => undefined);
 }
 
-/** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer; a page that lands after the answer was replaced is dropped. */
+/** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer, at most two at a time per read: a page still waiting for its turn when the scroller has moved past it is never asked, and a page that lands after the answer was replaced is dropped. */
 export function ensurePages(
 	client: QueryClient,
 	read: Read<unknown>,
