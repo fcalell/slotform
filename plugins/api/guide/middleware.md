@@ -48,7 +48,7 @@ export default createMiddleware(async (c, next) => {
 
 ## Request headers
 
-Expo's version gate reads only `x-slotform-client-build` and `x-slotform-client-platform`, so a
+The version gate (`api({ minNativeBuild })`) reads only `x-slotform-client-build` and `x-slotform-client-platform`, so a
 build stamping other names is never walled. Ship a release that stamps the current names before
 raising a floor. A response carries no cache headers: what a query reads and a mutation writes
 travels in the generated schema.

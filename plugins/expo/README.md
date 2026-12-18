@@ -22,15 +22,14 @@ options and the root files; [`builds.md`](./guide/builds.md), the commands and `
 [`phone-capture.md`](./guide/phone-capture.md), capturing a phone screen;
 [`api-client.md`](./guide/api-client.md), `src/lib/api.ts`;
 [`native-auth.md`](./guide/native-auth.md), signing in on the phone; and
-[`version-gate.md`](./guide/version-gate.md), `minNativeBuild`.
+[`version-gate.md`](./guide/version-gate.md), the update wall over `api({ minNativeBuild })`.
 
 ## Exports
 
 | Subpath | Purpose |
 |---------|---------|
 | `@slotform/expo` | `expo()`, `ExpoOptions`, `sdkVersions()` |
-| `@slotform/expo/client` | `createVersionGatedFetch()`, `onUpdateRequired()` |
-| `@slotform/expo/version-gate` | `versionGate()` |
+| `@slotform/expo/client` | `createDestinations()`, `DestinationRoot`, `useDestination()`, `useUpdateRequired()`, `DestinationLeft` |
 
 ## License
 

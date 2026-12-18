@@ -108,52 +108,50 @@ function dedupeMetroRequires(specs: MetroRequireSpec[]): MetroRequireSpec[] {
 	}));
 }
 
-function renderConfigPlugin(plugin: ExpoConfigPlugin): string {
-	const value =
-		plugin.options === undefined ? plugin.name : [plugin.name, plugin.options];
-	return renderJsLiteral(value, "\t\t");
+function configPluginValue(plugin: ExpoConfigPlugin): unknown {
+	return plugin.options === undefined
+		? plugin.name
+		: [plugin.name, plugin.options];
 }
 
 export function aggregateExpoConfig(payload: CodegenExpoConfigPayload): string {
-	const props: string[] = [
-		`\tname: ${JSON.stringify(payload.name)},`,
-		`\tslug: ${JSON.stringify(payload.slug)},`,
-		`\tscheme: ${JSON.stringify(payload.scheme)},`,
-		`\tversion: "1.0.0",`,
-		`\torientation: "portrait",`,
-		`\tuserInterfaceStyle: "automatic",`,
-		`\tios: {`,
-		`\t\tsupportsTablet: false,`,
-		`\t\tbundleIdentifier: ${JSON.stringify(payload.bundleIdentifier)},`,
-		...(payload.appStoreId === undefined
-			? []
-			: [
-					`\t\tappStoreUrl: ${JSON.stringify(`https://apps.apple.com/app/id${payload.appStoreId}`)},`,
-				]),
-		`\t},`,
-		`\tandroid: {`,
-		`\t\tpackage: ${JSON.stringify(payload.androidPackage)},`,
-		`\t\tplayStoreUrl: ${JSON.stringify(`https://play.google.com/store/apps/details?id=${payload.androidPackage}`)},`,
-		`\t},`,
-	];
-
-	const pluginLines = payload.plugins.map(
-		(p) => `\t\t${renderConfigPlugin(p)},`,
-	);
-	props.push(`\tplugins: [`, ...pluginLines, `\t],`);
-
-	const body = [
+	const { identity } = payload;
+	const owned = {
+		name: identity.name,
+		slug: identity.slug,
+		scheme: identity.scheme,
+	};
+	const defaults = {
+		version: "1.0.0",
+		orientation: "portrait",
+		userInterfaceStyle: "automatic",
+	};
+	return [
 		CONFIG_BANNER,
 		"",
-		'/** @type {import("expo/config").ExpoConfig} */',
-		"const config = {",
-		...props,
-		"};",
+		`const identity = ${renderJsLiteral(owned, "")};`,
+		`const defaults = ${renderJsLiteral(defaults, "")};`,
+		`const plugins = ${renderJsLiteral(payload.plugins.map(configPluginValue), "")};`,
 		"",
-		"module.exports = config;",
+		'/** @type {(ctx: { config: import("expo/config").ExpoConfig }) => import("expo/config").ExpoConfig} */',
+		"module.exports = ({ config }) => ({",
+		"\t...defaults,",
+		"\t...config,",
+		"\t...identity,",
+		"\tios: {",
+		"\t\tsupportsTablet: false,",
+		"\t\t...config.ios,",
+		`\t\tbundleIdentifier: ${JSON.stringify(identity.bundleIdentifier)},`,
+		"\t},",
+		"\tandroid: {",
+		`\t\tplayStoreUrl: ${JSON.stringify(`https://play.google.com/store/apps/details?id=${identity.androidPackage}`)},`,
+		"\t\t...config.android,",
+		`\t\tpackage: ${JSON.stringify(identity.androidPackage)},`,
+		"\t},",
+		"\tplugins: [...(config.plugins ?? []), ...plugins],",
+		"});",
+		"",
 	].join("\n");
-
-	return body;
 }
 
 function requireContextCall(appContextPath: string): TsExpression {

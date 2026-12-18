@@ -1,8 +1,8 @@
 # The phone app's config
 
 `expo()` in `slotform.config.ts` makes the app a phone app: `slotform generate` writes its Metro config,
-its Expo app config, its entry and its route types into `.slotform/`. Every native setting is an
-`expo()` option; the root files only point Expo at the generated ones.
+its Expo app config, its entry, its route types and its server wiring into `.slotform/`. The app's identity is `app.json`,
+which is yours; every other native setting is an `expo()` option.
 
 ## Options
 
@@ -10,16 +10,12 @@ its Expo app config, its entry and its route types into `.slotform/`. Every nati
 | --- | --- | --- |
 | `port` | `8081` | The Metro dev server's port. |
 | `routes` | `{ appDir: "src/app" }` | The expo-router directory. `false` turns file routing off: no entry, no route types, and the app owns its own entry. |
-| `scheme` | the slug of `app.name` | The deep-link and OAuth redirect scheme. |
 | `easProfiles` | `["development", "preview", "production"]` | The EAS build profiles, matching `eas.json`. |
 | `updateChannel` | `"production"` | The default EAS Update channel. |
 | `configPlugins` | `[]` | Expo config plugins for native modules: `{ name, options?, dependencies? }`. |
-| `minNativeBuild` | both platforms `0` | The oldest native build the API serves; see [version gate](./version-gate.md). |
-| `appStoreId` | none | The numeric App Store id; the update wall's iOS store link ([the update wall](./version-gate.md#the-update-wall)). |
 
 ```ts
 expo({
-  scheme: "acme",
   configPlugins: [
     {
       name: "expo-camera",
@@ -36,21 +32,28 @@ A native module reaches the app only through `configPlugins`: `name` is the conf
 set up, `slotform generate` writes the config plugin but not the dependency: install the package too. A new
 config plugin takes a new native build.
 
-## What the app config holds
+## The app's identity
 
-`.slotform/app.config.cjs` carries `app.name` as the name, its slug, the scheme, version `1.0.0`,
-portrait orientation, `userInterfaceStyle: "automatic"` and phone-only iOS
-(`supportsTablet: false`). The iOS bundle
-identifier and the Android package are `app.domain` reversed plus the slug (`example.com` and
-`my-app` give `com.example.myapp`); when the domain's last label already is the slug, the slug is
-not repeated (`acme.app` and `acme` give `app.acme`). The store URLs are the Android package's Play
-Store page and, with `appStoreId`, the App Store page. `expo-router` is always the first config
-plugin while routing is on.
+`slotform init` (or `slotform add expo`) writes `app.json` once from `app.name` and `app.domain`:
+the name, the slug, the scheme (the slug), version `1.0.0`, portrait orientation,
+`userInterfaceStyle: "automatic"`, phone-only iOS (`supportsTablet: false`), and the iOS bundle
+identifier and Android package, `app.domain` reversed plus the slug (`example.com` and `my-app` give
+`com.example.myapp`; when the domain's last label already is the slug, it is not repeated). From then
+on it is the app's: renaming `app.name` or moving `app.domain` changes no identity a store, a deep
+link or a signed-in phone holds. Change one by editing `app.json`, deliberately.
+
+`.slotform/app.config.cjs` takes `app.json` as Expo passes it, keeps everything in it, fills the
+fields above that it lacks (an app made before `app.json` keeps the derived ones), adds the Play Store
+URL of the Android package unless `app.json` sets one, and appends the config plugins, `expo-router`
+first while routing is on. The update wall's iOS store link is `ios.appStoreUrl` in `app.json`, set
+once the app has an App Store record. The scheme is also what the server trusts for the phone's
+sign-in redirects.
 
 ## The root files
 
 `slotform init` (or `slotform add expo`) writes these once; `slotform remove expo` deletes them.
 
+- `app.json` is yours: the identity above.
 - `app.config.ts` and `metro.config.js` re-export `.slotform/app.config.cjs` and
   `.slotform/metro.config.cjs`. Leave them as they are: change the config through `expo()`.
 - `babel.config.cjs` holds `babel-preset-expo`, which carries the transform the entry's

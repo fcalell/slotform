@@ -4,7 +4,6 @@ import { api } from "@slotform/api";
 import type { ContributionCtx } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
 import type {
-	MiddlewareSpec,
 	ProviderSpec,
 	ScaffoldSpec,
 	TsImportSpec,
@@ -12,19 +11,20 @@ import type {
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { writeOutput } from "@slotform/cli/outputs";
 import type { GeneratedFile } from "@slotform/cli/specs";
-import { cloudflare } from "@slotform/cloudflare";
 import { z } from "zod";
 import {
 	aggregateEntry,
 	aggregateExpoConfig,
 	aggregateMetroConfig,
+	GENERATED_LINE,
 } from "./node/codegen.ts";
 import {
-	appSlug,
-	buildBundleId,
-	deepLinkScheme,
-	versionGateDataset,
-} from "./node/names.ts";
+	type AppIdentity,
+	appIdentity,
+	derivedIdentity,
+	IDENTITY_FILE,
+	identityScaffold,
+} from "./node/identity.ts";
 import {
 	hasNotFoundRoute,
 	NOT_FOUND_FILE,
@@ -38,7 +38,6 @@ import {
 	type MetroRequireSpec,
 	type MetroWrapperSpec,
 } from "./types.ts";
-import { VERSION_GATE_METRICS_BINDING } from "./version-gate-shared.ts";
 
 const SOURCE = "expo";
 
@@ -74,16 +73,8 @@ export function sdkVersions(names: readonly string[]): Record<string, string> {
 	);
 }
 
-function versionGateFloors(
-	minNativeBuild: { ios?: number; android?: number } | undefined,
-): { ios: number; android: number } | undefined {
-	const ios = minNativeBuild?.ios ?? 0;
-	const android = minNativeBuild?.android ?? 0;
-	if (!minNativeBuild || (ios === 0 && android === 0)) return undefined;
-	return { ios, android };
-}
-
 const ENTRY_ARTIFACT = `${GENERATED_DIR}/entry.tsx`;
+const NATIVE_ARTIFACT = `${GENERATED_DIR}/native.ts`;
 
 const EXPO_ENV_ARTIFACT = `${GENERATED_DIR}/expo-env.d.ts`;
 const ROUTES_ARTIFACT = `${GENERATED_DIR}/routes.d.ts`;
@@ -185,26 +176,67 @@ const metroConfig = slot.derived({
 		aggregateMetroConfig({ requires: inp.requires, wrappers: inp.wrappers }),
 });
 
+const identity = slot.derived({
+	source: SOURCE,
+	name: "identity",
+	compute: (_inp, ctx): Promise<AppIdentity> => appIdentity(ctx),
+});
+
 const expoConfig = slot.derived({
 	source: SOURCE,
 	name: "expoConfig",
-	inputs: { plugins: expoConfigPlugins, pagesDir: routesPagesDir },
-	compute: (inp, ctx: ContributionCtx<ExpoOptions>): string | null => {
-		const slug = appSlug(ctx.app.name);
-		const routesEnabled = inp.pagesDir !== null;
-		const bundleId = buildBundleId(ctx.app.domain, slug);
-		const basePlugins: ExpoConfigPlugin[] = routesEnabled
-			? [{ name: "expo-router" }, ...inp.plugins]
-			: inp.plugins;
-		return aggregateExpoConfig({
-			name: ctx.app.name,
-			slug,
-			scheme: deepLinkScheme(ctx),
-			bundleIdentifier: bundleId,
-			androidPackage: bundleId,
-			appStoreId: ctx.options.appStoreId,
-			plugins: basePlugins,
-		});
+	inputs: { plugins: expoConfigPlugins, pagesDir: routesPagesDir, identity },
+	compute: (inp): string =>
+		aggregateExpoConfig({
+			identity: inp.identity,
+			plugins:
+				inp.pagesDir === null
+					? inp.plugins
+					: [{ name: "expo-router" }, ...inp.plugins],
+		}),
+});
+
+const nativeSource = slot.derived({
+	source: SOURCE,
+	name: "nativeSource",
+	inputs: {
+		identity,
+		prefix: api.slots.rpcPrefix,
+		targets: api.slots.devTargetOrigins,
+	},
+	compute: (inp): string => {
+		if (inp.targets.length > 1) {
+			throw new Error(
+				`expo: the app has more than one server target in dev (${inp.targets.join(", ")}), so the phone's default server is ambiguous.`,
+			);
+		}
+		const fallback = inp.targets[0];
+		return [
+			`${GENERATED_LINE}`,
+			'import { createDestinations, type Destination } from "@slotform/expo/client";',
+			"",
+			`export const scheme = ${JSON.stringify(inp.identity.scheme)};`,
+			"",
+			fallback === undefined
+				? [
+						"const origin = process.env.EXPO_PUBLIC_API_URL;",
+						"if (!origin) {",
+						'\tthrow new Error("Set EXPO_PUBLIC_API_URL to the origin of the server the app talks to.");',
+						"}",
+					].join("\n")
+				: `const origin = process.env.EXPO_PUBLIC_API_URL ?? ${JSON.stringify(fallback)};`,
+			"",
+			"export const destinations = createDestinations(origin);",
+			"",
+			"export function rpcUrl(destination: Destination): string {",
+			`\treturn \`\${destination.origin}${inp.prefix}\`;`,
+			"}",
+			"",
+			"export function authStoragePrefix(destination: Destination): string {",
+			`\treturn \`\${scheme}.\${destination.key}\`;`,
+			"}",
+			"",
+		].join("\n");
 	},
 });
 
@@ -296,7 +328,7 @@ export const expo = plugin("expo", {
 		{
 			page: "api-client",
 			trigger:
-				"Calling the API from the phone, or editing `src/lib/api.ts` or `EXPO_PUBLIC_API_URL`",
+				"Calling the API from the phone, switching its server, or editing `src/lib/api.ts` or `EXPO_PUBLIC_API_URL`",
 		},
 		{
 			page: "native-auth",
@@ -305,7 +337,7 @@ export const expo = plugin("expo", {
 		{
 			page: "version-gate",
 			trigger:
-				"Shipping an API change that old phone builds cannot handle (`minNativeBuild`), or the update wall",
+				"Shipping an API change that old phone builds cannot handle (`api({ minNativeBuild })`), or the update wall",
 		},
 	],
 
@@ -322,7 +354,9 @@ export const expo = plugin("expo", {
 		easBuildProfiles,
 		easUpdateChannel,
 		metroConfig,
+		identity,
 		expoConfig,
+		nativeSource,
 		entrySource,
 		routesDtsSource,
 	},
@@ -431,70 +465,19 @@ export const expo = plugin("expo", {
 	},
 
 	contributes: (self) => [
-		api.slots.nativeScheme.contribute(() => deepLinkScheme(self)),
+		api.slots.nativeScheme.contribute(
+			async (ctx) => (await ctx.resolve(self.slots.identity)).scheme,
+		),
 
 		api.slots.devCorsOrigins.contribute(async (ctx) => {
 			const port = await ctx.resolve(self.slots.devServerPort);
 			return `http://localhost:${port}`;
 		}),
 
-		api.slots.middlewareEntries.contribute(
-			async (ctx): Promise<MiddlewareSpec | undefined> => {
-				const floors = versionGateFloors(self.options.minNativeBuild);
-				if (!floors) return undefined;
-				const { ios, android } = floors;
-				const prefixes = await ctx.resolve(api.slots.routePrefixes);
-				return {
-					imports: [
-						{
-							source: "@slotform/expo/version-gate",
-							named: ["versionGate"],
-						},
-					],
-					call: {
-						kind: "call",
-						callee: { kind: "identifier", name: "versionGate" },
-						args: [
-							{
-								kind: "object",
-								properties: [
-									{ key: "ios", value: { kind: "number", value: ios } },
-									{
-										key: "android",
-										value: { kind: "number", value: android },
-									},
-									{
-										key: "prefixes",
-										value: {
-											kind: "array",
-											items: prefixes.map((prefix) => ({
-												kind: "string" as const,
-												value: prefix,
-											})),
-										},
-									},
-								],
-							},
-						],
-					},
-					phase: "after-cors",
-					order: 0,
-				};
-			},
-		),
-
-		cloudflare.slots.bindings.contribute((ctx) => {
-			if (!versionGateFloors(self.options.minNativeBuild)) return undefined;
-			return {
-				kind: "analytics_engine",
-				binding: VERSION_GATE_METRICS_BINDING,
-				dataset: versionGateDataset(ctx.app.name),
-			};
-		}),
-
 		emitArtifact(`${GENERATED_DIR}/metro.config.cjs`, self.slots.metroConfig),
 		emitArtifact(`${GENERATED_DIR}/app.config.cjs`, self.slots.expoConfig),
 		emitArtifact(ENTRY_ARTIFACT, self.slots.entrySource),
+		emitArtifact(NATIVE_ARTIFACT, self.slots.nativeSource),
 		emitArtifact(ROUTES_ARTIFACT, self.slots.routesDtsSource),
 
 		cliSlots.artifactFiles.contribute(
@@ -550,6 +533,31 @@ export const expo = plugin("expo", {
 		),
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("app.config.ts.template", "app.config.ts"),
+		),
+		cliSlots.initScaffolds.contribute(
+			(ctx): ScaffoldSpec => ({
+				content: identityScaffold(derivedIdentity(ctx.app)),
+				target: IDENTITY_FILE,
+				plugin: SOURCE,
+			}),
+		),
+		self.slots.providers.contribute(
+			(): ProviderSpec => ({
+				imports: [
+					{ source: "@slotform/expo/client", named: ["DestinationRoot"] },
+					{ source: "./native.ts", named: ["destinations"] },
+				],
+				wrap: {
+					identifier: "DestinationRoot",
+					props: [
+						{
+							name: "destinations",
+							value: { kind: "identifier", name: "destinations" },
+						},
+					],
+				},
+				order: -1,
+			}),
 		),
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("babel.config.cjs.template", "babel.config.cjs"),

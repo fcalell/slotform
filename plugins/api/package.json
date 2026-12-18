@@ -50,6 +50,10 @@
 			"types": "./dist/wire.d.ts",
 			"default": "./dist/wire.js"
 		},
+		"./version-gate": {
+			"types": "./dist/worker/version-gate.d.ts",
+			"default": "./dist/worker/version-gate.js"
+		},
 		"./query-invalidation": {
 			"types": "./dist/query-invalidation.d.ts",
 			"default": "./dist/query-invalidation.js"

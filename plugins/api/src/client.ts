@@ -125,9 +125,7 @@ export function createClient<TRouter>(
 
 	const client = createORPCClient<RouterClient<TRouter>>(link);
 
-	if (getRegisteredApiClient() === undefined) {
-		registerApiClient(client);
-	}
+	registerApiClient(client);
 
 	return client;
 }

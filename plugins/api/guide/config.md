@@ -12,6 +12,7 @@ origin.
 | `env` | `[]` | The env vars your own worker code reads, each `{ name, devDefault, validate? }` |
 | `entities` | `[]` | The names of state your app keeps outside the database, for `reads` / `writes` to type |
 | `server` | none | A client app: the path from this app's root to the Slotform app it talks to (`"../server"`), for a web or native app that owns no worker. See [A client of another app's server](#a-client-of-another-apps-server) |
+| `minNativeBuild` | none | The oldest native build per platform (`{ ios, android }`, each `0` by default) the RPC endpoint serves; below it a phone gets `426`. See the Expo guide `version-gate.md` (`node_modules/@slotform/expo/guide/version-gate.md`) |
 
 ## Env vars
 

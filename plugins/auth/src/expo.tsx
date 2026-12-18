@@ -7,17 +7,20 @@ type ExpoClientStorage = NonNullable<
 	Parameters<typeof expoClient>[0]
 >["storage"];
 
+/** One server's auth client. A phone that talks to several servers builds one per server, each with that server's `storagePrefix` (`${scheme}.${destination.key}`) and `fetch` (`destination.fetch`), so one server's session is never sent to another. */
 export interface AuthClientConfig {
-	baseURL: string | (() => string);
+	baseURL: string;
 	scheme: string;
 	storage: ExpoClientStorage;
 	storagePrefix?: string;
 	cookiePrefix?: string;
+	fetch?: typeof globalThis.fetch;
 }
 
-function build(config: AuthClientConfig, baseURL: string) {
+function build(config: AuthClientConfig) {
 	return createBetterAuthClient({
-		baseURL,
+		baseURL: config.baseURL,
+		fetchOptions: { customFetchImpl: config.fetch ?? globalThis.fetch },
 		plugins: [
 			expoClient({
 				scheme: config.scheme,
@@ -33,22 +36,7 @@ function build(config: AuthClientConfig, baseURL: string) {
 export type AuthClient = ReturnType<typeof build>;
 
 export function createAuthClient(config: AuthClientConfig): AuthClient {
-	const { baseURL } = config;
-	if (typeof baseURL === "string") return build(config, baseURL);
-	let at: string | undefined;
-	let current: AuthClient | undefined;
-	const now = (): AuthClient => {
-		const url = baseURL();
-		if (current === undefined || url !== at) {
-			at = url;
-			current = build(config, url);
-		}
-		return current;
-	};
-	return new Proxy({} as AuthClient, {
-		get: (_, key) => Reflect.get(now(), key),
-		has: (_, key) => Reflect.has(now(), key),
-	});
+	return build(config);
 }
 
 const AuthClientContext = createContext<AuthClient | null>(null);
