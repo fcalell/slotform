@@ -61,12 +61,14 @@ interface KitApi {
 const MARK = "@@slotform-schema@@";
 
 const LOADER = `
-const [schemaUrl, ormUrl, coreUrl, ftsKey, kitApi] = process.argv.slice(1);
+const [schemaUrl, ormUrl, coreUrl, ftsKey, kitApi, ownedJson] = process.argv.slice(1);
 const mod = await import(schemaUrl);
+const owned = new Set();
+for (const spec of JSON.parse(ownedJson)) for (const value of Object.values(await import(spec))) owned.add(value);
 const { is } = await import(ormUrl);
 const { SQLiteTable, SQLiteView } = await import(coreUrl);
 const entities = Object.entries(mod)
-	.filter(([, value]) => is(value, SQLiteTable) || is(value, SQLiteView))
+	.filter(([, value]) => !owned.has(value) && (is(value, SQLiteTable) || is(value, SQLiteView)))
 	.map(([name]) => name)
 	.sort();
 const fts = [];
@@ -82,7 +84,7 @@ if (kitApi) {
 process.stdout.write("\\n${MARK}" + JSON.stringify({ entities, fts, snapshot }));
 `;
 
-/** What the app's `src/schema` declares, read from its resolved exports: the tables and views by export name, the full-text indexes, and, when asked, drizzle's snapshot of the schema. */
+/** What the app's `src/schema` declares, read from its resolved exports: the tables and views it declares by export name (not those a plugin's schema module owns), the full-text indexes, and, when asked, drizzle's snapshot of the schema. */
 export interface SchemaRead {
 	entities: string[];
 	fts: FtsDefinition[];
@@ -111,7 +113,7 @@ export function drizzleKitDir(): string {
 export function readSchema(
 	cwd: string,
 	env: NodeJS.ProcessEnv,
-	{ snapshot }: { snapshot: boolean },
+	{ snapshot, owned = [] }: { snapshot: boolean; owned?: readonly string[] },
 ): SchemaRead | null {
 	const file = schemaFile(cwd);
 	if (!existsSync(file)) return null;
@@ -126,6 +128,7 @@ export function readSchema(
 			import.meta.resolve("drizzle-orm/sqlite-core"),
 			FTS_KEY_NAME,
 			snapshot ? kitEntry() : "",
+			JSON.stringify(owned),
 		],
 		cwd,
 		env,
