@@ -13,6 +13,10 @@ interface StartedWorker {
 }
 
 interface Wrangler {
+	unstable_readConfig(args: { config: string }): {
+		compatibility_date?: string;
+		compatibility_flags?: string[];
+	};
 	unstable_startWorker(input: {
 		config: string;
 		entrypoint: string;
@@ -79,8 +83,20 @@ export async function builtWorkerReadiness(input: {
 		const wrangler = (await import(
 			pathToFileURL(require.resolve("wrangler")).href
 		)) as Wrangler;
-		const started = await wrangler.unstable_startWorker({
+		const app = wrangler.unstable_readConfig({
 			config: join(input.cwd, input.config),
+		});
+		const config = join(dir, "wrangler.json");
+		writeFileSync(
+			config,
+			JSON.stringify({
+				name: "slotform-readiness",
+				compatibility_date: app.compatibility_date,
+				compatibility_flags: app.compatibility_flags ?? [],
+			}),
+		);
+		const started = await wrangler.unstable_startWorker({
+			config,
 			entrypoint: join(outdir, "readiness.js"),
 			build: { bundle: false },
 			dev: {
