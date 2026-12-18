@@ -6,6 +6,7 @@ import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
+import { hostOf, tabTo } from "../host.ts";
 import { never } from "../reads.ts";
 
 type Answer =
@@ -68,6 +69,11 @@ function Sending(props: { answers: Answer[] }) {
 			]}
 		/>
 	);
+}
+
+function busyCount(buttons: HTMLElement[]): number {
+	return buttons.filter((one) => one.getAttribute("aria-busy") === "true")
+		.length;
 }
 
 type PlayContext = Parameters<NonNullable<StoryObj["play"]>>[0];
@@ -290,6 +296,49 @@ export const examples = {
 				await expect(
 					canvas.queryByRole("button", { name: "Retry" }),
 				).toBeNull();
+			},
+		},
+	},
+	crossing: {
+		pending: {
+			render: () => (
+				<ActionBar
+					acts={[
+						{ key: "later", label: "Later", onAct: () => {} },
+						{ key: "discard", label: "Discard", onAct: () => {} },
+						{ key: "save", primary: true, label: "Save changes", onAct: never },
+					]}
+				/>
+			),
+			play: async ({ canvas, loaded }) => {
+				const host = hostOf(loaded);
+				const wide = innerWidth;
+				const across = wide >= 768 ? 320 : 1920;
+				const button = (name: string) => canvas.getByRole("button", { name });
+				await tabTo(host, button("Later"));
+				await host.key("Tab");
+				await expect(button("Discard")).toHaveFocus();
+				await host.key("Tab");
+				await expect(button("Save changes")).toHaveFocus();
+				await host.key("Enter");
+				await waitFor(() =>
+					expect(button("Save changes")).toHaveAttribute("aria-busy", "true"),
+				);
+				for (const width of [across, wide, across, wide]) {
+					await host.width(width);
+					await expect(button("Save changes")).toHaveFocus();
+					await expect(button("Save changes")).toHaveAttribute(
+						"aria-busy",
+						"true",
+					);
+					await expect(busyCount(canvas.getAllByRole("button"))).toBe(1);
+					const order = canvas
+						.getAllByRole("button")
+						.map((one) => one.textContent);
+					await expect(order).toEqual(["Later", "Discard", "Save changes"]);
+				}
+				await host.key("Enter");
+				await expect(busyCount(canvas.getAllByRole("button"))).toBe(1);
 			},
 		},
 	},

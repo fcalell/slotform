@@ -85,6 +85,8 @@ These are checks of the running redesign. Require both a control's own state cha
 
 **Rules terms and errors (F7, `rd/f8`, built, verification deferred):** a rule's value term may be a switch (`on`), a slider (`amount`) or a radio group of a few choices (`choice`) beside the picks; a rule carries its own `error`, drawn under its row and read as the description of the row's group, so a stacked row keeps its error, its operator and its Remove. Plays `rules` `teamRolesInvalid` `error` and `routing` `rest` are written, not run.
 
+**F7 plays written on `rd/f8`, not run (verification deferred):** `form` `connect` `error`: a repository picked under one provider clears when the provider changes, a failed submit focuses the repository field and marks it invalid, the typed secret stays masked and appears in neither the page text nor the accessibility tree, and the nearby rename form keeps its edit. `action-bar` `crossing` `pending`: Tab walks Later, Discard, Save in reading order, Enter starts Save, and four crossings keep one busy act, its focus and the order; a second Enter starts nothing. `pane` `folding` `pending`: the More menu opens from the keyboard, ArrowDown moves, Escape returns focus to More; a pending Refresh stands busy as a glyph where the bar is wide and busies More where it folds, with Redeploy waiting and drawn once.
+
 ### Fields and selection
 
 - [ ] Input
