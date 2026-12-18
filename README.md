@@ -184,7 +184,9 @@ hold, never from a version string.
    is committed as `chore: release v<version>`, and a change outside the manifests, changelogs,
    changesets and lockfile stops it. The registry is then read for every public package at that
    version: a lookup that fails stops the run, and a version that is already there, on some or all
-   packages, with no record of the artifacts it came from, stops it with the list.
+   packages, with no record of the artifacts it came from, stops it with the list. Any stop or
+   interruption before the proof is recorded resets the checkout to the revision it started from, so
+   a refused release leaves no local version commit.
 3. **Prove.** From the clean revision: `pnpm turbo run build`, `pnpm check`, then the release
    check (`pnpm release:check --no-build --out .release/check`), which ends on the publish dry
    run. The proven tarballs and their sha512 digests are recorded in `.release/` (ignored) with the

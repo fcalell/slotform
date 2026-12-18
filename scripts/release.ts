@@ -32,10 +32,23 @@ type RegistryState =
 const RELEASE_DIR = join(ROOT, ".release");
 const RECORD = join(RELEASE_DIR, "record.json");
 
+let unversion: string | undefined;
+
 function stop(message: string): never {
 	console.error(`\nrelease: ${message}`);
+	if (unversion !== undefined) {
+		const back = unversion;
+		unversion = undefined;
+		spawnSync("git", ["reset", "-q", "--hard", back], { cwd: ROOT });
+		spawnSync("git", ["clean", "-fdq"], { cwd: ROOT });
+		console.error(
+			`release: the version commit is undone; HEAD is ${back} again`,
+		);
+	}
 	process.exit(1);
 }
+
+process.on("SIGINT", () => stop("interrupted"));
 
 function step(title: string): void {
 	console.log(`\n== ${title}`);
@@ -283,6 +296,7 @@ if (record !== undefined) {
 			`on 0.x a breaking change bumps the minor (README.md#the-version-rule), and these changesets declare major: ${major.join(", ")}`,
 		);
 	if (pending.length > 0) {
+		unversion = head;
 		run("pnpm", ["changeset", "version"]);
 		versionCommit(`v${version()}`);
 	}
@@ -307,6 +321,7 @@ if (record !== undefined) {
 		);
 	}
 	record = prove(at, required("git", ["rev-parse", "HEAD"]));
+	unversion = undefined;
 }
 
 const tag = `v${record.version}`;
