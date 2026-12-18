@@ -1,6 +1,7 @@
 import { LINT_PATH, lintConfig } from "../templates/biome.ts";
 import {
 	extendsNodeTsx,
+	tsconfigFiles,
 	tsconfigLayout,
 	workerTsconfig,
 } from "../templates/tsconfig.ts";
@@ -15,6 +16,18 @@ export function corePlugin(pluginNames: readonly string[]): GraphPlugin {
 		name: "cli",
 		contributes: [
 			cliSlots.workerTsconfig.contribute(() => workerTsconfig(layout)),
+			cliSlots.initScaffolds.contribute(async (ctx) =>
+				tsconfigFiles(
+					{
+						...layout,
+						procedurePaths: await ctx.resolve(cliSlots.tsconfigPaths),
+						nativeTypes: await ctx.resolve(cliSlots.tsconfigTypes),
+					},
+					(await ctx.fileExists("tsconfig.json"))
+						? await ctx.readFile("tsconfig.json")
+						: null,
+				).map((file) => ({ ...file, plugin: "cli" })),
+			),
 			cliSlots.initDevDeps.contribute(() =>
 				extendsNodeTsx(layout) ? { "@types/node": TYPES_NODE_SPEC } : undefined,
 			),

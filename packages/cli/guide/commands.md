@@ -40,15 +40,18 @@ latest release together. Never edit a spec or the lockfile by hand.
   picked plugins. Once the plugins are resolved, `package.json` gets the dependencies and fields
   every configured plugin declares (React's types with `react`, the `#/*` imports with `vite`,
   `@types/node` when a project runs under Node).
-- `tsconfig.json` (and, for an app with a worker, `tsconfig.app.json`, `tsconfig.worker.json`
-), `biome.json`, `.editorconfig`, `.gitignore` and `slotform.config.ts`, each only when
+- `biome.json`, `.editorconfig`, `.gitignore` and `slotform.config.ts`, each only when
   missing, and the line in `CLAUDE.md` that imports `.slotform/guide.md`. A plugin a picked plugin requires is picked with it. When a plugin needs exactly one
   of several (the API needs a server target, cloudflare or node), init asks which; without a
   terminal, pick it in `--plugins`.
-- For an app (`vite` or `expo`) with a worker (`api` or `db`), the app and the worker are two
-  projects under a solution `tsconfig.json` with no files of its own, so `check-types` is
-  `tsc -b`. Type-check with `pnpm check` or `tsc -b`, never `tsc --noEmit`: on the solution it
-  checks nothing and passes.
+- `tsconfig.json`, a starter file of the CLI. For an app (`vite` or `expo`) with a worker (`api`
+  or `db`), the app and the worker are two projects, `tsconfig.app.json` and
+  `tsconfig.worker.json`, under a solution `tsconfig.json` with no files of its own, so
+  `check-types` is `tsc -b`. Type-check with `pnpm check` or `tsc -b`, never `tsc --noEmit`: on
+  the solution it checks nothing and passes. `slotform add` keeps them in step: adding a worker to
+  an app replaces a single `tsconfig.json` with the solution and creates the two projects from
+  their starters (settings of your own in the old file move by hand), and an existing project
+  gains the includes, `paths` and `types` the plugins now need.
 - Each plugin's starter files, such as `src/schema/index.ts` or `src/app/routes/index.tsx`. A file
   that exists is never overwritten.
 
