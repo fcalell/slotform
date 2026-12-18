@@ -80,7 +80,13 @@ export const authOptionsSchema = z
 	.object({
 		cookies: z
 			.object({
-				prefix: z.string().optional(),
+				prefix: z
+					.string()
+					.regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/, {
+						message:
+							"a cookie name: letters, digits and !#$%&'*+-.^_`|~, without spaces",
+					})
+					.optional(),
 				domain: z.string().optional(),
 			})
 			.optional(),
