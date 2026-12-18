@@ -2,7 +2,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { LOCAL_PERSIST } from "@slotform/cloudflare";
-import type { FtsDefinition } from "../fts.ts";
+import { type FtsDefinition, ftsResyncStatements } from "../fts.ts";
 import {
 	HISTORY_TABLE,
 	migrationSetProblems,
@@ -17,7 +17,6 @@ import {
 	ftsKeepOut,
 	migratedFts,
 	pendingFtsMigrations,
-	resyncRecreatedContent,
 } from "./fts.ts";
 import {
 	appendMigrations,
@@ -28,17 +27,13 @@ import {
 } from "./layout.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import {
-	copyOnlyExisting,
-	expressionIndexes,
-	snapshotColumns,
-} from "./recreate.ts";
-import {
+	expressionIndexSql,
 	readSchemaSnapshot,
 	refuseNamespaceCollisions,
 	type SchemaDrops,
 	type SqliteSnapshot,
 	schemaDrops,
-	stagedStatements,
+	stagedChange,
 } from "./schema.ts";
 import { openSqlite } from "./sqlite.ts";
 import { executeSql, MIGRATIONS_TABLE, migrationsApply } from "./wrangler.ts";
@@ -117,9 +112,57 @@ function ensureMiniflareD1(
 	return path;
 }
 
+interface Stored {
+	sql: ReadonlyMap<string, string>;
+	expressionIndexes: ReadonlyMap<string, string>;
+}
+
+async function readStored(file: string, cur: SqliteSnapshot): Promise<Stored> {
+	const db = openSqlite(file, { readonly: true });
+	try {
+		const rows = db
+			.prepare<[], { name: string; sql: string }>(
+				"SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL",
+			)
+			.all();
+		return {
+			sql: new Map(rows.map((row) => [row.name, row.sql])),
+			expressionIndexes: await expressionIndexSql(cur),
+		};
+	} finally {
+		db.close();
+	}
+}
+
+const QUOTES: Record<string, string> = {
+	"'": "'",
+	'"': '"',
+	"`": "`",
+	"[": "]",
+};
+
+function checkBody(sql: string, name: string): string | null {
+	const head = `CONSTRAINT "${name}" CHECK(`;
+	const from = sql.indexOf(head);
+	if (from < 0) return null;
+	const start = from + head.length;
+	let depth = 1;
+	for (let at = start; at < sql.length; at++) {
+		const char = sql[at] ?? "";
+		const close = QUOTES[char];
+		if (close !== undefined) {
+			at = sql.indexOf(close, at + 1);
+			if (at < 0) return null;
+		} else if (char === "(") depth++;
+		else if (char === ")" && --depth === 0) return sql.slice(start, at);
+	}
+	return null;
+}
+
 function forDiff(
 	introspected: SqliteSnapshot,
 	cur: SqliteSnapshot,
+	stored: Stored,
 ): SqliteSnapshot {
 	const key = (fk: {
 		tableTo: string;
@@ -135,6 +178,19 @@ function forDiff(
 			fk.onDelete ?? "no action",
 			fk.onUpdate ?? "no action",
 		]);
+	const asDeclared = new Set(
+		[...stored.expressionIndexes]
+			.filter(([index, create]) => `${stored.sql.get(index)};` === create)
+			.map(([index]) => index),
+	);
+	const checks = new Set([
+		...Object.values(introspected.tables).flatMap((table) =>
+			Object.keys(table.checkConstraints),
+		),
+		...Object.values(cur.tables).flatMap((table) =>
+			Object.keys(table.checkConstraints),
+		),
+	]);
 	const tables: SqliteSnapshot["tables"] = {};
 	for (const [name, table] of Object.entries(introspected.tables)) {
 		const declared = new Map(
@@ -143,33 +199,58 @@ function forDiff(
 				fk.name,
 			]),
 		);
+		const indexes = cur.tables[name]?.indexes ?? {};
+		const create = stored.sql.get(name) ?? "";
 		tables[name] = {
 			...table,
+			indexes: Object.fromEntries(
+				Object.entries(table.indexes).map(([index, def]) => [
+					index,
+					(asDeclared.has(index) ? indexes[index] : undefined) ?? def,
+				]),
+			),
 			foreignKeys: Object.fromEntries(
 				Object.values(table.foreignKeys).map((fk) => {
 					const named = declared.get(key(fk)) ?? fk.name;
 					return [named, { ...fk, name: named }];
 				}),
 			),
+			checkConstraints: Object.fromEntries(
+				[...checks].flatMap((check) => {
+					const value = checkBody(create, check);
+					return value === null ? [] : [[check, { name: check, value }]];
+				}),
+			),
 		};
 	}
-	return { ...introspected, tables };
+	const internal = Object.fromEntries(
+		[...asDeclared].flatMap((index) => {
+			const held = cur.internal?.indexes?.[index];
+			return held ? [[index, held]] : [];
+		}),
+	);
+	return {
+		...introspected,
+		tables,
+		internal: {
+			indexes: { ...introspected.internal?.indexes, ...internal },
+		},
+	};
 }
 
 async function changeSql(
 	prev: SqliteSnapshot,
 	cur: SqliteSnapshot,
-	fts: FtsDefinition[],
+	resync: FtsDefinition[],
 ): Promise<string | null> {
-	const statements = await stagedStatements(prev, cur);
+	const { statements, rebuilt } = await stagedChange(prev, cur);
 	if (statements.length === 0) return null;
-	return resyncRecreatedContent(
-		expressionIndexes(
-			copyOnlyExisting(migrationSql(statements), snapshotColumns(prev)),
-			snapshotColumns(cur),
-		),
-		fts,
-	);
+	return migrationSql([
+		...statements,
+		...resync
+			.filter((def) => rebuilt.has(def.content))
+			.flatMap(ftsResyncStatements),
+	]);
 }
 
 const plural = (n: number, one: string): string =>
@@ -249,8 +330,9 @@ export async function pushSchemaLocal(
 				env,
 			),
 			cur,
+			await readStored(file, cur),
 		);
-		const sql = await changeSql(held, cur, fts);
+		const sql = await changeSql(held, cur, []);
 		if (sql !== null) {
 			const losses = countLosses(file, schemaDrops(held, cur));
 			const statements = splitStatements(sql);
@@ -297,9 +379,14 @@ export async function generateMigrations(
 		} else {
 			const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
 			refuseNamespaceCollisions(cur, fts);
-			const sql = await changeSql(prev, cur, fts);
+			const migrated = migratedFts(dir);
+			const sql = await changeSql(
+				prev,
+				cur,
+				fts.filter((def) => migrated.get(def.name) === def.hash),
+			);
 			if (sql !== null) adds.push({ name: "schema", sql, snapshot: cur });
-			for (const pending of pendingFtsMigrations(fts, migratedFts(dir)))
+			for (const pending of pendingFtsMigrations(fts, migrated))
 				adds.push({
 					name: pending.name,
 					sql: `${pending.sql.trimEnd()}\n`,
@@ -323,7 +410,7 @@ export async function schemaDrifted(
 	const dir = migrationsDir(cwd, options);
 	const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
 	return (
-		(await stagedStatements(newestSnapshot(dir), cur)).length > 0 ||
+		(await stagedChange(newestSnapshot(dir), cur)).statements.length > 0 ||
 		pendingFtsMigrations(fts, migratedFts(dir)).length > 0
 	);
 }

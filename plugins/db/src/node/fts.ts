@@ -9,7 +9,6 @@ import {
 	ftsDropMigrationSql,
 	ftsDropStatements,
 	ftsMigrationSql,
-	ftsResyncSql,
 	ftsShadowTables,
 } from "../fts.ts";
 import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
@@ -75,19 +74,6 @@ function rebuildAt(sql: string, table: string): number {
 	return sql.search(
 		new RegExp(`DROP TABLE (?:IF EXISTS )?[\`"\\[]?${name}[\`"\\]]?\\s*;`, "i"),
 	);
-}
-
-export function resyncRecreatedContent(
-	sql: string,
-	declared: FtsDefinition[],
-): string {
-	let out = sql;
-	for (const def of declared) {
-		if (rebuildAt(sql, def.content) >= 0) {
-			out = `${out.trimEnd()}\n--> statement-breakpoint\n${ftsResyncSql(def)}`;
-		}
-	}
-	return out;
 }
 
 export function deadFtsTriggers(
