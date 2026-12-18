@@ -1,12 +1,28 @@
+import type { Mutation } from "../form.ts";
 import type { IconName } from "../icon-name.ts";
 import type { ChipFamily, Tone } from "../tokens.ts";
 
-interface ActBase {
-	/** Runs the act; a promise it returns holds the act pending until it settles. */
-	onAct: () => unknown;
+/** A typed mutation bound to its input, `sent(api.x.y.mutation(), input)`: the command an act sends in place of a callback, so its holder knows each outcome and whether repeating it is safe. */
+export interface Sent {
+	readonly mutation: Mutation;
+	readonly input: unknown;
 }
 
-export interface Act extends ActBase {
+/** What pressing an act does: a callback for a local effect, or a mutation it sends. */
+export type Command =
+	| {
+			/** Runs the act; a promise it returns holds the act pending until it settles. A rejection reads as its outcome and is never retried. */
+			onAct: () => unknown;
+			send?: never;
+	  }
+	| {
+			/** The mutation the act sends: a refusal, a lost reply and a result it could not show each read differently, and Retry is offered only where repeating is safe. */
+			send: Sent;
+			onAct?: never;
+	  };
+
+/** What an act says and how it is decided, whatever it does. */
+export interface ActText {
 	/** The act's visible text (a short phrase; truncates); the accessible name where only the `icon` draws. */
 	label: string;
 	/** The glyph a region draws with the label, or alone where it is icon-only. */
@@ -15,17 +31,27 @@ export interface Act extends ActBase {
 	blocked?: string;
 	/** Marks an act that removes or ends something, drawn in the danger ink or fill. */
 	destructive?: boolean;
-	/** Words in the meta ink with no hairline (a resend), unless it is its bar's filled act. */
+	/** The decision's principal act, drawn filled: at most one in a bar, and a form's submit. Emphasis never follows order. */
+	primary?: true;
+	/** Words in the meta ink with no hairline (a resend). */
 	quiet?: boolean;
-	/** Asked before `onAct` runs, as a decision over the page: declined, nothing runs. */
+	/** Asked before the act runs, as a decision its holder owns: declined, withdrawn because the act's terms changed or it left, or impossible to show, nothing runs; the last says why. */
 	confirm?: Decision;
-	/** A sentence toasted once `onAct` resolves. */
+	/** A sentence toasted once the act resolves. */
 	done?: string;
-	/** The route gone to once `onAct` resolves, after `done`. */
+	/** The route gone to once the act resolves, after `done`. */
 	to?: string;
-	/** Closes the sheet the act stands in once `onAct` resolves; outside a sheet it does nothing. */
+	/** Closes the sheet the act stands in once the act resolves; outside a sheet it does nothing. */
 	close?: true;
 }
+
+export type Act = ActText & Command;
+
+/** An act or a link in a collection (a bar, a menu) with its identity: pending work, a confirmation and a failure stay with it when the collection reorders, folds or changes. */
+export type Keyed<T> = T & {
+	/** Stable across renders, reorders and moves into overflow. */
+	key: string;
+};
 
 export interface LinkAct {
 	/** The link's visible text (a short phrase; truncates). */
@@ -201,7 +227,7 @@ export interface Decision {
 
 export interface Confirmation extends Decision {
 	/** The act the decision runs. */
-	act: Act;
+	act: ActText & { onAct: () => unknown };
 }
 
 export type MenuEntry = Act | LinkAct;

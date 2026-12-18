@@ -16,6 +16,7 @@ import {
 	heldAct,
 	issues,
 	mayHaveApplied,
+	outcome,
 	type Reach,
 	refusal,
 	refusalOf,
@@ -67,6 +68,8 @@ import {
 	hashKey,
 	keepPreviousData,
 	MutationCache,
+	MutationObserver,
+	type MutationObserverOptions,
 	onlineManager,
 	QueryClient,
 	type QueryClientConfig,
@@ -183,53 +186,82 @@ export function scoped<A extends object>(api: A, scope: ScopeIds): A {
 	return apiOf(client, SCHEMA, () => scope, true) as A;
 }
 
-const NO_MUTATION: UseMutationOptions<unknown, Error, Sent> = {
-	mutationFn: () => Promise.reject(new Error("No mutation to send")),
+const NO_MUTATION: Mutation = {
+	kind: "mutation",
+	path: "",
+	options: {
+		mutationFn: () => Promise.reject(new Error("No mutation to send")),
+	},
 };
 
 const ignore = () => undefined;
 
+type Mutate = (sent: Sent) => Promise<unknown>;
+
+type Sender = (
+	mutation: Mutation,
+	given: unknown,
+	mutate?: Mutate,
+) => Promise<unknown>;
+
+function passing(
+	client: QueryClient,
+	mutation: Mutation,
+): { run: Mutate; done: () => void } {
+	const observer = new MutationObserver(
+		client,
+		mutation.options as MutationObserverOptions<unknown, Error, Sent>,
+	);
+	return {
+		run: (sent) => observer.mutate(sent),
+		done: () => observer.reset(),
+	};
+}
+
+function sender(client: QueryClient): Sender {
+	const open = new Map<string, string>();
+	return async (mutation, given, mutate) => {
+		const scope = SCHEMA[mutation.path]?.scope ?? null;
+		const input = mergeScope(registeredScope(), given, mutation.path, scope);
+		const hash = hashKey([mutation.path, input]);
+		const submission = open.get(hash) ?? crypto.randomUUID();
+		open.set(hash, submission);
+		const { run, done } = mutate
+			? { run: mutate, done: ignore }
+			: passing(client, mutation);
+		try {
+			const output = await run({ input, submission });
+			open.delete(hash);
+			return output;
+		} catch (error) {
+			if (!mayHaveApplied(error)) open.delete(hash);
+			throw error;
+		} finally {
+			done();
+		}
+	};
+}
+
 function useSend<I, O>(
-	mutation: Mutation | undefined,
+	send: Sender,
+	given: Mutation | undefined,
 	how: SendHow = {},
 ): Sending<I, O> {
 	const cache = useQueryClient().getMutationCache();
 	const hook = useId();
-	const path = mutation?.path ?? "";
+	const mutation = given ?? NO_MUTATION;
 	const key = how.key ?? null;
 	const mutationKey = useMemo(
-		() => ["slotform", "send", path, hook, key],
-		[path, hook, key],
+		() => ["slotform", "send", mutation.path, hook, key],
+		[mutation.path, hook, key],
 	);
 	const { mutateAsync } = useMutation({
-		...((mutation?.options ?? NO_MUTATION) as UseMutationOptions<
-			O,
-			Error,
-			Sent
-		>),
+		...(mutation.options as UseMutationOptions<O, Error, Sent>),
 		mutationKey,
 	});
-	const open = useRef<{ hash: string; submission: string } | null>(null);
-	const scope = mutation ? (SCHEMA[mutation.path]?.scope ?? null) : null;
 	const submit = useCallback(
-		async (given: I) => {
-			const input = mergeScope(registeredScope(), given, path, scope);
-			const hash = hashKey([input]);
-			const submission =
-				open.current?.hash === hash
-					? open.current.submission
-					: crypto.randomUUID();
-			open.current = { hash, submission };
-			try {
-				const output = await mutateAsync({ input, submission });
-				open.current = null;
-				return output;
-			} catch (error) {
-				if (!mayHaveApplied(error)) open.current = null;
-				throw error;
-			}
-		},
-		[mutateAsync, path, scope],
+		(input: I) => send(mutation, input, mutateAsync) as Promise<O>,
+		[send, mutation, mutateAsync],
 	);
 	const latest = useRef(submit);
 	useEffect(() => {
@@ -320,7 +352,10 @@ function useAnswers<R>(
 }
 
 function readPort(client: QueryClient): ReadPort {
+	const send = sender(client);
 	return {
+		send,
+		outcome,
 		useReads(observed, combine) {
 			return useAnswers(client, observed, combine);
 		},
@@ -356,7 +391,9 @@ function readPort(client: QueryClient): ReadPort {
 				},
 			};
 		},
-		useSend,
+		useSend(mutation, how) {
+			return useSend(send, mutation, how);
+		},
 		useOnline() {
 			return useSyncExternalStore(subscribeOnline, isOnline, isOnline);
 		},

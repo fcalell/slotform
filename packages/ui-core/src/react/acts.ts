@@ -1,7 +1,6 @@
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import {
 	type AttemptState,
-	afterRun,
 	drew,
 	isPlaced,
 	isThenable,
@@ -12,8 +11,9 @@ import {
 	offerOf,
 	startAttempt,
 } from "../acts.ts";
-import type { Act } from "../descriptors.ts";
+import type { Act, ActText, Decision, Sent } from "../descriptors.ts";
 import type { Mutation, OutputOf } from "../form.ts";
+import { stable } from "../plain.ts";
 import {
 	type Datum,
 	type Drawn,
@@ -27,8 +27,8 @@ import { pressStands } from "../reason.ts";
 import { closeSheet, openSheet } from "../sheets.ts";
 import type { Tone } from "../tokens.ts";
 import { ask } from "./confirm.ts";
-import { failedSentence } from "./failed.ts";
-import { type SendHow, usePort } from "./port.ts";
+import { failedSentence, outcomeOf } from "./failed.ts";
+import { type ReadPort, type SendHow, usePort } from "./port.ts";
 import { useDrawsFailure, useSelections } from "./read.ts";
 import { usePressed } from "./reason.ts";
 import { OpenedSheet } from "./sheets.ts";
@@ -238,19 +238,58 @@ export interface ActPlatform {
 	open(href: string): unknown;
 }
 
-/** What `attempt` takes: the `onAct`, its wiring (`confirm`, `done`, `to`, `close`, and the `sheet` it opens through `openSheet` instead of running), and the label and `destructive` a `confirm`'s decision draws its act with. */
+/** What `attempt` takes: the command (`onAct` or `send`), its wiring (`confirm`, `done`, `to`, `close`, and the `sheet` it opens through `openSheet` instead of running), and the words a `confirm`'s decision draws its act with. */
 export type Attemptable = Partial<
 	Pick<
-		Act,
-		"onAct" | "confirm" | "done" | "to" | "close" | "label" | "destructive"
+		ActText,
+		"confirm" | "done" | "to" | "close" | "label" | "destructive" | "blocked"
 	>
-> & { sheet?: unknown };
+> & { onAct?: () => unknown; send?: Sent; sheet?: unknown };
 
 export interface Acting<K> {
 	pending: K | undefined;
 	holds: boolean;
+	/** The latest attempt's failure, in words its outcome proves, or why its confirmation could not be shown. */
 	line: string | undefined;
+	/** Sends the failed act again, offered only for a mutation whose outcome proves repeating it is safe and whose act stands unchanged. */
+	retry: (() => void) | undefined;
 	attempt(key: K, act: Attemptable): void;
+	/** The host names the act each key stands for now, from an effect after every render: a confirmation open for a key is withdrawn once its act is gone, blocked or its terms changed, the confirmed act is the current one, and a retry stands only while its act is unchanged. */
+	track(current: (key: K) => Attemptable | undefined): void;
+}
+
+class Unshown extends Error {}
+
+const noop = (): undefined => undefined;
+
+interface Failure<K> {
+	key: K;
+	act: Attemptable;
+	error: unknown;
+}
+
+function termsOf(act: Attemptable): string {
+	return stable([
+		act.label,
+		act.destructive === true,
+		act.confirm,
+		act.send?.mutation.path,
+		act.send?.input,
+		act.to,
+	]);
+}
+
+function repeatsSafely(port: ReadPort, act: Attemptable, error: unknown) {
+	if (act.send === undefined) return false;
+	switch (outcomeOf(port, error, true)) {
+		case "failed":
+		case "refused":
+			return port.retries(error);
+		case "unknown":
+			return port.schemaOf(act.send.mutation.path)?.repeatable === true;
+		default:
+			return false;
+	}
 }
 
 /** The act hooks over a platform's toast and route opening: `useAct`, a holder's attempt of its acts, and `useHeldDraft`, a bare control's draft. */
@@ -261,12 +300,42 @@ export function createActs(platform: ActPlatform): {
 	function useAct<K = true>(where: "line" | "toast"): Acting<K> {
 		const port = usePort();
 		const words = useWords();
-		const attempt = useAttempt<K>();
 		const sheet = use(OpenedSheet);
-		const { pending, failure } = attempt;
+		const [state, setState] = useState<{
+			pending?: K;
+			failure?: Failure<K>;
+		}>({});
+		const latest = useRef(0);
 		const occupied = useRef(false);
+		const asking = useRef<{
+			key: K;
+			terms: string;
+			withdraw: () => void;
+		} | null>(null);
+		const now = useRef<((key: K) => Attemptable | undefined) | undefined>(
+			undefined,
+		);
+		const track = (current: (key: K) => Attemptable | undefined) => {
+			now.current = current;
+			const open = asking.current;
+			if (!open) return;
+			const act = current(open.key);
+			if (!act || act.blocked !== undefined || termsOf(act) !== open.terms)
+				open.withdraw();
+		};
+		useEffect(() => () => asking.current?.withdraw(), []);
+		const sentence = ({ act, error }: Failure<K>) =>
+			error instanceof Unshown
+				? words.confirmUnshown
+				: failedSentence(port, words, error, act.send !== undefined);
+		const unchanged = (failure: Failure<K>) => {
+			const act = now.current?.(failure.key) ?? failure.act;
+			return act.blocked === undefined && termsOf(act) === termsOf(failure.act);
+		};
 		const work = (act: Attemptable): unknown => {
-			const result = act.onAct?.();
+			const result = act.send
+				? port.send(act.send.mutation, act.send.input)
+				: port.act(act.onAct ?? noop);
 			const finish = () => {
 				if (act.done) platform.toast(act.done);
 				if (act.close && sheet) closeSheet(sheet.id);
@@ -281,47 +350,80 @@ export function createActs(platform: ActPlatform): {
 				return value;
 			});
 		};
-		const go = (act: Attemptable) => {
+		const go = (act: Attemptable): unknown => {
 			if (act.sheet) {
 				openSheet(act.sheet);
-				return;
+				return undefined;
 			}
-			const result = work(act);
-			if (where === "line" || !isThenable(result)) return result;
-			return Promise.resolve(result).catch((error: unknown) => {
-				drew(error);
-				if (isPlaced(error)) return;
-				platform.toast(failedSentence(port, words, error), { tone: "failed" });
+			return work(act);
+		};
+		const confirmed = (key: K, act: Attemptable, decision: Decision) => {
+			const asked = ask({
+				...decision,
+				act: { label: act.label ?? words.done, destructive: act.destructive },
+			});
+			const terms = termsOf(act);
+			asking.current = { key, terms, withdraw: asked.withdraw };
+			return asked.answer.then((answer) => {
+				asking.current = null;
+				if (answer === "unshown") throw new Unshown();
+				if (answer === "declined") return undefined;
+				const standing = now.current?.(key) ?? act;
+				if (standing.blocked !== undefined || termsOf(standing) !== terms)
+					return undefined;
+				return go(standing);
 			});
 		};
+		const retryOf = (failure: Failure<K>) =>
+			repeatsSafely(port, failure.act, failure.error)
+				? () => {
+						if (unchanged(failure)) attempt(failure.key, failure.act);
+					}
+				: undefined;
+		const failed = (failure: Failure<K>) => {
+			drew(failure.error);
+			if (isPlaced(failure.error)) return undefined;
+			if (where === "line") return failure;
+			const retry = retryOf(failure);
+			platform.toast(sentence(failure), {
+				tone: "failed",
+				act: retry ? { label: words.retry, onAct: retry } : undefined,
+			});
+			return undefined;
+		};
+		const attempt = (key: K, act: Attemptable) => {
+			if (occupied.current) return;
+			occupied.current = true;
+			const seq = ++latest.current;
+			const settle = (failure?: Failure<K>) => {
+				occupied.current = false;
+				if (seq === latest.current) setState(failure ? { failure } : {});
+			};
+			let result: unknown;
+			try {
+				result = act.confirm ? confirmed(key, act, act.confirm) : go(act);
+			} catch (error) {
+				settle(failed({ key, act, error }));
+				return;
+			}
+			if (!isThenable(result)) {
+				settle();
+				return;
+			}
+			setState({ pending: key });
+			Promise.resolve(result).then(
+				() => settle(),
+				(error: unknown) => settle(failed({ key, act, error })),
+			);
+		};
+		const { pending, failure } = state;
 		return {
 			pending,
 			holds: pending !== undefined,
-			line:
-				failure && !isPlaced(failure.error)
-					? failedSentence(port, words, failure.error)
-					: undefined,
-			attempt: (key, act) => {
-				if (occupied.current) return;
-				occupied.current = true;
-				attempt.attempt(key, () =>
-					afterRun(
-						() => {
-							if (!act.confirm) return go(act);
-							return ask({
-								...act.confirm,
-								act: {
-									label: act.label ?? words.done,
-									destructive: act.destructive,
-								},
-							}).then((taken) => (taken ? go(act) : undefined));
-						},
-						() => {
-							occupied.current = false;
-						},
-					),
-				);
-			},
+			line: failure ? sentence(failure) : undefined,
+			retry: failure && unchanged(failure) ? retryOf(failure) : undefined,
+			attempt,
+			track,
 		};
 	}
 

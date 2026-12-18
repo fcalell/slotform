@@ -8,7 +8,8 @@ The web `Act`, `IconAct` and `MenuEntry` are `lib/act`: ui-core's `Act` plus `sh
 
 | Import | From |
 | --- | --- |
-| `Act`, `IconAct`, `MenuEntry` | `@slotform/react-ui/lib/act` |
+| `Act`, `BarAct`, `IconAct`, `MenuEntry` | `@slotform/react-ui/lib/act` |
+| `sent(mutation, input)` | `@slotform/ui-core/form` |
 | `ActSheet` | `@slotform/react-ui/components/sheet` |
 | `refusal(error)` | `@slotform/query/acts` |
 | `useAttempt()`, `useDraft` | `@slotform/ui-core/react/acts` |
@@ -37,22 +38,22 @@ A `Picker` option's `blocked` takes a selection too, as its `label` and `line` d
 
 | Prop | Is |
 | --- | --- |
-| `acts` | `Act`s and `LinkAct`s in reading order, the one filled act last; a `LinkAct` (a Back, a way home) is an anchor, quiet unless it is the filled act; any act may wait on a read ([above](#a-blocked-act-from-a-read)), painting or ending alone |
+| `acts` | `BarAct`s, each an `Act` or a `LinkAct` with its `key`, in reading and Tab order; the one `primary` act is filled, and equal choices have none; a `LinkAct` (a Back, a way home) is a quiet anchor; any act may wait on a read ([above](#a-blocked-act-from-a-read)), painting or ending alone |
 | `chosen` | `{ count, of, noun?, onAll? }`: the bar is a chosen bar ([the chosen bar](#the-chosen-bar)) |
 | `pending` | `{ sentence, until?, act? }`: the server works on a decision, and a pending bar stands in the bar's place at the bar's height, so nothing below it moves; `until` fills a track toward the end and shows the time left (unset, a spinner turns), and `act` is the one hairline act beside it |
 
 ```tsx
 <ActionBar
   acts={[
-    { label: "Decline", onAct: () => decline.mutateAsync({ id }), destructive: true, confirm },
-    { label: "Approve", onAct: () => approve.mutateAsync({ id }), done: "Approved" },
+    { key: "decline", label: "Decline", send: sent(api.requests.decline.mutation(), { id }), destructive: true, confirm },
+    { key: "approve", primary: true, label: "Approve", send: sent(api.requests.approve.mutation(), { id }), done: "Approved" },
   ]}
 />
 ```
 
-One rule lays out every bar, by the width of the block it closes and never the viewport (the `acts` container): up to the auth column's width (a `Gate` step, a sheet on a phone) the acts stack across the block, one a row and the filled act on top; wider (a desktop sheet, a page's form) they stand at their own width at the block's end, the filled act last, wrapping to a further row only when the line cannot hold them. An empty state's act stands across a column at the empty width the same way.
+One rule lays out every bar, by the width of the block it closes and never the viewport (the `acts` container): up to the auth column's width (a `Gate` step, a sheet on a phone) the acts stack across the block, one a row in reading order; wider (a desktop sheet, a page's form) they stand at their own width at the block's end in reading order, wrapping to a further row only when the line cannot hold them. An empty state's act stands across a column at the empty width the same way.
 
-The bar holds its acts' attempt (`node_modules/@slotform/ui-core/guide/acts.md#an-act-holds-its-attempt`), its rejection in the line under the acts. A blocked act waits for a touch: inert and silent until it is pressed, or until its form or sheet has taken input, then its reason stands in the line under the acts, at the filled act's edge. The line stands only while it says something, so it leaves with the reason.
+The bar holds its acts' attempt (`node_modules/@slotform/ui-core/guide/acts.md#an-act-holds-its-attempt`) by key, its outcome in the line under the acts, ending with Retry where repeating is safe. A blocked act waits for a touch: inert and silent until it is pressed, or until its form or sheet has taken input, then its reason stands in the line under the acts, at the filled act's edge. The line stands only while it says something, so it leaves with the reason.
 
 A `Form`'s `submit` and `acts` and a `Sheet`'s foot draw this bar themselves; give a bar of your own only where no form or sheet stands, and for the rows a `Table` ticks.
 
@@ -67,7 +68,7 @@ An `ActionBar` with `chosen` in the `Pane`'s `foot` holds the acts that apply to
 | `noun` | a plural word naming them: "N of M promotable chosen" |
 | `onAll` | hears the set to choose: `true` for every row that can be ticked, `false` for none |
 
-The bar is one row at the body's column and start (the reading width, the body's width where the body holds wide content). At its start it reads "N of M chosen" with the numbers formatted ("48,210 of 48,210 chosen"), a select-all act while the ticked are fewer than `of`, and a clear icon while any are ticked. At its end the filled act stands, the last of `acts`, and the others are in a more menu before it. It draws nothing, nor does the foot, while no row is ticked or the table has no row to tick.
+The bar is one row at the body's column and start (the reading width, the body's width where the body holds wide content). At its start it reads "N of M chosen" with the numbers formatted ("48,210 of 48,210 chosen"), a select-all act while the ticked are fewer than `of`, and a clear icon while any are ticked. At its end the `primary` act stands (a lone act stands as it is), and the others are in a more menu before it, keeping their keys, so an act pending or failed in the menu is the same act. It draws nothing, nor does the foot, while no row is ticked or the table has no row to tick.
 
 ## Toasts
 

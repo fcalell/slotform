@@ -1,7 +1,7 @@
 import { Button as BaseButton } from "@base-ui/react/button";
 import { chosenAbsent, kindOf, NO_FAILURE } from "@slotform/ui-core/action-bar";
 import { cn } from "@slotform/ui-core/cn";
-import type { ChosenCount, LinkAct } from "@slotform/ui-core/descriptors";
+import type { ChosenCount } from "@slotform/ui-core/descriptors";
 import { formatterFor } from "@slotform/ui-core/format";
 import { type Acting, useOffers } from "@slotform/ui-core/react/acts";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
@@ -17,12 +17,11 @@ import {
 } from "@slotform/ui-core/roster/action-bar";
 import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import { filled } from "@slotform/ui-core/tokens";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { ButtonLink, routeOf } from "../../atoms/button/link.tsx";
 import { Reason } from "../../atoms/button/reason.tsx";
-import type { Act } from "../../lib/act.ts";
-import { useAct } from "../../lib/act.ts";
+import { type Act, type BarAct, type IconAct, useAct } from "../../lib/act.ts";
 import { ActInert, SubmitContext } from "../../lib/form.ts";
 import { PendingBar } from "../banner/pending.tsx";
 import { ButtonBase } from "../button/base.tsx";
@@ -51,19 +50,23 @@ const SENTENCE = "shrink-0 whitespace-nowrap tabular-nums";
 const NUMBER = formatterFor("number");
 
 interface Standing {
-	act: Act | LinkAct | undefined;
+	key: string;
+	act: BarAct | IconAct | undefined;
 	painted: boolean;
 	blocked: string | undefined;
 }
 
 interface ActionBarInternal {
 	kept?: boolean;
-	acting?: Acting<number>;
+	acting?: Acting<string>;
 	painted?: boolean;
 	ended?: string;
 	submits?: boolean;
 	onBlocked?: () => void;
 }
+
+const isPrimary = (act: BarAct | IconAct | undefined) =>
+	act !== undefined && !("href" in act) && act.primary === true;
 
 function AllAct(props: { label: string; onAct: () => void; pending: boolean }) {
 	return (
@@ -127,22 +130,34 @@ export function ActionBarBase({
 	onBlocked,
 }: ActionBarProps & ActionBarInternal) {
 	const words = useWords();
-	const own = useAct<number>("line");
+	const own = useAct<string>("line");
 	const acting = given ?? own;
-	const offers = useOffers<Act | LinkAct>(offered);
-	const lastAt = offers.length - 1;
+	const offers = useOffers<BarAct>(offered);
 	const acts = offers.map((offer, at): Standing => {
-		const last = at === lastAt;
+		const principal = isPrimary(offer.given);
 		return {
+			key:
+				offer.given !== undefined && "key" in offer.given
+					? offer.given.key
+					: `#${at}`,
 			act: offer.given,
-			painted: offer.waits || (last && painted),
-			blocked: last && ended !== undefined ? ended : offer.blocked,
+			painted: offer.waits || (principal && painted),
+			blocked: principal && ended !== undefined ? ended : offer.blocked,
 		};
 	});
+	const byKey = new Map(acts.map((one) => [one.key, one]));
+	useEffect(() =>
+		acting.track((key) => {
+			const one = byKey.get(key);
+			if (one?.act === undefined || "href" in one.act) return undefined;
+			return { ...one.act, blocked: one.blocked };
+		}),
+	);
 	const { touched, leave } = useTouched();
 	const [pressedUnder, setPressedUnder] = useState<string>();
 	const pressed = pressStands(ended, pressedUnder);
-	const reasoned = ended === undefined ? acts : acts.slice(0, -1);
+	const reasoned =
+		ended === undefined ? acts : acts.filter((one) => !isPrimary(one.act));
 	const reason = reasoned.findLast((one) => one.blocked !== undefined)?.blocked;
 	const pressedReason = reasoned.some((one) =>
 		pressStands(one.blocked, pressedUnder),
@@ -153,28 +168,27 @@ export function ActionBarBase({
 	const said = acting.line ?? standing ?? (pressed ? ended : undefined);
 	const failed =
 		acting.line !== undefined && acting.pending === undefined && !pressed;
-	const ordered = acts.map((one, at) => [one, at] as const);
-	const press = (act: Act, at: number) => {
+	const press = (key: string, act: Act) => {
 		const { onAct } = act;
-		return acting.attempt(at, {
+		return acting.attempt(key, {
 			...act,
-			onAct: at === lastAt && onAct ? () => leave.run(onAct) : onAct,
+			onAct: act.primary && onAct ? () => leave.run(onAct) : onAct,
 		});
 	};
 	const button = (
-		[{ act, painted: paints, blocked }, at]: readonly [Standing, number],
+		{ key, act, painted: paints, blocked }: Standing,
 		ghost: boolean,
 	) => {
-		const last = at === lastAt;
-		const running = acting.pending === at;
+		const principal = isPrimary(act);
+		const running = acting.pending === key;
 		if (act === undefined)
-			return <ActFace key={at} act={act} kind={kindOf({}, last)} />;
+			return <ActFace key={key} act={act} kind="secondary" />;
 		const href = acting.holds ? undefined : routeOf(act);
 		if (href !== undefined)
 			return (
 				<ButtonLink
-					key={at}
-					act={kindOf({ quiet: true }, last)}
+					key={key}
+					act="quiet"
 					icon={act.icon}
 					label={act.label}
 					href={href}
@@ -182,18 +196,18 @@ export function ActionBarBase({
 			);
 		return (
 			<ReasonHostContext
-				key={at}
+				key={key}
 				value={() => {
 					setPressedUnder(blocked);
-					if (last) onBlocked?.();
+					if (principal) onBlocked?.();
 				}}
 			>
-				<SubmitContext value={!ghost && last && submits}>
+				<SubmitContext value={!ghost && principal && submits}>
 					<ActInert value={ghost || (acting.holds && !running)}>
 						<ButtonBase
-							act={kindOf("href" in act ? {} : act, last)}
+							act={kindOf("href" in act ? {} : act)}
 							label={act.label}
-							onAct={"href" in act ? undefined : () => press(act, at)}
+							onAct={"href" in act ? undefined : () => press(key, act)}
 							pending={running}
 							blocked={blocked}
 							painted={paints}
@@ -205,12 +219,15 @@ export function ActionBarBase({
 	};
 	const acted = (ghost: boolean) => (
 		<div className={cn(ACTION_BAR_ACTS, ACTS)}>
-			{ordered.map((entry) => button(entry, ghost))}
+			{acts.map((one) => button(one, ghost))}
 		</div>
 	);
-	const primary = ordered.at(-1);
-	const folded = acts.slice(0, -1);
-	const items = folded.flatMap((one) => (one.act ? [one.act] : []));
+	const lone = acts.length === 1 ? acts[0] : undefined;
+	const principal = acts.find((one) => isPrimary(one.act)) ?? lone;
+	const folded = acts.filter((one) => one !== principal);
+	const items = folded.flatMap((one) =>
+		one.act ? [{ ...one.act, blocked: one.blocked }] : [],
+	);
 	const chose = (ghost: boolean) => (
 		<div className={cn(ACTION_BAR_ACTS, CHOSEN_ACTS)}>
 			{folded.length > 0 ? (
@@ -222,7 +239,7 @@ export function ActionBarBase({
 					painted={items.length === 0}
 				/>
 			) : null}
-			{primary ? button(primary, ghost) : null}
+			{principal ? button(principal, ghost) : null}
 		</div>
 	);
 	const bar = (ghost: boolean) => (
@@ -237,7 +254,12 @@ export function ActionBarBase({
 			)}
 			{said === undefined && !kept ? null : (
 				<div className={LINE}>
-					<Reason kept={kept} failed={failed} shown={said !== undefined}>
+					<Reason
+						kept={kept}
+						failed={failed}
+						shown={said !== undefined}
+						retry={acting.line === said ? acting.retry : undefined}
+					>
 						{said ?? NO_FAILURE}
 					</Reason>
 				</div>

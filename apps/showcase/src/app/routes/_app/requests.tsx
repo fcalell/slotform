@@ -87,6 +87,7 @@ function Requests() {
 					}}
 					acts={[
 						{
+							key: "delete",
 							label: "Delete",
 							destructive: true,
 							blocked: count === 0 ? "Choose requests to delete." : undefined,

@@ -22,6 +22,14 @@ export type Sending<I, O> = ((input: I) => Promise<O>) & {
 	readonly sent: Query<O>;
 };
 
+/** A rejected mutation's outcome as an act reads it. */
+export type ActOutcome =
+	| "refused"
+	| "decision"
+	| "applied"
+	| "unknown"
+	| "failed";
+
 export interface ReadPort {
 	/** A hook: observes the reads, each in its `role` and mounted without redrawing where `silent`, and answers `combine` over their answers in order. */
 	useReads: <R>(
@@ -58,6 +66,10 @@ export interface ReadPort {
 		reads: readonly Query<unknown>[],
 		since: number,
 	) => Promise<void>;
+	/** Sends the mutation with the input outside a hook (an act's `send`): a send again with the same input after an outcome that may have applied is the same submission. */
+	send: (mutation: Mutation, input: unknown) => Promise<unknown>;
+	/** What an act's rejection proves, when an operation answered it: `failed` covers a send that never left; undefined is a local callback's own error. */
+	outcome: (error: unknown) => ActOutcome | undefined;
 	/** Calls an act's `onAct` and returns what it returns; in dev, names a mutation the call started and returned no promise for. */
 	act: (onAct: () => unknown) => unknown;
 	/** The binding's own context around a tree drawn outside its provider (a native sheet's portal). */
@@ -76,8 +88,8 @@ export interface ReadPort {
 	warm: (route: object, params: object) => void;
 }
 
-function unbound(what: string): never {
-	throw new Error(
+function unboundError(what: string): Error {
+	return new Error(
 		`${what} needs the query binding: wrap the app in \`QueryProvider\` from \`@slotform/query/tanstack-query\`.`,
 	);
 }
@@ -86,6 +98,9 @@ const UNSENT = queryOf<never>({ queryKey: ["slotform", "send"] }, "unbound", {
 	kind: "send",
 	missing: () => false,
 });
+function unbound(what: string): never {
+	throw unboundError(what);
+}
 
 const UNBOUND: ReadPort = {
 	useReads: (observed, combine) =>
@@ -106,6 +121,8 @@ const UNBOUND: ReadPort = {
 		const [first] = reads;
 		return first ? unbound(`The read ${first.key}`) : Promise.resolve();
 	},
+	send: () => Promise.reject(unboundError("An act's send")),
+	outcome: (error) => (error instanceof Unreached ? "failed" : undefined),
 	act: (onAct) => onAct(),
 	carry: (children) => children,
 	refusal: () => undefined,
