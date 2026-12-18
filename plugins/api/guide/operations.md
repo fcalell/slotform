@@ -1,36 +1,131 @@
 # Operations
 
-A query or a mutation is defined once in `src/worker/routes` with `procedure(...)`, and every
-adapter derives from it: the typed client (`api`), forms, the CLI (`slotform api call`), MCP and
-direct calls in server code. The contract types live in `@slotform/api/operation`.
+A query or a mutation is defined once in `src/worker/routes` with `query(config)` or
+`mutation(config)`, and every adapter derives from it: the typed client (`api`), forms, the CLI
+(`slotform api call`), MCP and direct calls in server code. The contract types live in
+`@slotform/api/operation`. Route files live flat in `src/worker/routes/` (a subdirectory is
+ignored); each named export is an object of operations, and the generated barrel merges every
+file's exports into the router.
 
 ```ts
-change: procedure({
-  auth: true,
-  scope: organization,
-  can: ["update", "billing"],
-  expose: { client: true, mcp: true },
-  summary: "Change the organization's plan",
-  writes: ["plan"],
-})
-  .input(z.object({ plan: z.enum(["team", "pro"]), price: z.number() }))
-  .output(planSchema)
-  .decision(z.object({ price: z.number() }))
-  .mutation(({ input, decide }) => (input.price !== current() ? decide({ price: current() }) : apply(input))),
+// src/worker/routes/projects.ts
+import { mutation, query } from "virtual:slotform-operations";
+import { refuse } from "@slotform/api/operation";
+import { z } from "@slotform/api/schema";
+import { organization } from "@slotform/auth/scope";
+
+export const projects = {
+  list: query({ auth: true, scope: organization, paginated: true, reads: ["projects"], expose: { client: true } })
+    .input(z.object({ status: z.enum(["active", "archived"]).optional() }))
+    .output(projectSchema)
+    .run(async ({ input, context }) => {
+      // context.db, context.user, context.session, context.organization, context.member
+      // context.env.APP_URL: typed as the generated `Env` on Cloudflare, `unknown` on node
+      // input.organizationId (the scope), input.cursor and input.limit (paginated)
+    }),
+
+  create: mutation({ auth: true, scope: organization, can: ["create", "project"], writes: ["projects"], expose: { client: true } })
+    .input(z.object({ name: z.string().min(1) }))
+    .run(async ({ input, context }) => {
+      if (input.name === "admin") throw refuse("Reserved name", { issues: [{ path: ["name"], message: "Reserved" }] });
+    }),
+
+  change: mutation({
+    auth: true,
+    scope: organization,
+    can: ["update", "billing"],
+    expose: { client: true, mcp: true },
+    summary: "Change the organization's plan",
+    writes: ["plan"],
+  })
+    .input(z.object({ plan: z.enum(["team", "pro"]), price: z.number() }))
+    .output(planSchema)
+    .decision(z.object({ price: z.number() }))
+    .run(({ input, decide }) => (input.price !== current() ? decide({ price: current() }) : apply(input))),
+};
 ```
 
-- **Kind.** End with `.query()` only for a proven read; anything that changes state, starts
-  work, issues a credential or records evidence ends with `.mutation()`. A query with `writes`
-  or `repeatable`, and a mutation with `paginated`, `sort` or `reads`, is a type error and a
-  generation diagnostic naming the operation.
+## Rules
+
+- A route file exports operations and nothing else: every `export` of every file (`export *` in
+  the generated barrel) is a key of the router, which `AppRouter`, the client and
+  `.slotform/schema.ts` take whole. So `export const` is an object of operations (nested objects
+  of operations are namespaces); a constant, a zod schema, a type's value or a helper function
+  exported from a route file becomes a router key that is no operation. Keep those unexported
+  in the file, or in `src/worker/lib/` and import them; `export type` and `export interface`
+  are fine. These are the API's routes: the web app's `src/app/routes/` are
+  TanStack file routes (`node_modules/@slotform/react/guide/routes.md`).
+- Import `query` and `mutation` from `virtual:slotform-operations`, `z` from
+  `@slotform/api/schema`, and `refuse` and the contract types from `@slotform/api/operation`,
+  never the package root, which drags Node-only codegen into the worker bundle.
+- Never read the session's active organization: a scope's id arrives in the input.
+- Prefer `can: [action, resource]` to `rbac: [resource, actions[]]`; both check the same thing,
+  and both run when both are set. `rbac` takes at least one action (`["task", []]` does not
+  type-check), and an empty request is refused.
+- A handler that applies nothing throws `refuse(message, { reason, issues })`. Any other throw
+  answers `failed`, or `unknown` for a mutation that had started, and is logged, never shown.
+
+## Options
+
+| Option | Effect |
+| --- | --- |
+| none | Public, no middleware |
+| `auth: true` | Requires a session |
+| `scope` | Requires `auth: true`. A scope from `@slotform/auth/scope` (`organization`, or one declared with `defineScope`): the input gains `<name>Id`, and the row, every tier above it and the caller's `member` row of the organization are loaded into the context. A missing row, a non-member, and a row the consumer's membership or visibility predicates hide all refuse as `missing` |
+| `can` / `rbac` | Require `auth: true` and a `scope`. Check the caller's role in the scope's organization against the roles the auth config declares. Names autocomplete from `auth({ organization: { ac } })`; with no organization they cannot be set |
+| `expose` | `{ client: true }`, `{ mcp: true }` or both; none is internal |
+| `summary` | A sentence describing the operation; required with `expose: { mcp: true }`, where it is the tool description |
+| `rateLimit` | `"ip"`, `"email"` (keyed by `input.email`) or both |
+| `paginated: true` | A query. Adds `cursor` and `limit` to the input; `limit` defaults to 20 and a value outside 1 to `maxLimit` refuses as `invalid` |
+| `paginated: "window"` | A query. Adds `offset` and `limit` instead of `cursor`; the handler answers `{ data, total, offset }` (`paginateWindow`, [utilities](./utilities.md)) |
+| `maxLimit` | With `paginated`: the most rows one call may ask for, 100 unless named (at most 10000); the default `limit` is 20 or `maxLimit` if lower |
+| `sort` | A query with `paginated`: the columns a caller may order by (`sort: ["createdAt", "title"]`); the input gains `sort?: { column, direction }`, typed to them, and a `Table` over the read sends its header sort there |
+| `reads` | A query: the entities it reads, autocompleting from the Drizzle schema's exports, auth's tables and the names `api`'s `entities` option adds |
+| `writes` | A mutation: the entities it writes, from the same names |
+| `repeatable: true` | A mutation safe to submit again unchanged. Nothing else is retried |
+
+On success the response carries `x-slotform-reads` / `x-slotform-writes`; the client invalidates
+caches from them, and an operation that declares nothing invalidates nothing. A query with
+`writes` or `repeatable`, and a mutation with `paginated`, `sort` or `reads`, is a type error
+and a generation diagnostic naming the operation; so is `.decision()` on a query.
+
+A scoped or paginated operation takes an object input schema, which keeps its unknown-key policy
+(`.strict()` refuses extras) and refinements, or a `z.discriminatedUnion(key, [...])` of
+objects, each member gaining the keys the config adds and the client's input leaving the scope
+key out of every member. Another schema, or one declaring a key the config adds, throws when the
+route loads. A union's refinements on the union itself are dropped; put them on its members. A
+`Form` draws such a union as one form
+(`node_modules/@slotform/react-ui/guide/forms.md#a-union-input`).
+
+## Kind, exposure and results
+
+- **Kind.** `query(...)` only for a proven read: it travels as a `GET`, and MCP marks it
+  read-only. Anything that changes state, starts work, issues a credential or records evidence is
+  a `mutation(...)`.
 - **Exposure.** `expose: { client: true }` serves it to the client and the CLI,
   `{ mcp: true }` (with `summary`) to MCP. None is internal: only direct calls reach it, and its
   name is in no client metadata.
 - **Results.** An exposed query declares `.output()`. A paged query declares its row; the
-  envelope follows from `paginated`. A mutation without `.output()` answers `null` on
-  every adapter and to a direct call, and its result type says so. `.decision(schema)` declares a next step `decide(value)` returns.
-- **Repeatability.** `repeatable: true` marks a mutation safe to submit again unchanged. Nothing
-  else is retried.
+  envelope follows from `paginated`. One schema types two sides: the caller sends `z.input` and
+  the handler reads `z.output` of `.input()`, and the handler returns the input of `.output()`
+  while the caller receives its output (a `.default()` field is optional for the caller and
+  present in the handler). A mutation without `.output()` answers `null` on every adapter and to
+  a direct call, and its result type says so. `.decision(schema)` declares a next step that
+  `decide(value)` returns instead of applying.
+- **Middleware.** `.use()` returns extra context, typed from its return value. A reusable one is
+  typed `Middleware<TContextIn, TExtra>` (`import type` from `@slotform/api`):
+
+```ts
+query({ auth: true })
+  .use(async ({ context }) => {
+    const project = await findProject(context.db, context.session);
+    if (!project) throw refuse("No such project", { reason: "missing" });
+    return { project };
+  })
+  .run(({ context }) => context.project);
+```
+
+How the screen tells a missing subject from another failure is under [missing](./client.md#missing).
 
 ## Policy
 
@@ -66,3 +161,15 @@ client.
 `slotform api call --url <rpc> [--operation <name> --input <json>] [--token <t>]` lists what the
 caller may discover or calls one operation; its exit status is the outcome (done 0, failed 1,
 refused 2, decision 3, applied 4, unknown 5).
+
+## Add an operation
+
+1. Name what it reads or writes (the Drizzle tables by their export names), who may call it
+   (public, signed in, a member of a scope, a member who `can` act), whether it pages and how it
+   is exposed. **Check:** you can write its `query({ ... })` or `mutation({ ... })` line.
+2. Add it to a file in `src/worker/routes/`, a new named export or a key of an existing one. A new
+   file joins the router when `slotform generate` (or `slotform dev`'s watcher) rewrites the
+   barrel. **Check:** `slotform generate`, then `pnpm check` passes.
+3. Call it through the typed client ([client](./client.md)); the cache invalidates from its
+   `writes` on its own, as in `useMutation(orpc.projects.rename.mutationOptions())`. **Check:**
+   `pnpm check` passes, and the call answers under `pnpm dev`.

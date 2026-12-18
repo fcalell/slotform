@@ -36,9 +36,9 @@ const create = useMutation(orpc.projects.create.mutationOptions());
 
 ## Scope
 
-A procedure with a `scope` takes the scope's id in its input (`organizationId`, `projectId`), and
+An operation with a `scope` takes the scope's id in its input (`organizationId`, `projectId`), and
 the route's boundary supplies it: `ScopeBoundary` from `@slotform/ui-core/react/scope` registers
-the ids the layout resolved from the URL slug, and every call under it whose procedure names that
+the ids the layout resolved from the URL slug, and every call under it whose operation names that
 key gets the id (an explicit id wins). The query key carries the id, so two organizations'
 `projects.list` never share a cache entry, and a screen under the boundary writes no id.
 
@@ -55,27 +55,27 @@ organization's `{ organizationId }`). A call that names another scope passes its
 
 A route `loader` runs before the boundary renders, so it names the ids it resolved, in the input or
 once with `scoped(orpc, { organizationId })` from `@slotform/query/tanstack-query`. A call
-of a scoped procedure with no registered scope and no id throws before any request, naming the
-procedure and the key; a procedure added since the last `slotform generate` is not scoped until
+of a scoped operation with no registered scope and no id throws before any request, naming the
+operation and the key; an operation added since the last `slotform generate` is not scoped until
 generate runs.
 
-## Not found
+## Missing
 
-A procedure that throws `ApiError("NOT_FOUND")` reaches the screen as a failed query.
-`isNotFound(error)` from `@slotform/api/client` tells that error from any other, so the
-screen draws its not-found state for it and its error state for the rest. A read's not found
-travels as a 200 carrying `x-slotform-not-found`, so a client of `/rpc` that is not Slotform's sees the
-200.
+An operation that refuses as `missing` (a scoped call whose row is absent or hidden, or a handler's
+`throw refuse(message, { reason: "missing" })`) reaches the screen as a failed query carrying that
+outcome. `isMissing(error)` from `@slotform/api/client` tells it from any other error, so the screen
+draws its not-found state for it and its error state for the rest; `outcomeOf(error)` reads any
+other refusal.
 
 ```tsx
 const project = useQuery(orpc.projects.get.queryOptions({ input: { projectId } }));
-if (project.isError) return isNotFound(project.error) ? <ProjectNotFound /> : <ProjectError />;
+if (project.isError) return isMissing(project.error) ? <ProjectNotFound /> : <ProjectError />;
 ```
 
 ## Cache invalidation
 
 Write no invalidation code. A successful mutation invalidates every cached query whose `reads`
-meet its `writes`, so the procedures declare both and the screens declare nothing. The mutation
+meet its `writes`, so the operations declare both and the screens declare nothing. The mutation
 resolves once the active ones have refetched.
 
 - A query that never declared `reads` never invalidates on its own.
@@ -85,7 +85,7 @@ resolves once the active ones have refetched.
 - A write the API never answered (a socket frame, a webhook) calls
   `invalidateForWrites(queryClient, ["member"])` from `@slotform/api/query-invalidation`.
 - The names in `meta.reads` and `invalidateForWrites` are the app's `Entity` (the union in
-  `.slotform/procedure.ts`, also exported from `.slotform/worker`), so a typo fails `tsc` on web and
+  `.slotform/operations.ts`, also exported from `.slotform/worker`), so a typo fails `tsc` on web and
   phone. Slotform registers TanStack Query's `queryMeta`; the app adds its own meta keys to a query
   directly and never registers `queryMeta` itself.
 - A custom `mutationCache` passed to `createQueryClient` turns auto-invalidation off: the app
