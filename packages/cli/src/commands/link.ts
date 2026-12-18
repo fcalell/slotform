@@ -2,10 +2,8 @@ import { createHash } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from "node:fs";
 import { join, posix, relative } from "node:path";
@@ -33,6 +31,7 @@ import {
 	type SlotformPackage,
 	slotformClosure,
 } from "../lib/slotform-packages.ts";
+import { SOURCE_DIGEST, sourceDigest } from "../lib/source-digest.ts";
 
 export const STORYBOOK_CACHE_DIR = "node_modules/.cache/storybook";
 
@@ -130,30 +129,16 @@ export function linkedInstall(
 	};
 }
 
-function newest(dir: string): number {
-	let latest = 0;
-	for (const entry of readdirSync(dir, {
-		recursive: true,
-		withFileTypes: true,
-	})) {
-		if (!entry.isFile()) continue;
-		latest = Math.max(
-			latest,
-			statSync(join(entry.parentPath, entry.name)).mtimeMs,
-		);
-	}
-	return latest;
-}
-
 function staleBuild(member: Member): string | null {
 	const { files } = member.manifest;
 	if (!Array.isArray(files) || !files.includes("dist")) return null;
-	const dist = join(member.dir, "dist");
-	if (!existsSync(dist)) return "no dist/";
-	const src = join(member.dir, "src");
-	if (existsSync(src) && newest(src) > newest(dist))
-		return "src/ changed after its last build";
-	return null;
+	if (!existsSync(join(member.dir, "dist"))) return "no dist/";
+	if (!existsSync(join(member.dir, "src"))) return null;
+	const recorded = join(member.dir, SOURCE_DIGEST);
+	if (!existsSync(recorded)) return `no ${SOURCE_DIGEST}`;
+	return readFileSync(recorded, "utf8").trim() === sourceDigest(member.dir)
+		? null
+		: "src/ changed after its last build";
 }
 
 function assertBuilt(
