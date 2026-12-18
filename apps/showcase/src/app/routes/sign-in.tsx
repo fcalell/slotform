@@ -36,8 +36,9 @@ function SignIn() {
 					submit: { label: "Verify" },
 				}}
 				acts={[
-					{ label: "Back", onAct: () => setSentTo(undefined) },
+					{ key: "back", label: "Back", onAct: () => setSentTo(undefined) },
 					{
+						key: "resend",
 						label: "Resend",
 						onAct: () => sendOtp({ email: sentTo }),
 					},
@@ -62,6 +63,7 @@ function SignIn() {
 			}}
 			acts={[
 				{
+					key: "use-a-passkey",
 					label: "Use a passkey",
 					onAct: () => toast("Passkeys are not set up in the showcase."),
 				},

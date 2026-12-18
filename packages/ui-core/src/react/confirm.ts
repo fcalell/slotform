@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { Act, Confirmation, Decision } from "../descriptors.ts";
 import { createIdQueue, type QueueEntry } from "../queue.ts";
 import type { Words } from "../tokens.ts";
@@ -6,6 +6,8 @@ import type { Words } from "../tokens.ts";
 export type ConfirmEntry = QueueEntry<Confirmation>;
 
 const queue = createIdQueue<Confirmation>();
+
+let presenters = 0;
 
 /** Queues a decision; returns its id. */
 export function confirm(confirmation: Confirmation): number {
@@ -19,11 +21,26 @@ export interface Question extends Decision {
 	act: Pick<Act, "label" | "destructive">;
 }
 
-export function ask(question: Question): Promise<boolean> {
-	if (queue.entries.size === 0) return Promise.resolve(false);
-	return new Promise((resolve) => {
-		let taken = false;
-		const id = confirm({
+/** How a question ended: the act was taken, the viewer declined or the asker withdrew it, or nothing on the page can show it. */
+export type Answer = "taken" | "declined" | "unshown";
+
+/** An asked question: its answer, and `withdraw`, which its owner calls when it left or its terms changed, answering `declined`. */
+export interface Asked {
+	answer: Promise<Answer>;
+	withdraw: () => void;
+}
+
+const UNSHOWN: Asked = {
+	answer: Promise.resolve("unshown"),
+	withdraw: () => {},
+};
+
+export function ask(question: Question): Asked {
+	if (presenters === 0) return UNSHOWN;
+	let taken = false;
+	let id = 0;
+	const answer = new Promise<Answer>((resolve) => {
+		id = confirm({
 			...question,
 			act: {
 				...question.act,
@@ -32,8 +49,9 @@ export function ask(question: Question): Promise<boolean> {
 				},
 			},
 		});
-		answers.set(id, () => resolve(taken));
+		answers.set(id, () => resolve(taken ? "taken" : "declined"));
 	});
+	return { answer, withdraw: () => dismissConfirmation(id) };
 }
 
 export function askDiscard(words: Words): Promise<boolean> {
@@ -45,7 +63,7 @@ export function askDiscard(words: Words): Promise<boolean> {
 			destructive: true,
 		},
 		cancel: words.keepEditing,
-	});
+	}).answer.then((answer) => answer === "taken");
 }
 
 export function dismissConfirmation(id: number): void {
@@ -54,6 +72,13 @@ export function dismissConfirmation(id: number): void {
 	answers.delete(id);
 }
 
+/** The queued decisions, for the one component that presents them: while it is mounted, `ask` can be answered. */
 export function useConfirmations(): ConfirmEntry[] {
+	useEffect(() => {
+		presenters += 1;
+		return () => {
+			presenters -= 1;
+		};
+	}, []);
 	return useSyncExternalStore(queue.entries.subscribe, queue.entries.get);
 }

@@ -45,6 +45,8 @@ export interface ProcedureSchema {
 	readonly kind: "query" | "mutation";
 	/** The input key the procedure's scope adds, or null. */
 	readonly scope: string | null;
+	/** The mutation declared that sending it again with the same input repeats no effect. */
+	readonly repeatable: boolean;
 }
 
 declare const io: unique symbol;
@@ -56,6 +58,18 @@ export interface Mutation<I = never, O = unknown> {
 	readonly path: string;
 	readonly options: object;
 	readonly [io]?: (input: I) => O;
+}
+
+/** A mutation bound to its input for an act's `send`: `sent(api.keys.revoke.mutation(), { id })`. */
+export function sent<M extends Mutation>(
+	mutation: M,
+	...input: M extends Mutation<infer I, unknown>
+		? undefined extends I
+			? [input?: I]
+			: [input: I]
+		: never
+): { readonly mutation: M; readonly input: unknown } {
+	return { mutation, input: input[0] };
 }
 
 /** What the mutation takes. */
