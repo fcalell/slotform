@@ -31,9 +31,13 @@ export const ROLE_REFUSAL = "Your role cannot do this";
 
 const SIGN_IN_AGAIN = "Sign in again to go on";
 
-/** The refusal a scoped call answers when the scope's row is missing or not visible: reason `missing`, "No such <scope>" with the scope's name in plain words (`lineItem` reads "No such line item"). */
-export function noSuch(scope: { name: string }): RefusalError {
-	return refuse(`No such ${scopeWords(scope.name)}`, { reason: "missing" });
+/** The refusal a scoped call answers when the scope's row is missing or not visible: reason `missing`, "No such <scope>" with the scope's name in plain words (`lineItem` reads "No such line item"). With `at`, the input key that named the scope, the refusal's issue sits on it, which tells the client the caller lost the scope itself. */
+export function noSuch(scope: { name: string }, at?: string): RefusalError {
+	const message = `No such ${scopeWords(scope.name)}`;
+	return refuse(message, {
+		reason: "missing",
+		issues: at === undefined ? [] : [{ path: [at], message }],
+	});
 }
 
 type Promisable<T> = T | Promise<T>;
@@ -505,7 +509,7 @@ function scopeStep(scope: ScopeLike): Step {
 				typeof id === "string"
 					? await tenancy.resolve(scope, id, user.id)
 					: null;
-			if (!resolved) throw noSuch(scope);
+			if (!resolved) throw noSuch(scope, key);
 			return resolved;
 		},
 	};

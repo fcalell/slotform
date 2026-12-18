@@ -1,4 +1,5 @@
 import type { Reach } from "@slotform/query/acts";
+import { callerLost, onCallerChange } from "@slotform/query/caller";
 import { read } from "@slotform/query/read";
 import type { Query } from "@slotform/ui-core/read";
 import { createStore } from "@slotform/ui-core/store";
@@ -167,6 +168,7 @@ export function createWsClient(
 			if (socket !== ws) return;
 			ended = event.code === AUTHORITY_LOST.code;
 			lose();
+			if (ended) callerLost();
 		});
 	}
 
@@ -237,6 +239,18 @@ export function createWsClient(
 		attempt = 0;
 		connect();
 	}
+
+	const stopCaller = onCallerChange(() => {
+		queue.length = 0;
+		if (closed || (!socket && !reconnectTimer && !ended)) return;
+		if (reconnectTimer) {
+			clearTimeout(reconnectTimer);
+			reconnectTimer = null;
+		}
+		retire();
+		attempt = 0;
+		connect();
+	});
 
 	const reach: Reach = (data) => (data as Connection).state === "lost";
 
@@ -324,6 +338,7 @@ export function createWsClient(
 		reconnect,
 		close() {
 			closed = true;
+			stopCaller();
 			page.removeEventListener?.("online", wake);
 			page.document?.removeEventListener("visibilitychange", onVisible);
 			clearTimeout(connectTimer);

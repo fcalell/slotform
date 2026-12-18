@@ -28,6 +28,7 @@ import {
 	type Sent,
 	type WritesMeta,
 } from "@slotform/query/api";
+import { retireOnCallerChange } from "@slotform/query/caller";
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
@@ -292,6 +293,7 @@ export function QueryProvider(props: QueryProviderProps) {
 	useEffect(() => watchUnheld(client.getQueryCache()), [client]);
 	useEffect(() => watchActs(client.getMutationCache()), [client]);
 	useEffect(() => forgetObserved(client), [client]);
+	useEffect(() => retireOnCallerChange(client), [client]);
 	return (
 		<QueryClientProvider client={client}>
 			<PortProvider port={port}>{props.children}</PortProvider>

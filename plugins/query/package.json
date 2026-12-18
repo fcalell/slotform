@@ -39,6 +39,10 @@
 			"types": "./dist/ability-client.d.ts",
 			"default": "./dist/ability-client.js"
 		},
+		"./caller": {
+			"types": "./dist/caller.d.ts",
+			"default": "./dist/caller.js"
+		},
 		"./listen": {
 			"types": "./dist/listen.d.ts",
 			"default": "./dist/listen.js"
