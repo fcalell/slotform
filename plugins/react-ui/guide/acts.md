@@ -20,7 +20,7 @@ The pending look's delay is `--act-delay` (`tuned.actDelay`, `@slotform/ui-core/
 
 ### A blocked act from a read
 
-Every act's `blocked` (and its `label`) takes a string or a selection, everywhere an act stands, such as an ability's answer (`blocked: rules.at((a) => (a.can("ship", "Release") ? undefined : "Only a lead ships."))`, `node_modules/@slotform/query/guide/abilities.md`), and the whole act or a more menu may be one selection; a lone `Button` takes it as its `blocked` prop. Each act paints while its own read waits and stands blocked with the failed sentence once that read failed or went missing, never a false yes; in a bar the other acts stand as they are.
+Every act's `blocked` (and its `label`) takes a string or a selection, everywhere an act stands, such as an ability's answer (`blocked: rules.select((a) => (a.can("ship", "Release") ? undefined : "Only a lead ships."))`, `node_modules/@slotform/query/guide/abilities.md`), and the whole act or a more menu may be one selection; a lone `Button` takes it as its `blocked` prop. Each act paints while its own read waits and stands blocked with the failed sentence once that read failed or went missing, never a false yes; in a bar the other acts stand as they are.
 
 | Where it stands | While its read waits | Once it ended |
 | --- | --- | --- |

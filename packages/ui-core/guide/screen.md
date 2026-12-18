@@ -26,7 +26,7 @@ const projects = api.projects.list.query();
 
 <Section
   title="Active"
-  items={projects.at((rows) =>
+  items={projects.select((rows) =>
     rows.map((p) => ({ key: p.id, title: p.name, href: `/projects/${p.id}` })),
   )}
   empty={{ sentence: "No project yet.", act: { label: "New project", onAct: create } }}

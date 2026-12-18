@@ -27,7 +27,7 @@ function Stage(props: { stage: (typeof STAGES)[number] }) {
 	return (
 		<Section
 			title={title}
-			items={projects.at((rows) =>
+			items={projects.select((rows) =>
 				rows.map((project) => ({
 					key: project.name,
 					leading: { icon: "Folder" as const },

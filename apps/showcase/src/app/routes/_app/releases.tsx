@@ -32,7 +32,7 @@ function Releases() {
 					primary: true,
 					icon: "ArrowUpRight",
 					label: "Promote",
-					blocked: quota.at((q) =>
+					blocked: quota.select((q) =>
 						q.left === 0 ? "No promotions left this month." : undefined,
 					),
 					onAct: act,
@@ -42,7 +42,7 @@ function Releases() {
 			more={[
 				{
 					label: "Promote everything in review",
-					blocked: quota.at((q) =>
+					blocked: quota.select((q) =>
 						q.left < 3 ? `Needs 3 promotions, ${q.left} left.` : undefined,
 					),
 					onAct: act,
@@ -54,14 +54,14 @@ function Releases() {
 					items={[
 						{
 							label: "Shipped",
-							value: shipped.at((s) => s.count),
+							value: shipped.select((s) => s.count),
 							href: "/deploys",
 						},
-						{ label: "Rolled back", value: rolledBack.at((s) => s.count) },
+						{ label: "Rolled back", value: rolledBack.select((s) => s.count) },
 						{
 							label: "Promotions left",
-							value: quota.at((q) => q.left),
-							line: quota.at((q) => `Resets on ${q.resets}.`),
+							value: quota.select((q) => q.left),
+							line: quota.select((q) => `Resets on ${q.resets}.`),
 						},
 					]}
 				/>
@@ -74,7 +74,7 @@ function Releases() {
 						options: STAGES.map((value) => ({
 							value,
 							label: value[0]?.toUpperCase() + value.slice(1),
-							description: stages.at((all) => {
+							description: stages.select((all) => {
 								const count =
 									all.find((one) => one.value === value)?.count ?? 0;
 								return `${count} ${count === 1 ? "release" : "releases"}`;
@@ -87,7 +87,7 @@ function Releases() {
 			/>
 			<Section
 				title="Releases"
-				items={releases.at((rows) =>
+				items={releases.select((rows) =>
 					rows
 						.filter((release) =>
 							release.name.toLowerCase().includes(q.toLowerCase()),

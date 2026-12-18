@@ -56,7 +56,7 @@ function Home() {
 		>
 			<Section
 				title="Tasks"
-				items={tasks.at((rows) =>
+				items={tasks.select((rows) =>
 					rows.map((task) => ({
 						key: task.id,
 						title: task.title,
@@ -64,7 +64,7 @@ function Home() {
 					})),
 				)}
 				empty={{
-					sentence: tasks.at(() => "No task is open."),
+					sentence: tasks.select(() => "No task is open."),
 				}}
 			/>
 			<Section title="Latest">

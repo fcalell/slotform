@@ -33,7 +33,7 @@ rejection reads as an outcome too, but it is never retried.
 
 `useMutation(mutation, how)` is the send and `sent`, the latest send as a read: idle before it,
 waiting while it is in flight, failed with its refusal, and its result once it answered. Draw it as
-any read (`<QrCode value={mint.sent.at((m) => m.url)} />`, a Sheet's `read`), or observe it with
+any read (`<QrCode value={mint.sent.select((m) => m.url)} />`, a Sheet's `read`), or observe it with
 `useQuery(send.sent)` (`status === "waiting"` while it is in flight, `data` its result). A frame's
 Try again sends the latest input again.
 
@@ -45,7 +45,7 @@ Try again sends the latest input again.
 
 ```tsx
 const mint = useMutation(api.devices.mint.mutation(), { key: attempt, once: true }).sent;
-<QrCode value={mint.at((m) => m.url)} label="A code that adds a device" />
+<QrCode value={mint.select((m) => m.url)} label="A code that adds a device" />
 ```
 
 In dev, `QueryProvider` checks the two ways an act goes unseen with `console.error`: a mutation an

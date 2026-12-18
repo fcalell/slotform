@@ -20,7 +20,7 @@ const toRow = (member: Member): Row => ({
   href: memberRoute(member.id),
 });
 
-<Section title="Members" items={members.at((rows) => rows.map(toRow))} />
+<Section title="Members" items={members.select((rows) => rows.map(toRow))} />
 ```
 
 A row with a `label` is a fact of the record, `{ label, title }`: the label in the meta ink in a

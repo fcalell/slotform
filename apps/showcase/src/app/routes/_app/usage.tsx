@@ -40,12 +40,12 @@ const METERS = [0, 1, 2];
 
 function Usage() {
 	const month = api.usage.month.query();
-	const meters = month.at((each) => each.meters);
+	const meters = month.select((each) => each.meters);
 	const requests = api.usage.requests.query();
 	const minutes = api.usage.minutes.query();
 	const cron = api.usage.cron.query();
 	const plan = api.usage.plan.query();
-	const facts = plan.at((each) => [...each.facts, each.billed]);
+	const facts = plan.select((each) => [...each.facts, each.billed]);
 	const upgrade = useMutation(api.usage.upgrade.mutation());
 	const today = useQuery(minutes).data?.at(-1)?.day;
 	const projects = useQuery(requests).data?.[0]?.parts;
@@ -53,14 +53,16 @@ function Usage() {
 		<Pane>
 			<Section
 				title="This month"
-				description={month.at((each) => `Team plan, resets on ${each.resets}.`)}
+				description={month.select(
+					(each) => `Team plan, resets on ${each.resets}.`,
+				)}
 				read={meters}
 			>
 				<Stats
 					items={METERS.map((at) => ({
-						label: meters.at((all) => all[at]?.label ?? ""),
-						value: meters.at((all) => all[at]?.value ?? 0),
-						bound: meters.at((all) => all[at]?.max ?? 0),
+						label: meters.select((all) => all[at]?.label ?? ""),
+						value: meters.select((all) => all[at]?.value ?? 0),
+						bound: meters.select((all) => all[at]?.max ?? 0),
 					}))}
 				/>
 			</Section>
@@ -102,7 +104,7 @@ function Usage() {
 				title="Plan"
 				description="What moving to Business changes."
 				read={facts}
-				act={plan.at((each) => ({
+				act={plan.select((each) => ({
 					icon: "ArrowUpRight",
 					label: "Move to Business",
 					onAct: () =>

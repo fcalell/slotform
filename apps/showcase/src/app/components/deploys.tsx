@@ -122,7 +122,7 @@ function DeployRows(props: {
 	const { search } = props;
 	return (
 		<Section
-			items={props.deploys.at((rows) =>
+			items={props.deploys.select((rows) =>
 				rows.filter((deploy) => matches(deploy, search)).map(toDeployRow),
 			)}
 		/>
@@ -141,7 +141,7 @@ function Record(props: {
 	const open = useQuery(deploy).data;
 	const redeploying = open?.state === "active" && !cancelled;
 	const stateOf = (each: OpenDeploy) => picked ?? each.state;
-	const steps = deploy.at((each) => each.steps);
+	const steps = deploy.select((each) => each.steps);
 	return (
 		<>
 			{open?.state === "failed" ? (
@@ -173,24 +173,24 @@ function Record(props: {
 				items={[
 					{
 						label: "Commit",
-						title: deploy.at((each) => ({
+						title: deploy.select((each) => ({
 							code: each.commit,
 							copy: true as const,
 						})),
 					},
 					{
 						label: "Branch",
-						title: deploy.at((each) => each.branch),
+						title: deploy.select((each) => each.branch),
 						href: `#${open?.branch ?? ""}`,
 					},
 					{
 						label: "Region",
-						title: deploy.at((each) => REGION_LABELS[each.region]),
+						title: deploy.select((each) => REGION_LABELS[each.region]),
 						act: { icon: "Pencil", label: "Change region", onAct: act },
 					},
 					{
 						label: "Status",
-						title: deploy.at((each) => ({
+						title: deploy.select((each) => ({
 							tone: stateOf(each),
 							label: LABELS[stateOf(each)],
 						})),
@@ -208,7 +208,7 @@ function Record(props: {
 			/>
 			<Section
 				title="Steps"
-				items={steps.at((rows) =>
+				items={steps.select((rows) =>
 					rows.map((each) => ({
 						key: each.id,
 						title: each.name,
@@ -230,14 +230,14 @@ export function DeployStep(props: { deployId: string; stepId: string }) {
 	const deploy = deployRead(props.deployId);
 	const stepOf = (each: OpenDeploy) =>
 		each.steps.find((one) => one.id === props.stepId);
-	const step = deploy.at(stepOf);
+	const step = deploy.select(stepOf);
 	const open = useQuery(step).data;
 	return (
 		<>
 			<Section
 				key={props.stepId}
-				title={step.at((one) => one?.name ?? props.stepId)}
-				act={step.at(
+				title={step.select((one) => one?.name ?? props.stepId)}
+				act={step.select(
 					(one): IconAct => ({
 						icon: "RotateCw",
 						label: "Rerun",
@@ -245,7 +245,7 @@ export function DeployStep(props: { deployId: string; stepId: string }) {
 					}),
 				)}
 				empty={{ sentence: "This step is not in the deploy." }}
-				items={deploy.at((each) => {
+				items={deploy.select((each) => {
 					const one = stepOf(each);
 					return one
 						? [
@@ -279,11 +279,11 @@ function DeployDetails(props: { deploy: Selection<OpenDeploy> }) {
 			<Section
 				title="About"
 				items={[
-					{ label: "Author", title: deploy.at((each) => each.author) },
+					{ label: "Author", title: deploy.select((each) => each.author) },
 					{ label: "Started", title: "10:42" },
 					{
 						label: "Deploy ID",
-						title: deploy.at((each) => ({
+						title: deploy.select((each) => ({
 							code: `dpl_${each.id}9q2m`,
 							copy: true as const,
 						})),
@@ -293,7 +293,7 @@ function DeployDetails(props: { deploy: Selection<OpenDeploy> }) {
 			<Section
 				title="Removal"
 				description="Deleting this deploy takes its URL offline and removes its build output."
-				act={deploy.at(
+				act={deploy.select(
 					(each): IconAct => ({
 						icon: "Trash2",
 						label: "Delete deploy",
@@ -409,13 +409,13 @@ export function DeployRecord(props: {
 	return (
 		<Pane
 			read={deploy}
-			title={deploy.at((each) => each.message)}
+			title={deploy.select((each) => each.message)}
 			record={{
 				facts: [
 					"acme-web",
-					deploy.at((each) => ENVIRONMENTS[each.environment]?.label ?? ""),
-					deploy.at((each) => age(each.age)),
-					deploy.at(
+					deploy.select((each) => ENVIRONMENTS[each.environment]?.label ?? ""),
+					deploy.select((each) => age(each.age)),
+					deploy.select(
 						(each): RecordFact<Tone> => ({
 							pick: {
 								label: "Status",
@@ -428,7 +428,7 @@ export function DeployRecord(props: {
 					"$0.86",
 				],
 				image: {
-					src: deploy.at((each) =>
+					src: deploy.select((each) =>
 						each.state === "failed" ? "" : "/mark.svg",
 					),
 					alt: "Preview of the deploy",

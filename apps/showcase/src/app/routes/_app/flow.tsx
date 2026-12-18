@@ -27,7 +27,7 @@ function Flow() {
 			<Pane fill>
 				<Canvas
 					label="Push to production"
-					nodes={graph.at((data) =>
+					nodes={graph.select((data) =>
 						data.steps.map((each) => ({
 							id: each.id,
 							icon: ICONS[each.role],
@@ -37,7 +37,7 @@ function Flow() {
 							status: { tone: each.status },
 						})),
 					)}
-					edges={graph.at((data) => data.links)}
+					edges={graph.select((data) => data.links)}
 					path={RUN}
 					selected={stepId}
 					onSelect={(id) =>

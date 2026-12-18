@@ -185,7 +185,8 @@ export interface Selection<T> {
 		readonly quiet: readonly boolean[];
 		readonly pick: (data: readonly unknown[], real: readonly boolean[]) => T;
 	};
-	at<U>(fn: (value: T) => U): Selection<U>;
+	/** A value derived from this one, drawn as this one is drawn while it has none. */
+	select<U>(fn: (value: T) => U): Selection<U>;
 	/** Real data when its reads have it, `fallback` in every other state (waiting, idle, paused, failed, missing). */
 	or<F>(fallback: F): Selection<T | F>;
 }
@@ -329,7 +330,7 @@ export function lift<T, K extends string>(
 	const made =
 		found.length === 0
 			? value
-			: combine(found, (...values) => {
+			: select(found, (...values) => {
 					let at = 0;
 					return walk(value, keys, nesting, () => values[at++]);
 				});
@@ -371,7 +372,8 @@ function selection<T>(
 ): Selection<T> {
 	return Object.assign(Object.create(SELECTION_PROTOTYPE) as Selection<T>, {
 		[SELECTION]: { reads, quiet, pick },
-		at: (fn) => selection(reads, quiet, (data, real) => fn(pick(data, real))),
+		select: (fn) =>
+			selection(reads, quiet, (data, real) => fn(pick(data, real))),
 		or: (fallback) =>
 			selection(
 				reads,
@@ -411,7 +413,8 @@ export function sameQuery(a: unknown, b: unknown): boolean {
 	return stable([a ?? null]) === stable([b ?? null]);
 }
 
-export function combine<const S extends readonly Selection<unknown>[], R>(
+/** One selection over several: `fn` takes each one's value in order, once every one has it. */
+export function select<const S extends readonly Selection<unknown>[], R>(
 	selections: S,
 	fn: (
 		...values: {

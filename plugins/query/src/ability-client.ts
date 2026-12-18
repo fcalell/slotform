@@ -8,7 +8,7 @@ import {
 import { type PackRule, unpackRules } from "@casl/ability/extra";
 import { getRegisteredApiClient, isMissing } from "@slotform/api/client";
 import { type AbilityMark, ORG_RULES_PATH } from "@slotform/api/wire";
-import { combine, type Query, type Selection } from "@slotform/ui-core/read";
+import { type Query, type Selection, select } from "@slotform/ui-core/read";
 import { read } from "./read.ts";
 
 export type PackedRulesLike = readonly unknown[];
@@ -111,6 +111,6 @@ export function ability(
 ): Selection<MongoAbility> {
 	const rules = orgRules(organizationId);
 	return record
-		? combine([rules, record], (r, rec) => composeAbility(r, rec))
-		: rules.at((r) => composeAbility(r));
+		? select([rules, record], (r, rec) => composeAbility(r, rec))
+		: rules.select((r) => composeAbility(r));
 }

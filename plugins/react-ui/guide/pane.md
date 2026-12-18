@@ -23,7 +23,7 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 | `children` | the Pane's sections, a sections gap apart |
 
 ```tsx
-<Pane title={deploy.at((d) => d.commit)} record={head} noun="deploy">…</Pane>
+<Pane title={deploy.select((d) => d.commit)} record={head} noun="deploy">…</Pane>
 ```
 
 ## The record's head

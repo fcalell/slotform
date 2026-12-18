@@ -32,7 +32,7 @@ it, so a head and banners above it scroll away and never shrink it.
 
 ## Loading
 
-`nodes`, `edges` and `groups` take a constant or a selection (`flow.at((f) => f.nodes)`). While a
+`nodes`, `edges` and `groups` take a constant or a selection (`flow.select((f) => f.nodes)`). While a
 selection's read waits the canvas stands its loaded ground painted: the dotted ground, the zoom stack
 (with arrange where you gave `onMove`), inert, and in the middle three painted node cards at a step
 node's measure (the node width and its card's height, a layer gap apart), laid by flex. A graph's own

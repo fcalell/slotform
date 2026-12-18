@@ -29,7 +29,7 @@ function Domains() {
 			empty={{ sentence: "No domain is connected." }}
 		>
 			<Section
-				items={domains.at((rows) =>
+				items={domains.select((rows) =>
 					rows.map((domain) => ({
 						key: domain.name,
 						title: domain.name,

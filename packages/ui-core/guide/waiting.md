@@ -23,7 +23,7 @@ moves once when it arrives. Place it always and give its `sentence` a selection 
 the page moves once, by its height, when the banner arrives with its data.
 
 ```tsx
-<Banner tone="attention" sentence={usage.at((u) => (u.left < 10 ? "Few promotions left this month." : undefined))} />
+<Banner tone="attention" sentence={usage.select((u) => (u.left < 10 ? "Few promotions left this month." : undefined))} />
 ```
 
 ## Acts and options paint by their own datum
@@ -34,7 +34,7 @@ sentence (`words.missing` when missing). An act's `label` and `blocked`, and an 
 `line` and `blocked`, may be selections on their own:
 
 ```tsx
-{ label: "Promote", blocked: usage.at((u) => (u.left === 0 ? "No promotions left" : undefined)), onAct }
+{ label: "Promote", blocked: usage.select((u) => (u.left === 0 ? "No promotions left" : undefined)), onAct }
 ```
 
 The act or the options then paint, stand still or end as a selection of the whole would, so wrap

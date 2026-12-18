@@ -88,7 +88,7 @@ const deploy = (state: State) => {
 			<Pane
 				read={read}
 				noun="deploy"
-				title={read.at((each) => each.message)}
+				title={read.select((each) => each.message)}
 				record={{
 					facts: [{ tone: "done", label: "Ready" }, "Production", "$0.86"],
 				}}
@@ -111,11 +111,11 @@ const deploy = (state: State) => {
 					items={[
 						{
 							label: "Commit",
-							title: read.at((each) => each.commit),
+							title: read.select((each) => each.commit),
 						},
-						{ label: "Branch", title: read.at((each) => each.branch) },
-						{ label: "Region", title: read.at((each) => each.region) },
-						{ label: "Duration", title: read.at((each) => each.took) },
+						{ label: "Branch", title: read.select((each) => each.branch) },
+						{ label: "Region", title: read.select((each) => each.region) },
+						{ label: "Duration", title: read.select((each) => each.took) },
 					]}
 				/>
 			</Pane>

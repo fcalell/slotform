@@ -16,7 +16,7 @@ export const query = plugin("query", {
 		{
 			page: "reads",
 			trigger:
-				"Drawing a query on a screen: `.read`, `.at`, `combine`, `Datum`, or which frame holds a read",
+				"Drawing a query on a screen: `.read`, `.select`, `select`, `Datum`, or which frame holds a read",
 		},
 		{
 			page: "pages-and-streams",

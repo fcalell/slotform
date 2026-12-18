@@ -1,7 +1,7 @@
 import { useMutation } from "@slotform/query/tanstack-query";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
-import { combine } from "@slotform/ui-core/read";
+import { select } from "@slotform/ui-core/read";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "../../lib/api.ts";
 
@@ -19,7 +19,7 @@ function Sprints() {
 			<Section
 				title="Tasks"
 				description="Filed by sprint."
-				items={tasks.at((rows) =>
+				items={tasks.select((rows) =>
 					rows.map((task) => ({
 						key: task.id,
 						title: task.title,
@@ -27,19 +27,19 @@ function Sprints() {
 						group: task.sprint,
 						pick: {
 							label: `Owner of ${task.title}`,
-							options: owners.at((all) => all),
+							options: owners.select((all) => all),
 							value: task.owner ?? undefined,
 							onChange: (owner: string) => assign({ id: task.id, owner }),
 						},
 					})),
 				)}
-				groups={bands.at((all) => all)}
+				groups={bands.select((all) => all)}
 				empty={{ sentence: "No task in a sprint yet." }}
 			/>
 			<Section
 				title="Assigned"
 				description="Who each task is with."
-				items={combine([tasks, owners], (rows, all) =>
+				items={select([tasks, owners], (rows, all) =>
 					rows.map((task) => ({
 						key: task.id,
 						title: task.title,

@@ -46,15 +46,15 @@ function useChangedFiles(id: string, named: string | undefined) {
 		all.findIndex((each) => each.path === named),
 	);
 	const open = all[at];
-	const file = files.at((each) => each[at]);
+	const file = files.select((each) => each[at]);
 	const diff = (
 		<Diff
 			label={open?.path ?? ""}
-			before={file.at((each) => each?.before ?? "")}
-			after={file.at((each) => each?.after ?? "")}
+			before={file.select((each) => each?.before ?? "")}
+			after={file.select((each) => each?.after ?? "")}
 		/>
 	);
-	const rows = files.at((each) =>
+	const rows = files.select((each) =>
 		each.map((one, index) =>
 			toRow(
 				one,
@@ -80,18 +80,18 @@ export function DeployChanges(props: {
 		<>
 			<Section
 				title="Description"
-				read={deploy.at((each) => each.description)}
+				read={deploy.select((each) => each.description)}
 				empty={{ sentence: "This deploy did not edit its description." }}
 			>
 				<Diff
 					label="Description"
 					by="word"
-					before={deploy.at((each) => each.description?.before ?? "")}
-					after={deploy.at((each) => each.description?.after ?? "")}
+					before={deploy.select((each) => each.description?.before ?? "")}
+					after={deploy.select((each) => each.description?.after ?? "")}
 				/>
 			</Section>
 			<Section title="Release notes">
-				<Prose markdown={deploy.at((each) => each.notes)} />
+				<Prose markdown={deploy.select((each) => each.notes)} />
 			</Section>
 			<Section
 				title="Changes"

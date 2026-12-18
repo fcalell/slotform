@@ -439,7 +439,9 @@ function readPort(client: QueryClient): ReadPort {
 			return SCHEMA[path];
 		},
 		may(organizationId, can) {
-			return ability(organizationId).at((rules) => rules.can(can[0], can[1]));
+			return ability(organizationId).select((rules) =>
+				rules.can(can[0], can[1]),
+			);
 		},
 		warm(route, params) {
 			if (!("preload" in route)) return;

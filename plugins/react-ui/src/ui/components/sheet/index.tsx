@@ -71,7 +71,8 @@ export function ActSheet<P extends Mutation>(props: ActSheetProps<P>) {
 				}
 			}
 			submit={
-				submit && (isSelection(submit) ? submit.at(closing) : closing(submit))
+				submit &&
+				(isSelection(submit) ? submit.select(closing) : closing(submit))
 			}
 		/>
 	);
