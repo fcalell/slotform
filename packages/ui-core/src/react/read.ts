@@ -19,7 +19,6 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { reached } from "../reached.ts";
 import {
 	combine,
 	createFlags,
@@ -313,7 +312,7 @@ export function useWindowMore(read: Read<unknown>): More {
 		setPending(true);
 		setFailed(false);
 		try {
-			await port.ensurePages(read, [reached(state)]);
+			await port.extend(read);
 		} catch {
 			setFailed(true);
 		} finally {

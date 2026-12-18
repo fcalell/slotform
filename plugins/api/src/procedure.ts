@@ -398,6 +398,7 @@ type SessionReader = {
 		api: {
 			getSession: (opts: {
 				headers: Headers;
+				query: { disableCookieCache: true };
 			}) => Promise<{ user: unknown; session: unknown } | null>;
 		};
 	};
@@ -418,6 +419,7 @@ const authStep: Step = {
 		try {
 			sessionData = await reader.auth.api.getSession({
 				headers: reader.reqHeaders,
+				query: { disableCookieCache: true },
 			});
 		} catch (error) {
 			throw credentialRefusal(error) ?? error;

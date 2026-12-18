@@ -121,7 +121,8 @@ export const authOptionsSchema = z
 		passkey: z.union([z.literal(false), passkeyObjectSchema]).default(false),
 		mcp: z.boolean().default(false),
 		devices: z.boolean().default(false),
-		signUp: z.enum(["open", "invite", "first"]).default("open"),
+		signUp: z.enum(["open", "closed"]).default("open"),
+		ownerVar: z.string().default("AUTH_OWNER_EMAIL"),
 		secretVar: z.string().default("AUTH_SECRET"),
 		appUrlVar: z.string().default("APP_URL"),
 		rateLimiter: z
@@ -131,11 +132,6 @@ export const authOptionsSchema = z
 				agent: rateLimiterSchema(RATE_LIMITER_DEFAULTS.agent),
 			})
 			.default(RATE_LIMITER_DEFAULTS),
-	})
-	.refine((options) => options.signUp === "open" || options.organization, {
-		error:
-			'auth: `signUp: "invite"` and `"first"` need `organization`: the invitations are its.',
-		path: ["signUp"],
 	})
 	.refine((options) => !options.mcp || options.organization, {
 		error:

@@ -18,6 +18,7 @@ export interface Tenancy {
 		userId: string,
 	): Promise<ScopeContext<S> | null>;
 	can(role: string, permissions: Record<string, readonly string[]>): boolean;
+	organizations(userId: string): Promise<MemberOrganization[]>;
 }
 
 interface SelectQuery {
@@ -130,6 +131,10 @@ export function createTenancy(
 				.get()) as { id: string } | undefined;
 			return found ? resolve(scope, found.id, userId) : null;
 		},
+		organizations: (userId) =>
+			memberOrganizations(db, membership, userId).then((rows) =>
+				pin === undefined ? rows : rows.filter((row) => row.id === pin),
+			),
 		can(role, permissions) {
 			const grants = resolveGrants(role, roles);
 			const asked = Object.entries(permissions);
@@ -145,22 +150,50 @@ export function createTenancy(
 	};
 }
 
-export async function listOrganizations(
+export interface MemberOrganization {
+	id: string;
+	name: string;
+	slug: string;
+	logo: string | null;
+	role: string;
+}
+
+export async function memberOrganizations(
 	db: unknown,
 	membership: Membership | null,
 	userId: string,
-): Promise<string[]> {
-	const rows = (await (db as DbClient)
-		.select({ id: member.organizationId })
+): Promise<MemberOrganization[]> {
+	return (await (db as DbClient)
+		.select({
+			id: organizationTable.id,
+			name: organizationTable.name,
+			slug: organizationTable.slug,
+			logo: organizationTable.logo,
+			role: member.role,
+		})
 		.from(member)
+		.innerJoin(
+			organizationTable,
+			eq(member.organizationId, organizationTable.id),
+		)
 		.where(
 			and(
 				eq(member.userId, userId),
 				membership ? sql`(${membership.where})` : undefined,
 			),
 		)
-		.all()) as { id: string }[];
-	return rows.map((row) => row.id);
+		.orderBy(organizationTable.name)
+		.all()) as MemberOrganization[];
+}
+
+export async function listOrganizations(
+	db: unknown,
+	membership: Membership | null,
+	userId: string,
+): Promise<string[]> {
+	return (await memberOrganizations(db, membership, userId)).map(
+		(row) => row.id,
+	);
 }
 
 function grantsOf(role: unknown): Record<string, readonly string[]> | null {

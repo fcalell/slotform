@@ -52,16 +52,20 @@ callback. `signUp` closes that, with one rule for all of them.
 | `signUp` | An address with no account may sign up when |
 | --- | --- |
 | `"open"` (default) | always |
-| `"invite"` | it holds a pending, unexpired organization invitation |
-| `"first"` | the app has no account yet; after that, as `"invite"` |
+| `"closed"` | it is the owner address, or holds a pending, unexpired organization invitation |
 
-A single-owner app is `signUp: "first"` with `organization: true`: the owner signs in first,
-creates the organization, and invites anyone else from it ([organizations](./organizations.md)).
-An address that already has an account always signs in.
+The owner address is the env var `ownerVar` names (`AUTH_OWNER_EMAIL`); the worker refuses to
+serve without it. It is the only way into an empty app, so no organization is needed, and the
+first visitor of an empty or emptied app never becomes its owner. Two sign-ups for the owner
+address meet the account table's unique email: one account results. An address that already has
+an account always signs in.
 
 ```ts
-auth({ organization: true, signUp: "first" }),
+auth({ signUp: "closed" }),
 ```
+
+Deleting an account is refused with code `SOLE_OWNER` while it is the only owner of an
+organization.
 
 A refused sign-up answers `FORBIDDEN` with code `SIGN_UP_CLOSED` (the `ORPCError`'s `data.code`)
 and the sentence "Sign-up is closed. Ask for an invitation to join." in `message`, which a screen

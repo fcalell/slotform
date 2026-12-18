@@ -88,9 +88,10 @@ return paginateWindow(db.query.tasks, {
 
 A key `sorts` does not name sorts by the column of that name (and an unknown key answers
 `BAD_REQUEST`). The page is read ids first: one statement orders and pages the ids alone (a sorter
-holding a key and an id, not every column of a wide row), then the rows are read by id, so a deep
-offset over tens of thousands of rows stays a narrow sort. Keep the filter's columns indexed: the
-count scans the matches.
+holding a key and an id, not every column of a wide row), then the rows are read by id among the ids the filter still matches, so a deep offset over tens of
+thousands of rows stays a narrow sort and a row that left the filter between the two reads never
+returns. The count and the ids are distinct ids, so a join that repeats a row counts and pages it
+once. Keep the filter's columns indexed: the count scans the matches.
 
 `paginate` takes `sorts` too, columns only: a keyset reads the order values off the row, which an
 expression is not. Order a cursor list by a column, or window it.
