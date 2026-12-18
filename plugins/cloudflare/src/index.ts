@@ -43,6 +43,7 @@ const DEV_ORIGIN = `http://localhost:${WRANGLER_DEV_PORT}`;
 
 const WRANGLER_CONFIG = `${GENERATED_DIR}/wrangler.toml`;
 const WORKER_TYPES = `${GENERATED_DIR}/worker-configuration.d.ts`;
+const DEV_VARS = `${GENERATED_DIR}/dev.vars`;
 
 const LOCAL_PERSIST = ".wrangler/state";
 
@@ -275,7 +276,7 @@ export const cloudflare = plugin("cloudflare", {
 				);
 			}
 			return {
-				path: `${GENERATED_DIR}/.dev.vars`,
+				path: DEV_VARS,
 				content: `# Generated mirror of ../.dev.vars with declared defaults — edit that file, then re-run slotform generate.\n${content}`,
 			};
 		}),
@@ -309,6 +310,8 @@ export const cloudflare = plugin("cloudflare", {
 							String(WRANGLER_DEV_PORT),
 							"--persist-to",
 							LOCAL_PERSIST,
+							"--env-file",
+							join(ctx.cwd, DEV_VARS),
 							"--var",
 							"SLOTFORM_DEV:1",
 						],
