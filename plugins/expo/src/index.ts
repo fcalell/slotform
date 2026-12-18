@@ -1,7 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
 import { api } from "@slotform/api";
 import type { ContributionCtx } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
@@ -12,6 +10,7 @@ import type {
 	TsImportSpec,
 } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
+import { writeOutput } from "@slotform/cli/outputs";
 import type { GeneratedFile } from "@slotform/cli/specs";
 import { cloudflare } from "@slotform/cloudflare";
 import { z } from "zod";
@@ -509,11 +508,13 @@ export const expo = plugin("expo", {
 				name: "routes",
 				paths: `${pagesDir}/**`,
 				debounce: 300,
-				handler(_path, type) {
+				async handler(_path, type) {
 					if (type === "change") return;
-					writeFileSync(
-						join(ctx.cwd, ROUTES_ARTIFACT),
+					await writeOutput(
+						ctx.cwd,
+						ROUTES_ARTIFACT,
 						buildRoutesDts(ctx.cwd, pagesDir),
+						SOURCE,
 					);
 				},
 			};
@@ -572,14 +573,6 @@ export const expo = plugin("expo", {
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("lib-api.ts", "src/lib/api.ts"),
 		),
-
-		cliSlots.removeFiles.contribute(() => [
-			"metro.config.js",
-			"app.config.ts",
-			"babel.config.cjs",
-			"eas.json",
-			"src/lib/api.ts",
-		]),
 	],
 });
 

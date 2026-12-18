@@ -72,6 +72,7 @@ export interface ContributionCtx<TOptions = unknown> {
 	log: LogContext;
 	template(name: string): URL;
 	scaffold(name: string, target: string): ScaffoldSpec;
+	has(plugin: string): boolean;
 	resolve<T>(slot: Slot<T>): Promise<T>;
 }
 

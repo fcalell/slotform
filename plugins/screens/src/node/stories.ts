@@ -1,13 +1,7 @@
 import { existsSync } from "node:fs";
-import {
-	mkdir,
-	readdir,
-	readFile,
-	rm,
-	rmdir,
-	writeFile,
-} from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
+import { type Output, writeOutputGroup } from "@slotform/cli/outputs";
 import type { PreviewGlobal } from "../types.ts";
 import {
 	globalTag,
@@ -154,11 +148,10 @@ interface SyncOptions {
 	previewGlobals: PreviewGlobal[];
 }
 
-export async function syncStories(options: SyncOptions): Promise<void> {
+export async function storyOutputs(options: SyncOptions): Promise<Output[]> {
 	const dir = join(options.root, STORIES_DIR);
 	const found = await scanRoutes(options.routes);
-	const wanted = new Map<string, string>();
-	for (const routeId of found.screens) {
+	return found.screens.map((routeId) => {
 		const file = storyPath(routeId);
 		const from = dirname(join(dir, file));
 		const imports = [
@@ -167,27 +160,18 @@ export async function syncStories(options: SyncOptions): Promise<void> {
 			...(found.byId.get(routeId) ?? []),
 			...(existsSync(options.fixtures) ? [options.fixtures] : []),
 		].map((path) => posix(relative(from, path)));
-		wanted.set(file, renderStoryFile(routeId, imports, options.previewGlobals));
-	}
+		return {
+			path: `${STORIES_DIR}/${file}`,
+			content: renderStoryFile(routeId, imports, options.previewGlobals),
+			plugin: "screens",
+		};
+	});
+}
 
-	const present = existsSync(dir)
-		? (await readdir(dir, { recursive: true }))
-				.map(posix)
-				.filter((file) => file.endsWith(STORY_FILE))
-		: [];
-	for (const [file, content] of wanted) {
-		const path = join(dir, file);
-		if (present.includes(file) && (await readFile(path, "utf8")) === content)
-			continue;
-		await mkdir(dirname(path), { recursive: true });
-		await writeFile(path, content);
-	}
-	for (const file of present.filter((file) => !wanted.has(file))) {
-		await rm(join(dir, file));
-		for (let parent = dirname(join(dir, file)); parent !== dir; ) {
-			if ((await readdir(parent)).length > 0) break;
-			await rmdir(parent);
-			parent = dirname(parent);
-		}
-	}
+export async function syncStories(options: SyncOptions): Promise<void> {
+	await writeOutputGroup(
+		options.root,
+		STORIES_DIR,
+		await storyOutputs(options),
+	);
 }

@@ -118,7 +118,6 @@
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
 		"@slotform/cli": "workspace:^",
-		"@slotform/auth": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/vite": "workspace:^",

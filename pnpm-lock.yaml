@@ -323,6 +323,9 @@ importers:
       '@slotform/db':
         specifier: workspace:^
         version: link:../db
+      '@slotform/react':
+        specifier: workspace:^
+        version: link:../react
       '@slotform/screens':
         specifier: workspace:^
         version: link:../screens
@@ -642,9 +645,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.0
         version: 5.3.0
-      '@slotform/auth':
-        specifier: workspace:^
-        version: link:../auth
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli

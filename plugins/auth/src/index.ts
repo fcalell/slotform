@@ -9,6 +9,7 @@ import { cliSlots } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
 import { cloudflare } from "@slotform/cloudflare";
 import { db } from "@slotform/db";
+import { react } from "@slotform/react";
 import { screens } from "@slotform/screens";
 import { defaultOrgStatements } from "./access.ts";
 import {
@@ -295,20 +296,11 @@ export const auth = plugin("auth", {
 			const cookiePrefixDefault = ctx.app.name;
 			return {
 				plugin: "auth",
-				ask: async (rawCtx) => {
-					const c = rawCtx as {
-						prompt: {
-							text: (
-								msg: string,
-								opts?: { default?: string },
-							) => Promise<string>;
-							confirm: (msg: string) => Promise<boolean>;
-						};
-					};
-					const prefix = await c.prompt.text("Cookie prefix:", {
+				ask: async ({ prompt }) => {
+					const prefix = await prompt.text("Cookie prefix:", {
 						default: cookiePrefixDefault,
 					});
-					const organization = await c.prompt.confirm("Include organizations?");
+					const organization = await prompt.confirm("Include organizations?");
 					return {
 						cookies: { prefix },
 						organization,
@@ -412,6 +404,10 @@ export const auth = plugin("auth", {
 				(await wiresScopes(ctx, self.options))
 					? { source: `../${SCOPES_FILE}`, namespace: SCOPES_IDENTIFIER }
 					: undefined,
+		),
+
+		self.slots.reservedSlugs.contribute((ctx) =>
+			ctx.has("react") ? ctx.resolve(react.slots.topLevelRoutes) : undefined,
 		),
 
 		self.slots.clientFlags.contribute(() => ({

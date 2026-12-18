@@ -1,260 +1,172 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { log, outro } from "@clack/prompts";
-import type { PluginConfig, SlotformConfig } from "../config.ts";
-import { buildGraphFromDiscovered } from "../lib/build-graph.ts";
+import { log, note, outro } from "@clack/prompts";
+import { Change } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
-import { loadConfig } from "../lib/config.ts";
-import { editConfig } from "../lib/config-writer.ts";
+import { planConfigEdit, removePluginCall } from "../lib/config-writer.ts";
+import { CancelledError, SlotformError } from "../lib/errors.ts";
+import { GENERATED_DIR } from "../lib/generated-dir.ts";
 import {
-	type DiscoveredPlugin,
-	discoverPlugins,
-	requirementOptions,
-} from "../lib/discovery.ts";
-import { isErrno } from "../lib/errno.ts";
-import { MissingPluginError, SlotformError } from "../lib/errors.ts";
-import { insideProject } from "../lib/inside-project.ts";
-import { isRecord } from "../lib/is-record.ts";
-import { toCamelCase } from "../lib/naming.ts";
+	assertUnlinked,
+	installRoot,
+	installSlotform,
+} from "../lib/install.ts";
 import {
 	appClosureManifests,
 	droppedPeers,
 } from "../lib/plugin-dependencies.ts";
+import {
+	loadProject,
+	type ProjectPlugin,
+	requirementDiagnostics,
+	resolveProject,
+} from "../lib/project.ts";
 import { confirm } from "../lib/prompt.ts";
+import {
+	packageJsonText,
+	patchedPackageJson,
+	readPackageJson,
+} from "../lib/scaffold.ts";
+import { regenerateFresh } from "./add.ts";
 
-async function removePluginCall(
-	path: string,
-	pluginName: string,
-): Promise<void> {
-	const callee = toCamelCase(pluginName);
-	await editConfig(path, ({ config }) => {
-		if (!Array.isArray(config.plugins)) return;
-		const idx = config.plugins.findIndex(
-			(p: unknown) =>
-				isRecord(p) && p.$type === "function-call" && p.$callee === callee,
-		);
-		if (idx >= 0) {
-			config.plugins.splice(idx, 1);
+const SKIPPED = new Set(["node_modules", ".git", "dist", GENERATED_DIR]);
+const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
+
+function importedByApp(cwd: string): Set<string> {
+	const found = new Set<string>();
+	const spec = /(?:from|import|require)\s*\(?\s*["']([^"'./][^"']*)["']/g;
+	const visit = (dir: string): void => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			if (SKIPPED.has(entry.name)) continue;
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) visit(path);
+			else if (SOURCE.test(entry.name)) {
+				for (const match of readFileSync(path, "utf8").matchAll(spec)) {
+					const name = match[1] ?? "";
+					const parts = name.split("/");
+					found.add(
+						name.startsWith("@")
+							? parts.slice(0, 2).join("/")
+							: (parts[0] ?? name),
+					);
+				}
+			}
 		}
-	});
+	};
+	visit(cwd);
+	return found;
 }
 
-function pruneObjectField(
-	pkg: Record<string, unknown>,
-	field: string,
-	keys: ReadonlySet<string>,
-): boolean {
-	const current = pkg[field];
-	if (!isRecord(current)) return false;
-	let changed = false;
-	for (const key of keys) {
-		if (key in current) {
-			delete current[key];
-			changed = true;
-		}
+export function droppedPackages(
+	cwd: string,
+	removed: readonly ProjectPlugin[],
+	kept: readonly ProjectPlugin[],
+): string[] {
+	if (removed.length === 0) return [];
+	const keptPackages = new Set(kept.map((p) => p.package));
+	const keptDeps = new Set(
+		kept.flatMap((p) => [
+			...Object.keys(p.cli.dependencies),
+			...Object.keys(p.cli.devDependencies),
+		]),
+	);
+	const packages = removed
+		.map((p) => p.package)
+		.filter((pkg) => !pkg.startsWith(".") && !keptPackages.has(pkg));
+	const declared = removed.flatMap((p) => [
+		...Object.keys(p.cli.dependencies),
+		...Object.keys(p.cli.devDependencies),
+	]);
+	const peers = droppedPeers(
+		appClosureManifests(cwd),
+		appClosureManifests(cwd, packages),
+	);
+	const used = importedByApp(cwd);
+	const candidates = [...new Set([...declared, ...peers])].filter(
+		(name) => !keptDeps.has(name) && !keptPackages.has(name),
+	);
+	const inUse = candidates.filter((name) => used.has(name));
+	if (inUse.length > 0) {
+		log.info(`Kept, because your code imports them: ${inUse.join(", ")}`);
 	}
-	if (Object.keys(current).length === 0) {
-		delete pkg[field];
-		return true;
-	}
-	return changed;
-}
-
-function configEntry(config: SlotformConfig, pluginName: string): PluginConfig {
-	const entry = config.plugins.find((p) => p.__plugin === pluginName);
-	if (!entry) {
-		throw new MissingPluginError(
-			pluginName,
-			`Plugin "${pluginName}" is not in your config.`,
-		);
-	}
-	return entry;
+	return [...packages, ...candidates.filter((name) => !used.has(name))];
 }
 
 export async function remove(
-	pluginName: string,
+	name: string,
 	configPath: string,
-	options: { yes?: boolean; env: NodeJS.ProcessEnv },
+	options: { yes: boolean; env: NodeJS.ProcessEnv },
 ): Promise<void> {
-	const config = await loadConfig(configPath);
 	const cwd = process.cwd();
-	configEntry(config, pluginName);
-
-	let discovered: DiscoveredPlugin[] | null = null;
-	try {
-		discovered = await discoverPlugins(config, cwd);
-	} catch (err) {
-		log.warn(
-			`Could not load all plugins for dependency check: ${
-				err instanceof Error ? err.message : String(err)
-			}`,
-		);
-		log.warn(
-			`Proceeding with a degraded removal of "${pluginName}" — only the package and the config call will be cleaned up. Run \`slotform generate\` after fixing the workspace.`,
+	const { env } = options;
+	assertUnlinked(cwd);
+	const project = await loadProject({ configPath, cwd, env });
+	const plugin =
+		project.plugin(name) ?? project.plugins.find((p) => p.package === name);
+	if (!plugin) {
+		throw new SlotformError(
+			`"${name}" is not configured. Configured: ${project.plugins.map((p) => p.name).join(", ")}.`,
+			"PLUGIN_NOT_CONFIGURED",
 		);
 	}
-
-	if (discovered) {
-		const dependents = discovered.filter((p) =>
-			p.cli
-				.requires(p.options)
-				.some((req) => requirementOptions(req).includes(pluginName)),
+	const kept = project.plugins.filter((p) => p !== plugin);
+	const dependents = requirementDiagnostics(kept);
+	if (dependents.length > 0) {
+		throw new SlotformError(
+			`Cannot remove ${plugin.name}: ${dependents.map((d) => `${d.plugin} ${d.message}`).join("; ")}. Remove those first.`,
+			"PLUGIN_HAS_DEPENDENTS",
 		);
-		if (dependents.length > 0) {
-			const names = dependents.map((p) => p.name).join(", ");
-			throw new SlotformError(
-				`Cannot remove "${pluginName}" — required by: ${names}. Remove those first.`,
-				"PLUGIN_HAS_DEPENDENTS",
-			);
-		}
 	}
-
-	const label = await uninstall(pluginName, {
-		config,
-		configPath,
-		cwd,
-		discovered,
-		yes: options.yes,
-		env: options.env,
-	});
-
-	if (discovered) {
-		const { generate } = await import("./generate.ts");
-		try {
-			await generate(configPath, options.env);
-		} catch (error) {
-			log.warn(
-				`Could not regenerate (${error instanceof Error ? error.message : String(error)}); fix it, then run \`slotform generate\`.`,
-			);
-		}
-	}
-
-	outro(`Removed ${label}`);
-}
-
-async function removals(
-	plugins: DiscoveredPlugin[],
-	config: SlotformConfig,
-	cwd: string,
-	env: NodeJS.ProcessEnv,
-): Promise<{ files: string[]; deps: string[]; devDeps: string[] }> {
-	const { graph } = buildGraphFromDiscovered({
-		discovered: plugins,
-		app: config.app,
+	resolveProject({
+		config: project.config,
+		app: project.app,
+		plugins: kept,
 		cwd,
 		env,
 	});
-	const [files, deps, devDeps] = await Promise.all([
-		graph.resolve(cliSlots.removeFiles),
-		graph.resolve(cliSlots.removeDeps),
-		graph.resolve(cliSlots.removeDevDeps),
-	]);
-	return { files, deps, devDeps };
-}
-
-export async function uninstall(
-	pluginName: string,
-	{
-		config,
-		configPath,
-		cwd,
-		discovered,
-		env,
-		yes = false,
-	}: {
-		config: SlotformConfig;
-		configPath: string;
-		cwd: string;
-		discovered: DiscoveredPlugin[] | null;
-		env: NodeJS.ProcessEnv;
-		yes?: boolean;
-	},
-): Promise<string> {
-	const plugin = discovered?.find((p) => p.name === pluginName) ?? null;
-	const packageName = configEntry(config, pluginName).__package;
-
-	const own = plugin
-		? await removals([plugin], config, cwd, env)
-		: { files: [], deps: [], devDeps: [] };
-	const kept = plugin
-		? await removals(
-				(discovered ?? []).filter((p) => p !== plugin),
-				config,
-				cwd,
-				env,
-			)
-		: { files: [], deps: [], devDeps: [] };
-
-	const targets = own.files.map((path) => ({
-		path,
-		target: insideProject(cwd, path),
-	}));
-	if (targets.length > 0 && !yes) {
-		const listing = targets
-			.map(({ target }) => `  ${relative(cwd, target)}`)
-			.join("\n");
-		if (!process.stdin.isTTY) {
-			throw new SlotformError(
-				`Removing "${pluginName}" deletes:\n${listing}\nPass --yes to delete them without a terminal.`,
-				"REMOVE_NEEDS_CONFIRMATION",
-			);
-		}
-		log.warn(`Removing "${pluginName}" deletes:\n${listing}`);
-		if (!(await confirm("Delete these paths?"))) {
-			throw new SlotformError(
-				"Cancelled; nothing was removed.",
-				"REMOVE_CANCELLED",
-			);
-		}
+	if (plugin.package.startsWith(".")) {
+		throw new SlotformError(
+			`${plugin.name} is defined in ${plugin.package}; delete its definition and its entry in plugins by hand, then run \`slotform generate\`.`,
+			"PLUGIN_LOCAL",
+		);
 	}
-	const removed: string[] = [];
-	for (const { path, target } of targets) {
-		try {
-			await rm(target, { recursive: true, force: true });
-			removed.push(path);
-		} catch (error) {
-			log.warn(
-				`Could not delete ${path}: ${error instanceof Error ? error.message : String(error)}`,
-			);
-		}
-	}
-	if (removed.length > 0) {
-		log.info(`Removed files: ${removed.join(", ")}`);
+	const source = await planConfigEdit(project.config, (ast) =>
+		removePluginCall(ast, project.config, plugin.package),
+	);
+	const drop = droppedPackages(cwd, [plugin], kept);
+	const scaffolds = (await project.graph.entries(cliSlots.initScaffolds))
+		.filter((s) => s.plugin === plugin.name)
+		.map((s) => s.value.target);
+	note(
+		[
+			`Remove: ${plugin.label} (${plugin.package})`,
+			`Edit: ${relative(cwd, project.config)}, package.json`,
+			...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
+			"Delete: the files it generated, where they are unedited",
+			...(scaffolds.length > 0
+				? [`Keep, as yours: ${scaffolds.join(", ")}`]
+				: []),
+		].join("\n"),
+		"Plan",
+	);
+	if (!options.yes && process.stdin.isTTY === true) {
+		if (!(await confirm("Apply this change?"))) throw new CancelledError();
 	}
 
-	const pkgPath = join(cwd, "package.json");
-	let manifest: string | null = null;
+	const change = Change.begin(cwd, `remove ${plugin.name}`);
 	try {
-		manifest = readFileSync(pkgPath, "utf-8");
+		change.write(project.config, source);
+		change.write(
+			join(cwd, "package.json"),
+			packageJsonText(patchedPackageJson(readPackageJson(cwd), { drop })),
+		);
+		change.install(installRoot(cwd), [join(cwd, "package.json")], () =>
+			installSlotform(cwd, env),
+		);
+		regenerateFresh(configPath, cwd, env);
+		change.commit();
 	} catch (error) {
-		if (!isErrno(error, "ENOENT")) throw error;
+		throw change.abandon(error, env);
 	}
-	const pkg: unknown = manifest === null ? null : JSON.parse(manifest);
-	if (isRecord(pkg)) {
-		const peers = plugin
-			? droppedPeers(
-					appClosureManifests(cwd),
-					appClosureManifests(cwd, [packageName]),
-				)
-			: [];
-		const prune = (declared: string[], keep: string[]) =>
-			new Set([...declared, packageName].filter((d) => !keep.includes(d)));
-		const removalsByField: Record<string, ReadonlySet<string>> = {
-			dependencies: prune([...own.deps, ...peers], kept.deps),
-			devDependencies: prune(own.devDeps, kept.devDeps),
-		};
-		let changed = false;
-		for (const [field, keys] of Object.entries(removalsByField)) {
-			if (pruneObjectField(pkg, field, keys)) changed = true;
-		}
-		if (changed) {
-			writeFileSync(pkgPath, `${JSON.stringify(pkg, null, "\t")}\n`);
-		}
-	}
-
-	const fullConfigPath = join(cwd, configPath);
-	await removePluginCall(fullConfigPath, pluginName);
-
-	return plugin?.cli.label ?? pluginName;
+	outro(`Removed ${plugin.label}`);
 }

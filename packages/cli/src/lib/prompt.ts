@@ -9,11 +9,12 @@ import {
 	text,
 } from "@clack/prompts";
 import type { CommandContext } from "./create-plugin.ts";
+import { CancelledError, SlotformError } from "./errors.ts";
 
 function unwrap<T>(value: T | typeof CANCEL_SYMBOL): T {
 	if (isCancel(value)) {
 		cancel("Cancelled.");
-		process.exit(0);
+		throw new CancelledError();
 	}
 	return value;
 }
@@ -37,10 +38,13 @@ interface Choice<T> {
 async function selectOne<T>(
 	message: string,
 	options: readonly Choice<T>[],
+	opts?: { default?: T },
 ): Promise<T> {
+	const initial = options.find((o) => o.value === opts?.default);
 	const choice = await select({
 		message,
 		options: options.map((o) => ({ value: o, label: o.label })),
+		initialValue: initial,
 	});
 	return unwrap(choice).value;
 }
@@ -86,22 +90,22 @@ export function createPromptContext(
 	options: PromptContextOptions = {},
 ): CommandContext<unknown>["prompt"] {
 	if (options.nonInteractive) {
+		const unanswered = (msg: string): never => {
+			throw new SlotformError(
+				`"${msg}" needs an answer, and there is no terminal to ask it in. Run the command in a terminal, or write the option into slotform.config.ts.`,
+				"ANSWER_REQUIRED",
+			);
+		};
 		return {
-			text: async (_msg: string, opts?: { default?: string }) =>
-				opts?.default ?? "",
+			text: async (msg: string, opts?: { default?: string }) =>
+				opts?.default ?? unanswered(msg),
 			confirm: async () => false,
 			select: async <T>(
-				_msg: string,
-				opts: { label: string; value: T }[],
-			): Promise<T> => {
-				const first = opts[0];
-				if (!first) {
-					throw new Error(
-						"select() called with no options in non-interactive mode",
-					);
-				}
-				return first.value;
-			},
+				msg: string,
+				_opts: { label: string; value: T }[],
+				pick?: { default?: T },
+			): Promise<T> =>
+				pick?.default === undefined ? unanswered(msg) : pick.default,
 			multiselect: async <T>(): Promise<T[]> => [],
 		};
 	}

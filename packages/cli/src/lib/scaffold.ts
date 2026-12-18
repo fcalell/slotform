@@ -1,19 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { log } from "@clack/prompts";
 import type { ScaffoldSpec } from "../ast/index.ts";
 import { gitignoreTemplate } from "../templates/gitignore.ts";
+import type { Change } from "./change.ts";
 import { SlotformError } from "./errors.ts";
 import { insideProject } from "./inside-project.ts";
 import { isRecord } from "./is-record.ts";
-
-class ScaffoldError extends SlotformError {
-	constructor(message: string) {
-		super(message, "SCAFFOLD");
-		this.name = "ScaffoldError";
-	}
-}
 
 export function writeIfMissingString(path: string, content: string): boolean {
 	if (existsSync(path)) {
@@ -25,35 +19,30 @@ export function writeIfMissingString(path: string, content: string): boolean {
 	return true;
 }
 
-export async function writeScaffoldSpecs(
-	specs: ScaffoldSpec[],
+export async function createScaffolds(
+	change: Change,
+	specs: readonly ScaffoldSpec[],
 	cwd: string,
 ): Promise<string[]> {
 	const seen = new Map<string, string>();
 	for (const spec of specs) {
 		const prior = seen.get(spec.target);
 		if (prior !== undefined) {
-			throw new ScaffoldError(
-				`Duplicate scaffold target "${spec.target}" contributed by plugin-${prior} and plugin-${spec.plugin}`,
+			throw new SlotformError(
+				`${prior} and ${spec.plugin} both scaffold ${spec.target}.`,
+				"SCAFFOLD_CONFLICT",
 			);
 		}
 		seen.set(spec.target, spec.plugin);
 	}
-	const writes = specs.map((spec) => ({
-		spec,
-		absTarget: insideProject(cwd, spec.target),
-	}));
-
 	const created: string[] = [];
-	for (const { spec, absTarget } of writes) {
-		if (existsSync(absTarget)) continue;
-
+	for (const spec of specs) {
+		const target = insideProject(cwd, spec.target);
+		if (existsSync(target)) continue;
 		const content = spec.source
 			? await readFile(spec.source, "utf8")
 			: spec.content;
-		await mkdir(dirname(absTarget), { recursive: true });
-		await writeFile(absTarget, content);
-		created.push(spec.target);
+		if (change.create(target, content)) created.push(spec.target);
 	}
 	return created;
 }
@@ -64,82 +53,71 @@ export function announceCreated(created: readonly string[]): void {
 	}
 }
 
-export function ensureGitignore(dir: string, ...entries: string[]): void {
-	const path = join(dir, ".gitignore");
-	const existing = existsSync(path) ? readFileSync(path, "utf-8") : null;
+export function gitignoreWith(
+	existing: string | null,
+	entries: readonly string[],
+): string | null {
 	const content = existing ?? gitignoreTemplate();
 	const lines = new Set(content.split("\n").map((line) => line.trim()));
 	const missing = entries.filter((e) => !lines.has(e));
-	if (existing !== null && missing.length === 0) return;
-	const added = missing.length > 0 ? `\n${missing.join("\n")}\n` : "";
-	writeFileSync(path, `${content}${added}`);
+	if (existing !== null && missing.length === 0) return null;
+	return missing.length > 0 ? `${content}\n${missing.join("\n")}\n` : content;
 }
 
-interface PackageJsonPatch {
-	imports?: Record<string, string>;
+export interface PackageJsonPatch {
 	dependencies?: Record<string, string>;
 	devDependencies?: Record<string, string>;
 	scripts?: Record<string, string>;
 	fields?: Record<string, unknown>;
+	drop?: readonly string[];
 }
 
-const DEPENDENCY_FIELDS: readonly string[] = [
-	"dependencies",
-	"devDependencies",
-];
+const DEPENDENCY_FIELDS = ["dependencies", "devDependencies"] as const;
 
-export function patchPackageJson(cwd: string, patch: PackageJsonPatch): void {
-	const pkgPath = join(cwd, "package.json");
-	if (!existsSync(pkgPath)) {
-		log.warn("No package.json found — skipping dependency setup.");
-		return;
-	}
-
-	const pkg: unknown = JSON.parse(readFileSync(pkgPath, "utf-8"));
+export function readPackageJson(cwd: string): Record<string, unknown> {
+	const path = join(cwd, "package.json");
+	const pkg: unknown = JSON.parse(readFileSync(path, "utf-8"));
 	if (!isRecord(pkg)) {
-		throw new ScaffoldError(`${pkgPath} is not a JSON object.`);
+		throw new SlotformError(`${path} is not a JSON object.`, "SCAFFOLD");
 	}
-	let changed = false;
+	return pkg;
+}
+
+export function patchedPackageJson(
+	pkg: Record<string, unknown>,
+	patch: PackageJsonPatch,
+): Record<string, unknown> {
+	const next = structuredClone(pkg);
 	const entries = (field: string): Record<string, unknown> => {
-		const value = pkg[field];
+		const value = next[field];
 		return isRecord(value) ? value : {};
 	};
-	const present = (field: string, name: string) =>
-		DEPENDENCY_FIELDS.includes(field)
-			? DEPENDENCY_FIELDS.some((f) => name in entries(f))
-			: name in entries(field);
+	const declared = (name: string) =>
+		DEPENDENCY_FIELDS.some((f) => name in entries(f));
 
-	for (const field of [
-		"imports",
-		"dependencies",
-		"devDependencies",
-		"scripts",
-	] as const) {
-		const additions = patch[field];
-		if (!additions) continue;
-		const existing = entries(field);
-		const missing = Object.entries(additions).filter(
-			([k]) => !present(field, k),
+	for (const field of [...DEPENDENCY_FIELDS, "scripts"] as const) {
+		const additions = Object.entries(patch[field] ?? {}).filter(([name]) =>
+			field === "scripts" ? !(name in entries(field)) : !declared(name),
 		);
-		if (missing.length > 0) {
-			const merged = [...Object.entries(existing), ...missing];
-			if (DEPENDENCY_FIELDS.includes(field)) {
-				merged.sort(([a], [b]) => a.localeCompare(b));
-			}
-			pkg[field] = Object.fromEntries(merged);
-			changed = true;
-		}
+		if (additions.length === 0) continue;
+		const merged = [...Object.entries(entries(field)), ...additions];
+		if (field !== "scripts") merged.sort(([a], [b]) => a.localeCompare(b));
+		next[field] = Object.fromEntries(merged);
 	}
-
-	if (patch.fields) {
-		for (const [key, value] of Object.entries(patch.fields)) {
-			if (key in pkg) continue;
-			pkg[key] = value;
-			changed = true;
-		}
+	const drop = patch.drop ?? [];
+	for (const field of DEPENDENCY_FIELDS) {
+		if (drop.length === 0 || !isRecord(next[field])) continue;
+		const kept = Object.entries(entries(field)).filter(
+			([name]) => !drop.includes(name),
+		);
+		if (kept.length === 0) delete next[field];
+		else next[field] = Object.fromEntries(kept);
 	}
-
-	if (changed) {
-		writeFileSync(pkgPath, `${JSON.stringify(pkg, null, "\t")}\n`);
+	for (const [key, value] of Object.entries(patch.fields ?? {})) {
+		if (!(key in next)) next[key] = value;
 	}
+	return next;
 }
+
+export const packageJsonText = (pkg: Record<string, unknown>) =>
+	`${JSON.stringify(pkg, null, "\t")}\n`;

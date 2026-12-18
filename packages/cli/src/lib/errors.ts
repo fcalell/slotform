@@ -18,15 +18,28 @@ export class ConfigLoadError extends SlotformError {
 	}
 }
 
-export class ConfigValidationError extends SlotformError {
-	readonly errors: ValidationError[];
-	constructor(errors: ValidationError[]) {
+export class ProjectError extends SlotformError {
+	readonly errors: readonly ValidationError[];
+	constructor(errors: readonly ValidationError[]) {
 		super(
-			`Config validation failed with ${errors.length} error(s).`,
-			"CONFIG_VALIDATION",
+			[
+				`The project does not resolve (${errors.length} problem${errors.length === 1 ? "" : "s"}):`,
+				...errors.map(
+					(e) =>
+						`  [${e.plugin}] ${e.message}${e.chain ? ` (${e.chain.join(" -> ")})` : ""}${e.fix ? `\n    ${e.fix}` : ""}`,
+				),
+			].join("\n"),
+			"PROJECT_INVALID",
 		);
 		this.errors = errors;
-		this.name = "ConfigValidationError";
+		this.name = "ProjectError";
+	}
+}
+
+export class CancelledError extends SlotformError {
+	constructor(message = "Cancelled.") {
+		super(message, "CANCELLED");
+		this.name = "CancelledError";
 	}
 }
 

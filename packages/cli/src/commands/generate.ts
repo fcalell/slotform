@@ -1,59 +1,61 @@
-import type { SlotformConfig } from "../config.ts";
-import { buildGraphFromConfig } from "../lib/build-graph.ts";
+import { relative } from "node:path";
+import { log } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
-import { loadConfig } from "../lib/config.ts";
-import type { Graph } from "../lib/graph.ts";
-import { insideProject } from "../lib/inside-project.ts";
-import type { LogContext } from "../lib/slots.ts";
-import { writeArtifact } from "../lib/write-artifact.ts";
-import type { GeneratedFile } from "../specs.ts";
+import { type PublishReport, publishOutputs } from "../lib/outputs.ts";
+import { loadProject, type Project } from "../lib/project.ts";
 
-export async function generateFromConfig(
-	config: SlotformConfig,
-	cwd: string,
-	env: NodeJS.ProcessEnv,
-	log?: LogContext,
-): Promise<Graph> {
-	const { graph } = await buildGraphFromConfig({ config, cwd, env, log });
-
-	const rawFiles = await graph.resolve(cliSlots.artifactFiles);
-	const postWrite = await graph.resolve(cliSlots.postWrite);
-
-	const byPath = new Map<string, GeneratedFile>();
-	for (const raw of rawFiles) {
-		const file = raw.content.endsWith("\n")
-			? raw
-			: { ...raw, content: `${raw.content}\n` };
-		const prior = byPath.get(file.path);
-		if (prior && prior.content !== file.content) {
-			throw new Error(
-				`generate: conflicting contributions for artifact "${file.path}". ` +
-					`Two plugins emitted different content for the same path. ` +
-					`Reconcile by routing both through a single owning slot, or by ` +
-					`scoping the contribution to a path the other plugin doesn't claim.`,
-			);
-		}
-		byPath.set(file.path, file);
+export async function generateProject(
+	project: Project,
+	{ adopt = false }: { adopt?: boolean } = {},
+): Promise<PublishReport> {
+	const { graph } = project;
+	const scaffolds = await graph.resolve(cliSlots.initScaffolds);
+	const report = await publishOutputs(
+		project.root,
+		[
+			async () =>
+				(await graph.entries(cliSlots.artifactFiles)).map(
+					({ plugin, value }) => ({ ...value, plugin }),
+				),
+			async () =>
+				(
+					await Promise.all(
+						(
+							await graph.entries(cliSlots.postWrite)
+						).map(async ({ plugin, value }) =>
+							(await value()).map((file) => ({ ...file, plugin })),
+						),
+					)
+				).flat(),
+		],
+		{
+			adopt,
+			reserved: [
+				relative(project.root, project.config),
+				...scaffolds.map((s) => s.target),
+			],
+		},
+	);
+	if (report.replaced.length > 0) {
+		log.warn(`Replaced with generated content: ${report.replaced.join(", ")}`);
 	}
-
-	const writes = [...byPath.values()].map((file) => ({
-		target: insideProject(cwd, file.path),
-		content: file.content,
-	}));
-	for (const { target, content } of writes) {
-		await writeArtifact(target, content);
+	if (report.removed.length > 0) {
+		log.info(`Removed obsolete generated files: ${report.removed.join(", ")}`);
 	}
-	for (const hook of postWrite) {
-		await hook();
+	if (report.kept.length > 0) {
+		log.warn(
+			`No longer generated but edited, so kept as yours: ${report.kept.join(", ")}`,
+		);
 	}
-
-	return graph;
+	return report;
 }
 
 export async function generate(
 	configPath: string,
 	env: NodeJS.ProcessEnv,
-): Promise<void> {
-	const config = await loadConfig(configPath);
-	await generateFromConfig(config, process.cwd(), env);
+	options: { adopt?: boolean } = {},
+): Promise<Project> {
+	const project = await loadProject({ configPath, cwd: process.cwd(), env });
+	await generateProject(project, options);
+	return project;
 }

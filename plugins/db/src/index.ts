@@ -46,16 +46,6 @@ function withReexports(template: string, modules: string[]): string {
 	return `${template.slice(0, end)}\n\n${lines}${template.slice(end)}`;
 }
 
-interface InitPromptCtx {
-	prompt: {
-		select: <T>(
-			msg: string,
-			options: { label: string; value: T }[],
-		) => Promise<T>;
-		text: (msg: string, opts?: { default?: string }) => Promise<string>;
-	};
-}
-
 const d1Only = (command: string): string =>
 	`\`slotform db ${command}\` only applies to the d1 dialect.`;
 
@@ -304,12 +294,20 @@ export const db = plugin("db", {
 		return [
 			cliSlots.initPrompts.contribute(() => ({
 				plugin: "db",
-				ask: async (ctx) => {
-					const { prompt } = ctx as InitPromptCtx;
-					const dialect = await prompt.select("Database dialect:", [
-						{ label: "D1 (Cloudflare)", value: "d1" as const },
-						{ label: "SQLite (local)", value: "sqlite" as const },
-					]);
+				ask: async ({ prompt, plugins }) => {
+					const target = plugins.includes("cloudflare")
+						? "d1"
+						: plugins.includes("node")
+							? "sqlite"
+							: undefined;
+					const dialect = await prompt.select(
+						"Database dialect:",
+						[
+							{ label: "D1 (Cloudflare)", value: "d1" as const },
+							{ label: "SQLite (local)", value: "sqlite" as const },
+						],
+						{ default: target },
+					);
 					const answers: Record<string, unknown> = { dialect };
 					if (dialect === "d1") {
 						answers.databaseId = await prompt.text("D1 database ID:", {
@@ -587,8 +585,6 @@ export const db = plugin("db", {
 					};
 				}),
 			],
-
-			cliSlots.removeFiles.contribute(() => ["src/schema/", migrationsPath()]),
 
 			cliSlots.lintIgnore.contribute(() => migrationsPath()),
 		];

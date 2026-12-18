@@ -7,6 +7,7 @@ import { cliSlots } from "./cli-slots.ts";
 import { SlotformError } from "./errors.ts";
 import { pluginPackage } from "./first-party.ts";
 import { findPackageInfo } from "./package-info.ts";
+import type { Project } from "./project.ts";
 import type { Contribution, LogContext, Slot } from "./slots.ts";
 
 export interface CallbackMarker<T, R = void | Promise<void>> {
@@ -49,7 +50,11 @@ export const callback: CallbackFactory = Object.assign(
 export interface PromptContext {
 	text(msg: string, opts?: { default?: string }): Promise<string>;
 	confirm(msg: string): Promise<boolean>;
-	select<T>(msg: string, options: { label: string; value: T }[]): Promise<T>;
+	select<T>(
+		msg: string,
+		options: { label: string; value: T }[],
+		opts?: { default?: T },
+	): Promise<T>;
 	multiselect<T>(
 		msg: string,
 		options: { label: string; value: T }[],
@@ -60,6 +65,7 @@ export interface CommandContext<TOptions> {
 	options: TOptions;
 	cwd: string;
 	env: NodeJS.ProcessEnv;
+	project: Project;
 	resolve<T>(slot: Slot<T>): Promise<T>;
 	generate(): Promise<void>;
 	log: LogContext;
@@ -131,11 +137,18 @@ export interface OneOfRequirement {
 	readonly oneOf: readonly [string, string, ...string[]];
 }
 
+export type AnyCliPlugin = InternalCliPlugin<
+	unknown,
+	Record<string, Slot<unknown>>,
+	unknown
+>;
+
 export interface InternalCliPlugin<TOptions, TSlots, TResolvedOptions> {
 	name: string;
 	label: string;
 	package: string;
-	requires: (options: unknown) => readonly Requirement[];
+	requires: (options: TResolvedOptions) => readonly Requirement[];
+	configure(options: unknown): TResolvedOptions;
 	callbacks: Record<
 		string,
 		CallbackMarker<unknown, unknown> | OptionalCallbackMarker<unknown, unknown>
@@ -214,12 +227,12 @@ export type PluginFactory<
 ) => {
 	readonly __plugin: TName;
 	readonly __package: string;
+	readonly __cli: AnyCliPlugin;
 	readonly options: NonNullable<TResolvedOptions>;
 	readonly __input?: I;
 }) & {
 	name: TName;
 	package: string;
-	requires: (options: unknown) => readonly Requirement[];
 	slots: TSlots;
 	cli: InternalCliPlugin<TOptions, TSlots, TResolvedOptions>;
 } & (TCallbacks extends Record<string, never>
@@ -250,11 +263,22 @@ export function plugin<
 		Object.keys(definition.callbacks).length > 0;
 	const callbackTarget = `src/worker/plugins/${name}.ts`;
 	const declared = definition.requires ?? [];
-	const requires = (options: unknown): readonly Requirement[] => {
-		if (typeof declared !== "function") return declared;
-		const schema = definition.schema;
-		return declared(
-			schema ? schema.parse(options ?? {}) : (options as TResolvedOptions),
+	const requires = (options: TResolvedOptions): readonly Requirement[] =>
+		typeof declared === "function" ? declared(options) : declared;
+
+	const configure = (options: unknown): TResolvedOptions => {
+		if (!definition.schema) return (options ?? {}) as TResolvedOptions;
+		const result = definition.schema.safeParse(options ?? {});
+		if (result.success) return result.data;
+		const summary = result.error.issues
+			.map((issue) => {
+				const path = issue.path.length ? issue.path.join(".") : "(root)";
+				return `${path}: ${issue.message}`;
+			})
+			.join("; ");
+		throw new SlotformError(
+			`Invalid options for plugin "${name}": ${summary}`,
+			"PLUGIN_CONFIG_INVALID",
 		);
 	};
 
@@ -287,12 +311,10 @@ export function plugin<
 		if (definition.dependencies) {
 			const deps = definition.dependencies;
 			auto.push(cliSlots.initDeps.contribute(() => ({ ...deps })));
-			auto.push(cliSlots.removeDeps.contribute(() => Object.keys(deps)));
 		}
 		if (definition.devDependencies) {
 			const devDeps = definition.devDependencies;
 			auto.push(cliSlots.initDevDeps.contribute(() => ({ ...devDeps })));
-			auto.push(cliSlots.removeDevDeps.contribute(() => Object.keys(devDeps)));
 		}
 		if (definition.gitignore && definition.gitignore.length > 0) {
 			const entries = [...definition.gitignore];
@@ -318,7 +340,6 @@ export function plugin<
 					}),
 				),
 			);
-			auto.push(cliSlots.removeFiles.contribute(() => callbackTarget));
 		}
 
 		return auto;
@@ -353,6 +374,7 @@ export function plugin<
 		label: definition.label,
 		package: pkg,
 		requires,
+		configure,
 		callbacks: definition.callbacks ?? {},
 		commands: definition.commands ?? {},
 		dependencies: definition.dependencies ?? {},
@@ -364,32 +386,12 @@ export function plugin<
 		collect,
 	};
 
-	const configFactory = (options?: TOptions) => {
-		let validated: TResolvedOptions;
-		if (definition.schema) {
-			const result = definition.schema.safeParse(options ?? {});
-			if (!result.success) {
-				const summary = result.error.issues
-					.map((issue) => {
-						const path = issue.path.length ? issue.path.join(".") : "(root)";
-						return `${path}: ${issue.message}`;
-					})
-					.join("; ");
-				throw new SlotformError(
-					`Invalid options for plugin "${name}": ${summary}`,
-					"PLUGIN_CONFIG_INVALID",
-				);
-			}
-			validated = result.data;
-		} else {
-			validated = (options ?? {}) as unknown as TResolvedOptions;
-		}
-		return {
-			__plugin: name,
-			__package: pkg,
-			options: validated,
-		};
-	};
+	const configFactory = (options?: TOptions) => ({
+		__plugin: name,
+		__package: pkg,
+		__cli: cli as unknown as AnyCliPlugin,
+		options: configure(options),
+	});
 
 	Object.defineProperty(configFactory, "name", {
 		value: name,
@@ -399,7 +401,6 @@ export function plugin<
 
 	const result = Object.assign(configFactory, {
 		package: pkg,
-		requires,
 		slots,
 		cli,
 	});

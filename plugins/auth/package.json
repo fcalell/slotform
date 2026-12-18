@@ -106,7 +106,8 @@
 		"@slotform/cloudflare": "workspace:^",
 		"@slotform/db": "workspace:^",
 		"@slotform/screens": "workspace:^",
-		"ws": "^8.23.0"
+		"ws": "^8.23.0",
+		"@slotform/react": "workspace:^"
 	},
 	"peerDependencies": {
 		"@better-auth/api-key": "1.7.25",
