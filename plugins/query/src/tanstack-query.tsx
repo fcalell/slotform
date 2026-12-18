@@ -211,10 +211,12 @@ function readPort(client: QueryClient): ReadPort {
 			return useQueries({ queries: observed.map(observedOptions), combine });
 		},
 		useWindowState(read) {
+			const options = read ? queryOptionsOf(read) : IDLE;
 			const query = useQuery({
-				...(read ? queryOptionsOf(read) : IDLE),
+				...options,
 				enabled: false,
-				placeholderData: keepPreviousData,
+				placeholderData:
+					options.meta?.lifetime === "observed" ? undefined : keepPreviousData,
 			});
 			return {
 				state: query.data as WindowState | undefined,

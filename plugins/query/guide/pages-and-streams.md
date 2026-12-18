@@ -49,7 +49,7 @@ shown, whatever the scroller evicts. A refresh reloads the first page, the pages
 and the pages last in view, each tied to that answer: a page that lands after its answer was
 replaced is dropped, and a page whose total, offset or rows disagree with the pages loaded restarts
 the read. A changed input is a new key: the previous rows stay drawn until the new query's first
-page lands. A procedure that declares `sort: [...columns]` takes `sort?: { column, direction }` in its input and
+page lands, except for a query whose lifetime is `observed`, which draws its wait instead. A procedure that declares `sort: [...columns]` takes `sort?: { column, direction }` in its input and
 the `Table`'s header sort goes into the read's input, so the server orders the whole query; a
 column the procedure does not name does not sort. The head tick of a `Table` with `choose` over a
 window (or `pages`) read picks the query itself; see `selector()` in `@slotform/api`'s utilities

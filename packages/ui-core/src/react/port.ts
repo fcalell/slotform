@@ -16,7 +16,7 @@ export interface ReadPort {
 		observed: readonly Observed[],
 		combine: (answers: readonly ReadAnswer[]) => R,
 	) => R;
-	/** A hook: a window read's state, observed without fetching, the previous query's kept (`kept`) until the new one has its first page. */
+	/** A hook: a window read's state, observed without fetching, the previous query's kept (`kept`) until the new one has its first page, unless the read's lifetime is `observed`. */
 	useWindowState: (read: Query<unknown> | undefined) => {
 		state: WindowState | undefined;
 		kept: boolean;
