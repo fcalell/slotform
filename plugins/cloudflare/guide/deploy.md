@@ -9,10 +9,11 @@ page it needs and ends with its check.
    writes `dist/client/_headers`, which makes every asset unframeable (`frame-ancestors 'none'`,
    `X-Frame-Options: DENY`): a Slotform app is never framed and has no option to be. A
    `public/_headers` fails the build; remove it.
-2. Runs every pre-deploy check. With a D1 database: a placeholder `databaseId`, a schema change
-   with no committed migration, or a newest migration that drops a table or column without its
-   `-- slotform:allow-destructive` marker each stop the deploy here.
-3. Lists the plan (the committed migrations, then every deploy step) for the named environment and asks
+2. Runs every pre-deploy check. With a D1 database: a placeholder `databaseId` or a failing
+   `slotform db check` (an incomplete migration set, a schema change with no committed migration,
+   a full-text index left without its triggers, a migration that does not apply) stops the deploy
+   here.
+3. Lists the plan (the committed migrations, each with what it drops, then every deploy step) for the named environment and asks
    to proceed. Without a terminal it refuses unless `--yes` approves the plan; with no deploy step it
    refuses (a Node app ships its bundle instead).
 4. Applies the pending migrations to the remote database, then `src/schema/seed.ts` when it

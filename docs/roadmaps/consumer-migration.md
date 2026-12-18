@@ -123,8 +123,8 @@ the process environment on a Node host.
 
 ### Migration markers
 
-A committed SQL migration's markers read `-- slotform:fts`, `-- slotform:fts-drop` and
-`-- slotform:allow-destructive`. Each `-- stack:` line in `src/migrations` is rewritten in place,
+A committed SQL migration's markers read `-- slotform:fts` and `-- slotform:fts-drop`; an
+`allow-destructive` line is read by nothing, since `slotform db generate` reviews a drop. Each `-- stack:` line in `src/migrations` is rewritten in place,
 its name and hash kept.
 
 **Check:** `git grep -n -e '-- stack:'`

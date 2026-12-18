@@ -102,4 +102,10 @@ preloaded, is dropped when its last observer leaves, and its answer is cleared w
 or the connection drops, so it never stands in as a stale copy. The default, `retained`, keeps the
 answer cached and draws it beside a failed refresh.
 
+`lifetime: { maxAge: 60_000 }` is `observed` with a bound on age: an answer older than `maxAge`
+milliseconds since its fetch is cleared whether or not a refresh answered, and asked again while a
+view observes it, so it waits rather than drawing an expired answer. The age is declared on the
+query, not carried with each answer: an answer whose end is in its own data (a code's `expiresAt`)
+is the view's to draw and the server's to refuse.
+
 **Check:** `pnpm check` passes, and the screen shows the data under `pnpm dev`.

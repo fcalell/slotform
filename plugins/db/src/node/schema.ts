@@ -218,6 +218,11 @@ function retained(prev: SqliteSnapshot, cur: SqliteSnapshot): SqliteSnapshot {
 			uniqueConstraints: only(table.uniqueConstraints, (unique) =>
 				subset(unique.columns, kept),
 			),
+			checkConstraints: narrowed
+				? only(table.checkConstraints, (check, at) =>
+						same(check, next.checkConstraints[at]),
+					)
+				: table.checkConstraints,
 		};
 	}
 	return {
@@ -446,6 +451,14 @@ export function schemaDrops(
 		.sort();
 	return { tables, columns, views };
 }
+
+export const dropLines = (drops: SchemaDrops): string[] => [
+	...drops.tables.map((t) => `drops the table "${t}"`),
+	...drops.columns.map(
+		({ table, column }) => `drops the column "${column}" of "${table}"`,
+	),
+	...drops.views.map((v) => `drops the view "${v}"`),
+];
 
 /** Every name the schema puts in SQLite's one namespace of tables, views and indexes that two declarations share, each with what declares it. */
 export function namespaceCollisions(
