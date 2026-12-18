@@ -1,11 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { Mutation } from "@slotform/ui-core/form";
 import { BACK_GLYPH } from "@slotform/ui-core/list-state";
-import {
-	TouchedContext,
-	usePageTurn,
-	useTouchState,
-} from "@slotform/ui-core/react/touched";
+import { TouchedContext, usePageTurn } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import { BLOCK_IN, SCROLL_Y, text } from "@slotform/ui-core/roster/shared";
 import {
@@ -27,13 +23,14 @@ import {
 } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { FootRegionValue } from "../../lib/container.ts";
+import { resumeField } from "../../lib/kept-field.ts";
 import { useLeaving } from "../../lib/leave.ts";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
 import { Button } from "../button/index.tsx";
 import { submitAct } from "./base.tsx";
-import { useSheetForm } from "./form.tsx";
+import { type SheetTask, useSheetTask } from "./form.tsx";
 import type { SheetProps } from "./index.tsx";
 
 const ROOT = "flex flex-col w-full min-h-0";
@@ -58,18 +55,24 @@ interface SheetDockedProps<P extends Mutation = Mutation>
 }
 
 /** A `Sheet` a Thread or a Pane draws in its foot: no scrim, portal or dialog, the foot's raised cell its surface. */
-export function SheetDocked<P extends Mutation>({
+export function SheetDocked<P extends Mutation>(props: SheetDockedProps<P>) {
+	const task = useSheetTask(props, [], true);
+	return <DockedSheet {...props} task={task} />;
+}
+
+/** A docked `Sheet` over a task held above it, which a modal presentation of the same task can hand over to without losing its edits, run or field. Outside the package's exports. */
+export function DockedSheet<P extends Mutation>({
+	task,
 	open,
 	onClose,
 	title,
 	description,
 	back,
 	submit,
-	form,
 	region,
 	children,
-}: SheetDockedProps<P>) {
-	const { acting, fields } = useSheetForm(form, open, [], true);
+}: SheetDockedProps<P> & { task: SheetTask }) {
+	const { acting, fields, keeper } = task;
 	const words = useWords();
 	const titleId = useId();
 	const root = useRef<HTMLElement>(null);
@@ -77,9 +80,10 @@ export function SheetDocked<P extends Mutation>({
 	const body = scroll.node;
 	const [pinned, setPinned] = useState({ parts: 0, floor: 0 });
 	useScrolls(body);
-	const [touchedValue, setTouched] = useTouchState();
+	const [touchedValue, setTouched] = task.touched;
 	const page = usePageTurn(open, title, description, () => setTouched(false));
 	const leaving = useLeaving(touchedValue.leave, onClose);
+	useLayoutEffect(() => resumeField(keeper, root.current), [keeper]);
 	useLayoutEffect(() => {
 		const sheet = root.current;
 		if (!sheet || !body) return;
