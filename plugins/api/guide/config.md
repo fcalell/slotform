@@ -23,7 +23,8 @@ api({ env: [{ name: "RESEND_API_KEY", devDefault: "re_dev", validate: { minLengt
 ```
 
 A declared var joins the ones plugins declare: the deploy target gives it its dev default under
-`slotform dev` (cloudflare's `.dev.vars`, node's process env), `Env` types it, and the worker
+`slotform dev` (cloudflare's `.dev.vars`, node's process env), `context.env` types it (Cloudflare's
+generated `Env`; on node, exactly the declared names as strings), and the worker
 asserts it on its first request and refuses to serve when it fails.
 
 | `validate` hint | Refuses |

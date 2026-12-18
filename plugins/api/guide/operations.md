@@ -20,7 +20,7 @@ export const projects = {
     .output(projectSchema)
     .run(async ({ input, context }) => {
       // context.db, context.user, context.session, context.organization, context.member
-      // context.env.APP_URL: typed as the generated `Env` on Cloudflare, `unknown` on node
+      // context.env.APP_URL: typed as the generated `Env` on Cloudflare, the declared `env` vars on node
       // input.organizationId (the scope), input.cursor and input.limit (paginated)
     }),
 
