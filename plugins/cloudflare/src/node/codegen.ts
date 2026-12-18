@@ -112,7 +112,7 @@ export function aggregateWrangler(opts: {
 		if (opts.payload.worker !== null) root.main = "worker.ts";
 		else if (opts.payload.clientDir === null && !opts.payload.serve) {
 			throw new Error(
-				"Cloudflare has nothing to serve: configure api() for a worker, vite() for a client, or set `main` in wrangler.toml.",
+				"Cloudflare has nothing to serve: configure api() without `server` for a worker (a client of another app's server owns none), vite() for a client, or set `main` in wrangler.toml.",
 			);
 		}
 	} else if (
