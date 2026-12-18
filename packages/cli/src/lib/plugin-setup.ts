@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { log } from "@clack/prompts";
 import type { AppConfig } from "../config.ts";
 import type { Change } from "./change.ts";
 import { cliSlots } from "./cli-slots.ts";
@@ -23,11 +22,12 @@ import {
 } from "./project.ts";
 import { createPromptContext } from "./prompt.ts";
 import {
-	createScaffolds,
 	gitignoreWith,
 	packageJsonText,
 	patchedPackageJson,
+	planScaffolds,
 	readPackageJson,
+	type ScaffoldFile,
 } from "./scaffold.ts";
 import { slotformSpec } from "./slotform-packages.ts";
 
@@ -205,15 +205,22 @@ async function askPrompts(
 	return answers;
 }
 
-export async function applyScaffold(
-	change: Change,
+export interface ScaffoldPlan {
+	root: string;
+	files: ScaffoldFile[];
+	manifest: Record<string, unknown>;
+	installs: string[];
+	gitignore: string | null;
+}
+
+export async function planScaffold(
 	project: Project,
 	plugins: readonly string[],
 	{
 		drop = [],
 		previous = new Set(),
 	}: { drop?: readonly string[]; previous?: ReadonlySet<string> } = {},
-): Promise<string[]> {
+): Promise<ScaffoldPlan> {
 	const { graph, root } = project;
 	const [scaffolds, dependencies, gitignore, fields] = await Promise.all([
 		graph.resolve(cliSlots.initScaffolds),
@@ -228,31 +235,62 @@ export async function applyScaffold(
 		graph.resolve(cliSlots.gitignore),
 		graph.resolve(cliSlots.packageJsonFields),
 	]);
-	const { created, edited } = await createScaffolds(
-		change,
+	const files = await planScaffolds(
 		scaffolds.filter((s) => !previous.has(s.target) || s.amend !== undefined),
 		root,
 	);
-	change.write(
-		join(root, "package.json"),
-		packageJsonText(
-			patchedPackageJson(readPackageJson(root), {
-				...dependencies,
-				fields,
-				drop,
-			}),
-		),
-	);
-	const ignorePath = join(root, ".gitignore");
+	const current = readPackageJson(root);
+	const manifest = patchedPackageJson(current, {
+		...dependencies,
+		fields,
+		drop,
+	});
 	let existing: string | null = null;
 	try {
-		existing = readFileSync(ignorePath, "utf8");
+		existing = readFileSync(join(root, ".gitignore"), "utf8");
 	} catch (error) {
 		if (!isErrno(error, "ENOENT")) throw error;
 	}
-	const ignore = gitignoreWith(existing, gitignore);
-	if (ignore !== null && gitignore.length > 0) change.write(ignorePath, ignore);
-	if (created.length > 0) log.success(`Created: ${created.join(", ")}`);
-	if (edited.length > 0) log.success(`Edited: ${edited.join(", ")}`);
+	return {
+		root,
+		files,
+		manifest,
+		installs: declaredDependencies(manifest).filter(
+			(name) => !declaredDependencies(current).includes(name),
+		),
+		gitignore: gitignore.length > 0 ? gitignoreWith(existing, gitignore) : null,
+	};
+}
+
+function declaredDependencies(pkg: Record<string, unknown>): string[] {
+	return ["dependencies", "devDependencies"].flatMap((field) => {
+		const deps = pkg[field];
+		return typeof deps === "object" && deps !== null ? Object.keys(deps) : [];
+	});
+}
+
+export function planLines(plan: ScaffoldPlan): string[] {
+	const created = plan.files.filter((f) => !f.edit).map((f) => f.target);
+	const edited = plan.files.filter((f) => f.edit).map((f) => f.target);
+	return [
+		...(created.length > 0 ? [`Create: ${created.join(", ")}`] : []),
+		...(edited.length > 0 ? [`Edit: ${edited.join(", ")}`] : []),
+		...(plan.gitignore !== null ? ["Edit: .gitignore"] : []),
+		...(plan.installs.length > 0
+			? [`Install: ${plan.installs.join(", ")}`]
+			: []),
+	];
+}
+
+export function applyScaffold(change: Change, plan: ScaffoldPlan): string[] {
+	const created: string[] = [];
+	for (const file of plan.files) {
+		if (file.edit) change.write(file.path, file.content);
+		else if (change.create(file.path, file.content)) created.push(file.target);
+	}
+	change.write(join(plan.root, "package.json"), packageJsonText(plan.manifest));
+	if (plan.gitignore !== null) {
+		change.write(join(plan.root, ".gitignore"), plan.gitignore);
+	}
 	return created;
 }

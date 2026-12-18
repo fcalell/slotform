@@ -19,6 +19,7 @@ import {
 	applyScaffold,
 	DEFAULT_DOMAIN,
 	installPackages,
+	planScaffold,
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
 import { ask, multi } from "../lib/prompt.ts";
@@ -182,7 +183,7 @@ export async function scaffold(
 				: null,
 		);
 		if (claude !== null) change.write(join(dir, "CLAUDE.md"), claude);
-		written.push(...(await applyScaffold(change, project, names)));
+		written.push(...applyScaffold(change, await planScaffold(project, names)));
 		if (written.length > 0) log.success(`Created: ${written.join(", ")}`);
 		change.install(installRoot(dir, env), [join(dir, "package.json")], () =>
 			installSlotform(dir, env),

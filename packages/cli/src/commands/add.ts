@@ -19,6 +19,8 @@ import {
 import {
 	applyScaffold,
 	packageOf,
+	planLines,
+	planScaffold,
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
 import { type ChooseRequirement, loadProject } from "../lib/project.ts";
@@ -95,6 +97,14 @@ export async function add(
 
 		const source = formattedSource(cwd, current.config, edited, env);
 		const drop = droppedPackages(cwd, selection.displaced, kept);
+		const plan = await planScaffold(selection.project, addedNames, {
+			drop,
+			previous: new Set(
+				(await current.graph.resolve(cliSlots.initScaffolds)).map(
+					(s) => s.target,
+				),
+			),
+		});
 		note(
 			[
 				`Add: ${selection.added.map((c) => `${c.plugin.label} (${c.plugin.package})`).join(", ")}`,
@@ -104,6 +114,7 @@ export async function add(
 						]
 					: []),
 				`Edit: ${relative(cwd, current.config)}, package.json`,
+				...planLines(plan),
 				...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
 			].join("\n"),
 			"Plan",
@@ -118,15 +129,7 @@ export async function add(
 			if (!(await confirm("Apply this change?"))) throw new CancelledError();
 		}
 
-		const previous = new Set(
-			(await current.graph.resolve(cliSlots.initScaffolds)).map(
-				(s) => s.target,
-			),
-		);
-		await applyScaffold(change, selection.project, addedNames, {
-			drop,
-			previous,
-		});
+		applyScaffold(change, plan);
 		change.write(current.config, source);
 		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 			installSlotform(cwd, env),
