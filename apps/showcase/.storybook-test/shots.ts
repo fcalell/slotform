@@ -27,6 +27,7 @@ const preview: Preview = {
 	loaders: [() => ({ host: storyHost })],
 	beforeEach: async () => {
 		height ||= window.innerHeight;
+		await storyHost.media({});
 		await page.viewport(inject("storyWidth"), height);
 		for (const pin of byViewport) {
 			unpinGlobal(pin.name);
