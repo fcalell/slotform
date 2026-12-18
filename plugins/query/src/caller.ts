@@ -10,6 +10,7 @@ import { refusalOf } from "./acts.ts";
 const SESSION = "auth.session";
 
 const lostListeners = new Set<() => void>();
+const movedListeners = new Set<() => void>();
 const changeListeners = new Set<() => void>();
 
 const isSession = (query: { queryKey: readonly unknown[] }) =>
@@ -36,6 +37,11 @@ const losesScope = (refusal: Refusal, scope: ScopeOfCall) =>
 /** Reports that a transport heard the caller's authority end (a live socket closed `authority lost`): the client reads the session again and refreshes every observed answer, retiring them all when the caller changed and a scope when its membership ended. */
 export function callerLost(): void {
 	for (const listener of lostListeners) listener();
+}
+
+/** Reports that the caller stayed the same but what it may read changed (the app's authority moved: another context, a revoked grant, a disconnected capability): the client retires every answer but the session and asks again, as when the caller changes. */
+export function authorityMoved(): void {
+	for (const listener of movedListeners) listener();
 }
 
 /** Runs `listener` when the client retires the previous caller's answers, before it asks again: a transport drops what it holds for the old caller and reopens under the new one. */
@@ -131,10 +137,12 @@ export function retireOnCallerChange(client: QueryClient): () => void {
 		if (retired === before) await client.invalidateQueries(notSession);
 	};
 	lostListeners.add(recheck);
+	movedListeners.add(retire);
 
 	return () => {
 		stopQueries();
 		stopMutations();
 		lostListeners.delete(recheck);
+		movedListeners.delete(retire);
 	};
 }
