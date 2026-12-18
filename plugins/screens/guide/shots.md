@@ -39,6 +39,13 @@ wrote.
 print the shots they wrote and exit non-zero on a route that does not load, a control that is not
 found or a press that does not land.
 
+A run never acts twice for the critic. A browser dialog (`alert`, `confirm`, `prompt`,
+`beforeunload`) is dismissed, never accepted, and fails the viewport with its message. A request
+that is not a `GET`, `HEAD` or `OPTIONS` is a write: the viewport that sent it is noted with
+each write, and when viewports remain the run stops there and fails, naming how many did not run,
+so the write is not replayed at another size. Messages on an open socket are not inspected. A
+seeded server is still not isolation: point a run that writes only at a disposable app.
+
 ```bash
 slotform screens shoot --url http://localhost:3000 --route /,/deploys --width 320,1920 --mode dark \
   --shots shots --open "Invite" --cookie session=abc

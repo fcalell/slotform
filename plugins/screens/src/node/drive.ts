@@ -140,7 +140,7 @@ export async function drive(
 	await withLease(env, async (lease) => {
 		const scope = await lease.context();
 		await signIn(scope, app);
-		for (const { width, mode } of plan.each) {
+		for (const [index, { width, mode }] of plan.each.entries()) {
 			const page = await Page.open(scope, app, width, mode);
 			pages.push(page);
 			await closeAfter(page.tab, async () => {
@@ -150,6 +150,7 @@ export async function drive(
 					page.report(messageOf(error));
 				}
 			});
+			if (page.review(plan.each.length - index - 1)) break;
 		}
 	});
 	printRun("slotform screens drive", pages);
