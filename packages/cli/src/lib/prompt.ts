@@ -26,8 +26,13 @@ export async function ask(
 	return unwrap(await text({ message, defaultValue }));
 }
 
-export async function confirm(message: string): Promise<boolean> {
-	return unwrap(await clackConfirm({ message, initialValue: false }));
+export async function confirm(
+	message: string,
+	opts?: { default?: boolean },
+): Promise<boolean> {
+	return unwrap(
+		await clackConfirm({ message, initialValue: opts?.default ?? false }),
+	);
 }
 
 interface Choice<T> {
@@ -99,7 +104,8 @@ export function createPromptContext(
 		return {
 			text: async (msg: string, opts?: { default?: string }) =>
 				opts?.default ?? unanswered(msg),
-			confirm: async () => false,
+			confirm: async (_msg: string, opts?: { default?: boolean }) =>
+				opts?.default ?? false,
 			select: async <T>(
 				msg: string,
 				_opts: { label: string; value: T }[],

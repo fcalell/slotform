@@ -3,7 +3,6 @@ import type { Preview } from "@storybook/react-vite";
 import { expect, inject } from "vitest";
 import { commands, page } from "vitest/browser";
 import { stateTag } from "../node/screens.ts";
-import "./host.ts";
 import { openedPart, slug } from "../slug.ts";
 import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
 import { aim, landed } from "./aim.ts";
@@ -11,6 +10,7 @@ import { heldReads, startStory, unansweredCalls } from "./answer.ts";
 import { fetchingReads } from "./busy.ts";
 import { storyClient } from "./client.tsx";
 import { repinGlobal, unpinGlobal } from "./globals.ts";
+import { storyHost } from "./host.ts";
 import { hiddenHeight, READ_BUSY } from "./page.ts";
 import { press } from "./press.ts";
 import { finishPaused, frame, STABLE_FRAMES, settle } from "./settle.ts";
@@ -231,6 +231,7 @@ async function visit(
 }
 
 const checks: Preview = {
+	loaders: [() => ({ host: storyHost })],
 	beforeEach: () => {
 		startStory();
 		capture();

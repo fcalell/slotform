@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, posix } from "node:path";
-import { api } from "@slotform/api";
+import type { api } from "@slotform/api";
 import type { ContributionCtx } from "@slotform/cli";
 import {
 	APPROVE_FLAG,
@@ -10,6 +10,7 @@ import {
 	GENERATED_DIR,
 	plugin,
 	slot,
+	slotsOf,
 } from "@slotform/cli";
 import type {
 	ProviderSpec,
@@ -124,6 +125,25 @@ const expoConfigPlugins = slot.list<ExpoConfigPlugin>({
 	uniqueBy: (p) => p.name,
 });
 
+const nativeModules = slot.list<string>({
+	source: SOURCE,
+	name: "nativeModules",
+	sortBy: (a, b) => a.localeCompare(b),
+	uniqueBy: (m) => m,
+});
+
+function shipsConfigPlugin(cwd: string, name: string): boolean {
+	try {
+		createRequire(join(cwd, "package.json")).resolve(`${name}/app.plugin.js`);
+		return true;
+	} catch (error) {
+		const code = (error as { code?: unknown }).code;
+		if (code === "MODULE_NOT_FOUND" || code === "ERR_PACKAGE_PATH_NOT_EXPORTED")
+			return false;
+		throw error;
+	}
+}
+
 const providers = slot.list<ProviderSpec>({
 	source: SOURCE,
 	name: "providers",
@@ -204,16 +224,19 @@ const expoConfig = slot.derived({
 		}),
 });
 
-const nativeSource = slot.derived({
+const apiSlots = slotsOf<typeof api>("api");
+
+const nativeSource = slot.value<string | null>({
 	source: SOURCE,
 	name: "nativeSource",
-	inputs: {
-		identity,
-		prefix: api.slots.rpcPrefix,
-		targets: api.slots.devTargetOrigins,
-		routerTypes: api.slots.routerTypes,
-	},
-	compute: (inp): string => {
+	seed: async (ctx) => {
+		if (!ctx.has("api")) return null;
+		const inp = {
+			identity: await ctx.resolve(identity),
+			prefix: await ctx.resolve(apiSlots.rpcPrefix),
+			targets: await ctx.resolve(apiSlots.devTargetOrigins),
+			routerTypes: await ctx.resolve(apiSlots.routerTypes),
+		};
 		if (inp.targets.length > 1) {
 			throw new Error(
 				`expo: the app has more than one server target in dev (${inp.targets.join(", ")}), so the phone's default server is ambiguous.`,
@@ -356,6 +379,7 @@ export const expo = plugin("expo", {
 		metroConfigImports,
 		metroPluginCalls,
 		expoConfigPlugins,
+		nativeModules,
 		providers,
 		entryImports,
 		devServerPort,
@@ -530,11 +554,11 @@ export const expo = plugin("expo", {
 	},
 
 	contributes: (self) => [
-		api.slots.nativeScheme.contribute(
+		apiSlots.nativeScheme.contribute(
 			async (ctx) => (await ctx.resolve(self.slots.identity)).scheme,
 		),
 
-		api.slots.devCorsOrigins.contribute(async (ctx) => {
+		apiSlots.devCorsOrigins.contribute(async (ctx) => {
 			const port = await ctx.resolve(self.slots.devServerPort);
 			return `http://localhost:${port}`;
 		}),
@@ -574,6 +598,15 @@ export const expo = plugin("expo", {
 				options: p.options,
 			})),
 		),
+		self.slots.expoConfigPlugins.contribute(async (ctx) =>
+			(await ctx.resolve(self.slots.nativeModules))
+				.filter((name) => shipsConfigPlugin(ctx.cwd, name))
+				.map((name) => ({ name })),
+		),
+		cliSlots.initDeps.contribute(async (ctx) => {
+			const modules = await ctx.resolve(self.slots.nativeModules);
+			return modules.length > 0 ? sdkVersions(modules) : undefined;
+		}),
 		cliSlots.initDeps.contribute(() => {
 			const deps: Record<string, string> = {};
 			for (const p of self.options.configPlugins ?? []) {
@@ -606,23 +639,25 @@ export const expo = plugin("expo", {
 				plugin: SOURCE,
 			}),
 		),
-		self.slots.providers.contribute(
-			(): ProviderSpec => ({
-				imports: [
-					{ source: "@slotform/expo/client", named: ["DestinationRoot"] },
-					{ source: "./native", named: ["destinations"] },
-				],
-				wrap: {
-					identifier: "DestinationRoot",
-					props: [
-						{
-							name: "destinations",
-							value: { kind: "identifier", name: "destinations" },
+		self.slots.providers.contribute((ctx): ProviderSpec | undefined =>
+			ctx.has("api")
+				? {
+						imports: [
+							{ source: "@slotform/expo/client", named: ["DestinationRoot"] },
+							{ source: "./native", named: ["destinations"] },
+						],
+						wrap: {
+							identifier: "DestinationRoot",
+							props: [
+								{
+									name: "destinations",
+									value: { kind: "identifier", name: "destinations" },
+								},
+							],
 						},
-					],
-				},
-				order: -1,
-			}),
+						order: -1,
+					}
+				: undefined,
 		),
 		cliSlots.initScaffolds.contribute((ctx) =>
 			ctx.scaffold("babel.config.cjs.template", "babel.config.cjs"),
@@ -644,7 +679,9 @@ export const expo = plugin("expo", {
 		),
 
 		cliSlots.initScaffolds.contribute((ctx) =>
-			ctx.scaffold("lib-api.ts", "src/lib/api.ts"),
+			ctx.has("query")
+				? ctx.scaffold("lib-api.ts", "src/lib/api.ts")
+				: undefined,
 		),
 	],
 });

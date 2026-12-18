@@ -1,12 +1,13 @@
 import { OutcomeError } from "@slotform/api/client";
 import { ActionBar } from "@slotform/react-ui/components/action-bar";
+import { Gate } from "@slotform/react-ui/components/gate";
 import { sent } from "@slotform/ui-core/form";
 import type { StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { useEffect, useState } from "react";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
-import { hostOf, tabTo } from "../host.ts";
+import { heardOnce, hostOf, listen, tabTo } from "../host.ts";
 import { never } from "../reads.ts";
 
 type Answer =
@@ -131,6 +132,67 @@ function Withdrawn() {
 	);
 }
 
+const THREE = ["d1", "d2", "d3"];
+
+function RollingBack() {
+	const [checking, setChecking] = useState(false);
+	const [until] = useState(() => new Date(Date.now() + 90_000));
+	useEffect(() => {
+		const timer = setTimeout(() => setChecking(true), 1500);
+		return () => clearTimeout(timer);
+	}, []);
+	return (
+		<ActionBar
+			acts={[
+				{
+					key: "keep-this-deploy",
+					primary: true,
+					label: "Keep this deploy",
+					onAct: () => {},
+				},
+			]}
+			pending={{
+				sentence: checking
+					? "Checking production health"
+					: "Rolling production back to a1f9c3e",
+				until,
+			}}
+		/>
+	);
+}
+
+function Swapped(props: { to: string }) {
+	const [members, setMembers] = useState(THREE);
+	const [moved, setMoved] = useState<string[]>([]);
+	useEffect(() => {
+		const timer = setTimeout(() => setMembers(["d1", "d2", "d4"]), 1500);
+		return () => clearTimeout(timer);
+	}, []);
+	return (
+		<Gate
+			title="Move deploys"
+			description={`Moved: ${moved.join(", ") || "nothing"}.`}
+		>
+			<ActionBar
+				chosen={{ count: members.length, of: 24, members, noun: "deploys" }}
+				acts={[
+					{
+						key: "move",
+						primary: true,
+						label: "Move",
+						subject: { to: props.to },
+						confirm: {
+							title: `Move ${members.length} deploys to ${props.to}?`,
+							sentence: "They leave the list they stand in.",
+						},
+						onAct: () => setMoved(members),
+					},
+				]}
+			/>
+		</Gate>
+	);
+}
+
 export const examples = {
 	save: {
 		rest: () => (
@@ -177,16 +239,66 @@ export const examples = {
 				/>
 			),
 			play: async ({ canvas, userEvent }) => {
+				const listening = listen();
 				await userEvent.click(
 					canvas.getByRole("button", { name: "Save changes" }),
 				);
+				const line = await canvas.findByRole("alert");
+				await heardOnce(listening, line.textContent ?? "");
+				await expect(listening.heard()).toHaveLength(1);
+				listening.stop();
+			},
+		},
+	},
+	rollingBack: {
+		pending: {
+			render: () => <RollingBack />,
+			play: async () => {
+				const listening = listen();
+				await heardOnce(listening, "Checking production health");
+				await expect(listening.heard()).toHaveLength(1);
+				listening.stop();
+			},
+		},
+	},
+	chosenSwap: {
+		active: {
+			render: () => <Swapped to="staging" />,
+			play: async ({ canvas, userEvent }) => {
+				const listening = listen();
+				const move = canvas.getByRole("button", { name: "Move" });
+				await userEvent.click(move);
+				const first = await screen.findByRole("alertdialog");
+				await expect(first).toHaveAccessibleName("Move 3 deploys to staging?");
+				await waitFor(() =>
+					expect(screen.queryByRole("alertdialog")).toBeNull(),
+				);
+				await expect(canvas.getByText("Moved: nothing.")).toBeVisible();
+				await expect(
+					listening.heard().filter((said) => said.includes("chosen")),
+				).toEqual([]);
+				listening.stop();
+				await userEvent.click(move);
+				const fresh = await screen.findByRole("alertdialog");
+				await userEvent.click(
+					within(fresh).getByRole("button", { name: "Move" }),
+				);
+				await expect(
+					await canvas.findByText("Moved: d1, d2, d4."),
+				).toBeVisible();
 			},
 		},
 	},
 	chosen: {
 		rest: () => (
 			<ActionBar
-				chosen={{ count: 3, of: 24, noun: "deploys", onAll: () => {} }}
+				chosen={{
+					count: 3,
+					of: 24,
+					members: THREE,
+					noun: "deploys",
+					onAll: () => {},
+				}}
 				acts={[
 					{ key: "cancel", label: "Cancel", onAct: () => {} },
 					{
@@ -200,7 +312,13 @@ export const examples = {
 		),
 		disabled: () => (
 			<ActionBar
-				chosen={{ count: 3, of: 24, noun: "deploys", onAll: () => {} }}
+				chosen={{
+					count: 3,
+					of: 24,
+					members: THREE,
+					noun: "deploys",
+					onAll: () => {},
+				}}
 				acts={[
 					{ key: "cancel", label: "Cancel", onAct: () => {} },
 					{

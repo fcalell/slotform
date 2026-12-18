@@ -30,6 +30,11 @@ A native module reaches the app only through `configPlugins`: `name` is the conf
 set up, `slotform generate` writes the config plugin but not the dependency: install the package too. A new
 config plugin takes a new native build.
 
+A plugin that needs native modules names them in expo's `nativeModules` slot, as `auth({ expo: true })`
+names the modules Better Auth's Expo client imports. `slotform init` and `slotform add` install each at
+the version the installed Expo SDK ships (`expo/bundledNativeModules.json`, what `expo install` picks),
+and generate lists each one that ships a config plugin (`app.plugin.js`) in the app config.
+
 ## The app's identity
 
 `slotform init` (or `slotform add expo`) writes `app.json` once from `app.name` and `app.domain`:

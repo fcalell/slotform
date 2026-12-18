@@ -110,8 +110,23 @@ const toDeployRow = (deploy: Deploy): Row => ({
 	href: `/deploys/${deploy.id}`,
 });
 
-function DeployRows(props: { deploys: Selection<readonly Deploy[]> }) {
-	return <Section items={props.deploys.at((rows) => rows.map(toDeployRow))} />;
+const matches = (deploy: Deploy, search: string) =>
+	[deploy.message, deploy.branch, deploy.commit].some((field) =>
+		field.toLowerCase().includes(search.trim().toLowerCase()),
+	);
+
+function DeployRows(props: {
+	deploys: Selection<readonly Deploy[]>;
+	search: string;
+}) {
+	const { search } = props;
+	return (
+		<Section
+			items={props.deploys.at((rows) =>
+				rows.filter((deploy) => matches(deploy, search)).map(toDeployRow),
+			)}
+		/>
+	);
 }
 
 function Record(props: {
@@ -310,6 +325,7 @@ function DeployDetails(props: { deploy: Selection<OpenDeploy> }) {
 }
 
 export function DeployList() {
+	const [search, setSearch] = useState("");
 	const refresh = useRefresh();
 	const deploys = deploysPage();
 	const removePreviews = useMutation(api.deploys.removePreviews.mutation());
@@ -358,7 +374,11 @@ export function DeployList() {
 			]}
 		>
 			<Toolbar
-				search={{ value: "", onChange: act }}
+				search={{
+					value: search,
+					onChange: setSearch,
+					placeholder: "Message, branch or commit",
+				}}
 				chips={[
 					{ family: "neutral", label: "Branch: main", onRemove: act },
 					{ family: "neutral", label: "Author: Ana Ruiz", onRemove: act },
@@ -374,7 +394,7 @@ export function DeployList() {
 				<Button act="secondary" icon="ArrowUpDown" label="Sort" onAct={act} />
 				<Button glyph icon="SlidersHorizontal" label="Display" onAct={act} />
 			</Toolbar>
-			<DeployRows deploys={deploys} />
+			<DeployRows deploys={deploys} search={search} />
 		</Pane>
 	);
 }

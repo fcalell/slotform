@@ -3,12 +3,14 @@ import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { log, note, outro } from "@clack/prompts";
 import { Change } from "../lib/change.ts";
+import { cliSlots } from "../lib/cli-slots.ts";
 import {
 	appendPluginCall,
 	planConfigEdit,
 	removePluginCall,
 } from "../lib/config-writer.ts";
 import { CancelledError, SlotformError } from "../lib/errors.ts";
+import { formattedSource } from "../lib/format.ts";
 import {
 	assertUnlinked,
 	installRoot,
@@ -78,7 +80,7 @@ export async function add(
 		});
 		const addedNames = selection.added.map((c) => c.plugin.name);
 		const kept = selection.project.plugins;
-		const source = await planConfigEdit(current.config, (ast) => {
+		const edited = await planConfigEdit(current.config, (ast) => {
 			for (const plugin of selection.displaced) {
 				removePluginCall(ast, current.config, plugin.package);
 			}
@@ -91,6 +93,7 @@ export async function add(
 			}
 		});
 
+		const source = formattedSource(cwd, current.config, edited, env);
 		const drop = droppedPackages(cwd, selection.displaced, kept);
 		note(
 			[
@@ -115,7 +118,15 @@ export async function add(
 			if (!(await confirm("Apply this change?"))) throw new CancelledError();
 		}
 
-		await applyScaffold(change, selection.project, addedNames, drop);
+		const previous = new Set(
+			(await current.graph.resolve(cliSlots.initScaffolds)).map(
+				(s) => s.target,
+			),
+		);
+		await applyScaffold(change, selection.project, addedNames, {
+			drop,
+			previous,
+		});
 		change.write(current.config, source);
 		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 			installSlotform(cwd, env),

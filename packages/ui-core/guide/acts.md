@@ -51,7 +51,7 @@ An `Act` carries, beside its `label` and `onAct`:
 - `confirm: { title, sentence }` is asked first, as a decision over the page whose act wears the
   act's own `label` and `destructive`; declined, nothing runs. The decision belongs to the act that
   asked: once that act leaves, is blocked or changes its terms (its label, mutation, input,
-  confirmation or route) the decision is withdrawn and nothing runs, and a taken decision runs the
+  confirmation, `subject` or route) the decision is withdrawn and nothing runs, and a taken decision runs the
   act as it stands then. Where no presenter is mounted (the `Shell` draws one) the act runs nothing and
   its host says "This needs a confirmation that can't be shown here, so nothing was done." The app
   calls no `confirm()` or `ask()` for an act it draws (`confirm()` stays for a decision no act starts).
@@ -76,6 +76,7 @@ An `Act` carries, beside its `label` and `onAct`:
 | `destructive` | it removes or ends something: the danger fill where it is `primary`, the hairline in danger ink otherwise, and its `confirm` wears the same; its `confirm` makes the safe way out the filled act |
 | `quiet` | words in the meta ink with no hairline (a resend) |
 | `confirm` | a `Decision`, asked first |
+| `subject` | what a callback act applies to beyond its words (a move's destination); its confirmation is bound to it as a sent act's is to its input, and a chosen bar adds its `members` |
 | `done` | the sentence toasted once `onAct` resolves |
 | `to` | the route gone to after `done` |
 | `close` | `true`: the sheet the act stands in closes after `done`, before `to` |

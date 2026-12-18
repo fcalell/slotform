@@ -3,6 +3,7 @@ import {
 	bindRouter,
 	fixtures,
 	handlers,
+	plays,
 	pluginFixtures,
 	prefixes,
 	routeTree,
@@ -18,6 +19,7 @@ import {
 import { useState } from "react";
 import { fixtureHandlers, type ScreenState } from "./answer.ts";
 import { setStory } from "./channels.ts";
+import type { StoryHost } from "./host.ts";
 import { paramsFor, routeUrl, withSearch } from "./route.ts";
 
 type Story = { state: ScreenState; params: Record<string, string> };
@@ -62,6 +64,7 @@ export function screenStory(
 	state: ScreenState,
 	globals: Record<string, string> = {},
 ): StoryObj {
+	const play = plays?.[routeId]?.[state];
 	const story = {
 		state,
 		params: paramsFor(routeId, fixtures?.params ?? {}),
@@ -85,5 +88,15 @@ export function screenStory(
 			},
 		},
 		render: () => <Screen routeId={routeId} story={story} />,
+		...(play && {
+			play: ({ canvasElement, loaded }) => {
+				const host = loaded.host as StoryHost | undefined;
+				if (!host)
+					throw new Error(
+						`the play on ${routeId} drives the runner's browser: run it with \`slotform screens test\``,
+					);
+				return play({ canvasElement, host });
+			},
+		}),
 	};
 }

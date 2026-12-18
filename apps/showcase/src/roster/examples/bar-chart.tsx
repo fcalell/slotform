@@ -114,6 +114,55 @@ const QUARTER: Day[] = Array.from({ length: 90 }, (_, at) => {
 
 const READ = "2026-10-20";
 
+interface Reading {
+	hour: string;
+	degrees: number | null;
+}
+
+const ROOM: Reading[] = [
+	{ hour: "6am", degrees: 18.2 },
+	{ hour: "7am", degrees: 18.6 },
+	{ hour: "8am", degrees: null },
+	{ hour: "9am", degrees: 0 },
+	{ hour: "10am", degrees: 20.4 },
+	{ hour: "11am", degrees: 21 },
+	{ hour: "12pm", degrees: 20.8 },
+];
+
+const BY_READING: BarRegions<Reading> = {
+	key: (reading) => reading.hour,
+	value: (reading) => reading.degrees,
+	label: (reading) => reading.hour,
+};
+
+interface Counted {
+	day: string;
+	at: string;
+	value: number | null;
+}
+
+const COUNTED: Counted[] = MINUTES.map((day) => ({
+	day: day.day,
+	at: day.at,
+	value: day.at === "Wed" ? null : day.value,
+}));
+
+const COUNTED_BAR: BarRegions<Counted> = {
+	key: (day) => day.day,
+	value: (day) => day.value,
+	at: (day) => day.at,
+	selected: (day) => day.at === "Wed",
+};
+
+const cellsOf = (canvas: HTMLElement, row: string) => {
+	const named = [...canvas.querySelectorAll("tr")].find(
+		(one) => one.querySelector("th")?.textContent === row,
+	);
+	return [...(named?.querySelectorAll("td") ?? [])].map(
+		(cell) => cell.textContent,
+	);
+};
+
 const quarter = () => (
 	<BarChart
 		label="Build minutes per day this quarter"
@@ -201,6 +250,40 @@ export const examples = {
 				unit="minutes"
 			/>
 		),
+	},
+	missingReading: {
+		rest: {
+			render: () => (
+				<BarChart
+					label="Room temperature each hour this morning"
+					items={ROOM}
+					bar={BY_READING}
+					unit="°C"
+				/>
+			),
+			play: async ({ canvasElement }) => {
+				await expect(cellsOf(canvasElement, "8am")).toEqual(["no reading"]);
+				await expect(cellsOf(canvasElement, "9am")).toEqual(["0°C"]);
+				await expect(
+					canvasElement.querySelectorAll("[data-missing]"),
+				).toHaveLength(1);
+			},
+		},
+		selected: {
+			render: () => (
+				<BarChart
+					label="Build minutes per day this week"
+					items={COUNTED}
+					bar={COUNTED_BAR}
+					unit="minutes"
+				/>
+			),
+			play: async ({ canvasElement }) => {
+				const current = canvasElement.querySelector('tr[aria-current="true"]');
+				await expect(current?.textContent).toBe("Wedno reading");
+				await waitFor(() => expect(canvasElement.textContent).toContain("543"));
+			},
+		},
 	},
 	tasksByHour: {
 		rest: () => (

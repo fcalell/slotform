@@ -209,7 +209,10 @@ export async function applyScaffold(
 	change: Change,
 	project: Project,
 	plugins: readonly string[],
-	drop: readonly string[] = [],
+	{
+		drop = [],
+		previous = new Set(),
+	}: { drop?: readonly string[]; previous?: ReadonlySet<string> } = {},
 ): Promise<string[]> {
 	const { graph, root } = project;
 	const [scaffolds, dependencies, gitignore, fields] = await Promise.all([
@@ -225,9 +228,9 @@ export async function applyScaffold(
 		graph.resolve(cliSlots.gitignore),
 		graph.resolve(cliSlots.packageJsonFields),
 	]);
-	const created = await createScaffolds(
+	const { created, edited } = await createScaffolds(
 		change,
-		scaffolds.filter((s) => plugins.includes(s.plugin)),
+		scaffolds.filter((s) => !previous.has(s.target) || s.amend !== undefined),
 		root,
 	);
 	change.write(
@@ -250,5 +253,6 @@ export async function applyScaffold(
 	const ignore = gitignoreWith(existing, gitignore);
 	if (ignore !== null && gitignore.length > 0) change.write(ignorePath, ignore);
 	if (created.length > 0) log.success(`Created: ${created.join(", ")}`);
+	if (edited.length > 0) log.success(`Edited: ${edited.join(", ")}`);
 	return created;
 }

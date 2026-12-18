@@ -1,8 +1,38 @@
 import { Input } from "@slotform/react-ui/components/input";
+import { useState } from "react";
+import { expect } from "storybook/test";
 import type { Examples } from "../example.ts";
+import { heardOnce, listen } from "../host.ts";
 import { readIn } from "../reads.ts";
 
+function SignInCode() {
+	const [value, setValue] = useState("");
+	return (
+		<Input
+			kind="code"
+			label="Code"
+			length={6}
+			value={value}
+			onChange={setValue}
+			onComplete={() => new Promise((checked) => setTimeout(checked, 1500))}
+		/>
+	);
+}
+
 export const examples = {
+	code: {
+		pending: {
+			render: () => <SignInCode />,
+			play: async ({ canvas, userEvent }) => {
+				const listening = listen();
+				await userEvent.click(canvas.getAllByRole("textbox")[0] as HTMLElement);
+				await userEvent.keyboard("482913");
+				await heardOnce(listening, "Checking the code");
+				await expect(listening.heard()).toHaveLength(1);
+				listening.stop();
+			},
+		},
+	},
 	email: {
 		rest: () => (
 			<Input
