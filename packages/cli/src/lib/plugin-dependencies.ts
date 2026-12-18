@@ -4,7 +4,7 @@ import { z } from "zod";
 import { cliSlots } from "./cli-slots.ts";
 import { SlotformError } from "./errors.ts";
 import type { Graph } from "./graph.ts";
-import { namedSlotformPackages } from "./install.ts";
+import { namedSlotformPackages, slotformWorkspaceRoot } from "./install.ts";
 import { readManifest } from "./manifest.ts";
 import { installedRoot } from "./package-info.ts";
 import {
@@ -42,10 +42,23 @@ export async function pluginDependencies(
 		...deps,
 		...devDependencies,
 	});
+	const dependencies = { ...peers, ...deps, ...slotformPluginSpecs(plugins) };
+	if (slotformWorkspaceRoot(dir) === null) {
+		return { dependencies, devDependencies };
+	}
 	return {
-		dependencies: { ...peers, ...deps, ...slotformPluginSpecs(plugins) },
-		devDependencies,
+		dependencies: inWorkspace(dependencies),
+		devDependencies: inWorkspace(devDependencies),
 	};
+}
+
+function inWorkspace(specs: Record<string, string>): Record<string, string> {
+	return Object.fromEntries(
+		Object.entries(specs).map(([name, spec]) => [
+			name,
+			isSlotformPackage(name) ? "workspace:*" : spec,
+		]),
+	);
 }
 
 export function requiredPeers(
