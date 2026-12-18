@@ -56,6 +56,9 @@ import { Latest } from "./latest.tsx";
 /** The input under the messages. */
 export type ComposerProps = MessageInputProps;
 
+/** Where a log is read: at its latest, or with the message of this `key` first in view, its top `offset` pixels above the view's. */
+export type ThreadReading = "latest" | { key: string; offset: number };
+
 export type { TextPlace };
 
 /** The input of a `Thread` drawn on its own, to give a `Pane`'s `foot` (a short run of text in a field, its attachments, the notice under it, Send and Stop; the props are the Thread's `composer`). */
@@ -111,6 +114,10 @@ export type ThreadProps<T = unknown, P extends Mutation = Mutation> = Closed & {
 	reply?: Selection<T | null | undefined>;
 	/** What the log says when the `items` read is empty: the sentence and the act that makes the first message, centred where the messages would stand with the composer kept. Without one the log says the generic sentence. */
 	empty?: Empty;
+	/** Where the log was being read when it last unmounted, given back as `onReading` heard it: the log mounts again with that message at the same height in its view, or at the latest when it was there or that message is gone. */
+	reading?: ThreadReading;
+	/** Hears where the log is read as it scrolls: the latest, or the first message in view by its `key` and how far its top stands above the view's. */
+	onReading?: (reading: ThreadReading) => void;
 };
 
 function ThreadItemBase<T>({
@@ -347,7 +354,21 @@ function Log<T>(props: {
 	const scroll = useScroller(log);
 	useScrolls(scroll.node);
 	const content = useRef<HTMLDivElement>(null);
-	const atEnd = useRef(true);
+	const resumes = useRef(
+		thread.reading === "latest" ? undefined : thread.reading,
+	);
+	const atEnd = useRef(resumes.current === undefined);
+	const range = useRef<readonly number[]>([]);
+	const loaded = !drawn.painted && !ended && !empty;
+	const resumed = resumes.current;
+	const at =
+		loaded && resumed
+			? drawn.value.findIndex(
+					(item) => thread.message.key(item) === resumed.key,
+				)
+			: -1;
+	const opening =
+		resumed && at !== -1 ? { index: at, offset: resumed.offset } : undefined;
 	const laid = useRef<[number, number]>([0, 0]);
 	const [away, setAway] = useState(false);
 	useLayoutEffect(() => {
@@ -364,6 +385,39 @@ function Log<T>(props: {
 		observer.observe(inner);
 		return () => observer.disconnect();
 	}, []);
+	useLayoutEffect(() => {
+		if (!resumes.current || drawn.painted) return;
+		resumes.current = undefined;
+		const scroller = log.current;
+		if (opening) setAway(true);
+		else if (scroller) {
+			atEnd.current = true;
+			scroller.scrollTop = scroller.scrollHeight;
+		}
+	});
+	const hear = (scroller: HTMLElement) => {
+		const onReading = thread.onReading;
+		const inner = content.current;
+		if (!onReading || !inner || !loaded) return;
+		if (atEnd.current) {
+			onReading("latest");
+			return;
+		}
+		const top = scroller.getBoundingClientRect().top;
+		const rows = [...inner.children]
+			.filter((node) => !node.hasAttribute("data-spacer"))
+			.slice(0, range.current.length);
+		const first = rows.findIndex(
+			(node) => node.getBoundingClientRect().bottom > top,
+		);
+		const item = drawn.value[range.current[first] ?? -1];
+		const row = rows[first];
+		if (item === undefined || !row) return;
+		onReading({
+			key: thread.message.key(item),
+			offset: top - row.getBoundingClientRect().top,
+		});
+	};
 	const toLatest = () => {
 		const scroller = log.current;
 		if (!scroller) return;
@@ -384,6 +438,7 @@ function Log<T>(props: {
 					const end = scrollHeight - scrollTop - clientHeight <= AT_END;
 					atEnd.current = end;
 					setAway(!end);
+					hear(event.currentTarget);
 				}}
 				className={SCROLLS}
 			>
@@ -411,6 +466,10 @@ function Log<T>(props: {
 								}
 								box={content}
 								end
+								opening={opening}
+								onRange={(indices) => {
+									range.current = indices;
+								}}
 							/>
 						)}
 						{tail}

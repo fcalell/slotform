@@ -1,4 +1,8 @@
-import { Composer, Thread } from "@slotform/react-ui/components/thread";
+import {
+	Composer,
+	Thread,
+	type ThreadReading,
+} from "@slotform/react-ui/components/thread";
 import { useEffect, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
@@ -69,6 +73,46 @@ function Replying() {
 	return <Thread items={lines} message={MESSAGE} />;
 }
 
+const LONG: readonly Line[] = Array.from({ length: 80 }, (_, at) => ({
+	id: `r${at + 1}`,
+	author: at % 2 === 0 ? "you" : "other",
+	body: `Turn ${at + 1}: the queue moved ${at + 1} jobs and the deploy kept its slot.`,
+}));
+
+function Returning() {
+	const [shown, setShown] = useState(true);
+	const [reading, setReading] = useState<ThreadReading>("latest");
+	return (
+		<div className="flex h-96 flex-col">
+			<button type="button" onClick={() => setShown((was) => !was)}>
+				{shown ? "Leave" : "Return"}
+			</button>
+			{shown ? (
+				<Thread
+					items={LONG}
+					message={MESSAGE}
+					reading={reading}
+					onReading={setReading}
+				/>
+			) : null}
+		</div>
+	);
+}
+
+const frames = async (n: number) => {
+	for (let i = 0; i < n; i++)
+		await new Promise((done) => requestAnimationFrame(done));
+};
+
+const topOf = (log: HTMLElement, body: string) => {
+	const turn = [...log.querySelectorAll("*")].find(
+		(node) => node.children.length === 0 && node.textContent === body,
+	);
+	return turn
+		? turn.getBoundingClientRect().top - log.getBoundingClientRect().top
+		: undefined;
+};
+
 const composing = (field: HTMLElement, key: string) =>
 	field.dispatchEvent(
 		new KeyboardEvent("keydown", {
@@ -82,6 +126,42 @@ const composing = (field: HTMLElement, key: string) =>
 	);
 
 export const examples = {
+	returning: {
+		active: {
+			render: () => <Returning />,
+			play: async ({ canvas, userEvent }) => {
+				const body = LONG[29]?.body ?? "";
+				const log = () => canvas.getByRole("log");
+				await frames(4);
+				const first = log();
+				first.scrollTop = 0;
+				await frames(2);
+				for (let i = 0; i < 40 && topOf(first, body) === undefined; i++) {
+					first.scrollTop += 120;
+					await frames(2);
+				}
+				const was = topOf(first, body);
+				expect(was).toBeDefined();
+				await userEvent.click(canvas.getByRole("button", { name: "Leave" }));
+				expect(canvas.queryByRole("log")).toBeNull();
+				await userEvent.click(canvas.getByRole("button", { name: "Return" }));
+				await waitFor(() => {
+					const now = topOf(log(), body);
+					expect(now).toBeDefined();
+					expect(Math.abs((now ?? 0) - (was ?? 0))).toBeLessThanOrEqual(1);
+				});
+				expect(canvas.getByRole("button", { name: "Latest" })).toBeVisible();
+				const end = log();
+				end.scrollTop = end.scrollHeight;
+				await frames(2);
+				await userEvent.click(canvas.getByRole("button", { name: "Leave" }));
+				await userEvent.click(canvas.getByRole("button", { name: "Return" }));
+				await waitFor(() =>
+					expect(topOf(log(), LONG[79]?.body ?? "")).toBeDefined(),
+				);
+			},
+		},
+	},
 	replying: {
 		active: {
 			render: () => <Replying />,
