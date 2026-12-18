@@ -63,12 +63,14 @@ export async function fetchClientMetadataResource(
 	input: RequestInfo | URL,
 	init?: RequestInit,
 ): Promise<Response> {
-	const request = new Request(input, init);
-	const url = new URL(request.url);
+	const given = input instanceof Request ? input : null;
+	const url = new URL(given ? given.url : input.toString());
+	const method = (init?.method ?? given?.method ?? "GET").toUpperCase();
+	const headers = new Headers(init?.headers ?? given?.headers);
 	if (url.protocol !== "https:") {
 		throw new TypeError("CIMD transport requires an HTTPS URL");
 	}
-	if (request.method !== "GET" && request.method !== "HEAD") {
+	if (method !== "GET" && method !== "HEAD") {
 		throw new TypeError("CIMD transport supports only GET and HEAD");
 	}
 	if (isIpLiteral(url.hostname)) {
@@ -78,8 +80,7 @@ export async function fetchClientMetadataResource(
 		throw new TypeError("CIMD transport refuses a special-use host name");
 	}
 
-	const signal =
-		init?.signal ?? (input instanceof Request ? input.signal : undefined);
+	const signal = init?.signal ?? given?.signal ?? undefined;
 	const [v4, v6] = await Promise.all([
 		resolveAddresses(url.hostname, TYPE_A, signal),
 		resolveAddresses(url.hostname, TYPE_AAAA, signal),
@@ -95,8 +96,8 @@ export async function fetchClientMetadataResource(
 	}
 
 	return globalThis.fetch(url, {
-		method: request.method,
-		headers: request.headers,
+		method,
+		headers,
 		redirect: "manual",
 		signal,
 	});
