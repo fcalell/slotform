@@ -16,7 +16,8 @@ export * from "@slotform/auth/schema/devices"; // the device key table
 
 ## The member's calls
 
-A member signed in with a session makes, lists and revokes keys. A device key cannot.
+A member signed in from a browser (`context.credential.kind` `browser`) makes, lists and revokes
+keys and connected apps. A device key or an MCP grant cannot: those calls answer `forbidden`.
 
 | Procedure | Does |
 | --- | --- |

@@ -44,6 +44,17 @@ caller (calling it by name refuses as unknown), `authorize` refuses a validated 
 Exposure, the caller's identity, discovery, the submission's revision, input validation, scope
 and role, `authorize`, the handler, `project`, result validation.
 
+## The caller's credential
+
+The worker reads the credential once per listener and request into `context.credential`:
+`{ kind, listener }`, where `kind` is `browser` (a session cookie, also a native app's),
+`device` (a device key as `Authorization: Bearer`), `delegated` (an MCP grant, which carries the
+identity it verified), `public` (nothing presented) or `development` (nothing presented while the
+runtime runs in development). `auth: true` reads the session from that credential alone, past the
+cookie cache: `public`, `development` and a context with no credential (a job's, a direct call's
+own) are `unauthenticated`. Narrow an operation to one kind with `.use()`:
+`context.credential?.kind !== "browser"` throws `refuse(..., { reason: "forbidden" })`.
+
 ## Outcomes
 
 Every adapter answers one outcome: `done` with the result, `decision` (nothing applied),

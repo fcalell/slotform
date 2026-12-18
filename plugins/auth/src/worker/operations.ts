@@ -2,7 +2,11 @@ import type { apiKey } from "@better-auth/api-key";
 import type { oauthProvider } from "@better-auth/oauth-provider";
 import { createMongoAbility } from "@casl/ability";
 import { type RefusalReason, refuse } from "@slotform/api/operation";
-import { noSuch, type Operations } from "@slotform/api/procedure";
+import {
+	type Credential,
+	noSuch,
+	type Operations,
+} from "@slotform/api/procedure";
 import { z } from "@slotform/api/schema";
 import type { Operation } from "@slotform/api/types";
 import { getTableName } from "@slotform/db/orm";
@@ -12,11 +16,7 @@ import type { role as buildAcRole } from "better-auth/plugins/access";
 import type { emailOTP } from "better-auth/plugins/email-otp";
 import type { magicLink } from "better-auth/plugins/magic-link";
 import type { DefaultOrganizationPlugin } from "better-auth/plugins/organization";
-import {
-	compileStatements,
-	type PackedRuleSet,
-	packAbility,
-} from "../ability/index.ts";
+import { compileStatements, packAbility } from "../ability/index.ts";
 import {
 	organization as organizationScope,
 	type Scope,
@@ -79,6 +79,7 @@ export type AuthOperations = Operations<
 		oauth: OAuth;
 		reqHeaders: Headers;
 		resHeaders: Headers;
+		credential?: Credential;
 		auth: { api: FullApi };
 		_rateLimiter?: AuthRateLimiter;
 		_devMode?: boolean;
@@ -684,6 +685,7 @@ export function oauthOperations(ops: AuthOperations) {
 				),
 			consent: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["oauthConsent"] })
+				.use(interactive)
 				.input(
 					z.object({
 						accept: z.boolean(),
@@ -707,6 +709,7 @@ export function oauthOperations(ops: AuthOperations) {
 						auth: true,
 						reads: ["oauthConsent", "oauthClient"],
 					})
+					.use(interactive)
 					.output(z.array(OAUTH_GRANT))
 					.run(({ context }) => context.oauth.listGrants(context.user.id)),
 				revoke: ops
@@ -715,6 +718,7 @@ export function oauthOperations(ops: AuthOperations) {
 						auth: true,
 						writes: ["oauthConsent"],
 					})
+					.use(interactive)
 					.input(z.object({ id: z.string().min(1) }))
 					.run(async ({ input, context }) => {
 						if (!(await context.oauth.revokeGrant(input.id, context.user.id))) {
@@ -724,6 +728,18 @@ export function oauthOperations(ops: AuthOperations) {
 			},
 		},
 	};
+}
+
+function interactive({ context }: { context: { credential?: Credential } }) {
+	if (context.credential?.kind !== "browser") {
+		throw refuse(
+			"Manage devices and connected apps from a signed-in browser.",
+			{
+				reason: "forbidden",
+			},
+		);
+	}
+	return {};
 }
 
 interface KeyRow {
@@ -753,6 +769,7 @@ export function deviceOperations(ops: AuthOperations) {
 		devices: {
 			list: ops
 				.query({ expose: CLIENT, auth: true, reads: ["apikey"] })
+				.use(interactive)
 				.output(z.array(DEVICE))
 				.run(async ({ context }) => {
 					const { apiKeys } = await callAuth(context, (options) =>
@@ -764,6 +781,7 @@ export function deviceOperations(ops: AuthOperations) {
 				}),
 			create: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["apikey"] })
+				.use(interactive)
 				.input(
 					z.object({
 						name: z.string().trim().min(1).max(DEVICE_NAME_MAX),
@@ -804,6 +822,7 @@ export function deviceOperations(ops: AuthOperations) {
 				}),
 			revoke: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["apikey"] })
+				.use(interactive)
 				.input(z.object({ id: z.string().min(1) }))
 				.run(({ input, context }) =>
 					callAuth(context, (options) =>

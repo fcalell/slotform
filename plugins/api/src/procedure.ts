@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type Credential, presented } from "./credential.ts";
 import { DEFAULT_LIMIT, LIMIT_CEILING, MAX_LIMIT } from "./lib/limits.ts";
 import {
 	type Decision,
@@ -426,7 +427,7 @@ function credentialRefusal(error: unknown): RefusalError | null {
 
 type SessionReader = {
 	reqHeaders?: Headers;
-	_caller?: { user: unknown; session: unknown };
+	credential?: Credential;
 	auth?: {
 		api: {
 			getSession: (opts: {
@@ -441,17 +442,22 @@ const authStep: Step = {
 	phase: "caller",
 	identifies: true,
 	async run({ context }) {
-		const reader = context as SessionReader;
-		if (reader._caller) {
-			return { user: reader._caller.user, session: reader._caller.session };
+		const { credential, auth, reqHeaders } = context as SessionReader;
+		if (credential?.kind === "delegated") {
+			return {
+				user: credential.identity.user,
+				session: credential.identity.session,
+			};
 		}
-		if (!reader.auth || !reader.reqHeaders) {
+		const headers =
+			credential && reqHeaders ? presented(credential, reqHeaders) : null;
+		if (!auth || !headers) {
 			throw refuse(SIGN_IN_AGAIN, { reason: "unauthenticated" });
 		}
 		let sessionData: { user: unknown; session: unknown } | null;
 		try {
-			sessionData = await reader.auth.api.getSession({
-				headers: reader.reqHeaders,
+			sessionData = await auth.api.getSession({
+				headers,
 				query: { disableCookieCache: true },
 			});
 		} catch (error) {
@@ -903,3 +909,4 @@ export function createJobs<TContext>(): {
 }
 
 export interface Register {}
+export type { Credential } from "./credential.ts";

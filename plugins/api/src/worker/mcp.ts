@@ -7,6 +7,7 @@ import type {
 } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import type { z } from "zod";
+import { type Credential, delegated } from "../credential.ts";
 import { descriptorOf, type Executor } from "../execute.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type { OperationDescriptor, Outcome } from "../operation.ts";
@@ -433,7 +434,10 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 				context: {
 					...ctx,
 					tenancy: verified.tenancy,
-					_caller: { user: verified.user, session: verified.session },
+					credential: delegated(
+						(ctx.credential as Credential | undefined)?.listener ?? null,
+						{ user: verified.user, session: verified.session },
+					),
 					reqHeaders,
 					httpRequest: new Request(request.url, {
 						method: request.method,

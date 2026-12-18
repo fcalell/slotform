@@ -58,7 +58,7 @@ no `cookie` or `authorization`.
 - A tool that must differ from its procedure is a new procedure; the file only lists.
 - A procedure that forwards `reqHeaders` to the auth service finds no session: an agent has no
   cookie. Auth's `inviteMember` invites as the caller instead (auth's organizations page).
-- The context key `_caller` is the endpoint's, and `oauth` is the provider's; neither is a scope
-  name.
+- The call's `context.credential` is `{ kind: "delegated", identity }`, and `oauth` is the
+  provider's context key; neither is a scope name.
 
 **Check:** `slotform generate`, then an MCP client lists the tools and calls one.

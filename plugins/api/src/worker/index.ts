@@ -8,6 +8,7 @@ import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
+import { type Credential, credentialOf } from "../credential.ts";
 import {
 	catalogOf,
 	createExecutor,
@@ -192,6 +193,7 @@ type JobScheduledHandler = (
 export type BaseContext<TEnv = unknown> = {
 	env: TEnv;
 	httpRequest: Request;
+	credential?: Credential;
 	reqHeaders: Headers;
 	resHeaders: Headers;
 	executionCtx: { waitUntil(promise: Promise<unknown>): void };
@@ -505,6 +507,7 @@ function createAppBuilder<
 				const ctx = await buildContext(env, {
 					httpRequest: request,
 					executionCtx,
+					credential: credentialOf(request.headers, env, isDevMode(env)),
 				});
 
 				for (const entry of pluginEntries) {
