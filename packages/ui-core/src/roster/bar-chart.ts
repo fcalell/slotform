@@ -62,3 +62,5 @@ export const CHART_DOT =
 export const CHART_PARTIAL =
 	"[mask-image:repeating-linear-gradient(45deg,black_0,black_calc(2*var(--spacing-hairline)),transparent_calc(2*var(--spacing-hairline)),transparent_calc(4*var(--spacing-hairline)))]";
 export const CHART_SELECTED = "bg-wash-selected";
+export const CHART_MISSING =
+	"absolute inset-0 border border-dashed border-edge-strong";

@@ -55,3 +55,22 @@ exports serve, reruns every screen: it reaches no screen's module graph.
 ## Plays that read the accessibility tree
 
 A story's play receives `loaded.host` (`StoryHost` from `@slotform/screens/host`) when the story runner runs it. `host.ax()` returns Chromium's accessibility tree as assistive technology reads it: role, name, description, value and states such as `disabled`, `focused`, `busy` and `invalid`. `host.key("Tab")` presses a real key, so focus moves as it would for a person. `host.width(px)` resizes the viewport during the interaction, which a play uses to cross a fit boundary in both directions; `host.size(width, height)` sets both, for a short landscape or a turn of the device. The runner shoots and leaves each story at the width it was asked for. Storybook's viewer has no `host`, so a play that needs one fails in the viewer and passes in the runner.
+
+## A screen's plays
+
+A screen story draws the app's own route tree, so a play there walks the app as a person would: it types, opens a row, resizes and goes Back through the app's router, which a roster example cannot (TanStack registers one router per TypeScript program, so a second route tree in the app's program types its `useMatch` against the registered tree and fails the typecheck). The app declares them in `src/app/plays.ts`, by route id, then by state:
+
+```ts
+// src/app/plays.ts
+import { definePlays } from "@slotform/screens/plays";
+
+export default definePlays({
+  "/_app/deploys/": {
+    data: async ({ canvasElement, host }) => {
+      await host.width(390);
+    },
+  },
+});
+```
+
+A play is handed the story's `canvasElement` and the runner's `host`, and runs before the screen's checks and shots, which then visit every width from where the play left the screen. A screen with no play is checked as before. The file joins every screen story's import graph, so `--changed` reruns the screens when it changes.

@@ -48,6 +48,7 @@
 		"./host": "./src/ui/host.ts",
 		"./checks": "./src/ui/checks.ts",
 		"./msw": "./src/ui/msw.ts",
+		"./plays": "./src/ui/plays.ts",
 		"./preview": "./src/ui/preview.tsx",
 		"./settle": "./src/ui/settle.ts",
 		"./stories": "./src/ui/stories.tsx"

@@ -1,8 +1,8 @@
 import { Composer, Thread } from "@slotform/react-ui/components/thread";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
-import { blockedLink } from "../host.ts";
+import { blockedLink, heardOnce, listen } from "../host.ts";
 
 interface Line {
 	id: string;
@@ -54,6 +54,21 @@ function Composing() {
 	);
 }
 
+const REPLY: Line = {
+	id: "l3",
+	author: "other",
+	body: "It rolled back to a1f9c3e at 02:16, and the queue is healthy again.",
+};
+
+function Replying() {
+	const [lines, setLines] = useState<readonly Line[]>(LINES);
+	useEffect(() => {
+		const timer = setTimeout(() => setLines([...LINES, REPLY]), 1500);
+		return () => clearTimeout(timer);
+	}, []);
+	return <Thread items={lines} message={MESSAGE} />;
+}
+
 const composing = (field: HTMLElement, key: string) =>
 	field.dispatchEvent(
 		new KeyboardEvent("keydown", {
@@ -67,6 +82,16 @@ const composing = (field: HTMLElement, key: string) =>
 	);
 
 export const examples = {
+	replying: {
+		active: {
+			render: () => <Replying />,
+			play: async () => {
+				const listening = listen();
+				await heardOnce(listening, REPLY.body);
+				listening.stop();
+			},
+		},
+	},
 	"blocked-link": {
 		rest: {
 			render: () => (

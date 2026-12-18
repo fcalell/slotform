@@ -65,6 +65,14 @@ interface ActionBarInternal {
 	onBlocked?: () => void;
 }
 
+function boundTo<A extends BarAct | IconAct>(
+	act: A | undefined,
+	members: unknown,
+): A | undefined {
+	if (act === undefined || "href" in act) return act;
+	return { ...act, subject: [members, act.subject] };
+}
+
 const isPrimary = (act: BarAct | IconAct | undefined) =>
 	act !== undefined && !("href" in act) && act.primary === true;
 
@@ -140,7 +148,7 @@ export function ActionBarBase({
 				offer.given !== undefined && "key" in offer.given
 					? offer.given.key
 					: `#${at}`,
-			act: offer.given,
+			act: chosen ? boundTo(offer.given, chosen.members) : offer.given,
 			painted: offer.waits || (principal && painted),
 			blocked: principal && ended !== undefined ? ended : offer.blocked,
 		};

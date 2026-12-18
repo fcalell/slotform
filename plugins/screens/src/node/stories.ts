@@ -145,6 +145,7 @@ interface SyncOptions {
 	root: string;
 	routes: string;
 	fixtures: string;
+	plays: string;
 	previewGlobals: PreviewGlobal[];
 }
 
@@ -158,7 +159,7 @@ export async function storyOutputs(options: SyncOptions): Promise<Output[]> {
 			...found.root,
 			...ancestorIds(routeId).flatMap((id) => found.byId.get(id) ?? []),
 			...(found.byId.get(routeId) ?? []),
-			...(existsSync(options.fixtures) ? [options.fixtures] : []),
+			...[options.fixtures, options.plays].filter((path) => existsSync(path)),
 		].map((path) => posix(relative(from, path)));
 		return {
 			path: `${STORIES_DIR}/${file}`,

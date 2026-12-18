@@ -245,7 +245,14 @@ export interface ActPlatform {
 export type Attemptable = Partial<
 	Pick<
 		ActText,
-		"confirm" | "done" | "to" | "close" | "label" | "destructive" | "blocked"
+		| "confirm"
+		| "done"
+		| "to"
+		| "close"
+		| "label"
+		| "destructive"
+		| "blocked"
+		| "subject"
 	>
 > & { onAct?: () => unknown; send?: Sent; sheet?: unknown };
 
@@ -277,6 +284,7 @@ function termsOf(act: Attemptable): string {
 		act.label,
 		act.destructive === true,
 		act.confirm,
+		act.subject,
 		act.send?.mutation.path,
 		act.send?.input,
 		act.to,
