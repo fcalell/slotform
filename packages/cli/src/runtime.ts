@@ -7,6 +7,7 @@ export interface RuntimePlugin<
 	name: TName;
 	dependsOn?: readonly string[];
 	validateEnv?(env: unknown): void;
+	readiness?(): readonly string[];
 	context(env: unknown, upstream: TDeps): TProvides | Promise<TProvides>;
 	routes?(operations: unknown): TRoutes;
 	fetch?(

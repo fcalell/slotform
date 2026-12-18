@@ -261,7 +261,6 @@ export function plugin<
 	const hasCallbacks =
 		definition.callbacks !== undefined &&
 		Object.keys(definition.callbacks).length > 0;
-	const callbackTarget = `src/worker/plugins/${name}.ts`;
 	const declared = definition.requires ?? [];
 	const requires = (options: TResolvedOptions): readonly Requirement[] =>
 		typeof declared === "function" ? declared(options) : declared;
@@ -305,7 +304,7 @@ export function plugin<
 
 	const slots = (definition.slots ?? {}) as TSlots;
 
-	function autoContributions(cwd: string): Contribution<unknown>[] {
+	function autoContributions(): Contribution<unknown>[] {
 		const auto: Contribution<unknown>[] = [];
 
 		if (definition.dependencies) {
@@ -329,19 +328,6 @@ export function plugin<
 			auto.push(cliSlots.guide.contribute(() => entries));
 		}
 
-		const packageExports = packageInfo(cwd)?.exports;
-		if (hasCallbacks && packageExports && "./runtime" in packageExports) {
-			auto.push(
-				cliSlots.initScaffolds.contribute(
-					(): ScaffoldSpec => ({
-						source: template("callbacks.ts", cwd),
-						target: callbackTarget,
-						plugin: name,
-					}),
-				),
-			);
-		}
-
 		return auto;
 	}
 
@@ -360,12 +346,10 @@ export function plugin<
 
 		return {
 			slots,
-			contributes: [...userContribs, ...autoContributions(ctx.cwd)].map(
-				(c) => ({
-					...c,
-					plugin: name,
-				}),
-			),
+			contributes: [...userContribs, ...autoContributions()].map((c) => ({
+				...c,
+				plugin: name,
+			})),
 		};
 	}
 

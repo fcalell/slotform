@@ -18,6 +18,16 @@ One executor (`plugins/api/src/execute.ts`) runs every call, whether it arrives 
 
 **Not yet shipped.** The Stead consumer (J2) has not moved to this surface, no app with auth generates end to end, and the real organization proof and MCP exercise wait on it. See the [integration findings](discovery/redesign/integration.md#slotform-and-stead-integration-review).
 
+## Identity and access
+
+The worker establishes the caller once per listener and request (`plugins/api/src/credential.ts`): `context.credential` is browser (a session cookie), device (an `stk_` bearer key), delegated (an MCP token, carrying its identity), public, or development (nothing presented while `SLOTFORM_DEV=1`). Identity is read only from the presented credential, past Better Auth's cookie cache; public, development and a call without a credential (a job, a direct call) are refused where `auth: true`. Managing devices and connected apps needs a browser credential.
+
+Sign-up is `open` or `closed`; closed admits only the owner address and pending invitations, decided on each store when the account would be created, never from an empty table. An MCP grant is bound to one consent revision: a token carries the scopes it was issued with, intersected with the current consent, and a new consent replaces the revision and the client's tokens. The sole owner of an organization cannot delete their account.
+
+Authority loss is one event, `AuthorityLoss` on `AUTHORITY_LOST_CHANNEL` (`node:diagnostics_channel`, server process): a session ends, a grant revision goes, a membership goes, or an account goes. The Node hub retires every matching socket (drops it from its channels and its queued frames, then closes it) and re-reads authority from `/api/auth/still-authorized` at upgrade and before each join. The trade-off is that Workers have no hub, and a Worker request reads authority anew each time.
+
+Each enabled sign-in method requires its delivery callback (`plugins/auth/src/worker/deliveries.ts`): `emailOtp` needs `sendOTP`, `magicLink` `sendMagicLink`, `organization` `sendInvitation`. A runtime plugin reports what it lacks through `readiness()`, and the worker aggregates it. Under `SLOTFORM_DEV=1` a missing delivery writes to the console; elsewhere the Node server refuses to start and a Worker refuses every request, naming each callback and its method. `slotform deploy` reads the same readiness from the built worker through `api.slots.builtWorkerReadiness`: Cloudflare builds the bundle with `wrangler deploy --dry-run` and runs it locally, which costs seconds per deploy. Nothing scaffolds a callbacks file.
+
 ## Scope and reads
 
 The route resolves scope identifiers. Generated operation metadata tells the binding which identity to add to a call. Keeping that identity in the input also keeps it in the cache key. Calls outside the boundary need explicit scope. A visible route or a cache hit is not a server authorization check.

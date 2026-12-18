@@ -44,6 +44,7 @@ import {
 	stillAuthorized,
 } from "./authority.ts";
 import { callerSession } from "./caller.ts";
+import { delivery, missingDeliveries } from "./deliveries.ts";
 import { devicePlugins } from "./devices.ts";
 import {
 	appUrlOf,
@@ -252,12 +253,6 @@ function trustedOriginsOf(
 	];
 }
 
-function missingCallback(callback: string, option: string, off: string): Error {
-	return new Error(
-		`auth: \`${option}\` is on but the callbacks file defines no \`${callback}\`. Implement \`${callback}\` in the auth callbacks file (\`auth.slots.callbackFile\`), or set \`${off}\`.`,
-	);
-}
-
 function ownerOf(
 	env: Record<string, unknown>,
 	options: AuthRuntimeInput,
@@ -311,9 +306,7 @@ function buildAuth(
 	if (policy) plugins.push(policy.plugin);
 
 	if (options.emailOtp !== false) {
-		const sendOTP = options.callbacks?.sendOTP;
-		if (!sendOTP)
-			throw missingCallback("sendOTP", "emailOtp", "emailOtp: false");
+		const sendOTP = delivery("sendOTP", options.callbacks, isDevMode(env));
 		const serveCode =
 			isDevMode(env) && typeof env.SLOTFORM_SERVE_CODE === "string"
 				? env.SLOTFORM_SERVE_CODE
@@ -345,9 +338,11 @@ function buildAuth(
 	}
 
 	if (options.magicLink) {
-		const sendMagicLink = options.callbacks?.sendMagicLink;
-		if (!sendMagicLink)
-			throw missingCallback("sendMagicLink", "magicLink", "magicLink: false");
+		const sendMagicLink = delivery(
+			"sendMagicLink",
+			options.callbacks,
+			isDevMode(env),
+		);
 		plugins.push(
 			magicLink({
 				sendMagicLink: async ({ email, url, token }) => {
@@ -361,13 +356,11 @@ function buildAuth(
 	}
 
 	if (options.organization) {
-		const sendInvitation = options.callbacks?.sendInvitation;
-		if (!sendInvitation)
-			throw missingCallback(
-				"sendInvitation",
-				"organization",
-				"organization: false",
-			);
+		const sendInvitation = delivery(
+			"sendInvitation",
+			options.callbacks,
+			isDevMode(env),
+		);
 		const orgConfig =
 			typeof options.organization === "object" ? options.organization : {};
 		const ac = orgConfig.statements
@@ -739,9 +732,12 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 	const scopes = consumerScopes(options.scopes);
 	const membership = consumerMembership(options.scopes);
 
+	const missing = missingDeliveries(options, options.callbacks);
+
 	return {
 		name: "auth",
 		dependsOn: ["db"],
+		readiness: () => missing,
 		routes(operations: unknown) {
 			const ops = operations as AuthOperations;
 
