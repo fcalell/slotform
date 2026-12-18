@@ -110,8 +110,18 @@ function axNode(node: CdpAxNode, depth: number): AxNode {
 	};
 }
 
+/** The user preferences a story can turn on in the runner, beside the color scheme its mode sets: forced colors (a high contrast theme) and motion at full. A story asks for them through `host.media`. */
+export interface StoryMedia {
+	/** The system forces its own palette, as Windows high contrast does. */
+	forcedColors?: boolean;
+	/** Motion is left at full; the runner otherwise asks for reduced motion. */
+	fullMotion?: boolean;
+}
+
 export class Tab {
 	touch = false;
+	private scheme: string | undefined;
+	private preferences: StoryMedia = {};
 	readonly writes: string[] = [];
 	readonly dialogs: string[] = [];
 	private open = new Map<string, OpenRequest>();
@@ -214,10 +224,27 @@ export class Tab {
 	}
 
 	media(mode?: string): Promise<unknown> {
+		this.scheme = mode;
+		return this.emulate();
+	}
+
+	prefer(preferences: StoryMedia): Promise<unknown> {
+		this.preferences = preferences;
+		return this.emulate();
+	}
+
+	private emulate(): Promise<unknown> {
+		const { forcedColors, fullMotion } = this.preferences;
 		return this.send("Emulation.setEmulatedMedia", {
 			features: [
-				{ name: "prefers-reduced-motion", value: "reduce" },
-				...(mode ? [{ name: "prefers-color-scheme", value: mode }] : []),
+				{
+					name: "prefers-reduced-motion",
+					value: fullMotion ? "no-preference" : "reduce",
+				},
+				{ name: "forced-colors", value: forcedColors ? "active" : "none" },
+				...(this.scheme
+					? [{ name: "prefers-color-scheme", value: this.scheme }]
+					: []),
 			],
 		});
 	}

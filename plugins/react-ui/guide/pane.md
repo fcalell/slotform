@@ -16,7 +16,7 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 | `state` | the context's tone, a dot before the pick's label: `active` for Live, `attention` for a draft, `idle` for a version |
 | `float` | the place's one act that floats over the bottom end of the body, a link with an icon and a label, drawn only where the Pane stands alone below `tablet`: the way to what stands beside it on a wider screen |
 | `foot` | what docks under the body, the body scrolling under it |
-| `sheet` | a task that docks in the foot's place while it is `open` |
+| `sheet` | a task that docks in the foot's place while it is `open`; over a `fill` body, an inspector ([below](#an-inspector)) |
 | `read` | the frame's read (`node_modules/@slotform/ui-core/guide/frames.md`) |
 | `empty` | what the page says when the `read` is empty, in place of the body; given only with `read` |
 | `fill` | the body's one child is a filler, a `Thread` or a `Canvas`, that takes the free height |
@@ -53,3 +53,7 @@ The route gives the foot, so the Pane decides it from its props and nothing in i
 ```
 
 A docked `sheet` takes the foot over while it is open.
+
+## An inspector
+
+Over a `fill` body (a `Canvas`, a workspace) the `sheet` is an inspector of what the workspace selects. Where the Pane is at least `desktop` wide it docks at the end beside the workspace, at most half the Pane, and the workspace stays interactive; narrower, it is the modal `Sheet`. The route gives it once: the Pane holds its form, its touched state, its pending act and the field the viewer is in above both presentations, so crossing the floor in either direction keeps the edit, the caret and the run, and Close, Escape and a swipe ask before an edit is discarded in both.

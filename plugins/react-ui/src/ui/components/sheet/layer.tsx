@@ -58,6 +58,7 @@ export function SheetLayer({
 	onChange,
 	onKeyDown,
 	focus,
+	resume,
 	nested,
 	children,
 }: {
@@ -80,6 +81,8 @@ export function SheetLayer({
 	onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 	/** What the layer opens focused on, in place of its first text field: a list the arrow keys walk. */
 	focus?: RefObject<HTMLElement | null>;
+	/** The field a task handed over from another presentation was in, which the layer opens focused on in place of its first text field. */
+	resume?: (popup: HTMLElement | null) => HTMLElement | null;
 	/** A sheet opened over this one, drawn in this dialog's tree and outside its popup, so it takes none of the popup's contexts. */
 	nested?: ReactNode;
 	children?: ReactNode;
@@ -88,7 +91,8 @@ export function SheetLayer({
 	const container = use(PortalContainer);
 	const titleId = useId();
 	const popup = useRef<HTMLDivElement>(null);
-	const firstField = () => firstTabbable(popup.current, typesInto) ?? true;
+	const firstField = () =>
+		resume?.(popup.current) ?? firstTabbable(popup.current, typesInto) ?? true;
 	const centred = place === "centred" && !raised;
 	const view = place === "view";
 	const bottom = raised && !view;

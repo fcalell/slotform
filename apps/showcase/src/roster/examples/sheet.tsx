@@ -151,7 +151,87 @@ const raised = (popup: Element) => {
 	return Math.round(box.bottom) === innerHeight && Math.round(box.left) === 0;
 };
 
+const INSPECTED = "Rename domain";
+
+const inspector = () => (
+	<Shell places={PLACES}>
+		<Panes title="Domains">
+			<Pane
+				fill
+				sheet={{
+					open: true,
+					onClose: () => {},
+					title: INSPECTED,
+					description: "Links to the old name redirect for 30 days.",
+					form: {
+						act: api.forms.rename.mutation(),
+						given: { workspaceId: "acme" },
+						values: { name: "shop.acme.dev" },
+						fields: { name: { label: "Domain" } },
+						submit: { label: "Rename", done: "Domain renamed" },
+					},
+				}}
+			>
+				<Section
+					title="Domains"
+					items={[
+						{
+							key: "shop",
+							leading: { icon: "Globe" },
+							title: "shop.acme.dev",
+							facts: ["storefront", "Production"],
+						},
+					]}
+				/>
+			</Pane>
+		</Panes>
+	</Shell>
+);
+
+const inspectorOf = (width: number) =>
+	width >= BREAKPOINT_PX.desktop
+		? screen.getByRole("region", { name: INSPECTED })
+		: screen.getByRole("dialog", { name: INSPECTED });
+
 export const examples = {
+	inspector: {
+		rest: inspector,
+		focus: {
+			render: inspector,
+			play: async ({ loaded, userEvent }) => {
+				const host = hostOf(loaded);
+				const start = innerWidth;
+				const first = await waitFor(() => inspectorOf(start));
+				const typed = within(first).getByRole("textbox", { name: "Domain" });
+				await userEvent.clear(typed);
+				await userEvent.type(typed, "store.acme.dev");
+				(typed as HTMLInputElement).setSelectionRange(3, 3);
+				const other =
+					start < BREAKPOINT_PX.desktop ? 1920 : BREAKPOINT_PX.tablet;
+				for (const width of [other, start, other, start]) {
+					await host.width(width);
+					const shown = await waitFor(() => inspectorOf(width));
+					const docked = width >= BREAKPOINT_PX.desktop;
+					expect(screen.queryAllByRole("dialog")).toHaveLength(docked ? 0 : 1);
+					const field = within(shown).getByRole("textbox", {
+						name: "Domain",
+					}) as HTMLInputElement;
+					expect(field).toHaveValue("store.acme.dev");
+					await waitFor(() => expect(document.activeElement).toBe(field));
+					expect(field.selectionStart).toBe(3);
+					const workspace = screen.getByText("shop.acme.dev");
+					expect(
+						workspace.closest("[inert], [aria-hidden='true']") === null,
+					).toBe(docked);
+					expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+						innerWidth,
+					);
+				}
+				await host.key("Escape");
+				expect(await screen.findByText("Discard your edit?")).toBeVisible();
+			},
+		},
+	},
 	invite: {
 		rest: () => invite("jonas.becker@acme.app"),
 		disabled: () => invite(),

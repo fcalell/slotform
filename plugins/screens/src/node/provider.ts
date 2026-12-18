@@ -16,7 +16,7 @@ import type {
 } from "vitest/node";
 import { START_VIEWPORT } from "../widths.ts";
 import { type Lease, openLease, type Scope } from "./browser.ts";
-import type { Clip, Tab } from "./tab.ts";
+import type { Clip, StoryMedia, Tab } from "./tab.ts";
 
 declare module "vitest/node" {
 	interface BrowserCommandContext {
@@ -84,8 +84,10 @@ const press: BrowserCommand<[number, number]> = ({ tab }, x, y) =>
 const key: BrowserCommand<[string]> = ({ tab }, name) => tab.key(name);
 const rest: BrowserCommand<[]> = ({ tab }) => tab.rest();
 const ax: BrowserCommand<[]> = ({ tab }) => tab.ax();
+const prefer: BrowserCommand<[StoryMedia]> = ({ tab }, preferences) =>
+	tab.prefer(preferences);
 
-const inputCommands = { press, key, rest, ax };
+const inputCommands = { press, key, rest, ax, prefer };
 
 const commands = {
 	__vitest_viewport: viewport,

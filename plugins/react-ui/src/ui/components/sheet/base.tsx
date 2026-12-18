@@ -91,6 +91,8 @@ interface SheetBaseProps
 	acts?: BarAct[];
 	centred?: boolean;
 	acting?: Acting<string>;
+	touched?: ReturnType<typeof useTouchState>;
+	resume?: (popup: HTMLElement | null) => HTMLElement | null;
 	handle?: Drawer.Handle<unknown>;
 	children?: ReactNode;
 	fields?: ReactNode;
@@ -110,6 +112,8 @@ export function SheetBase({
 	centred: decision,
 	handle,
 	acting: holder,
+	touched,
+	resume,
 	read,
 	empty,
 	children,
@@ -142,7 +146,8 @@ export function SheetBase({
 				{fields}
 			</FrameBody>
 		) : null;
-	const [touchedValue, setTouched] = useTouchState();
+	const untouched = useTouchState();
+	const [touchedValue, setTouched] = touched ?? untouched;
 	const { leave } = touchedValue;
 	const scroll = useScroller();
 	useScrolls(scroll.node);
@@ -213,6 +218,7 @@ export function SheetBase({
 			place={decision ? "centred" : undefined}
 			onChange={() => setTouched(true)}
 			nested={nested}
+			resume={resume}
 		>
 			<TouchedContext value={touchedValue}>{content}</TouchedContext>
 		</SheetLayer>

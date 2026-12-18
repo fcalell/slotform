@@ -2,11 +2,16 @@ import { cn } from "@slotform/ui-core/cn";
 import type { Mutation } from "@slotform/ui-core/form";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { useFrame } from "@slotform/ui-core/react/read";
-import { useTouched } from "@slotform/ui-core/react/touched";
+import {
+	usePageTurn,
+	useTouched,
+	useTouchState,
+} from "@slotform/ui-core/react/touched";
 import { FORM_FOOT, FORM_FOOT_STUCK } from "@slotform/ui-core/roster/form";
 import { ROWS } from "@slotform/ui-core/roster/shared";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useAct } from "../../lib/act.ts";
+import { type FieldKeeper, keepField } from "../../lib/kept-field.ts";
 import {
 	type FormFrameProps,
 	FormRows,
@@ -20,13 +25,16 @@ function SheetForm(props: {
 	form: FormFrameProps;
 	outer: readonly unknown[];
 	acting: Acting<string>;
+	keeper: FieldKeeper;
 }) {
-	const { form } = props;
+	const { form, keeper } = props;
 	const touch = useTouched();
 	const frame = useFrame(form.read);
 	const bar = useFormBar(form.bar, frame, props.outer, props.acting);
+	const keep = useMemo(() => keepField(keeper), [keeper]);
 	return (
 		<FormShell
+			ref={keep}
 			frame={frame}
 			touch={touch}
 			guards={false}
@@ -46,14 +54,31 @@ function SheetForm(props: {
 	);
 }
 
-/** A sheet's form, the modal and the docked one's: the sheet's run, which its foot's act and its form's bar share (one act pends at a time, and the dismissal is held while it runs), and the form's rows, its edits dropped as the sheet opens again, on the render that sees it open. */
-export function useSheetForm<P extends Mutation>(
-	form: FormProps<P> | undefined,
-	open: boolean,
+/** What a sheet's task holds whichever presentation draws it: the run its foot's act and its form's bar share (one act pends at a time, and the dismissal is held while it runs), the touched state the dismissal asks about, the field the viewer was in, and the form's rows. */
+export interface SheetTask {
+	acting: Acting<string>;
+	touched: ReturnType<typeof useTouchState>;
+	keeper: FieldKeeper;
+	fields: ReactNode;
+}
+
+/** A sheet's task, held above its presentation so a docked sheet and a modal one draw the same edits, run and field: the form's edits and the touched state are dropped as the sheet opens again or turns its page, on the render that sees it open. */
+export function useSheetTask<P extends Mutation>(
+	sheet: {
+		open: boolean;
+		title: string;
+		description?: string;
+		form?: FormProps<P>;
+	},
 	outer: readonly unknown[],
 	opens: boolean,
-): { acting: Acting<string>; fields: ReactNode } {
+): SheetTask {
+	const { open, form } = sheet;
 	const acting = useAct<string>("line");
+	const touched = useTouchState();
+	const [, setTouched] = touched;
+	usePageTurn(open, sheet.title, sheet.description, () => setTouched(false));
+	const [keeper] = useState<FieldKeeper>(() => ({ current: null }));
 	const derived = useDerivedForm(form, false, opens);
 	const [wasOpen, setWasOpen] = useState(open);
 	if (open !== wasOpen) {
@@ -62,11 +87,14 @@ export function useSheetForm<P extends Mutation>(
 	}
 	return {
 		acting,
+		touched,
+		keeper,
 		fields: derived.frame ? (
 			<SheetForm
 				form={derived.frame}
 				acting={acting}
 				outer={[...outer, ...derived.outer]}
+				keeper={keeper}
 			/>
 		) : undefined,
 	};

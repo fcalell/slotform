@@ -20,7 +20,7 @@ import { FORM_GROUP } from "@slotform/ui-core/roster/form";
 import { LIST_BAND } from "@slotform/ui-core/roster/section";
 import { BLOCK_IN, text } from "@slotform/ui-core/roster/shared";
 import { SHEET_PARTS } from "@slotform/ui-core/roster/sheet";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useId, useState } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { Act } from "../../lib/act.ts";
@@ -198,6 +198,7 @@ export function FormShell(props: {
 	/** A field holds a value other than its first: a value put back un-edits the form. */
 	edited: boolean;
 	className: string;
+	ref?: Ref<HTMLFormElement>;
 	children: ReactNode;
 }) {
 	const { frame, touch } = props;
@@ -206,6 +207,7 @@ export function FormShell(props: {
 	return (
 		<TouchedContext value={touch}>
 			<form
+				ref={props.ref}
 				onSubmit={(event) => event.preventDefault()}
 				onChange={touch.touch}
 				aria-busy={busyOf(frame)}

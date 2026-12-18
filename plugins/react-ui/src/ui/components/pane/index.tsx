@@ -28,6 +28,7 @@ import {
 } from "@slotform/ui-core/roster/pane";
 import { SCROLL_Y, text } from "@slotform/ui-core/roster/shared";
 import { type TrailPart, trailEnds } from "@slotform/ui-core/route";
+import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import {
 	type ReactNode,
 	use,
@@ -46,6 +47,7 @@ import {
 	useFootRegion,
 } from "../../lib/container.ts";
 import type { Empty } from "../../lib/empty.tsx";
+import { useFits } from "../../lib/fit.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
@@ -54,8 +56,10 @@ import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { Button } from "../button/index.tsx";
 import { ItemHeaderBase, type ItemHeaderParts } from "../item-header/base.tsx";
-import { SheetDocked } from "../sheet/docked.tsx";
+import { DockedSheet } from "../sheet/docked.tsx";
+import { useSheetTask } from "../sheet/form.tsx";
 import type { SheetProps } from "../sheet/index.tsx";
+import { HeldSheet } from "../sheet/task.tsx";
 import { type PaneBar, PaneHead } from "./head.tsx";
 
 const PANE =
@@ -65,8 +69,13 @@ const GRID = "auto-rows-max content-start";
 const FLEX = "flex flex-col";
 const MEASURED =
 	"*:max-w-(--body-measure) [&>[data-measure]]:max-w-reading [&>[data-wide]]:max-w-none [&>:has([data-wide])]:max-w-none [&>[data-thread]]:max-w-none";
+const STAGE = "flex grow min-h-0 min-w-0";
 const REGION =
-	"flex flex-col grow min-h-0 [--body-measure:var(--container-reading)]";
+	"flex flex-col grow basis-0 min-h-0 min-w-0 [--body-measure:var(--container-reading)]";
+const INSPECTOR =
+	"flex flex-col shrink-0 min-h-0 w-sheet max-w-1/2 border-s border-edge";
+const NO_SHEET = { open: false, title: "" };
+const NO_REGION = { height: 0, chrome: 0, logFloor: 0 };
 const ALONE = "group-last-of-type/pane:[--body-measure:100%]";
 const DOCKED =
 	"flex flex-col items-center shrink-0 empty:hidden [anchor-name:--docked-foot]";
@@ -109,7 +118,7 @@ interface PaneBase<P extends Mutation> extends Closed, PaneBar {
 	float?: IconLinkAct;
 	/** What docks at the Pane's foot, the body scrolling under it: a `Table`'s chosen bar, or a `Thread`'s composer. */
 	foot?: ReactNode;
-	/** A task over the foot: while it is `open` the sheet docks there in the foot's place. */
+	/** A task over the foot: while it is `open` the sheet docks there in the foot's place. Over a `fill` body it is an inspector instead: docked at the end beside the workspace, which stays interactive, where the Pane is wide enough for both, and otherwise the modal `Sheet`; crossing between the two keeps its edits, its pending act and the field the viewer is in. */
 	sheet?: SheetProps<P>;
 	/** The body's one child is a filler (a `Thread` or a `Canvas`) that takes the body's free height; without it the body is the two-column grid every Section's definition rows align to. */
 	fill?: boolean;
@@ -187,9 +196,17 @@ export function Pane<
 	const scroll = useScroller(body);
 	useScrolls(scroll.node);
 	const dock = useRef<HTMLDivElement | null>(null);
-	const task = sheet?.open ? sheet : undefined;
+	const [roomy, stage] = useFits(BREAKPOINT_PX.desktop);
+	const inspected = useSheetTask(sheet ?? NO_SHEET, [], true);
+	const inspects = fill === true && sheet !== undefined;
+	const task = sheet?.open && !inspects ? sheet : undefined;
+	const beside = inspects && roomy && sheet.open ? sheet : undefined;
 	const region = useFootRegion(task !== undefined, dock, body);
-	const docked = task ? <SheetDocked {...task} region={region.value} /> : foot;
+	const docked = task ? (
+		<DockedSheet {...task} task={inspected} region={region.value} />
+	) : (
+		foot
+	);
 	const footed = Boolean(docked);
 	const flexed =
 		fill === true || isEnded(frame.shape) || frame.shape === "empty";
@@ -246,58 +263,82 @@ export function Pane<
 								frame={frame}
 								noun={noun}
 							/>
-							{bodied || footed ? (
-								<div
-									ref={footed ? region.ref : undefined}
-									className={cn(REGION, kind === "place" && ALONE, FOOT_WIDE)}
-								>
-									{bodied ? (
+							{bodied || footed || beside ? (
+								<div ref={stage} className={STAGE}>
+									{bodied || footed ? (
 										<div
-											ref={scroll.ref}
+											ref={footed ? region.ref : undefined}
 											className={cn(
-												PAGE_BODY,
-												flexed ? FLEX : [ROWS_MEASURED, GRID],
-												BODY,
-												MEASURED,
-												footed ? PAGE_BODY_OVER_FOOT : PAGE_BODY_UNDER_TOAST,
-												float && PAGE_BODY_UNDER_FLOAT,
+												REGION,
+												kind === "place" && ALONE,
+												FOOT_WIDE,
 											)}
 										>
-											<Scroller value={scroll}>
-												{frame.shape === "empty" ? head : null}
-												<FrameBody
-													frame={frame}
-													empty={empty}
-													noun={noun}
-													missing={missing}
-													headed
+											{bodied ? (
+												<div
+													ref={scroll.ref}
+													className={cn(
+														PAGE_BODY,
+														flexed ? FLEX : [ROWS_MEASURED, GRID],
+														BODY,
+														MEASURED,
+														footed
+															? PAGE_BODY_OVER_FOOT
+															: PAGE_BODY_UNDER_TOAST,
+														float && PAGE_BODY_UNDER_FLOAT,
+													)}
 												>
-													{content}
-												</FrameBody>
-											</Scroller>
+													<Scroller value={scroll}>
+														{frame.shape === "empty" ? head : null}
+														<FrameBody
+															frame={frame}
+															empty={empty}
+															noun={noun}
+															missing={missing}
+															headed
+														>
+															{content}
+														</FrameBody>
+													</Scroller>
+												</div>
+											) : null}
+											{bodied && float ? (
+												<div className={FLOAT_ANCHOR}>
+													<div
+														className={cn(
+															FLOAT,
+															PAGE_FLOAT,
+															!footed && PAGE_BODY_UNDER_TOAST,
+														)}
+													>
+														<span className={cn(FLOAT_ACT, PAGE_FLOAT_ACT)}>
+															<Button act="primary" {...float} />
+														</span>
+													</div>
+												</div>
+											) : null}
+											{footed ? (
+												<div ref={dock} className={cn(FOOT_DOCKED, DOCKED)}>
+													<FrameHolds holds={NO_HOLDS}>{docked}</FrameHolds>
+												</div>
+											) : null}
 										</div>
 									) : null}
-									{bodied && float ? (
-										<div className={FLOAT_ANCHOR}>
-											<div
-												className={cn(
-													FLOAT,
-													PAGE_FLOAT,
-													!footed && PAGE_BODY_UNDER_TOAST,
-												)}
-											>
-												<span className={cn(FLOAT_ACT, PAGE_FLOAT_ACT)}>
-													<Button act="primary" {...float} />
-												</span>
-											</div>
-										</div>
-									) : null}
-									{footed ? (
-										<div ref={dock} className={cn(FOOT_DOCKED, DOCKED)}>
-											<FrameHolds holds={NO_HOLDS}>{docked}</FrameHolds>
-										</div>
+									{beside ? (
+										<aside className={INSPECTOR}>
+											<FrameHolds holds={NO_HOLDS}>
+												<DockedSheet
+													{...beside}
+													task={inspected}
+													region={NO_REGION}
+												/>
+											</FrameHolds>
+										</aside>
 									) : null}
 								</div>
+							) : null}
+							{inspects && !roomy ? (
+								<HeldSheet {...sheet} task={inspected} />
 							) : null}
 						</section>
 					</HeadingContext>
