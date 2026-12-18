@@ -129,12 +129,19 @@ const COMMANDS: Record<string, CoreCommand> = {
 		},
 	},
 	deploy: {
-		usage: "slotform deploy",
-		summary: "Deploy to production",
+		usage: "slotform deploy [--env <environment>] [--yes]",
+		summary: "Deploy to production or a named environment",
+		help: "Deploy to production, or with --env to that environment's [env.<name>] tables.\n  Without a terminal, --yes is required.",
+		options: { env: { type: "string" }, ...yes },
 		positionals: { min: 0, max: 0 },
 		run: async ({ values }) => {
 			const { deploy } = await import("./commands/deploy.ts");
-			await deploy({ config: configOf(values), env });
+			await deploy({
+				config: configOf(values),
+				env,
+				environment: string(values.env) ?? null,
+				yes: values.yes === true,
+			});
 		},
 	},
 	link: {

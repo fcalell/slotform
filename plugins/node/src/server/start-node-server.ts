@@ -6,6 +6,7 @@ import {
 	type NodeServer,
 	type NodeServerOptions,
 } from "./create-node-server.ts";
+import { NodeStartError } from "./lifecycle.ts";
 import { isDev } from "./listeners.ts";
 import type { ServiceSpec } from "./service.ts";
 import type { NodeWorker } from "./worker.ts";
@@ -19,7 +20,6 @@ export interface NodeServerBootOptions
 	services?: NodeServerOptions["services"];
 	staticRoot?: string | null;
 	staticDir?: URL | null;
-	boot?: Array<(env: NodeJS.ProcessEnv) => void | Promise<void>>;
 }
 
 /** Where the server listens: the configured port and host, which the `PORT` and `HOST` env vars override when the process runs in production (a container or a process manager sets them, no rebuild). */
@@ -41,7 +41,36 @@ export function listenOf(
 	return { port, host };
 }
 
-export async function startNodeServer(
+async function loadModules(
+	options: Pick<
+		NodeServerBootOptions,
+		"workerModule" | "operationsModule" | "servicesModule" | "modules"
+	>,
+): Promise<{ worker: NodeWorker | null; services: ServiceSpec[] }> {
+	const { workerModule, operationsModule, servicesModule, modules } = options;
+	if (modules) return modules;
+	if (operationsModule) {
+		const href = operationsModule.href;
+		registerHooks({
+			resolve(specifier, context, nextResolve) {
+				if (specifier === "virtual:slotform-operations") {
+					return nextResolve(href, context);
+				}
+				return nextResolve(specifier, context);
+			},
+		});
+	}
+	const worker = workerModule
+		? ((await import(workerModule.href)) as { default: NodeWorker }).default
+		: null;
+	const services = servicesModule
+		? ((await import(servicesModule.href)) as { services: ServiceSpec[] })
+				.services
+		: [];
+	return { worker, services };
+}
+
+async function prepareNodeServer(
 	options: NodeServerBootOptions,
 ): Promise<NodeServer> {
 	const {
@@ -51,48 +80,81 @@ export async function startNodeServer(
 		modules,
 		staticDir,
 		staticRoot,
-		boot,
+		services,
 		...rest
 	} = options;
+	let listen: { port: number; host?: string };
 	try {
-		if (!isDev(rest.env)) for (const task of boot ?? []) await task(rest.env);
-		if (operationsModule && !modules) {
-			const href = operationsModule.href;
-			registerHooks({
-				resolve(specifier, context, nextResolve) {
-					if (specifier === "virtual:slotform-operations") {
-						return nextResolve(href, context);
-					}
-					return nextResolve(specifier, context);
-				},
-			});
-		}
-		const worker =
-			modules?.worker ??
-			(workerModule
-				? ((await import(workerModule.href)) as { default: NodeWorker }).default
-				: null);
-		const consumerServices =
-			modules?.services ??
-			(servicesModule
-				? ((await import(servicesModule.href)) as { services: ServiceSpec[] })
-						.services
-				: []);
-		const server = createNodeServer({
-			...rest,
-			...listenOf(rest, rest.env),
-			staticRoot: staticDir
-				? relative(process.cwd(), fileURLToPath(staticDir)) || "."
-				: (staticRoot ?? null),
-			worker,
-			services: [...(options.services ?? []), consumerServices],
-		});
-		await server.start();
-		return server;
+		listen = listenOf(rest, rest.env);
 	} catch (error) {
-		(rest.log ?? console).error(
-			`slotform node: failed to boot: ${String(error)}`,
-		);
+		throw new NodeStartError("environment", "PORT", error);
+	}
+	let found: Awaited<ReturnType<typeof loadModules>>;
+	try {
+		found = await loadModules({
+			workerModule,
+			operationsModule,
+			servicesModule,
+			modules,
+		});
+	} catch (error) {
+		throw new NodeStartError("load", "modules", error);
+	}
+	return createNodeServer({
+		...rest,
+		...listen,
+		staticRoot: staticDir
+			? relative(process.cwd(), fileURLToPath(staticDir)) || "."
+			: (staticRoot ?? null),
+		worker: found.worker,
+		services: [...(services ?? []), found.services],
+	});
+}
+
+/** Starts a Node server in this process: validates the environment, binds every listener with admission closed, runs the boot prerequisites, starts the services, then admits work. A failure releases what was acquired and rejects with a `NodeStartError`; the caller owns the process. */
+export async function startNodeServer(
+	options: NodeServerBootOptions,
+): Promise<NodeServer> {
+	const server = await prepareNodeServer(options);
+	await server.start();
+	return server;
+}
+
+/** Runs a Node server as the process: starts it, stops it once on SIGINT or SIGTERM (also during start), and exits with the outcome. */
+export async function runNodeServer(
+	options: NodeServerBootOptions,
+): Promise<void> {
+	const log = options.log ?? console;
+	let server: NodeServer;
+	try {
+		server = await prepareNodeServer(options);
+	} catch (error) {
+		log.error(`slotform node: failed to start: ${messageOf(error)}`);
 		process.exit(1);
 	}
+	let signalled = false;
+	const shutdown = () => {
+		if (signalled) return;
+		signalled = true;
+		server.stop().then(
+			() => process.exit(0),
+			(error: unknown) => {
+				log.error(`slotform node: shutdown failed: ${messageOf(error)}`);
+				process.exit(1);
+			},
+		);
+	};
+	process.once("SIGINT", shutdown);
+	process.once("SIGTERM", shutdown);
+	try {
+		await server.start();
+	} catch (error) {
+		if (signalled) return;
+		log.error(`slotform node: failed to start: ${messageOf(error)}`);
+		process.exit(1);
+	}
+}
+
+function messageOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }

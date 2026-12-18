@@ -12,14 +12,17 @@ import {
 } from "@slotform/cli";
 import type { TsTypeRef } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
+import { SlotformError } from "@slotform/cli/errors";
 import { screens } from "@slotform/screens";
 import { startServer } from "@slotform/screens/node";
 import { vite } from "@slotform/vite";
 import {
 	aggregateDevVars,
 	aggregateWrangler,
+	customMain,
 	escapeDevVarValue,
 	sanitizeWranglerName,
+	wranglerEnvironments,
 } from "./node/codegen.ts";
 import { assertEnvName, declaresDevVar } from "./node/dev-vars.ts";
 import { builtWorkerReadiness } from "./node/readiness.ts";
@@ -253,6 +256,8 @@ export const cloudflare = plugin("cloudflare", {
 				String(WRANGLER_DEV_PORT),
 				"--persist-to",
 				LOCAL_PERSIST,
+				"--var",
+				"SLOTFORM_DEV:1",
 			],
 			defaultPort: WRANGLER_DEV_PORT,
 			readyPattern: /Ready on/,
@@ -267,7 +272,10 @@ export const cloudflare = plugin("cloudflare", {
 			const controls = require.resolve("@slotform/screens/serve");
 			const named = await ctx.resolve(screens.slots.serveControls);
 			const extra = named.map((spec) => require.resolve(spec));
-			const { content: devValues } = await devVars(ctx);
+			const declared = await ctx.resolve(api.slots.env);
+			const devValues = `${SLOTFORM_DEV_LINE}${aggregateDevVars(declared) ?? ""}`;
+			const main = customMain(await consumerWrangler(ctx));
+			const entry = join(ctx.cwd, GENERATED_DIR, main ?? "worker.ts");
 			const tsconfig = join(
 				ctx.cwd,
 				await ctx.resolve(cliSlots.workerTsconfig),
@@ -275,21 +283,24 @@ export const cloudflare = plugin("cloudflare", {
 			return {
 				name: "cloudflare",
 				async start(serve) {
-					const main = join(serve.dir, "worker.ts");
+					const wrapper = join(serve.dir, "worker.ts");
 					writeFileSync(
-						main,
+						wrapper,
 						[
 							`import { fixtureControls } from ${JSON.stringify(controls)};`,
 							...extra.map(
 								(path, i) => `import c${i} from ${JSON.stringify(path)};`,
 							),
-							`import worker from ${JSON.stringify(join(ctx.cwd, GENERATED_DIR, "worker.ts"))};`,
+							`import worker from ${JSON.stringify(entry)};`,
 							`export default fixtureControls(worker${extra.map((_, i) => `, c${i}`).join("")});`,
 							"",
 						].join("\n"),
 					);
 					const config = join(serve.dir, "wrangler.toml");
-					writeFileSync(config, render({ main, clientDir: serve.client }));
+					writeFileSync(
+						config,
+						render({ main: wrapper, clientDir: serve.client }),
+					);
 					const overrides = Object.entries(serve.env)
 						.map(([name, value]) => `${name}=${escapeDevVarValue(value)}`)
 						.join("\n");
@@ -334,14 +345,48 @@ export const cloudflare = plugin("cloudflare", {
 				});
 		}),
 
-		cliSlots.deploySteps.contribute(async (ctx) => ({
-			name: "Worker",
-			phase: "main",
-			exec: {
-				command: "npx",
-				args: ["wrangler", "deploy", ...(await wranglerConfigArgs(ctx))],
-			},
-		})),
+		cliSlots.deployChecks.contribute(async (ctx) => {
+			const declared = wranglerEnvironments(
+				await ctx.resolve(self.slots.wranglerToml),
+			);
+			return {
+				plugin: "cloudflare",
+				review: async (target) => {
+					if (
+						target.environment === null ||
+						declared.includes(target.environment)
+					)
+						return undefined;
+					throw new SlotformError(
+						`wrangler.toml declares no [env.${target.environment}], so nothing deploys: wrangler would fall back to the production worker and its resources. Declare the environment${declared.length > 0 ? ` or deploy one of: ${declared.join(", ")}` : ""}.`,
+						"CLOUDFLARE_UNKNOWN_ENVIRONMENT",
+					);
+				},
+			};
+		}),
+
+		cliSlots.deploySteps.contribute(async (ctx) => {
+			const config = await wranglerConfigArgs(ctx);
+			return {
+				name: "Worker",
+				phase: "main" as const,
+				async run(target) {
+					const args = ["wrangler", "deploy", ...config];
+					if (target.environment !== null)
+						args.push("--env", target.environment);
+					const result = spawnSync("npx", args, {
+						cwd: ctx.cwd,
+						stdio: "inherit",
+						env: ctx.env,
+					});
+					if (result.error || result.status !== 0) {
+						throw new Error(
+							`wrangler deploy failed${result.error ? `: ${result.error.message}` : ` with code ${result.status}`}`,
+						);
+					}
+				},
+			};
+		}),
 
 		cliSlots.buildSteps.contribute(async (ctx) => {
 			const clientDir = await ctx.resolve(vite.slots.outDir);
@@ -384,18 +429,14 @@ export const cloudflare = plugin("cloudflare", {
 					"code" in err && err.code === "ENOENT"
 						? "npx not found on PATH; install Node.js or wrangler and re-run `slotform generate`."
 						: err.message;
-				ctx.log.warn(
-					`wrangler types could not run (Env typings removed to surface the failure): ${hint}`,
-				);
-				return [];
+				throw new Error(`wrangler types could not run: ${hint}`);
 			}
 			if (result.status !== 0) {
 				const stderr = result.stderr?.toString().trim() ?? "";
-				ctx.log.warn(
-					`wrangler types failed (Env typings removed to surface the failure)${stderr ? `: ${stderr}` : ""}. ` +
+				throw new Error(
+					`wrangler types failed${stderr ? `: ${stderr}` : ""}. ` +
 						`Run \`pnpm exec wrangler types ${WORKER_TYPES} -c ${WRANGLER_CONFIG}\` manually to see the full error.`,
 				);
-				return [];
 			}
 			return [
 				{

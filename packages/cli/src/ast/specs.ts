@@ -141,6 +141,7 @@ export type ScaffoldSpec = (
 
 export type TsJsxExpression = Extract<TsExpression, { kind: "jsx" }>;
 
+/** A provider a client target wraps the app in: `order` places it, lowest outermost, and no two providers of one target share an order. */
 export type ProviderSpec = {
 	imports: TsImportSpec[];
 	wrap: {

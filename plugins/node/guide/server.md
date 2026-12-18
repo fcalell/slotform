@@ -24,6 +24,7 @@ plugins: [
 | `listeners` | none | Further ports, each serving one origin of its own (below) |
 | `bounds.body` | 16 MiB | A request body over it answers 413 |
 | `bounds.frame` | 1 MiB | A WebSocket frame over it closes its socket |
+| `bounds.drain` | 10 s | How long a stop waits for running requests before closing them |
 
 ## Hosts and listeners
 
@@ -103,7 +104,26 @@ committed migrations to `DB_FILE`. Node strips the types, so there is no compile
 the box needs the project and its dependencies, a `link:` dependency's checkout included.
 `slotform deploy` ships nothing here; to ship a directory, [bundle it](bundle.md).
 
-`SIGINT` and `SIGTERM` stop the services in reverse order, then the server.
+## Start and stop
+
+The process starts in one order, and a failure at any step releases what the earlier steps acquired,
+closes every listener and exits 1 naming the step:
+
+1. Load the worker and the services (importing them opens nothing).
+2. Check the environment (`environment env: the environment is incomplete ...`, or a bad `PORT`).
+3. Bind every listener, the further ones first, with admission closed (`bind port 8788: listen
+   EADDRINUSE ...`). A port collision therefore fails before any migration runs.
+4. Run the boot prerequisites, the committed migrations first (`prerequisite db-migrate: ...`).
+5. Start the services, then their `ready` (`service <name>: ...`).
+6. Admit requests and log `slotform node: listening on`.
+
+`SIGINT` and `SIGTERM`, also during the start, stop it once: admission closes (a new request
+answers 503), the requests already running get `bounds.drain` (10 s) to finish, the sockets close,
+the services' deferred releases run in reverse, and the listeners close. A failed release is logged
+and the process exits 1. In code, `startNodeServer(options)` resolves to `{ stop }` once the server
+admits work or rejects with a `NodeStartError` (`phase`, `subject`) after releasing everything; it
+never exits the process. `runNodeServer`, which the generated `.slotform/server.ts` calls, adds the
+signals and the exit code.
 
 ## Rules
 

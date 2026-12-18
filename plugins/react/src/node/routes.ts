@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { GENERATED_DIR } from "@slotform/cli";
 import type { TsExpression } from "@slotform/cli/ast";
@@ -41,25 +41,8 @@ export async function generateRouteTree(
 	cwd: string,
 	dir: string,
 ): Promise<string> {
-	const { Generator, getConfig } = await import(
-		"@tanstack/router-generator"
-	).catch((cause: unknown) => {
-		throw new Error(
-			"@tanstack/router-generator is not installed: `slotform generate` writes the route tree with it. Add it to the app's devDependencies (`pnpm add -D @tanstack/router-generator`).",
-			{ cause },
-		);
-	});
-	const root = join(cwd, GENERATED_DIR);
-	const config = getConfig(
-		{
-			target: "react",
-			disableLogging: true,
-			routesDirectory: join(cwd, dir),
-			generatedRouteTree: join(cwd, ROUTE_TREE),
-		},
-		root,
-	);
-	await new Generator({ config, root }).run();
+	const module = await routerGenerator();
+	await new module.Generator(routerConfig(module, cwd, dir)).run();
 	return readFile(join(cwd, ROUTE_TREE), "utf8");
 }
 
@@ -73,44 +56,126 @@ declare module "@tanstack/react-router" {
 }
 `;
 
-const ROUTE_FILE = /\.(tsx|ts|jsx|js)$/;
+type GeneratorModule = typeof import("@tanstack/router-generator");
 
-function tokens(path: string): string[] {
-	const out: string[] = [];
-	let current = "";
-	let escaped = false;
-	for (const char of path.replace(ROUTE_FILE, "")) {
-		if (char === "[") escaped = true;
-		else if (char === "]") escaped = false;
-		else if (!escaped && (char === "/" || char === ".")) {
-			out.push(current);
-			current = "";
-		} else current += char;
-	}
-	out.push(current);
-	return out;
+async function routerGenerator(): Promise<GeneratorModule> {
+	return import("@tanstack/router-generator").catch((cause: unknown) => {
+		throw new Error(
+			"@tanstack/router-generator is not installed: `slotform generate` writes the route tree with it. Add it to the app's devDependencies (`pnpm add -D @tanstack/router-generator`).",
+			{ cause },
+		);
+	});
 }
 
-function firstSegment(path: string): string | null {
-	for (const token of tokens(path)) {
-		if (token.startsWith("-") || token === "__root") return null;
-		if (token.startsWith("_") || /^\(.*\)$/.test(token)) continue;
-		if (token === "index" || token === "route" || token === "lazy") {
-			return null;
-		}
-		if (token.startsWith("$") || token.startsWith("{")) return null;
-		return token.replace(/_$/, "");
-	}
-	return null;
+function routerConfig(
+	module: GeneratorModule,
+	cwd: string,
+	dir: string,
+): { config: ReturnType<GeneratorModule["getConfig"]>; root: string } {
+	const root = join(cwd, GENERATED_DIR);
+	const config = module.getConfig(
+		{
+			target: "react",
+			disableLogging: true,
+			routesDirectory: join(cwd, dir),
+			generatedRouteTree: join(cwd, ROUTE_TREE),
+		},
+		root,
+	);
+	return { config, root };
 }
 
-export function topLevelSegments(cwd: string, dir: string): string[] {
+interface Written {
+	content: string;
+	mtimeMs: bigint;
+}
+
+function readOnlyFs(): ConstructorParameters<
+	GeneratorModule["Generator"]
+>[0]["fs"] {
+	const written = new Map<string, Written>();
+	const owner = { uid: process.getuid?.() ?? 0, gid: process.getgid?.() ?? 0 };
+	return {
+		stat: async (path) => {
+			const held = written.get(path);
+			if (held) return { mtimeMs: held.mtimeMs, mode: 0o100644, ...owner };
+			const real = await stat(path, { bigint: true });
+			return {
+				mtimeMs: real.mtimeMs,
+				mode: Number(real.mode),
+				uid: Number(real.uid),
+				gid: Number(real.gid),
+			};
+		},
+		writeFile: async (path, content) => {
+			written.set(path, { content, mtimeMs: process.hrtime.bigint() });
+		},
+		rename: async (from, to) => {
+			const held = written.get(from);
+			if (!held) throw new Error(`no pending write at ${from}`);
+			written.delete(from);
+			written.set(to, held);
+		},
+		readFile: async (path) => {
+			const held = written.get(path);
+			if (held) {
+				return { stat: { mtimeMs: held.mtimeMs }, fileContent: held.content };
+			}
+			try {
+				const real = await stat(path, { bigint: true });
+				return {
+					stat: { mtimeMs: real.mtimeMs },
+					fileContent: await readFile(path, "utf8"),
+				};
+			} catch (error) {
+				if (
+					error instanceof Error &&
+					"code" in error &&
+					error.code === "ENOENT"
+				)
+					return "file-not-existing";
+				throw error;
+			}
+		},
+		chmod: async () => {},
+		chown: async () => {},
+	};
+}
+
+async function routeTreePaths(cwd: string, dir: string): Promise<string[]> {
 	const abs = join(cwd, dir);
-	if (!existsSync(abs)) return [];
+	if (!existsSync(abs) || !readdirSync(abs).some((f) => ROOT_ROUTE.test(f))) {
+		return [];
+	}
+	const module = await routerGenerator();
+	const generator = new module.Generator({
+		...routerConfig(module, cwd, dir),
+		fs: readOnlyFs(),
+	});
+	await generator.run();
+	const crawl = await generator.getCrawlingResult();
+	return (crawl?.acc.routeNodes ?? []).map((node) =>
+		module.inferFullPath(node),
+	);
+}
+
+const ROOT_ROUTE = /^__root\.(tsx|ts|jsx|js)$/;
+
+function firstSegment(fullPath: string): string | null {
+	const segment = fullPath.split("/").find((part) => part !== "");
+	if (!segment || segment.startsWith("$") || segment.startsWith("{")) {
+		return null;
+	}
+	return segment;
+}
+
+export async function topLevelSegments(
+	cwd: string,
+	dir: string,
+): Promise<string[]> {
 	const segments = new Set<string>();
-	for (const file of readdirSync(abs, { recursive: true, encoding: "utf8" })) {
-		if (!ROUTE_FILE.test(file)) continue;
-		const segment = firstSegment(file.replaceAll("\\", "/"));
+	for (const fullPath of await routeTreePaths(cwd, dir)) {
+		const segment = firstSegment(fullPath);
 		if (segment) segments.add(segment);
 	}
 	return [...segments].sort();

@@ -52,6 +52,7 @@ const providers = slot.list<ProviderSpec>({
 	source: SOURCE,
 	name: "providers",
 	sortBy: (a, b) => a.order - b.order,
+	uniqueBy: (p) => String(p.order),
 });
 
 const entryImports = slot.list<TsImportSpec>({
@@ -168,7 +169,7 @@ const providersSource = slot.derived({
 	source: SOURCE,
 	name: "providersSource",
 	inputs: { providers },
-	compute: (inp): string | null => aggregateProviders(inp.providers),
+	compute: (inp): string => aggregateProviders(inp.providers),
 });
 
 const routesDtsSource = slot.derived({
@@ -182,7 +183,7 @@ const topLevelRoutes = slot.derived({
 	source: SOURCE,
 	name: "topLevelRoutes",
 	inputs: { dir: routesDir },
-	compute: (inp, ctx): string[] =>
+	compute: async (inp, ctx): Promise<string[]> =>
 		inp.dir === null ? [] : topLevelSegments(ctx.cwd, inp.dir),
 });
 

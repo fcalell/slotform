@@ -55,7 +55,7 @@ function copiedUrl(
 export function aggregateServer(payload: CodegenServerPayload): string {
 	const { bundle, boot } = payload;
 	const imports: TsImportSpec[] = [
-		{ source: "@slotform/node/server", named: ["startNodeServer"] },
+		{ source: "@slotform/node/server", named: ["runNodeServer"] },
 	];
 	for (const entry of boot) imports.push(...(entry.imports ?? []));
 	if (bundle && payload.hasWorker) {
@@ -138,6 +138,7 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 	properties.push(
 		{ key: "maxBody", value: { kind: "number", value: payload.bounds.body } },
 		{ key: "maxFrame", value: { kind: "number", value: payload.bounds.frame } },
+		{ key: "drainMs", value: { kind: "number", value: payload.bounds.drain } },
 	);
 	if (bundle) {
 		properties.push({
@@ -227,7 +228,20 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 		});
 	}
 	const tasks = boot.flatMap((entry) =>
-		entry.boot ? [entry.boot(copiedUrl(entry, bundle))] : [],
+		entry.boot
+			? [
+					{
+						kind: "object" as const,
+						properties: [
+							{
+								key: "name",
+								value: { kind: "string" as const, value: entry.name },
+							},
+							{ key: "run", value: entry.boot(copiedUrl(entry, bundle)) },
+						],
+					},
+				]
+			: [],
 	);
 	if (tasks.length > 0) {
 		properties.push({ key: "boot", value: { kind: "array", items: tasks } });
@@ -249,7 +263,7 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 				kind: "expression",
 				value: {
 					kind: "call",
-					callee: { kind: "identifier", name: "startNodeServer" },
+					callee: { kind: "identifier", name: "runNodeServer" },
 					args: [{ kind: "object", properties }],
 				},
 			},

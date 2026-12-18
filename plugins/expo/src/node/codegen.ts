@@ -5,6 +5,7 @@ import {
 	type TsExpression,
 	type TsImportSpec,
 	type TsSourceFile,
+	wrapInProviders,
 } from "@slotform/cli/ast";
 import type {
 	CodegenEntryPayload,
@@ -197,24 +198,7 @@ export function aggregateEntry(payload: CodegenEntryPayload): string | null {
 		],
 	};
 
-	let inner = root;
-	for (let i = payload.providers.length - 1; i >= 0; i--) {
-		const spec = payload.providers[i];
-		if (!spec) continue;
-		const children: TsExpression[] =
-			spec.siblings && spec.siblings.length > 0
-				? [inner, ...spec.siblings]
-				: [inner];
-		inner = {
-			kind: "jsx",
-			tag: spec.wrap.identifier,
-			props: (spec.wrap.props ?? []).map((p) => ({
-				name: p.name,
-				value: p.value,
-			})),
-			children,
-		};
-	}
+	const inner = wrapInProviders(payload.providers, root);
 
 	const imports: TsImportSpec[] = dedupeImports([
 		{ source: "expo", named: ["registerRootComponent"] },

@@ -37,7 +37,6 @@ These proposals need review in each affected package and its consumers.
 - vite's `resolveAliases` slot has only screens as a reader and no contributor: it goes with those readers or gains its first contributor.
 - Plugin command handlers read their positional argument from `process.argv[4]` (`plugins/screens/src/index.ts`); the cli command router hands them positionals through `ctx`.
 - A destructive command's confirm rule: `remove` takes `--yes` without a terminal, while `slotform db reset` and `deploy` confirm only on a TTY and run unasked without one. One rule covers all three.
-- A plan-only deploy check: the `db` plugin contributes a `cliSlots.deployChecks` entry whose `action` does nothing, only to list migrations; the slot gains a plan-only kind.
 - The screens OTP: `slotform screens serve`'s fixture code is served inside auth's `generateOTP` wiring (`plugins/auth/src/worker/index.ts`); a runtime seam that screens owns replaces it.
 - The node target's background work, each changing the `node` plugin and the packages named:
   - Dev push before boot: shipped on `rd/f4`. `slotform dev` runs `cliSlots.devSetup` after generating and before any dev process starts; db pushes the schema and seed there.

@@ -12,11 +12,13 @@ page it needs and ends with its check.
 2. Runs every pre-deploy check. With a D1 database: a placeholder `databaseId`, a schema change
    with no committed migration, or a newest migration that drops a table or column without its
    `-- slotform:allow-destructive` marker each stop the deploy here.
-3. Lists the plan (the committed migrations) and, in a terminal, asks to proceed.
+3. Lists the plan (the committed migrations, then every deploy step) for the named environment and asks
+   to proceed. Without a terminal it refuses unless `--yes` approves the plan; with no deploy step it
+   refuses (a Node app ships its bundle instead).
 4. Applies the pending migrations to the remote database, then `src/schema/seed.ts` when it
    exists: an upsert of the seeded rows, and a prune of the rows it does not list only when the
    seed exports `prune = true` (`plugins/db/guide/seed.md`).
-5. Runs `wrangler deploy --config .slotform/wrangler.toml`, which uploads the worker and, with
+5. Runs `wrangler deploy --config .slotform/wrangler.toml` (with `--env <name>` for an environment), which uploads the worker and, with
    `vite()`, `dist/client` as its static assets. The worker answers its own paths (`/rpc/*`,
    `/api/auth/*`); any other path is a file from `dist/client`, else its `index.html`.
 
@@ -53,9 +55,28 @@ config page (`node_modules/@slotform/auth/guide/config.md`) for auth's vars.
 
 **Check:** `pnpm exec wrangler secret list --config .slotform/wrangler.toml` lists every var.
 
+## A preview environment
+
+`slotform deploy --env preview` deploys a separate Worker (Wrangler names it `<name>-preview`) from an
+`[env.preview]` table of the root `wrangler.toml`. It never reaches what production uses:
+
+- Every binding a plugin adds that names a resource (D1, KV, R2, queue, Analytics Engine dataset)
+  must be declared again under `[[env.preview.<table>]]` with the same binding name and its own id;
+  a missing one or the production id fails `slotform generate`.
+- Rate limiters get a namespace of their own; the framework's vars are copied, secrets are not:
+  set each with `wrangler secret put <NAME> --env preview`. Every declared secret is required in
+  each environment, so Wrangler refuses a deploy that lacks one.
+- Crons and routes are off unless `[env.preview]` declares its own, so no schedule runs and no
+  production route moves.
+- `db` reviews the seed against the environment's D1 and applies migrations and the seed there,
+  through the binding Wrangler resolves under `--env`.
+- An `--env` the root `wrangler.toml` does not declare refuses the deploy before any step runs,
+  since Wrangler would otherwise fall back to the production Worker and its resources.
+
 ## 4. Deploy
 
-Commit the migrations, then run `pnpm run deploy` (`pnpm deploy` is pnpm's own command).
+Commit the migrations, then run `pnpm run deploy` (`pnpm deploy` is pnpm's own command), or
+`pnpm run deploy --env preview` for an environment.
 
-**Check:** the deploy ends with `Deployed`, and a request to the worker answers: one with a
+**Check:** the deploy ends with `Deployed to production` (or the environment), and a request to the worker answers: one with a
 missing secret fails its first request with `Missing env var: <NAME>`.

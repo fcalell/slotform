@@ -342,7 +342,7 @@ export const reactUi = plugin("react-ui", {
 						([name, value]) => ({ name, value }),
 					),
 				},
-				order: 1,
+				order: 0,
 			};
 		}),
 

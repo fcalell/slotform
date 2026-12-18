@@ -28,8 +28,9 @@ export const nodeOptionsSchema = z
 					.int()
 					.positive()
 					.default(1024 * 1024),
+				drain: z.number().int().positive().default(10_000),
 			})
-			.default({ body: 16 * 1024 * 1024, frame: 1024 * 1024 }),
+			.default({ body: 16 * 1024 * 1024, frame: 1024 * 1024, drain: 10_000 }),
 	})
 	.superRefine((options, ctx) => {
 		const ports = new Set([options.port]);
@@ -72,7 +73,7 @@ export interface CodegenServerPayload {
 	host: string | null;
 	origins: string[];
 	listeners: Record<string, NodeListenerOptions>;
-	bounds: { body: number; frame: number };
+	bounds: { body: number; frame: number; drain: number };
 	hasWorker: boolean;
 	workerPaths: string[];
 	staticRoot: string | null;

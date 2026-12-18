@@ -69,7 +69,7 @@ const serviceBarrelSource = slot.derived({
 });
 
 const serverBounds = slot.value<
-	{ body: number; frame: number },
+	{ body: number; frame: number; drain: number },
 	NodeOptionsResolved
 >({
 	source: SOURCE,

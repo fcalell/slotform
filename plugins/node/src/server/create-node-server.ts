@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
-import type { ServerResponse } from "node:http";
 import { serve, upgradeWebSocket } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { AUTHORITY_LOST_CHANNEL } from "@slotform/api/wire";
@@ -10,6 +9,12 @@ import { WebSocketServer } from "ws";
 import { z } from "zod";
 import type { NodeListenerOptions } from "../types.ts";
 import {
+	createAdmission,
+	createReleases,
+	NodeStartError,
+	type Release,
+} from "./lifecycle.ts";
+import {
 	boundHost,
 	isDev,
 	listenerAdmits,
@@ -18,7 +23,7 @@ import {
 	originOf,
 } from "./listeners.ts";
 import { READY_LINE, type ServiceLogger } from "./log.ts";
-import type { ServiceSpec, ServiceStop } from "./service.ts";
+import type { ServiceContext, ServiceSpec } from "./service.ts";
 import type { NodeWorker } from "./worker.ts";
 import { authorizeUpgrade, hasAuth, mountSession } from "./ws-guard.ts";
 import {
@@ -27,6 +32,11 @@ import {
 	type HubCaller,
 } from "./ws-hub.ts";
 
+export interface BootTask {
+	name: string;
+	run(env: NodeJS.ProcessEnv): void | Promise<void>;
+}
+
 export interface NodeServerOptions {
 	port: number;
 	host?: string;
@@ -34,10 +44,12 @@ export interface NodeServerOptions {
 	listeners?: Record<string, NodeListenerOptions>;
 	maxBody?: number;
 	maxFrame?: number;
+	drainMs?: number;
 	worker: NodeWorker | null;
 	workerPaths?: string[];
 	staticRoot: string | null;
 	clientHeaders?: Record<string, string>;
+	boot?: readonly BootTask[];
 	services?: ReadonlyArray<ServiceSpec | readonly ServiceSpec[]>;
 	env: NodeJS.ProcessEnv;
 	log?: ServiceLogger;
@@ -47,6 +59,8 @@ export interface NodeServer {
 	start(): Promise<void>;
 	stop(): Promise<void>;
 }
+
+const DEFAULT_DRAIN_MS = 10_000;
 
 const consoleLog: ServiceLogger = {
 	info: (message) => console.log(message),
@@ -93,6 +107,8 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		workerPaths = [],
 		staticRoot,
 		clientHeaders = {},
+		boot = [],
+		drainMs = DEFAULT_DRAIN_MS,
 		env,
 		log = consoleLog,
 	} = options;
@@ -102,8 +118,11 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		noServer: true,
 		...(options.maxFrame !== undefined && { maxPayload: options.maxFrame }),
 	});
-
-	let stopSweep: (() => void) | undefined;
+	const admission = createAdmission();
+	const releases = createReleases((failure) =>
+		log.error(`slotform node: release failed: ${String(failure)}`),
+	);
+	const stopping = new AbortController();
 
 	const app = new Hono<{
 		Bindings: Bindings;
@@ -113,6 +132,19 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 			listenerOrigin: string | null;
 		};
 	}>();
+
+	app.use("*", async (c, next) => {
+		const leave = admission.enter();
+		if (leave === null) {
+			c.header("Retry-After", "1");
+			return c.text("Service Unavailable", 503);
+		}
+		try {
+			await next();
+		} finally {
+			leave();
+		}
+	});
 
 	const listenerEnvs = new Map<string, { origin: string; env: unknown }>();
 	function envOn(name: string, origin: string): unknown {
@@ -250,67 +282,9 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		if (loss.success) hub.retire(loss.data);
 	};
 
-	const stops: Array<{ name: string; stop: ServiceStop }> = [];
 	let servers: Array<ReturnType<typeof serve>> = [];
-	let shuttingDown = false;
-
-	async function startServices(): Promise<void> {
-		const context = {
-			log,
-			ws: hub,
-			http: { port, mount, session },
-			jobContext: worker ? () => worker.jobContext(env) : null,
-		};
-		for (const service of services) {
-			const stop = await service.start(context);
-			if (stop) stops.push({ name: service.name, stop });
-			log.info(`service ${service.name}: started`);
-		}
-		for (const service of services) {
-			if (!service.ready) continue;
-			const stop = await service.ready(context);
-			if (stop) stops.push({ name: service.name, stop });
-			log.info(`service ${service.name}: ready`);
-		}
-	}
-
-	async function stopServices(): Promise<void> {
-		for (const entry of [...stops].reverse()) {
-			try {
-				await entry.stop();
-			} catch (error) {
-				log.error(`service ${entry.name}: stop failed: ${String(error)}`);
-			}
-		}
-		stops.length = 0;
-	}
-
-	function closeIdle(): void {
-		for (const server of servers) {
-			if ("closeIdleConnections" in server) server.closeIdleConnections();
-		}
-	}
-
-	async function stop(): Promise<void> {
-		if (shuttingDown) return;
-		shuttingDown = true;
-		stopSweep?.();
-		unsubscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
-		await stopServices();
-		for (const socket of wss.clients) {
-			socket.terminate();
-		}
-		await Promise.all(
-			servers.map(
-				(server) =>
-					new Promise<void>((resolve, reject) => {
-						server.close((error) => (error ? reject(error) : resolve()));
-						closeIdle();
-					}),
-			),
-		);
-		servers = [];
-	}
+	let started: Promise<void> | undefined;
+	let stopped: Promise<void> | undefined;
 
 	function listen(
 		name: string | null,
@@ -337,51 +311,148 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 				},
 			);
 			server.once("error", reject);
-			server.on("request", (_request, response: ServerResponse) => {
-				response.once("finish", () => {
-					if (shuttingDown) setImmediate(closeIdle);
-				});
-			});
 			servers.push(server);
 		});
 	}
 
-	async function start(): Promise<void> {
+	function closeListeners(): Promise<void> {
+		const closing = servers.map(
+			(server) =>
+				new Promise<void>((resolve, reject) => {
+					server.close((error) =>
+						error &&
+						!("code" in error && error.code === "ERR_SERVER_NOT_RUNNING")
+							? reject(error)
+							: resolve(),
+					);
+					if ("closeAllConnections" in server) server.closeAllConnections();
+				}),
+		);
+		servers = [];
+		return Promise.all(closing).then(() => undefined);
+	}
+
+	async function teardown(drain: boolean): Promise<unknown[]> {
+		admission.close();
+		stopping.abort();
+		const failures: unknown[] = [];
+		if (drain && !(await admission.drained(drainMs))) {
+			log.error(
+				`slotform node: requests still running after ${drainMs} ms; closing them`,
+			);
+		}
+		for (const socket of wss.clients) socket.terminate();
+		failures.push(...(await releases.releaseAll()));
 		try {
-			worker?.checkEnv(env);
-			subscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
-			stopSweep = startSweep();
-			await startServices();
-			for (const [name, extra] of Object.entries(listeners)) {
-				const bound = await listen(
-					name,
-					extra.port,
-					extra.host,
-					extra.originVar,
-				);
-				log.info(
-					`slotform node: ${name} listening on http://${extra.host ?? "localhost"}:${bound}`,
-				);
-			}
-			const bound = await listen(null, port, host, null);
-			log.info(`${READY_LINE} http://${host ?? "localhost"}:${bound}`);
-			process.once("SIGINT", () => void shutdown());
-			process.once("SIGTERM", () => void shutdown());
+			await closeListeners();
 		} catch (error) {
-			log.error(`slotform node: failed to start: ${String(error)}`);
-			await stopServices();
-			process.exit(1);
+			failures.push(error);
+		}
+		return failures;
+	}
+
+	function serviceContext(name: string): ServiceContext {
+		return {
+			log,
+			ws: hub,
+			http: { port, mount, session },
+			jobContext: worker ? () => worker.jobContext(env) : null,
+			signal: stopping.signal,
+			defer: (release: Release) => releases.defer(name, release),
+		};
+	}
+
+	async function step<T>(
+		phase: NodeStartError["phase"],
+		subject: string,
+		run: () => T | Promise<T>,
+	): Promise<T> {
+		if (stopping.signal.aborted) {
+			throw new NodeStartError(
+				phase,
+				subject,
+				new Error("stopped while starting"),
+			);
+		}
+		try {
+			return await run();
+		} catch (error) {
+			throw new NodeStartError(phase, subject, error);
 		}
 	}
 
-	async function shutdown(): Promise<void> {
-		try {
-			await stop();
-			process.exit(0);
-		} catch (error) {
-			log.error(`slotform node: shutdown failed: ${String(error)}`);
-			process.exit(1);
+	async function bringUp(): Promise<void> {
+		await step("environment", "env", () => worker?.checkEnv(env));
+		subscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
+		releases.defer("authority channel", () => {
+			unsubscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
+		});
+		releases.defer("socket sweep", startSweep());
+		const bound: string[] = [];
+		for (const [name, extra] of Object.entries(listeners)) {
+			const at = await step(
+				"bind",
+				`listener ${name} (port ${extra.port})`,
+				() => listen(name, extra.port, extra.host, extra.originVar),
+			);
+			bound.push(
+				`slotform node: ${name} listening on http://${extra.host ?? "localhost"}:${at}`,
+			);
 		}
+		const main = await step("bind", `port ${port}`, () =>
+			listen(null, port, host, null),
+		);
+		if (!isDev(env)) {
+			for (const task of boot) {
+				await step("prerequisite", task.name, () => task.run(env));
+			}
+		}
+		for (const service of services) {
+			await step("service", service.name, () =>
+				service.start(serviceContext(service.name)),
+			);
+			log.info(`service ${service.name}: started`);
+		}
+		for (const service of services) {
+			const ready = service.ready;
+			if (!ready) continue;
+			await step("service", `${service.name} ready`, () =>
+				ready(serviceContext(service.name)),
+			);
+			log.info(`service ${service.name}: ready`);
+		}
+		if (stopping.signal.aborted) {
+			throw new NodeStartError(
+				"service",
+				"start",
+				new Error("stopped while starting"),
+			);
+		}
+		admission.admit();
+		for (const line of bound) log.info(line);
+		log.info(`${READY_LINE} http://${host ?? "localhost"}:${main}`);
+	}
+
+	function start(): Promise<void> {
+		started ??= bringUp().catch(async (error: unknown) => {
+			const failures = await teardown(false);
+			for (const failure of failures) {
+				log.error(`slotform node: release failed: ${String(failure)}`);
+			}
+			throw error;
+		});
+		return started;
+	}
+
+	function stop(): Promise<void> {
+		stopped ??= (async () => {
+			const failures = await teardown(true);
+			if (started) await started.catch(() => undefined);
+			if (failures.length > 0) {
+				throw new AggregateError(failures, "slotform node: stop failed");
+			}
+		})();
+		return stopped;
 	}
 
 	return { start, stop };
