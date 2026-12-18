@@ -130,7 +130,15 @@ const fixtures = {
 		},
 		user: { update: () => ({ status: true }) },
 		organization: {
-			list: () => [organization],
+			list: () => [
+				{
+					id: organization.id,
+					name: organization.name,
+					slug: organization.slug,
+					logo: organization.logo,
+					role: "owner",
+				},
+			],
 			setActive: () => activeOrganization,
 			create: () => ({ ...activeOrganization, metadata: undefined }),
 			delete: () => organization,
