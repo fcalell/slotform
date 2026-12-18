@@ -112,6 +112,7 @@ export function GroupBox({
 			{onSelect && head ? (
 				<button
 					type="button"
+					aria-current={selected || undefined}
 					onClick={() => onSelect(id)}
 					onFocus={keyboardFocus(id, onFocusVisible)}
 					style={style}

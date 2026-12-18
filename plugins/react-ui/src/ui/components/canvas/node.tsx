@@ -127,6 +127,7 @@ function useLanded(landing: boolean): boolean {
 export function NodeView({
 	node,
 	look,
+	chosen,
 	box,
 	landing,
 	lifted,
@@ -140,6 +141,7 @@ export function NodeView({
 }: {
 	node: CanvasNode;
 	look: NodeLook;
+	chosen: boolean;
 	box: Placed;
 	landing: boolean;
 	lifted: boolean;
@@ -456,6 +458,7 @@ export function NodeView({
 			data-lifted={lift.lifted ? "" : undefined}
 			inert={glyphed}
 			aria-hidden={glyphed || undefined}
+			aria-current={(onSelect && chosen) || undefined}
 			style={place}
 			onClick={onSelect && (() => onSelect(id))}
 			onKeyDown={nudge}

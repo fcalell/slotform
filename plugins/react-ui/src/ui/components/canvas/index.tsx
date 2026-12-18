@@ -405,6 +405,7 @@ function CanvasGraph({
 							key={id}
 							node={node}
 							look={nodeLook(node, selected, path)}
+							chosen={selected === id}
 							box={drawn.get(id) ?? place(node, { live, landed })}
 							landing={positioned && !node.position && !landed.has(id)}
 							lifted={live.has(id)}
