@@ -231,7 +231,17 @@ function Members() {
 			},
 		});
 	return (
-		<Pane acts={[{ icon: "Plus", label: "Invite", sheet: <InviteSheet /> }]}>
+		<Pane
+			acts={[
+				{
+					key: "invite",
+					primary: true,
+					icon: "Plus",
+					label: "Invite",
+					sheet: <InviteSheet />,
+				},
+			]}
+		>
 			<Section
 				title="People"
 				description="Who works in Acme, and what each can change."

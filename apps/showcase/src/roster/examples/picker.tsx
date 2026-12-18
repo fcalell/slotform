@@ -1,6 +1,6 @@
 import { Picker } from "@slotform/react-ui/components/picker";
-import { useState } from "react";
 import type { Option, OptionGroup } from "@slotform/ui-core/descriptors";
+import { useState } from "react";
 import { expect, screen, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
 import { hostOf } from "../host.ts";

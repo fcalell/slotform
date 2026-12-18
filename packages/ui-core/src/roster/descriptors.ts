@@ -62,6 +62,8 @@ export interface LinkAct {
 	href: Route;
 	/** Why the link cannot be followed (a sentence; wraps): it draws inert, with this reason, as a blocked act does. */
 	blocked?: string;
+	/** The way on a bar stands for, drawn filled where its host draws a principal act (a Pane's bar); emphasis never follows order. */
+	primary?: true;
 }
 
 export type IconAct = Act & { icon: IconName };

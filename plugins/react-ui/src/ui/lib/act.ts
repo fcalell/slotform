@@ -1,5 +1,6 @@
 import type {
 	ActText,
+	IconLinkAct,
 	IconName,
 	Keyed,
 	LinkAct,
@@ -45,6 +46,8 @@ export type IconAct = Act & { icon: IconName };
 export type MenuEntry = Act | LinkAct;
 /** An act or a link in a bar, with its identity. */
 export type BarAct = Keyed<Act | LinkAct>;
+/** An icon act or icon link in a Pane's bar, with its identity. */
+export type PaneAct = Keyed<IconAct | IconLinkAct>;
 
 type Wiring = Pick<ActText, "confirm" | "done" | "to" | "close">;
 
