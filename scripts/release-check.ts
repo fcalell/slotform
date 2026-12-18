@@ -47,6 +47,30 @@ interface Consumer {
 const EXTERNAL = { name: "probe", package: "slotform-plugin-probe" };
 const BOOT_PORT = 8821;
 
+const AUTH_CALLBACKS = "src/worker/plugins/auth.ts";
+
+function callbacks(organization: boolean): string {
+	return [
+		`import type { AuthCallbacks } from "@slotform/auth/runtime";`,
+		"",
+		"const callbacks: AuthCallbacks = {",
+		"\tasync sendOTP({ email, type }) {",
+		`\t\tconsole.log(\`code for \${email} (\${type})\`);`,
+		"\t},",
+		...(organization
+			? [
+					"\tasync sendInvitation({ invitationId, email }) {",
+					`\t\tconsole.log(\`invitation \${invitationId} for \${email}\`);`,
+					"\t},",
+				]
+			: []),
+		"};",
+		"",
+		"export default callbacks;",
+		"",
+	].join("\n");
+}
+
 const CONSUMERS: Consumer[] = [
 	{
 		name: "static",
@@ -64,6 +88,7 @@ const CONSUMERS: Consumer[] = [
 		name: "web",
 		plugins: "cloudflare,db,auth,api,query,vite,react,react-ui,screens",
 		build: ["slotform", "build"],
+		files: { [AUTH_CALLBACKS]: callbacks(false) },
 		boot: { kind: "worker", paths: ["/", "/api/auth/get-session"] },
 	},
 	{
@@ -72,21 +97,7 @@ const CONSUMERS: Consumer[] = [
 		build: ["slotform", "build"],
 		options: { "organization: false": "organization: true" },
 		before: [["slotform", "db", "generate"]],
-		files: {
-			"src/worker/plugins/auth.ts": `import type { AuthCallbacks } from "@slotform/auth/runtime";
-
-const callbacks: AuthCallbacks = {
-	async sendOTP({ email, type }) {
-		console.log(\`code for \${email} (\${type})\`);
-	},
-	async sendInvitation({ invitationId, email }) {
-		console.log(\`invitation \${invitationId} for \${email}\`);
-	},
-};
-
-export default callbacks;
-`,
-		},
+		files: { [AUTH_CALLBACKS]: callbacks(true) },
 		boot: { kind: "node", paths: ["/", "/api/auth/get-session"] },
 	},
 	{
