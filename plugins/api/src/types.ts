@@ -1,7 +1,7 @@
 import type { Client } from "@orpc/client";
-import type { Exposure, OperationKind } from "./operation.ts";
+import type { Exposure, OperationKind, Paging } from "./operation.ts";
 
-/** A query or mutation as `query(...)` or `mutation(...)` defines it: its client input, result, scope key, kind, decision and exposure, as types. */
+/** A query or mutation as `query(...)` or `mutation(...)` defines it: its client input, result, scope key, kind, decision, exposure and paging, as types. */
 export interface Operation<
 	TInput = unknown,
 	TOutput = unknown,
@@ -9,6 +9,7 @@ export interface Operation<
 	TKind extends OperationKind = OperationKind,
 	TDecision = unknown,
 	TExpose extends Exposure = Exposure,
+	TPaging extends Paging | null = Paging | null,
 > {
 	readonly __brand: "Operation";
 	readonly __input: TInput;
@@ -17,20 +18,22 @@ export interface Operation<
 	readonly __kind: TKind;
 	readonly __decision: TDecision;
 	readonly __expose: TExpose;
+	readonly __paging: TPaging;
 }
 
 export type Router = {
 	[key: string]: Operation | Router;
 };
 
-type ClientCall<TInput, TOutput> = Client<
-	Record<never, never>,
-	TInput,
-	TOutput,
-	Error
->;
+/** What one client call carries beside its input: the id of the logical submission a mutation's call belongs to, the same on every retry of it. */
+export interface CallContext {
+	submission?: string;
+}
 
-type ClientExposed<T> = {
+type ClientCall<TInput, TOutput> = Client<CallContext, TInput, TOutput, Error>;
+
+/** The part of a router the client reaches: every operation exposed to it, and every namespace that holds one. */
+export type ClientExposed<T> = {
 	[K in keyof T as T[K] extends Operation
 		? T[K]["__expose"] extends { client: true }
 			? K
@@ -50,7 +53,8 @@ export type RouterClient<T> = {
 			: never;
 };
 
-type ScopeOptional<TIn, TScope extends string> = [TScope] extends [never]
+/** A scoped operation's client input: the scope key optional, since the client fills it from the route's scope. */
+export type ScopeOptional<TIn, TScope extends string> = [TScope] extends [never]
 	? TIn
 	: TIn extends object
 		? Omit<TIn, TScope> & Partial<Pick<TIn, TScope & keyof TIn>> extends infer R

@@ -1,5 +1,5 @@
 import { preload } from "@slotform/query/preload";
-import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { useMutation, useQuery } from "@slotform/query/tanstack-query";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { ActSheet, Sheet } from "@slotform/react-ui/components/sheet";
@@ -7,15 +7,15 @@ import { type RowRegions, Table } from "@slotform/react-ui/components/table";
 import { toast } from "@slotform/react-ui/lib/toast";
 import type { Option, TableColumn } from "@slotform/ui-core/descriptors";
 import { confirm } from "@slotform/ui-core/react/confirm";
-import type { Read } from "@slotform/ui-core/read";
+import type { Query } from "@slotform/ui-core/read";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import type { AppRouter } from "../../../../.slotform/worker";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/members")({
 	loader: ({ context }) =>
-		preload(context.queryClient, orpc.members.list.read()),
+		preload(context.queryClient, api.members.list.query()),
 	component: Members,
 });
 
@@ -90,17 +90,17 @@ const ROW: RowRegions<Member> = {
 };
 
 function TeamSheet(props: { id: string }) {
-	const member = orpc.members.list
-		.read()
+	const member = api.members.list
+		.query()
 		.at((list) => list.find((each) => each.id === props.id));
-	const name = useRead(member)?.name;
+	const name = useQuery(member).data?.name;
 	return (
 		<ActSheet
 			title="Change team"
 			description={name}
 			read={member}
 			form={{
-				act: orpc.members.update,
+				act: api.members.update.mutation(),
 				given: { id: props.id },
 				values: member.at((each) => ({ team: each?.team })),
 				fields: { team: { label: "Team" } },
@@ -132,7 +132,7 @@ function InviteSheet() {
 			title="Invite members"
 			description="They join Acme once they accept the email."
 			form={{
-				act: orpc.members.invite,
+				act: api.members.invite.mutation(),
 				values: { role: "member", permissions: ["logs"] },
 				fields: {
 					email: { label: "Email" },
@@ -160,7 +160,7 @@ function Record(props: { member?: Member; onClose: () => void }) {
 			description={shown?.email}
 			form={
 				shown && {
-					act: orpc.members.update,
+					act: api.members.update.mutation(),
 					given: { id: shown.id },
 					values: {
 						role: shown.role,
@@ -192,8 +192,8 @@ function Record(props: { member?: Member; onClose: () => void }) {
 	);
 }
 
-function MemberTable(props: { members: Read<readonly Member[]> }) {
-	const members = useRead(props.members) ?? [];
+function MemberTable(props: { members: Query<readonly Member[]> }) {
+	const members = useQuery(props.members).data ?? [];
 	const [open, setOpen] = useState<string>();
 	return (
 		<>
@@ -213,11 +213,9 @@ function MemberTable(props: { members: Read<readonly Member[]> }) {
 }
 
 function Members() {
-	const members = orpc.members.list.read();
+	const members = api.members.list.query();
 	const [invited, setInvited] = useState(true);
-	const revokeInvitation = useMutation(
-		orpc.members.revokeInvitation.mutationOptions(),
-	);
+	const revokeInvitation = useMutation(api.members.revokeInvitation.mutation());
 	const revoke = () =>
 		confirm({
 			title: "Revoke the invitation?",
@@ -226,7 +224,7 @@ function Members() {
 				label: "Revoke",
 				destructive: true,
 				onAct: async () => {
-					await revokeInvitation.mutateAsync();
+					await revokeInvitation();
 					setInvited(false);
 					toast("Invitation revoked");
 				},

@@ -3,17 +3,17 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { combine } from "@slotform/ui-core/read";
 import { createFileRoute } from "@tanstack/react-router";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/sprints")({
 	component: Sprints,
 });
 
 function Sprints() {
-	const tasks = orpc.sprints.tasks.read();
-	const bands = orpc.sprints.bands.read();
-	const owners = orpc.sprints.owners.read();
-	const assign = useMutation(orpc.sprints.assign.mutationOptions());
+	const tasks = api.sprints.tasks.query();
+	const bands = api.sprints.bands.query();
+	const owners = api.sprints.owners.query();
+	const assign = useMutation(api.sprints.assign.mutation());
 	return (
 		<Pane read={tasks}>
 			<Section
@@ -29,8 +29,7 @@ function Sprints() {
 							label: `Owner of ${task.title}`,
 							options: owners.at((all) => all),
 							value: task.owner ?? undefined,
-							onChange: (owner: string) =>
-								assign.mutateAsync({ id: task.id, owner }),
+							onChange: (owner: string) => assign({ id: task.id, owner }),
 						},
 					})),
 				)}

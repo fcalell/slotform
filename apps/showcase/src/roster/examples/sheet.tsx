@@ -6,7 +6,7 @@ import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import type { Option, PlaceSpec } from "@slotform/ui-core/descriptors";
 import type { State } from "@slotform/ui-core/roster";
 import { screen } from "storybook/test";
-import { orpc } from "../../app/lib/api.ts";
+import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
 
@@ -81,7 +81,7 @@ const invite = (email?: string) => (
 					title="Invite members"
 					description="They join Acme once they accept the email."
 					form={{
-						act: orpc.members.invite,
+						act: api.members.invite.mutation(),
 						values: { email, role: "member", permissions: ["logs"] },
 						fields: {
 							email: { label: "Email" },
@@ -236,7 +236,7 @@ export const examples = {
 						title: "Rename domain",
 						description: "Links to the old name redirect for 30 days.",
 						form: {
-							act: orpc.forms.rename,
+							act: api.forms.rename.mutation(),
 							given: { workspaceId: "acme" },
 							values: { name: "shop.acme.dev" },
 							fields: { name: { label: "Domain" } },

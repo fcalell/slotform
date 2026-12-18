@@ -1,7 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import { useNextPage, useWindowMore } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
-import { fetchesMore, type More, type Read } from "@slotform/ui-core/read";
+import { fetchesMore, type More, type Query } from "@slotform/ui-core/read";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { ButtonBase } from "../components/button/base.tsx";
@@ -12,7 +12,7 @@ const INSET = "px-pad";
 const HANG = "-mx-pad flex min-w-0 max-w-full";
 
 interface MoreProps {
-	read: Read<unknown>;
+	read: Query<unknown>;
 	empty: boolean;
 	paint: () => ReactNode;
 	inset?: boolean;

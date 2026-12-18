@@ -19,7 +19,7 @@ import {
 } from "@slotform/ui-core/list-state";
 import { painting } from "@slotform/ui-core/paint";
 import { useWords } from "@slotform/ui-core/react/words";
-import { placeholderData, type Read } from "@slotform/ui-core/read";
+import { placeholderData, type Query } from "@slotform/ui-core/read";
 import { useRef } from "react";
 import { SheetCard } from "../../atoms/section/card.tsx";
 import { MoreRow } from "../../lib/more.tsx";
@@ -47,7 +47,7 @@ export function Phone(props: {
 	onOpen: ((id: string) => void) | undefined;
 	chooser: Chooser | undefined;
 	painted: boolean;
-	more: Read<unknown> | undefined;
+	more: Query<unknown> | undefined;
 	blank: Entry | undefined;
 	drag: DragSource | undefined;
 	movable: Movable | undefined;

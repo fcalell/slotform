@@ -37,7 +37,7 @@ repository, after Slotform, and Slotform never edits it.
 - **The app's own vite.** `slotform dev` and `slotform build` fail with `VITE_NOT_INSTALLED` when the app
   does not list `vite` in its own dependencies.
 - **The binding.** The read and act hooks reach data through a port that the `query` plugin provides. Add
-  `@slotform/query` and its peers (`@orpc/tanstack-query`, `@tanstack/react-query`) to
+  `@slotform/query` and its peer `@tanstack/react-query` (drop `@orpc/tanstack-query`) to
   the dependencies and `query()` after `api()` in `slotform.config.ts`. An Expo app mounts the [query provider](../../plugins/query/guide/provider.md) itself. Without the port every read hook throws on its first render;
   `useAttempt` alone works without one.
 - **Measure first.** Move [the app's names](#the-apps-names) and install the new release, then run
@@ -149,13 +149,17 @@ name.
 
 | Old specifier | Old name | New specifier | New name |
 | --- | --- | --- | --- |
-| `@slotform/api/tanstack-query` | `createQueryClient`, `ApiQueryUtils`, `createApiQueryUtils`, `scoped`, `QueryProvider`, `QueryProviderProps`, `useRead`, `useAbility`, `streamedQuery`, `QueryClient`, `QueryClientProvider`, `useInfiniteQuery`, `useMutation`, `useQuery`, `useQueryClient`, `useSuspenseQuery` | `@slotform/query/tanstack-query` | same |
+| `@slotform/api/tanstack-query` | `createQueryClient`, `scoped`, `QueryProvider`, `QueryProviderProps`, `useAbility` | `@slotform/query/tanstack-query` | same |
+| `@slotform/api/tanstack-query` | `createApiQueryUtils`, `ApiQueryUtils` | `@slotform/query/tanstack-query` | `createApi`, `Api` ([the binding](#the-binding)) |
+| `@slotform/api/tanstack-query` | `useRead(selection)` | `@slotform/query/tanstack-query` | `useQuery(selection).data` |
+| `@slotform/api/tanstack-query` | `useMutation`, `useQuery` (TanStack's) | `@slotform/query/tanstack-query` | Slotform's `useMutation(mutation)`, `useQuery(query)` |
+| `@slotform/api/tanstack-query` | `streamedQuery`, `QueryClient`, `QueryClientProvider`, `useInfiniteQuery`, `useQueryClient`, `useSuspenseQuery` | none | removed: a screen reaches data through `api` alone |
 | `@slotform/api/tanstack-query` | `useSelections`, `useDrawsFailure`, `usePainted`, `FrameHolds`, `useFrameRead`, `useWindow`, `useWindowMore` | `@slotform/ui-core/react/read` | same |
 | `@slotform/api/tanstack-query` | `useMore` | `@slotform/ui-core/react/read` | `useNextPage(read)` |
 | `@slotform/api/tanstack-query` | `Draft`, `useDraft` | `@slotform/ui-core/react/acts` | same |
 | `@slotform/api/tanstack-query` | `Run`, `useRun` | `@slotform/ui-core/react/acts` | `Attempt`, `useAttempt` |
 | `@slotform/api/tanstack-query` | `ScopeBoundary` | `@slotform/ui-core/react/scope` | same |
-| `@slotform/api/tanstack-query` | `More`, `WindowView`, `Datum`, `Drawn`, `DrawnPhase`, `Fielded`, `Held`, `Holds`, `Lifted`, `QueryOf`, `Read`, `ReadHow`, `ReadKind`, `Selection`, `Sorting`, `WindowState`, `combine`, `isRead`, `isSelection`, `lift`, `moreOf`, `pagesOf`, `paints`, `sameQuery`, `sampleOf`, `windowOf` | `@slotform/ui-core/read` | same |
+| `@slotform/api/tanstack-query` | `More`, `WindowView`, `Datum`, `Drawn`, `DrawnPhase`, `Fielded`, `Held`, `Holds`, `Lifted`, `QueryOf`, `Query`, `ReadHow`, `ReadKind`, `Selection`, `Sorting`, `WindowState`, `combine`, `isRead`, `isSelection`, `lift`, `moreOf`, `pagesOf`, `paints`, `sameQuery`, `sampleOf`, `windowOf` | `@slotform/ui-core/read` | same |
 | `@slotform/api/tanstack-query` | `isPlaceholder` | `@slotform/ui-core/read` | `isStandIn` |
 | `@slotform/api/tanstack-query` | `drew`, `Issue`, `isThenable` | `@slotform/ui-core/acts` | same |
 | `@slotform/api/tanstack-query` | `heldAct`, `issues`, `refusal` | `@slotform/query/acts` | same |
@@ -165,7 +169,7 @@ name.
 | `@slotform/api/tanstack-query` | `QueryListeners` | `@slotform/ui-core/listen` | same |
 | `@slotform/api/tanstack-query` | `ScopeIds` | `@slotform/ui-core/scope` | same |
 | `@slotform/api/tanstack-query` | `RouterClient` | `@slotform/api/client` | same |
-| `@slotform/api/read` | `Selection`, `ReadKind`, `QueryOf`, `Sorting`, `Read`, `ReadHow`, `WindowPage`, `WindowState`, `Datum`, `Lifted`, `Fielded`, `lift`, `DrawnPhase`, `Drawn`, `paints`, `placeholderData`, `sampleOf`, `isSelection`, `moreOf`, `sameQuery`, `combine`, `SortSchema`, `planSelections`, `isRead`, `Held`, `planFrame`, `pagesOf`, `windowOf`, `readsOf`, `readKey`, `dev`, `Holds`, `NO_HOLDS`, `holdsOf`, `holdReads` | `@slotform/ui-core/read` | same |
+| `@slotform/api/read` | `Selection`, `ReadKind`, `QueryOf`, `Sorting`, `Query`, `ReadHow`, `WindowPage`, `WindowState`, `Datum`, `Lifted`, `Fielded`, `lift`, `DrawnPhase`, `Drawn`, `paints`, `placeholderData`, `sampleOf`, `isSelection`, `moreOf`, `sameQuery`, `combine`, `SortSchema`, `planSelections`, `isRead`, `Held`, `planFrame`, `pagesOf`, `windowOf`, `readsOf`, `readKey`, `dev`, `Holds`, `NO_HOLDS`, `holdsOf`, `holdReads` | `@slotform/ui-core/read` | same |
 | `@slotform/api/read` | `isPlaceholder`, `heldPlaceholder` | `@slotform/ui-core/read` | `isStandIn`, `heldStandIn` |
 | `@slotform/api/read` | `HeldResult` | `@slotform/ui-core/read` | `ReadResult` |
 | `@slotform/api/read` | `Marks`, `createMarks` | `@slotform/ui-core/read` | `Flags`, `createFlags` |
@@ -183,7 +187,7 @@ name.
 | `@slotform/api/types` | `ProcedureCall`, `InputOf`, `OutputOf` | `@slotform/ui-core/form` | same |
 | `@slotform/api/lib/selection` | `selectionWhere` | `@slotform/api/lib/chosen` | `chosenWhere` |
 
-`read` changed shape. ui-core's `Read` has a `key: string` (its query's hash) and `options`
+`read` changed shape. ui-core's `Query` has a `key: string` (its query's hash) and `options`
 (`ReadOptions`, TanStack's query options), so code that reads `someRead.options.queryKey` keeps
 working. The selection symbol is `Symbol.for("@slotform/ui-core/selection")`.
 
@@ -278,6 +282,26 @@ consumer that does has no named successor: it stops using them, or copies the fe
   cli's `FIRST_PARTY_PLUGINS`, `PLUGIN_NAMES`, `PluginName`, `CollectedPlugin` and the
   `./codegen` subpath.
 
+## The binding
+
+The app's client is `api`, made once:
+`export const api = createApi<AppRouter>(config)` in `src/app/lib/api.ts` (`config` is the old
+`createClient` config without `schema`). Each site moves:
+
+| Old | New |
+| --- | --- |
+| `orpc.x.y.read(input)`, `.pages(input)`, `.window(input)` | `api.x.y.query(input)`: the paging follows the operation's `paginated` |
+| `useQuery(orpc.x.y.queryOptions({ input }))` | `useQuery(api.x.y.query(input))`, a state `{ data, status, error, refreshing }`: `isError` is `status === "failed"` |
+| `useMutation(orpc.x.y.mutationOptions())`, `m.mutateAsync(input)` | `const send = useMutation(api.x.y.mutation())`, `send(input)` |
+| `act={orpc.x.y}` on a `Form`, `Sheet`, `Gate` or `Thread` | `act={api.x.y.mutation()}` |
+| `orpc.x.y.call(input)` | a mutation through `useMutation`; a query through `api.x.y.query` |
+| `queryClient.invalidateQueries({ queryKey })` for a Refresh act | `useRefresh()(query)` |
+| `queryClient.setQueryData`, `meta: { skipAutoInvalidation: true }`, an invalidation table | declare `reads` and `writes` on the operations; a mutation refreshes what its writes meet |
+| `scoped(orpc, ids)` | `scoped(api, ids)` |
+| `Read<T>`, `ReadKind`, `ReadHow`, `QueryOf<I>`, `isRead`, `readOf` | `Query<T>`, `QueryKind`, `QueryHow`, `FilterOf<I>`, `isQuery`, `queryOf` |
+| `ProcedureCall`, `pathOf(act)` | `Mutation<I, O>`, `act.path` |
+| `x-slotform-reads`, `x-slotform-writes` response headers | none: the generated schema carries `reads` and `writes` |
+
 ## Renames
 
 These are not visible to the import check. Search for each.
@@ -371,18 +395,18 @@ Each bullet is what the consumer does.
 
   ```tsx
   // before
-  act: (m) => ({ label: "Change team", sheet: sheetOf({ title: "Change team", description: m.name, form: { act: orpc.members.update, given: { id: m.id }, values: { team: m.team }, fields: { team: { label: "Team" } } } }) })
+  act: (m) => ({ label: "Change team", sheet: sheetOf({ title: "Change team", description: m.name, form: { act: api.members.update.mutation(), given: { id: m.id }, values: { team: m.team }, fields: { team: { label: "Team" } } } }) })
 
   // after
   act: (m) => ({ label: "Change team", sheet: <TeamSheet id={m.id} /> })
 
   function TeamSheet(props: { id: string }) {
-    const member = orpc.members.get.read({ id: props.id });
+    const member = api.members.get.query({ id: props.id });
     return (
       <ActSheet
         title="Change team"
         read={member}
-        form={{ act: orpc.members.update, given: { id: props.id }, values: member.at((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
+        form={{ act: api.members.update.mutation(), given: { id: props.id }, values: member.at((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
       />
     );
   }

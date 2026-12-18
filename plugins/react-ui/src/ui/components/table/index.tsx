@@ -25,10 +25,10 @@ import { useCollection, useWindow } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import {
 	type Datum,
-	isRead,
+	isQuery,
 	pagesOf,
 	placeholderData,
-	type Read,
+	type Query,
 	readKey,
 	sameQuery,
 	windowOf,
@@ -62,7 +62,7 @@ const TOTAL = formatterFor("number");
 
 interface TableBase<T, Q> extends Closed {
 	/** The items the rows draw: constants, a selection (painted until its read lands), or a window read (`orpc.x.list.window(input)`) that sizes the grid to its total and loads the pages in view. */
-	items: Datum<readonly T[]> | Read<readonly T[], Q>;
+	items: Datum<readonly T[]> | Query<readonly T[], Q>;
 	/** The columns in order, the first the row's name, each reading its cell from the item. */
 	columns: readonly TableColumn<T>[];
 	/** The row's own regions, each read from the item: its id, link, warning, change mark, act, more menu and drop. */
@@ -124,7 +124,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		picked && visible.some((column) => column.key === picked.key)
 			? picked
 			: undefined;
-	const sorting = isRead(props.items) ? props.items.sorting : undefined;
+	const sorting = isQuery(props.items) ? props.items.sorting : undefined;
 	const items$ = useMemo<Datum<readonly T[]>>(
 		() =>
 			sorting && sort

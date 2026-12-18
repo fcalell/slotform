@@ -26,9 +26,6 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@orpc/tanstack-query':
-        specifier: ^1.16.2
-        version: 1.16.2(@orpc/client@1.16.2)(@tanstack/query-core@5.107.1)
       '@slotform/api':
         specifier: workspace:*
         version: link:../../plugins/api
@@ -553,9 +550,6 @@ importers:
 
   plugins/query:
     dependencies:
-      '@orpc/client':
-        specifier: ^1.16.2
-        version: 1.16.2
       '@slotform/api':
         specifier: workspace:^
         version: link:../api
@@ -575,9 +569,6 @@ importers:
       '@casl/ability':
         specifier: ^7.1.3
         version: 7.1.3
-      '@orpc/tanstack-query':
-        specifier: ^1.16.2
-        version: 1.16.2(@orpc/client@1.16.2)(@tanstack/query-core@5.107.1)
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config
@@ -764,6 +755,9 @@ importers:
       '@storybook/react-vite':
         specifier: ^10.6.7
         version: 10.6.7(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(rollup@4.68.4)(storybook@10.6.7(@types/react@19.3.0)(prettier@3.10.1)(react@19.3.0))(supports-color@10.2.2)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@tanstack/react-query':
+        specifier: ^5.107.1
+        version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
       '@tanstack/react-router':
         specifier: ^1.170.46
         version: 1.170.46(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -2705,12 +2699,6 @@ packages:
 
   '@orpc/standard-server@1.16.2':
     resolution: {integrity: sha512-tfDncJE1025RNnkav67Bz9KmxX8yhOflDXTRIXs4EAy2KGK/cT1KdN3sQ1U/sEhfRKu5PYYWkAO6AvRD2NQt0g==}
-
-  '@orpc/tanstack-query@1.16.2':
-    resolution: {integrity: sha512-BKtNPbR8PS0nMSJjf0HAUR6pnP5WtJilvFKlHluXH5gKX3cWm3yktsJSxEoEAyrNZ3ia/ICPmrjJUJVrFUMWhQ==}
-    peerDependencies:
-      '@orpc/client': 1.16.2
-      '@tanstack/query-core': '>=5.80.2'
 
   '@oxc-parser/binding-android-arm-eabi@0.127.0':
     resolution: {integrity: sha512-0LC7ye4hvqbIKxAzThzvswgHLFu2AURKzYLeSVvLdu2TBOYWQDmHnTqPLeA597BcUCxiLqLsS4CJ5uoI5WYWCQ==}
@@ -8984,14 +8972,6 @@ snapshots:
   '@orpc/standard-server@1.16.2':
     dependencies:
       '@orpc/shared': 1.16.2
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
-  '@orpc/tanstack-query@1.16.2(@orpc/client@1.16.2)(@tanstack/query-core@5.107.1)':
-    dependencies:
-      '@orpc/client': 1.16.2
-      '@orpc/shared': 1.16.2
-      '@tanstack/query-core': 5.107.1
     transitivePeerDependencies:
       - '@opentelemetry/api'
 

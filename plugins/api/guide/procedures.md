@@ -70,7 +70,8 @@ export const projects = {
 | `paginated: "window"` | Adds `offset` and `limit` instead of `cursor`; the handler answers `{ data, total, offset }` (`paginateWindow`, [utilities](./utilities.md)) |
 | `maxLimit` | With `paginated`: the most rows one call may ask for, 100 unless named (at most 10000); the default `limit` is 20 or `maxLimit` if lower |
 | `sort` | With `paginated` (without it the procedure throws when built): the columns a caller may order by (`sort: ["createdAt", "title"]`); the input gains `sort?: { column, direction }`, typed to them, and a `Table` over the read sends its header sort there |
-| `reads` / `writes` | The entities the procedure reads or writes, autocompleting from the Drizzle schema's exports, auth's tables and the names `api`'s `entities` option adds. On success the response carries `x-slotform-reads` / `x-slotform-writes`; a thrown error carries neither |
+| `reads` / `writes` | The entities a query reads or a mutation writes, autocompleting from the Drizzle schema's exports, auth's tables and the names `api`'s `entities` option adds. The generated schema carries them, and a mutation that may have applied refreshes every query whose `reads` meet its `writes` ([calling the API](./client.md)) |
+| `lifetime` | A query's: `"observed"` keeps its answer only while a view observes it, never preloaded or drawn stale; `"retained"` (the default) keeps it cached |
 
 ## Input and output
 

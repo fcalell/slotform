@@ -33,13 +33,13 @@ function Project() {
 
 ## 3. Read its data
 
-Read what the screen shows through the typed client as a `read`, keyed by the route's parameters.
+Read what the screen shows through `api` as a query, keyed by the route's parameters.
 A procedure the route needs that does not exist yet is added first, by the add-a-procedure
 recipe (`node_modules/@slotform/api/guide/add-a-procedure.md`). Page:
 `node_modules/@slotform/query/guide/reads.md`.
 
 ```tsx
-const project = (id: string) => orpc.projects.get.read({ id });
+const project = (id: string) => api.projects.get.query({ id });
 ```
 
 Warm it in the route's `loader` with `preload` from `@slotform/query/preload`, giving it

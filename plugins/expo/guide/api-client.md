@@ -4,12 +4,11 @@
 `slotform add expo`) writes it once and it is yours from then on; queries, mutations and cache
 invalidation work as on the web (`node_modules/@slotform/api/guide/client.md`). The
 starter it is written from is `node_modules/@slotform/expo/templates/lib-api.ts`: a
-`createClient<AppRouter>` whose `fetch` is `createVersionGatedFetch()`, wrapped as
-`orpc = createApiQueryUtils(client)`. It imports `AppRouter` from `.slotform/worker` type-only, so no
+`createApi<AppRouter>` whose `fetch` is `createVersionGatedFetch()`, exported as `api`. It imports `AppRouter` from `.slotform/worker` type-only, so no
 worker code (or its Node or Workers dependencies) enters the app bundle; the app's type-check
 reads the type from the worker project's declarations (`.slotform/types/`).
 
-The template imports `@slotform/query/tanstack-query`. Include `query()` with `api()` and mount the provider as described in `node_modules/@slotform/query/guide/provider.md`. A screen can use `useQuery(orpc.projects.list.queryOptions({ organizationId }))` for a matching procedure. The app renders the result and its loading and failure states.
+The template imports `@slotform/query/tanstack-query`. Include `query()` with `api()` and mount the provider as described in `node_modules/@slotform/query/guide/provider.md`. A screen can use `useQuery(api.projects.list.query({ organizationId }))` for a matching procedure. The app renders the result and its loading and failure states.
 
 If `api({ server })` points at a separate server project, use the generated `.slotform/server` type export instead of the template's local worker import. See `node_modules/@slotform/api/guide/config.md`.
 

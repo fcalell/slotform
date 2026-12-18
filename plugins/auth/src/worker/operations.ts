@@ -12,11 +12,7 @@ import type { role as buildAcRole } from "better-auth/plugins/access";
 import type { emailOTP } from "better-auth/plugins/email-otp";
 import type { magicLink } from "better-auth/plugins/magic-link";
 import type { DefaultOrganizationPlugin } from "better-auth/plugins/organization";
-import {
-	compileStatements,
-	type PackedRuleSet,
-	packAbility,
-} from "../ability/index.ts";
+import { compileStatements, packAbility } from "../ability/index.ts";
 import {
 	organization as organizationScope,
 	type Scope,

@@ -6,7 +6,7 @@ import { Text } from "@slotform/react-ui/components/text";
 import { useDrawsFailure, useSelections } from "@slotform/ui-core/react/read";
 import { isEnded } from "@slotform/ui-core/read";
 import { createFileRoute } from "@tanstack/react-router";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/keys")({
 	component: Keys,
@@ -29,7 +29,7 @@ type Draft = {
 };
 
 function Preview({ draft }: { draft: Draft }) {
-	const preview = orpc.keys.preview.read({
+	const preview = api.keys.preview.query({
 		name: draft.name,
 		scope: draft.scope,
 		tokenLength: draft.token?.length,
@@ -55,7 +55,7 @@ function Keys() {
 				description="A key reads the API as the member who made it."
 			>
 				<Form
-					act={orpc.keys.create}
+					act={api.keys.create.mutation()}
 					values={{ scope: "read" }}
 					fields={{
 						name: { label: "Name" },

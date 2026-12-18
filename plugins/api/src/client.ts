@@ -1,14 +1,13 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { OperationDescriptor, Outcome } from "./operation.ts";
-import { captureEntityHeaders } from "./query-invalidation.ts";
-import type { RouterClient } from "./types.ts";
+import type { CallContext, RouterClient } from "./types.ts";
 import {
 	SLOTFORM_REVISION_HEADER,
 	SLOTFORM_SUBMISSION_HEADER,
 } from "./wire.ts";
 
-export type { RouterClient } from "./types.ts";
+export type { CallContext, RouterClient } from "./types.ts";
 
 /** What a client call throws when an operation did not answer `done`: the outcome itself, so a caller tells a refusal (nothing applied) from an applied change whose result is unavailable, a failure and an unknown outcome. */
 export class OutcomeError extends Error {
@@ -60,16 +59,6 @@ export interface ClientConfig {
 		| (() => Record<string, string> | Promise<Record<string, string>>);
 }
 
-function pathKeyFromRequestUrl(requestUrl: string, base: string): string {
-	const basePath = new URL(base, "http://slotform.invalid").pathname;
-	const path = new URL(requestUrl, "http://slotform.invalid").pathname;
-	const trimmedBase = basePath.replace(/^\/|\/$/g, "");
-	const trimmedPath = path.replace(/^\/|\/$/g, "");
-	return trimmedPath.startsWith(trimmedBase)
-		? trimmedPath.slice(trimmedBase.length).replace(/^\/+/, "")
-		: trimmedPath;
-}
-
 function resolveClientUrl(url: string): string {
 	if (/^[a-z][a-z\d+\-.]*:\/\//i.test(url)) return url;
 	if (typeof location === "undefined") return url;
@@ -84,7 +73,7 @@ function isOutcome(value: unknown): value is Outcome {
 	);
 }
 
-/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome. */
+/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome. A mutation is sent under the submission id its call's `context.submission` names, so every retry of one logical submission carries the same id; a call that names none is its own submission. */
 export function createClient<TRouter>(
 	config: ClientConfig,
 ): RouterClient<TRouter> {
@@ -94,11 +83,11 @@ export function createClient<TRouter>(
 	const baseFetch = config.fetch ?? globalThis.fetch;
 	const describe = (path: readonly string[]) => config.schema[path.join(".")];
 
-	const link = new RPCLink({
+	const link = new RPCLink<CallContext>({
 		url: typeof given === "function" ? urlNow : urlNow(),
 		method: (_options, path) =>
 			describe(path)?.kind === "query" ? "GET" : "POST",
-		headers: async (_options, path) => {
+		headers: async (options, path) => {
 			const own =
 				typeof config.headers === "function"
 					? await config.headers()
@@ -110,7 +99,10 @@ export function createClient<TRouter>(
 					? { [SLOTFORM_REVISION_HEADER]: descriptor.revision }
 					: {}),
 				...(descriptor?.kind === "mutation"
-					? { [SLOTFORM_SUBMISSION_HEADER]: crypto.randomUUID() }
+					? {
+							[SLOTFORM_SUBMISSION_HEADER]:
+								options.context.submission ?? crypto.randomUUID(),
+						}
 					: {}),
 			};
 		},
@@ -124,19 +116,11 @@ export function createClient<TRouter>(
 				throw new OutcomeError(outcome);
 			},
 		],
-		fetch: async (request, init) => {
-			const response = await baseFetch(request, {
+		fetch: (request, init) =>
+			baseFetch(request, {
 				...init,
 				credentials: config.credentials ?? "include",
-			});
-			try {
-				captureEntityHeaders(
-					pathKeyFromRequestUrl(request.url, urlNow()),
-					response.headers,
-				);
-			} catch {}
-			return response;
-		},
+			}),
 	});
 
 	const client = createORPCClient<RouterClient<TRouter>>(link);

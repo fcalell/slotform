@@ -17,7 +17,7 @@ import {
 } from "@slotform/ui-core/list-state";
 import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { useWords } from "@slotform/ui-core/react/words";
-import type { Read } from "@slotform/ui-core/read";
+import type { Query } from "@slotform/ui-core/read";
 import { CARD, PRESS_WASH } from "@slotform/ui-core/roster/shared";
 import {
 	TABLE,
@@ -365,7 +365,7 @@ export function Grid(props: {
 	onOpen: ((id: string) => void) | undefined;
 	painted: boolean;
 	busy: boolean;
-	more: Read<unknown> | undefined;
+	more: Query<unknown> | undefined;
 	label: string | undefined;
 	drag: DragSource | undefined;
 	movable: Movable | undefined;

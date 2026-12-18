@@ -1,4 +1,4 @@
-import { useRead } from "@slotform/query/tanstack-query";
+import { useQuery } from "@slotform/query/tanstack-query";
 import { Code } from "@slotform/react-ui/components/code";
 import { Diff } from "@slotform/react-ui/components/diff";
 import { Prose } from "@slotform/react-ui/components/prose";
@@ -7,7 +7,7 @@ import { useRoute } from "@slotform/react-ui/lib/navigate";
 import type { ChipMark, FileItem } from "@slotform/ui-core/descriptors";
 import type { Selection } from "@slotform/ui-core/read";
 import type { AppRouter } from "../../../.slotform/worker";
-import { orpc } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 
 type Deploys = AppRouter["deploys"];
 type OpenDeploy = Deploys["get"]["__output"];
@@ -34,13 +34,13 @@ function lines(from: string, other: string): number {
 	return from ? from.split("\n").filter((line) => !kept.has(line)).length : 0;
 }
 
-export const filesRead = (id: string) => orpc.deploys.files.read({ id });
-export const logRead = (id: string) => orpc.deploys.log.read({ id });
+export const filesRead = (id: string) => api.deploys.files.query({ id });
+export const logRead = (id: string) => api.deploys.log.query({ id });
 
 function useChangedFiles(id: string, named: string | undefined) {
 	const route = useRoute();
 	const files = filesRead(id);
-	const all: readonly ChangedFile[] = useRead(files) ?? [];
+	const all: readonly ChangedFile[] = useQuery(files).data ?? [];
 	const at = Math.max(
 		0,
 		all.findIndex((each) => each.path === named),

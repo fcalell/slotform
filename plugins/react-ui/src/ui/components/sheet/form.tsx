@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { useFrame } from "@slotform/ui-core/react/read";
 import { useTouched } from "@slotform/ui-core/react/touched";
@@ -47,7 +47,7 @@ function SheetForm(props: {
 }
 
 /** A sheet's form, the modal and the docked one's: the sheet's run, which its foot's act and its form's bar share (one act pends at a time, and the dismissal is held while it runs), and the form's rows, its edits dropped as the sheet opens again, on the render that sees it open. */
-export function useSheetForm<P extends ProcedureCall>(
+export function useSheetForm<P extends Mutation>(
 	form: FormProps<P> | undefined,
 	open: boolean,
 	outer: readonly unknown[],

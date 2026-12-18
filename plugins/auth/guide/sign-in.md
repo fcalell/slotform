@@ -1,7 +1,7 @@
 # Sign-in
 
 Email one-time codes are on by default; magic links, OAuth and passkeys are options of `auth()`. A web
-app reads the session and signs in and out through the `orpc.auth.*` procedures
+app reads the session and signs in and out through the `api.auth.*` operations
 ([the web app's calls](#the-web-apps-calls)); Better Auth serves the emailed link's verification,
 OAuth and passkeys under `/api/auth` on the worker.
 
@@ -14,7 +14,8 @@ its first verification. An address with no user signs up when its link is first 
 ```ts
 auth({ magicLink: true }),
 // a web app
-await orpc.auth.signIn.magicLink.call({ email, callbackURL: "/home" });
+const send = useMutation(api.auth.signIn.magicLink.mutation());
+await send({ email, callbackURL: "/home" });
 ```
 
 `callbackURL` is relative or on a trusted origin; the verify redirect refuses any other. A
@@ -75,15 +76,17 @@ whether an address has an account; an OAuth callback redirects with it as `error
 ## The web app's calls
 
 A web app never imports Better Auth's client for what the worker serves as procedures. Each is a
-typed oRPC procedure under `auth`, present while its option is on and a type error to name
+typed operation under `api.auth`, present while its option is on and a type error to name
 otherwise.
 
 ```ts
-const session = useQuery(orpc.auth.session.queryOptions()); // { user, session, ...custom } | null
-await orpc.auth.signIn.sendOtp.call({ email });
-await orpc.auth.signIn.verifyOtp.call({ email, otp });
-await orpc.auth.user.update.call({ name });
-await orpc.auth.signOut.call();
+const session = useQuery(api.auth.session.query()).data; // { user, session, ...custom } | null
+const sendOtp = useMutation(api.auth.signIn.sendOtp.mutation());
+const verifyOtp = useMutation(api.auth.signIn.verifyOtp.mutation());
+const signOut = useMutation(api.auth.signOut.mutation());
+await sendOtp({ email });
+await verifyOtp({ email, otp });
+await signOut();
 ```
 
 | Procedure | Option | Input | Answers |
@@ -126,6 +129,6 @@ server option, scaffolded client and sign-in helpers are
   its procedure is absent from `AppRouter`.
 - Close sign-up with `signUp`, never a `sendOTP` that returns early or a hand-written hook: it
   would leave OAuth open.
-- Read the session through `orpc.auth.session`, never `authClient.useSession()`, in a web app.
+- Read the session through `api.auth.session.query()`, never `authClient.useSession()`, in a web app.
 
 **Check:** `pnpm check` passes, and under `pnpm dev` a sign-in sets the session cookie.

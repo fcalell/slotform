@@ -5,7 +5,7 @@ import { toast } from "@slotform/react-ui/lib/toast";
 import type { Runs } from "@slotform/ui-core/descriptors";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { orpc } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 
 export const Route = createFileRoute("/sign-in")({
 	component: SignIn,
@@ -15,13 +15,14 @@ const EXPIRED =
 	"This sign-in request has expired. Start again from your client.";
 
 function SignIn() {
-	const request = useQuery(orpc.account.request.queryOptions());
-	const sendOtp = useMutation(orpc.auth.signIn.sendOtp.mutationOptions());
+	const request = useQuery(api.account.request.query());
+	const sendOtp = useMutation(api.auth.signIn.sendOtp.mutation());
 	const [sentTo, setSentTo] = useState<string>();
 	const invited = request.data?.email;
-	const banner = request.isError ? (
-		<Banner tone="attention" sentence={EXPIRED} />
-	) : undefined;
+	const banner =
+		request.status === "failed" ? (
+			<Banner tone="attention" sentence={EXPIRED} />
+		) : undefined;
 	if (sentTo !== undefined) {
 		return (
 			<Gate
@@ -29,7 +30,7 @@ function SignIn() {
 				description={["We sent a code to ", { strong: sentTo }]}
 				banner={banner}
 				form={{
-					act: orpc.auth.signIn.verifyOtp,
+					act: api.auth.signIn.verifyOtp.mutation(),
 					given: { email: sentTo },
 					fields: { code: { label: "Code", control: "code" } },
 					submit: { label: "Verify" },
@@ -38,7 +39,7 @@ function SignIn() {
 					{ label: "Back", onAct: () => setSentTo(undefined) },
 					{
 						label: "Resend",
-						onAct: () => sendOtp.mutateAsync({ email: sentTo }),
+						onAct: () => sendOtp({ email: sentTo }),
 					},
 				]}
 			/>
@@ -53,7 +54,7 @@ function SignIn() {
 			description={description}
 			banner={banner}
 			form={{
-				act: orpc.auth.signIn.sendOtp,
+				act: api.auth.signIn.sendOtp.mutation(),
 				values: invited ? { email: invited } : undefined,
 				fields: { email: { label: "Email" } },
 				submit: { label: "Continue" },

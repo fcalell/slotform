@@ -4,6 +4,7 @@ import {
 	type Decision,
 	type decide,
 	type Exposure,
+	type Lifetime,
 	type OperationKind,
 	type Paging,
 	type RefusalError,
@@ -12,12 +13,7 @@ import {
 import type { Operation } from "./types.ts";
 import { ENTITY_NAME_RE } from "./wire.ts";
 
-export {
-	ORG_RULES_PATH,
-	SCOPE_ROUTES_PATH,
-	SLOTFORM_READS_HEADER,
-	SLOTFORM_WRITES_HEADER,
-} from "./wire.ts";
+export { ORG_RULES_PATH, SCOPE_ROUTES_PATH } from "./wire.ts";
 
 function scopeWords(name: string): string {
 	return name
@@ -68,6 +64,7 @@ interface BaseOptions<TEntity extends string = string> {
 	reads?: readonly TEntity[];
 	writes?: readonly TEntity[];
 	repeatable?: true;
+	lifetime?: Lifetime;
 }
 
 export interface ScopeLike<TName extends string = string, TContext = unknown> {
@@ -210,6 +207,12 @@ type Unset = { readonly [unsetMark]: true };
 
 type ExposeOf<O> = O extends { expose: infer E extends Exposure } ? E : object;
 
+type PagingOf<O> = O extends { paginated: "window" }
+	? "window"
+	: O extends { paginated: true }
+		? "cursor"
+		: null;
+
 interface HandlerOptions<TContext, TInput> {
 	input: TInput;
 	context: TContext;
@@ -241,7 +244,8 @@ type QueryTerminal<
 			TInput["scope"],
 			"query",
 			never,
-			ExposeOf<O>
+			ExposeOf<O>,
+			PagingOf<O>
 		>;
 
 type MutationTerminal<
@@ -255,8 +259,9 @@ type MutationTerminal<
 	| { paginated: true | "window" }
 	| { sort: readonly unknown[] }
 	| { reads: readonly unknown[] }
+	| { lifetime: Lifetime }
 	? (
-			correction: "A mutation neither pages nor reads into the cache: drop `paginated`, `sort` and `reads`, or define it with query()",
+			correction: "A mutation neither pages nor reads into the cache: drop `paginated`, `sort`, `reads` and `lifetime`, or define it with query()",
 		) => never
 	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
 			fn: (
@@ -268,7 +273,8 @@ type MutationTerminal<
 			TInput["scope"],
 			"mutation",
 			TDecision,
-			ExposeOf<O>
+			ExposeOf<O>,
+			null
 		>;
 
 export interface OperationBuilder<
@@ -388,6 +394,7 @@ export interface OperationDefinition {
 	readonly repeatable: boolean;
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
+	readonly lifetime: Lifetime;
 	readonly input: z.ZodType | null;
 	readonly output: z.ZodType | null;
 	readonly decision: z.ZodType | null;
@@ -740,6 +747,11 @@ function kindProblems(
 				"a mutation declares `reads`: it names what it changes in `writes`",
 			);
 		}
+		if (opts.lifetime) {
+			problems.push(
+				"a mutation declares `lifetime`: only a query's answer is kept; drop it",
+			);
+		}
 	}
 	return problems;
 }
@@ -764,6 +776,7 @@ function createBuilder(
 			repeatable: declared.opts.repeatable === true,
 			reads: declared.opts.reads ?? [],
 			writes: declared.opts.writes ?? [],
+			lifetime: declared.opts.lifetime ?? "retained",
 			input,
 			output: state.output ? envelope(declared.paging, state.output) : null,
 			decision: state.decision,

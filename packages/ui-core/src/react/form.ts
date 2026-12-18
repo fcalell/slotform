@@ -29,11 +29,10 @@ import {
 	isEmpty,
 	keyedOptions,
 	leftWith,
+	type Mutation,
 	markedRuns,
 	type OutputOf,
 	type PickWords,
-	type ProcedureCall,
-	pathOf,
 	pickWords,
 	readPicked,
 	requiredReason,
@@ -55,11 +54,9 @@ type Values = Readonly<Record<string, unknown>>;
 type Spec = FieldSpec<unknown, Values, Datum<string>>;
 type Choices = Datum<PickOptions<string>>;
 
-interface FormModelBase<P extends ProcedureCall, A> {
-	/** The procedure the form submits: its input schema gives every field its control, its optionality and its issue line. */
-	act: P & {
-		mutationOptions: () => object;
-	};
+interface FormModelBase<P extends Mutation, A> {
+	/** The mutation the form submits, `api.x.create.mutation()`: its input schema gives every field its control, its optionality and its issue line. */
+	act: P;
 	/** The input keys the screen supplies (a scope id, a record id): sent with the input, never drawn. */
 	given?: Partial<InputOf<P>>;
 	/** The fields' first values (a form about a record), a selection paints the controls until its read lands. */
@@ -80,7 +77,7 @@ interface FormModelBase<P extends ProcedureCall, A> {
 
 /** What the form model reads of a form's props: its procedure and its field labels (`fields` or `groups`, never both), `A` the platform's act in its bar and `E` its empty state, which a group takes. */
 export type FormModelProps<
-	P extends ProcedureCall = ProcedureCall,
+	P extends Mutation = Mutation,
 	A = Act,
 	E = never,
 > = FormModelBase<P, A> &
@@ -158,7 +155,7 @@ export interface GroupModel<E> {
 }
 
 /** A form's model: its fields, its bar, its read, the input the fields make now, the reads the bar paints under besides the form's own, and `clear`, which drops the viewer's edits and the refusals they drew. */
-export interface FormModel<P extends ProcedureCall, A, E = never> {
+export interface FormModel<P extends Mutation, A, E = never> {
 	/** Every field in the order it stands. */
 	fields: readonly FieldModel[];
 	/** The props' groups, each with its fields; undefined on a form of `fields`. */
@@ -225,16 +222,14 @@ function naming<T>(where: string, run: () => T): T {
 }
 
 /** The model of a form over its procedure. */
-export function useFormModel<P extends ProcedureCall, A, E = never>(
+export function useFormModel<P extends Mutation, A, E = never>(
 	props: FormModelProps<P, A, E> | undefined,
 	stays: boolean,
 	platform: Pick<ActPlatform, "toast">,
 ): FormModel<P, A, E> | { clear: () => void; fields?: undefined } {
 	const port = usePort();
 	const words = useWords();
-	const send = port.useSend<InputOf<P>, OutputOf<P>>(
-		props?.act.mutationOptions(),
-	);
+	const send = port.useSend<InputOf<P>, OutputOf<P>>(props?.act);
 	const [draft, setDraft] = useState<Edits>({});
 	const now = useRef(draft);
 	useEffect(() => {
@@ -275,7 +270,7 @@ export function useFormModel<P extends ProcedureCall, A, E = never>(
 
 	const { act, given, values, submit, onDone, read } = props;
 	const byField = props.commit === "field";
-	const path = pathOf(act);
+	const { path } = act;
 	const entry = port.schemaOf(path);
 	if (!entry) {
 		throw new Error(`Form: no schema for ${path}; run \`slotform generate\``);

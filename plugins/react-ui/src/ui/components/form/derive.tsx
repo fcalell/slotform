@@ -1,6 +1,6 @@
 import type { Offered } from "@slotform/ui-core/acts";
 import type { PickedFile } from "@slotform/ui-core/descriptors";
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import { groupsOf } from "@slotform/ui-core/pick";
 import { type FieldModel, useFormModel } from "@slotform/ui-core/react/form";
 import { useFrame } from "@slotform/ui-core/react/read";
@@ -32,17 +32,17 @@ interface NoFrame {
 }
 
 /** The derivation of a form over its procedure: its fields, its bar and its read, as the structure a `Form`, a `Gate` or a `Sheet` draws. */
-export function useDerivedForm<P extends ProcedureCall>(
+export function useDerivedForm<P extends Mutation>(
 	props: FormProps<P>,
 	stays: boolean,
 	opens: boolean,
 ): DerivedFrame;
-export function useDerivedForm<P extends ProcedureCall>(
+export function useDerivedForm<P extends Mutation>(
 	props: FormProps<P> | undefined,
 	stays: boolean,
 	opens: boolean,
 ): DerivedFrame | NoFrame;
-export function useDerivedForm<P extends ProcedureCall>(
+export function useDerivedForm<P extends Mutation>(
 	props: FormProps<P> | undefined,
 	stays: boolean,
 	opens: boolean,
@@ -239,7 +239,7 @@ function pickOf(model: FieldModel, field: FieldFacts) {
 }
 
 /** A form that stands on its page (a `Form`, a `Gate`'s): its derivation, its frame over its read, its own touch state and its bar. Outside the package's exports. */
-export function useStandingForm<P extends ProcedureCall>(props: FormProps<P>) {
+export function useStandingForm<P extends Mutation>(props: FormProps<P>) {
 	const { frame: form, outer } = useDerivedForm(props, true, false);
 	const frame = useFrame(form.read);
 	const [touch] = useTouchState();

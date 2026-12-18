@@ -6,7 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import type { AppRouter } from "../../../../.slotform/worker";
 import { act } from "../../lib/act.ts";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/releases")({
 	component: Releases,
@@ -19,11 +19,11 @@ const STAGES: readonly Stage[] = ["review", "staging", "production"];
 function Releases() {
 	const [stage, setStage] = useState<Stage | null>(null);
 	const [q, setQ] = useState("");
-	const quota = orpc.releases.quota.read();
-	const stages = orpc.releases.stages.read();
-	const shipped = orpc.releases.shipped.read();
-	const rolledBack = orpc.releases.rolledBack.read();
-	const releases = orpc.releases.list.read(stage ? { stage } : {});
+	const quota = api.releases.quota.query();
+	const stages = api.releases.stages.query();
+	const shipped = api.releases.shipped.query();
+	const rolledBack = api.releases.rolledBack.query();
+	const releases = api.releases.list.query(stage ? { stage } : {});
 	return (
 		<Pane
 			acts={[

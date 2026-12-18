@@ -9,7 +9,6 @@ export const query = plugin("query", {
 	requires: ["api"],
 
 	dependencies: {
-		"@orpc/tanstack-query": "^1.16.2",
 		"@tanstack/react-query": "^5.107.1",
 	},
 

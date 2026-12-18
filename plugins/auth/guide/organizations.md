@@ -61,7 +61,7 @@ is refused by the server, not the type.
   Better Auth's own endpoints check them.
 - Gate a procedure with `can: [action, resource]`, never by reading `member.role` in the handler.
 - Never read the session's active organization: the organization comes from the scope's input.
-- Delete an organization through `orpc.auth.organization.delete`, which removes its members
+- Delete an organization through `api.auth.organization.delete`, which removes its members
   and invitations first; your tables that reference `organization.id` with
   `onDelete: "cascade"` go with it. A raw `DELETE` fails on the foreign keys.
 - Never call `"all"` a resource or `"manage"` an action: both are wildcards to the ability layer
@@ -78,7 +78,7 @@ answer it with `BAD_REQUEST` whose `data` holds the code `ORGANIZATION_SLUG_RESE
 
 ## The web app's calls
 
-`orpc.auth.organization.*` is the web app's way to manage organizations, members and invitations; each
+`api.auth.organization.*` is the web app's way to manage organizations, members and invitations; each
 needs a session, and a mutation invalidates the queries that read what it writes.
 
 | Procedure | Input | Answers |
@@ -97,9 +97,11 @@ needs a session, and a mutation invalidates the queries that read what it writes
 | `invitations.reject` | `{ invitationId }` | nothing; writes `invitation` |
 
 ```ts
-const organizations = useQuery(orpc.auth.organization.list.queryOptions());
-await orpc.auth.organization.create.call({ name });
-await orpc.auth.organization.invitations.create.call({ email, role: "editor", organizationId });
+const organizations = useQuery(api.auth.organization.list.query()).data;
+const create = useMutation(api.auth.organization.create.mutation());
+const invite = useMutation(api.auth.organization.invitations.create.mutation());
+await create({ name });
+await invite({ email, role: "editor", organizationId });
 ```
 
 Better Auth checks the caller's role against the statements on each call, and a refusal reaches the

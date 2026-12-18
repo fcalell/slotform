@@ -1,5 +1,3 @@
-import { SLOTFORM_READS_HEADER, SLOTFORM_WRITES_HEADER } from "./wire.ts";
-
 export interface Register {}
 
 export type EntityName = Register extends {
@@ -8,9 +6,22 @@ export type EntityName = Register extends {
 	? TEntity
 	: string;
 
-interface EntityEntry {
-	reads: string[];
-	writes: string[];
+/** The scope a read was asked in or a change was made in: the operation's scope key and the id the call carried for it. */
+export interface ScopeOfCall {
+	readonly key: string;
+	readonly id: unknown;
+}
+
+/** What a cached query declares about itself in `meta`: the resources its operation reads and the scope its call was made in. */
+export interface ReadsMeta {
+	readonly reads?: readonly string[];
+	readonly scope?: ScopeOfCall | null;
+}
+
+/** A committed change: the resources its operation declares it writes and the scope it was made in. */
+export interface Change {
+	readonly writes: readonly string[];
+	readonly scope?: ScopeOfCall | null;
 }
 
 export interface InvalidatableQuery {
@@ -24,74 +35,39 @@ export interface InvalidatableQueryClient {
 	}): Promise<void>;
 }
 
-function declaredReads(
-	meta: Record<string, unknown> | undefined,
-): readonly string[] | undefined {
-	const reads = meta?.reads;
-	return Array.isArray(reads) &&
-		reads.every((entity) => typeof entity === "string")
-		? reads
-		: undefined;
+function metaOf(query: InvalidatableQuery): ReadsMeta {
+	return (query.meta ?? {}) as ReadsMeta;
 }
 
-function splitHeaderValue(value: string): string[] {
-	return value
-		.split(",")
-		.map((entity) => entity.trim())
-		.filter((entity) => entity.length > 0);
+function sameScope(
+	read: ScopeOfCall | null | undefined,
+	change: ScopeOfCall | null | undefined,
+): boolean {
+	if (!read || !change || read.key !== change.key) return true;
+	return read.id === change.id;
 }
 
-function pathKeyFromOperationKey(
-	key: readonly unknown[] | undefined,
-): string | undefined {
-	if (!key) return undefined;
-	const path = key[0];
-	if (!Array.isArray(path) || !path.every((seg) => typeof seg === "string")) {
-		return undefined;
-	}
-	return (path as string[]).join("/");
-}
-
-const entries = new Map<string, EntityEntry>();
-
-/** Parses `x-slotform-reads` / `x-slotform-writes` off `headers` for `pathKey`. An absent header leaves that side untouched. */
-export function captureEntityHeaders(pathKey: string, headers: Headers): void {
-	const reads = headers.get(SLOTFORM_READS_HEADER);
-	const writes = headers.get(SLOTFORM_WRITES_HEADER);
-	if (reads === null && writes === null) return;
-
-	const entry = entries.get(pathKey) ?? { reads: [], writes: [] };
-	if (reads !== null) entry.reads = splitHeaderValue(reads);
-	if (writes !== null) entry.writes = splitHeaderValue(writes);
-	entries.set(pathKey, entry);
-}
-
-/** Whether a query's recorded or declared (`meta.reads`) reads meet `writes`. */
+/** Whether a change meets a query: the query reads a resource the change writes, every member of that resource alike, so a list gains a record its filter now matches; a query asked in another id of the change's own scope is not met. */
 export function readsMeet(
-	writes: readonly string[],
+	change: Change,
 ): (query: InvalidatableQuery) => boolean {
-	const writeSet = new Set<string>(writes);
+	const writes = new Set<string>(change.writes);
 	return (query) => {
-		const pathKey = pathKeyFromOperationKey(query.queryKey);
-		const reads =
-			declaredReads(query.meta) ??
-			(pathKey ? entries.get(pathKey)?.reads : undefined);
-		return reads?.some((entity) => writeSet.has(entity)) ?? false;
+		const meta = metaOf(query);
+		return (
+			(meta.reads?.some((entity) => writes.has(entity)) ?? false) &&
+			sameScope(meta.scope, change.scope)
+		);
 	};
 }
 
-/** Invalidates every cached query whose reads meet `writes`; resolves once the active ones have refetched. */
+/** Refreshes every cached query a change meets, for a change the client learned of outside a mutation (a live event); resolves once the active ones have refetched. */
 export function invalidateForWrites(
 	queryClient: InvalidatableQueryClient,
 	writes: readonly EntityName[],
+	scope?: ScopeOfCall | null,
 ): Promise<void> {
-	return queryClient.invalidateQueries({ predicate: readsMeet(writes) });
-}
-
-/** The writes recorded for `mutationKey`'s procedure from its last response; none when nothing was recorded. */
-export function recordedWrites(
-	mutationKey: readonly unknown[] | undefined,
-): readonly string[] {
-	const pathKey = pathKeyFromOperationKey(mutationKey);
-	return (pathKey ? entries.get(pathKey)?.writes : undefined) ?? [];
+	return queryClient.invalidateQueries({
+		predicate: readsMeet({ writes, scope }),
+	});
 }

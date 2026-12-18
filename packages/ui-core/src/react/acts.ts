@@ -13,6 +13,7 @@ import {
 	startAttempt,
 } from "../acts.ts";
 import type { Act } from "../descriptors.ts";
+import type { Mutation } from "../form.ts";
 import {
 	type Datum,
 	type Drawn,
@@ -31,6 +32,16 @@ import { useDrawsFailure, useSelections } from "./read.ts";
 import { usePressed } from "./reason.ts";
 import { OpenedSheet } from "./sheets.ts";
 import { useWords } from "./words.ts";
+
+/** The send of a mutation, `useMutation(api.x.create.mutation())`: its promise resolves with the result, or rejects with the outcome, once the reads its declared writes meet stand refreshed. Sending the same input again after an unknown outcome repeats the same submission rather than making a second. */
+export function useMutation<M extends Mutation>(mutation: M): Send<M> {
+	return usePort().useSend(mutation) as Send<M>;
+}
+
+type Send<M extends Mutation> =
+	M extends Mutation<infer I, infer O>
+		? (...input: undefined extends I ? [input?: I] : [input: I]) => Promise<O>
+		: never;
 
 export interface Draft<T> {
 	/** The value is not here (its read waits, stands still or ended): `value` is the stand-in. */

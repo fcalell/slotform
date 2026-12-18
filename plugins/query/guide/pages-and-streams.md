@@ -6,12 +6,12 @@ and a stream; a route warms them with [preload](./preload.md).
 ## Paginated procedures
 
 A procedure declared `paginated: true` answers `{ data, nextCursor }` and takes `cursor` and
-`limit`. Beside `.read`, its utils have `.pages(input)` (the input without `cursor`), a read of
-`kind: "pages"` whose value is the flat `data` of every page loaded, so it is held and drawn like
+`limit`. Its `query(input)` (the input without `cursor`) is a query of `kind: "pages"`, since the
+declaration says it pages, whose value is the flat `data` of every page loaded, so it is held and drawn like
 any read:
 
 ```tsx
-const deploys = orpc.deploys.list.pages({ limit: 5 });
+const deploys = api.deploys.list.query({ limit: 5 });
 <Pane read={deploys} title="Deploys">
   <List items={deploys} row={{ key: (d) => d.id, title: (d) => d.commit }} />
 </Pane>
@@ -33,11 +33,10 @@ same envelope.
 
 A list of tens of thousands of rows is `paginated: "window"`: the input gains `offset` and `limit`
 (no cursor), the handler answers `{ data, total, offset }`, and `total` is every row the filter
-matches. Its utils have `.window(input)` (the input without `offset`), a read of `kind: "window"`
-whose value is the rows loaded so far; give it to a `Table`:
+matches. Its `query(input)` (the input without `offset`) is a query of `kind: "window"` whose value is the rows loaded so far; give it to a `Table`:
 
 ```tsx
-const requests = orpc.requests.list.window({ q });
+const requests = api.requests.list.query({ q });
 <Table columns={COLUMNS} items={requests} row={{ id: (r) => r.id }} />
 ```
 
@@ -61,8 +60,7 @@ window (or `pages`) read picks the query itself; see `selector()` in `@slotform/
 A read that stays fetching while it writes is `kind: "stream"`: fetching with data is writing,
 not busy. Build one from an async iterable with `streamRead` (`@slotform/query/read`),
 which folds each chunk into the read's value and calls `onDone` with the whole value when the
-stream ends on its own, and hand it to a `Thread`'s `reply`; the oRPC form for a procedure that
-yields is `read(orpc.x.experimental_streamedOptions({ input }), { kind: "stream" })`.
+stream ends on its own, and hand it to a `Thread`'s `reply`.
 
 ```tsx
 const answer = streamRead<string, Turn>({

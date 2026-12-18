@@ -1,15 +1,7 @@
-export const SLOTFORM_READS_HEADER = "x-slotform-reads";
-export const SLOTFORM_WRITES_HEADER = "x-slotform-writes";
-
 export const DISCOVERY = "~operations";
 
 export const SLOTFORM_REVISION_HEADER = "x-slotform-revision";
 export const SLOTFORM_SUBMISSION_HEADER = "x-slotform-submission";
-
-export const SLOTFORM_EXPOSED_HEADERS = [
-	SLOTFORM_READS_HEADER,
-	SLOTFORM_WRITES_HEADER,
-] as const;
 
 export const ENTITY_NAME_RE = /^[A-Za-z0-9_.-]+$/;
 

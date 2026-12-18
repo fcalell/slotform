@@ -1,5 +1,5 @@
 import { preload } from "@slotform/query/preload";
-import { useMutation, useQueryClient } from "@slotform/query/tanstack-query";
+import { useMutation, useRefresh } from "@slotform/query/tanstack-query";
 import { Banner } from "@slotform/react-ui/components/banner";
 import { Form } from "@slotform/react-ui/components/form";
 import { Pane } from "@slotform/react-ui/components/pane";
@@ -7,16 +7,16 @@ import { Section } from "@slotform/react-ui/components/section";
 import { toast } from "@slotform/react-ui/lib/toast";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../../lib/act.ts";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 import { REGIONS } from "../../lib/regions.ts";
 
 export const Route = createFileRoute("/_app/settings")({
 	loader: ({ context }) =>
 		preload(
 			context.queryClient,
-			orpc.settings.general.read(),
-			orpc.devices.list.read(),
-			orpc.webhooks.list.read(),
+			api.settings.general.query(),
+			api.devices.list.query(),
+			api.webhooks.list.query(),
 		),
 	component: Settings,
 });
@@ -38,29 +38,18 @@ const IMAGES = [
 ] as const;
 
 function Settings() {
-	const queryClient = useQueryClient();
-	const workspace = orpc.settings.general.read();
-	const endpoints = orpc.webhooks.list.read();
-	const paired = orpc.devices.list.read();
-	const unpair = useMutation(
-		orpc.devices.unpair.mutationOptions({
-			meta: { skipAutoInvalidation: true },
-			onSuccess: (_none, { name }) =>
-				queryClient.setQueryData(orpc.devices.list.queryKey(), (all) =>
-					all?.filter((each) => each !== name),
-				),
-		}),
-	);
+	const refresh = useRefresh();
+	const workspace = api.settings.general.query();
+	const endpoints = api.webhooks.list.query();
+	const paired = api.devices.list.query();
+	const unpair = useMutation(api.devices.unpair.mutation());
 	return (
 		<Pane
 			acts={[
 				{
 					icon: "RefreshCw",
 					label: "Refresh",
-					onAct: () =>
-						queryClient.invalidateQueries({
-							queryKey: workspace.options.queryKey,
-						}),
+					onAct: () => refresh(workspace),
 				},
 			]}
 		>
@@ -97,7 +86,7 @@ function Settings() {
 				description="How the workspace appears to its members."
 			>
 				<Form
-					act={orpc.settings.save}
+					act={api.settings.save.mutation()}
 					commit="field"
 					values={workspace}
 					submit={{ done: "Settings saved" }}
@@ -115,7 +104,7 @@ function Settings() {
 			</Section>
 			<Section title="Email" description="What the workspace tells you about.">
 				<Form
-					act={orpc.settings.save}
+					act={api.settings.save.mutation()}
 					commit="field"
 					values={{ failed: true, weekly: false, digest: "week", threshold: 5 }}
 					submit={{ done: "Settings saved" }}
@@ -152,7 +141,7 @@ function Settings() {
 								icon: "Unlink" as const,
 								destructive: true,
 								onAct: async () => {
-									await unpair.mutateAsync({ name: device });
+									await unpair({ name: device });
 									toast(`${device} unpaired`);
 								},
 							},
@@ -167,7 +156,7 @@ function Settings() {
 					act={{ label: "Read more", onAct: act }}
 				/>
 				<Form
-					act={orpc.settings.save}
+					act={api.settings.save.mutation()}
 					commit="field"
 					values={{ image: "node-24" }}
 					submit={{ done: "Settings saved" }}

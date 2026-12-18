@@ -2,7 +2,7 @@
 
 A channel read draws a WebSocket channel's data like any other read: a frame holds it, and its
 busy, stale and paused states come with it. `channelRead` from `@slotform/node/live` turns
-one `defineChannel` shape into a `Read`, with a handler per message type that folds the frame
+one `defineChannel` shape into a `Query`, with a handler per message type that folds the frame
 into the current value. The first value a handler returns, the snapshot, makes the read ready.
 
 ```ts

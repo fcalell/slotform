@@ -5,7 +5,7 @@ import {
 	Unreached,
 	wasDrawn,
 } from "@slotform/ui-core/acts";
-import { dev, type Read } from "@slotform/ui-core/read";
+import { dev, type Query } from "@slotform/ui-core/read";
 import {
 	hashKey,
 	type MutationCache,
@@ -37,6 +37,17 @@ export function refusal(error: unknown): string | undefined {
 	if (first) return first.message;
 	const text = outcome.refusal.message.trim();
 	return text === "" ? undefined : asSentence(text);
+}
+
+/** Whether a mutation that threw may have applied: its request may have reached the server and no outcome said otherwise (lost connection, `applied`, `unknown`). A refusal, a failure before the handler, a decision and a send that never left say it did not. */
+export function mayHaveApplied(error: unknown): boolean {
+	if (error instanceof Unreached) return false;
+	const outcome = outcomeOf(error);
+	return (
+		outcome === null ||
+		outcome.status === "applied" ||
+		outcome.status === "unknown"
+	);
 }
 
 export function retries(error: unknown): boolean {
@@ -83,7 +94,7 @@ export function watchActs(cache: MutationCache): () => void {
 
 export function whenReconciled(
 	cache: QueryCache,
-	reads: readonly Read<unknown>[],
+	reads: readonly Query<unknown>[],
 	since: number,
 ): Promise<void> {
 	const watching = reads.filter((r) => r.kind !== "stream");

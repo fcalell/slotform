@@ -5,11 +5,11 @@ import { Gate } from "@slotform/react-ui/components/gate";
 import { Section } from "@slotform/react-ui/components/section";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../lib/act.ts";
-import { orpc } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 
 export const Route = createFileRoute("/connect")({
 	loader: ({ context }) =>
-		preload(context.queryClient, orpc.workspaces.list.read()),
+		preload(context.queryClient, api.workspaces.list.query()),
 	component: Connect,
 });
 
@@ -17,14 +17,14 @@ const EXPIRED =
 	"This connection request has expired. Start it again from your client.";
 
 function Connect() {
-	const request = useQuery(orpc.account.request.queryOptions());
-	const workspaces = orpc.workspaces.list.read();
+	const request = useQuery(api.account.request.query());
+	const workspaces = api.workspaces.list.query();
 	return (
 		<Gate
 			step={{ at: 1, of: 2 }}
 			title="Choose a workspace"
 			banner={
-				request.isError ? (
+				request.status === "failed" ? (
 					<Banner tone="attention" sentence={EXPIRED} />
 				) : undefined
 			}

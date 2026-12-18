@@ -27,11 +27,8 @@ import type { Operation } from "../types.ts";
 import {
 	DISCOVERY,
 	listenerOrigin,
-	SLOTFORM_EXPOSED_HEADERS,
-	SLOTFORM_READS_HEADER,
 	SLOTFORM_REVISION_HEADER,
 	SLOTFORM_SUBMISSION_HEADER,
-	SLOTFORM_WRITES_HEADER,
 } from "../wire.ts";
 import { ipLimited, ORIGINS_VAR } from "./guards.ts";
 import { createMcpEndpoint, createMcpRoute } from "./mcp.ts";
@@ -398,23 +395,12 @@ function createAppBuilder<
 					.route({ method: definition.kind === "query" ? "GET" : "POST" })
 					.handler(async ({ context, input }) => {
 						const headers = context.reqHeaders as Headers;
-						const outcome = await executor.execute(name, input, {
+						return executor.execute(name, input, {
 							context,
 							via: "client",
 							revision: headers.get(SLOTFORM_REVISION_HEADER),
 							submission: headers.get(SLOTFORM_SUBMISSION_HEADER),
 						});
-						const resHeaders = context.resHeaders as Headers;
-						if (definition.reads.length > 0) {
-							resHeaders.set(SLOTFORM_READS_HEADER, definition.reads.join(","));
-						}
-						if (definition.writes.length > 0) {
-							resHeaders.set(
-								SLOTFORM_WRITES_HEADER,
-								definition.writes.join(","),
-							);
-						}
-						return outcome;
 					});
 			}
 
@@ -444,7 +430,6 @@ function createAppBuilder<
 							return allowed.includes(requestOrigin) ? requestOrigin : null;
 						},
 						credentials: true,
-						exposeHeaders: [...SLOTFORM_EXPOSED_HEADERS],
 					}),
 				);
 			}

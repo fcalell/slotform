@@ -5,7 +5,7 @@ import type {
 	MessageDetail,
 	Runs,
 } from "@slotform/ui-core/descriptors";
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import { PAINT_TURNS } from "@slotform/ui-core/paint";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import {
@@ -94,10 +94,7 @@ export interface MessageRegions<T> {
 }
 
 /** A conversation: its messages from items, over the input that adds to it. */
-export type ThreadProps<
-	T = unknown,
-	P extends ProcedureCall = ProcedureCall,
-> = Closed & {
+export type ThreadProps<T = unknown, P extends Mutation = Mutation> = Closed & {
 	/** The items the messages draw, oldest first: constants, or a selection, which paints two turns until its read lands, an ask of yours over the other author's reply (`PAINT_TURNS`). */
 	items: Datum<readonly T[]>;
 	/** The `Message` regions. */
@@ -276,7 +273,7 @@ function tailOf<T>(
 }
 
 /** The messages, a log region so an arriving one is announced, a sections gap apart, one rung above a reply's block gap, and the input a sections gap under them. */
-export function Thread<T, P extends ProcedureCall = ProcedureCall>(
+export function Thread<T, P extends Mutation = Mutation>(
 	props: ThreadProps<T, P>,
 ) {
 	const { sheet } = props;

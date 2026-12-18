@@ -4,7 +4,7 @@ A `Form` (`components/form`) takes the procedure it submits and the labels of th
 
 ```tsx
 <Form
-  act={orpc.requests.submit}
+  act={api.requests.submit.mutation()}
   given={{ organizationId: organization.id }}
   fields={{
     title: { label: "What should change?" },
@@ -83,7 +83,7 @@ A procedure whose input is a union of objects told apart by one key (`z.discrimi
 
 ```tsx
 <Form
-  act={orpc.requests.change}
+  act={api.requests.change.mutation()}
   fields={{
     into: { label: "Add to", control: "segments", options: [{ value: "draft", label: "My draft" }, { value: "new", label: "A new request" }] },
     requestId: { label: "Draft", options: drafts },

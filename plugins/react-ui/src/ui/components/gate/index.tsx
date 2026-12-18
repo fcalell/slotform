@@ -1,7 +1,7 @@
 import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { LinkAct, Run, Runs } from "@slotform/ui-core/descriptors";
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import {
 	GATE,
 	GATE_COLUMN,
@@ -39,8 +39,7 @@ const COLUMN_TOUCH = "touch:my-0";
 const STACK = "flex flex-col";
 
 /** A page outside the shell: what the product is, where the flow stands, what this step is. */
-export interface GateProps<P extends ProcedureCall = ProcedureCall>
-	extends Closed {
+export interface GateProps<P extends Mutation = Mutation> extends Closed {
 	/** A `Banner` standing in the step under the title and description, before the body, at the column's width: a verdict stands with the content it is about. */
 	banner?: ReactNode;
 	/** The page's one `h1` (a short phrase; wraps). */
@@ -70,7 +69,7 @@ function GateStep(props: { fresh: boolean; children: ReactNode }) {
 	);
 }
 
-function GateForm<P extends ProcedureCall>(props: { form: FormProps<P> }) {
+function GateForm<P extends Mutation>(props: { form: FormProps<P> }) {
 	const { form, frame, touch, bar, guards } = useStandingForm(props.form);
 	const fieldless =
 		form.groups === undefined &&
@@ -103,7 +102,7 @@ function GateForm<P extends ProcedureCall>(props: { form: FormProps<P> }) {
 }
 
 /** A root container for a page outside the shell (sign-in, a consent step): one centred column at the `auth` width on the surface. */
-export function Gate<P extends ProcedureCall = ProcedureCall>({
+export function Gate<P extends Mutation = Mutation>({
 	title,
 	description,
 	step,

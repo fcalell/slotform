@@ -7,6 +7,9 @@ export type OperationKind = "query" | "mutation";
 /** How a query pages its rows: a cursor over a stable order, or a window of offsets over a counted result. */
 export type Paging = "cursor" | "window";
 
+/** How long a client may keep a query's answer: `retained` (the default) keeps it cached after its last observer leaves and draws it again while a refresh runs or fails; `observed` serves only the observers it was fetched for, is never preloaded or kept for a later visit, and is cleared when its last observer leaves, the connection drops or a refresh fails. */
+export type Lifetime = "retained" | "observed";
+
 /** The adapters an operation can be exposed through: the generated client (and the CLI, which calls the same endpoint) and MCP. */
 export type Adapter = "client" | "mcp";
 
@@ -100,7 +103,7 @@ export interface OperationInfo {
 	readonly repeatable: boolean;
 }
 
-/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema, kind, scope key, paging, repeatability, exposure, and the revision a submission must match. Holds no handler, credential or grant. */
+/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema, kind, scope key, paging, repeatability, the resources a query reads and a mutation writes, a query's lifetime, exposure, and the revision a submission must match. Holds no handler, credential or grant. */
 export interface OperationDescriptor {
 	readonly kind: OperationKind;
 	readonly summary: string | null;
@@ -110,6 +113,9 @@ export interface OperationDescriptor {
 	readonly scope: string | null;
 	readonly paging: Paging | null;
 	readonly repeatable: boolean;
+	readonly reads: readonly string[];
+	readonly writes: readonly string[];
+	readonly lifetime: Lifetime;
 	readonly expose: Exposure;
 	readonly revision: string;
 }

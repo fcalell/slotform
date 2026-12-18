@@ -165,7 +165,9 @@ function today(time: string): string {
 	return at.toISOString();
 }
 
-const TURNS: Turn[] = [
+const paired = new Set(["Ana's Pixel 9"]);
+
+const turns: Turn[] = [
 	{
 		id: "t1",
 		author: "system",
@@ -406,7 +408,17 @@ export default defineFixtures<AppRouter>(
 			],
 			verify: () => null,
 		},
-		assistant: { history: () => TURNS },
+		assistant: {
+			history: () => [...turns],
+			say: (said) => {
+				turns.push({
+					...said,
+					id: `s${turns.length + 1}`,
+					at: new Date().toISOString(),
+				});
+				return null;
+			},
+		},
 		tasks: {
 			list: () => [
 				{
@@ -472,8 +484,11 @@ export default defineFixtures<AppRouter>(
 			],
 		},
 		devices: {
-			list: () => ["Ana's Pixel 9"],
-			unpair: () => null,
+			list: () => [...paired],
+			unpair: ({ name }) => {
+				paired.delete(name);
+				return null;
+			},
 		},
 		account: {
 			request: () => ({ email: "ana@acme.dev" }),

@@ -12,7 +12,7 @@ import {
 	combine,
 	isStandIn,
 	placeholderData,
-	type Read,
+	type Query,
 	type Selection,
 } from "@slotform/ui-core/read";
 import { read } from "./read.ts";
@@ -96,7 +96,7 @@ function orgRulesQueryKey(organizationId: string) {
 
 export function orgRules(
 	organizationId: string | undefined,
-): Read<PackedRulesLike> {
+): Query<PackedRulesLike> {
 	return read<PackedRulesLike>({
 		queryKey: orgRulesQueryKey(organizationId ?? ""),
 		queryFn: () => fetchOrgRules(organizationId ?? ""),

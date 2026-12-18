@@ -1,6 +1,6 @@
 import type { Reach } from "@slotform/query/acts";
 import { read } from "@slotform/query/read";
-import type { Read } from "@slotform/ui-core/read";
+import type { Query } from "@slotform/ui-core/read";
 import { createStore } from "@slotform/ui-core/store";
 import type { z } from "zod";
 import type { ChannelDef, ClientFrame, MessageSchemas } from "../ws/index.ts";
@@ -34,7 +34,7 @@ export interface WsClient {
 	): Subscription<C>;
 	reconnect(): void;
 	close(): void;
-	readonly connection: Read<Connection>;
+	readonly connection: Query<Connection>;
 }
 
 interface LiveSubscription {

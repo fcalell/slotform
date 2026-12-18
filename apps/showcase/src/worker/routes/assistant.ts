@@ -1,4 +1,4 @@
-import { query } from "virtual:slotform-operations";
+import { mutation, query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 
 const turn = z.object({
@@ -13,6 +13,10 @@ export const assistant = {
 	history: query({ expose: { client: true }, reads: ["turns"] })
 		.output(z.array(turn))
 		.run(() => []),
+
+	say: mutation({ expose: { client: true }, writes: ["turns"] })
+		.input(turn.pick({ author: true, body: true, deploy: true }))
+		.run(() => undefined),
 };
 
 export const tasks = {

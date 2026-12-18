@@ -4,7 +4,7 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../../lib/act.ts";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/projects")({
 	loader: ({ context }) =>
@@ -19,7 +19,7 @@ const STAGES = [
 ] as const;
 
 const projectsOf = (stage: (typeof STAGES)[number]["stage"]) =>
-	orpc.projects.list.read({ stage });
+	api.projects.list.query({ stage });
 
 function Stage(props: { stage: (typeof STAGES)[number] }) {
 	const { stage, title } = props.stage;

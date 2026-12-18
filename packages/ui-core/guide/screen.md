@@ -22,7 +22,7 @@ Use `node_modules/@slotform/react-ui/guide/rules.md` for web components and [voi
 ## 4. Compose
 
 ```tsx
-const projects = orpc.projects.list.read();
+const projects = api.projects.list.query();
 
 <Section
   title="Active"

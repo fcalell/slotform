@@ -22,7 +22,6 @@
 		"@slotform/screens": "workspace:*",
 		"@slotform/vite": "workspace:*",
 		"@slotform/ui-core": "workspace:*",
-		"@orpc/tanstack-query": "^1.16.2",
 		"@tanstack/react-query": "^5.107.1",
 		"@tanstack/react-router": "^1.170.46",
 		"react": "^19.3.1",

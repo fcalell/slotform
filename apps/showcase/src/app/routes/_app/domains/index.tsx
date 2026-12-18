@@ -4,16 +4,16 @@ import { Section } from "@slotform/react-ui/components/section";
 import { toast } from "@slotform/react-ui/lib/toast";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../../../lib/act.ts";
-import { orpc } from "../../../lib/api.ts";
+import { api } from "../../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/domains/")({
 	loader: ({ context }) =>
-		preload(context.queryClient, orpc.domains.list.read()),
+		preload(context.queryClient, api.domains.list.query()),
 	component: Domains,
 });
 
 function Domains() {
-	const domains = orpc.domains.list.read();
+	const domains = api.domains.list.query();
 	return (
 		<Pane
 			acts={[{ icon: "Plus", label: "Add domain", onAct: act }]}

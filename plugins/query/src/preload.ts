@@ -14,6 +14,7 @@ export function preload(
 		const options = queryOptionsOf(r);
 		if (
 			r.kind === "stream" ||
+			options.meta?.lifetime === "observed" ||
 			options.queryFn === skipToken ||
 			options.enabled === false
 		) {

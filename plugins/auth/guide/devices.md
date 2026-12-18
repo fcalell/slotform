@@ -12,7 +12,7 @@ auth({ organization: true, devices: true }),
 export * from "@slotform/auth/schema/devices"; // the device key table
 ```
 
-**Check:** `slotform generate`, `slotform db generate`, then `orpc.auth.devices.list` answers `[]`.
+**Check:** `slotform generate`, `slotform db generate`, then `api.auth.devices.list.query()` answers `[]`.
 
 ## The member's calls
 

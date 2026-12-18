@@ -513,7 +513,7 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 	};
 }
 
-/** The shape of a window read `windowQueue` walks: its page at an offset (a `Read`, from the `api` plugin, of a `paginated: "window"` procedure). */
+/** The shape of a window read `windowQueue` walks: its page at an offset (a `Query` of a windowed query, `api.x.list.query(input)`). */
 export interface WindowRead {
 	readonly page?: (
 		offset: number,

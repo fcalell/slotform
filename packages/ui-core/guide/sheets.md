@@ -13,12 +13,12 @@ running `onAct`. The two are exclusive and the types forbid both: an act that op
 
 ```tsx
 function InviteSheet(props: { organizationId: string }) {
-  const organization = orpc.organizations.get.read({ id: props.organizationId });
+  const organization = api.organizations.get.query({ id: props.organizationId });
   return (
     <ActSheet
       title="Invite members"
       read={organization}
-      form={{ act: orpc.members.invite, given: { organizationId: props.organizationId }, fields: { email: { label: "Email" } } }}
+      form={{ act: api.members.invite.mutation(), given: { organizationId: props.organizationId }, fields: { email: { label: "Email" } } }}
     />
   );
 }
@@ -38,7 +38,7 @@ A sheet closes when:
 - it is dismissed (Escape, a press outside, the close act, Cancel);
 - its `submit` act or its `form` resolves; the `submit` takes the same `confirm`, `done` and `to`;
 - an act inside it with `close: true` resolves, an act that ends the task without being its submit
-  (`{ label: "Clear value", onAct: () => clear.mutateAsync({ id }), close: true }`);
+  (`{ label: "Clear value", onAct: () => clear({ id }), close: true }`);
 - the location changes (an act's `to`, a link, back): every sheet drawn over the location left
   closes, so an act inside a sheet that goes elsewhere ("Open incident", `to` the new record) leaves
   no sheet over the page it opens. A sheet opened once the new location is drawn stays open: a

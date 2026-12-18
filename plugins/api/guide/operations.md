@@ -21,7 +21,7 @@ change: procedure({
 
 - **Kind.** End with `.query()` only for a proven read; anything that changes state, starts
   work, issues a credential or records evidence ends with `.mutation()`. A query with `writes`
-  or `repeatable`, and a mutation with `paginated`, `sort` or `reads`, is a type error and a
+  or `repeatable`, and a mutation with `paginated`, `sort`, `reads` or `lifetime`, is a type error and a
   generation diagnostic naming the operation.
 - **Exposure.** `expose: { client: true }` serves it to the client and the CLI,
   `{ mcp: true }` (with `summary`) to MCP. None is internal: only direct calls reach it, and its

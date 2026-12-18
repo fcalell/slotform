@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import { groupKey, type ProcedureCall } from "@slotform/ui-core/form";
+import { groupKey, type Mutation } from "@slotform/ui-core/form";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import type { FormModel } from "@slotform/ui-core/react/form";
@@ -55,7 +55,7 @@ interface FormGroup {
 }
 
 type FormBar = ActionBarProps &
-	Pick<NonNullable<FormModel<ProcedureCall, Act>["bar"]>, "onBlocked">;
+	Pick<NonNullable<FormModel<Mutation, Act>["bar"]>, "onBlocked">;
 
 interface FormBase extends Closed {
 	/** The acts that close the form, its last row under a hairline; the bar's filled act submits the form. */

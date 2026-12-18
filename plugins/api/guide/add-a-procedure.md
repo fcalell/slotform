@@ -36,7 +36,7 @@ Call it through the typed client, as a query or a mutation; the cache invalidate
 `writes` on its own. Page: [client](./client.md).
 
 ```tsx
-const rename = useMutation(orpc.projects.rename.mutationOptions());
+const rename = useMutation(api.projects.rename.mutation());
 ```
 
 **Check:** `pnpm check` passes, and the call answers under `pnpm dev`.

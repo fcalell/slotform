@@ -8,7 +8,7 @@ gets the app's query client in its `context`. Write each handle once, as a funct
 both the loader and the component call, so the key is the same:
 
 ```tsx
-const project = (id: string) => orpc.projects.get.read({ id });
+const project = (id: string) => api.projects.get.query({ id });
 export const Route = createFileRoute("/projects/$projectId")({
   loader: ({ context, params }) => preload(context.queryClient, project(params.projectId)),
   component: () => <ProjectPane id={Route.useParams().projectId} />,
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/projects/$projectId")({
 `preload(client, ...selections)` starts each distinct read and returns at once, so navigation is never held;
 the component builds its own handle and draws what landed, or paints and settles if it is still in
 flight. A fresh read costs no request (`staleTime` decides), a `pages` read fetches its first page,
-and a failed prefetch is dropped. Streams, idle reads (`skipToken`, `enabled: false`) and reads
+and a failed prefetch is dropped. Streams, queries declared `lifetime: "observed"`, idle reads (`skipToken`, `enabled: false`) and reads
 whose input comes from another read's data are not preloaded. It warms the client it is given: on
 the web the router's `context` carries the one `QueryProvider` holds, and on the phone a route
 file exports `preload(client, params)`, and a press-in on a row, link, stat or fact that opens the

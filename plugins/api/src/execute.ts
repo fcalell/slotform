@@ -147,6 +147,9 @@ export function descriptorOf(
 		scope: definition.scope,
 		paging: definition.paging,
 		repeatable: definition.repeatable,
+		reads: definition.reads,
+		writes: definition.writes,
+		lifetime: definition.lifetime,
 		expose: definition.expose,
 		revision: fnv1a64(
 			canonical({ kind: definition.kind, scope: definition.scope, input }),

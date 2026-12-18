@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import { BACK_GLYPH } from "@slotform/ui-core/list-state";
 import {
 	TouchedContext,
@@ -48,7 +48,7 @@ const FOOT_ROW =
 	"flex items-center justify-end touch:flex-col touch:items-stretch";
 const COLUMN = "max-w-measure touch:max-w-none";
 
-interface SheetDockedProps<P extends ProcedureCall = ProcedureCall>
+interface SheetDockedProps<P extends Mutation = Mutation>
 	extends Pick<
 		SheetProps<P>,
 		"open" | "onClose" | "title" | "description" | "back" | "submit" | "form"
@@ -58,7 +58,7 @@ interface SheetDockedProps<P extends ProcedureCall = ProcedureCall>
 }
 
 /** A `Sheet` a Thread or a Pane draws in its foot: no scrim, portal or dialog, the foot's raised cell its surface. */
-export function SheetDocked<P extends ProcedureCall>({
+export function SheetDocked<P extends Mutation>({
 	open,
 	onClose,
 	title,
