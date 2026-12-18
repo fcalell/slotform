@@ -12,8 +12,8 @@ export interface ReadPort {
 	ensurePages: (read: Read<unknown>, pages: readonly number[]) => Promise<void>;
 	/** Loads the window read's page past its reach and draws it, keeping every page below; rejects when it failed. */
 	extend: (read: Read<unknown>) => Promise<void>;
-	/** Resolves once the fetches of these reads are over. */
-	settled: (reads: readonly Read<unknown>[]) => Promise<void>;
+	/** Resolves once these reads stand reconciled with a write sent at `since`: each one's fetch is over and, where it was fetched again since, it answered; a refresh that failed waits for the read's next answer, since the write stands while the read is stale. */
+	reconciled: (reads: readonly Read<unknown>[], since: number) => Promise<void>;
 	/** Calls an act's `onAct` and returns what it returns; in dev, names a mutation the call started and returned no promise for. */
 	act: (onAct: () => unknown) => unknown;
 	/** The binding's own context around a tree drawn outside its provider (a native sheet's portal). */
@@ -43,7 +43,7 @@ const UNBOUND: ReadPort = {
 	retry: (read) => unbound(`The read ${read.key}`),
 	ensurePages: (read) => unbound(`The read ${read.key}`),
 	extend: (read) => unbound(`The read ${read.key}`),
-	settled: (reads) => {
+	reconciled: (reads) => {
 		const [first] = reads;
 		return first ? unbound(`The read ${first.key}`) : Promise.resolve();
 	},

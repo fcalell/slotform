@@ -55,6 +55,12 @@ function draftFor<T>(
 	return draft && draft.key === key ? draft : null;
 }
 
+interface Intent<T> extends Kept<T> {
+	seq: number;
+}
+
+const NO_INTENTS: readonly Intent<never>[] = [];
+
 export function useDraft<T>(
 	value: Datum<T>,
 	failed: (error: unknown) => void,
@@ -63,30 +69,33 @@ export function useDraft<T>(
 	const [drawn] = useSelections([value] as const);
 	const key = readKey(value);
 	const [kept, setKept] = useState<Kept<T> | null>(null);
-	const [held, setHeld] = useState<Kept<T> | null>(null);
+	const [intents, setIntents] = useState<readonly Intent<T>[]>(NO_INTENTS);
 	const latest = useRef(0);
 	const liveKept = draftFor(kept, key);
-	const liveHeld = draftFor(held, key);
 	if (kept && !liveKept) setKept(null);
-	if (held && !liveHeld) setHeld(null);
-	const live = liveHeld ?? liveKept;
+	if (intents.some((intent) => intent.key !== key)) {
+		setIntents(intents.filter((intent) => intent.key === key));
+	}
+	const live = intents.findLast((intent) => intent.key === key) ?? liveKept;
 	const change = (next: T, save?: () => unknown): Promise<void> | undefined => {
 		const seq = ++latest.current;
+		const since = Date.now();
 		const saving = save && port.act(save);
 		if (!isThenable(saving)) {
-			setHeld(null);
+			setIntents(NO_INTENTS);
 			if (key !== undefined) setKept({ key, value: next });
 			return undefined;
 		}
 		setKept(null);
-		setHeld({ key, value: next });
-		keepSave(saving, readsOf(value), port.settled, {
-			latest: () => seq === latest.current,
-			release: () => setHeld(null),
+		setIntents((all) => [...all, { seq, key, value: next }]);
+		const reads = readsOf(value);
+		keepSave(saving, () => port.reconciled(reads, since), {
+			release: () =>
+				setIntents((all) => all.filter((intent) => intent.seq > seq)),
 			rollback: (error) => {
-				setHeld(null);
+				setIntents((all) => all.filter((intent) => intent.seq !== seq));
 				drew(error);
-				failed(error);
+				if (seq === latest.current) failed(error);
 			},
 		});
 		return Promise.resolve(saving).then(

@@ -28,7 +28,7 @@ import {
 	refusal,
 	retries,
 	watchActs,
-	whenSettled,
+	whenReconciled,
 } from "@slotform/query/acts";
 import { listenQueries } from "@slotform/query/listen";
 import {
@@ -189,8 +189,8 @@ function readPort(client: QueryClient): ReadPort {
 		extend(read) {
 			return extendWindow(client, read);
 		},
-		settled(reads) {
-			return whenSettled(client.getQueryCache(), reads);
+		reconciled(reads, since) {
+			return whenReconciled(client.getQueryCache(), reads, since);
 		},
 		act(onAct) {
 			return heldAct(client.getMutationCache(), onAct);

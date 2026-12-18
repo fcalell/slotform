@@ -5,7 +5,6 @@ import {
 	endedReason,
 	type Fielded,
 	lift,
-	type Read,
 } from "./read.ts";
 import { ACT_TEXT, type ActText } from "./reason.ts";
 import type { Words } from "./tokens.ts";
@@ -120,24 +119,10 @@ export function startAttempt<K>(
 
 export function keepSave(
 	save: PromiseLike<unknown>,
-	reads: readonly Read<unknown>[],
-	settled: (reads: readonly Read<unknown>[]) => Promise<void>,
-	to: {
-		latest: () => boolean;
-		release: () => void;
-		rollback: (error: unknown) => void;
-	},
+	reconciled: () => Promise<void>,
+	to: { release: () => void; rollback: (error: unknown) => void },
 ): void {
-	save.then(
-		() =>
-			settled(reads).then(() => {
-				if (to.latest()) to.release();
-			}),
-		(error) => {
-			if (to.latest()) to.rollback(error);
-			else drew(error);
-		},
-	);
+	save.then(() => reconciled().then(to.release), to.rollback);
 }
 
 export class Unreached extends Error {
