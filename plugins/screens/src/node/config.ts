@@ -13,6 +13,8 @@ import {
 
 export const FIXTURES = "src/app/fixtures.ts";
 
+export const PLAYS = "src/app/plays.ts";
+
 const ident = (name: string): TsExpression => ({ kind: "identifier", name });
 
 const configDir: TsExpression = {
@@ -59,6 +61,7 @@ function hosted(values: ViteConfigValues): ViteConfigValues {
 export function renderScreensConfig(values: ScreensConfigValues): string {
 	const props = literalToProps({
 		fixtures: `../${FIXTURES}`,
+		plays: `../${PLAYS}`,
 		routesDir: `../${values.routesDir}`,
 		entryImports: values.entryImports.flatMap((spec) =>
 			"sideEffect" in spec ? [spec.source] : [],

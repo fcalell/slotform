@@ -27,7 +27,7 @@ type NamesOf<Id extends string> = Id extends `${string}$${infer Rest}`
 	? ParamName<Rest> | NamesOf<Rest>
 	: never;
 
-type RouteId = string extends keyof RegisteredRouter["routesById"]
+export type RouteId = string extends keyof RegisteredRouter["routesById"]
 	? string
 	: Extract<keyof RegisteredRouter["routesById"], `/${string}`>;
 

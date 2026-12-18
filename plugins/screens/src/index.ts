@@ -11,6 +11,7 @@ import { startBrowser, stopBrowser } from "./node/browser.ts";
 import { findChrome } from "./node/chrome.ts";
 import {
 	FIXTURES,
+	PLAYS,
 	renderScreensConfig,
 	renderStorybookMain,
 	renderVitestConfig,
@@ -271,6 +272,7 @@ export const screens = plugin("screens", {
 				root: ctx.cwd,
 				routes: join(ctx.cwd, dir),
 				fixtures: join(ctx.cwd, FIXTURES),
+				plays: join(ctx.cwd, PLAYS),
 				previewGlobals: await ctx.resolve(self.slots.previewGlobals),
 			});
 		}),

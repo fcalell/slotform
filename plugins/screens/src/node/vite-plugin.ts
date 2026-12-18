@@ -9,6 +9,7 @@ import { syncStories } from "./stories.ts";
 export interface ScreensModuleOptions {
 	slotformDir: string;
 	fixtures: string;
+	plays: string;
 	entryImports: string[];
 	routerBindings: NamedImport[];
 	routerContext: NamedImport | null;
@@ -28,6 +29,7 @@ function fromSlotform(slotformDir: string, specifier: string): string {
 function screensModule(options: ScreensModuleOptions): string {
 	const { slotformDir, routerContext } = options;
 	const fixtures = join(slotformDir, options.fixtures);
+	const plays = join(slotformDir, options.plays);
 	const bindings = options.routerBindings.map(
 		(binding, index) =>
 			`import { ${binding.name} as bind${index} } from ${JSON.stringify(fromSlotform(slotformDir, binding.source))};`,
@@ -52,8 +54,11 @@ function screensModule(options: ScreensModuleOptions): string {
 		existsSync(fixtures)
 			? `import fixtures from ${JSON.stringify(fixtures)};`
 			: "const fixtures = undefined;",
+		existsSync(plays)
+			? `import plays from ${JSON.stringify(plays)};`
+			: "const plays = undefined;",
 		"",
-		"export { fixtures, routeTree };",
+		"export { fixtures, plays, routeTree };",
 		`export const prefixes = ${JSON.stringify(options.prefixes)};`,
 		`export const rpcPrefix = ${JSON.stringify(options.rpcPrefix)};`,
 		`export const previewGlobals = ${JSON.stringify(options.previewGlobals)};`,
@@ -130,6 +135,7 @@ export function screensPlugin(options: ScreensPluginOptions): Plugin {
 							root: join(options.slotformDir, ".."),
 							routes,
 							fixtures: resolve(options.slotformDir, options.fixtures),
+							plays: resolve(options.slotformDir, options.plays),
 							previewGlobals: options.previewGlobals,
 						}),
 					)
