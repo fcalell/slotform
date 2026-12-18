@@ -36,7 +36,7 @@ import {
 	seedDeletes,
 } from "./node/seed.ts";
 import { migrationStatus } from "./node/status.ts";
-import { dbOptionsSchema } from "./types.ts";
+import { type DbOptions, dbOptionsSchema } from "./types.ts";
 
 const SCHEMA_IMPORT: TsImportSpec = {
 	source: "../src/schema/index.ts",
@@ -53,6 +53,24 @@ function withReexports(template: string, modules: string[]): string {
 	const end = template.indexOf("\n\n");
 	const lines = modules.map((m) => `export * from "${m}";`).join("\n");
 	return `${template.slice(0, end)}\n\n${lines}${template.slice(end)}`;
+}
+
+const TARGET: Record<DbOptions["dialect"], { plugin: string; runs: string }> = {
+	d1: { plugin: "cloudflare", runs: "on a Cloudflare Worker" },
+	sqlite: { plugin: "node", runs: "on a Node server" },
+};
+
+function assertDialectTarget(
+	dialect: DbOptions["dialect"],
+	has: (plugin: string) => boolean,
+): void {
+	const target = TARGET[dialect];
+	if (has(target.plugin)) return;
+	const other = dialect === "d1" ? "sqlite" : "d1";
+	throw new SlotformError(
+		`db({ dialect: "${dialect}" }) needs a server that runs ${target.runs}, and this app has no ${target.plugin}() plugin${has(TARGET[other].plugin) ? `: its ${TARGET[other].plugin}() server takes db({ dialect: "${other}" })` : ""}.`,
+		"DB_DIALECT_TARGET",
+	);
 }
 
 const d1Only = (command: string): string =>
@@ -473,6 +491,7 @@ export const db = plugin("db", {
 
 			api.slots.pluginRuntimes.contribute(
 				async (ctx): Promise<PluginRuntimeEntry> => {
+					assertDialectTarget(self.options.dialect, ctx.has);
 					const hasSchema = await ctx.fileExists("src/schema");
 					const schema: Record<string, TsExpression> = hasSchema
 						? { schema: { kind: "identifier", name: "schema" } }
