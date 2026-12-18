@@ -306,7 +306,7 @@ if (record !== undefined) {
 			`the registry holds ${present.length} of ${names.length} packages at v${at} and this checkout has no proof of the artifacts they came from. Unresolved:\n${names.map((name) => `  ${name}: ${states.get(name)?.kind}`).join("\n")}\nCompare each published tarball with a build of the release revision before deciding; a partial set is not a release.`,
 		);
 	}
-	record = prove(at, head);
+	record = prove(at, required("git", ["rev-parse", "HEAD"]));
 }
 
 const tag = `v${record.version}`;
