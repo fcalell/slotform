@@ -64,7 +64,7 @@ wait on another's.
 | Field | Is |
 | --- | --- |
 | `log` | `info(message)` and `error(message)` |
-| `ws` | The WebSocket hub: `ws.channel(def, handlers)` registers a channel ([channels](channels.md)) and answers its `broadcast(type, payload)`; `ws.closeSession(id)` closes a session's sockets |
+| `ws` | The WebSocket hub: `ws.channel(def, handlers)` registers a channel ([channels](channels.md)) and answers its `broadcast(type, payload)`; `ws.retire(loss)` ends the connections a lost authority matches ([channels](channels.md)) |
 | `http.mount(prefix, handler)` | Routes every request under `prefix` to a fetch-style `handler(request)`, ahead of the worker and the web client. The longest prefix wins |
 | `http.session(request)` | The `{ user, session }` the request holds, by `/ws`'s rule ([who is connected](channels.md#who-is-connected)); `null` when there is none, it is refused, or the app has no `auth()` |
 | `http.port` | The listen port |

@@ -1,24 +1,8 @@
-import type { Procedure } from "./types.ts";
-
-export type ProcedurePath<TRoutes, TPrefix extends string = ""> = {
-	[K in keyof TRoutes & string]: TRoutes[K] extends Procedure<
-		infer _TInput,
-		infer _TOutput
-	>
-		? `${TPrefix}${K}`
-		: TRoutes[K] extends Record<string, unknown>
-			? ProcedurePath<TRoutes[K], `${TPrefix}${K}.`>
-			: never;
-}[keyof TRoutes & string];
-
+/** What `src/worker/mcp.ts` default-exports: the instructions an MCP client reads. Which operations it serves is each operation's own `expose: { mcp: true }` and `summary`. */
 export interface McpDefinition {
 	instructions: string;
-	tools: Partial<Record<string, string>>;
 }
 
-export function defineMcp<TRoutes>(definition: {
-	instructions: string;
-	tools: { [K in ProcedurePath<TRoutes>]?: string };
-}): McpDefinition {
+export function defineMcp(definition: McpDefinition): McpDefinition {
 	return definition;
 }

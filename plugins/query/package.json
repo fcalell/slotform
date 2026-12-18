@@ -31,13 +31,17 @@
 			"types": "./dist/acts.d.ts",
 			"default": "./dist/acts.js"
 		},
-		"./scope": {
-			"types": "./dist/scope.d.ts",
-			"default": "./dist/scope.js"
+		"./api": {
+			"types": "./dist/api.d.ts",
+			"default": "./dist/api.js"
 		},
 		"./ability-client": {
 			"types": "./dist/ability-client.d.ts",
 			"default": "./dist/ability-client.js"
+		},
+		"./caller": {
+			"types": "./dist/caller.d.ts",
+			"default": "./dist/caller.js"
 		},
 		"./listen": {
 			"types": "./dist/listen.d.ts",
@@ -67,21 +71,16 @@
 		"@slotform/api": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/vite": "workspace:^",
-		"@slotform/ui-core": "workspace:^",
-		"@orpc/client": "^1.16.2"
+		"@slotform/ui-core": "workspace:^"
 	},
 	"peerDependencies": {
 		"@casl/ability": "^7.1.3",
-		"@orpc/tanstack-query": "^1.16.2",
 		"@tanstack/react-query": "^5.107.1",
 		"expo-network": "~58.0.5",
 		"react": "^19.3.0",
 		"react-native": "^0.88.0"
 	},
 	"peerDependenciesMeta": {
-		"@orpc/tanstack-query": {
-			"optional": true
-		},
 		"@tanstack/react-query": {
 			"optional": true
 		},
@@ -98,7 +97,6 @@
 	"devDependencies": {
 		"@casl/ability": "^7.1.3",
 		"@slotform/typescript-config": "workspace:^",
-		"@orpc/tanstack-query": "^1.16.2",
 		"@tanstack/react-query": "^5.107.1",
 		"@types/node": "^26.6.6",
 		"@types/react": "^19.3.0",

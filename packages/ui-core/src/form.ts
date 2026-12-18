@@ -47,34 +47,24 @@ export interface ProcedureSchema {
 	readonly scope: string | null;
 }
 
-/** A procedure of the query utils, `orpc.requests.submit`: what a `Form` submits and reads its schema from. */
-export interface ProcedureCall {
-	call: (...args: never[]) => Promise<unknown>;
-	mutationKey: (...args: never[]) => readonly unknown[];
+declare const io: unique symbol;
+
+/** A mutation as the client binds it, `api.requests.submit.mutation()`: what `useMutation` sends and a `Form` submits and reads its schema from. Its options belong to the binding. */
+export interface Mutation<I = never, O = unknown> {
+	readonly kind: "mutation";
+	/** The operation's dotted name. */
+	readonly path: string;
+	readonly options: object;
+	readonly [io]?: (input: I) => O;
 }
 
-/** What the procedure takes. */
-export type InputOf<P extends ProcedureCall> = P extends {
-	call: (...args: infer A) => unknown;
-}
-	? NonNullable<A[0]>
-	: never;
+/** What the mutation takes. */
+export type InputOf<M extends Mutation> =
+	M extends Mutation<infer I, unknown> ? NonNullable<I> : never;
 
-/** What the procedure answers. */
-export type OutputOf<P extends ProcedureCall> = P extends {
-	call: (...args: never[]) => Promise<infer O>;
-}
-	? O
-	: never;
-
-/** The path a procedure goes by: its mutation key's first part, dotted. */
-export function pathOf(act: ProcedureCall): string {
-	const [path] = act.mutationKey();
-	if (!Array.isArray(path) || path.length === 0) {
-		throw new Error("Form: `act` is not a procedure of the client");
-	}
-	return path.join(".");
-}
+/** What the mutation answers. */
+export type OutputOf<M extends Mutation> =
+	M extends Mutation<never, infer O> ? O : never;
 
 /** What a field draws: a line of text (in the mono with the `mono` hint), a number, a date (a `date-time` is sent as a `Date`), a switch, a pick of one value, a pick of several, the prose and source hints' text areas, the one-time code boxes, the masked line, the file pick, a list as a line per item, or an object as json source. */
 export type Control =

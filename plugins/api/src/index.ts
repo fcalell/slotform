@@ -1,4 +1,4 @@
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import type { ContributionCtx } from "@slotform/cli";
 import { plugin, slot } from "@slotform/cli";
 import type {
@@ -8,7 +8,8 @@ import type {
 	TsTypeRef,
 } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
-import { writeArtifact } from "@slotform/cli/write-artifact";
+import { SlotformError } from "@slotform/cli/errors";
+import { writeOutput } from "@slotform/cli/outputs";
 import { z } from "zod";
 import { isLocalOrigin } from "./lib/local-origin.ts";
 import { MCP_PATH } from "./mcp-path.ts";
@@ -18,7 +19,7 @@ import {
 	middlewareCallsOf,
 	middlewareImportsOf,
 } from "./node/codegen.ts";
-import { aggregateProcedure } from "./node/procedure-codegen.ts";
+import { aggregateOperations } from "./node/operations-codegen.ts";
 import { schemaSource } from "./node/schema-source.ts";
 import {
 	checkServer,
@@ -33,8 +34,8 @@ import {
 	type CallbackSpec,
 	importSource,
 	type MiddlewareCall,
+	OPERATIONS_FILE,
 	type PluginRuntimeEntry,
-	PROCEDURE_FILE,
 	ROUTES_BARREL,
 	ROUTES_BARREL_IMPORT_SOURCE,
 	ROUTES_DIR,
@@ -85,6 +86,7 @@ const MCP_FILE = "src/worker/mcp.ts";
 
 const QUEUE_FILE = "src/worker/queue.ts";
 const SCHEDULED_FILE = "src/worker/scheduled.ts";
+const POLICY_FILE = "src/worker/policy.ts";
 
 const MIDDLEWARE_FILE = "src/worker/middleware.ts";
 const CONTEXT_MIDDLEWARE_FILE = "src/worker/middleware.context.ts";
@@ -158,7 +160,7 @@ const serverSchemaSource = slot.derived({
 		if (server === undefined) return null;
 		if (hasRoutableFiles(ctx.cwd)) {
 			throw new Error(
-				`api: \`server: "${server}"\` makes this app a client, which serves no procedures: remove ${ROUTES_DIR} or the option.`,
+				`api: \`server: "${server}"\` makes this app a client, which serves no operations: remove ${ROUTES_DIR} or the option.`,
 			);
 		}
 		await checkServer(ctx, server);
@@ -191,7 +193,7 @@ const mcpMount = slot.derived({
 		}
 		if (inp.handler === null) {
 			throw new Error(
-				`api: ${MCP_FILE} lists procedures of ${ROUTES_DIR}, which has no routable file.`,
+				`api: ${MCP_FILE} lists operations of ${ROUTES_DIR}, which has no routable file.`,
 			);
 		}
 		if (ctx.options.prefix === MCP_PATH) {
@@ -234,6 +236,8 @@ const scheduledHandler = handlerMount(
 	SCHEDULED_FILE,
 	"scheduled",
 );
+
+const policyHandler = handlerMount("policyHandler", POLICY_FILE, "policy");
 
 const corsOrigins = slot.list<string>({
 	source: SOURCE,
@@ -309,6 +313,14 @@ const cors = slot.derived({
 const callbacks = slot.map<CallbackSpec>({
 	source: SOURCE,
 	name: "callbacks",
+});
+
+const builtWorkerReadiness = slot.value<
+	(() => Promise<readonly string[]>) | null
+>({
+	source: SOURCE,
+	name: "builtWorkerReadiness",
+	seed: () => null,
 });
 
 const env = slot.list<EnvSpec>({
@@ -435,6 +447,7 @@ const workerSource = slot.derived({
 		mcp: mcpMount,
 		queue: queueHandler,
 		scheduled: scheduledHandler,
+		policy: policyHandler,
 		callbacks,
 	},
 	compute: (inp): string | null => {
@@ -449,15 +462,16 @@ const workerSource = slot.derived({
 			mcp: inp.mcp,
 			queue: inp.queue,
 			scheduled: inp.scheduled,
+			policy: inp.policy,
 			callbacks: inp.callbacks,
 		};
 		return aggregateWorker(payload);
 	},
 });
 
-const procedureSource = slot.derived({
+const operationsSource = slot.derived({
 	source: SOURCE,
-	name: "procedureSource",
+	name: "operationsSource",
 	inputs: {
 		base: workerBase,
 		runtimes: pluginRuntimes,
@@ -472,7 +486,7 @@ const procedureSource = slot.derived({
 		if (inp.runtimes.length === 0 && inp.handler === null) return null;
 		const procedureImports = (imports: TsImportSpec[]) =>
 			imports.filter((imp) => !WORKER_ONLY_IMPORTS.has(imp.source));
-		return aggregateProcedure({
+		return aggregateOperations({
 			base: inp.base,
 			runtimes: inp.runtimes,
 			imports: procedureImports(inp.imports),
@@ -493,13 +507,9 @@ export const api = plugin("api", {
 
 	guide: [
 		{
-			page: "add-a-procedure",
-			trigger: "Adding an endpoint the app calls",
-		},
-		{
-			page: "procedures",
+			page: "operations",
 			trigger:
-				"Writing or changing a procedure: its `procedure()` options, input, output, middleware or errors",
+				"Adding or changing an endpoint the app calls: `query()` and `mutation()` options, input, output, middleware, refusals, policy or outcomes",
 		},
 		{
 			page: "middleware",
@@ -509,7 +519,7 @@ export const api = plugin("api", {
 		{
 			page: "mcp",
 			trigger:
-				"Letting an MCP client call procedures: `src/worker/mcp.ts`, or `defineMcp`",
+				"Letting an MCP client call operations: `src/worker/mcp.ts`, or `defineMcp`",
 		},
 		{
 			page: "background",
@@ -528,9 +538,62 @@ export const api = plugin("api", {
 		{
 			page: "utilities",
 			trigger:
-				"Paginating a list procedure (cursor or window), sorting it, acting on a selection of its query, or turning a name into a slug",
+				"Paginating a list query (cursor or window), sorting it, acting on a selection of its query, or turning a name into a slug",
 		},
 	],
+
+	commands: {
+		call: {
+			description:
+				"Call an operation as the caller a token names, or list what that caller may discover",
+			options: {
+				url: {
+					type: "string" as const,
+					description: "The app's RPC endpoint, like http://localhost:8787/rpc",
+				},
+				operation: {
+					type: "string" as const,
+					description: "The dotted name; without it, list the operations",
+				},
+				input: {
+					type: "string" as const,
+					description: "The input as JSON",
+				},
+				token: {
+					type: "string" as const,
+					description: "A bearer credential for the caller",
+				},
+			},
+			handler: async (_ctx, flags) => {
+				const { callOperation, discoverOperations, EXIT } = await import(
+					"./cli.ts"
+				);
+				if (typeof flags.url !== "string") {
+					throw new Error("call: pass --url, the app's RPC endpoint");
+				}
+				const transport = {
+					url: flags.url,
+					headers:
+						typeof flags.token === "string"
+							? { authorization: `Bearer ${flags.token}` }
+							: undefined,
+				};
+				if (typeof flags.operation !== "string") {
+					process.stdout.write(
+						`${JSON.stringify(await discoverOperations(transport), null, 2)}\n`,
+					);
+					return;
+				}
+				const outcome = await callOperation(
+					transport,
+					flags.operation,
+					typeof flags.input === "string" ? JSON.parse(flags.input) : undefined,
+				);
+				process.stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
+				process.exitCode = EXIT[outcome.status];
+			},
+		},
+	},
 
 	slots: {
 		workerImports,
@@ -546,6 +609,7 @@ export const api = plugin("api", {
 		mcpMount,
 		queueHandler,
 		scheduledHandler,
+		policyHandler,
 		corsOrigins,
 		devCorsOrigins,
 		devTargetOrigins,
@@ -554,6 +618,7 @@ export const api = plugin("api", {
 		rpcPrefix,
 		cors,
 		callbacks,
+		builtWorkerReadiness,
 		env,
 		envType,
 		workerBase,
@@ -562,10 +627,20 @@ export const api = plugin("api", {
 		rbacStatements,
 		localOrigins,
 		entities,
-		procedureSource,
+		operationsSource,
 	},
 
 	contributes: (self) => [
+		cliSlots.deployChecks.contribute(async (ctx) => {
+			const read = await ctx.resolve(self.slots.builtWorkerReadiness);
+			if (read === null) return undefined;
+			const missing = await read();
+			if (missing.length === 0) return undefined;
+			throw new SlotformError(
+				`the built worker is not ready, so it is not deployed:\n${missing.map((line) => `  - ${line}`).join("\n")}`,
+				"WORKER_NOT_READY",
+			);
+		}),
 		self.slots.routePrefixes.contribute(() => self.options.prefix),
 		self.slots.routePrefixes.contribute(async (ctx) =>
 			(await ctx.resolve(self.slots.mcpMount)) ? MCP_PATH : undefined,
@@ -619,6 +694,14 @@ export const api = plugin("api", {
 			},
 		),
 
+		self.slots.workerImports.contribute(
+			async (ctx): Promise<TsImportSpec | undefined> => {
+				const mount = await ctx.resolve(self.slots.policyHandler);
+				if (!mount) return undefined;
+				return { source: importSource(POLICY_FILE), default: mount.identifier };
+			},
+		),
+
 		self.slots.middlewareEntries.contribute(async (ctx) => {
 			if (!(await ctx.fileExists(MIDDLEWARE_FILE))) return undefined;
 			return {
@@ -647,25 +730,22 @@ export const api = plugin("api", {
 		}),
 
 		cliSlots.tsconfigPaths.contribute(() => ({
-			"virtual:slotform-procedure": [`./${PROCEDURE_FILE}`],
+			"virtual:slotform-operations": [`./${OPERATIONS_FILE}`],
 		})),
 
 		emitArtifact(WORKER_FILE, self.slots.workerSource),
-		emitArtifact(PROCEDURE_FILE, self.slots.procedureSource),
+		emitArtifact(OPERATIONS_FILE, self.slots.operationsSource),
 
 		cliSlots.postWrite.contribute(async (ctx) => {
 			if (self.options.server !== undefined) return undefined;
 			const auth = await ctx.resolve(self.slots.serverAuth);
-			return async () => {
-				await writeArtifact(
-					join(ctx.cwd, SERVER_SCHEMA),
-					await schemaSource(ctx.cwd, ctx.env),
-				);
-				await writeArtifact(
-					join(ctx.cwd, SERVER_MANIFEST),
-					`${JSON.stringify({ auth })}\n`,
-				);
-			};
+			return async () => [
+				{
+					path: SERVER_SCHEMA,
+					content: await schemaSource(ctx.cwd, ctx.env),
+				},
+				{ path: SERVER_MANIFEST, content: `${JSON.stringify({ auth })}\n` },
+			];
 		}),
 
 		emitArtifact(SERVER_SCHEMA, self.slots.serverSchemaSource),
@@ -678,9 +758,11 @@ export const api = plugin("api", {
 				paths: posix.join(posix.normalize(server), SERVER_SCHEMA),
 				debounce: 300,
 				async handler() {
-					await writeArtifact(
-						join(ctx.cwd, SERVER_SCHEMA),
+					await writeOutput(
+						ctx.cwd,
+						SERVER_SCHEMA,
 						await readServerFile(ctx, server, SERVER_SCHEMA),
+						SOURCE,
 					);
 					ctx.log.info("Server schema copied");
 				},
@@ -696,18 +778,17 @@ export const api = plugin("api", {
 			debounce: 300,
 			async handler(_path, type) {
 				if (type !== "add" && type !== "unlink") return;
-				await writeArtifact(
-					join(ctx.cwd, ROUTES_BARREL),
+				await writeOutput(
+					ctx.cwd,
+					ROUTES_BARREL,
 					generateRouteBarrel(ctx.cwd),
+					SOURCE,
 				);
 				ctx.log.info("Route barrel regenerated");
 			},
 		})),
-
-		cliSlots.removeFiles.contribute(() => `${ROUTES_DIR}/`),
 	],
 });
 
-export { ApiError } from "./error.ts";
 export type { CallbackSpec, PluginRuntimeEntry } from "./node/types.ts";
 export type { Middleware } from "./procedure.ts";

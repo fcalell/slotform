@@ -1,5 +1,5 @@
 import { read } from "@slotform/query/read";
-import type { Read } from "@slotform/ui-core/read";
+import type { Query } from "@slotform/ui-core/read";
 import type { QueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import { PAUSE_AFTER, type WsClient } from "../client/index.ts";
@@ -17,7 +17,7 @@ export function channelRead<
 	S extends MessageSchemas,
 	C extends MessageSchemas,
 	T,
->(ws: WsClient, def: ChannelDef<S, C>, fold: Fold<S, T>): Read<T> {
+>(ws: WsClient, def: ChannelDef<S, C>, fold: Fold<S, T>): Query<T> {
 	const queryKey = ["ws", ws.destination, "channel", def.name];
 	return read<T>(
 		{

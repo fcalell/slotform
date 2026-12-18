@@ -1,10 +1,11 @@
 import type { Reach } from "@slotform/query/acts";
+import { callerLost, onCallerChange } from "@slotform/query/caller";
 import { read } from "@slotform/query/read";
-import type { Read } from "@slotform/ui-core/read";
+import type { Query } from "@slotform/ui-core/read";
 import { createStore } from "@slotform/ui-core/store";
 import type { z } from "zod";
 import type { ChannelDef, ClientFrame, MessageSchemas } from "../ws/index.ts";
-import { SESSION_ENDED, serverFrameSchema } from "../ws/index.ts";
+import { AUTHORITY_LOST, serverFrameSchema } from "../ws/index.ts";
 
 export const PAUSE_AFTER = 2000;
 
@@ -35,7 +36,7 @@ export interface WsClient {
 	reconnect(): void;
 	close(): void;
 	readonly destination: string;
-	readonly connection: Read<Connection>;
+	readonly connection: Query<Connection>;
 }
 
 interface LiveSubscription {
@@ -166,8 +167,9 @@ export function createWsClient(
 		});
 		ws.addEventListener("close", (event) => {
 			if (socket !== ws) return;
-			ended = event.code === SESSION_ENDED.code;
+			ended = event.code === AUTHORITY_LOST.code;
 			lose();
+			if (ended) callerLost();
 		});
 	}
 
@@ -238,6 +240,18 @@ export function createWsClient(
 		attempt = 0;
 		connect();
 	}
+
+	const stopCaller = onCallerChange(() => {
+		queue.length = 0;
+		if (closed || (!socket && !reconnectTimer && !ended)) return;
+		if (reconnectTimer) {
+			clearTimeout(reconnectTimer);
+			reconnectTimer = null;
+		}
+		retire();
+		attempt = 0;
+		connect();
+	});
 
 	const reach: Reach = (data) => (data as Connection).state === "lost";
 
@@ -329,6 +343,7 @@ export function createWsClient(
 		reconnect,
 		close() {
 			closed = true;
+			stopCaller();
 			page.removeEventListener?.("online", wake);
 			page.document?.removeEventListener("visibilitychange", onVisible);
 			clearTimeout(connectTimer);

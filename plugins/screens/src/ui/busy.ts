@@ -1,5 +1,5 @@
 import { isStreamQuery } from "@slotform/query/read";
-import type { QueryClient } from "@slotform/query/tanstack-query";
+import type { QueryClient } from "@tanstack/react-query";
 
 export const fetchingReads = (client: QueryClient | undefined): number =>
 	client

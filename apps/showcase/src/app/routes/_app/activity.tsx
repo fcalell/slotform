@@ -6,7 +6,7 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { createFileRoute } from "@tanstack/react-router";
 import type { AppRouter } from "../../../../.slotform/worker";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/activity")({
 	component: Activity,
@@ -28,8 +28,8 @@ const HOUR: BarRegions<Hour> = {
 };
 
 function Activity() {
-	const weeks = orpc.activity.weeks.read();
-	const hours = orpc.activity.hours.read();
+	const weeks = api.activity.weeks.query();
+	const hours = api.activity.hours.query();
 	return (
 		<Pane>
 			<Section

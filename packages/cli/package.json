@@ -50,10 +50,6 @@
 			"types": "./dist/lib/graph.d.ts",
 			"default": "./dist/lib/graph.js"
 		},
-		"./build-graph": {
-			"types": "./dist/lib/build-graph.d.ts",
-			"default": "./dist/lib/build-graph.js"
-		},
 		"./runtime": {
 			"types": "./dist/runtime.d.ts",
 			"default": "./dist/runtime.js"
@@ -66,9 +62,13 @@
 			"types": "./dist/lib/write-artifact.d.ts",
 			"default": "./dist/lib/write-artifact.js"
 		},
-		"./discovery": {
-			"types": "./dist/lib/discovery.d.ts",
-			"default": "./dist/lib/discovery.js"
+		"./outputs": {
+			"types": "./dist/lib/outputs.d.ts",
+			"default": "./dist/lib/outputs.js"
+		},
+		"./project": {
+			"types": "./dist/lib/project.d.ts",
+			"default": "./dist/lib/project.js"
 		}
 	},
 	"bin": {

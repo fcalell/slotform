@@ -7,7 +7,7 @@ shapes in its own place, so a screen writes no loading or error branch. The read
 ## A region that reads is a frame
 
 Give a `Pane`, `Section`, `Sheet` or `Form` (or one of a form's groups) its `read`: a read
-(`orpc.deploys.get.read({ id })`), a selection of one (`deploy.at((d) => d.steps)`) or a `combine`
+(`api.deploys.get.query({ id })`), a selection of one (`deploy.at((d) => d.steps)`) or a `combine`
 of several. A frame holds one read: the one read of its selection that no enclosing frame holds and
 that is not quiet. A Section given a selection of the read its Pane holds draws nothing of that
 read's state, and a second held read in one frame is a dev error naming both keys, so a region that

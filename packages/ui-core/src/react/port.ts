@@ -1,10 +1,10 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { type Issue, Unreached } from "../acts.ts";
-import type { Can, ProcedureSchema } from "../form.ts";
+import type { Can, Mutation, ProcedureSchema } from "../form.ts";
 import type {
 	More,
 	Observed,
-	Read,
+	Query,
 	ReadAnswer,
 	Selection,
 	WindowState,
@@ -16,25 +16,31 @@ export interface ReadPort {
 		observed: readonly Observed[],
 		combine: (answers: readonly ReadAnswer[]) => R,
 	) => R;
-	/** A hook: a window read's state, observed without fetching, the previous query's kept (`kept`) until the new one has its first page. */
-	useWindowState: (read: Read<unknown> | undefined) => {
+	/** A hook: a window read's state, observed without fetching, the previous query's kept (`kept`) until the new one has its first page, unless the read's lifetime is `observed`. */
+	useWindowState: (read: Query<unknown> | undefined) => {
 		state: WindowState | undefined;
 		kept: boolean;
 	};
 	/** A hook: a pages read's next page, observed without fetching. */
-	useNextPage: (read: Read<unknown>) => More;
-	/** A hook: the send of the mutation the binding's options describe, its promise settling with the mutation. */
-	useSend: <I, O>(options: object | undefined) => (input: I) => Promise<O>;
+	useNextPage: (read: Query<unknown>) => More;
+	/** A hook: the send of the mutation, its promise settling with the mutation. A send again with the same input after one whose outcome is unknown is the same submission, under the same id. */
+	useSend: <I, O>(mutation: Mutation | undefined) => (input: I) => Promise<O>;
 	/** Whether the read's fetch running now is its next page's. */
-	fetchingNext: (read: Read<unknown>) => boolean;
+	fetchingNext: (read: Query<unknown>) => boolean;
 	/** Fetches the read again; settles when the refetch does. */
-	retry: (read: Read<unknown>) => Promise<unknown>;
+	retry: (read: Query<unknown>) => Promise<unknown>;
 	/** Loads the window read's pages a scroller shows that are not loaded, each once; rejects when one failed. */
-	ensurePages: (read: Read<unknown>, pages: readonly number[]) => Promise<void>;
+	ensurePages: (
+		read: Query<unknown>,
+		pages: readonly number[],
+	) => Promise<void>;
 	/** Loads the window read's page past its reach and draws it, keeping every page below; rejects when it failed. */
-	extend: (read: Read<unknown>) => Promise<void>;
+	extend: (read: Query<unknown>) => Promise<void>;
 	/** Resolves once these reads stand reconciled with a write sent at `since`: each one's fetch is over and, where it was fetched again since, it answered; a refresh that failed waits for the read's next answer, since the write stands while the read is stale. */
-	reconciled: (reads: readonly Read<unknown>[], since: number) => Promise<void>;
+	reconciled: (
+		reads: readonly Query<unknown>[],
+		since: number,
+	) => Promise<void>;
 	/** Calls an act's `onAct` and returns what it returns; in dev, names a mutation the call started and returned no promise for. */
 	act: (onAct: () => unknown) => unknown;
 	/** The binding's own context around a tree drawn outside its provider (a native sheet's portal). */

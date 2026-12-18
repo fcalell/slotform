@@ -1,13 +1,7 @@
-export const SLOTFORM_READS_HEADER = "x-slotform-reads";
-export const SLOTFORM_WRITES_HEADER = "x-slotform-writes";
+export const DISCOVERY = "~operations";
 
-export const SLOTFORM_NOT_FOUND_HEADER = "x-slotform-not-found";
-
-export const SLOTFORM_EXPOSED_HEADERS = [
-	SLOTFORM_READS_HEADER,
-	SLOTFORM_WRITES_HEADER,
-	SLOTFORM_NOT_FOUND_HEADER,
-] as const;
+export const SLOTFORM_REVISION_HEADER = "x-slotform-revision";
+export const SLOTFORM_SUBMISSION_HEADER = "x-slotform-submission";
 
 export const ENTITY_NAME_RE = /^[A-Za-z0-9_.-]+$/;
 
@@ -31,3 +25,44 @@ export function listenerOrigin(env: unknown): string | null {
 	];
 	return typeof value === "string" && value !== "" ? value : null;
 }
+
+export function listenerName(env: unknown): string | null {
+	const value = (env as Record<string, unknown> | null | undefined)?.[
+		LISTENER_ENV
+	];
+	return typeof value === "string" && value !== "" ? value : null;
+}
+
+export const DEVICE_KEY_PREFIX = "stk_";
+
+/** The kind of credential a caller presented: a browser (or native) session cookie, a device key, access an MCP client holds by the user's grant, none, or none while the runtime runs in development. Only browser, device and delegated identify a caller. */
+export type CredentialKind =
+	| "browser"
+	| "device"
+	| "delegated"
+	| "public"
+	| "development";
+
+export const AUTHORITY_LOST_CHANNEL = "slotform:auth:authority-lost";
+
+/** What the `auth` plugin publishes on `AUTHORITY_LOST_CHANNEL` (`node:diagnostics_channel`, in the server process) when access ends: a session or device key deleted (`sessionId` is the session's or the key's id), an MCP grant revoked or replaced (`grantRevision` is the revision that stopped working), a membership ended by removal, leaving or the organization's deletion, or an account deleted. Every connection and subscription it matches ends; access it does not match stays. */
+export type AuthorityLoss =
+	| {
+			readonly kind: "session";
+			readonly sessionId: string;
+			readonly userId: string;
+	  }
+	| {
+			readonly kind: "grant";
+			readonly grantRevision: string;
+			readonly userId: string;
+			readonly organizationId: string;
+	  }
+	| {
+			readonly kind: "membership";
+			readonly userId: string;
+			readonly organizationId: string;
+	  }
+	| { readonly kind: "account"; readonly userId: string };
+
+export const STILL_AUTHORIZED_PATH = "/still-authorized";

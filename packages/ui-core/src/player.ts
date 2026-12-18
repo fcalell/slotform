@@ -513,7 +513,7 @@ export function createPlayer(host: PlayerHost): PlayerStore {
 	};
 }
 
-/** The shape of a window read `windowQueue` walks: its page at an offset (a `Read`, from the `api` plugin, of a `paginated: "window"` procedure). */
+/** The shape of a window read `windowQueue` walks: its page at an offset (a `Query` of a windowed query, `api.x.list.query(input)`). */
 export interface WindowRead {
 	readonly page?: (
 		offset: number,
@@ -527,7 +527,7 @@ export interface WindowQueueOptions<Row> {
 	at: number;
 }
 
-/** A queue over a window read (`orpc.x.list.window(input)`), so Next and Previous walk a list too long to hold: they fetch the rows beside the playing one through the read's own pages, in the read's order and filter, and a page is fetched once. */
+/** A queue over a window read (`api.x.list.query(input)` of a windowed query), so Next and Previous walk a list too long to hold: they fetch the rows beside the playing one through the read's own pages, in the read's order and filter, and a page is fetched once. */
 export function windowQueue<Row>(
 	read: WindowRead,
 	options: WindowQueueOptions<Row>,

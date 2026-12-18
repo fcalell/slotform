@@ -9,7 +9,11 @@ export const fixtureSockets: ServiceSpec = {
 				return new Response("fixture socket: no session", { status: 401 });
 			if (new URL(request.url).searchParams.get("close") !== "1")
 				return new Response("fixture socket: give close=1", { status: 400 });
-			ws.closeSession(String(session.session.id));
+			ws.retire({
+				kind: "session",
+				sessionId: String(session.session.id),
+				userId: String(session.user.id),
+			});
 			return new Response("closed");
 		});
 	},

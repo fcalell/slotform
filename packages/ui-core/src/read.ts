@@ -184,7 +184,7 @@ const WAITING_CHAR = "\uE000";
 
 export interface Selection<T> {
 	/** @internal */ readonly [SELECTION]: {
-		readonly reads: readonly Read<unknown>[];
+		readonly reads: readonly Query<unknown>[];
 		readonly quiet: readonly boolean[];
 		readonly pick: (data: readonly unknown[], real: readonly boolean[]) => T;
 	};
@@ -193,10 +193,10 @@ export interface Selection<T> {
 	or<F>(fallback: F): Selection<T | F>;
 }
 
-export type ReadKind = "query" | "pages" | "window" | "stream";
+export type QueryKind = "query" | "pages" | "window" | "stream";
 
 /** The input of a paginated read less what pages it and orders it (`cursor`, `offset`, `limit`, `sort`): what a selection over the read names. */
-export type QueryOf<I> = I extends object
+export type FilterOf<I> = I extends object
 	? Omit<I, "cursor" | "offset" | "limit" | "sort">
 	: never;
 
@@ -205,14 +205,14 @@ export interface Sorting<T, Q> {
 	readonly columns: readonly string[];
 	readonly by: (
 		sort: { column: string; direction: "asc" | "desc" } | undefined,
-	) => Read<T, Q>;
+	) => Query<T, Q>;
 }
 
-export interface Read<T, Q = unknown> extends Selection<T> {
+export interface Query<T, Q = unknown> extends Selection<T> {
 	readonly key: string;
 	readonly options: ReadOptions;
 	readonly missing: (error: unknown) => boolean;
-	readonly kind: ReadKind;
+	readonly kind: QueryKind;
 	/** A paginated read's query: its input less the paging and the sort. */
 	readonly query?: Q;
 	/** Present when the procedure declares `sort`: a Table over the read sends its header sort through the input. */
@@ -221,9 +221,9 @@ export interface Read<T, Q = unknown> extends Selection<T> {
 	readonly page?: (offset: number, signal: AbortSignal) => Promise<WindowPage>;
 }
 
-export interface ReadHow<T = unknown, Q = unknown> {
+export interface QueryHow<T = unknown, Q = unknown> {
 	missing?: (error: unknown) => boolean;
-	kind?: ReadKind;
+	kind?: QueryKind;
 	query?: Q;
 	sorting?: Sorting<T, Q>;
 	page?: (offset: number, signal: AbortSignal) => Promise<WindowPage>;
@@ -490,7 +490,7 @@ function guarded<T>(data: readonly unknown[], run: () => T): T {
 const SELECTION_PROTOTYPE = {};
 
 function selection<T>(
-	reads: readonly Read<unknown>[],
+	reads: readonly Query<unknown>[],
 	quiet: readonly boolean[],
 	pick: (data: readonly unknown[], real: readonly boolean[]) => T,
 ): Selection<T> {
@@ -532,7 +532,7 @@ function flatten(data: unknown): unknown {
 	return (data as Pages).pages.flatMap((page) => page.data);
 }
 
-const pages = (kind: ReadKind) => kind === "pages" || kind === "window";
+const pages = (kind: QueryKind) => kind === "pages" || kind === "window";
 
 /** Whether two queries are one: a selection over a query holds only while the read still answers it. */
 export function sameQuery(a: unknown, b: unknown): boolean {
@@ -570,27 +570,27 @@ export type SortSchema = Readonly<
 >;
 
 export interface Observed {
-	read: Read<unknown>;
+	read: Query<unknown>;
 	standIn?: () => unknown;
 	silent?: boolean;
 }
 
 const isReal = (r: ReadAnswer) => !r.isPlaceholderData && r.data !== undefined;
 
-function phaseOf(r: ReadAnswer, read: Read<unknown>): DrawnPhase {
+function phaseOf(r: ReadAnswer, read: Query<unknown>): DrawnPhase {
 	if (r.status === "error") return read.missing(r.error) ? "missing" : "failed";
 	return !r.isEnabled || r.fetchStatus === "paused" ? "still" : "waiting";
 }
 
 export function planSelections(values: readonly unknown[]): {
-	reads: readonly Read<unknown>[];
-	painted: readonly Read<unknown>[];
+	reads: readonly Query<unknown>[];
+	painted: readonly Query<unknown>[];
 	queries: (standIn: () => unknown) => Observed[];
 	draw: (results: readonly ReadAnswer[]) => readonly Drawn<unknown>[];
 } {
-	const reads: Read<unknown>[] = [];
+	const reads: Query<unknown>[] = [];
 	const slots = new Map<string, number>();
-	const slotOf = (r: Read<unknown>) => {
+	const slotOf = (r: Query<unknown>) => {
 		let slot = slots.get(r.key);
 		if (slot === undefined) slot = reads.push(r) - 1;
 		slots.set(r.key, slot);
@@ -631,7 +631,7 @@ export function planSelections(values: readonly unknown[]): {
 					};
 				}
 				const phases = open.map((k) =>
-					phaseOf(inputs[k] as ReadAnswer, p.reads[k] as Read<unknown>),
+					phaseOf(inputs[k] as ReadAnswer, p.reads[k] as Query<unknown>),
 				);
 				const ended = phases.find(isEnded);
 				return {
@@ -647,19 +647,19 @@ export function planSelections(values: readonly unknown[]): {
 	};
 }
 
-export function isRead(v: unknown): v is Read<unknown> {
+export function isQuery(v: unknown): v is Query<unknown> {
 	return isSelection(v) && v[SELECTION].reads[0] === v;
 }
 
 export function planFrame<S>(
 	selection: Selection<unknown> | undefined,
 	derive: (held: Held) => S,
-	query: (read: Read<unknown>) => { fetchMore?: boolean } | undefined,
+	query: (read: Query<unknown>) => { fetchMore?: boolean } | undefined,
 	enclosing: Holds,
 ): {
 	queries: Observed[];
-	held: Read<unknown> | undefined;
-	extra: readonly Read<unknown>[];
+	held: Query<unknown> | undefined;
+	extra: readonly Query<unknown>[];
 	combine: (results: readonly ReadAnswer[]) => S;
 } {
 	const plan = planSelections(selection === undefined ? [] : [selection]);
@@ -709,18 +709,18 @@ export function planFrame<S>(
 	};
 }
 
-export function pagesOf(v: unknown): Read<unknown> | undefined {
+export function pagesOf(v: unknown): Query<unknown> | undefined {
 	if (!isSelection(v)) return undefined;
 	const reads = v[SELECTION].reads;
 	const only = reads.length === 1 ? reads[0] : undefined;
 	return only && pages(only.kind) ? only : undefined;
 }
 
-export function windowOf(v: unknown): Read<unknown> | undefined {
-	return isRead(v) && v.kind === "window" ? v : undefined;
+export function windowOf(v: unknown): Query<unknown> | undefined {
+	return isQuery(v) && v.kind === "window" ? v : undefined;
 }
 
-export function readsOf(v: unknown): readonly Read<unknown>[] {
+export function readsOf(v: unknown): readonly Query<unknown>[] {
 	return isSelection(v) ? v[SELECTION].reads : [];
 }
 
@@ -741,7 +741,7 @@ const INTERNED_MAX = 256;
 
 export function holdsOf(
 	enclosing: Holds,
-	held: Read<unknown> | undefined,
+	held: Query<unknown> | undefined,
 ): Holds {
 	if (!held) return enclosing;
 	const keys = [...enclosing, held.key];
@@ -782,7 +782,7 @@ export function createFlags(): Flags {
 	};
 }
 
-export function holdReads(reads: readonly Read<unknown>[]): void {
+export function holdReads(reads: readonly Query<unknown>[]): void {
 	if (!dev()) return;
 	const keys = reads.map((r) => r.key);
 	for (const key of keys.slice(1)) {
@@ -792,14 +792,14 @@ export function holdReads(reads: readonly Read<unknown>[]): void {
 	}
 }
 
-export function readOf<T, Q = unknown>(
+export function queryOf<T, Q = unknown>(
 	options: ReadOptions,
 	key: string,
-	how: ReadHow<T, Q> & { missing: (error: unknown) => boolean },
-): Read<T, Q> {
+	how: QueryHow<T, Q> & { missing: (error: unknown) => boolean },
+): Query<T, Q> {
 	const kind = how.kind ?? "query";
-	const reads: Read<unknown>[] = [];
-	const self: Read<T, Q> = Object.assign(
+	const reads: Query<unknown>[] = [];
+	const self: Query<T, Q> = Object.assign(
 		selection<T>(
 			reads,
 			[false],

@@ -2,7 +2,7 @@
 
 A channel read draws a WebSocket channel's data like any other read: a frame holds it, and its
 busy, stale and paused states come with it. `channelRead` from `@slotform/node/live` turns
-one `defineChannel` shape into a `Read`, with a handler per message type that folds the frame
+one `defineChannel` shape into a `Query`, with a handler per message type that folds the frame
 into the current value. The first value a handler returns, the snapshot, makes the read ready.
 
 ```ts
@@ -63,6 +63,10 @@ plugin's acts guide). A socket down for more than two seconds (`PAUSE_AFTER`) pa
 every channel read, and each frame holding one draws "Waiting for a connection" in its head;
 the socket opening again resumes them, and the server's fresh snapshot replaces the value.
 A shorter break says nothing.
+
+A socket the server closes with `authority lost` does not reconnect on its own: the client reads
+the session again and refreshes every observed query (the query plugin's provider guide, "The
+caller"). When the caller changes, the socket drops its unsent frames and reopens under the new one.
 
 Check: stop the server with the screen open, and the frame shows the paused line after two
 seconds with its data still drawn; start it, and the line goes.

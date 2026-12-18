@@ -1,6 +1,6 @@
 import { preload } from "@slotform/query/preload";
 import { type StreamRead, streamRead } from "@slotform/query/read";
-import { useQueryClient } from "@slotform/query/tanstack-query";
+import { useMutation } from "@slotform/query/tanstack-query";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Thread } from "@slotform/react-ui/components/thread";
 import { navigate } from "@slotform/react-ui/lib/navigate";
@@ -9,12 +9,12 @@ import type { Attachment, Notice } from "@slotform/ui-core/descriptors";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { AppRouter } from "../../../../.slotform/worker";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 import { NAME, PLAN_USED } from "../../lib/assistant.ts";
 
 export const Route = createFileRoute("/_app/assistant")({
 	loader: ({ context }) =>
-		preload(context.queryClient, orpc.assistant.history.read()),
+		preload(context.queryClient, api.assistant.history.query()),
 	component: Assistant,
 });
 
@@ -74,27 +74,16 @@ function answerOf(id: string, done: (turn: Turn) => void): StreamRead<Turn> {
 }
 
 function Assistant() {
-	const queryClient = useQueryClient();
-	const history = orpc.assistant.history.read();
+	const history = api.assistant.history.query();
+	const say = useMutation(api.assistant.say.mutation());
 	const [value, setValue] = useState("");
 	const [attachments, setAttachments] = useState<Attachment[]>(ATTACHED);
 	const [working, setWorking] = useState(false);
 	const [answer, setAnswer] = useState<StreamRead<Turn>>();
 	const asked = useRef(0);
 	const queued = useRef(0);
-	const record = (turn: Turn) =>
-		queryClient.setQueryData<readonly Turn[]>(
-			history.options.queryKey,
-			(all = []) => [...all, turn],
-		);
-	const say = (turn: Omit<Turn, "id" | "at">) =>
-		queryClient.setQueryData<readonly Turn[]>(
-			history.options.queryKey,
-			(all = []) => [
-				...all,
-				{ ...turn, id: `s${all.length + 1}`, at: new Date().toISOString() },
-			],
-		);
+	const record = ({ author, body, deploy }: Turn) =>
+		say({ author, body, deploy });
 	const reply = () => {
 		setWorking(true);
 		asked.current += 1;

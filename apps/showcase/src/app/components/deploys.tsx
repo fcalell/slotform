@@ -1,7 +1,7 @@
 import {
 	useMutation,
-	useQueryClient,
-	useRead,
+	useQuery,
+	useRefresh,
 } from "@slotform/query/tanstack-query";
 import { Banner } from "@slotform/react-ui/components/banner";
 import { Button } from "@slotform/react-ui/components/button";
@@ -25,7 +25,7 @@ import type { Tone } from "@slotform/ui-core/tokens";
 import { type ReactNode, useState } from "react";
 import type { AppRouter } from "../../../.slotform/worker";
 import { act } from "../lib/act.ts";
-import { orpc } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 import { REGION_LABELS } from "../lib/regions.ts";
 import { DeployChanges } from "./deploy-changes.tsx";
 
@@ -35,8 +35,8 @@ type OpenDeploy = Deploys["get"]["__output"];
 
 const PAGE = 5;
 
-export const deploysPage = () => orpc.deploys.list.pages({ limit: PAGE });
-export const deployRead = (id: string) => orpc.deploys.get.read({ id });
+export const deploysPage = () => api.deploys.list.query({ limit: PAGE });
+export const deployRead = (id: string) => api.deploys.get.query({ id });
 
 const ENVIRONMENTS: Record<Deploy["environment"], ChipMark> = {
 	production: { family: "teal", label: "Production" },
@@ -123,7 +123,7 @@ function Record(props: {
 	const { deploy, picked } = props;
 	const [cancelled, setCancelled] = useState(false);
 	const [until] = useState(() => new Date(Date.now() + 90_000));
-	const open = useRead(deploy);
+	const open = useQuery(deploy).data;
 	const redeploying = open?.state === "active" && !cancelled;
 	const stateOf = (each: OpenDeploy) => picked ?? each.state;
 	const steps = deploy.at((each) => each.steps);
@@ -216,7 +216,7 @@ export function DeployStep(props: { deployId: string; stepId: string }) {
 	const stepOf = (each: OpenDeploy) =>
 		each.steps.find((one) => one.id === props.stepId);
 	const step = deploy.at(stepOf);
-	const open = useRead(step);
+	const open = useQuery(step).data;
 	return (
 		<>
 			<Section
@@ -258,7 +258,7 @@ export function DeployStep(props: { deployId: string; stepId: string }) {
 
 function DeployDetails(props: { deploy: Selection<OpenDeploy> }) {
 	const { deploy } = props;
-	const remove = useMutation(orpc.deploys.remove.mutationOptions());
+	const remove = useMutation(api.deploys.remove.mutation());
 	return (
 		<>
 			<Section
@@ -292,7 +292,7 @@ function DeployDetails(props: { deploy: Selection<OpenDeploy> }) {
 									label: "Delete deploy",
 									destructive: true,
 									onAct: async () => {
-										await remove.mutateAsync({ id: each.id });
+										await remove({ id: each.id });
 										navigate("/deploys");
 									},
 								},
@@ -310,11 +310,9 @@ function DeployDetails(props: { deploy: Selection<OpenDeploy> }) {
 }
 
 export function DeployList() {
-	const queryClient = useQueryClient();
+	const refresh = useRefresh();
 	const deploys = deploysPage();
-	const removePreviews = useMutation(
-		orpc.deploys.removePreviews.mutationOptions(),
-	);
+	const removePreviews = useMutation(api.deploys.removePreviews.mutation());
 	return (
 		<Pane
 			read={deploys}
@@ -331,10 +329,7 @@ export function DeployList() {
 				{
 					icon: "RefreshCw",
 					label: "Refresh",
-					onAct: () =>
-						queryClient.invalidateQueries({
-							queryKey: deploys.options.queryKey,
-						}),
+					onAct: () => refresh(deploys),
 				},
 			]}
 			more={[
@@ -351,7 +346,7 @@ export function DeployList() {
 								label: "Delete previews",
 								destructive: true,
 								onAct: async () => {
-									await removePreviews.mutateAsync();
+									await removePreviews();
 									toast("Previews deleted");
 								},
 							},

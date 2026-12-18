@@ -9,6 +9,16 @@ the UI components call. With
 above, a read hook over plain values draws them, an act runs as it is, and a hook or function
 that needs a read throws naming `QueryProvider`.
 
+## The caller
+
+The provider holds answers for one caller. When the session (`api.auth.session`) answers another
+session id than it last did, or a signed-in caller's query or mutation refuses `unauthenticated`,
+every other query is cancelled and reset and every pending mutation dropped, so the next account never
+sees the previous answer; a live socket reopens under the new caller. A scoped query refused because
+its scope is gone (a membership removed: `missing` with the issue on the scope key) resets every
+answer of that scope, and a protected query that refuses keeps no answer. A live socket closed with
+`authority lost` reads the session again and refreshes every observed query.
+
 ## listen: the phone's network and focus
 
 `QueryProvider` takes `listen`, `{ online?, focus? }` (`QueryListeners` from

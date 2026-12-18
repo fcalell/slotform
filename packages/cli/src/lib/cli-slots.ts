@@ -3,7 +3,7 @@ import type {
 	BuildStep,
 	DeployCheck,
 	DeployStep,
-	DevReadyTask,
+	DevSetupTask,
 	GeneratedFile,
 	GuideEntry,
 	LintPlugin,
@@ -55,7 +55,7 @@ export const cliSlots = {
 		name: "lintIgnore",
 		uniqueBy: (p) => p,
 	}),
-	postWrite: slot.list<() => Promise<void>>({
+	postWrite: slot.list<() => Promise<GeneratedFile[]>>({
 		source: SOURCE,
 		name: "postWrite",
 	}),
@@ -69,9 +69,9 @@ export const cliSlots = {
 		name: "devWatchers",
 		uniqueBy: (w) => w.name,
 	}),
-	devReadySetup: slot.list<DevReadyTask>({
+	devSetup: slot.list<DevSetupTask>({
 		source: SOURCE,
-		name: "devReadySetup",
+		name: "devSetup",
 		uniqueBy: (t) => t.name,
 	}),
 	buildSteps: slot.list<BuildStep>({
@@ -90,9 +90,7 @@ export const cliSlots = {
 		sortBy: comparePhaseOrder,
 		uniqueBy: (s) => s.name,
 	}),
-	removeFiles: slot.list<string>({ source: SOURCE, name: "removeFiles" }),
-	removeDeps: slot.list<string>({ source: SOURCE, name: "removeDeps" }),
-	removeDevDeps: slot.list<string>({ source: SOURCE, name: "removeDevDeps" }),
+
 	tsconfigPaths: slot.map<string[]>({ source: SOURCE, name: "tsconfigPaths" }),
 	tsconfigTypes: slot.list<string>({ source: SOURCE, name: "tsconfigTypes" }),
 	workerTsconfig: slot.value<string>({

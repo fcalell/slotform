@@ -37,7 +37,14 @@ import {
 	CLIENT_IP_HEADER,
 	OAUTH_DISCOVERY_PREFIXES,
 } from "../types.ts";
+import {
+	type MemberAdapter,
+	membershipLoss,
+	publishAuthorityLoss,
+	stillAuthorized,
+} from "./authority.ts";
 import { callerSession } from "./caller.ts";
+import { delivery, missingDeliveries } from "./deliveries.ts";
 import { devicePlugins } from "./devices.ts";
 import {
 	appUrlOf,
@@ -51,27 +58,26 @@ import {
 	mcpPlugins,
 	type OAuth,
 } from "./oauth.ts";
-import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
 import {
-	type AuthProcedureFactory,
-	bySlugProcedure,
-	deviceProcedures,
-	emailOtpOauthProcedures,
-	emailOtpProcedures,
+	type AuthOperations,
+	bySlugOperation,
+	deviceOperations,
+	emailOtpOauthOperations,
+	emailOtpOperations,
 	type InvitationApi,
-	magicLinkOauthProcedures,
-	magicLinkProcedures,
+	magicLinkOauthOperations,
+	magicLinkOperations,
 	OTP_LENGTH,
-	oauthProcedures,
-	organizationProcedures,
-	orgRulesProcedure,
+	oauthOperations,
+	organizationOperations,
+	orgRulesOperation,
 	type ScopeLookup,
-	sessionProcedures,
-	setActiveOauthProcedure,
-} from "./procedures.ts";
+	sessionOperations,
+	setActiveOauthOperation,
+} from "./operations.ts";
+import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
 import { type AuthRateLimiter, checkRateLimit } from "./rate-limit.ts";
 import { refuseReservedSlug, reservedSlugCheck } from "./reserved-slugs.ts";
-import { publishSessionEnded } from "./session-ended.ts";
 import { type PolicyAdapter, signUpPolicy } from "./sign-up-policy.ts";
 import { createTenancy, type Tenancy } from "./tenancy.ts";
 
@@ -106,27 +112,30 @@ export { customSession } from "better-auth/plugins/custom-session";
 
 export type { OtpType } from "../types.ts";
 export type { OAuth, VerifiedAgent } from "./oauth.ts";
+export {
+	type AuthOperations,
+	inviteMember,
+	type ScopeChain,
+	type ScopeLookup,
+} from "./operations.ts";
 export type {
 	AcceptedInvitation,
+	ActiveMember,
 	ActiveOrganization,
 	CreatedDevice,
 	Device,
 	Invitation,
 	InvitationStatus,
+	MemberOrganization,
 	OAuthClientPublic,
 	OAuthGrant,
+	OAuthRedirect,
 	OrganizationMember,
 	RejectedInvitation,
+	SessionView,
 } from "./outputs.ts";
-export {
-	type AuthProcedureFactory,
-	inviteMember,
-	type OAuthRedirect,
-	type ScopeChain,
-	type ScopeLookup,
-} from "./procedures.ts";
 export type { AuthRateLimiter } from "./rate-limit.ts";
-export type { MemberOrganization, Tenancy } from "./tenancy.ts";
+export type { Tenancy } from "./tenancy.ts";
 
 export interface AuthCallbacks<TEnv = unknown> {
 	sendOTP?(
@@ -244,12 +253,6 @@ function trustedOriginsOf(
 	];
 }
 
-function missingCallback(callback: string, option: string, off: string): Error {
-	return new Error(
-		`auth: \`${option}\` is on but the callbacks file defines no \`${callback}\`. Implement \`${callback}\` in the auth callbacks file (\`auth.slots.callbackFile\`), or set \`${off}\`.`,
-	);
-}
-
 function ownerOf(
 	env: Record<string, unknown>,
 	options: AuthRuntimeInput,
@@ -303,9 +306,7 @@ function buildAuth(
 	if (policy) plugins.push(policy.plugin);
 
 	if (options.emailOtp !== false) {
-		const sendOTP = options.callbacks?.sendOTP;
-		if (!sendOTP)
-			throw missingCallback("sendOTP", "emailOtp", "emailOtp: false");
+		const sendOTP = delivery("sendOTP", options.callbacks, isDevMode(env));
 		const serveCode =
 			isDevMode(env) && typeof env.SLOTFORM_SERVE_CODE === "string"
 				? env.SLOTFORM_SERVE_CODE
@@ -337,9 +338,11 @@ function buildAuth(
 	}
 
 	if (options.magicLink) {
-		const sendMagicLink = options.callbacks?.sendMagicLink;
-		if (!sendMagicLink)
-			throw missingCallback("sendMagicLink", "magicLink", "magicLink: false");
+		const sendMagicLink = delivery(
+			"sendMagicLink",
+			options.callbacks,
+			isDevMode(env),
+		);
 		plugins.push(
 			magicLink({
 				sendMagicLink: async ({ email, url, token }) => {
@@ -353,13 +356,11 @@ function buildAuth(
 	}
 
 	if (options.organization) {
-		const sendInvitation = options.callbacks?.sendInvitation;
-		if (!sendInvitation)
-			throw missingCallback(
-				"sendInvitation",
-				"organization",
-				"organization: false",
-			);
+		const sendInvitation = delivery(
+			"sendInvitation",
+			options.callbacks,
+			isDevMode(env),
+		);
 		const orgConfig =
 			typeof options.organization === "object" ? options.organization : {};
 		const ac = orgConfig.statements
@@ -370,16 +371,29 @@ function buildAuth(
 			Record<string, readonly string[]>
 		> = orgConfig.roles ?? defaultOrgRoles;
 		const reserved = new Set(options.reservedSlugs ?? []);
+		const membership = membershipLoss(
+			async () => (await authContext)?.adapter as unknown as MemberAdapter,
+		);
+		const grants = mcpSetup?.organizationHooks;
 		plugins.push(
 			reservedSlugCheck(reserved),
 			callerSession,
+			membership.plugin,
 			organization({
 				organizationHooks: {
 					beforeCreateOrganization: async ({ organization }) =>
 						refuseReservedSlug(reserved, organization.slug),
 					beforeUpdateOrganization: async ({ organization }) =>
 						refuseReservedSlug(reserved, organization.slug),
-					...mcpSetup?.organizationHooks,
+					beforeDeleteOrganization: membership.beforeDeleteOrganization,
+					afterRemoveMember: async (data) => {
+						await grants?.afterRemoveMember(data);
+						await membership.afterRemoveMember(data);
+					},
+					afterDeleteOrganization: async (data) => {
+						await grants?.afterDeleteOrganization(data);
+						await membership.afterDeleteOrganization(data);
+					},
 				},
 				ac,
 				roles: Object.fromEntries(
@@ -421,6 +435,17 @@ function buildAuth(
 	if (mcpSetup) plugins.push(...mcpSetup.plugins);
 
 	if (options.devices) plugins.push(...devicePlugins());
+
+	const tenancy = options.organization
+		? createTenancy(
+				db,
+				organizationRoles(options),
+				consumerMembership(options.scopes),
+			)
+		: null;
+	plugins.push(
+		stillAuthorized(tenancy ? (userId) => tenancy.organizations(userId) : null),
+	);
 
 	plugins.push(...(options.callbacks?.plugins ?? []));
 
@@ -521,10 +546,21 @@ function buildAuth(
 				}
 			: undefined,
 		databaseHooks: {
-			...(policy ? { user: { create: { before: policy.beforeCreate } } } : {}),
+			user: {
+				...(policy ? { create: { before: policy.beforeCreate } } : {}),
+				delete: {
+					after: async (row) =>
+						publishAuthorityLoss({ kind: "account", userId: row.id }),
+				},
+			},
 			session: {
 				delete: {
-					after: async (row) => publishSessionEnded(row),
+					after: async (row) =>
+						publishAuthorityLoss({
+							kind: "session",
+							sessionId: row.id,
+							userId: row.userId,
+						}),
 				},
 			},
 		},
@@ -623,8 +659,8 @@ type SignInRoutes<TOptions> = WithEmailOtp<
 	{
 		signIn: IfMcp<
 			TOptions,
-			ReturnType<typeof emailOtpOauthProcedures>,
-			ReturnType<typeof emailOtpProcedures>
+			ReturnType<typeof emailOtpOauthOperations>,
+			ReturnType<typeof emailOtpOperations>
 		>;
 	}
 > &
@@ -633,27 +669,27 @@ type SignInRoutes<TOptions> = WithEmailOtp<
 		{
 			signIn: IfMcp<
 				TOptions,
-				ReturnType<typeof magicLinkOauthProcedures>,
-				ReturnType<typeof magicLinkProcedures>
+				ReturnType<typeof magicLinkOauthOperations>,
+				ReturnType<typeof magicLinkOperations>
 			>;
 		}
 	>;
 
-type OrganizationProcedures<TOptions> = IfMcp<
+type OrganizationOperations<TOptions> = IfMcp<
 	TOptions,
 	{
 		organization: Swap<
-			ReturnType<typeof organizationProcedures>["organization"],
-			{ setActive: ReturnType<typeof setActiveOauthProcedure> }
+			ReturnType<typeof organizationOperations>["organization"],
+			{ setActive: ReturnType<typeof setActiveOauthOperation> }
 		>;
 	},
-	ReturnType<typeof organizationProcedures>
+	ReturnType<typeof organizationOperations>
 >;
 
 type OrganizationRoutes<TOptions> = WithOrganization<
 	TOptions,
-	OrganizationProcedures<TOptions> & {
-		orgRules: ReturnType<typeof orgRulesProcedure>;
+	OrganizationOperations<TOptions> & {
+		orgRules: ReturnType<typeof orgRulesOperation>;
 		scope: {
 			[N in keyof ScopeLookups<TOptions>]: {
 				bySlug: ScopeLookups<TOptions>[N];
@@ -663,16 +699,16 @@ type OrganizationRoutes<TOptions> = WithOrganization<
 >;
 
 type DeviceRoutes<TOptions> = TOptions extends { devices: true }
-	? ReturnType<typeof deviceProcedures>
+	? ReturnType<typeof deviceOperations>
 	: Record<never, never>;
 
 type OAuthRoutes<TOptions> = WithMcp<
 	TOptions,
-	ReturnType<typeof oauthProcedures>
+	ReturnType<typeof oauthOperations>
 >;
 
 type AuthRoutes<TOptions> = {
-	auth: ReturnType<typeof sessionProcedures> &
+	auth: ReturnType<typeof sessionOperations> &
 		SignInRoutes<TOptions> &
 		OrganizationRoutes<TOptions> &
 		OAuthRoutes<TOptions> &
@@ -696,21 +732,24 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 	const scopes = consumerScopes(options.scopes);
 	const membership = consumerMembership(options.scopes);
 
+	const missing = missingDeliveries(options, options.callbacks);
+
 	return {
 		name: "auth",
 		dependsOn: ["db"],
-		routes(procedure: unknown) {
-			const factory = procedure as AuthProcedureFactory;
+		readiness: () => missing,
+		routes(operations: unknown) {
+			const ops = operations as AuthOperations;
 
 			const emailOtp = options.mcp
-				? emailOtpOauthProcedures
-				: emailOtpProcedures;
+				? emailOtpOauthOperations
+				: emailOtpOperations;
 			const magicLink = options.mcp
-				? magicLinkOauthProcedures
-				: magicLinkProcedures;
+				? magicLinkOauthOperations
+				: magicLinkOperations;
 			const signIn = {
-				...(options.emailOtp === false ? {} : emailOtp(factory)),
-				...(options.magicLink ? magicLink(factory) : {}),
+				...(options.emailOtp === false ? {} : emailOtp(ops)),
+				...(options.magicLink ? magicLink(ops) : {}),
 			};
 			const signInRoutes = (
 				Object.keys(signIn).length > 0 ? { signIn } : {}
@@ -721,18 +760,18 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 							...(options.mcp
 								? {
 										organization: {
-											...organizationProcedures(factory).organization,
-											setActive: setActiveOauthProcedure(factory),
+											...organizationOperations(ops).organization,
+											setActive: setActiveOauthOperation(ops),
 										},
 									}
-								: organizationProcedures(factory)),
-							[ORG_RULES_PATH[1]]: orgRulesProcedure(factory, roles),
+								: organizationOperations(ops)),
+							[ORG_RULES_PATH[1]]: orgRulesOperation(ops, roles),
 							[SCOPE_ROUTES_PATH[1]]: Object.fromEntries(
 								[organizationScope, ...scopes]
 									.filter((scope) => scope.slug !== null)
 									.map((scope) => [
 										scope.name,
-										{ bySlug: bySlugProcedure(factory, scope) },
+										{ bySlug: bySlugOperation(ops, scope) },
 									]),
 							),
 						}
@@ -740,16 +779,16 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 			) as OrganizationRoutes<TOptions>;
 
 			const oauthRoutes = (
-				options.mcp ? oauthProcedures(factory) : {}
+				options.mcp ? oauthOperations(ops) : {}
 			) as OAuthRoutes<TOptions>;
 
 			const deviceRoutes = (
-				options.devices ? deviceProcedures(factory) : {}
+				options.devices ? deviceOperations(ops) : {}
 			) as DeviceRoutes<TOptions>;
 
 			return {
 				[ORG_RULES_PATH[0]]: {
-					...sessionProcedures(factory),
+					...sessionOperations(ops),
 					...signInRoutes,
 					...organizationRoutes,
 					...oauthRoutes,

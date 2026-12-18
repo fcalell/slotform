@@ -1,18 +1,17 @@
 # Reads
 
-`orpc.*.read(input)` is `queryOptions` as a `Read` handle: the same input (`skipToken` included),
-the output typed, and how its failure reads as not found. For a query of your own,
-`read(options, { missing, kind })` from `@slotform/query/read` makes it:
-`missing` tells the error that reads as not found (default `isNotFound`) and `kind` is `"query"`,
-`"pages"` or `"stream"` ([pages and streams](./pages-and-streams.md)). A read is its own selection;
-`read.at(fn)` selects from it, and `combine([a, b], fn)` (`@slotform/ui-core/read`) selects from
-several. Which region holds a read and draws its failure is
+`api.x.y.query(input)` is a `Query`: the operation's answer under that input (`skipToken` leaves it
+idle), typed from its result, its paging taken from the declaration. For a query of your own,
+`read(options, { missing, kind })` from `@slotform/query/read` makes one: `missing` tells the error
+that reads as not found (default `isMissing`) and `kind` is `"query"`, `"pages"` or `"stream"`
+([pages and streams](./pages-and-streams.md)). A query is its own selection; `query.at(fn)` selects
+from it, and `combine([a, b], fn)` (`@slotform/ui-core/read`) selects from several. Which region holds a read and draws its failure is
 `node_modules/@slotform/ui-core/guide/frames.md`.
 
 ```tsx
-const deploy = orpc.deploys.get.read({ id });
+const deploy = api.deploys.get.query({ id });
 const title = deploy.at((d) => d.commit);
-const summary = combine([deploy, orpc.usage.read()], (d, u) => `${d.commit}: ${u.used}`);
+const summary = combine([deploy, api.usage.query()], (d, u) => `${d.commit}: ${u.used}`);
 <Section read={deploy} title="Steps">
   <List items={deploy.at((d) => d.steps)} row={{ key: (s) => s.id, title: (s) => s.label }} />
 </Section>
@@ -32,8 +31,8 @@ A component takes a `Datum<T>`, a constant or a selection, and draws a selection
 yet as its painted shape, and only while the read waits: a leaf whose read ended draws nothing, and
 the frame that holds the read says why. Your own code never sees the stand-in:
 
-- `useRead(selection)` (`@slotform/query/tanstack-query`) is the value, or `undefined` while
-  the read waits, is idle or failed.
+- `useQuery(selection)` (`@slotform/query/tanstack-query`) is its state: `data` only when every
+  query under it answered, `status`, `error` and `refreshing` ([calling the API](../../api/guide/client.md)).
 - `useDraft(datum, failed)` is a field's value: it follows its selection until the viewer edits it,
   then holds the edit; a selection over another read drops the edit. A constant passes through
   unchanged. `ended` is `"failed"` or `"missing"` while the value's own read has ended: a control

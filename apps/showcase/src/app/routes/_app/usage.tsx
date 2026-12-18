@@ -1,5 +1,5 @@
 import { preload } from "@slotform/query/preload";
-import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { useMutation, useQuery } from "@slotform/query/tanstack-query";
 import {
 	BarChart,
 	type BarRegions,
@@ -12,17 +12,17 @@ import { toast } from "@slotform/react-ui/lib/toast";
 import { confirm } from "@slotform/ui-core/react/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import type { AppRouter } from "../../../../.slotform/worker";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/usage")({
 	loader: ({ context }) =>
 		preload(
 			context.queryClient,
-			orpc.usage.month.read(),
-			orpc.usage.requests.read(),
-			orpc.usage.minutes.read(),
-			orpc.usage.cron.read(),
-			orpc.usage.plan.read(),
+			api.usage.month.query(),
+			api.usage.requests.query(),
+			api.usage.minutes.query(),
+			api.usage.cron.query(),
+			api.usage.plan.query(),
 		),
 	component: Usage,
 });
@@ -39,16 +39,16 @@ const BAR: BarRegions<Day> = {
 const METERS = [0, 1, 2];
 
 function Usage() {
-	const month = orpc.usage.month.read();
+	const month = api.usage.month.query();
 	const meters = month.at((each) => each.meters);
-	const requests = orpc.usage.requests.read();
-	const minutes = orpc.usage.minutes.read();
-	const cron = orpc.usage.cron.read();
-	const plan = orpc.usage.plan.read();
+	const requests = api.usage.requests.query();
+	const minutes = api.usage.minutes.query();
+	const cron = api.usage.cron.query();
+	const plan = api.usage.plan.query();
 	const facts = plan.at((each) => [...each.facts, each.billed]);
-	const upgrade = useMutation(orpc.usage.upgrade.mutationOptions());
-	const today = useRead(minutes)?.at(-1)?.day;
-	const projects = useRead(requests)?.[0]?.parts;
+	const upgrade = useMutation(api.usage.upgrade.mutation());
+	const today = useQuery(minutes).data?.at(-1)?.day;
+	const projects = useQuery(requests).data?.[0]?.parts;
 	return (
 		<Pane>
 			<Section
@@ -112,7 +112,7 @@ function Usage() {
 							act: {
 								label: "Move to Business",
 								onAct: async () => {
-									await upgrade.mutateAsync();
+									await upgrade();
 									toast("Acme is on Business");
 								},
 							},

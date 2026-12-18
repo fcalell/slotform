@@ -22,6 +22,7 @@ import {
 import { routerPluginFor } from "./node/router-plugin.ts";
 import {
 	generateRouteTree,
+	ROUTE_TREE,
 	ROUTES_DTS,
 	routerPaths,
 	topLevelSegments,
@@ -474,7 +475,9 @@ export const react = plugin("react", {
 		cliSlots.postWrite.contribute(async (ctx) => {
 			const dir = await ctx.resolve(self.slots.routesDir);
 			if (dir === null) return undefined;
-			return () => generateRouteTree(ctx.cwd, dir);
+			return async () => [
+				{ path: ROUTE_TREE, content: await generateRouteTree(ctx.cwd, dir) },
+			];
 		}),
 
 		cliSlots.initScaffolds.contribute(async (ctx) => {
@@ -489,8 +492,6 @@ export const react = plugin("react", {
 		cliSlots.initScaffolds.contribute(async (ctx) => {
 			return (await ctx.resolve(self.slots.homeScaffold)) ?? undefined;
 		}),
-
-		cliSlots.removeFiles.contribute(() => "src/app/"),
 	],
 });
 

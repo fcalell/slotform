@@ -6,11 +6,11 @@ import { useTouch } from "@slotform/react-ui/lib/media";
 import { navigate } from "@slotform/react-ui/lib/navigate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 import { NAME, PLAN_USED } from "../../lib/assistant.ts";
 
 export const Route = createFileRoute("/_app/home")({
-	loader: ({ context }) => preload(context.queryClient, orpc.tasks.list.read()),
+	loader: ({ context }) => preload(context.queryClient, api.tasks.list.query()),
 	component: Home,
 });
 
@@ -28,7 +28,7 @@ const LATEST = [
 ];
 
 function Home() {
-	const tasks = orpc.tasks.list.read();
+	const tasks = api.tasks.list.query();
 	const touch = useTouch();
 	const [value, setValue] = useState("");
 	const [reading, setReading] = useState<string | null>("production");

@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 
 const project = z.object({
@@ -8,8 +8,8 @@ const project = z.object({
 });
 
 export const projects = {
-	list: procedure({ reads: ["projects"] })
+	list: query({ expose: { client: true }, reads: ["projects"] })
 		.input(z.object({ stage: z.enum(["building", "preview", "production"]) }))
 		.output(z.array(project))
-		.query(() => []),
+		.run(() => []),
 };

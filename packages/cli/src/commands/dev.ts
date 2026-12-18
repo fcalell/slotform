@@ -3,16 +3,17 @@ import { basename, dirname, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { intro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
-import { loadConfig } from "../lib/config.ts";
+
 import {
 	createScreenView,
 	createStreamView,
 	type DevView,
 } from "../lib/dev-view.ts";
 import { type SupervisedProcess, supervise } from "../lib/proc.ts";
+import { loadProject } from "../lib/project.ts";
 import type { LogContext } from "../lib/slots.ts";
 import type { WatcherSpec } from "../specs.ts";
-import { generateFromConfig } from "./generate.ts";
+import { generateProject } from "./generate.ts";
 
 interface DevOptions {
 	config: string;
@@ -121,8 +122,15 @@ export async function dev(options: DevOptions): Promise<void> {
 	}
 
 	const regenerate = async () => {
-		const config = await loadConfig(options.config, { reload: true });
-		return generateFromConfig(config, cwd, options.env, log);
+		const project = await loadProject({
+			configPath: options.config,
+			cwd,
+			env: options.env,
+			log,
+			reload: true,
+		});
+		await generateProject(project);
+		return project.graph;
 	};
 	const forceColor =
 		screen &&
@@ -131,11 +139,17 @@ export async function dev(options: DevOptions): Promise<void> {
 
 	try {
 		const graph = await regenerate();
-		const [processes, readySetup, watchers] = await Promise.all([
+		const [processes, setup, watchers] = await Promise.all([
 			graph.resolve(cliSlots.devProcesses),
-			graph.resolve(cliSlots.devReadySetup),
+			graph.resolve(cliSlots.devSetup),
 			graph.resolve(cliSlots.devWatchers),
 		]);
+
+		for (const task of setup) {
+			log.step(`Setup: ${task.name}`);
+			await task.run();
+		}
+		if (stopping) return;
 
 		const readyWaits: Array<Promise<boolean>> = [];
 		for (const spec of processes) {
@@ -225,11 +239,6 @@ export async function dev(options: DevOptions): Promise<void> {
 			await Promise.all(readyWaits);
 		}
 		if (stopping) return;
-
-		for (const task of readySetup) {
-			log.step(`Setup: ${task.name}`);
-			await task.run();
-		}
 
 		for (const w of watchers) {
 			fsWatchers.push(...attachWatcher({ spec: w, cwd, log }));

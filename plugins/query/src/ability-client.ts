@@ -6,13 +6,13 @@ import {
 	type RawRuleOf,
 } from "@casl/ability";
 import { type PackRule, unpackRules } from "@casl/ability/extra";
-import { getRegisteredApiClient, isNotFound } from "@slotform/api/client";
+import { getRegisteredApiClient, isMissing } from "@slotform/api/client";
 import { type AbilityMark, ORG_RULES_PATH } from "@slotform/api/wire";
 import {
 	combine,
 	isStandIn,
 	placeholderData,
-	type Read,
+	type Query,
 	type Selection,
 } from "@slotform/ui-core/read";
 import { read } from "./read.ts";
@@ -52,7 +52,7 @@ async function fetchOrgRules(organizationId: string): Promise<PackedRulesLike> {
 		};
 		return response.rules;
 	} catch (error) {
-		if (isNotFound(error)) return [];
+		if (isMissing(error)) return [];
 		throw error;
 	}
 }
@@ -96,7 +96,7 @@ function orgRulesQueryKey(organizationId: string) {
 
 export function orgRules(
 	organizationId: string | undefined,
-): Read<PackedRulesLike> {
+): Query<PackedRulesLike> {
 	return read<PackedRulesLike>({
 		queryKey: orgRulesQueryKey(organizationId ?? ""),
 		queryFn: () => fetchOrgRules(organizationId ?? ""),

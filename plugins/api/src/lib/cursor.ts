@@ -16,7 +16,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import { ApiError } from "../error.ts";
+import { RefusalError, refuse } from "../operation.ts";
 import { DEFAULT_LIMIT, LIMIT_CEILING } from "./limits.ts";
 
 export { DEFAULT_LIMIT, LIMIT_CEILING } from "./limits.ts";
@@ -43,25 +43,6 @@ export type Sorts<K extends string = string, V = SQLiteColumn> = Record<K, V>;
 
 type CursorValue = string | number | boolean | Date | null;
 
-function toWire(value: CursorValue): unknown {
-	return value instanceof Date ? { $date: value.getTime() } : value;
-}
-
-function fromWire(value: unknown): CursorValue | undefined {
-	if (typeof value === "object" && value !== null && "$date" in value) {
-		const at = (value as { $date: unknown }).$date;
-		if (typeof at !== "number") return undefined;
-		const date = new Date(at);
-		return Number.isNaN(date.getTime()) ? undefined : date;
-	}
-	return value === null ||
-		typeof value === "string" ||
-		typeof value === "number" ||
-		typeof value === "boolean"
-		? value
-		: undefined;
-}
-
 function toBase64(text: string): string {
 	let binary = "";
 	for (const byte of new TextEncoder().encode(text)) {
@@ -77,32 +58,24 @@ function fromBase64(encoded: string): string {
 	);
 }
 
-/** A cursor for the row after which the next page continues: the order columns' values, in order, then the row's id. */
-export function encodeCursor(
-	values: readonly CursorValue[],
-	id: string,
-): string {
-	return toBase64(JSON.stringify([values.map(toWire), id]));
+/** A cursor for the row after which the next page continues: that row's id alone, so no order value the caller may not read leaves the server. */
+export function encodeCursor(id: string): string {
+	return toBase64(JSON.stringify([id]));
 }
 
-export function decodeCursor(cursor: string): {
-	values: CursorValue[];
-	id: string;
-} {
-	const malformed = () =>
-		new ApiError("BAD_REQUEST", { message: "Invalid cursor" });
+/** The id of the row a cursor continues after; a malformed cursor refuses as `invalid`. */
+export function decodeCursor(cursor: string): string {
+	const malformed = () => refuse("Invalid cursor", { reason: "invalid" });
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(fromBase64(cursor));
 	} catch {
 		throw malformed();
 	}
-	if (!Array.isArray(parsed) || parsed.length !== 2) throw malformed();
-	const [wire, id] = parsed as [unknown, unknown];
-	if (!Array.isArray(wire) || typeof id !== "string" || !id) throw malformed();
-	const values = wire.map(fromWire);
-	if (values.some((value) => value === undefined)) throw malformed();
-	return { values: values as CursorValue[], id };
+	if (!Array.isArray(parsed) || parsed.length !== 1) throw malformed();
+	const [id] = parsed as [unknown];
+	if (typeof id !== "string" || !id) throw malformed();
+	return id;
 }
 
 /** A limit within 1 and `LIMIT_CEILING` (the procedure's own `maxLimit` already bounded what it took), defaulting to `DEFAULT_LIMIT`. */
@@ -110,7 +83,7 @@ export function clampLimit(limit: number | undefined): number {
 	return Math.max(1, Math.min(limit ?? DEFAULT_LIMIT, LIMIT_CEILING));
 }
 
-/** Drizzle's relational `columns`, narrowed to exclusion so `id` stays; the order columns stay too, whatever it names. */
+/** Drizzle's relational `columns`, narrowed to exclusion so `id` stays. */
 export type ExcludedColumns<T> = {
 	[K in Exclude<keyof T, "id">]?: false;
 };
@@ -143,9 +116,7 @@ function orderOf(options: PageOptions<unknown, string>): Order[] {
 	if (sort) {
 		const found = sortOf(sort.column, options.sorts, idColumn);
 		if (!found || !isColumn(found)) {
-			throw new ApiError("BAD_REQUEST", {
-				message: `Cannot sort by ${sort.column}`,
-			});
+			throw refuse(`Cannot sort by ${sort.column}`, { reason: "invalid" });
 		}
 		return [{ column: found, direction: sort.direction }];
 	}
@@ -181,38 +152,22 @@ function keysOf(orders: readonly Order[], idColumn: SQLiteColumn): string[] {
 	});
 }
 
-const FITS: Partial<Record<string, (value: CursorValue) => boolean>> = {
-	string: (value) => typeof value === "string",
-	number: (value) => typeof value === "number",
-	boolean: (value) => typeof value === "boolean",
-	date: (value) => value instanceof Date,
-};
-
-function fits(column: SQLiteColumn, value: CursorValue): boolean {
-	return value === null || (FITS[column.dataType]?.(value) ?? true);
-}
-
 function segments(
 	orders: readonly Order[],
+	keys: readonly string[],
 	idColumn: SQLiteColumn,
-	cursor: { values: readonly CursorValue[]; id: string },
+	anchor: Record<string, unknown>,
 ): SQL[] {
-	if (
-		cursor.values.length !== orders.length ||
-		orders.some((order, at) => !fits(order.column, cursor.values[at] ?? null))
-	) {
-		throw new ApiError("BAD_REQUEST", { message: "Invalid cursor" });
-	}
 	const steps = [
 		...orders.map((order, at) => ({
 			column: order.column,
 			direction: order.direction,
-			value: cursor.values[at] as CursorValue,
+			value: (anchor[keys[at] as string] ?? null) as CursorValue,
 		})),
 		{
 			column: idColumn,
 			direction: orders[0]?.direction ?? "asc",
-			value: cursor.id,
+			value: anchor.id as CursorValue,
 		},
 	];
 	const equal = steps.map((step) =>
@@ -251,16 +206,6 @@ interface QueryBuilder<T, C> {
 	}): Promise<T[]>;
 }
 
-function withKept<C>(
-	columns: C | undefined,
-	keys: readonly string[],
-): C | undefined {
-	if (!columns) return undefined;
-	const kept = { ...columns } as Record<string, unknown>;
-	for (const key of [...keys, "id"]) delete kept[key];
-	return kept as C;
-}
-
 export function orderSql(
 	orders: readonly { column: Orderable; direction: Direction }[],
 	idColumn: SQLiteColumn,
@@ -289,10 +234,24 @@ export async function paginate<
 	const orders = orderOf(options as PageOptions<unknown, string>);
 	const keys = keysOf(orders, idColumn);
 
-	const reads = options.cursor
-		? segments(orders, idColumn, decodeCursor(options.cursor))
+	const id = options.cursor ? decodeCursor(options.cursor) : null;
+	const [anchor] = id
+		? await queryBuilder.findMany({
+				where: and(options.where, eq(idColumn, id)),
+				limit: 1,
+			})
+		: [];
+	if (id && !anchor) {
+		throw new RefusalError({
+			reason: "stale",
+			message: "The list changed; read it again from the start",
+			issues: [],
+		});
+	}
+	const reads = anchor
+		? segments(orders, keys, idColumn, anchor as Record<string, unknown>)
 		: [undefined];
-	const columns = withKept(options.columns, keys);
+	const { columns } = options;
 	const orderBy = orderSql(orders, idColumn);
 	const rows: T[] = [];
 	for (const segment of reads) {
@@ -309,16 +268,10 @@ export async function paginate<
 
 	const hasMore = rows.length > limit;
 	const data = hasMore ? rows.slice(0, -1) : rows;
-	const lastItem = data[data.length - 1] as Record<string, unknown> | undefined;
+	const last = data[data.length - 1];
 
 	return {
 		data: data as Omit<T, keyof C>[],
-		nextCursor:
-			hasMore && lastItem
-				? encodeCursor(
-						keys.map((key) => lastItem[key] as CursorValue),
-						lastItem.id as string,
-					)
-				: null,
+		nextCursor: hasMore && last ? encodeCursor(last.id) : null,
 	};
 }

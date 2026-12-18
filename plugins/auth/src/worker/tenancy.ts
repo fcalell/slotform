@@ -4,6 +4,7 @@ import {
 	organization as organizationTable,
 } from "../schema/organization.ts";
 import type { MemberRow, Membership, Scope, ScopeContext } from "../scope.ts";
+import type { MemberOrganization } from "./outputs.ts";
 
 export interface Tenancy {
 	resolve<S extends Scope>(
@@ -148,14 +149,6 @@ export function createTenancy(
 			);
 		},
 	};
-}
-
-export interface MemberOrganization {
-	id: string;
-	name: string;
-	slug: string;
-	logo: string | null;
-	role: string;
 }
 
 export async function memberOrganizations(

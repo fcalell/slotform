@@ -1,27 +1,20 @@
-import type { ClientContext } from "@orpc/client";
-import {
-	OPERATION_CONTEXT_SYMBOL,
-	type ProcedureUtils,
-} from "@orpc/tanstack-query";
-import { isNotFound } from "@slotform/api/client";
+import { isMissing } from "@slotform/api/client";
 import {
 	dev,
 	heldStandIn,
 	type Observed,
-	type Page,
 	placeholderData,
-	type Read,
-	type ReadHow,
-	type ReadKind,
+	type Query,
+	type QueryHow,
+	type QueryKind,
+	queryOf,
 	type ReadOptions,
-	readOf,
-	type SortSchema,
 	type WindowPage,
 	type WindowState,
 } from "@slotform/ui-core/read";
 import type {
+	Query as CachedQuery,
 	InfiniteData,
-	Query,
 	QueryCache,
 	QueryClient,
 	QueryFunction,
@@ -33,17 +26,18 @@ import type {
 } from "@tanstack/react-query";
 import {
 	hashKey,
+	onlineManager,
 	skipToken,
 	experimental_streamedQuery as streamedQuery,
 } from "@tanstack/react-query";
-import { isNode, READ_KEYS, type ReadKey } from "./read-keys.ts";
+import { retries } from "./acts.ts";
 
 const WINDOW_PAGES = 24;
 const PAGE_REQUESTS = 2;
 const RETRY_AFTER = 2000;
 
 const idOf = (row: unknown): unknown =>
-	isNode(row) ? Reflect.get(row, "id") : undefined;
+	typeof row === "object" && row !== null ? Reflect.get(row, "id") : undefined;
 
 function overlaps(
 	pages: WindowState["pages"],
@@ -135,7 +129,7 @@ type Want = { pages: readonly number[]; extend: false } | { extend: true };
 
 function ask(
 	client: QueryClient,
-	read: Read<unknown>,
+	read: Query<unknown>,
 	want: Want,
 ): Promise<void> {
 	const queryKey = read.options.queryKey as QueryKey;
@@ -212,7 +206,7 @@ function ask(
 /** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer, at most two at a time per read: a page still waiting for its turn when the scroller has moved past it is never asked, and a page that lands after the answer was replaced is dropped. */
 export function ensurePages(
 	client: QueryClient,
-	read: Read<unknown>,
+	read: Query<unknown>,
 	pages: readonly number[],
 ): Promise<void> {
 	return ask(client, read, { pages, extend: false });
@@ -221,7 +215,7 @@ export function ensurePages(
 /** Loads the page past a window read's reach and moves the reach over it, keeping every page below. */
 export function extendWindow(
 	client: QueryClient,
-	read: Read<unknown>,
+	read: Query<unknown>,
 ): Promise<void> {
 	return ask(client, read, { extend: true });
 }
@@ -237,12 +231,12 @@ type PagesOptionsOf = UseInfiniteQueryOptions<
 >;
 
 /** A read's options as `read()` made them: a query's, which a pages read's are too by key and function. */
-export function queryOptionsOf(read: Read<unknown>): QueryOptionsOf {
+export function queryOptionsOf(read: Query<unknown>): QueryOptionsOf {
 	return read.options as QueryOptionsOf;
 }
 
 /** A pages read's options as `read()` made them, infinite-query options. */
-export function pagesOptionsOf(read: Read<unknown>): PagesOptionsOf {
+export function pagesOptionsOf(read: Query<unknown>): PagesOptionsOf {
 	if (read.kind !== "pages") {
 		throw new Error(`The read ${read.key} is not a pages read.`);
 	}
@@ -262,7 +256,7 @@ export const isStreamQuery = (query: { meta?: Record<string, unknown> }) =>
 	query.meta?.stream === true;
 
 /** A stream read: `stop` ends the run in flight, whose query lands success with the data so far, and resolves with that data; with no run in flight it resolves with `undefined`. */
-export interface StreamRead<T, Q = unknown> extends Read<T, Q> {
+export interface StreamRead<T, Q = unknown> extends Query<T, Q> {
 	stop(): Promise<T | undefined>;
 }
 
@@ -303,28 +297,28 @@ function stoppable<T>(
 
 export function read<T, E = unknown, Q = unknown>(
 	options: UseQueryOptions<T, E, T, QueryKey>,
-	how: ReadHow<T, Q> & { kind: "stream" },
+	how: QueryHow<T, Q> & { kind: "stream" },
 ): StreamRead<T, Q>;
 export function read<P, E = unknown, Q = unknown, C = unknown>(
 	options: UseInfiniteQueryOptions<P, E, InfiniteData<P, C>, QueryKey, C>,
-	how: ReadHow<unknown, Q> & { kind: "pages" },
-): Read<unknown, Q>;
+	how: QueryHow<unknown, Q> & { kind: "pages" },
+): Query<unknown, Q>;
 export function read<T, E = unknown, Q = unknown>(
 	options: UseQueryOptions<T, E, T, QueryKey>,
-	how?: ReadHow<T, Q> & { kind?: Exclude<ReadKind, "pages"> },
-): Read<T, Q>;
+	how?: QueryHow<T, Q> & { kind?: Exclude<QueryKind, "pages"> },
+): Query<T, Q>;
 export function read<T, E = unknown, Q = unknown>(
 	options:
 		| UseQueryOptions<T, E, T, QueryKey>
 		| UseInfiniteQueryOptions<T, E, InfiniteData<T>, QueryKey, unknown>,
-	how: ReadHow<T, Q> = {},
-): Read<T, Q> | StreamRead<T, Q> {
+	how: QueryHow<T, Q> = {},
+): Query<T, Q> | StreamRead<T, Q> {
 	const kind = how.kind ?? "query";
 	const bound = <O extends ReadOptions>(readOptions: O) =>
-		readOf<T, Q>(readOptions, hashKey(readOptions.queryKey), {
+		queryOf<T, Q>(readOptions, hashKey(readOptions.queryKey), {
 			...how,
 			kind,
-			missing: how.missing ?? isNotFound,
+			missing: how.missing ?? isMissing,
 		});
 	if (kind === "pages") return bound(options);
 	const queryFn = options.queryFn;
@@ -376,201 +370,128 @@ export function streamRead<C, T>({
 	);
 }
 
-function sortColumns(
-	schema: SortSchema,
-	path: readonly string[],
-): readonly string[] | undefined {
-	const properties = (
-		schema[path.join(".")]?.input as Record<string, unknown> | null | undefined
-	)?.properties as
-		| Record<string, { properties?: Record<string, { enum?: unknown }> }>
-		| undefined;
-	const columns = properties?.sort?.properties?.column?.enum;
-	return Array.isArray(columns) ? (columns as string[]) : undefined;
-}
-
-function queryOfInput(input: unknown): unknown {
-	if (typeof input !== "object" || input === null) return undefined;
-	const { cursor, offset, limit, sort, ...query } = input as Record<
-		string,
-		unknown
-	>;
-	return query;
-}
-
-type Sort = { column: string; direction: "asc" | "desc" } | undefined;
-
-const isReadKey = (key: string | symbol): key is ReadKey =>
-	(READ_KEYS as readonly (string | symbol)[]).includes(key);
-
-type Procedure = ProcedureUtils<ClientContext, unknown, unknown, unknown>;
-
-const isProcedure = (node: object): node is Procedure =>
-	typeof Reflect.get(node, "queryOptions") === "function" &&
-	typeof Reflect.get(node, "infiniteOptions") === "function";
-
-export function withRead<U extends object>(target: U, schema: SortSchema): U {
-	return readsAt(target, schema, []);
-}
-
-function readsAt<U extends object>(
-	target: U,
-	schema: SortSchema,
-	path: readonly string[],
-): U {
-	const columns = sortColumns(schema, path);
-	const build = (key: ReadKey, input: unknown): Read<unknown> => {
-		if (!isProcedure(target)) {
-			throw new Error(
-				`${path.join(".")} is not a procedure, so it has no ${key}.`,
-			);
-		}
-		const how: ReadHow<unknown, unknown> =
-			key === "read"
-				? {}
-				: {
-						query: queryOfInput(input),
-						sorting:
-							columns && input !== skipToken
-								? {
-										columns,
-										by: (sort: Sort) =>
-											build(key, { ...(input as object), sort }),
-									}
-								: undefined,
-					};
-		if (key === "read") return read(target.queryOptions({ input }));
-		if (key === "pages") {
-			return read(
-				target.infiniteOptions({
-					input:
-						input === skipToken
-							? skipToken
-							: (cursor: string | undefined) => ({
-									...(input as object),
-									cursor,
-								}),
-					initialPageParam: undefined,
-					getNextPageParam: (last: unknown) => (last as Page).nextCursor,
-				}),
-				{ ...how, kind: "pages" },
-			);
-		}
-		return windowRead(target, input, how);
-	};
-	const make = (key: ReadKey) => (input?: unknown) => build(key, input);
-	return new Proxy(target, {
-		get(_, key) {
-			const value: unknown = Reflect.get(target, key);
-			if (isReadKey(key)) {
-				if (!isNode(value)) return make(key);
-				const child = readsAt(value, schema, [...path, key]);
-				return new Proxy(make(key), { get: (_, k) => Reflect.get(child, k) });
-			}
-			if (typeof key !== "string") return value;
-			return isNode(value) ? readsAt(value, schema, [...path, key]) : value;
-		},
-	});
-}
-
 const unique = (pages: readonly number[]) => [...new Set(pages)];
 
-function windowRead(
-	target: Procedure,
-	input: unknown,
-	how: ReadHow,
-): Read<unknown> {
-	const inputAt = (offset: number) =>
-		input === skipToken ? skipToken : { ...(input as object), offset };
-	const [route, keyed]: readonly unknown[] = target.queryKey({
-		input: inputAt(0),
-	});
-	const options = keyed as Record<string, unknown>;
-	const { offset: _, ...merged } = (options.input ?? {}) as Record<
-		string,
-		unknown
-	>;
-	const queryKey = [
-		route,
-		{
-			...options,
-			type: "window",
-			input: input === skipToken ? undefined : merged,
-		},
-	];
-	const page = (offset: number, signal: AbortSignal): Promise<WindowPage> =>
-		target.call(inputAt(offset), {
-			signal,
-			context: {
-				[OPERATION_CONTEXT_SYMBOL]: {
-					key: target.queryKey({ input: inputAt(offset) }),
-					type: "query",
-				},
-			},
-		}) as Promise<WindowPage>;
+async function inTurns<T, R>(
+	items: readonly T[],
+	run: (item: T) => Promise<R>,
+): Promise<R[]> {
+	const results: R[] = [];
+	let next = 0;
+	let failed = false;
+	const turn = async (): Promise<void> => {
+		while (!failed && next < items.length) {
+			const at = next++;
+			try {
+				results[at] = await run(items[at] as T);
+			} catch (error) {
+				failed = true;
+				throw error;
+			}
+		}
+	};
+	await Promise.all(
+		Array.from({ length: Math.min(PAGE_REQUESTS, items.length) }, turn),
+	);
+	return results;
+}
+
+/** A window read over a windowed query: `page` asks the rows at an offset, `waiting` while the read has no input yet, and `extra` carries the binding's declared meta and lifetime. */
+export function windowRead(
+	queryKey: readonly unknown[],
+	waiting: boolean,
+	page: (offset: number, signal: AbortSignal) => Promise<WindowPage>,
+	how: QueryHow,
+	extra: Pick<UseQueryOptions, "meta" | "gcTime">,
+): Query<unknown> {
 	return read(
 		{
+			...extra,
 			queryKey,
-			queryFn:
-				input === skipToken
-					? skipToken
-					: async (context: QueryFunctionContext) => {
-							retire(context.client, hashKey(context.queryKey));
-							const previous = context.client.getQueryData<WindowState>(
-								context.queryKey,
-							);
-							const first = await page(0, context.signal);
-							const size = Math.max(first.data.length, 1);
-							const last = Math.ceil(first.total / size);
-							const same = previous?.size === size;
-							const reach = same ? Math.min(previous.reach, last) : 1;
-							const visible = same
-								? previous.visible.filter((p) => p < last)
-								: [];
-							const rest = unique([
-								...visible,
-								...Array.from({ length: reach }, (_, p) => p),
-							]).filter((p) => p > 0 && p < last);
-							const answers = await Promise.all(
-								rest.map((p) => page(p * size, context.signal)),
-							);
-							const pages: Record<number, readonly unknown[]> = {
-								0: first.data,
-							};
-							answers.forEach((answer, at) => {
-								const p = rest[at] as number;
-								if (
-									answer.total !== first.total ||
-									overlaps(pages, p, answer.data)
-								) {
-									throw new Error("The list changed while it loaded.");
-								}
-								pages[p] = answer.data;
-							});
-							return {
-								total: first.total,
-								size,
-								pages,
-								reach: Math.max(reach, 1),
-								visible,
-								generation: (previous?.generation ?? 0) + 1,
-							} satisfies WindowState;
-						},
+			queryFn: waiting
+				? skipToken
+				: async (context: QueryFunctionContext) => {
+						retire(context.client, hashKey(context.queryKey));
+						const previous = context.client.getQueryData<WindowState>(
+							context.queryKey,
+						);
+						const first = await page(0, context.signal);
+						const size = Math.max(first.data.length, 1);
+						const last = Math.ceil(first.total / size);
+						const same = previous?.size === size;
+						const reach = same ? Math.min(previous.reach, last) : 1;
+						const visible = same
+							? previous.visible.filter((p) => p < last)
+							: [];
+						const rest = unique([
+							...visible,
+							...Array.from({ length: reach }, (_, p) => p),
+						]).filter((p) => p > 0 && p < last);
+						const answers = await inTurns(rest, (p) =>
+							page(p * size, context.signal),
+						);
+						const pages: Record<number, readonly unknown[]> = {
+							0: first.data,
+						};
+						answers.forEach((answer, at) => {
+							const p = rest[at] as number;
+							if (
+								answer.total !== first.total ||
+								overlaps(pages, p, answer.data)
+							) {
+								throw new Error("The list changed while it loaded.");
+							}
+							pages[p] = answer.data;
+						});
+						return {
+							total: first.total,
+							size,
+							pages,
+							reach: Math.max(reach, 1),
+							visible,
+							generation: (previous?.generation ?? 0) + 1,
+						} satisfies WindowState;
+					},
 		},
 		{ ...how, kind: "window", page },
 	);
 }
 
+const isObserved = (query: CachedQuery) => query.meta?.lifetime === "observed";
+
+/** Clears the answer of every query whose declared lifetime is `observed` when a refresh of it fails or the connection drops: such an answer serves only while it is current, so it never stands in as a stale copy. */
+export function forgetObserved(client: QueryClient): () => void {
+	const cache = client.getQueryCache();
+	const stopFailures = cache.subscribe((event) => {
+		if (event.type !== "updated" || event.action.type !== "error") return;
+		if (!isObserved(event.query) || event.query.state.data === undefined) {
+			return;
+		}
+		event.query.setState({ data: undefined, dataUpdatedAt: 0 });
+	});
+	const stopOffline = onlineManager.subscribe((online) => {
+		if (online) return;
+		for (const query of cache.getAll()) {
+			if (!isObserved(query) || query.state.data === undefined) continue;
+			query.setState({ data: undefined, dataUpdatedAt: 0, status: "pending" });
+		}
+	});
+	return () => {
+		stopFailures();
+		stopOffline();
+	};
+}
+
 export function retryOnce(failures: number, error: unknown): boolean {
-	return !isNotFound(error) && failures < 1;
+	return failures < 1 && retries(error);
 }
 
 export function watchUnheld(cache: QueryCache): () => void {
 	if (!dev()) return () => {};
 	const named = new Map<string, number>();
-	const tagged = (query: Query, tag: () => unknown) =>
+	const tagged = (query: CachedQuery, tag: () => unknown) =>
 		query.observers.some((o) => o.options.placeholderData === tag);
-	const report = (query: Query) => {
+	const report = (query: CachedQuery) => {
 		const key = query.queryHash;
 		if (
 			query.state.status !== "error" ||

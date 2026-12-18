@@ -149,7 +149,7 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 
 	const natives = new Map<string, string>();
 	const checked = new Map<string, boolean>();
-	const procedure = join(cwd, GENERATED_DIR, "procedure.ts");
+	const operations = join(cwd, GENERATED_DIR, "operations.ts");
 
 	const workers = new Map<string, string>();
 	const workerName = (path: string) => {
@@ -165,8 +165,8 @@ export async function bundleServer(options: BundleOptions): Promise<Bundled> {
 	const pluginFor = (prefix: string): Plugin => ({
 		name: "slotform-node-bundle",
 		setup(b) {
-			b.onResolve({ filter: /^virtual:slotform-procedure$/ }, () => ({
-				path: procedure,
+			b.onResolve({ filter: /^virtual:slotform-operations$/ }, () => ({
+				path: operations,
 			}));
 			b.onResolve({ filter: /^[^./#]/ }, (args) => {
 				if (args.kind === "entry-point" || /^(node:|virtual:)/.test(args.path))

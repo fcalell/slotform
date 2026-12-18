@@ -1,4 +1,4 @@
-import { procedure } from "virtual:slotform-procedure";
+import { query } from "virtual:slotform-operations";
 import { z } from "@slotform/api/schema";
 import { status } from "../schemas.ts";
 
@@ -13,20 +13,20 @@ const release = z.object({
 });
 
 export const releases = {
-	list: procedure({ reads: ["releases"] })
+	list: query({ expose: { client: true }, reads: ["releases"] })
 		.input(
 			z.object({
 				stage: stage.optional(),
 			}),
 		)
 		.output(z.array(release))
-		.query(() => []),
+		.run(() => []),
 
-	quota: procedure({ reads: ["releases"] })
+	quota: query({ expose: { client: true }, reads: ["releases"] })
 		.output(z.object({ left: z.number(), resets: z.string() }))
-		.query(() => ({ left: 0, resets: "" })),
+		.run(() => ({ left: 0, resets: "" })),
 
-	stages: procedure({ reads: ["releases"] })
+	stages: query({ expose: { client: true }, reads: ["releases"] })
 		.output(
 			z.array(
 				z.object({
@@ -36,13 +36,13 @@ export const releases = {
 				}),
 			),
 		)
-		.query(() => []),
+		.run(() => []),
 
-	shipped: procedure({ reads: ["releases"] })
+	shipped: query({ expose: { client: true }, reads: ["releases"] })
 		.output(z.object({ count: z.number() }))
-		.query(() => ({ count: 0 })),
+		.run(() => ({ count: 0 })),
 
-	rolledBack: procedure({ reads: ["releases"] })
+	rolledBack: query({ expose: { client: true }, reads: ["releases"] })
 		.output(z.object({ count: z.number() }))
-		.query(() => ({ count: 0 })),
+		.run(() => ({ count: 0 })),
 };

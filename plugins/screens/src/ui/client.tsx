@@ -1,7 +1,4 @@
-import {
-	type QueryClient,
-	useQueryClient,
-} from "@slotform/query/tanstack-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 let current: QueryClient | undefined;

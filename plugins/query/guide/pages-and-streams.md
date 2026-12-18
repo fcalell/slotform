@@ -6,12 +6,12 @@ and a stream; a route warms them with [preload](./preload.md).
 ## Paginated procedures
 
 A procedure declared `paginated: true` answers `{ data, nextCursor }` and takes `cursor` and
-`limit`. Beside `.read`, its utils have `.pages(input)` (the input without `cursor`), a read of
-`kind: "pages"` whose value is the flat `data` of every page loaded, so it is held and drawn like
+`limit`. Its `query(input)` (the input without `cursor`) is a query of `kind: "pages"`, since the
+declaration says it pages, whose value is the flat `data` of every page loaded, so it is held and drawn like
 any read:
 
 ```tsx
-const deploys = orpc.deploys.list.pages({ limit: 5 });
+const deploys = api.deploys.list.query({ limit: 5 });
 <Pane read={deploys} title="Deploys">
   <List items={deploys} row={{ key: (d) => d.id, title: (d) => d.commit }} />
 </Pane>
@@ -22,7 +22,8 @@ remains, the next page painted while it loads, and "Couldn't load more." with Re
 failed. The viewer presses it below `VIRTUAL_FROM` rows; a collection that windows (a `Table` or
 `Section` past that many rows; on the phone, only one that is its Pane's only child) loads the next page as the end of the loaded rows nears, so nothing
 asks for it. The frame is not busy for a next page, draws no count while more remain, and an empty
-first page that has more fetches the next.
+first page that has more fetches the next. A next page refused as `stale` (the row it continues after left the
+list) reads the list again from its first page.
 
 `useNextPage(read)` from `@slotform/ui-core/react/read` is what that row builds on (`{ next, fetching, failed, fetch }`, `fetch` returning
 its promise); reach for it only for a control of your own, since it never fetches by mounting. A
@@ -33,11 +34,10 @@ same envelope.
 
 A list of tens of thousands of rows is `paginated: "window"`: the input gains `offset` and `limit`
 (no cursor), the handler answers `{ data, total, offset }`, and `total` is every row the filter
-matches. Its utils have `.window(input)` (the input without `offset`), a read of `kind: "window"`
-whose value is the rows loaded so far; give it to a `Table`:
+matches. Its `query(input)` (the input without `offset`) is a query of `kind: "window"` whose value is the rows loaded so far; give it to a `Table`:
 
 ```tsx
-const requests = orpc.requests.list.window({ q });
+const requests = api.requests.list.query({ q });
 <Table columns={COLUMNS} items={requests} row={{ id: (r) => r.id }} />
 ```
 
@@ -45,11 +45,11 @@ Under a scroller the `Table` is as long as `total`, mounts the rows in view and 
 the viewport and its overscan cover wherever the scrollbar lands (page-aligned, each page once),
 draws a row not loaded yet as its painted shape, and keeps the pages it scrolled past in a bounded
 cache. A collection that lists the window from its start ("Show more") keeps every page it has
-shown, whatever the scroller evicts. A refresh reloads the first page, the pages shown from the start
-and the pages last in view, each tied to that answer: a page that lands after its answer was
+shown, whatever the scroller evicts. A refresh reloads the first page, then the pages shown from the start
+and the pages last in view, two at a time, each tied to that answer: a page that lands after its answer was
 replaced is dropped, and a page whose total, offset or rows disagree with the pages loaded restarts
 the read. A changed input is a new key: the previous rows stay drawn until the new query's first
-page lands. A procedure that declares `sort: [...columns]` takes `sort?: { column, direction }` in its input and
+page lands, except for a query whose lifetime is `observed`, which draws its wait instead. A procedure that declares `sort: [...columns]` takes `sort?: { column, direction }` in its input and
 the `Table`'s header sort goes into the read's input, so the server orders the whole query; a
 column the procedure does not name does not sort. The head tick of a `Table` with `choose` over a
 window (or `pages`) read picks the query itself; see `selector()` in `@slotform/api`'s utilities
@@ -61,8 +61,7 @@ window (or `pages`) read picks the query itself; see `selector()` in `@slotform/
 A read that stays fetching while it writes is `kind: "stream"`: fetching with data is writing,
 not busy. Build one from an async iterable with `streamRead` (`@slotform/query/read`),
 which folds each chunk into the read's value and calls `onDone` with the whole value when the
-stream ends on its own, and hand it to a `Thread`'s `reply`; the oRPC form for a procedure that
-yields is `read(orpc.x.experimental_streamedOptions({ input }), { kind: "stream" })`.
+stream ends on its own, and hand it to a `Thread`'s `reply`.
 
 ```tsx
 const answer = streamRead<string, Turn>({

@@ -8,14 +8,14 @@ import { useWindow } from "@slotform/ui-core/react/read";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import type { AppRouter } from "../../../../.slotform/worker";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/requests")({
 	component: Requests,
 });
 
 type Request = AppRouter["requests"]["list"]["__output"]["data"][number];
-type Query = { q?: string | undefined };
+type Filter = { q?: string | undefined };
 
 const COLUMNS: TableColumn<Request>[] = [
 	{
@@ -65,10 +65,10 @@ const ROW = { id: (request: Request) => request.id };
 
 function Requests() {
 	const [q, setQ] = useState("");
-	const [picked, setPicked] = useState<Picked<Query>>({ ids: [] });
-	const remove = useMutation(orpc.requests.remove.mutationOptions());
-	const query: Query = q ? { q } : {};
-	const requests = orpc.requests.list.window(query);
+	const [picked, setPicked] = useState<Picked<Filter>>({ ids: [] });
+	const remove = useMutation(api.requests.remove.mutation());
+	const query: Filter = q ? { q } : {};
+	const requests = api.requests.list.query(query);
 	const total = useWindow(requests)?.total ?? 0;
 	const count =
 		"ids" in picked
@@ -95,7 +95,7 @@ function Requests() {
 								sentence: "Their logs go with them.",
 							},
 							onAct: async () => {
-								await remove.mutateAsync({ requests: picked });
+								await remove({ requests: picked });
 								setPicked({ ids: [] });
 							},
 							done: "Requests deleted",

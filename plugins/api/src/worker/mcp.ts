@@ -5,30 +5,18 @@ import type {
 	McpRequestContext,
 	Tool,
 } from "@modelcontextprotocol/server";
-import { call, isProcedure, ORPCError } from "@orpc/server";
 import type { Context } from "hono";
-import { z } from "zod";
-import type { McpDefinition } from "../mcp.ts";
+import type { z } from "zod";
+import { type Credential, delegated } from "../credential.ts";
+import { descriptorOf, type Executor } from "../execute.ts";
 import { MCP_PATH } from "../mcp-path.ts";
-import { inputJsonSchema } from "../schema.ts";
+import type { OperationDescriptor, Outcome } from "../operation.ts";
+import { inputJsonSchema, type JsonSchema } from "../schema.ts";
 import { ipLimited, isForbiddenOrigin } from "./guards.ts";
 
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const SERVER_VERSION = "1.0.0";
-const INTERNAL = {
-	code: "INTERNAL_SERVER_ERROR",
-	message: "Internal server error",
-};
-
-interface McpTool {
-	name: string;
-	description: string;
-	inputSchema: Tool["inputSchema"];
-	readOnly: boolean;
-	procedure: Parameters<typeof call>[0];
-	convert: (args: unknown) => unknown;
-}
 
 type Convert = (value: unknown) => unknown;
 
@@ -152,103 +140,115 @@ function datePlan(schema: z.ZodType): Convert | undefined {
 	}
 }
 
-function resolvePath(routes: unknown, path: string): unknown {
-	let node = routes;
-	for (const segment of path.split(".")) {
-		if (
-			(typeof node !== "object" && typeof node !== "function") ||
-			node === null ||
-			!Object.hasOwn(node, segment)
-		) {
-			return undefined;
-		}
-		node = (node as Record<string, unknown>)[segment];
-	}
-	return node;
+interface McpTool {
+	name: string;
+	tool: Tool;
+	convert: Convert;
 }
 
-export function buildMcpTools(
-	routes: Record<string, unknown> | undefined,
-	definition: McpDefinition,
-): McpTool[] {
-	const tools: McpTool[] = [];
-	for (const [name, description] of Object.entries(definition.tools)) {
+/** The tools an executor serves over MCP: each operation exposed to MCP, its arguments from its input, its structured result the outcome envelope over its result and decision schemas. Throws, naming the operation, when one cannot be served. */
+export function buildMcpTools(executor: Executor): Map<string, McpTool> {
+	const tools = new Map<string, McpTool>();
+	for (const [name, definition] of executor.catalog) {
+		if (definition.expose.mcp !== true) continue;
 		const refuse = (reason: string) =>
-			new Error(`createWorker: MCP tool "${name}" ${reason}.`);
+			new Error(`MCP tool "${name}" ${reason}.`);
 		if (!TOOL_NAME.test(name)) {
 			throw refuse(
 				"is not a valid name: MCP names hold 1 to 128 letters, digits, `_`, `-` and `.`",
 			);
 		}
-		if (typeof description !== "string") {
-			throw refuse("has no description");
-		}
-		const procedure = resolvePath(routes, name);
-		if (!isProcedure(procedure))
-			throw refuse("names no procedure in the routes");
-		const def = procedure["~orpc"];
-		const schema = def.inputSchema as z.ZodType | undefined;
-		if (schema !== undefined && !(schema instanceof z.ZodType)) {
-			throw refuse("has an input that is not a zod schema");
-		}
-		let inputSchema: Tool["inputSchema"];
-		let convert: Convert | undefined;
 		try {
-			inputSchema = inputJsonSchema(schema) as Tool["inputSchema"];
-			convert = schema && datePlan(schema);
+			const descriptor = descriptorOf(definition);
+			const inputSchema = inputJsonSchema(
+				descriptor.input,
+			) as Tool["inputSchema"];
+			const convert =
+				(definition.input && datePlan(definition.input)) ??
+				((args: unknown) => args);
+			tools.set(name, {
+				name,
+				convert,
+				tool: {
+					name,
+					description: descriptor.summary ?? name,
+					inputSchema,
+					outputSchema: outcomeSchema(descriptor) as Tool["outputSchema"],
+					...(descriptor.kind === "query"
+						? { annotations: { readOnlyHint: true } }
+						: descriptor.repeatable
+							? { annotations: { idempotentHint: true } }
+							: {}),
+				},
+			});
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			throw refuse(`cannot be served: ${reason}`);
 		}
-		tools.push({
-			name,
-			description,
-			inputSchema,
-			readOnly: (def.meta as { kind?: string } | undefined)?.kind === "query",
-			procedure,
-			convert: convert ?? ((args) => args),
-		});
 	}
 	return tools;
 }
 
-interface CallExtra {
-	context: Record<string, unknown>;
-	organizationId: string;
-}
-
-function toResult(value: unknown, isError = false): CallToolResult {
-	const parsed: unknown = JSON.parse(JSON.stringify(value ?? null));
-	const structured = isPlainObject(parsed) ? parsed : { result: parsed };
+function outcomeSchema(descriptor: OperationDescriptor): JsonSchema {
 	return {
-		content: [{ type: "text", text: JSON.stringify(structured) }],
-		structuredContent: structured,
-		...(isError ? { isError: true as const } : {}),
+		type: "object",
+		properties: {
+			status: {
+				type: "string",
+				enum: ["done", "decision", "refused", "applied", "failed", "unknown"],
+			},
+			result: descriptor.output ?? {},
+			decision: descriptor.decision ?? {},
+			refusal: {
+				type: "object",
+				properties: {
+					reason: { type: "string" },
+					message: { type: "string" },
+					issues: { type: "array" },
+				},
+			},
+		},
+		required: ["status"],
 	};
 }
 
-async function runTool(
-	tool: McpTool,
-	args: unknown,
-	context: Record<string, unknown>,
-): Promise<CallToolResult> {
-	try {
-		const output = await call(tool.procedure, tool.convert(args ?? {}), {
-			context,
-		});
-		return toResult(output);
-	} catch (error) {
-		if (error instanceof ORPCError) {
-			try {
-				return toResult(
-					{ code: error.code, message: error.message, data: error.data },
-					true,
-				);
-			} catch {}
-		}
-		console.error(`[mcp] tool "${tool.name}" failed:`, error);
-		return toResult(INTERNAL, true);
-	}
+const SAYS: Record<Exclude<Outcome["status"], "done" | "refused">, string> = {
+	decision: "Nothing was applied: the operation returned a decision to review.",
+	applied:
+		"The change was applied, but its result is unavailable. Do not submit it again.",
+	failed: "Nothing was applied: the operation failed.",
+	unknown:
+		"The operation may or may not have applied. Check its status before submitting again.",
+};
+
+function toResult(outcome: Outcome): CallToolResult {
+	const structured = JSON.parse(JSON.stringify(outcome)) as Record<
+		string,
+		unknown
+	>;
+	const text =
+		outcome.status === "done"
+			? JSON.stringify(structured.result ?? null)
+			: outcome.status === "refused"
+				? [
+						outcome.refusal.message,
+						...outcome.refusal.issues.map(
+							(issue) => `${issue.path.join(".")}: ${issue.message}`,
+						),
+					].join("\n")
+				: SAYS[outcome.status];
+	return {
+		content: [{ type: "text", text }],
+		structuredContent: structured,
+		...(outcome.status === "done" || outcome.status === "decision"
+			? {}
+			: { isError: true as const }),
+	};
+}
+
+interface CallExtra {
+	context: Record<string, unknown>;
+	organizationId: string | null;
 }
 
 type Sdk = typeof import("@modelcontextprotocol/server");
@@ -262,19 +262,12 @@ interface McpEndpoint {
 }
 
 export function createMcpEndpoint(options: {
-	tools: McpTool[];
+	executor: Executor;
 	instructions: string;
 	name: string;
 }): McpEndpoint {
-	const listed = options.tools.map(
-		(tool): Tool => ({
-			name: tool.name,
-			description: tool.description,
-			inputSchema: tool.inputSchema,
-			...(tool.readOnly ? { annotations: { readOnlyHint: true } } : {}),
-		}),
-	);
-	const byName = new Map(options.tools.map((tool) => [tool.name, tool]));
+	const { executor } = options;
+	const tools = buildMcpTools(executor);
 
 	let sdk: Promise<Sdk> | undefined;
 	const loadSdk = (): Promise<Sdk> => {
@@ -306,19 +299,38 @@ export function createMcpEndpoint(options: {
 				{ name: options.name, version: SERVER_VERSION },
 				{
 					capabilities: { tools: {} },
-					instructions: `${options.instructions}\n\nThis connection acts in the organization with id ${extra.organizationId}`,
+					instructions:
+						extra.organizationId === null
+							? options.instructions
+							: `${options.instructions}\n\nThis connection acts in the organization with id ${extra.organizationId}`,
 				},
 			);
-			server.setRequestHandler("tools/list", () => ({ tools: listed }));
-			server.setRequestHandler("tools/call", ({ params }) => {
-				const tool = byName.get(params.name);
-				if (!tool) {
+			server.setRequestHandler("tools/list", async () => {
+				const found = await executor.discover(extra.context, "mcp");
+				return {
+					tools: found.flatMap(({ name }) => {
+						const tool = tools.get(name);
+						return tool ? [tool.tool] : [];
+					}),
+				};
+			});
+			server.setRequestHandler("tools/call", async ({ params }) => {
+				const tool = tools.get(params.name);
+				const outcome = await executor.execute(
+					params.name,
+					tool ? tool.convert(params.arguments ?? {}) : params.arguments,
+					{ context: extra.context, via: "mcp" },
+				);
+				if (
+					outcome.status === "refused" &&
+					outcome.refusal.reason === "unknown"
+				) {
 					throw new ProtocolError(
 						ProtocolErrorCode.InvalidParams,
 						`Unknown tool: ${params.name}`,
 					);
 				}
-				return runTool(tool, params.arguments, extra.context);
+				return toResult(outcome);
 			});
 			return server;
 		};
@@ -344,7 +356,7 @@ export function createMcpEndpoint(options: {
 interface VerifiedCaller {
 	user: unknown;
 	session: { expiresAt: Date };
-	grant: { clientId: string; organizationId: string; scopes: string[] };
+	grant: { clientId: string; organizationId?: string | null; scopes: string[] };
 	tenancy: unknown;
 }
 
@@ -422,7 +434,10 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 				context: {
 					...ctx,
 					tenancy: verified.tenancy,
-					_caller: { user: verified.user, session: verified.session },
+					credential: delegated(
+						(ctx.credential as Credential | undefined)?.listener ?? null,
+						{ user: verified.user, session: verified.session },
+					),
 					reqHeaders,
 					httpRequest: new Request(request.url, {
 						method: request.method,
@@ -430,7 +445,7 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 					}),
 					resHeaders: new Headers(),
 				},
-				organizationId: verified.grant.organizationId,
+				organizationId: verified.grant.organizationId ?? null,
 			} satisfies CallExtra,
 		};
 		return endpoint.fetch(

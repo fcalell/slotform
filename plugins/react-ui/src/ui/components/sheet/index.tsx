@@ -1,4 +1,4 @@
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import { OpenedSheet } from "@slotform/ui-core/react/sheets";
 import { isSelection, type Selection } from "@slotform/ui-core/read";
 import { closeOnResolve, closeSheet } from "@slotform/ui-core/sheets";
@@ -12,8 +12,7 @@ import { TaskSheet } from "./task.tsx";
 export type { Acknowledge, SheetSubmit } from "./base.tsx";
 
 /** An `ActSheet`'s props, or a `Pane`'s or a `Thread`'s docked sheet's, over the procedure its form submits (`P`, read off the form's `act`, so `onDone` hears that procedure's output): a `Sheet`'s props but the two its holder owns, `open` and `onClose` (the sheet outlet, for an act's). */
-export interface ActSheetProps<P extends ProcedureCall = ProcedureCall>
-	extends Closed {
+export interface ActSheetProps<P extends Mutation = Mutation> extends Closed {
 	/** The sheet's heading, which names it (a short phrase; wraps). */
 	title: string;
 	/** Under the title (a sentence; wraps). */
@@ -33,7 +32,7 @@ export interface ActSheetProps<P extends ProcedureCall = ProcedureCall>
 }
 
 /** A task over the page. */
-export interface SheetProps<P extends ProcedureCall = ProcedureCall>
+export interface SheetProps<P extends Mutation = Mutation>
 	extends ActSheetProps<P> {
 	/** The sheet is open. */
 	open: boolean;
@@ -42,12 +41,11 @@ export interface SheetProps<P extends ProcedureCall = ProcedureCall>
 }
 
 /** On the desktop a card centred across the scrim, its top a static inset under the viewport's top at every size, capped at the viewport less the page inset below it with its body scrolling, its head (the title over the description beside the close act) over the body and the foot; on touch a bottom sheet with the close act first and the submit in the foot after the body, a blocked submit's reason under the submit. */
-export const Sheet: <P extends ProcedureCall>(
-	props: SheetProps<P>,
-) => ReactNode = TaskSheet;
+export const Sheet: <P extends Mutation>(props: SheetProps<P>) => ReactNode =
+	TaskSheet;
 
 /** The sheet an act opens, drawn as a `Sheet` the outlet opens and closes: what an act's `sheet` component renders, its state its own (a form's draft, its own `useState`) and its reads its own; the sheet closes once its form's `onDone` or its `submit`'s `onAct` resolves, once an act inside it with `close` resolves, and as the location changes. */
-export function ActSheet<P extends ProcedureCall>(props: ActSheetProps<P>) {
+export function ActSheet<P extends Mutation>(props: ActSheetProps<P>) {
 	const opened = use(OpenedSheet);
 	if (!opened)
 		throw new Error(

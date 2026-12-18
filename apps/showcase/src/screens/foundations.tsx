@@ -25,7 +25,7 @@ import {
 	WIDTHS,
 } from "@slotform/ui-core/tokens";
 import type { ReactNode } from "react";
-import { orpc } from "../app/lib/api.ts";
+import { api } from "../app/lib/api.ts";
 import { hang, Pressed } from "./pending.tsx";
 import { useView, type View, ViewBar } from "./view.tsx";
 
@@ -424,7 +424,7 @@ function States() {
 					))}
 					<div data-field="disabled">
 						<Form
-							act={orpc.forms.rename}
+							act={api.forms.rename.mutation()}
 							given={{ workspaceId: "acme" }}
 							commit="field"
 							values={{ name: "disabled" }}

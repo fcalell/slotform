@@ -1,7 +1,7 @@
 import { Banner } from "@slotform/react-ui/components/banner";
 import { Gate } from "@slotform/react-ui/components/gate";
 import { type Row, Section } from "@slotform/react-ui/components/section";
-import { orpc } from "../../app/lib/api.ts";
+import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
 
 const SCOPES: Row[] = [
@@ -35,7 +35,7 @@ export const examples = {
 					".",
 				]}
 				form={{
-					act: orpc.auth.signIn.sendOtp,
+					act: api.auth.signIn.sendOtp.mutation(),
 					values: { email: "ana@acme.app" },
 					fields: { email: { label: "Email" } },
 					submit: { label: "Continue" },
@@ -74,7 +74,7 @@ export const examples = {
 					/>
 				}
 				form={{
-					act: orpc.auth.signIn.verifyOtp,
+					act: api.auth.signIn.verifyOtp.mutation(),
 					given: { email: "ana@acme.app" },
 					fields: { code: { label: "Code", control: "code" } },
 					submit: { label: "Verify" },

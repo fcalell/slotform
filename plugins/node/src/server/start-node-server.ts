@@ -14,7 +14,7 @@ import type { NodeWorker } from "./worker.ts";
 export interface NodeServerBootOptions
 	extends Omit<NodeServerOptions, "worker" | "services" | "staticRoot"> {
 	workerModule?: URL | null;
-	procedureModule?: URL | null;
+	operationsModule?: URL | null;
 	servicesModule?: URL | null;
 	modules?: { worker: NodeWorker | null; services: ServiceSpec[] };
 	services?: NodeServerOptions["services"];
@@ -44,16 +44,16 @@ export function listenOf(
 async function loadModules(
 	options: Pick<
 		NodeServerBootOptions,
-		"workerModule" | "procedureModule" | "servicesModule" | "modules"
+		"workerModule" | "operationsModule" | "servicesModule" | "modules"
 	>,
 ): Promise<{ worker: NodeWorker | null; services: ServiceSpec[] }> {
-	const { workerModule, procedureModule, servicesModule, modules } = options;
+	const { workerModule, operationsModule, servicesModule, modules } = options;
 	if (modules) return modules;
-	if (procedureModule) {
-		const href = procedureModule.href;
+	if (operationsModule) {
+		const href = operationsModule.href;
 		registerHooks({
 			resolve(specifier, context, nextResolve) {
-				if (specifier === "virtual:slotform-procedure") {
+				if (specifier === "virtual:slotform-operations") {
 					return nextResolve(href, context);
 				}
 				return nextResolve(specifier, context);
@@ -75,7 +75,7 @@ async function prepareNodeServer(
 ): Promise<NodeServer> {
 	const {
 		workerModule,
-		procedureModule,
+		operationsModule,
 		servicesModule,
 		modules,
 		staticDir,
@@ -93,7 +93,7 @@ async function prepareNodeServer(
 	try {
 		found = await loadModules({
 			workerModule,
-			procedureModule,
+			operationsModule,
 			servicesModule,
 			modules,
 		});

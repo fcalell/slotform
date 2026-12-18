@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { auth } from "@slotform/auth";
 import type { ContributionCtx } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot, slotformSpec } from "@slotform/cli";
 import {
@@ -326,10 +325,6 @@ export const reactUi = plugin("react-ui", {
 				args: Object.values(literalToProps({ entries })),
 			};
 		}),
-
-		auth.slots.reservedSlugs.contribute((ctx) =>
-			ctx.resolve(react.slots.topLevelRoutes),
-		),
 
 		react.slots.providers.contribute((): ProviderSpec | undefined => {
 			const words = self.options.words;

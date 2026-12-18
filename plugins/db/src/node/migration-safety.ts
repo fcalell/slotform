@@ -1,74 +1,31 @@
-import {
-	cpSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-} from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { migrationSetProblems } from "../sqlite/history.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
 import type { ResolvedDbOptions } from "../types.ts";
-import { runDrizzleKit, writeDrizzleConfig } from "./drizzle-kit.ts";
+import { deadFtsTriggers } from "./fts.ts";
 import {
-	deadFtsTriggers,
-	loadFtsDefinitions,
-	migratedFts,
-	pendingFtsMigrations,
-} from "./fts.ts";
-import {
-	DB_KIT_DIR,
 	migrationFiles,
 	migrationsDir,
 	missingSnapshots,
 	readJournal,
 	readSnapshot,
-	type Snapshot,
 } from "./layout.ts";
+import { schemaDrifted } from "./push.ts";
+import {
+	EMPTY_SNAPSHOT,
+	readSchema,
+	type SchemaDrops,
+	type SqliteSnapshot,
+	schemaDrops,
+} from "./schema.ts";
 
 const ALLOW_DESTRUCTIVE_MARKER = "slotform:allow-destructive";
 
-interface DropReport {
-	tables: string[];
-	columns: { table: string; column: string }[];
-	views: string[];
-}
+const sameSchema = (a: SqliteSnapshot, b: SqliteSnapshot): boolean =>
+	JSON.stringify([a.tables, a.views]) === JSON.stringify([b.tables, b.views]);
 
-function diffSnapshots(prev: Snapshot, next: Snapshot): DropReport {
-	const prevTables = prev.tables ?? {};
-	const nextTables = next.tables ?? {};
-	const tables = Object.keys(prevTables)
-		.filter((t) => !(t in nextTables))
-		.sort();
-
-	const columns: { table: string; column: string }[] = [];
-	for (const [table, def] of Object.entries(prevTables)) {
-		const nextTable = nextTables[table];
-		if (!nextTable) continue;
-		const nextColumns = nextTable.columns ?? {};
-		for (const column of Object.keys(def.columns ?? {})) {
-			if (!(column in nextColumns)) columns.push({ table, column });
-		}
-	}
-	columns.sort(
-		(a, b) =>
-			a.table.localeCompare(b.table) || a.column.localeCompare(b.column),
-	);
-
-	const nextViews = next.views ?? {};
-	const views = Object.keys(prev.views ?? {})
-		.filter((v) => !(v in nextViews))
-		.sort();
-
-	return { tables, columns, views };
-}
-
-const sameSchema = (a: Snapshot, b: Snapshot): boolean =>
-	JSON.stringify([a.tables ?? {}, a.views ?? {}]) ===
-	JSON.stringify([b.tables ?? {}, b.views ?? {}]);
-
-function formatDropReport(migration: string, report: DropReport): string {
+function formatDropReport(migration: string, report: SchemaDrops): string {
 	const lines: string[] = [];
 	for (const t of report.tables) lines.push(`  - drops table "${t}"`);
 	for (const v of report.views) lines.push(`  - drops view "${v}"`);
@@ -98,10 +55,10 @@ export function formatUnacknowledgedDrops(
 	const reports: string[] = [];
 	for (const [at, entry] of entries.entries()) {
 		const prevEntry = entries[at - 1];
-		const prev = prevEntry ? readSnapshot(dir, prevEntry) : {};
+		const prev = prevEntry ? readSnapshot(dir, prevEntry) : EMPTY_SNAPSHOT;
 		const next = readSnapshot(dir, entry);
 		if (sameSchema(prev, next)) continue;
-		const report = diffSnapshots(prev, next);
+		const report = schemaDrops(prev, next);
 		const migration = `${entry.tag}.sql`;
 		const sqlPath = join(dir, migration);
 		const sql = existsSync(sqlPath) ? readFileSync(sqlPath, "utf-8") : "";
@@ -134,39 +91,14 @@ export function formatIncompleteSet(
 }
 
 /** The drift problem, formatted: the schema, or a full-text index, changed with no committed migration; null when the migrations match. */
-export function formatDrift(
+export async function formatDrift(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
-): string | null {
-	const dir = migrationsDir(cwd, options);
-	mkdirSync(join(cwd, DB_KIT_DIR), { recursive: true });
-	const scratch = mkdtempSync(join(cwd, DB_KIT_DIR, "drift-"));
-	const driftAbs = join(scratch, "migrations");
-	const configAbs = join(scratch, "drizzle.config.ts");
-	try {
-		if (existsSync(dir)) cpSync(dir, driftAbs, { recursive: true });
-		const before = migrationFiles(driftAbs).length;
-
-		writeDrizzleConfig(configAbs, {
-			schema: "./src/schema/index.ts",
-			out: `./${relative(cwd, driftAbs)}`,
-		});
-
-		runDrizzleKit(cwd, ["generate", "--config", configAbs], env, {
-			createOnConflict: true,
-		});
-
-		const drift =
-			migrationFiles(driftAbs).length > before ||
-			pendingFtsMigrations(loadFtsDefinitions(cwd, env), migratedFts(dir))
-				.length > 0;
-		return drift
-			? "Schema drift: `src/schema` has changes with no committed migration. Run `slotform db generate` and commit the migration."
-			: null;
-	} finally {
-		rmSync(scratch, { recursive: true, force: true });
-	}
+): Promise<string | null> {
+	return (await schemaDrifted(cwd, options, env))
+		? "Schema drift: `src/schema` has changes with no committed migration. Run `slotform db generate` and commit the migration."
+		: null;
 }
 
 /** What a full-text index's content table lost to a rebuild: each index a committed migration rebuilt the table of without creating its triggers again. Its writes no longer reach the index. */
@@ -177,7 +109,7 @@ export function formatDeadTriggers(
 ): string | null {
 	const dead = deadFtsTriggers(
 		migrationsDir(cwd, options),
-		loadFtsDefinitions(cwd, env),
+		readSchema(cwd, env, { snapshot: false })?.fts ?? [],
 	);
 	if (dead.length === 0) return null;
 	return [

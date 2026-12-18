@@ -1,94 +1,105 @@
 # Calling the API
 
-`createClient` from `@slotform/api/client` builds the typed client, on the web and the
-phone alike, from the generated worker's `AppRouter`, imported type-only, so the app holds none of
-the worker's source.
+`createApi` from `@slotform/query/tanstack-query` binds the app's operations as `api`, on the web
+and the phone alike, from the generated worker's `AppRouter`, imported type-only, so the app holds
+none of the worker's source.
 
 ```ts
 // src/app/lib/api.ts
-import { createClient } from "@slotform/api/client";
-import { createApiQueryUtils } from "@slotform/query/tanstack-query";
+import { createApi } from "@slotform/query/tanstack-query";
 import type { AppRouter } from "../../../.slotform/worker";
 
-export const api = createClient<AppRouter>(); // url "/rpc", credentials "include"
-export const orpc = createApiQueryUtils(api);
+export const api = createApi<AppRouter>(); // url "/rpc", credentials "include"
 ```
 
-A query made through `orpc.*.queryOptions` travels as `GET` (its input in the URL) and a mutation as `POST`. Build the utils with `createApiQueryUtils` (the query plugin, `query()`): oRPC's own `createTanstackQueryUtils` sends queries as `POST`.
+Each exposed query is `api.x.y.query(input)`, a `Query`, and each exposed mutation is
+`api.x.y.mutation()`, a `Mutation`. A query travels as `GET` (its input in the URL) and a mutation
+as `POST`. Nothing else is reachable: no query key, no cache, no transport call.
 
 On the phone, pass an absolute `url` (`process.env.EXPO_PUBLIC_API_URL`). `headers` takes an
 object, or a function returning one or a promise of one, read on every request (a key the device's
 secure store answers later). `url` takes a function too, for a server chosen while the app runs (a
-phone told its server's address at sign-in); clear the query cache when it changes, since the data
-held is the old server's. A machine with no browser sends its device key there:
+phone told its server's address at sign-in). A machine with no browser sends its device key there:
 `headers: { authorization: "Bearer " + key }` (see the auth plugin's devices page).
 
-## Queries
-
-`@slotform/query/tanstack-query` pairs the client with TanStack Query 5 and re-exports its
-hooks (`useQuery`, `useMutation`, `useInfiniteQuery`, `useSuspenseQuery`, `useQueryClient`). Drawing a query on a screen is
-`node_modules/@slotform/query/guide/reads.md`.
+## Queries and mutations
 
 ```tsx
-const { data } = useQuery(orpc.projects.list.queryOptions({ input: { organizationId } }));
-const create = useMutation(orpc.projects.create.mutationOptions());
+const projects = api.projects.list.query({ stage });
+const { data, status, error, refreshing } = useQuery(projects);
+const create = useMutation(api.projects.create.mutation());
+await create({ name });
 ```
+
+- `useQuery(query)` is the query's whole state: `data` (only a real answer, never a stand-in),
+  `status` (`idle` before its input exists, `waiting`, `ready`, `failed`, `missing`), `error` (a
+  failed refresh keeps `ready` and its data beside the error) and `refreshing`. Pass `skipToken`
+  as the input to leave a query idle until its input exists.
+- Paging is the operation's declaration, not the call's: a `paginated: true` query's
+  `query(input)` pages by cursor and a `paginated: "window"` one by window, each a `Query` of its
+  rows that a collection pages (`node_modules/@slotform/query/guide/pages-and-streams.md`). The
+  input drops `cursor` or `offset`.
+- `useMutation(mutation)` is its send: it resolves with the result once the reads it changed stand
+  refreshed, or rejects with the outcome. A `Form` takes the mutation itself,
+  `act={api.x.create.mutation()}`.
+- `useRefresh()` asks a query again, for an explicit Refresh act.
+- Drawing a query on a screen is `node_modules/@slotform/query/guide/reads.md`.
 
 ## Scope
 
-A procedure with a `scope` takes the scope's id in its input (`organizationId`, `projectId`), and
+An operation with a `scope` takes the scope's id in its input (`organizationId`, `projectId`), and
 the route's boundary supplies it: `ScopeBoundary` from `@slotform/ui-core/react/scope` registers
-the ids the layout resolved from the URL slug, and every call under it whose procedure names that
-key gets the id (an explicit id wins). The query key carries the id, so two organizations'
-`projects.list` never share a cache entry, and a screen under the boundary writes no id.
-
-```tsx
-<ScopeBoundary ids={{ organizationId: organization.id }}>
-  <Outlet />
-</ScopeBoundary>
-
-useQuery(orpc.projects.list.queryOptions());
-```
+the ids the layout resolved from the URL slug, and every query and send under it whose operation
+names that key gets the id (an explicit id wins). The query's identity carries the id, so two
+organizations' `projects.list` never share an answer, and a screen under the boundary writes no id.
 
 A boundary under another extends the outer ids (a project's `{ projectId }` joins the
 organization's `{ organizationId }`). A call that names another scope passes its id.
 
 A route `loader` runs before the boundary renders, so it names the ids it resolved, in the input or
-once with `scoped(orpc, { organizationId })` from `@slotform/query/tanstack-query`. A call
-of a scoped procedure with no registered scope and no id throws before any request, naming the
-procedure and the key; a procedure added since the last `slotform generate` is not scoped until
-generate runs.
+once with `scoped(api, { organizationId })` from `@slotform/query/tanstack-query`. A query or a
+send of a scoped operation with no registered scope and no id throws before any request, naming the
+operation and the key.
 
 ## Not found
 
-A procedure that throws `ApiError("NOT_FOUND")` reaches the screen as a failed query.
-`isNotFound(error)` from `@slotform/api/client` tells that error from any other, so the
-screen draws its not-found state for it and its error state for the rest. A read's not found
-travels as a 200 carrying `x-slotform-not-found`, so a client of `/rpc` that is not Slotform's sees the
-200.
+An operation that refuses as `missing` reaches the screen as `status: "missing"`, which a frame
+draws as its not-found state; `isMissing(error)` from `@slotform/api/client` tells it apart in code
+of your own.
 
-```tsx
-const project = useQuery(orpc.projects.get.queryOptions({ input: { projectId } }));
-if (project.isError) return isNotFound(project.error) ? <ProjectNotFound /> : <ProjectError />;
-```
+## Refreshing what changed
 
-## Cache invalidation
+Write no invalidation code. An operation declares what it reads and writes (`reads`, `writes` on
+`query(...)` and `mutation(...)`), the generated schema carries both, and the client refreshes from
+them alone:
 
-Write no invalidation code. A successful mutation invalidates every cached query whose `reads`
-meet its `writes`, so the procedures declare both and the screens declare nothing. The mutation
-resolves once the active ones have refetched.
+- A mutation that committed, or may have (a lost response, `applied`, `unknown`), refreshes every
+  cached query whose `reads` meet its `writes`, every member of that resource alike, so a list
+  gains a record its filter now matches. A query asked in another id of the mutation's own scope
+  (another organization) is left alone. A refusal, a failure before the handler and a decision
+  refresh nothing.
+- The send resolves once the active queries it met have refetched. A query nobody observes is
+  marked stale and refetches when it is next drawn; one marked while offline refetches on
+  reconnect.
+- The client only refetches: it never writes a mutation's result into a query's answer, so a
+  summary never takes detail the caller's query did not ask for.
+- A change the API never answered (a socket frame) calls
+  `invalidateForWrites(queryClient, ["member"], scope)` from `@slotform/api/query-invalidation`.
+- The names are the app's `Entity` (the union in `.slotform/operations.ts`, also exported from
+  `.slotform/worker`), so a typo fails `tsc` on web and phone.
 
-- A query that never declared `reads` never invalidates on its own.
-- A mutation that owns every cache it changes opts out with `meta: { skipAutoInvalidation: true }`.
-- A query outside the API declares its reads on its options, `meta: { reads: ["member"] }`, and
-  then refetches on those writes like an API query.
-- A write the API never answered (a socket frame, a webhook) calls
-  `invalidateForWrites(queryClient, ["member"])` from `@slotform/api/query-invalidation`.
-- The names in `meta.reads` and `invalidateForWrites` are the app's `Entity` (the union in
-  `.slotform/procedure.ts`, also exported from `.slotform/worker`), so a typo fails `tsc` on web and
-  phone. Slotform registers TanStack Query's `queryMeta`; the app adds its own meta keys to a query
-  directly and never registers `queryMeta` itself.
-- A custom `mutationCache` passed to `createQueryClient` turns auto-invalidation off: the app
-  owns invalidation then.
+## Submissions
+
+Each send of a mutation carries a submission id (`x-slotform-submission`), which the handler reads
+as `submission`. A send repeated with the same input after an outcome that may have applied (a
+lost response, `unknown`) carries the same id, so the server can recognise one logical submission
+tried twice; any other outcome, or another input, starts a new one.
+
+## Lifetime
+
+A query declared `lifetime: "observed"` serves only the views that observe it: it is never
+preloaded, is dropped when its last observer leaves, and its answer is cleared when a refresh fails
+or the connection drops, so it never stands in as a stale copy. The default, `retained`, keeps the
+answer cached and draws it beside a failed refresh.
 
 **Check:** `pnpm check` passes, and the screen shows the data under `pnpm dev`.

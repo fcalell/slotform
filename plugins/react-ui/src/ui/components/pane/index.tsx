@@ -1,6 +1,6 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { IconLinkAct, Run } from "@slotform/ui-core/descriptors";
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import {
 	FrameHolds,
 	hasBody,
@@ -102,7 +102,7 @@ type PaneKindProps<V extends string | null> =
 			expand?: boolean;
 	  };
 
-interface PaneBase<P extends ProcedureCall> extends Closed, PaneBar {
+interface PaneBase<P extends Mutation> extends Closed, PaneBar {
 	/** The sentence the Pane's page says when its read answers not found, in place of the one `noun` words (a sentence, ending in a full stop). */
 	missing?: string;
 	/** The place's one act that floats over the bottom end of the body where the Pane stands alone below `tablet`: the way to what stands beside it on a wider screen. */
@@ -120,7 +120,7 @@ interface PaneBase<P extends ProcedureCall> extends Closed, PaneBar {
 /** A column of a `Panes`: the place's own, or a record's (`title` and `record` given together). `empty` belongs to the `read` it answers for, so a Pane given one without the other does not type-check. */
 export type PaneProps<
 	V extends string | null = string,
-	P extends ProcedureCall = ProcedureCall,
+	P extends Mutation = Mutation,
 > = PaneBase<P> &
 	PaneKindProps<V> &
 	(
@@ -141,7 +141,7 @@ export type PaneProps<
 /** A column of a Panes, of two kinds, one of each at most: the place's own Pane, titled by the place's name, and a record's after it, titled by the record's name (the Panes throws on a second of a kind, so a record linked from a record opens in its own place). */
 export function Pane<
 	V extends string | null = string,
-	P extends ProcedureCall = ProcedureCall,
+	P extends Mutation = Mutation,
 >({
 	title: name,
 	record,

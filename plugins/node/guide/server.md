@@ -56,9 +56,9 @@ Replace `cloudflare()` with `node()`, and the database with `db({ dialect: "sqli
 ## Env
 
 The worker's `env` is `process.env`, and `context.env` is untyped (`unknown`) in a handler. Every var a plugin declares is checked when the server starts, before it
-opens the port or starts a service: a missing or malformed one stops the boot with one message
-listing them all (`slotform node: failed to start: the environment is incomplete: - Missing env var:
-AUTH_SECRET ...`).
+opens the port or starts a service, together with each plugin's readiness (a sign-in method whose
+delivery callback is missing): any problem stops the boot with one message listing them all
+(`slotform node: failed to start: the server is not ready: - Missing env var: AUTH_SECRET ...`).
 
 What a production process needs, by the plugin that declares it (a renamed var, `fileVar`,
 `secretVar` or `appUrlVar`, replaces its default name):

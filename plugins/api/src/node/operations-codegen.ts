@@ -7,7 +7,7 @@ import {
 import { runtimeChain } from "./codegen.ts";
 import type { MiddlewareCall, PluginRuntimeEntry } from "./types.ts";
 
-interface ProcedurePayload {
+interface OperationsPayload {
 	base: TsExpression;
 	runtimes: PluginRuntimeEntry[];
 	imports: TsImportSpec[];
@@ -23,9 +23,9 @@ const APP_BUILDER_IMPORT: TsImportSpec = {
 	typeOnly: true,
 };
 
-const CREATE_PROCEDURE_IMPORT: TsImportSpec = {
+const CREATE_OPERATIONS_IMPORT: TsImportSpec = {
 	source: "@slotform/api/procedure",
-	named: ["createJobs", "createProcedure"],
+	named: ["createJobs", "createOperations"],
 };
 
 const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -48,7 +48,7 @@ function renderEntityType(entities: readonly string[]): string {
 	return entities.map((name) => JSON.stringify(name)).join(" | ");
 }
 
-export function aggregateProcedure(payload: ProcedurePayload): string {
+export function aggregateOperations(payload: OperationsPayload): string {
 	const { chain, imports: runtimeImports } = runtimeChain(
 		payload.base,
 		payload.runtimes,
@@ -62,7 +62,7 @@ export function aggregateProcedure(payload: ProcedurePayload): string {
 			...runtimeImports,
 			...payload.middlewareImports,
 			APP_BUILDER_IMPORT,
-			CREATE_PROCEDURE_IMPORT,
+			CREATE_OPERATIONS_IMPORT,
 		]),
 		statements: [{ kind: "const", name: "__chain", value: chain }],
 	});
@@ -114,6 +114,10 @@ declare module "@slotform/api/procedure" {
 	}
 }
 
-export const procedure = createProcedure<WorkerContext, RbacStatements, Entity>();
+export const { query, mutation } = createOperations<
+	WorkerContext,
+	RbacStatements,
+	Entity
+>();
 `;
 }

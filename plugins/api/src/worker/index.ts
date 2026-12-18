@@ -1,4 +1,4 @@
-import { type AnyRouter, ORPCError } from "@orpc/server";
+import { type AnyRouter, os } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import {
 	RequestHeadersPlugin,
@@ -8,22 +8,31 @@ import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { type Credential, credentialOf } from "../credential.ts";
+import {
+	catalogOf,
+	createExecutor,
+	type Executor,
+	mergeNamespaces,
+} from "../execute.ts";
 import { isLocalOrigin } from "../lib/local-origin.ts";
 import type { McpDefinition } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
+import type { OperationPolicy, Outcome } from "../operation.ts";
 import {
-	createProcedure,
+	createOperations,
 	type JobBatch,
 	type JobScheduledEvent,
 } from "../procedure.ts";
+import type { Operation } from "../types.ts";
 import {
+	DISCOVERY,
 	listenerOrigin,
-	SLOTFORM_EXPOSED_HEADERS,
-	SLOTFORM_NOT_FOUND_HEADER,
+	SLOTFORM_REVISION_HEADER,
+	SLOTFORM_SUBMISSION_HEADER,
 } from "../wire.ts";
 import { ipLimited, ORIGINS_VAR } from "./guards.ts";
-import { buildMcpTools, createMcpEndpoint, createMcpRoute } from "./mcp.ts";
+import { createMcpEndpoint, createMcpRoute } from "./mcp.ts";
 import { requestLogger } from "./request-log.ts";
 
 export { isForbiddenOrigin, RATE_LIMITER_RPC } from "./guards.ts";
@@ -37,6 +46,7 @@ export interface WorkerExport<
 		ctx: unknown,
 	) => Response | Promise<Response>;
 	checkEnv: (env: unknown) => void;
+	readiness: () => readonly string[];
 	jobContext: (env: unknown, ctx?: unknown) => Promise<Record<string, unknown>>;
 	queue?: (batch: JobBatch, env: unknown, ctx: unknown) => Promise<void>;
 	scheduled?: (
@@ -44,6 +54,18 @@ export interface WorkerExport<
 		env: unknown,
 		ctx: unknown,
 	) => Promise<void>;
+	/** Runs an operation directly, without a request: the same exposure-free pipeline of discovery, validation, steps, authorization, projection and result validation a remote call gets, as the caller in `context` (a request context, or `jobContext()` with the job's own authority). */
+	call<TInput, TOutput, TDecision>(
+		operation: Operation<
+			TInput,
+			TOutput,
+			string,
+			"query" | "mutation",
+			TDecision
+		>,
+		input: TInput,
+		options: { context: Record<string, unknown>; submission?: string },
+	): Promise<Outcome<TOutput, TDecision>>;
 	_router: TRouter;
 }
 
@@ -153,6 +175,7 @@ export interface AppBuilder<
 export type HandlerMount = {
 	queue?: JobQueueHandler;
 	scheduled?: JobScheduledHandler;
+	policy?: OperationPolicy<never>;
 } & ({ mcp: McpDefinition; name: string } | { mcp?: never; name?: never });
 
 type JobQueueHandler = (
@@ -168,6 +191,7 @@ type JobScheduledHandler = (
 export type BaseContext<TEnv = unknown> = {
 	env: TEnv;
 	httpRequest: Request;
+	credential?: Credential;
 	reqHeaders: Headers;
 	resHeaders: Headers;
 	executionCtx: { waitUntil(promise: Promise<unknown>): void };
@@ -331,47 +355,62 @@ function createAppBuilder<
 
 			const sortedEntries = sortPluginEntries(entries);
 			const pluginEntries = sortedEntries.filter(isPluginEntry);
+			const unready = pluginEntries.flatMap(
+				(entry) => entry.plugin.readiness?.() ?? [],
+			);
 
-			const procedure = createProcedure<TContext>();
+			const operations = createOperations<TContext>();
 
-			let pluginRoutes: Record<string, unknown> = {};
-			const routeOwners = new Map<string, string>();
-			for (const entry of pluginEntries) {
-				const routes = entry.plugin.routes?.(procedure);
-				if (routes) {
-					for (const key of Object.keys(routes)) {
-						routeOwners.set(key, entry.plugin.name);
-					}
-					pluginRoutes = { ...pluginRoutes, ...routes };
-				}
-			}
+			const fullRouter = mergeNamespaces([
+				...pluginEntries.flatMap((entry) => {
+					const routes = entry.plugin.routes?.(operations);
+					return routes
+						? [{ owner: `the "${entry.plugin.name}" plugin`, routes }]
+						: [];
+				}),
+				{ owner: "the app's routes", routes: consumerRoutes ?? {} },
+			]);
 
-			if (consumerRoutes) {
-				for (const key of Object.keys(consumerRoutes)) {
-					const owner = routeOwners.get(key);
-					if (owner) {
-						throw new Error(
-							`createWorker: consumer routes key "${key}" collides with a route ` +
-								`namespace already registered by the "${owner}" plugin runtime. ` +
-								"Rename the consumer routes export.",
-						);
-					}
-				}
-			}
-
-			const fullRouter = { ...pluginRoutes, ...(consumerRoutes ?? {}) };
+			const executor: Executor = createExecutor(
+				catalogOf(fullRouter),
+				(mount?.policy as OperationPolicy | undefined) ?? null,
+			);
 
 			const mcpRoute = mount?.mcp
 				? createMcpRoute(
 						createMcpEndpoint({
-							tools: buildMcpTools(consumerRoutes, mount.mcp),
+							executor,
 							instructions: mount.mcp.instructions,
 							name: mount.name,
 						}),
 					)
 				: null;
 
-			const rpcHandler = new RPCHandler(fullRouter as AnyRouter, {
+			const wire: Record<string, unknown> = {};
+			for (const [name, definition] of executor.catalog) {
+				if (definition.expose.client !== true) continue;
+				const segments = name.split(".");
+				const last = segments.pop() as string;
+				let node = wire;
+				for (const segment of segments) {
+					node[segment] ??= {};
+					node = node[segment] as Record<string, unknown>;
+				}
+				node[last] = os
+					.$context<Record<string, unknown>>()
+					.route({ method: definition.kind === "query" ? "GET" : "POST" })
+					.handler(async ({ context, input }) => {
+						const headers = context.reqHeaders as Headers;
+						return executor.execute(name, input, {
+							context,
+							via: "client",
+							revision: headers.get(SLOTFORM_REVISION_HEADER),
+							submission: headers.get(SLOTFORM_SUBMISSION_HEADER),
+						});
+					});
+			}
+
+			const rpcHandler = new RPCHandler(wire as AnyRouter, {
 				plugins: [new RequestHeadersPlugin(), new ResponseHeadersPlugin()],
 			});
 
@@ -397,7 +436,6 @@ function createAppBuilder<
 							return allowed.includes(requestOrigin) ? requestOrigin : null;
 						},
 						credentials: true,
-						exposeHeaders: [...SLOTFORM_EXPOSED_HEADERS],
 					}),
 				);
 			}
@@ -424,6 +462,9 @@ function createAppBuilder<
 
 				for (const entry of pluginEntries) {
 					entry.plugin.validateEnv?.(env);
+				}
+				if (unready.length > 0 && !isDevMode(env)) {
+					throw new Error(`the server is not ready:\n${unready.join("\n")}`);
 				}
 
 				let ctx: Record<string, unknown> = {
@@ -458,6 +499,7 @@ function createAppBuilder<
 				const ctx = await buildContext(env, {
 					httpRequest: request,
 					executionCtx,
+					credential: credentialOf(request.headers, env, isDevMode(env)),
 				});
 
 				for (const entry of pluginEntries) {
@@ -493,21 +535,37 @@ function createAppBuilder<
 					return c.json({ code: "TOO_MANY_REQUESTS" }, 429);
 				}
 
+				if (c.req.path === `${rpcPrefix}/${DISCOVERY}`) {
+					return c.json(
+						await executor.discover(
+							{
+								...ctx,
+								reqHeaders: c.req.raw.headers,
+								resHeaders: new Headers(),
+							},
+							"client",
+						),
+					);
+				}
+
 				const { matched, response } = await rpcHandler.handle(c.req.raw, {
 					prefix: rpcPrefix,
 					context: ctx,
 				});
 
-				if (matched) {
-					if (response.status === 404 && c.req.method === "GET") {
-						const headers = new Headers(response.headers);
-						headers.set(SLOTFORM_NOT_FOUND_HEADER, "1");
-						return c.newResponse(response.body, { status: 200, headers });
-					}
-					return c.newResponse(response.body, response);
-				}
+				if (matched) return c.newResponse(response.body, response);
 
-				return c.json({ error: "Not found", code: "NOT_FOUND" }, 404);
+				return c.json(
+					{
+						status: "refused",
+						refusal: {
+							reason: "unknown",
+							message: "No such operation",
+							issues: [],
+						},
+					} satisfies Outcome,
+					404,
+				);
 			});
 
 			if (mcpRoute) {
@@ -516,13 +574,6 @@ function createAppBuilder<
 			}
 
 			app.onError((err, c) => {
-				if (err instanceof ORPCError) {
-					return c.json(
-						{ code: err.code, message: err.message },
-						{ status: err.status as ContentfulStatusCode },
-					);
-				}
-
 				console.error("API Error:", err);
 				return c.json(
 					{
@@ -554,9 +605,10 @@ function createAppBuilder<
 						if (!problems.includes(message)) problems.push(message);
 					}
 				}
+				if (!isDevMode(env)) problems.push(...unready);
 				if (problems.length > 0) {
 					throw new Error(
-						`the environment is incomplete:\n${problems.map((line) => `  - ${line}`).join("\n")}`,
+						`the server is not ready:\n${problems.map((line) => `  - ${line}`).join("\n")}`,
 					);
 				}
 			};
@@ -571,7 +623,21 @@ function createAppBuilder<
 			return {
 				fetch: (request, env, ctx) => honoFetch(request, env, ctx as undefined),
 				checkEnv,
+				readiness: () => unready,
 				jobContext,
+				call: async (operation, input, options) => {
+					const name = executor.nameOf(operation as Operation);
+					if (name === null) {
+						throw new Error(
+							"call: the operation is not in this worker's routes",
+						);
+					}
+					return (await executor.execute(name, input, {
+						context: options.context,
+						via: "direct",
+						submission: options.submission ?? null,
+					})) as never;
+				},
 				...(queueRun
 					? {
 							queue: async (batch: JobBatch, env: unknown, ctx: unknown) =>

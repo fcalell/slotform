@@ -58,7 +58,7 @@ option to allow embedding. A `public/_headers` on Cloudflare: cloudflare's deplo
 ## Files the app owns
 
 - `src/app/`: the routes and every module the web app imports. `#/` in an import is `src/`,
-  extension included (`import { orpc } from "#/app/lib/api.ts"`), through the `imports` field
+  extension included (`import { api } from "#/app/lib/api.ts"`), through the `imports` field
   `slotform init` writes.
 - `public/`: static files served as they are at `/` (`public/favicon.svg` is `/favicon.svg`).
 - `slotform build` writes the built client to `dist/client/`; never edit it.

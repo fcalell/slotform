@@ -174,9 +174,9 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 					: { kind: "null" },
 			},
 			{
-				key: "procedureModule",
+				key: "operationsModule",
 				value: payload.hasWorker
-					? moduleUrl("./procedure.ts")
+					? moduleUrl("./operations.ts")
 					: { kind: "null" },
 			},
 		);

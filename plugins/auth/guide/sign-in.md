@@ -1,7 +1,7 @@
 # Sign-in
 
 Email one-time codes are on by default; magic links, OAuth and passkeys are options of `auth()`. A web
-app reads the session and signs in and out through the `orpc.auth.*` procedures
+app reads the session and signs in and out through the `api.auth.*` operations
 ([the web app's calls](#the-web-apps-calls)); Better Auth serves the emailed link's verification,
 OAuth and passkeys under `/api/auth` on the worker.
 
@@ -14,7 +14,8 @@ its first verification. An address with no user signs up when its link is first 
 ```ts
 auth({ magicLink: true }),
 // a web app
-await orpc.auth.signIn.magicLink.call({ email, callbackURL: "/home" });
+const send = useMutation(api.auth.signIn.magicLink.mutation());
+await send({ email, callbackURL: "/home" });
 ```
 
 `callbackURL` is relative or on a trusted origin; the verify redirect refuses any other. A
@@ -67,40 +68,41 @@ auth({ signUp: "closed" }),
 Deleting an account is refused with code `SOLE_OWNER` while it is the only owner of an
 organization.
 
-A refused sign-up answers `FORBIDDEN` with code `SIGN_UP_CLOSED` (the `ORPCError`'s `data.code`)
-and the sentence "Sign-up is closed. Ask for an invitation to join." in `message`, which a screen
+A refused sign-up is refused as `forbidden`, with the sentence "Sign-up is closed. Ask for an invitation to join." in `message`, which a screen
 shows. The code and link sends refuse it before an email goes out, so a closed app tells a stranger
 whether an address has an account; an OAuth callback redirects with it as `error`.
 
 ## The web app's calls
 
-A web app never imports Better Auth's client for what the worker serves as procedures. Each is a
-typed oRPC procedure under `auth`, present while its option is on and a type error to name
+A web app never imports Better Auth's client for what the worker serves as operations. Each is a
+typed oRPC operation under `auth`, present while its option is on and a type error to name
 otherwise.
 
 ```ts
-const session = useQuery(orpc.auth.session.queryOptions()); // { user, session } | null
-await orpc.auth.signIn.sendOtp.call({ email });
-await orpc.auth.signIn.verifyOtp.call({ email, otp });
-await orpc.auth.user.update.call({ name });
-await orpc.auth.signOut.call();
+const session = useQuery(api.auth.session.query()).data; // { user, session, ...custom } | null
+const sendOtp = useMutation(api.auth.signIn.sendOtp.mutation());
+const verifyOtp = useMutation(api.auth.signIn.verifyOtp.mutation());
+const signOut = useMutation(api.auth.signOut.mutation());
+await sendOtp({ email });
+await verifyOtp({ email, otp });
+await signOut();
 ```
 
 | Procedure | Option | Input | Answers |
 | --- | --- | --- | --- |
-| `auth.session` (query) | always | `{ disableCookieCache? }`, optional | `{ user, session } \| null`; reads `session` |
-| `auth.signOut` | always | none | `{ success }`; writes `session` |
-| `auth.user.update` | always, session | `{ name?, image? }` | `{ status }`; writes `session`, `member` |
-| `auth.signIn.sendOtp` | `emailOtp` | `{ email }` | `{ success }` |
-| `auth.signIn.verifyOtp` | `emailOtp` | `{ email, otp (six digits), name?, image?, oauthQuery? }` | `{ token, user }`, or `{ redirect: true, url }` inside an MCP authorization; writes `session` |
-| `auth.signIn.magicLink` | `magicLink` | `{ email, name?, callbackURL?, newUserCallbackURL?, errorCallbackURL?, metadata?, oauthQuery? }` | `{ status }` |
+| `auth.session` (query) | always | `{ disableCookieCache? }`, optional | `{ user, session } \| null`, the session without its token, beside any field a `customSession` adds; reads `session` |
+| `auth.signOut` | always | none | nothing; writes `session` |
+| `auth.user.update` | always, session | `{ name?, image? }` | nothing; writes `session`, `member` |
+| `auth.signIn.sendOtp` | `emailOtp` | `{ email }` | nothing |
+| `auth.signIn.verifyOtp` | `emailOtp` | `{ email, otp (six digits), name?, image?, oauthQuery? }` | `{ user }` (the session is the cookie), or `{ redirect, url }` inside an MCP authorization; writes `session` |
+| `auth.signIn.magicLink` | `magicLink` | `{ email, name?, callbackURL?, newUserCallbackURL?, errorCallbackURL?, metadata?, oauthQuery? }` | nothing, or `{ redirect, url }` (else `null`) when `mcp` is on |
 
-Both sends are limited per email (`TOO_MANY_REQUESTS`). A refusal's `code` is the endpoint's
-(`BAD_REQUEST` for a wrong code) and its `data.code` Better Auth's (`INVALID_OTP`). The
+Both sends are limited per email (refused as `limited`), and a wrong code is refused as `invalid`. A client
+call throws an `OutcomeError`; `outcomeOf(error)` reads the refusal. The
 organization calls are in [organizations](./organizations.md); `oauthQuery` is
 [mcp-oauth](./mcp-oauth.md)'s.
 
-Social sign-in and passkeys have no procedure and stay on `createAuthClient` from
+Social sign-in and passkeys have no operation and stay on `createAuthClient` from
 `@slotform/auth/client`, Better Auth's React client, given the flags the config sets:
 
 ```ts
@@ -123,9 +125,9 @@ server option, scaffolded client and sign-in helpers are
 ## Rules
 
 - The server decides which providers exist: a call to a provider the config leaves off fails, and
-  its procedure is absent from `AppRouter`.
+  its operation is absent from `AppRouter`.
 - Close sign-up with `signUp`, never a `sendOTP` that returns early or a hand-written hook: it
   would leave OAuth open.
-- Read the session through `orpc.auth.session`, never `authClient.useSession()`, in a web app.
+- Read the session through `api.auth.session.query()`, never `authClient.useSession()`, in a web app.
 
 **Check:** `pnpm check` passes, and under `pnpm dev` a sign-in sets the session cookie.

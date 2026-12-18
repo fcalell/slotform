@@ -7,10 +7,10 @@ import {
 	useNavigate,
 	useParams,
 } from "@tanstack/react-router";
-import { orpc } from "../../lib/api.ts";
+import { api } from "../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/flow")({
-	loader: ({ context }) => preload(context.queryClient, orpc.flow.graph.read()),
+	loader: ({ context }) => preload(context.queryClient, api.flow.graph.query()),
 	component: Flow,
 });
 
@@ -19,7 +19,7 @@ const ICONS = { start: "Play", step: "Cog", end: "Flag" } as const;
 const RUN = { nodes: ["start", "build"], edges: ["start-build"], at: "build" };
 
 function Flow() {
-	const graph = orpc.flow.graph.read();
+	const graph = api.flow.graph.query();
 	const { stepId } = useParams({ strict: false });
 	const navigate = useNavigate();
 	return (

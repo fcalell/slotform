@@ -1,19 +1,20 @@
-import { ORPCError, os } from "@orpc/server";
 import { z } from "zod";
+import { type Credential, presented } from "./credential.ts";
 import { DEFAULT_LIMIT, LIMIT_CEILING, MAX_LIMIT } from "./lib/limits.ts";
-import type { Procedure } from "./types.ts";
 import {
-	ENTITY_NAME_RE,
-	SLOTFORM_READS_HEADER,
-	SLOTFORM_WRITES_HEADER,
-} from "./wire.ts";
+	type Decision,
+	type decide,
+	type Exposure,
+	type Lifetime,
+	type OperationKind,
+	type Paging,
+	type RefusalError,
+	refuse,
+} from "./operation.ts";
+import type { Operation } from "./types.ts";
+import { ENTITY_NAME_RE } from "./wire.ts";
 
-export {
-	ORG_RULES_PATH,
-	SCOPE_ROUTES_PATH,
-	SLOTFORM_READS_HEADER,
-	SLOTFORM_WRITES_HEADER,
-} from "./wire.ts";
+export { ORG_RULES_PATH, SCOPE_ROUTES_PATH } from "./wire.ts";
 
 function scopeWords(name: string): string {
 	return name
@@ -25,27 +26,22 @@ function scopeWords(name: string): string {
 		.toLowerCase();
 }
 
-/** The sentence a `FORBIDDEN` answers when the member's role lacks the action and the caller gives none of its own. */
+/** The sentence a `forbidden` refusal answers when the member's role lacks the action and the caller gives none of its own. */
 export const ROLE_REFUSAL = "Your role cannot do this";
 
 const SIGN_IN_AGAIN = "Sign in again to go on";
 
-/** The refusal a scoped call answers when the scope's row is missing or not visible: `NOT_FOUND`, "No such <scope>" with the scope's name in plain words (`lineItem` reads "No such line item"). */
-export function noSuch(scope: {
-	name: string;
-}): ORPCError<"NOT_FOUND", unknown> {
-	return new ORPCError("NOT_FOUND", {
-		message: `No such ${scopeWords(scope.name)}`,
+/** The refusal a scoped call answers when the scope's row is missing or not visible: reason `missing`, "No such <scope>" with the scope's name in plain words (`lineItem` reads "No such line item"). With `at`, the input key that named the scope, the refusal's issue sits on it, which tells the client the caller lost the scope itself. */
+export function noSuch(scope: { name: string }, at?: string): RefusalError {
+	const message = `No such ${scopeWords(scope.name)}`;
+	return refuse(message, {
+		reason: "missing",
+		issues: at === undefined ? [] : [{ path: [at], message }],
 	});
 }
 
 type Promisable<T> = T | Promise<T>;
 type DefaultStatements = Record<string, readonly string[]>;
-
-interface HandlerOptions<TContext, TInput> {
-	input: TInput;
-	context: TContext;
-}
 
 export type Middleware<
 	TContext extends Record<string, unknown>,
@@ -64,12 +60,16 @@ type Can<TStatements extends DefaultStatements> = {
 }[keyof TStatements & string];
 
 interface BaseOptions<TEntity extends string = string> {
+	expose?: Exposure;
+	summary?: string;
 	rateLimit?: RateLimitKind | readonly RateLimitKind[];
 	paginated?: boolean | "window";
 	maxLimit?: number;
 	sort?: readonly [string, ...string[]];
 	reads?: readonly TEntity[];
 	writes?: readonly TEntity[];
+	repeatable?: true;
+	lifetime?: Lifetime;
 }
 
 export interface ScopeLike<TName extends string = string, TContext = unknown> {
@@ -103,7 +103,7 @@ interface ScopedOptions<
 	can?: Can<TStatements>;
 }
 
-export type ProcedureConfig<
+export type OperationConfig<
 	TStatements extends DefaultStatements = DefaultStatements,
 	TEntity extends string = string,
 > =
@@ -196,83 +196,230 @@ type MergedInput<
 	TBaseInput["scope"]
 >;
 
-type OutputSides<TSchema extends z.ZodType> = Sides<
-	z.output<TSchema>,
-	z.input<TSchema>
+type Envelope<O, T> = O extends { paginated: "window" }
+	? { data: T[]; total: number; offset: number }
+	: O extends { paginated: true }
+		? { data: T[]; nextCursor: string | null }
+		: T;
+
+type OutputSides<O, TSchema extends z.ZodType> = Sides<
+	Envelope<O, z.output<TSchema>>,
+	Envelope<O, z.input<TSchema>>
 >;
 
-type TerminalName = "handler" | "query" | "mutation";
+declare const unsetMark: unique symbol;
+type Unset = { readonly [unsetMark]: true };
 
-type Terminals<TContext, TInput extends AnySides> = Record<
-	TerminalName,
-	<TOutput>(
-		fn: (
-			opts: HandlerOptions<TContext, TInput["handler"]>,
-		) => Promisable<TOutput>,
-	) => Procedure<TInput["client"], TOutput, TInput["scope"]>
->;
+type ExposeOf<O> = O extends { expose: infer E extends Exposure } ? E : object;
 
-type OutputTerminals<
+type PagingOf<O> = O extends { paginated: "window" }
+	? "window"
+	: O extends { paginated: true }
+		? "cursor"
+		: null;
+
+interface HandlerOptions<TContext, TInput> {
+	input: TInput;
+	context: TContext;
+}
+
+interface MutationHandlerOptions<TContext, TInput, TDecision>
+	extends HandlerOptions<TContext, TInput> {
+	submission: string | null;
+	decide: (decision: TDecision) => Decision<TDecision>;
+}
+
+type QueryTerminal<
+	O,
 	TContext,
 	TInput extends AnySides,
-	TOutput extends AnySides,
-> = Record<
-	TerminalName,
-	(
-		fn: (
-			opts: HandlerOptions<TContext, TInput["handler"]>,
-		) => Promisable<TOutput["handler"]>,
-	) => Procedure<TInput["client"], TOutput["client"], TInput["scope"]>
->;
+	TOutput,
+	TOutputHandler,
+> = O extends { writes: readonly unknown[] } | { repeatable: true }
+	? (
+			correction: "A query reads and changes nothing: drop `writes` and `repeatable`, or define it with mutation()",
+		) => never
+	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
+			fn: (
+				opts: HandlerOptions<TContext, TInput["handler"]>,
+			) => Promisable<TResult>,
+		) => Operation<
+			TInput["client"],
+			[TOutput] extends [Unset] ? TResult : TOutput,
+			TInput["scope"],
+			"query",
+			never,
+			ExposeOf<O>,
+			PagingOf<O>
+		>;
 
-interface ProcedureWithInput<TContext, TInput extends AnySides>
-	extends Terminals<TContext, TInput> {
-	output<TSchema extends z.ZodType>(
-		schema: TSchema,
-	): OutputTerminals<TContext, TInput, OutputSides<TSchema>>;
-}
-
-interface ProcedureWithOutput<
+type MutationTerminal<
+	O,
 	TContext,
-	TBaseInput extends AnySides,
-	TOutput extends AnySides,
-> extends OutputTerminals<TContext, TBaseInput, TOutput> {
-	input<TSchema extends z.ZodType>(
-		schema: TSchema,
-	): OutputTerminals<TContext, MergedInput<TBaseInput, TSchema>, TOutput>;
-}
+	TInput extends AnySides,
+	TOutput,
+	TOutputHandler,
+	TDecision,
+> = O extends
+	| { paginated: true | "window" }
+	| { sort: readonly unknown[] }
+	| { reads: readonly unknown[] }
+	| { lifetime: Lifetime }
+	? (
+			correction: "A mutation neither pages nor reads into the cache: drop `paginated`, `sort`, `reads` and `lifetime`, or define it with query()",
+		) => never
+	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
+			fn: (
+				opts: MutationHandlerOptions<TContext, TInput["handler"], TDecision>,
+			) => Promisable<TResult | Decision<TDecision>>,
+		) => Operation<
+			TInput["client"],
+			[TOutput] extends [Unset] ? null : TOutput,
+			TInput["scope"],
+			"mutation",
+			TDecision,
+			ExposeOf<O>,
+			null
+		>;
 
-export interface ProcedureBuilder<
+export interface OperationBuilder<
+	TKind extends OperationKind,
+	O,
 	TContext extends Record<string, unknown>,
-	TBaseInput extends AnySides,
-> extends Terminals<TContext, TBaseInput> {
+	TInput extends AnySides,
+	TOutput extends AnySides | Unset = Unset,
+	TDecision = never,
+> {
 	use<TExtra extends Record<string, unknown>>(
 		middleware: Middleware<TContext, TExtra>,
-	): ProcedureBuilder<TContext & TExtra, TBaseInput>;
-
+	): OperationBuilder<TKind, O, TContext & TExtra, TInput, TOutput, TDecision>;
 	input<TSchema extends z.ZodType>(
 		schema: TSchema,
-	): ProcedureWithInput<TContext, MergedInput<TBaseInput, TSchema>>;
-
+	): OperationBuilder<
+		TKind,
+		O,
+		TContext,
+		MergedInput<TInput, TSchema>,
+		TOutput,
+		TDecision
+	>;
 	output<TSchema extends z.ZodType>(
 		schema: TSchema,
-	): ProcedureWithOutput<TContext, TBaseInput, OutputSides<TSchema>>;
+	): OperationBuilder<
+		TKind,
+		O,
+		TContext,
+		TInput,
+		OutputSides<O, TSchema>,
+		TDecision
+	>;
+	decision: TKind extends "mutation"
+		? <TSchema extends z.ZodType>(
+				schema: TSchema,
+			) => OperationBuilder<
+				TKind,
+				O,
+				TContext,
+				TInput,
+				TOutput,
+				z.output<TSchema>
+			>
+		: (
+				correction: "Only a mutation returns a next step: define it with mutation()",
+			) => never;
+	run: TKind extends "query"
+		? QueryTerminal<
+				O,
+				TContext,
+				TInput,
+				TOutput extends AnySides ? TOutput["client"] : Unset,
+				TOutput extends AnySides ? TOutput["handler"] : unknown
+			>
+		: MutationTerminal<
+				O,
+				TContext,
+				TInput,
+				TOutput extends AnySides ? TOutput["client"] : Unset,
+				TOutput extends AnySides ? TOutput["handler"] : unknown,
+				TDecision
+			>;
 }
 
-export type ProcedureFactory<
+/** Defines one operation of a kind: `query(config)` or `mutation(config)`, then `.input()`, `.output()`, `.decision()` (a mutation's) and `.run(handler)`. */
+export type OperationFactory<
+	TKind extends OperationKind,
 	TBase extends Record<string, unknown>,
 	TStatements extends DefaultStatements,
 	TEntity extends string = string,
 > = <
-	const O extends ProcedureConfig<
+	const O extends OperationConfig<
 		TStatements,
 		TEntity
 	> = PublicOptions<TEntity>,
 >(
 	config?: O,
-) => ProcedureBuilder<ResolvedContext<O, TBase>, InputAdditions<O>>;
+) => OperationBuilder<TKind, O, ResolvedContext<O, TBase>, InputAdditions<O>>;
 
-function credentialRefusal(error: unknown): ORPCError<string, unknown> | null {
+/** The two ways an app defines an operation, as the generated module exports them. */
+export interface Operations<
+	TBase extends Record<string, unknown>,
+	TStatements extends DefaultStatements,
+	TEntity extends string = string,
+> {
+	query: OperationFactory<"query", TBase, TStatements, TEntity>;
+	mutation: OperationFactory<"mutation", TBase, TStatements, TEntity>;
+}
+
+/** When a step runs: `caller` steps run before the input is read (identity, an address's rate), `subject` steps after it validates (scope, role, per-input limits, the app's own middleware). */
+export type StepPhase = "caller" | "subject";
+
+export interface Step {
+	readonly phase: StepPhase;
+	readonly identifies?: true;
+	run(state: {
+		context: Record<string, unknown>;
+		input: unknown;
+	}): Promise<Record<string, unknown>>;
+}
+
+export type Handler = (opts: {
+	input: unknown;
+	context: Record<string, unknown>;
+	submission: string | null;
+	decide: typeof decide;
+}) => unknown;
+
+/** What the builder records about an operation: everything the executor, the adapters and generation read. */
+export interface OperationDefinition {
+	readonly kind: OperationKind;
+	readonly expose: Exposure;
+	readonly summary: string | null;
+	readonly scope: string | null;
+	readonly paging: Paging | null;
+	readonly repeatable: boolean;
+	readonly reads: readonly string[];
+	readonly writes: readonly string[];
+	readonly lifetime: Lifetime;
+	readonly input: z.ZodType | null;
+	readonly output: z.ZodType | null;
+	readonly decision: z.ZodType | null;
+	readonly steps: readonly Step[];
+	readonly handler: Handler;
+	readonly problems: readonly string[];
+}
+
+export const DEFINITION = "~slotform";
+
+/** The definition behind an operation, or null for any other value. */
+export function definitionOf(node: unknown): OperationDefinition | null {
+	if (typeof node !== "object" || node === null) return null;
+	const definition = (node as Record<string, unknown>)[DEFINITION];
+	return typeof definition === "object" && definition !== null
+		? (definition as OperationDefinition)
+		: null;
+}
+
+function credentialRefusal(error: unknown): RefusalError | null {
 	if (typeof error !== "object" || error === null) return null;
 	const { statusCode, body } = error as {
 		statusCode?: unknown;
@@ -281,65 +428,58 @@ function credentialRefusal(error: unknown): ORPCError<string, unknown> | null {
 	const message =
 		typeof body?.message === "string" ? body.message : SIGN_IN_AGAIN;
 	if (statusCode === 401 || statusCode === 403) {
-		return new ORPCError("UNAUTHORIZED", { message });
+		return refuse(message, { reason: "unauthenticated" });
 	}
 	if (statusCode === 429) {
-		return new ORPCError("TOO_MANY_REQUESTS", { message });
+		return refuse(message, { reason: "limited" });
 	}
 	return null;
 }
 
-function createAuthMiddleware() {
-	return async ({
-		context,
-		next,
-	}: {
-		context: {
-			reqHeaders: Headers;
-			_caller?: { user: unknown; session: unknown };
-			auth: {
-				api: {
-					getSession: (opts: {
-						headers: Headers;
-						query: { disableCookieCache: true };
-					}) => Promise<{ user: unknown; session: unknown } | null>;
-				};
-			};
+type SessionReader = {
+	reqHeaders?: Headers;
+	credential?: Credential;
+	auth?: {
+		api: {
+			getSession: (opts: {
+				headers: Headers;
+				query: { disableCookieCache: true };
+			}) => Promise<{ user: unknown; session: unknown } | null>;
 		};
-		next: (opts: { context: unknown }) => Promise<unknown>;
-	}) => {
-		if (context._caller) {
-			return next({
-				context: {
-					user: context._caller.user,
-					session: context._caller.session,
-				},
-			});
+	};
+};
+
+const authStep: Step = {
+	phase: "caller",
+	identifies: true,
+	async run({ context }) {
+		const { credential, auth, reqHeaders } = context as SessionReader;
+		if (credential?.kind === "delegated") {
+			return {
+				user: credential.identity.user,
+				session: credential.identity.session,
+			};
+		}
+		const headers =
+			credential && reqHeaders ? presented(credential, reqHeaders) : null;
+		if (!auth || !headers) {
+			throw refuse(SIGN_IN_AGAIN, { reason: "unauthenticated" });
 		}
 		let sessionData: { user: unknown; session: unknown } | null;
 		try {
-			sessionData = await context.auth.api.getSession({
-				headers: context.reqHeaders,
+			sessionData = await auth.api.getSession({
+				headers,
 				query: { disableCookieCache: true },
 			});
 		} catch (error) {
 			throw credentialRefusal(error) ?? error;
 		}
-
 		if (!sessionData?.session || !sessionData?.user) {
-			throw new ORPCError("UNAUTHORIZED", {
-				message: SIGN_IN_AGAIN,
-			});
+			throw refuse(SIGN_IN_AGAIN, { reason: "unauthenticated" });
 		}
-
-		return next({
-			context: {
-				user: sessionData.user,
-				session: sessionData.session,
-			},
-		});
-	};
-}
+		return { user: sessionData.user, session: sessionData.session };
+	},
+};
 
 type TenancyContext = {
 	tenancy: {
@@ -356,51 +496,39 @@ function scopeInputKey(scope: ScopeLike): string {
 	return `${scope.name}Id`;
 }
 
-function createScopeMiddleware(scope: ScopeLike) {
+function scopeStep(scope: ScopeLike): Step {
 	const key = scopeInputKey(scope);
-	return async (
-		{
-			context,
-			next,
-		}: {
-			context: { user: { id: string } } & TenancyContext;
-			next: (opts: { context: unknown }) => Promise<unknown>;
+	return {
+		phase: "subject",
+		async run({ context, input }) {
+			const { tenancy, user } = context as {
+				user: { id: string };
+			} & TenancyContext;
+			const id = (input as Record<string, unknown>)[key];
+			const resolved =
+				typeof id === "string"
+					? await tenancy.resolve(scope, id, user.id)
+					: null;
+			if (!resolved) throw noSuch(scope, key);
+			return resolved;
 		},
-		input: unknown,
-	) => {
-		const id = (input as Record<string, unknown>)[key];
-		const resolved =
-			typeof id === "string"
-				? await context.tenancy.resolve(scope, id, context.user.id)
-				: null;
-		if (!resolved) {
-			throw noSuch(scope);
-		}
-		return next({ context: resolved });
 	};
 }
 
-function createPermissionMiddleware(resource: string, actions: string[]) {
-	return async ({
-		context,
-		next,
-	}: {
-		context: { member: { role: string } } & TenancyContext;
-		next: (opts: { context: unknown }) => Promise<unknown>;
-	}) => {
-		if (!context.tenancy.can(context.member.role, { [resource]: actions })) {
-			throw new ORPCError("FORBIDDEN", {
-				message: ROLE_REFUSAL,
-			});
-		}
-		return next({ context: {} });
+function permissionStep(permissions: Record<string, readonly string[]>): Step {
+	return {
+		phase: "subject",
+		async run({ context }) {
+			const { tenancy, member } = context as {
+				member: { role: string };
+			} & TenancyContext;
+			if (!tenancy.can(member.role, permissions)) {
+				throw refuse(ROLE_REFUSAL, { reason: "forbidden" });
+			}
+			return {};
+		},
 	};
 }
-
-type KeyExtractor = (
-	context: { reqHeaders: Headers },
-	input: unknown,
-) => string;
 
 export function extractIp(headers: Headers): string {
 	const cfIp = headers.get("CF-Connecting-IP");
@@ -414,119 +542,79 @@ export function extractIp(headers: Headers): string {
 }
 
 function extractEmail(input: unknown): string {
-	if (
-		input === null ||
-		typeof input !== "object" ||
-		!("email" in input) ||
-		typeof (input as { email: unknown }).email !== "string" ||
-		(input as { email: string }).email.length === 0
-	) {
-		throw new ORPCError("BAD_REQUEST", {
-			message:
-				'rateLimit: "email" requires the procedure input to include a non-empty `email: string` field',
+	const email = (input as { email?: unknown } | null)?.email;
+	if (typeof email !== "string" || email.length === 0) {
+		throw refuse("Enter an email address", {
+			issues: [{ path: ["email"], message: "Enter an email address" }],
 		});
 	}
-	return (input as { email: string }).email.toLowerCase();
+	return email.toLowerCase();
 }
 
-const KEY_EXTRACTORS: Record<RateLimitKind, KeyExtractor> = {
-	ip: (context) => extractIp(context.reqHeaders),
-	email: (_, input) => extractEmail(input),
-};
-
-function createRateLimitMiddleware(kind: RateLimitKind) {
-	return async (
-		{
-			context,
-			next,
-		}: {
-			context: {
-				reqHeaders: Headers;
+function rateLimitStep(kind: RateLimitKind): Step {
+	return {
+		phase: kind === "ip" ? "caller" : "subject",
+		async run({ context, input }) {
+			const state = context as {
+				reqHeaders?: Headers;
 				_rateLimiter?: { ip?: RateLimitBinding; email?: RateLimitBinding };
 				_devMode?: boolean;
 			};
-			next: (opts: { context: unknown }) => Promise<unknown>;
-		},
-		input: unknown,
-	) => {
-		const limiter = context._rateLimiter?.[kind];
-		const isDev = context._devMode ?? false;
-
-		if (isDev) return next({ context: {} });
-
-		if (!limiter) {
-			console.error(
-				`[api] Procedure requires rate limiting ("${kind}") but no ${kind} rate limiter is bound to the worker context. ` +
-					`Ensure the auth plugin is configured with a rateLimiter binding, or inject { _rateLimiter: { ${kind}: binding } } via .use() when constructing the worker.`,
-			);
-			throw new ORPCError("INTERNAL_SERVER_ERROR", {
-				message: "Server configuration error",
-			});
-		}
-
-		const key = KEY_EXTRACTORS[kind](context, input);
-		const result = await limiter.limit({ key });
-		if (!result.success) {
-			throw new ORPCError("TOO_MANY_REQUESTS", {
-				message: "Rate limit exceeded. Please try again later.",
-			});
-		}
-
-		return next({ context: {} });
-	};
-}
-
-function createErrorLoggingMiddleware(): OrpcMiddlewareFn {
-	return async ({ next }, _input) => {
-		try {
-			return await next({ context: {} });
-		} catch (error) {
-			if (!(error instanceof ORPCError)) {
-				console.error("[api] Unexpected procedure error:", error);
+			if (state._devMode) return {};
+			const limiter = state._rateLimiter?.[kind];
+			if (!limiter) {
+				throw new Error(
+					`[api] an operation limits by "${kind}" but no ${kind} rate limiter is bound to the context. Configure the auth plugin with a rateLimiter binding, or provide { _rateLimiter: { ${kind}: binding } } from a runtime plugin.`,
+				);
 			}
-			throw error;
-		}
+			const key =
+				kind === "ip"
+					? extractIp(state.reqHeaders ?? new Headers())
+					: extractEmail(input);
+			const result = await limiter.limit({ key });
+			if (!result.success) {
+				throw refuse("Too many attempts. Try again later.", {
+					reason: "limited",
+				});
+			}
+			return {};
+		},
 	};
 }
 
-function assertValidEntityNames(
+function middlewareStep(
+	mw: Middleware<Record<string, unknown>, Record<string, unknown>>,
+): Step {
+	return {
+		phase: "subject",
+		async run({ context, input }) {
+			return mw({ context, input });
+		},
+	};
+}
+
+function entityProblems(
 	kind: "reads" | "writes",
 	entities: readonly string[],
-): void {
-	for (const name of entities) {
-		if (!ENTITY_NAME_RE.test(name)) {
-			throw new Error(
-				`procedure(): invalid entity name "${name}" in \`${kind}\` -- entity names become ` +
-					"comma-joined Headers values (x-slotform-reads/x-slotform-writes) and may only contain " +
-					'letters, digits, "_", ".", and "-". Rename the entity.',
-			);
-		}
-	}
+): string[] {
+	return entities
+		.filter((name) => !ENTITY_NAME_RE.test(name))
+		.map(
+			(name) =>
+				`the entity "${name}" in \`${kind}\` may only hold letters, digits, "_", "." and "-": rename it`,
+		);
 }
 
-function createEntityHeadersMiddleware(
-	reads: readonly string[],
-	writes: readonly string[],
-): OrpcMiddlewareFn<{ resHeaders: Headers }> {
-	return async ({ context, next }, _input) => {
-		const result = await next({ context: {} });
-		if (reads.length > 0) {
-			context.resHeaders.set(SLOTFORM_READS_HEADER, reads.join(","));
-		}
-		if (writes.length > 0) {
-			context.resHeaders.set(SLOTFORM_WRITES_HEADER, writes.join(","));
-		}
-		return result;
-	};
-}
-
-function pageShape(opts: BaseOptions): z.ZodRawShape {
-	const max = opts.maxLimit ?? MAX_LIMIT;
-	if (!Number.isInteger(max) || max < 1 || max > LIMIT_CEILING) {
-		throw new Error(
-			`procedure(): \`maxLimit\` is a whole number from 1 to ${LIMIT_CEILING}, got ${max}`,
+function pageShape(opts: BaseOptions, problems: string[]): z.ZodRawShape {
+	const declared = opts.maxLimit ?? MAX_LIMIT;
+	const valid =
+		Number.isInteger(declared) && declared >= 1 && declared <= LIMIT_CEILING;
+	if (!valid) {
+		problems.push(
+			`\`maxLimit\` is a whole number from 1 to ${LIMIT_CEILING}, got ${declared}`,
 		);
 	}
+	const max = valid ? declared : MAX_LIMIT;
 	return {
 		...(opts.paginated === "window"
 			? { offset: z.number().int().min(0).default(0) }
@@ -550,86 +638,15 @@ function pageShape(opts: BaseOptions): z.ZodRawShape {
 	};
 }
 
-function toOrpcMiddleware<
-	TIn extends Record<string, unknown>,
-	TExtra extends Record<string, unknown>,
->(mw: Middleware<TIn, TExtra>) {
-	return async (
-		{
-			context,
-			next,
-		}: {
-			context: TIn;
-			next: (opts: { context: unknown }) => Promise<unknown>;
-		},
-		input: unknown,
-	) => {
-		const extra = await mw({ context, input });
-		return next({ context: { ...context, ...extra } });
-	};
-}
-
-function normalizeRateLimits(
-	rateLimit: RateLimitKind | readonly RateLimitKind[] | undefined,
-): readonly RateLimitKind[] {
-	if (!rateLimit) return [];
-	return Array.isArray(rateLimit) ? rateLimit : [rateLimit as RateLimitKind];
-}
-
-type OrpcNext = (opts: { context: unknown }) => Promise<unknown>;
-
-type OrpcMiddlewareFn<
-	TCtx extends Record<string, unknown> = Record<string, unknown>,
-> = (
-	opts: { context: TCtx; next: OrpcNext },
-	input: unknown,
-) => Promise<unknown>;
-
-type OrpcHandlerFn = (opts: {
-	context: Record<string, unknown>;
-	input: unknown;
-}) => unknown;
-
-interface OrpcChain {
-	use<TCtx extends Record<string, unknown>>(
-		middleware: OrpcMiddlewareFn<TCtx>,
-	): OrpcChain;
-	input(schema: z.ZodType): OrpcChain;
-	output(schema: z.ZodType): OrpcChain;
-	handler(fn: OrpcHandlerFn): OrpcTerminal;
-}
-
-interface OrpcTerminal {
-	readonly "~orpc": unknown;
-	meta(meta: Record<string, unknown>): OrpcTerminal;
-	route(route: { method: "GET" }): OrpcTerminal;
-}
-
-type ProcedureKind = "query" | "mutation";
-
-function stamp(
-	terminal: OrpcTerminal,
-	kind: ProcedureKind,
-	scope: string | null,
-): OrpcTerminal {
-	const stamped = terminal.meta({ kind, ...(scope ? { scope } : {}) });
-	return kind === "query" ? stamped.route({ method: "GET" }) : stamped;
-}
-
-interface BuilderState {
-	chain: OrpcChain;
-	baseShape: z.ZodRawShape | null;
-	scope: string | null;
-}
-
 function extendObject(
 	baseShape: z.ZodRawShape,
 	schema: z.ZodObject,
+	problems: string[],
 ): z.ZodObject {
 	for (const key of Object.keys(baseShape)) {
 		if (key in schema.shape) {
-			throw new Error(
-				`procedure(): the input schema declares \`${key}\`, a key the procedure's \`scope\` or \`paginated\` config adds. Drop \`${key}\` from the input schema.`,
+			problems.push(
+				`the input declares \`${key}\`, a key the \`scope\` or \`paginated\` config adds: drop \`${key}\` from the input schema`,
 			);
 		}
 	}
@@ -637,170 +654,240 @@ function extendObject(
 }
 
 const NOT_OBJECT =
-	"procedure() with `scope` or `paginated` requires an object input schema or a discriminated union of objects. Use .input(z.object({...})) or .input(z.discriminatedUnion(key, [...])).";
+	"`scope` or `paginated` needs an object input or a discriminated union of objects: use .input(z.object({...})) or .input(z.discriminatedUnion(key, [...]))";
 
 function mergeInput(
 	baseShape: z.ZodRawShape | null,
-	schema: z.ZodType,
-): z.ZodType {
+	schema: z.ZodType | null,
+	problems: string[],
+): z.ZodType | null {
 	if (baseShape === null) return schema;
-	if (schema instanceof z.ZodObject) return extendObject(baseShape, schema);
+	if (schema === null) return z.object(baseShape);
+	if (schema instanceof z.ZodObject) {
+		return extendObject(baseShape, schema, problems);
+	}
 	if (schema instanceof z.ZodDiscriminatedUnion) {
-		const [first, ...rest] = schema.options.map((option) => {
-			if (!(option instanceof z.ZodObject)) throw new Error(NOT_OBJECT);
-			return extendObject(baseShape, option);
+		const options = schema.options.flatMap((option) => {
+			if (option instanceof z.ZodObject) {
+				return [extendObject(baseShape, option, problems)];
+			}
+			problems.push(NOT_OBJECT);
+			return [];
 		});
+		const [first, ...rest] = options;
 		if (first) {
 			return z.discriminatedUnion(schema.def.discriminator, [first, ...rest]);
 		}
 	}
-	throw new Error(NOT_OBJECT);
+	problems.push(NOT_OBJECT);
+	return schema;
 }
 
-function createBuilder<
-	TContext extends Record<string, unknown>,
-	TBaseInput extends AnySides,
->(state: BuilderState): ProcedureBuilder<TContext, TBaseInput> {
-	const { chain, baseShape, scope } = state;
-
-	function terminate(on: OrpcChain) {
-		return (fn: OrpcHandlerFn): OrpcTerminal =>
-			(baseShape === null ? on : on.input(z.object(baseShape))).handler(fn);
+function envelope(paging: Paging | null, row: z.ZodType): z.ZodType {
+	if (paging === "window") {
+		return z.object({
+			data: z.array(row),
+			total: z.number().int().min(0),
+			offset: z.number().int().min(0),
+		});
 	}
+	if (paging === "cursor") {
+		return z.object({ data: z.array(row), nextCursor: z.string().nullable() });
+	}
+	return row;
+}
 
-	function terminals(end: (fn: OrpcHandlerFn) => OrpcTerminal) {
-		return {
-			handler: (fn: OrpcHandlerFn) => stamp(end(fn), "mutation", scope),
-			query: (fn: OrpcHandlerFn) => stamp(end(fn), "query", scope),
-			mutation: (fn: OrpcHandlerFn) => stamp(end(fn), "mutation", scope),
+interface Declared {
+	opts: BaseOptions;
+	scope: string | null;
+	paging: Paging | null;
+	steps: Step[];
+	baseShape: z.ZodRawShape | null;
+	problems: string[];
+}
+
+interface BuilderState {
+	steps: Step[];
+	input: z.ZodType | null;
+	output: z.ZodType | null;
+	decision: z.ZodType | null;
+}
+
+function kindProblems(
+	kind: OperationKind,
+	declared: Declared,
+	state: BuilderState,
+): string[] {
+	const { opts } = declared;
+	const problems: string[] = [];
+	if (opts.expose?.mcp && !opts.summary) {
+		problems.push(
+			"an operation exposed to MCP says what it does for an agent: add `summary`",
+		);
+	}
+	if (kind === "query") {
+		if (opts.writes && opts.writes.length > 0) {
+			problems.push(
+				"a query declares `writes`: an operation that changes anything is a mutation; define it with mutation()",
+			);
+		}
+		if (opts.repeatable) {
+			problems.push(
+				"a query declares `repeatable`, which only a mutation carries: drop it",
+			);
+		}
+		if (state.decision) {
+			problems.push(
+				"a query declares .decision(): only a mutation returns a next step",
+			);
+		}
+		if (Object.keys(opts.expose ?? {}).length > 0 && !state.output) {
+			problems.push(
+				"an exposed query declares its result: add .output(schema)",
+			);
+		}
+	} else {
+		if (declared.paging) {
+			problems.push(
+				"a mutation declares `paginated`: only a query pages; define it with query() or drop `paginated`",
+			);
+		}
+		if (opts.reads && opts.reads.length > 0) {
+			problems.push(
+				"a mutation declares `reads`: it names what it changes in `writes`",
+			);
+		}
+		if (opts.lifetime) {
+			problems.push(
+				"a mutation declares `lifetime`: only a query's answer is kept; drop it",
+			);
+		}
+	}
+	return problems;
+}
+
+function createBuilder(
+	kind: OperationKind,
+	declared: Declared,
+	state: BuilderState,
+): unknown {
+	const run = (handler: Handler): Operation => {
+		const problems = [
+			...declared.problems,
+			...kindProblems(kind, declared, state),
+		];
+		const input = mergeInput(declared.baseShape, state.input, problems);
+		const definition: OperationDefinition = {
+			kind,
+			expose: declared.opts.expose ?? {},
+			summary: declared.opts.summary ?? null,
+			scope: declared.scope,
+			paging: declared.paging,
+			repeatable: declared.opts.repeatable === true,
+			reads: declared.opts.reads ?? [],
+			writes: declared.opts.writes ?? [],
+			lifetime: declared.opts.lifetime ?? "retained",
+			input,
+			output: state.output ? envelope(declared.paging, state.output) : null,
+			decision: state.decision,
+			steps: [...declared.steps, ...state.steps],
+			handler,
+			problems,
 		};
-	}
+		return { [DEFINITION]: definition } as unknown as Operation;
+	};
 
-	const builder = {
+	return {
 		use(
 			middleware: Middleware<Record<string, unknown>, Record<string, unknown>>,
 		) {
-			return createBuilder<TContext, TBaseInput>({
-				chain: chain.use(toOrpcMiddleware(middleware)),
-				baseShape,
-				scope,
+			return createBuilder(kind, declared, {
+				...state,
+				steps: [...state.steps, middlewareStep(middleware)],
 			});
 		},
-
-		input(userSchema: z.ZodType) {
-			const withInputChain = chain.input(mergeInput(baseShape, userSchema));
-			const run = (fn: OrpcHandlerFn) => withInputChain.handler(fn);
-
-			const withInput = {
-				output(outputSchema: z.ZodType) {
-					const withOutputChain = withInputChain.output(outputSchema);
-					const runWithOutput = (fn: OrpcHandlerFn) =>
-						withOutputChain.handler(fn);
-					return terminals(runWithOutput);
-				},
-				...terminals(run),
-			};
-			return withInput as unknown as ProcedureWithInput<
-				TContext,
-				MergedInput<TBaseInput, z.ZodType>
-			>;
+		input(schema: z.ZodType) {
+			return createBuilder(kind, declared, { ...state, input: schema });
 		},
-
-		output(outputSchema: z.ZodType) {
-			const withOutputChain = chain.output(outputSchema);
-			const withOutput = {
-				input(inputSchema: z.ZodType) {
-					const innerChain = withOutputChain.input(
-						mergeInput(baseShape, inputSchema),
-					);
-					const run = (fn: OrpcHandlerFn) => innerChain.handler(fn);
-					return terminals(run);
-				},
-				...terminals(terminate(withOutputChain)),
-			};
-			return withOutput as unknown as ProcedureWithOutput<
-				TContext,
-				TBaseInput,
-				AnySides
-			>;
+		output(schema: z.ZodType) {
+			return createBuilder(kind, declared, { ...state, output: schema });
 		},
-
-		...terminals(terminate(chain)),
+		decision(schema: z.ZodType) {
+			return createBuilder(kind, declared, { ...state, decision: schema });
+		},
+		run,
 	};
-
-	return builder as unknown as ProcedureBuilder<TContext, TBaseInput>;
 }
 
-export function createProcedure<
+/** The app's `query` and `mutation` over its context, statements and entities; the generated operations module calls it. */
+export function createOperations<
 	TContext extends Record<string, unknown>,
 	TStatements extends DefaultStatements = Record<string, string[]>,
 	TEntity extends string = string,
->(): ProcedureFactory<TContext, TStatements, TEntity> {
-	const base = os.$context<TContext>() as unknown as OrpcChain;
+>(): Operations<TContext, TStatements, TEntity> {
+	const define =
+		(kind: OperationKind) =>
+		(config?: OperationConfig<TStatements, TEntity>) => {
+			const opts = (config ?? {}) as OperationConfig<TStatements, TEntity> &
+				BaseOptions<TEntity>;
+			const problems = [
+				...entityProblems("reads", opts.reads ?? []),
+				...entityProblems("writes", opts.writes ?? []),
+			];
+			const steps: Step[] = [];
+			const limits: readonly RateLimitKind[] = opts.rateLimit
+				? typeof opts.rateLimit === "string"
+					? [opts.rateLimit]
+					: opts.rateLimit
+				: [];
+			for (const kind of limits) steps.push(rateLimitStep(kind));
+			if ("auth" in opts && opts.auth === true) steps.push(authStep);
+			const scope = "scope" in opts ? opts.scope : undefined;
+			if (scope) steps.push(scopeStep(scope));
+			const permissions: Record<string, string[]> = {};
+			if ("rbac" in opts && opts.rbac) {
+				const [resource, actions] = opts.rbac;
+				permissions[resource] = [...actions];
+			}
+			if ("can" in opts && opts.can) {
+				const [action, resource] = opts.can;
+				permissions[resource] = [...(permissions[resource] ?? []), action];
+			}
+			if (Object.keys(permissions).length > 0) {
+				steps.push(permissionStep(permissions));
+			}
+			const paging: Paging | null =
+				opts.paginated === "window"
+					? "window"
+					: opts.paginated === true
+						? "cursor"
+						: null;
+			if (opts.sort && !paging) problems.push("`sort` needs `paginated`");
+			const baseShape: z.ZodRawShape | null =
+				scope || paging
+					? {
+							...(scope ? { [scopeInputKey(scope)]: z.string().min(1) } : {}),
+							...(paging ? pageShape(opts, problems) : {}),
+						}
+					: null;
+			return createBuilder(
+				kind,
+				{
+					opts,
+					scope: scope ? scopeInputKey(scope) : null,
+					paging,
+					steps,
+					baseShape,
+					problems,
+				},
+				{ steps: [], input: null, output: null, decision: null },
+			);
+		};
 
-	function procedure(config?: ProcedureConfig<TStatements, TEntity>) {
-		const opts = (config ?? {}) as ProcedureConfig<TStatements, TEntity> &
-			BaseOptions<TEntity>;
-		let chain: OrpcChain = base;
-
-		chain = chain.use(createErrorLoggingMiddleware());
-
-		const reads = opts.reads ?? [];
-		const writes = opts.writes ?? [];
-		assertValidEntityNames("reads", reads);
-		assertValidEntityNames("writes", writes);
-		if (reads.length > 0 || writes.length > 0) {
-			chain = chain.use(createEntityHeadersMiddleware(reads, writes));
-		}
-
-		for (const kind of normalizeRateLimits(opts.rateLimit)) {
-			chain = chain.use(createRateLimitMiddleware(kind));
-		}
-
-		const isAuth = "auth" in opts && opts.auth === true;
-		if (isAuth) {
-			chain = chain.use(createAuthMiddleware());
-		}
-
-		const scope = "scope" in opts ? opts.scope : undefined;
-		if (scope) {
-			chain = chain.use(createScopeMiddleware(scope));
-		}
-
-		if ("rbac" in opts && opts.rbac) {
-			const [resource, actions] = opts.rbac;
-			chain = chain.use(createPermissionMiddleware(resource, [...actions]));
-		}
-
-		if ("can" in opts && opts.can) {
-			const [action, resource] = opts.can;
-			chain = chain.use(createPermissionMiddleware(resource, [action]));
-		}
-
-		const isPaginated = opts.paginated === true || opts.paginated === "window";
-		if (opts.sort && !isPaginated) {
-			throw new Error("procedure(): `sort` needs `paginated`");
-		}
-		let baseShape: z.ZodRawShape | null = null;
-		if (scope || isPaginated) {
-			baseShape = {
-				...(scope ? { [scopeInputKey(scope)]: z.string().min(1) } : {}),
-				...(isPaginated ? pageShape(opts) : {}),
-			};
-		}
-
-		return createBuilder({
-			chain,
-			baseShape,
-			scope: scope ? scopeInputKey(scope) : null,
-		});
-	}
-
-	return procedure as unknown as ProcedureFactory<
-		TContext,
-		TStatements,
-		TEntity
-	>;
+	return {
+		query: define("query"),
+		mutation: define("mutation"),
+	} as unknown as Operations<TContext, TStatements, TEntity>;
 }
 
 export interface JobMessage<Body = unknown> {
@@ -839,3 +926,4 @@ export function createJobs<TContext>(): {
 }
 
 export interface Register {}
+export type { Credential } from "./credential.ts";

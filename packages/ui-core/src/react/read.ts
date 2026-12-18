@@ -33,8 +33,11 @@ import {
 	placeholderData,
 	planFrame,
 	planSelections,
-	type Read,
+	type Query,
 	type ReadAnswer,
+	type ReadPhase,
+	readState,
+	readsOf,
 	type Selection,
 	type WindowState,
 	type WindowView,
@@ -45,6 +48,59 @@ import { reachesEnd } from "../window.ts";
 import { usePort } from "./port.ts";
 
 type Unwrap<D> = D extends Selection<infer T> ? T : D;
+
+/** A query's state as one value: `data` only when every read under it has a real answer, `status` the first load's (`idle` before its input exists, `waiting`, `ready`, `failed`, `missing`), `error` the latest failure (a failed refresh keeps `ready` and its data beside it) and `refreshing` while a refetch runs over the data. */
+export interface QueryState<T> {
+	data: T | undefined;
+	status: ReadPhase;
+	error: unknown;
+	refreshing: boolean;
+}
+
+const RANK: readonly ReadPhase[] = [
+	"missing",
+	"failed",
+	"waiting",
+	"idle",
+	"ready",
+];
+
+/** Asks the queries under a selection again, for an explicit Refresh; settles when every refetch does. */
+export function useRefresh(): (selection: Selection<unknown>) => Promise<void> {
+	const port = usePort();
+	return useCallback(
+		async (selection) => {
+			await Promise.all(readsOf(selection).map((read) => port.retry(read)));
+		},
+		[port],
+	);
+}
+
+/** Observes a query, or a selection over queries, as its state; a selector runs only over real answers. */
+export function useQuery<T>(selection: Selection<T>): QueryState<T> {
+	const port = usePort();
+	const plan = useMemo(() => planSelections([selection]), [selection]);
+	const state = useCallback(
+		(answers: readonly ReadAnswer[]): QueryState<T> => {
+			const [drawn] = plan.draw(answers);
+			const states = answers.map((answer, at) =>
+				readState(answer, (plan.reads[at] as Query<unknown>).missing),
+			);
+			const phases = new Set(states.map((s) => s.phase));
+			return {
+				data: drawn && !drawn.painted ? (drawn.value as T) : undefined,
+				status: RANK.find((phase) => phases.has(phase)) ?? "ready",
+				error: answers.find((answer) => answer.status === "error")?.error,
+				refreshing: states.some((s) => s.busy),
+			};
+		},
+		[plan],
+	);
+	return port.useReads(
+		plan.reads.map((read) => ({ read })),
+		state,
+	);
+}
 
 export function useSelections<const V extends readonly unknown[]>(
 	values: V,
@@ -208,7 +264,7 @@ function rowsOf(state: WindowState): unknown[] {
 	return rows;
 }
 
-function useWindowState(read: Read<unknown> | undefined): {
+function useWindowState(read: Query<unknown> | undefined): {
 	state: WindowState | undefined;
 	kept: boolean;
 } {
@@ -219,7 +275,7 @@ function useWindowState(read: Read<unknown> | undefined): {
 }
 
 /** A pages read's next page, observed without fetching by mounting. */
-export function useNextPage(read: Read<unknown>): More {
+export function useNextPage(read: Query<unknown>): More {
 	if (read.kind !== "pages") {
 		throw new Error(
 			`The read ${read.key} is not a pages read, so it has no next page.`,
@@ -230,7 +286,7 @@ export function useNextPage(read: Read<unknown>): More {
 
 /** A collection's side of a window read: the same query the frame holds and the leaf draws, observed with the previous query's data kept until the new one has a first page (a changed input is a new key; the old rows stay drawn). */
 export function useWindow(
-	read: Read<unknown> | undefined,
+	read: Query<unknown> | undefined,
 ): WindowView | undefined {
 	const port = usePort();
 	const { state, kept } = useWindowState(read);
@@ -259,7 +315,7 @@ export function useWindow(
 }
 
 /** The collection's side of a window read below the scroller (or one whose rows are only listed): "Show more" loads the page after the rows loaded from the start. */
-export function useWindowMore(read: Read<unknown>): More {
+export function useWindowMore(read: Query<unknown>): More {
 	const port = usePort();
 	const { state } = useWindowState(read);
 	const [pending, setPending] = useState(false);

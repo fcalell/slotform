@@ -1,3 +1,4 @@
+import type { AuthorityLoss } from "@slotform/api/wire";
 import type { z } from "zod";
 import type {
 	ChannelDef,
@@ -5,7 +6,7 @@ import type {
 	MessageSchemas,
 	ServerFrame,
 } from "../ws/index.ts";
-import { clientFrameSchema, SESSION_ENDED } from "../ws/index.ts";
+import { AUTHORITY_LOST, clientFrameSchema } from "../ws/index.ts";
 import type { ServiceLogger } from "./log.ts";
 
 export interface HubSocket {
@@ -40,6 +41,11 @@ export interface ConnectionSession {
 	session: Record<string, unknown>;
 }
 
+export interface HubCaller {
+	session: ConnectionSession | null;
+	recheck: (() => Promise<ConnectionSession | null>) | null;
+}
+
 export interface ChannelConnection<S extends MessageSchemas> {
 	id: string;
 	readonly session: ConnectionSession | null;
@@ -69,7 +75,7 @@ export interface WsHub {
 		def: ChannelDef<S, C>,
 		handlers?: ChannelHandlers<S, C>,
 	): ChannelHandle<S>;
-	closeSession(sessionId: string): void;
+	retire(loss: AuthorityLoss): void;
 }
 
 interface RegisteredChannel {
@@ -81,7 +87,7 @@ interface RegisteredChannel {
 interface WsHubInternal {
 	hub: WsHub;
 	startSweep(): () => void;
-	connectionHandlers(session: ConnectionSession | null): {
+	connectionHandlers(caller: HubCaller): {
 		onOpen(event: unknown, ws: HubSocket): void;
 		onMessage(event: { data: unknown }, ws: HubSocket): void;
 		onClose(event: unknown, ws: HubSocket): void;
@@ -89,9 +95,32 @@ interface WsHubInternal {
 	};
 }
 
+function expired(session: ConnectionSession): boolean {
+	const at = session.session.expiresAt;
+	if (typeof at !== "string" && !(at instanceof Date)) return false;
+	return new Date(at).getTime() <= Date.now();
+}
+
+function affects(loss: AuthorityLoss, caller: ConnectionSession): boolean {
+	const { user, session } = caller;
+	switch (loss.kind) {
+		case "account":
+			return user.id === loss.userId;
+		case "session":
+			return session.id === loss.sessionId;
+		case "grant":
+			return session.id === loss.grantRevision;
+		case "membership":
+			return (
+				user.id === loss.userId &&
+				session.activeOrganizationId === loss.organizationId
+			);
+	}
+}
+
 export function createWsHub(log: ServiceLogger): WsHubInternal {
 	const channels = new Map<string, RegisteredChannel>();
-	const open = new Map<HubSocket, ConnectionSession | null>();
+	const open = new Map<HubSocket, HubCaller>();
 	const ids = new WeakMap<HubSocket, string>();
 	const tails = new WeakMap<HubSocket, Promise<void>>();
 	const alive = new WeakSet<HubSocket>();
@@ -106,7 +135,41 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		return id;
 	}
 
+	function current(socket: HubSocket): boolean {
+		const caller = open.get(socket);
+		if (!caller) return false;
+		if (!caller.session || !expired(caller.session)) return true;
+		end(socket);
+		return false;
+	}
+
+	function end(socket: HubSocket): void {
+		if (!open.has(socket)) return;
+		dropSocket(socket);
+		if (socket.readyState !== OPEN) return;
+		if (rawOf(socket).bufferedAmount > 0) rawOf(socket).terminate();
+		else socket.close(AUTHORITY_LOST.code, AUTHORITY_LOST.reason);
+	}
+
+	async function stillAuthorized(socket: HubSocket): Promise<boolean> {
+		const caller = open.get(socket);
+		if (!caller) return false;
+		if (!caller.recheck || !caller.session) return true;
+		const fresh = await caller.recheck();
+		if (
+			!fresh ||
+			fresh.session.id !== caller.session.session.id ||
+			!open.has(socket)
+		) {
+			end(socket);
+			return false;
+		}
+		caller.session = fresh;
+		return current(socket);
+	}
+
 	function deliver(socket: HubSocket, frame: string): void {
+		if (!current(socket)) return;
 		if (rawOf(socket).bufferedAmount > MAX_BUFFERED_BYTES) {
 			rawOf(socket).terminate();
 			return;
@@ -122,11 +185,13 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 	function connectionFor(
 		registered: RegisteredChannel,
 		socket: HubSocket,
-		session: ConnectionSession | null,
+		caller: HubCaller,
 	): ChannelConnection<MessageSchemas> {
 		return {
 			id: idOf(socket),
-			session,
+			get session() {
+				return caller.session;
+			},
 			send(type, payload) {
 				const schema = registered.def.server[type];
 				if (!schema) {
@@ -168,11 +233,9 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 				},
 			};
 		},
-		closeSession(sessionId) {
-			for (const [socket, session] of open) {
-				if (session?.session.id !== sessionId) continue;
-				dropSocket(socket, session);
-				socket.close(SESSION_ENDED.code, SESSION_ENDED.reason);
+		retire(loss) {
+			for (const [socket, caller] of open) {
+				if (caller.session && affects(loss, caller.session)) end(socket);
 			}
 		},
 	};
@@ -180,12 +243,12 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 	function unsubscribe(
 		registered: RegisteredChannel,
 		socket: HubSocket,
-		session: ConnectionSession | null,
+		caller: HubCaller,
 	): void {
 		if (!registered.sockets.delete(socket)) return;
 		void Promise.resolve(
 			registered.handlers.onUnsubscribe?.(
-				connectionFor(registered, socket, session),
+				connectionFor(registered, socket, caller),
 			),
 		).catch((error) => {
 			log.error(
@@ -194,13 +257,12 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		});
 	}
 
-	function dropSocket(
-		socket: HubSocket,
-		session: ConnectionSession | null,
-	): void {
+	function dropSocket(socket: HubSocket): void {
+		const caller = open.get(socket);
+		if (!caller) return;
 		open.delete(socket);
 		for (const registered of channels.values()) {
-			unsubscribe(registered, socket, session);
+			unsubscribe(registered, socket, caller);
 		}
 	}
 
@@ -224,23 +286,24 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 	async function handleFrame(
 		frame: Exclude<ClientFrame, { t: "ping" }>,
 		socket: HubSocket,
-		session: ConnectionSession | null,
+		caller: HubCaller,
 	): Promise<void> {
-		if (!open.has(socket)) return;
+		if (!current(socket)) return;
 		const registered = channels.get(frame.ch);
 		if (!registered) {
 			log.error(`ws: dropped frame for unknown channel "${frame.ch}"`);
 			return;
 		}
 		if (frame.t === "sub") {
+			if (!(await stillAuthorized(socket))) return;
 			registered.sockets.add(socket);
 			await registered.handlers.onSubscribe?.(
-				connectionFor(registered, socket, session),
+				connectionFor(registered, socket, caller),
 			);
 			return;
 		}
 		if (frame.t === "unsub") {
-			unsubscribe(registered, socket, session);
+			unsubscribe(registered, socket, caller);
 			return;
 		}
 		const handler = registered.handlers.onMessage?.[frame.type];
@@ -258,7 +321,7 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 			);
 			return;
 		}
-		await handler(payload.data, connectionFor(registered, socket, session));
+		await handler(payload.data, connectionFor(registered, socket, caller));
 	}
 
 	return {
@@ -273,9 +336,9 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 			timer.unref();
 			return () => clearInterval(timer);
 		},
-		connectionHandlers: (session) => ({
+		connectionHandlers: (caller) => ({
 			onOpen(_event, ws) {
-				open.set(ws, session);
+				open.set(ws, caller);
 				alive.add(ws);
 				rawOf(ws).on("pong", () => alive.add(ws));
 			},
@@ -287,18 +350,19 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 					ws.send(PONG);
 					return;
 				}
+				if (!current(ws)) return;
 				const queued = (tails.get(ws) ?? Promise.resolve())
-					.then(() => handleFrame(frame, ws, session))
+					.then(() => handleFrame(frame, ws, caller))
 					.catch((error) => {
 						log.error(`ws: handler failed: ${String(error)}`);
 					});
 				tails.set(ws, queued);
 			},
 			onClose(_event, ws) {
-				dropSocket(ws, session);
+				dropSocket(ws);
 			},
 			onError(_event, ws) {
-				dropSocket(ws, session);
+				dropSocket(ws);
 			},
 		}),
 	};

@@ -1,12 +1,8 @@
-import { Form, type FormProps } from "@slotform/react-ui/components/form";
+import { Form } from "@slotform/react-ui/components/form";
 import type { Option } from "@slotform/ui-core/descriptors";
-import type {
-	FieldOption,
-	FieldOptionGroup,
-	ProcedureCall,
-} from "@slotform/ui-core/form";
+import type { FieldOption, FieldOptionGroup } from "@slotform/ui-core/form";
 import type { State } from "@slotform/ui-core/roster";
-import { orpc } from "../../app/lib/api.ts";
+import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
 import { never, readIn } from "../reads.ts";
 
@@ -58,7 +54,7 @@ const HOURS: FieldOption<{ from: number; to: number }>[] = [
 
 const alert = (via: "email" | "webhook") => (
 	<Form
-		act={orpc.forms.alert}
+		act={api.forms.alert.mutation()}
 		given={{ workspaceId: "acme" }}
 		values={{ via, hours: { from: 9, to: 17 } }}
 		fields={{
@@ -79,19 +75,14 @@ const ENDPOINTS = [
 	{ id: "hook-1", name: "Deploy bot", url: "https://hooks.acme.app/deploys" },
 ];
 
-const unanswered = {
-	...orpc.forms.submit,
-	mutationOptions: () => ({
-		...orpc.forms.submit.mutationOptions(),
-		mutationFn: never,
-	}),
+const submit = api.forms.submit.mutation();
+
+const unanswered: typeof submit = {
+	...submit,
+	options: { ...submit.options, mutationFn: never },
 };
 
-const request = (
-	act: FormProps<
-		ProcedureCall & Pick<typeof orpc.forms.submit, "call">
-	>["act"] = orpc.forms.submit,
-) => (
+const request = (act: typeof submit = submit) => (
 	<Form
 		act={act}
 		given={{ workspaceId: "acme" }}
@@ -121,7 +112,7 @@ const OWNERS_ONLY = "Only owners change workspace settings.";
 
 const workspace = (state: State, locked?: string) => (
 	<Form
-		act={orpc.settings.save}
+		act={api.settings.save.mutation()}
 		commit="field"
 		values={readIn("form/workspace", state, WORKSPACE, WORKSPACE)}
 		submit={{ done: "Settings saved" }}
@@ -141,7 +132,7 @@ const workspace = (state: State, locked?: string) => (
 
 const notifications = (state: State) => (
 	<Form
-		act={orpc.settings.save}
+		act={api.settings.save.mutation()}
 		commit="field"
 		values={{ failed: true, weekly: false, digest: "week" }}
 		read={readIn("form/notifications", state, ENDPOINTS, [])}
@@ -168,7 +159,7 @@ export const examples = {
 	createKey: {
 		rest: () => (
 			<Form
-				act={orpc.keys.create}
+				act={api.keys.create.mutation()}
 				values={{ scope: "read" }}
 				fields={{
 					name: { label: "Name" },

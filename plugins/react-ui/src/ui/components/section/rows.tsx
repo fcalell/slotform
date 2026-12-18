@@ -11,7 +11,11 @@ import {
 import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import { useReach } from "@slotform/ui-core/react/read";
-import { type Drawn, placeholderData, type Read } from "@slotform/ui-core/read";
+import {
+	type Drawn,
+	placeholderData,
+	type Query,
+} from "@slotform/ui-core/read";
 import { isRun, partText } from "@slotform/ui-core/runs";
 import { VIRTUAL_FROM } from "@slotform/ui-core/window";
 import {
@@ -39,7 +43,7 @@ import type { Band, Row, RowItem as RowItemData } from "./index.tsx";
 
 interface RowsInternal {
 	drawn: Drawn<readonly Row[]>;
-	more?: Read<unknown>;
+	more?: Query<unknown>;
 	box?: RefObject<HTMLElement | null>;
 	tail?: boolean;
 	groups?: readonly Band[];

@@ -1,4 +1,4 @@
-import type { ProcedureCall } from "@slotform/ui-core/form";
+import type { Mutation } from "@slotform/ui-core/form";
 import { FrameHolds } from "@slotform/ui-core/react/read";
 import { NO_HOLDS } from "@slotform/ui-core/read";
 import { type ReactNode, useState } from "react";
@@ -7,7 +7,7 @@ import { useSheetForm } from "./form.tsx";
 import type { SheetProps } from "./index.tsx";
 
 /** The public `Sheet`, with what the sheet outlet hands it: `nested`, the sheet opened after this one, drawn inside this one's dialog. Outside the package's exports. */
-export function TaskSheet<P extends ProcedureCall>(
+export function TaskSheet<P extends Mutation>(
 	given: SheetProps<P> & { nested?: ReactNode },
 ) {
 	const [shown, setShown] = useState(given);

@@ -1,11 +1,11 @@
 # Pagination and slugs
 
-Helpers a procedure handler imports: cursor and window pagination over a Drizzle query, a
+Helpers an operation handler imports: cursor and window pagination over a Drizzle query, a
 selection resolved to a where clause, and slugs for a URL segment.
 
 ## Cursor pagination
 
-A `paginated: true` procedure ([procedures](./procedures.md)) takes `input.cursor` and
+A `paginated: true` query ([operations](./operations.md)) takes `input.cursor` and
 `input.limit`; hand both to `paginate` with a relational query whose rows have `id` and
 `createdAt` (or the order columns you name):
 
@@ -24,25 +24,26 @@ return paginate(db.query.projects, {
 
 Rows order by the order column in the direction given, an empty value (`null`) last either way,
 then by `id` in the first column's direction, so a `desc` page is the newest rows and rows sharing
-a moment page in a stable order by `id`. The cursor encodes the last row's order-column values and
-`id`, so the next page continues past that row, into the empty values once the others are spent.
+a moment page in a stable order by `id`. The cursor carries only the last row's `id`: the next page
+reads that row again under the same `where` and continues past its order values, into the empty
+values once the others are spent, so no order value leaves the server. When that row no longer
+matches (deleted, moved out of the filter, no longer permitted) the next page refuses as `stale`,
+and the client reads the list again from its first page.
 `nextCursor` is `null` on the last page.
 
 `orderBy` takes one column or an array of them (`[{ column: tasks.title, direction: "asc" }, ...]`),
-and `sort: input.sort` (the caller's, from a procedure declaring `sort`) replaces it; `id` is always
-the last tiebreak. Any column of the table is a key, nullable or not. A cursor with another number
-of order columns answers `BAD_REQUEST`.
+and `sort: input.sort` (the caller's, from an operation declaring `sort`) replaces it; `id` is always
+the last tiebreak. Any column of the table is a key, nullable or not.
 
 `columns` is Drizzle's relational `columns` config narrowed to exclusion: the row's keys other than
-`id` and the order columns, each `false` (`columns: { body: false }`). The answer's row type omits each
-key it names, and `id` and the order columns always stay because the cursor reads them. A malformed
-cursor (not base64, not the JSON of the values and an id, a non-numeric time, an empty id)
-answers `BAD_REQUEST`, before any query. `clampLimit(limit)` keeps a limit within 1 to
+`id`, each `false` (`columns: { body: false }`), order columns included. The answer's row type omits
+each key it names, and `id` always stays because the cursor is it. A malformed cursor (not base64,
+not the JSON of one id, an empty id) refuses as `invalid`, before any query. `clampLimit(limit)` keeps a limit within 1 to
 `LIMIT_CEILING` (10 000), defaulting to `DEFAULT_LIMIT` (20).
 
 ## Window pagination
 
-A `paginated: "window"` procedure answers a page at an offset and the filter's total, both from
+A `paginated: "window"` query answers a page at an offset and the filter's total, both from
 the one `where`:
 
 ```ts
@@ -61,7 +62,7 @@ return paginateWindow(db.query.tasks, {
 ```
 
 Order follows the same rules as `paginate`, and a window may order by an SQL expression, not only a
-column. `sorts` maps each key the procedure's `sort` names to what it orders by, a column or an
+column. `sorts` maps each key the query's `sort` names to what it orders by, a column or an
 expression, so the header sort of a `Table` reaches the whole query:
 
 ```ts
@@ -87,7 +88,7 @@ return paginateWindow(db.query.tasks, {
 ```
 
 A key `sorts` does not name sorts by the column of that name (and an unknown key answers
-`BAD_REQUEST`). The page is read ids first: one statement orders and pages the ids alone (a sorter
+`invalid`). The page is read ids first: one statement orders and pages the ids alone (a sorter
 holding a key and an id, not every column of a wide row), then the rows are read by id among the ids the filter still matches, so a deep offset over tens of
 thousands of rows stays a narrow sort and a row that left the filter between the two reads never
 returns. The count and the ids are distinct ids, so a join that repeats a row counts and pages it
@@ -108,9 +109,9 @@ import { chosenWhere } from "@slotform/api/lib/chosen";
 const query = z.object({ q: z.string().optional() });
 const where = ({ q }: z.infer<typeof query>) => (q ? like(tasks.title, `%${q}%`) : undefined);
 
-remove: procedure({ auth: true, writes: ["tasks"] })
+remove: mutation({ auth: true, writes: ["tasks"], expose: { client: true } })
   .input(z.object({ tasks: selector(query) }))
-  .mutation(({ input, context }) =>
+  .run(({ input, context }) =>
     context.db.delete(tasks).where(
       chosenWhere(input.tasks, {
         id: tasks.id,
@@ -137,7 +138,7 @@ slugify("shop.example.com"); // "shop-example-com": a dot is a word boundary
 isReservedSlug("admin");     // true
 ```
 
-`slugify` never refuses. A procedure checks `isReservedSlug(slug)` and answers a reserved slug as
+`slugify` never refuses. An operation checks `isReservedSlug(slug)` and refuses a reserved slug as
 its own field error; the words are `RESERVED_SLUGS`. An organization's slug is refused on the server
 by auth (`node_modules/@slotform/auth/guide/organizations.md`).
 

@@ -14,7 +14,7 @@ A code another device scans is a `QrCode`, never a picture of one. It takes no p
 it carries stands beside it as a `Code` with `copy`, the way in for a device with no camera.
 
 ```tsx
-const invite = orpc.devices.invite.read();
+const invite = api.devices.invite.query();
 
 <QrCode value={invite.at((i) => i.url)} label="Code that adds a device" />
 <Code text={invite.at((i) => i.url)} copy />

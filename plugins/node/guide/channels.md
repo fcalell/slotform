@@ -54,10 +54,17 @@ const channel = ws.channel(notifications, {
 
 `broadcast` reaches every subscribed connection, so a channel whose data is per user or per
 organization sends it with `conn.send` to the connections that may read it. The session is read
-once, at the upgrade, and its sockets close when it ends: a sign-out or a revoke through auth
-closes them by itself, and a session your code ends another way (its row deleted) closes them with
-`ws.closeSession(sessionId)` on the hub `start` received. A lost membership closes nothing, so a
-handler that must honour one re-checks on each message.
+at the upgrade and read again, past the cookie cache, before each subscription joins; nothing is
+sent or queued for a connection whose session has expired. A connection is bound to the
+organization its session had active when it last joined: a member who is no longer one is refused.
+When auth reports lost authority (a session or device key deleted, a grant revoked or replaced, a
+membership removed, left or deleted with its organization, an account deleted), every connection
+it matches loses its subscriptions and its unsent frames together and closes with code 1008
+(`authority lost`), or is cut off when frames were still buffered; connections it does not match
+stay. Authority your code ends another way (a row deleted directly) is reported with
+`ws.retire({ kind: "session", sessionId, userId })` (or `grant`, `membership`, `account`) on
+the hub `start` received. A membership condition of your own (`defineMembership`) is not read here:
+a handler that honours one checks it on each message.
 
 A mounted route authenticates by the same rule, so it checks no `Origin` of its own: a bearer key
 is read on any request, and a cookie only from one of the app's pages, an `Origin` on the CORS list

@@ -1,5 +1,5 @@
 import { read } from "@slotform/query/read";
-import type { Read } from "@slotform/ui-core/read";
+import type { Query } from "@slotform/ui-core/read";
 import type { State } from "@slotform/ui-core/roster";
 
 const HELD: readonly State[] = ["busy", "stale", "paused"];
@@ -10,7 +10,7 @@ export function readIn<T>(
 	state: State,
 	value: T,
 	none: T,
-): Read<T> {
+): Query<T> {
 	const held = HELD.includes(state);
 	return read<T>({
 		queryKey: ["example", key, state],

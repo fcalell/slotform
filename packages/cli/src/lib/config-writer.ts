@@ -1,5 +1,11 @@
-import { writeFile as fsWriteFile } from "node:fs/promises";
-import { generateCode, loadFile, type ProxifiedModule } from "magicast";
+import { readFile } from "node:fs/promises";
+import {
+	builders,
+	generateCode,
+	type ProxifiedModule,
+	parseModule,
+} from "magicast";
+import { SlotformError } from "./errors.ts";
 import { isRecord } from "./is-record.ts";
 
 interface ConfigAst {
@@ -7,18 +13,13 @@ interface ConfigAst {
 	config: Record<string, unknown>;
 }
 
-/**
- * Preserves comments, formatting, and anything the mutator doesn't touch.
- *
- * Throws `EditConfigError` with actionable instructions when the file can't
- * be edited in place (e.g. `defineConfig` wrapped in a condition).
- */
-export async function editConfig(
+export async function planConfigEdit(
 	path: string,
 	mutate: (ast: ConfigAst) => void | Promise<void>,
-): Promise<void> {
+): Promise<string> {
 	try {
-		const mod = await loadFile(path);
+		const source = await readFile(path, "utf8");
+		const mod = parseModule(source);
 		const config = getConfigObject(mod, path);
 		await mutate({ mod, config });
 		const { code } = generateCode(mod, {
@@ -27,7 +28,7 @@ export async function editConfig(
 			tabWidth: 4,
 			quote: "double",
 		});
-		await fsWriteFile(path, tabifyLeadingSpaces(code));
+		return tabifyNewLines(source, code);
 	} catch (error) {
 		if (error instanceof EditConfigError) throw error;
 		throw new EditConfigError(path, describe(error));
@@ -38,10 +39,20 @@ function describe(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-function tabifyLeadingSpaces(code: string): string {
-	return code.replace(/^(\t*)( {4})+/gm, (_, tabs: string, spaces: string) => {
-		return tabs + "\t".repeat(spaces.length / 4);
-	});
+function tabifyNewLines(source: string, code: string): string {
+	const untouched = new Set(source.split("\n"));
+	return code
+		.split("\n")
+		.map((line) =>
+			untouched.has(line)
+				? line
+				: line.replace(
+						/^(\t*)((?: {4})+)/,
+						(_, tabs: string, spaces: string) =>
+							tabs + "\t".repeat(spaces.length / 4),
+					),
+		)
+		.join("\n");
 }
 
 function getConfigObject(
@@ -73,14 +84,80 @@ function getConfigObject(
 	return config;
 }
 
-class EditConfigError extends Error {
+export class EditConfigError extends SlotformError {
 	constructor(path: string, detail: string) {
 		super(
-			`Could not automatically edit ${path} (${detail}). ` +
-				"Your config uses a shape this tool can't modify in place. " +
-				"Add the section manually, or simplify the config so the default " +
-				"export is a direct `defineConfig({ ... })` call.",
+			`Could not edit ${path} (${detail}); nothing was changed. Make the change by hand, or keep the default export a direct \`defineConfig({ ... })\` call.`,
+			"CONFIG_NOT_EDITABLE",
 		);
 		this.name = "EditConfigError";
+	}
+}
+
+function pluginsArray(
+	config: Record<string, unknown>,
+	path: string,
+): unknown[] {
+	if (!config.plugins) config.plugins = [];
+	const plugins = config.plugins;
+	if (!Array.isArray(plugins)) {
+		throw new EditConfigError(path, "`plugins` is not an array literal");
+	}
+	return plugins;
+}
+
+export function appendPluginCall(
+	{ mod, config }: ConfigAst,
+	path: string,
+	call: { from: string; imported: string; options: Record<string, unknown> },
+): void {
+	const plugins = pluginsArray(config, path);
+	const taken = new Set(mod.imports.$items.map((item) => item.local));
+	let local = call.imported;
+	for (let n = 2; taken.has(local); n++) local = `${call.imported}${n}`;
+	mod.imports.$append({ from: call.from, imported: call.imported, local });
+	plugins.push(
+		Object.keys(call.options).length > 0
+			? builders.functionCall(local, call.options)
+			: builders.functionCall(local),
+	);
+}
+
+export function removePluginCall(
+	{ mod, config }: ConfigAst,
+	path: string,
+	pkg: string,
+): void {
+	const plugins = pluginsArray(config, path);
+	const bindings = mod.imports.$items.filter((item) => item.from === pkg);
+	const callees = new Set(
+		bindings.map((item) =>
+			item.imported === "*" ? `${item.local}.` : item.local,
+		),
+	);
+	const matches: number[] = [];
+	for (let index = 0; index < plugins.length; index++) {
+		const p = plugins[index];
+		if (!isRecord(p) || p.$type !== "function-call") continue;
+		const callee = String(p.$callee);
+		const hit = [...callees].some((c) =>
+			c.endsWith(".") ? callee.startsWith(c) : callee === c,
+		);
+		if (hit) matches.push(index);
+	}
+	if (matches.length !== 1) {
+		throw new EditConfigError(
+			path,
+			matches.length === 0
+				? `no call in \`plugins\` is bound to an import from ${pkg}`
+				: `several calls in \`plugins\` are bound to ${pkg}`,
+		);
+	}
+	plugins.splice(matches[0] ?? 0, 1);
+	const body = generateCode(mod).code.replace(/^import\s[\s\S]*?;\s*$/gm, "");
+	for (const item of bindings) {
+		if (!new RegExp(`\\b${item.local}\\b`).test(body)) {
+			delete mod.imports[item.local];
+		}
 	}
 }

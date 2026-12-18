@@ -5,7 +5,7 @@ a `Table` takes, its columns and row regions, the rows a viewer ticks, its keys 
 
 | Prop | Is |
 | --- | --- |
-| `items` | the records: constants, a selection, or a window read (`orpc.x.list.window(input)`), which sizes the grid to its total and loads the pages the view covers |
+| `items` | the records: constants, a selection, or a window read (`api.x.list.query(input)`), which sizes the grid to its total and loads the pages the view covers |
 | `columns` | the columns in order, the first the row's name ([columns](#columns)) |
 | `row` | the row's regions, each read from the item ([row regions](#row-regions)) |
 | `label` | its accessible name, for a page that holds more than one table; it also names the viewer's column choice |
@@ -60,7 +60,7 @@ A table draws `act` and `more` in an acts column at the grid's end, frozen there
 ```tsx
 row={{
   id: (t) => t.id,
-  act: (t) => ({ icon: "Check", label: `Complete ${t.title}`, onAct: () => complete.mutateAsync(t.id) }),
+  act: (t) => ({ icon: "Check", label: `Complete ${t.title}`, onAct: () => complete(t.id) }),
   more: (t) => [{ label: "Copy title", onAct: () => copy(t.title) }],
 }}
 ```
@@ -71,12 +71,12 @@ A cell never edits. A row's values change in a sheet its act opens, a component 
 act: (m) => ({ icon: "UsersRound", label: `Change the team of ${m.name}`, sheet: <TeamSheet id={m.id} /> }),
 
 function TeamSheet(props: { id: string }) {
-  const member = orpc.members.get.read({ id: props.id });
+  const member = api.members.get.query({ id: props.id });
   return (
     <ActSheet
       title="Change team"
       read={member}
-      form={{ act: orpc.members.update, given: { id: props.id }, values: member.at((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
+      form={{ act: api.members.update.mutation(), given: { id: props.id }, values: member.at((m) => ({ team: m.team })), fields: { team: { label: "Team" } } }}
     />
   );
 }

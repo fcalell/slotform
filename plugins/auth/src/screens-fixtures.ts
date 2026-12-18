@@ -1,20 +1,20 @@
 import type { Fixtures } from "@slotform/screens/fixtures";
 import type { UnionToIntersection } from "better-auth";
 import { session, user } from "./screens-session.ts";
+import type {
+	deviceOperations,
+	emailOtpOperations,
+	magicLinkOperations,
+	oauthOperations,
+	organizationOperations,
+	sessionOperations,
+} from "./worker/operations.ts";
 import {
 	DEVICE_KEY_LENGTH,
 	DEVICE_KEY_PREFIX,
 	type Device,
 	type OAuthGrant,
 } from "./worker/outputs.ts";
-import type {
-	deviceProcedures,
-	emailOtpProcedures,
-	magicLinkProcedures,
-	oauthProcedures,
-	organizationProcedures,
-	sessionProcedures,
-} from "./worker/procedures.ts";
 
 type AtPath<
 	Path extends string,
@@ -102,20 +102,17 @@ const organization = {
 	slug: "studio",
 	createdAt: new Date("2026-01-05T09:00:00.000Z"),
 	logo: null,
-	metadata: undefined,
 };
-
-const activeOrganization = { ...organization, members: [], invitations: [] };
 
 const fixtures = {
 	auth: {
 		session: () => ({ session, user }),
 		signIn: {
-			sendOtp: () => ({ success: true }),
-			verifyOtp: () => ({ token: session.token, user }),
-			magicLink: () => ({ status: true }),
+			sendOtp: () => null,
+			verifyOtp: () => ({ user }),
+			magicLink: () => null,
 		},
-		signOut: () => ({ success: true, url: undefined, redirect: undefined }),
+		signOut: () => null,
 		oauth: {
 			client: () => ({
 				client_id: "client_screens",
@@ -125,10 +122,10 @@ const fixtures = {
 			consent: () => ({ redirect: true, url: "https://example.com/callback" }),
 			grants: {
 				list: (): OAuthGrant[] => grants,
-				revoke: () => undefined,
+				revoke: () => null,
 			},
 		},
-		user: { update: () => ({ status: true }) },
+		user: { update: () => null },
 		organization: {
 			list: () => [
 				{
@@ -139,21 +136,10 @@ const fixtures = {
 					role: "owner",
 				},
 			],
-			setActive: () => activeOrganization,
-			create: () => ({ ...activeOrganization, metadata: undefined }),
-			delete: () => organization,
-			invitations: {
-				create: ({ email, role }) => ({
-					id: "invitation_screens",
-					organizationId: organization.id,
-					email,
-					role,
-					status: "pending" as const,
-					inviterId: user.id,
-					expiresAt: new Date("2099-01-01T00:00:00.000Z"),
-					createdAt: new Date("2026-03-01T09:00:00.000Z"),
-				}),
-			},
+			setActive: () => null,
+			create: () => organization,
+			delete: () => null,
+			invitations: { create: () => null },
 		},
 		devices: {
 			list: (): Device[] => devices,
@@ -168,16 +154,16 @@ const fixtures = {
 				},
 				key: `${DEVICE_KEY_PREFIX}${"screens".padEnd(DEVICE_KEY_LENGTH, "0123456789abcdef")}`,
 			}),
-			revoke: () => ({ success: true }),
+			revoke: () => null,
 		},
 	},
 } satisfies Fixtures<{
-	auth: ReturnType<typeof sessionProcedures> &
-		ReturnType<typeof deviceProcedures> &
-		ReturnType<typeof oauthProcedures> & {
-			signIn: ReturnType<typeof emailOtpProcedures> &
-				ReturnType<typeof magicLinkProcedures>;
-			organization: ReturnType<typeof organizationProcedures>["organization"];
+	auth: ReturnType<typeof sessionOperations> &
+		ReturnType<typeof deviceOperations> &
+		ReturnType<typeof oauthOperations> & {
+			signIn: ReturnType<typeof emailOtpOperations> &
+				ReturnType<typeof magicLinkOperations>;
+			organization: ReturnType<typeof organizationOperations>["organization"];
 		};
 }>;
 

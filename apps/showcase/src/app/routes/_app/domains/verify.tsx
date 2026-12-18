@@ -4,7 +4,7 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { Text } from "@slotform/react-ui/components/text";
 import { createFileRoute } from "@tanstack/react-router";
-import { orpc } from "../../../lib/api.ts";
+import { api } from "../../../lib/api.ts";
 
 export const Route = createFileRoute("/_app/domains/verify")({
 	component: Verify,
@@ -30,7 +30,7 @@ function Verify() {
 				Enter the six-digit code from the TXT record we added to {DOMAIN}.
 			</Text>
 			<Form
-				act={orpc.domains.verify}
+				act={api.domains.verify.mutation()}
 				given={{ name: DOMAIN }}
 				values={{ code: "482913" }}
 				fields={{ code: { label: "Code" } }}

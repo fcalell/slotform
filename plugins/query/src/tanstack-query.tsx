@@ -2,17 +2,8 @@
 
 import { SCHEMA } from "virtual:slotform-schema";
 import type { AbilityTuple, MongoAbility } from "@casl/ability";
-import {
-	createTanstackQueryUtils,
-	OPERATION_CONTEXT_SYMBOL,
-} from "@orpc/tanstack-query";
-import { registerOperationContext } from "@slotform/api/client";
-import {
-	type EntityName,
-	readsMeet,
-	recordedWrites,
-} from "@slotform/api/query-invalidation";
-import type { RouterClient, ScopedRouterClient } from "@slotform/api/types";
+import { type ClientConfig, createClient } from "@slotform/api/client";
+import { type ReadsMeta, readsMeet } from "@slotform/api/query-invalidation";
 import {
 	ability,
 	composeAbility,
@@ -24,42 +15,50 @@ import {
 	guardReach,
 	heldAct,
 	issues,
+	mayHaveApplied,
 	type Reach,
 	refusal,
+	refusalOf,
 	retries,
 	watchActs,
 	whenReconciled,
 } from "@slotform/query/acts";
+import {
+	type Api,
+	apiOf,
+	type Sent,
+	type WritesMeta,
+} from "@slotform/query/api";
+import { retireOnCallerChange } from "@slotform/query/caller";
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
 	extendWindow,
+	forgetObserved,
 	isStreamQuery,
 	observedOptions,
 	pagesOptionsOf,
 	queryOptionsOf,
 	retryOnce,
 	watchUnheld,
-	withRead,
 } from "@slotform/query/read";
-import { scoped as scopedBy, withScope } from "@slotform/query/scope";
+import type { Mutation } from "@slotform/ui-core/form";
 import type { QueryListeners } from "@slotform/ui-core/listen";
 import { PortProvider, type ReadPort } from "@slotform/ui-core/react/port";
+import { useQuery as useQueryState } from "@slotform/ui-core/react/read";
+import type { WindowState } from "@slotform/ui-core/read";
 import {
-	planSelections,
-	type QueryOf,
-	type Read,
-	type Selection,
-	type WindowState,
-} from "@slotform/ui-core/read";
-import type { ScopeIds } from "@slotform/ui-core/scope";
+	mergeScope,
+	registeredScope,
+	type ScopeIds,
+} from "@slotform/ui-core/scope";
 import {
+	hashKey,
 	keepPreviousData,
 	MutationCache,
 	QueryClient,
 	type QueryClientConfig,
 	QueryClientProvider,
-	type SkipToken,
 	skipToken,
 	type UseMutationOptions,
 	type UseQueryOptions,
@@ -69,25 +68,23 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
-export {
-	experimental_streamedQuery as streamedQuery,
-	QueryClient,
-	QueryClientProvider,
-	useInfiniteQuery,
-	useMutation,
-	useQuery,
-	useQueryClient,
-	useSuspenseQuery,
-} from "@tanstack/react-query";
+export { useMutation } from "@slotform/ui-core/react/acts";
+export { useQuery, useRefresh } from "@slotform/ui-core/react/read";
+export { skipToken } from "@tanstack/react-query";
 
 declare module "@tanstack/react-query" {
 	interface Register {
-		queryMeta: {
-			reads?: readonly EntityName[];
-			reach?: Reach;
-		} & Record<string, unknown>;
+		queryMeta: ReadsMeta & { reach?: Reach } & Record<string, unknown>;
+		mutationMeta: Partial<WritesMeta> & Record<string, unknown>;
 	}
 }
 
@@ -100,15 +97,24 @@ const DEFAULTS: QueryClientConfig = {
 	},
 };
 
-function createAutoInvalidationMutationCache(
+function refreshingMutationCache(
 	getQueryClient: () => QueryClient,
 ): MutationCache {
 	return new MutationCache({
 		onMutate: () => guardReach(getQueryClient()),
-		onSuccess: (_data, _variables, _onMutateResult, mutation) => {
-			if (mutation.meta?.skipAutoInvalidation) return;
+		onSettled: (_data, error, variables, _onMutateResult, mutation) => {
+			const writes = mutation.meta?.writes ?? [];
+			if (writes.length === 0) return;
+			if (error && !mayHaveApplied(error)) return;
+			const key = mutation.meta?.scope ?? null;
+			const input = (variables as Sent | undefined)?.input;
+			const meets = readsMeet({
+				writes,
+				scope: key
+					? { key, id: (input as Record<string, unknown> | undefined)?.[key] }
+					: null,
+			});
 			const client = getQueryClient();
-			const meets = readsMeet(recordedWrites(mutation.options.mutationKey));
 			void client.invalidateQueries({
 				predicate: (query) => meets(query) && isStreamQuery(query),
 			});
@@ -132,52 +138,66 @@ export function createQueryClient(config?: QueryClientConfig): QueryClient {
 			},
 		},
 		mutationCache:
-			config?.mutationCache ??
-			createAutoInvalidationMutationCache(() => queryClient),
+			config?.mutationCache ?? refreshingMutationCache(() => queryClient),
 	});
 
 	return queryClient;
 }
 
-type Page<T> = { data: T[]; nextCursor: string | null };
-type Windowed<T> = { data: T[]; total: number; offset: number };
-type ReadsOf<C> = C extends (...a: infer A) => Promise<infer O>
-	? {
-			read(...a: { [K in keyof A]: A[K] | SkipToken }): Read<O>;
-		} & (O extends Page<infer T>
-			? {
-					pages(
-						input: Omit<A[0], "cursor"> | SkipToken,
-					): Read<T[], QueryOf<A[0]>>;
-				}
-			: unknown) &
-			(O extends Windowed<infer T>
-				? {
-						window(
-							input: Omit<A[0], "offset"> | SkipToken,
-						): Read<T[], QueryOf<A[0]>>;
-					}
-				: unknown)
-	: { [K in keyof C]: ReadsOf<C[K]> };
+const clients = new WeakMap<object, unknown>();
 
-export type ApiQueryUtils<TRouter> = ReturnType<
-	typeof createTanstackQueryUtils<ScopedRouterClient<TRouter>>
-> &
-	ReadsOf<ScopedRouterClient<TRouter>>;
-
-export function createApiQueryUtils<TRouter>(
-	client: RouterClient<TRouter>,
-): ApiQueryUtils<TRouter> {
-	registerOperationContext(OPERATION_CONTEXT_SYMBOL);
-	return withRead(
-		withScope(createTanstackQueryUtils(client), SCHEMA),
-		SCHEMA,
-	) as ApiQueryUtils<TRouter>;
+/** The app's operations, `api`: `api.x.y.query(input)` and `api.x.y.mutation()`, bound to the route's scope, over a client of the app's RPC endpoint that `config` describes. */
+export function createApi<TRouter>(
+	config: Omit<ClientConfig, "schema"> = {},
+): Api<TRouter> {
+	const client = createClient<TRouter>({ ...config, schema: SCHEMA });
+	const api = apiOf<TRouter>(client, SCHEMA, registeredScope);
+	clients.set(api, client);
+	return api;
 }
 
-/** `scoped` from `@slotform/query/scope`, over the app's schema. */
-export function scoped<U extends object>(utils: U, scope: ScopeIds): U {
-	return scopedBy(utils, scope, SCHEMA);
+/** `api` with `scope` fixed, for a query made outside any boundary: a route `loader` runs before the boundary renders, so it names the ids it resolved. */
+export function scoped<A extends object>(api: A, scope: ScopeIds): A {
+	const client = clients.get(api);
+	if (client === undefined) {
+		throw new Error("scoped: pass the `api` createApi made");
+	}
+	return apiOf(client, SCHEMA, () => scope, true) as A;
+}
+
+const NO_MUTATION: UseMutationOptions<unknown, Error, Sent> = {
+	mutationFn: () => Promise.reject(new Error("No mutation to send")),
+};
+
+function useSubmit<I, O>(
+	mutation: Mutation | undefined,
+): (input: I) => Promise<O> {
+	const { mutateAsync } = useMutation(
+		(mutation?.options ?? NO_MUTATION) as UseMutationOptions<O, Error, Sent>,
+	);
+	const open = useRef<{ hash: string; submission: string } | null>(null);
+	const scope = mutation ? (SCHEMA[mutation.path]?.scope ?? null) : null;
+	const path = mutation?.path ?? "";
+	return useCallback(
+		async (given: I) => {
+			const input = mergeScope(registeredScope(), given, path, scope);
+			const hash = hashKey([input]);
+			const submission =
+				open.current?.hash === hash
+					? open.current.submission
+					: crypto.randomUUID();
+			open.current = { hash, submission };
+			try {
+				const output = await mutateAsync({ input, submission });
+				open.current = null;
+				return output;
+			} catch (error) {
+				if (!mayHaveApplied(error)) open.current = null;
+				throw error;
+			}
+		},
+		[mutateAsync, path, scope],
+	);
 }
 
 const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
@@ -191,10 +211,12 @@ function readPort(client: QueryClient): ReadPort {
 			return useQueries({ queries: observed.map(observedOptions), combine });
 		},
 		useWindowState(read) {
+			const options = read ? queryOptionsOf(read) : IDLE;
 			const query = useQuery({
-				...(read ? queryOptionsOf(read) : IDLE),
+				...options,
 				enabled: false,
-				placeholderData: keepPreviousData,
+				placeholderData:
+					options.meta?.lifetime === "observed" ? undefined : keepPreviousData,
 			});
 			return {
 				state: query.data as WindowState | undefined,
@@ -210,13 +232,17 @@ function readPort(client: QueryClient): ReadPort {
 				next: query.hasNextPage,
 				fetching: query.isFetchingNextPage,
 				failed: query.isFetchNextPageError,
-				fetch: () => query.fetchNextPage(),
+				fetch: async () => {
+					const next = await query.fetchNextPage();
+					if (refusalOf(next.error)?.reason !== "stale") return next;
+					return client.resetQueries({
+						queryKey: read.options.queryKey,
+						exact: true,
+					});
+				},
 			};
 		},
-		useSend<I, O>(options: object | undefined) {
-			return useMutation((options ?? {}) as UseMutationOptions<O, Error, I>)
-				.mutateAsync;
-		},
+		useSend: useSubmit,
 		fetchingNext(read) {
 			return (
 				client.getQueryCache().find({ queryKey: read.options.queryKey })?.state
@@ -276,6 +302,8 @@ export function QueryProvider(props: QueryProviderProps) {
 	useEffect(() => (listen ? listenQueries(listen) : undefined), [listen]);
 	useEffect(() => watchUnheld(client.getQueryCache()), [client]);
 	useEffect(() => watchActs(client.getMutationCache()), [client]);
+	useEffect(() => forgetObserved(client), [client]);
+	useEffect(() => retireOnCallerChange(client), [client]);
 	return (
 		<QueryClientProvider client={client}>
 			<PortProvider port={port}>{props.children}</PortProvider>
@@ -288,21 +316,6 @@ export function useRouterContext(): { queryClient: QueryClient } {
 	return { queryClient: useQueryClient() };
 }
 
-export function useRead<T>(selection: Selection<T>): T | undefined {
-	const plan = useMemo(() => planSelections([selection]), [selection]);
-	const combine = useMemo(
-		() => (results: Parameters<typeof plan.draw>[0]) => {
-			const [drawn] = plan.draw(results);
-			return drawn?.painted ? undefined : (drawn?.value as T);
-		},
-		[plan],
-	);
-	return useQueries({
-		queries: plan.reads.map(queryOptionsOf),
-		combine,
-	});
-}
-
 export function useAbility<Tuple extends AbilityTuple = AbilityTuple>(
 	organizationId: string | undefined,
 	recordRules?: RecordRules<Tuple>,
@@ -311,8 +324,8 @@ export function useAbility(
 	organizationId: string | undefined,
 	recordRules?: PackedRulesLike,
 ): MongoAbility {
-	const rules = useRead(
+	const rules = useQueryState(
 		useMemo(() => orgRules(organizationId), [organizationId]),
-	);
+	).data;
 	return composeAbility(rules, recordRules);
 }
