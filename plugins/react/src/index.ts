@@ -183,7 +183,7 @@ const topLevelRoutes = slot.derived({
 	source: SOURCE,
 	name: "topLevelRoutes",
 	inputs: { dir: routesDir },
-	compute: (inp, ctx): string[] =>
+	compute: async (inp, ctx): Promise<string[]> =>
 		inp.dir === null ? [] : topLevelSegments(ctx.cwd, inp.dir),
 });
 
