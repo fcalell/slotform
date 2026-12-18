@@ -211,10 +211,14 @@ wildcard export and the `guide` and `templates` directories hold in the workspac
 no workspace or link range), then, from the packed CLI installed alone, inits each consumer
 (`static`, `external`: a `slotform plugin init` plugin packed and added from its tarball, `web`,
 `node`, with organizations, `native`), installs it frozen, generates, builds and type-checks it, reads its lockfile
-(every Slotform package once, from its tarball, none from the registry or a link, and the whole
-closure its plugins require), checks the guide index lists no missing page, and boots the static
-build and the Node bundle copied out of the consumer. `--only <consumers>` diagnoses and certifies
-nothing.
+(every Slotform package once, from its tarball, none from the registry or a link, exactly the
+closure its plugins and the scaffolded presets require and nothing incidental), checks the guide
+index lists no missing page, and starts it: the static build's pages, the Node bundle copied out of
+the consumer, the worker under `wrangler dev` and the phone's Expo dev server (its Android manifest
+and bundle), each answering its paths. Each consumer then has a linked twin, the same sources
+linked to this checkout with `slotform link`, which runs the same steps and start, and whose
+generated files and `dist/` listing must match the packed consumer's. `--only <consumers>`
+diagnoses and certifies nothing.
 
 ### After publishing
 
