@@ -219,15 +219,18 @@ async function changeSql(
 	prev: SqliteSnapshot,
 	cur: SqliteSnapshot,
 	resync: FtsDefinition[],
-): Promise<string | null> {
+): Promise<{ sql: string; rebuilt: ReadonlySet<string> } | null> {
 	const { statements, rebuilt } = await stagedChange(prev, cur);
 	if (statements.length === 0) return null;
-	return migrationSql([
-		...statements,
-		...resync
-			.filter((def) => rebuilt.has(def.content))
-			.flatMap(ftsResyncStatements),
-	]);
+	return {
+		sql: migrationSql([
+			...statements,
+			...resync
+				.filter((def) => rebuilt.has(def.content))
+				.flatMap(ftsResyncStatements),
+		]),
+		rebuilt,
+	};
 }
 
 const plural = (n: number, one: string): string =>
@@ -252,31 +255,39 @@ async function countLosses(
 	return losses;
 }
 
-const REMOVES_ON_DELETE = new Set(["cascade", "set null", "set default"]);
+const REMOVES_ON_DELETE = new Set(["CASCADE", "SET NULL", "SET DEFAULT"]);
 
-async function deleteActions(
-	count: Count,
-	held: SqliteSnapshot,
-	removed: ReadonlySet<string>,
-	dropped: ReadonlySet<string>,
-): Promise<string[]> {
-	const found: string[] = [];
-	for (const [name, table] of Object.entries(held.tables)) {
-		if (dropped.has(name)) continue;
-		for (const fk of Object.values(table.foreignKeys)) {
-			const action = (fk.onDelete ?? "no action").toLowerCase();
-			if (!removed.has(fk.tableTo) || !REMOVES_ON_DELETE.has(action)) continue;
-			const n = await count(
-				`SELECT count(*) AS n FROM ${ident(name)} WHERE ${fk.columnsFrom.map((c) => `${ident(c)} IS NOT NULL`).join(" AND ")}`,
-			);
-			if (n > 0)
-				found.push(
-					`${plural(n, "row")} of "${name}" reference "${fk.tableTo}" ON DELETE ${action.toUpperCase()}, and the push replaces or drops "${fk.tableTo}"`,
-				);
-		}
-	}
-	return found;
+interface DeleteAction {
+	table: string;
+	columns: string[];
+	parent: string;
+	action: string;
 }
+
+function deleteActions(
+	held: SqliteSnapshot,
+	rebuilt: ReadonlySet<string>,
+	drops: SchemaDrops,
+): DeleteAction[] {
+	const dropped = new Set(drops.tables);
+	const removed = new Set([...rebuilt, ...drops.tables]);
+	return Object.entries(held.tables).flatMap(([table, def]) =>
+		dropped.has(table)
+			? []
+			: Object.values(def.foreignKeys).flatMap((fk) => {
+					const action = (fk.onDelete ?? "no action").toUpperCase();
+					return removed.has(fk.tableTo) && REMOVES_ON_DELETE.has(action)
+						? [{ table, columns: fk.columnsFrom, parent: fk.tableTo, action }]
+						: [];
+				}),
+	);
+}
+
+const describeAction = (a: DeleteAction): string =>
+	`"${a.table}" references "${a.parent}" ON DELETE ${a.action}, and the change replaces or drops "${a.parent}"`;
+
+const D1_ACTIONS =
+	"D1 keeps foreign keys enforced while it replaces a table, so dropping the old table runs these actions on the referencing rows.";
 
 const ident = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 
@@ -432,18 +443,20 @@ async function pushLocalD1(
 	if (plan) {
 		const count: Count = async (sql) =>
 			(await d1All<{ n: number }>(db, sql))[0]?.n ?? 0;
-		const removed = await deleteActions(
-			count,
-			plan.held,
-			new Set([...plan.rebuilt, ...plan.drops.tables]),
-			new Set(plan.drops.tables),
-		);
+		const removed: string[] = [];
+		for (const a of deleteActions(plan.held, plan.rebuilt, plan.drops)) {
+			const n = await count(
+				`SELECT count(*) AS n FROM ${ident(a.table)} WHERE ${a.columns.map((c) => `${ident(c)} IS NOT NULL`).join(" AND ")}`,
+			);
+			if (n > 0) removed.push(`${plural(n, "row")}: ${describeAction(a)}`);
+		}
 		if (removed.length > 0)
 			throw new Error(
 				[
 					`Pushing src/schema to ${LOCAL_D1} would delete or change rows no part of the change names; nothing was changed:`,
 					...removed.map((r) => `  - ${r}`),
-					"D1 enforces foreign keys while it replaces a table, so dropping the old table runs these actions. Empty those tables first, or run `slotform db reset` and let `slotform dev` seed again.",
+					D1_ACTIONS,
+					"Empty those tables first, or run `slotform db reset` and let `slotform dev` seed again.",
 				].join("\n"),
 			);
 		if (!(await approvePush(LOCAL_D1, count, plan, review))) return false;
@@ -482,25 +495,41 @@ export async function generateMigrations(
 			const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
 			refuseNamespaceCollisions(cur, fts);
 			const migrated = migratedFts(dir);
-			const sql = await changeSql(
+			const change = await changeSql(
 				prev,
 				cur,
 				fts.filter((def) => migrated.get(def.name) === def.hash),
 			);
-			const drops = dropLines(schemaDrops(prev, cur));
-			if (
-				sql !== null &&
-				drops.length > 0 &&
-				!(await review([
-					`Generate a migration in ${options.migrations} that:`,
-					...drops.map((d) => `  - ${d}`),
-					"",
-					"Old code still reads the dropped shape while a rolling deploy runs and after a rollback.",
-					"Generate it only as the contract step, once no running or rollback code reads it.",
-				]))
-			)
-				return null;
-			if (sql !== null) adds.push({ name: "schema", sql, snapshot: cur });
+			if (change !== null) {
+				const drops = schemaDrops(prev, cur);
+				const dropped = dropLines(drops);
+				const actions =
+					options.dialect === "d1"
+						? deleteActions(prev, change.rebuilt, drops).map(describeAction)
+						: [];
+				if (
+					(dropped.length > 0 || actions.length > 0) &&
+					!(await review([
+						`Generate a migration in ${options.migrations} that:`,
+						...dropped.map((d) => `  - ${d}`),
+						...(dropped.length > 0
+							? [
+									"Old code still reads the dropped shape while a rolling deploy runs and after a rollback.",
+									"Generate it only as the contract step, once no running or rollback code reads it.",
+								]
+							: []),
+						...actions.map((a) => `  - ${a}`),
+						...(actions.length > 0
+							? [
+									D1_ACTIONS,
+									"Generate it only for tables that hold no rows yet, or add a custom migration before it that copies them out and one after it that restores them.",
+								]
+							: []),
+					]))
+				)
+					return null;
+				adds.push({ name: "schema", sql: change.sql, snapshot: cur });
+			}
 			for (const pending of pendingFtsMigrations(fts, migrated))
 				adds.push({
 					name: pending.name,

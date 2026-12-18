@@ -25,6 +25,8 @@ committed migration is never reviewed again, so a migration a database has alrea
 never edited to satisfy a later rule. A d1 deploy names what each committed migration drops in the
 plan it asks to proceed with.
 
+On d1 the same review names a change that replaces a table (SQLite changes most columns by copying the table, dropping the old one and renaming the copy) or drops one while another table references it `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT`. D1 keeps foreign keys enforced inside a migration, so dropping the old table runs that action on every referencing row: a cascade deletes them. Approve it only while those tables hold no rows, or wrap it in custom migrations that save the referencing rows before it and restore them after. The node server's runner turns foreign keys off for the migration, so a sqlite app is not affected, and `slotform db push` on d1 refuses such a change while the referencing rows exist.
+
 Approve a drop only as the contract step, or for a shape no release ever used. A deploy is not
 atomic: the migrations apply before the new worker goes live, so for a while the old worker runs
 against the new database and still reads and writes the dropped shape; its requests fail until
