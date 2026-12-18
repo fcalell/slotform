@@ -2,8 +2,8 @@ import {
 	dedupeImports,
 	type ProviderSpec,
 	renderTsSourceFile,
-	type TsExpression,
 	type TsSourceFile,
+	wrapInProviders,
 } from "@slotform/cli/ast";
 import type { CodegenEntryPayload, NamedImport } from "../types.ts";
 
@@ -18,28 +18,11 @@ export function aggregateEntry(payload: CodegenEntryPayload): string | null {
 }
 
 export function aggregateProviders(providers: ProviderSpec[]): string {
-	let inner: TsExpression = {
+	const inner = wrapInProviders(providers, {
 		kind: "member",
 		object: { kind: "identifier", name: "props" },
 		property: "children",
-	};
-	for (let i = providers.length - 1; i >= 0; i--) {
-		const spec = providers[i];
-		if (!spec) continue;
-		const children: TsExpression[] =
-			spec.siblings && spec.siblings.length > 0
-				? [inner, ...spec.siblings]
-				: [inner];
-		inner = {
-			kind: "jsx",
-			tag: spec.wrap.identifier,
-			props: (spec.wrap.props ?? []).map((p) => ({
-				name: p.name,
-				value: p.value,
-			})),
-			children,
-		};
-	}
+	});
 
 	const spec: TsSourceFile = {
 		imports: dedupeImports([

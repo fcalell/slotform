@@ -112,6 +112,7 @@ const providers = slot.list<ProviderSpec>({
 	source: SOURCE,
 	name: "providers",
 	sortBy: (a, b) => a.order - b.order,
+	uniqueBy: (p) => String(p.order),
 });
 
 const entryImports = slot.list<TsImportSpec>({

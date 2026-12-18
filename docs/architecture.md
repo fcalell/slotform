@@ -8,7 +8,7 @@ Server and client code share generated facts, including procedure input schemas 
 
 Workers and long-running Node services share contracts, not process lifetimes. Node records the cleanup returned by successful service starts. It cannot infer cleanup for resources allocated before a service fails to return. A listening server does not prove a development database was initialized before the first service write. See [integration findings](discovery/redesign/integration.md).
 
-Expo generates app configuration, route types and an entry when routing is enabled. Its API template is a starting point owned by the app. The web provider contribution does not mount providers on the phone. The native app owns its components, provider setup and response to an outdated build. See [phone setup](../plugins/expo/guide/add-a-phone-screen.md).
+Expo generates app configuration, route types and an entry when routing is enabled. Its API template is a starting point owned by the app. The web provider contribution does not mount providers on the phone. Each client target nests the providers contributed to it through one shared composition (`wrapInProviders`), lowest order outermost; two providers of one target with the same order fail generation instead of nesting by contribution order. The native app owns its components, provider setup and response to an outdated build. See [phone setup](../plugins/expo/guide/add-a-phone-screen.md).
 
 ## Scope and reads
 

@@ -1,6 +1,7 @@
 export { literalToProps } from "./build.ts";
 export { renderHtml } from "./html-printer.ts";
 export { dedupeImports } from "./imports.ts";
+export { wrapInProviders } from "./providers.ts";
 export type {
 	HtmlDocument,
 	HtmlInjection,
