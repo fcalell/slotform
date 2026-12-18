@@ -58,7 +58,15 @@ const projects = (state: State) => {
 	return (
 		<Panes title="Projects">
 			<Pane
-				acts={[{ icon: "Plus", label: "New project", onAct: () => {} }]}
+				acts={[
+					{
+						key: "new",
+						primary: true,
+						icon: "Plus",
+						label: "New project",
+						onAct: () => {},
+					},
+				]}
 				read={read}
 				empty={{
 					sentence: "No project yet. Create one to deploy your first commit.",
@@ -82,7 +90,15 @@ const deploy = (state: State) => {
 				record={{
 					facts: [{ tone: "done", label: "Ready" }, "Production", "$0.86"],
 				}}
-				acts={[{ icon: "RotateCw", label: "Redeploy", onAct: () => {} }]}
+				acts={[
+					{
+						key: "redeploy",
+						primary: true,
+						icon: "RotateCw",
+						label: "Redeploy",
+						onAct: () => {},
+					},
+				]}
 				more={[
 					{ label: "Copy URL", onAct: () => {} },
 					{ label: "Roll back", destructive: true, onAct: () => {} },
@@ -123,7 +139,16 @@ export const examples = {
 	settings: {
 		rest: () => (
 			<Panes title="Settings">
-				<Pane acts={[{ icon: "RefreshCw", label: "Refresh", onAct: () => {} }]}>
+				<Pane
+					acts={[
+						{
+							key: "refresh",
+							icon: "RefreshCw",
+							label: "Refresh",
+							onAct: () => {},
+						},
+					]}
+				>
 					<Section
 						title="Status page"
 						description="Where your customers read whether Acme is up."

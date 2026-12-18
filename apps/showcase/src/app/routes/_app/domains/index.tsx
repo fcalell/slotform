@@ -16,7 +16,15 @@ function Domains() {
 	const domains = api.domains.list.query();
 	return (
 		<Pane
-			acts={[{ icon: "Plus", label: "Add domain", onAct: act }]}
+			acts={[
+				{
+					key: "add",
+					primary: true,
+					icon: "Plus",
+					label: "Add domain",
+					onAct: act,
+				},
+			]}
 			read={domains}
 			empty={{ sentence: "No domain is connected." }}
 		>

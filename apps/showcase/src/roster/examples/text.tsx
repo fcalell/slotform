@@ -1,6 +1,7 @@
 import { Button } from "@slotform/react-ui/components/button";
 import { Text } from "@slotform/react-ui/components/text";
 import type { Examples } from "../example.ts";
+import { blockedLink } from "../host.ts";
 
 export const examples = {
 	branches: {
@@ -25,5 +26,20 @@ export const examples = {
 				Didn't get the code? <Button label="Resend" onAct={() => {}} />
 			</Text>
 		),
+	},
+	"blocked-link": {
+		rest: {
+			render: () => (
+				<Text>
+					The deploy log is kept for a week.{" "}
+					<Button
+						label="Open the log"
+						href="/logs/deploy"
+						blocked="The log is still being written."
+					/>
+				</Text>
+			),
+			play: blockedLink("Open the log", /still being written/),
+		},
 	},
 } satisfies Examples;

@@ -104,4 +104,3 @@ export const ruleArrow = cva(RULE_ARROW.base, RULE_ARROW);
 
 export const RULES = "gap-y-gap";
 export const RULE_ROW = "gap-gap";
-export const RULE_CARD = "px-pad py-gap";

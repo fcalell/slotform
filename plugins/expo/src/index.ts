@@ -553,7 +553,7 @@ export const expo = plugin("expo", {
 			const pagesDir = await ctx.resolve(self.slots.routesPagesDir);
 			if (pagesDir === null) return undefined;
 			return {
-				name: "routes",
+				name: "phone-routes",
 				paths: `${pagesDir}/**`,
 				debounce: 300,
 				async handler(_path, type) {

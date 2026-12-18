@@ -17,7 +17,7 @@ import {
 import type { ReactNode } from "react";
 import { CHIP_LINES } from "../../lib/chip-lines.ts";
 import type { Closed } from "../../lib/closed.ts";
-import { useCoarse } from "../../lib/media.ts";
+import { useFits } from "../../lib/fit.ts";
 import { Chip } from "../chip/index.tsx";
 import { Input } from "../input/index.tsx";
 import { Picker } from "../picker/index.tsx";
@@ -28,6 +28,8 @@ const STRIP = "flex flex-col";
 const ROW = "flex flex-wrap items-center";
 const ACTS = "min-w-0 ms-auto";
 const TABS = "flex";
+const WHOLE_LINE = "w-full";
+const SEARCH_WIDE = "max-w-none";
 const CHIPS = "pb-gap";
 
 /** A strip of controls over a list. */
@@ -44,7 +46,7 @@ export interface ToolbarProps extends Closed {
 	children?: ReactNode;
 }
 
-/** One bar row with no hairline of its own: the `tabs` first, the search after them growing up to the `column` width, then the filters and acts at the row's end, at the control height (on touch the tabs take a line of their own, then the search leads the row and takes the width the acts leave, the Filters act its glyph alone), the applied filters' chips in a line under it, drawn only while any is applied; below `tablet` it leaves with its list while a record stands alone. */
+/** One bar row with no hairline of its own: the `tabs` first, the search after them growing up to the `column` width, then the filters and acts at the row's end, at the control height (where the strip is narrower than `tablet` the tabs take a line of their own, then the search leads the row and takes the width the acts leave, every filter folds into the Filters act, its glyph alone), the applied filters' chips in a line under it, drawn only while any is applied; below `tablet` it leaves with its list while a record stands alone. */
 export function Toolbar({
 	tabs,
 	search,
@@ -53,20 +55,23 @@ export function Toolbar({
 	children,
 }: ToolbarProps) {
 	const words = useWords();
-	const touch = useCoarse();
-	const folded = filtersFold(filters.length, touch);
+	const [fits, strip] = useFits();
+	const folded = filtersFold(filters.length, !fits);
 	const set = filters.filter(filterSet);
 	const applied = (folded ? set.length : 0) + (chips?.length ?? 0);
 	return (
-		<div className={STRIP}>
+		<div ref={strip} className={STRIP}>
 			<div className={cn(TOOLBAR_ROW, TOOLBAR_LINE, ROW)}>
 				{tabs ? (
-					<nav aria-label={words.tabs} className={cn(TOOLBAR_TABS, TABS)}>
+					<nav
+						aria-label={words.tabs}
+						className={cn(TOOLBAR_TABS, TABS, !fits && WHOLE_LINE)}
+					>
 						<LinkSegments options={tabs} />
 					</nav>
 				) : null}
 				{search ? (
-					<div className={TOOLBAR_SEARCH}>
+					<div className={cn(TOOLBAR_SEARCH, !fits && SEARCH_WIDE)}>
 						<Input
 							label={words.search}
 							kind="search"
@@ -79,7 +84,7 @@ export function Toolbar({
 				{filters.length > 0 || children ? (
 					<div className={cn(TOOLBAR_ROW, ROW, ACTS)}>
 						{folded ? (
-							<FiltersAct filters={filters} set={set.length} />
+							<FiltersAct filters={filters} set={set.length} glyph={!fits} />
 						) : (
 							filters.map((filter) =>
 								filter.several ? (

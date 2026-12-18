@@ -64,7 +64,7 @@ A line of text scrolls inside its box and is cut with an ellipsis at rest.
 
 ## Picker
 
-The menu pick of one option or of several: a trigger that opens the options in a popover (a sheet on touch), a search leading them past six.
+The menu pick of one option or of several: a trigger that opens the options in a popover where the viewport is wide and in a sheet where it is narrower than `tablet`, a search leading them past six. Crossing the floor while the list is open keeps it open, with its query, its highlighted option and the focus; nothing is chosen by the crossing.
 
 | Prop | Is |
 | --- | --- |

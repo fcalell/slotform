@@ -197,24 +197,19 @@ const mcpMount = slot.derived({
 	compute: async (
 		inp,
 		ctx: ContributionCtx<ParsedOptions>,
-	): Promise<{ identifier: string; name: string } | null> => {
+	): Promise<{ identifier: string; name: string; oauth: boolean } | null> => {
 		if (!(await ctx.fileExists(MCP_FILE))) return null;
-		if (!inp.auth) {
-			throw new Error(
-				`api: ${MCP_FILE} serves MCP, which authenticates through the OAuth provider: set auth({ mcp: true }) in slotform.config.ts.`,
-			);
-		}
 		if (inp.handler === null) {
 			throw new Error(
 				`api: ${MCP_FILE} lists operations of ${ROUTES_DIR}, which has no routable file.`,
 			);
 		}
-		if (ctx.options.prefix === MCP_PATH) {
+		if (inp.auth && ctx.options.prefix === MCP_PATH) {
 			throw new Error(
 				`api: the prefix ${MCP_PATH} is where the MCP endpoint answers; pick another api({ prefix }).`,
 			);
 		}
-		return { identifier: "mcp", name: ctx.app.name };
+		return { identifier: "mcp", name: ctx.app.name, oauth: inp.auth };
 	},
 });
 
@@ -532,7 +527,7 @@ export const api = plugin("api", {
 		{
 			page: "mcp",
 			trigger:
-				"Letting an MCP client call operations: `src/worker/mcp.ts`, or `defineMcp`",
+				"Letting an MCP client call operations, over OAuth or as an identity the app established (`worker.mcp`, an agent on its own socket): `src/worker/mcp.ts`, or `defineMcp`",
 		},
 		{
 			page: "background",
@@ -662,7 +657,7 @@ export const api = plugin("api", {
 		}),
 		self.slots.routePrefixes.contribute(() => self.options.prefix),
 		self.slots.routePrefixes.contribute(async (ctx) =>
-			(await ctx.resolve(self.slots.mcpMount)) ? MCP_PATH : undefined,
+			(await ctx.resolve(self.slots.mcpMount))?.oauth ? MCP_PATH : undefined,
 		),
 		self.slots.env.contribute(() => self.options.env),
 		self.slots.entities.contribute(() => self.options.entities),
@@ -823,7 +818,7 @@ export const api = plugin("api", {
 		emitArtifact(ROUTES_BARREL, self.slots.routeBarrelSource),
 
 		cliSlots.devWatchers.contribute((ctx) => ({
-			name: "routes",
+			name: "api-routes",
 			paths: `${ROUTES_DIR}/**`,
 			ignore: ["**/index.ts"],
 			debounce: 300,

@@ -71,7 +71,6 @@ import type { IconAct } from "../../lib/act.ts";
 import { useAct, useHeldDraft } from "../../lib/act.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
-import { useCoarse } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -80,7 +79,7 @@ import { Scroller, useScroller, Window } from "../../lib/window.tsx";
 import { Avatar } from "../avatar/index.tsx";
 import { Chip } from "../chip/index.tsx";
 import { SheetHead } from "../sheet/head.tsx";
-import { SheetLayer } from "../sheet/layer.tsx";
+import { SheetLayer, useRaised } from "../sheet/layer.tsx";
 
 const POPUP = "flex flex-col max-h-(--available-height) min-w-(--anchor-width)";
 const LIST =
@@ -184,7 +183,7 @@ interface BodyProps<V extends string | null> {
 	};
 }
 
-/** The pick of one option or several over the options its host reads: the host's trigger opens them in a popover on desktop and in a sheet on touch, a search leading a long list. */
+/** The pick of one option or several over the options its host reads: the host's trigger opens them in a popover where the viewport is wide and in a sheet where it is narrow (`useRaised`), a search leading a long list. Crossing the floor while open keeps the list open, its query, its highlighted option and the focus. */
 export function PickBody<V extends string | null>(props: BodyProps<V>) {
 	const { label, act, draft, listed, line } = props;
 	const { drawn: waiting, retry } = listed;
@@ -199,7 +198,7 @@ export function PickBody<V extends string | null>(props: BodyProps<V>) {
 		: undefined;
 	const value = isSet(held) ? undefined : held;
 	const acting = useAct("toast");
-	const touch = useCoarse();
+	const raised = useRaised();
 	const box = useRef<HTMLDivElement>(null);
 	const [opened, setOpened] = useState(false);
 	const open = props.opens?.open ?? opened;
@@ -252,14 +251,14 @@ export function PickBody<V extends string | null>(props: BodyProps<V>) {
 		from: props.opens?.from,
 	};
 	let view = <PickList {...parts} value={value} />;
-	if (searching || touch)
+	if (searching || raised)
 		view = (
 			<PickCombobox
 				{...parts}
 				current={current}
 				chosen={chosen}
 				searching={searching}
-				touch={touch}
+				raised={raised}
 			/>
 		);
 	const lone = line === "lone" && waiting.painted && isEnded(waiting.phase);
@@ -643,7 +642,7 @@ function PickCombobox<V extends string | null>(
 		current: Option<V> | undefined;
 		chosen: readonly Option<V>[];
 		searching: boolean;
-		touch: boolean;
+		raised: boolean;
 	},
 ) {
 	const container = use(PortalContainer);
@@ -660,10 +659,23 @@ function PickCombobox<V extends string | null>(
 		index: number;
 		reveal: boolean;
 	}>();
+	const input = useRef<HTMLInputElement>(null);
+	const typing = useRef(false);
+	const setOpen = (next: boolean) => {
+		if (!next) typing.current = false;
+		props.setOpen(next);
+	};
 	const search = (
 		<div className={cn(field({}), FIELD_GLYPH, SEARCH)}>
 			<Icon name="Search" fit="control" />
 			<Combobox.Input
+				ref={input}
+				onFocus={() => {
+					typing.current = true;
+				}}
+				onBlur={(event) => {
+					if (event.relatedTarget) typing.current = false;
+				}}
 				placeholder={words.search}
 				aria-label={words.search}
 				className={cn(fieldValue({ kind: "search" }), SEARCH_VALUE)}
@@ -719,14 +731,14 @@ function PickCombobox<V extends string | null>(
 				<PickAct
 					act={props.act}
 					acting={props.acting}
-					done={() => props.setOpen(false)}
+					done={() => setOpen(false)}
 				/>
 			) : null}
 		</>
 	);
 	return (
 		<Combobox.Root
-			inline={props.touch}
+			inline={props.raised}
 			modal={false}
 			items={virtual ? flat : grouped}
 			virtualized={virtual}
@@ -755,9 +767,9 @@ function PickCombobox<V extends string | null>(
 				if (props.several && details.isItemPress) details.cancel();
 			}}
 			open={props.open}
-			onOpenChange={props.setOpen}
+			onOpenChange={setOpen}
 		>
-			{props.touch ? (
+			{props.raised ? (
 				<>
 					<Drawer.Trigger
 						handle={sheet}
@@ -767,9 +779,9 @@ function PickCombobox<V extends string | null>(
 						tall={props.searching}
 						handle={sheet}
 						open={props.open}
-						onOpen={() => props.setOpen(true)}
-						onClose={() => props.setOpen(false)}
-						focus={scroll.holder}
+						onOpen={() => setOpen(true)}
+						onClose={() => setOpen(false)}
+						focus={typing.current ? input : scroll.holder}
 					>
 						<SheetHead title={props.label} />
 						<div className={SHEET_ROWS}>
@@ -791,6 +803,7 @@ function PickCombobox<V extends string | null>(
 							sideOffset={() => spacing("gap")}
 						>
 							<Combobox.Popup
+								initialFocus={typing.current ? input : undefined}
 								aria-label={props.label}
 								className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
 							>

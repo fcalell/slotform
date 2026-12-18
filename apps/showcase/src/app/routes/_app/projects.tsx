@@ -44,7 +44,17 @@ function Stage(props: { stage: (typeof STAGES)[number] }) {
 
 function Projects() {
 	return (
-		<Pane acts={[{ icon: "Plus", label: "New project", onAct: act }]}>
+		<Pane
+			acts={[
+				{
+					key: "new",
+					primary: true,
+					icon: "Plus",
+					label: "New project",
+					onAct: act,
+				},
+			]}
+		>
 			<Columns>
 				{STAGES.map((stage) => (
 					<Stage key={stage.stage} stage={stage} />

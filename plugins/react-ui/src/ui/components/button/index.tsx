@@ -19,6 +19,7 @@ import { InlineAction } from "../../atoms/button/look.ts";
 import { CountBase } from "../../atoms/count/base.tsx";
 import { useAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
+import { ActInert } from "../../lib/form.ts";
 import { ButtonBase } from "./base.tsx";
 
 interface Named extends Closed {
@@ -66,7 +67,7 @@ export type ButtonGlyphProps = Wired & {
 	href?: undefined;
 };
 
-/** The link form: an anchor to a route or an external URL, which runs nothing, so it never pends and is never blocked. */
+/** The link form: an anchor to a route or an external URL, which runs nothing, so it never pends. */
 export interface ButtonRouteProps extends Named {
 	/** Without an `act` the anchor is accent ink in the type of the line it sits in; with one, it takes that act's look. */
 	act?: ButtonAct;
@@ -76,6 +77,8 @@ export interface ButtonRouteProps extends Named {
 	icon?: IconName;
 	/** Where it goes: a route of the app or an external URL. */
 	href: string;
+	/** Why it cannot be followed (a sentence; wraps): it draws as a blocked act with no destination that a press, a key, a touch or a context menu could follow, and gives this reason once pressed. A selection paints it while its read waits. */
+	blocked?: Datum<string | undefined>;
 	glyph?: undefined;
 }
 
@@ -89,6 +92,8 @@ export interface ButtonRouteGlyphProps extends Named {
 	glyph: true;
 	/** Where it goes: a route of the app or an external URL. */
 	href: string;
+	/** Why it cannot be followed, as the labelled link form's. */
+	blocked?: Datum<string | undefined>;
 }
 
 export type ButtonProps =
@@ -105,31 +110,68 @@ interface Shown {
 /** An act: a labelled one that runs (it holds its own attempt, and draws a rejection in a line under itself), the same with an `href` as a link, or with `glyph` as an icon alone. Pending and blocked acts keep focus and ignore the press. */
 export function Button(props: ButtonProps) {
 	const inline = use(InlineAction);
-	if (inline) {
-		if (props.href !== undefined)
-			return <ButtonLink fit="inline" href={props.href} label={props.label} />;
-		return <AttemptInline {...props} />;
-	}
-	if (props.href !== undefined)
+	if (props.href !== undefined) return <Route {...props} inline={inline} />;
+	if (inline) return <AttemptInline {...props} />;
+	if (props.glyph) return <AttemptIcon {...props} />;
+	return <AttemptLabelled {...props} />;
+}
+
+function Route(
+	props: (ButtonRouteProps | ButtonRouteGlyphProps) & { inline: boolean },
+) {
+	const { given } = useOffer<Shown>({
+		label: props.label,
+		blocked: props.blocked,
+	});
+	if (!given)
 		return props.glyph ? (
+			<PaintedAct fit={props.fit} />
+		) : (
+			<ButtonBase act={props.act} fit={props.fit} label="" painted />
+		);
+	const { label, blocked } = given;
+	if (blocked !== undefined) {
+		if (props.inline) return <AttemptInline label={label} blocked={blocked} />;
+		if (props.glyph)
+			return (
+				<AttemptGlyph
+					icon={props.icon}
+					fit={props.fit}
+					label={label}
+					blocked={blocked}
+				/>
+			);
+		return (
+			<ButtonBase
+				act={props.act ?? "secondary"}
+				fit={props.fit}
+				icon={props.icon}
+				label={label}
+				blocked={blocked}
+				line
+			/>
+		);
+	}
+	if (props.inline)
+		return <ButtonLink fit="inline" href={props.href} label={label} />;
+	if (props.glyph)
+		return (
 			<IconButtonLink
 				icon={props.icon}
 				fit={props.fit}
-				label={props.label}
-				href={props.href}
-			/>
-		) : (
-			<ButtonLink
-				act={props.act}
-				fit={props.fit}
-				icon={props.icon}
-				label={props.label}
+				label={label}
 				href={props.href}
 			/>
 		);
-	if (props.glyph) return <AttemptIcon {...props} />;
-
-	return <AttemptLabelled {...props} />;
+	return (
+		<ButtonLink
+			act={props.act}
+			fit={props.fit}
+			icon={props.icon}
+			label={label}
+			href={props.href}
+		/>
+	);
 }
 
 function AttemptLabelled(props: ButtonAttemptProps) {
@@ -227,7 +269,7 @@ function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
 	);
 }
 
-/** The icon form that runs, holding its own attempt: a rejection raises a failed toast. A host whose rows stand in one Tab stop (a grid) hands it `tabIndex={-1}`. Outside the package's exports. */
+/** The icon form that runs, holding its own attempt (a rejection raises a failed toast), or, given `pending`, its host's: then a press calls `onAct`, which attempts it under the host's key, and the glyph stays inert while the host holds another. A host whose rows stand in one Tab stop (a grid) hands it `tabIndex={-1}`. Outside the package's exports. */
 export function AttemptGlyph({
 	act,
 	fit,
@@ -236,15 +278,24 @@ export function AttemptGlyph({
 	blocked,
 	onAct,
 	tabIndex,
+	pending: given,
 	...wiring
 }: Omit<ButtonGlyphProps, "glyph" | "blocked"> & {
 	blocked?: string;
 	tabIndex?: -1;
+	pending?: boolean;
 }) {
 	const acting = useAct("toast");
 	const host = use(ReasonHostContext);
+	const inert = use(ActInert) && given !== true;
 	const held = blocked !== undefined && host !== undefined;
 	const destructive = act === "destructive";
+	const press = () => {
+		if (held) host();
+		else if (given === undefined)
+			acting.attempt(true, { onAct, label, destructive, ...wiring });
+		else onAct?.();
+	};
 	return (
 		<IconButtonBase
 			icon={icon}
@@ -252,20 +303,11 @@ export function AttemptGlyph({
 			label={label}
 			destructive={destructive}
 			primary={act === "primary"}
-			disabled={blocked !== undefined && !held}
+			disabled={(blocked !== undefined && !held) || inert}
 			blocked={held || undefined}
-			pending={acting.pending !== undefined}
+			pending={given ?? acting.pending !== undefined}
 			tabIndex={tabIndex}
-			onClick={() =>
-				held
-					? host()
-					: acting.attempt(true, {
-							onAct,
-							label,
-							destructive,
-							...wiring,
-						})
-			}
+			onClick={press}
 		/>
 	);
 }

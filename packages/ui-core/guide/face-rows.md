@@ -29,4 +29,4 @@ meta ink, the add act at the end, on the hairline at the top of the sheet. A Sec
 heading is uppercase as [type](./face-type.md#type) sets it, on the table over its sheet; an act beside a heading or a
 title is an icon act, its words in its tooltip and accessible name, never drawn beside the
 title, but for a Pane bar's first act, which stands as the bar's filled act with its label where
-the bar is wide enough ([links](./links.md#acts-fold-by-one-rule)). An act with words stands in the body: an empty state's button, a form's bar.
+the bar is wide enough ([links](./links.md#acts-fold-by-purpose)). An act with words stands in the body: an empty state's button, a form's bar.

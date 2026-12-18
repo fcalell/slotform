@@ -8,7 +8,7 @@ import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
-import { type Credential, credentialOf } from "../credential.ts";
+import { type Credential, credentialOf, type Identity } from "../credential.ts";
 import {
 	catalogOf,
 	createExecutor,
@@ -32,9 +32,10 @@ import {
 	SLOTFORM_SUBMISSION_HEADER,
 } from "../wire.ts";
 import { ipLimited, ORIGINS_VAR } from "./guards.ts";
-import { createMcpEndpoint, createMcpRoute } from "./mcp.ts";
+import { createMcpEndpoint, createMcpRoute, serveMcp } from "./mcp.ts";
 import { requestLogger } from "./request-log.ts";
 
+export { type Credential, delegated, type Identity } from "../credential.ts";
 export { isForbiddenOrigin, RATE_LIMITER_RPC } from "./guards.ts";
 
 export interface WorkerExport<
@@ -66,6 +67,11 @@ export interface WorkerExport<
 		input: TInput,
 		options: { context: Record<string, unknown>; submission?: string },
 	): Promise<Outcome<TOutput, TDecision>>;
+	/** Serves one MCP request (`src/worker/mcp.ts`) to a caller the app established on a listener of its own, such as an agent's socket: the operations run as `identity`, a delegated credential, with the discovery, projection and refusals of every other adapter. The app answers for the listener: who reaches it is who `identity` names. Throws when the app defines no MCP. */
+	mcp(
+		request: Request,
+		options: { env: unknown; identity: Identity; ctx?: unknown },
+	): Promise<Response>;
 	_router: TRouter;
 }
 
@@ -176,7 +182,10 @@ export type HandlerMount = {
 	queue?: JobQueueHandler;
 	scheduled?: JobScheduledHandler;
 	policy?: OperationPolicy<never>;
-} & ({ mcp: McpDefinition; name: string } | { mcp?: never; name?: never });
+} & (
+	| { mcp: McpDefinition; name: string; oauth?: true }
+	| { mcp?: never; name?: never; oauth?: never }
+);
 
 type JobQueueHandler = (
 	batch: JobBatch<never>,
@@ -376,15 +385,18 @@ function createAppBuilder<
 				(mount?.policy as OperationPolicy | undefined) ?? null,
 			);
 
-			const mcpRoute = mount?.mcp
-				? createMcpRoute(
-						createMcpEndpoint({
+			const mcp = mount?.mcp
+				? {
+						name: mount.name,
+						endpoint: createMcpEndpoint({
 							executor,
 							instructions: mount.mcp.instructions,
 							name: mount.name,
 						}),
-					)
+					}
 				: null;
+			const mcpRoute =
+				mcp && mount?.oauth ? createMcpRoute(mcp.endpoint) : null;
 
 			const wire: Record<string, unknown> = {};
 			for (const [name, definition] of executor.catalog) {
@@ -637,6 +649,23 @@ function createAppBuilder<
 						via: "direct",
 						submission: options.submission ?? null,
 					})) as never;
+				},
+				mcp: async (request, options) => {
+					if (!mcp) {
+						throw new Error(
+							"mcp: the app serves no MCP; add src/worker/mcp.ts",
+						);
+					}
+					return serveMcp(mcp.endpoint, request, {
+						base: await buildContext(options.env, {
+							httpRequest: request,
+							executionCtx: workersContext(options.ctx),
+						}),
+						identity: options.identity,
+						clientId: mcp.name,
+						scopes: [],
+						env: options.env,
+					});
 				},
 				...(queueRun
 					? {

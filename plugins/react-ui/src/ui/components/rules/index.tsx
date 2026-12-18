@@ -8,20 +8,13 @@ import type {
 import { useOffer } from "@slotform/ui-core/react/acts";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import { useWords } from "@slotform/ui-core/react/words";
-import {
-	RULE_CARD,
-	RULE_ROW,
-	RULES,
-	ruleArrow,
-} from "@slotform/ui-core/roster/rules";
+import { RULE_ROW, RULES, ruleArrow } from "@slotform/ui-core/roster/rules";
 import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
 import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
-import { SHEET_CARD } from "../../atoms/section/card.tsx";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
-import { useCoarse } from "../../lib/media.ts";
 import { ActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
 import { HeldInput } from "../input/base.tsx";
@@ -42,13 +35,7 @@ const TURN = "flex rules-stacked:rotate-90";
 const TAIL =
 	"contents rules-stacked:flex rules-stacked:items-center rules-stacked:gap-gap";
 const ADD = "flex";
-const STACKED = "flex flex-col items-stretch";
-const STACK = "flex flex-col items-start gap-gap";
-const GROUP_REGION = "self-stretch";
-const ADD_WRAP = "max-w-full";
 const MARK = "flex shrink-0 items-center justify-center";
-const LAST = "flex items-center";
-const LAST_TERM = "flex min-w-0 grow *:grow *:min-w-0";
 
 /** The rules, each one row of terms. */
 export interface RulesProps<V extends string | null = string> extends Closed {
@@ -130,18 +117,16 @@ function Term<V extends string | null>({ value }: { value: RuleValue<V> }) {
 function RuleRow<V extends string | null>({
 	rule,
 	onRemove,
-	touch,
 	arrived,
 }: {
 	rule: Rule<V>;
 	onRemove: (() => void) | undefined;
-	touch: boolean;
 	arrived: boolean;
 }) {
 	const words = useWords();
 	const [fades] = useState(arrived);
 	const { terms } = rule;
-	const centred = cn(MARK, !touch && MIDDLE);
+	const centred = cn(MARK, MIDDLE);
 	let first: ReactNode;
 	let middle: ReactNode;
 	let last: ReactNode;
@@ -154,13 +139,9 @@ function RuleRow<V extends string | null>({
 					centred,
 				)}
 			>
-				{touch ? (
-					<Icon name="ArrowDown" fit="meta" />
-				) : (
-					<span className={TURN}>
-						<Icon name="ArrowRight" fit="meta" />
-					</span>
-				)}
+				<span className={TURN}>
+					<Icon name="ArrowRight" fit="meta" />
+				</span>
 			</span>
 		);
 		last = <Term value={terms.to} />;
@@ -183,33 +164,14 @@ function RuleRow<V extends string | null>({
 			/>
 		</span>
 	) : null;
-	let tail: ReactNode;
-	if (!touch)
-		tail = (
+	return (
+		<li className={cn(RULE_ROW, ROW, !onRemove && KEPT, fades && BLOCK_IN)}>
+			<span className={TERM}>{first}</span>
+			{middle}
 			<span className={TAIL}>
 				<span className={TERM}>{last}</span>
 				{remove}
 			</span>
-		);
-	else if (remove)
-		tail = (
-			<div className={cn(RULE_ROW, LAST)}>
-				<span className={LAST_TERM}>{last}</span>
-				{remove}
-			</div>
-		);
-	else tail = <span>{last}</span>;
-	return (
-		<li
-			className={cn(
-				RULE_ROW,
-				touch ? cn(RULE_CARD, STACKED) : cn(ROW, !onRemove && KEPT),
-				fades && BLOCK_IN,
-			)}
-		>
-			<span className={touch ? undefined : TERM}>{first}</span>
-			{middle}
-			{tail}
 		</li>
 	);
 }
@@ -219,7 +181,6 @@ export function Rules<V extends string | null = string>({
 	rules,
 	add,
 }: RulesProps<V>) {
-	const touch = useCoarse();
 	const arrived = useArrivals(
 		rules.map((rule) => rule.id),
 		true,
@@ -228,7 +189,6 @@ export function Rules<V extends string | null = string>({
 		<RuleRow
 			rule={rule}
 			onRemove={rule.onRemove}
-			touch={touch}
 			arrived={arrived.has(rule.id)}
 		/>
 	);
@@ -236,19 +196,6 @@ export function Rules<V extends string | null = string>({
 	const act = offer.drawn ? (
 		<ActFace act={offer.given} kind="secondary" icon="Plus" />
 	) : null;
-	if (touch)
-		return (
-			<div className={STACK}>
-				{rules.length > 0 ? (
-					<ul className={cn(GROUP_REGION, SHEET_CARD)}>
-						{rules.map((rule) => (
-							<Fragment key={rule.id}>{rowOf(rule)}</Fragment>
-						))}
-					</ul>
-				) : null}
-				{act ? <div className={ADD_WRAP}>{act}</div> : null}
-			</div>
-		);
 	return (
 		<ul className={cn(RULES, LIST)}>
 			{rules.map((rule) => (
