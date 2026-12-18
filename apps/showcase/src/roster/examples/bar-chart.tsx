@@ -2,7 +2,9 @@ import {
 	BarChart,
 	type BarRegions,
 } from "@slotform/react-ui/components/bar-chart";
+import { expect, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
+import { hostOf } from "../host.ts";
 import { readIn } from "../reads.ts";
 
 interface Day {
@@ -105,7 +107,53 @@ const BY_HOUR: BarRegions<Hour> = {
 	label: (hour) => hour.hour,
 };
 
+const QUARTER: Day[] = Array.from({ length: 90 }, (_, at) => {
+	const day = new Date(Date.UTC(2026, 8, 1 + at)).toISOString().slice(0, 10);
+	return { day, at: day.slice(5), value: 40 + ((at * 37) % 110), parts: {} };
+});
+
+const READ = "2026-10-20";
+
+const quarter = () => (
+	<BarChart
+		label="Build minutes per day this quarter"
+		items={QUARTER}
+		bar={{
+			...PER_DAY,
+			selected: (day) => day.day === READ,
+			partial: undefined,
+		}}
+		unit="minutes"
+	/>
+);
+
 export const examples = {
+	quarterRead: {
+		selected: {
+			render: quarter,
+			play: async ({ canvasElement, loaded }) => {
+				const host = hostOf(loaded);
+				const wide = innerWidth;
+				const across = wide >= 768 ? 320 : 1920;
+				const scroller = canvasElement.querySelector<HTMLElement>(
+					'[role="group"][tabindex="0"]',
+				);
+				await expect(scroller).not.toBeNull();
+				const shown = () => {
+					const chosen = canvasElement.querySelectorAll("[data-selected]");
+					if (chosen.length !== 1 || !scroller) return false;
+					const view = scroller.getBoundingClientRect();
+					const at = (chosen[0] as Element).getBoundingClientRect();
+					return at.left >= view.left - 1 && at.right <= view.right + 1;
+				};
+				await waitFor(() => expect(shown()).toBe(true));
+				for (const width of [across, wide, across, wide]) {
+					await host.width(width);
+					await waitFor(() => expect(shown()).toBe(true));
+				}
+			},
+		},
+	},
 	requestsByProject: {
 		rest: () => (
 			<BarChart

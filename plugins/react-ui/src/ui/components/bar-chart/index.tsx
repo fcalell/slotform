@@ -56,6 +56,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useChosenKept } from "../../lib/chosen-kept.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { textSize } from "../../lib/measure.ts";
 import { PAINT_BOX, Painted } from "../../lib/paint.tsx";
@@ -272,6 +273,7 @@ const BarRegion = memo(function BarRegion(props: {
 		);
 	return (
 		<div
+			data-selected={bar.selected ? "" : undefined}
 			className={cn(
 				CHART_GRID,
 				REGION,
@@ -385,6 +387,11 @@ export function BarChart<T>(props: BarChartProps<T>) {
 	const windowed = series.length >= VIRTUAL_FROM;
 	const ticks = !painted && (leveled ? series.length > 0 : peak > 0);
 	const scroll = useScroller();
+	const chosenAt = series.findIndex((one) => one.selected);
+	useChosenKept(
+		windowed ? scroll.node : null,
+		chosenAt < 0 ? undefined : series[chosenAt]?.key,
+	);
 	const bars = useRef<HTMLDivElement>(null);
 	const plot = useRef<HTMLDivElement>(null);
 	const measured = usePlotWidth(plot, categories.length > 0);
@@ -559,6 +566,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 													/>
 												)}
 												box={bars}
+												keep={chosenAt < 0 ? undefined : chosenAt}
 											/>
 										</div>
 									</div>
