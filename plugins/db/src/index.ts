@@ -562,7 +562,10 @@ export const db = plugin("db", {
 			),
 
 			api.slots.entities.contribute(async (ctx) => {
-				const read = readSchema(ctx.cwd, ctx.env, { snapshot: false });
+				const read = readSchema(ctx.cwd, ctx.env, {
+					snapshot: false,
+					owned: await ctx.resolve(self.slots.schemaModules),
+				});
 				return read && read.entities.length > 0 ? read.entities : undefined;
 			}),
 
