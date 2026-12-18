@@ -1,67 +1,23 @@
-# Product
+# Slotform
 
-`slotform` is a full-stack framework: Hono + Cloudflare on the server, React on the web,
-React Native on the phone. It ships everything a consumer needs to build and deploy a production
-app (database, API, UI, tooling) so they only write business logic. Plugins wrap their domain and
-coordinate only through a typed slot graph. Every design decision is judged against the five
-pillars below.
+Slotform is a TypeScript framework for building applications on Workers or Node, the web and React Native. A project can use a single part or compose the stack. The product is the experience of building and maintaining an application, not just the components on its screens.
 
-## The consumer writes only business logic
+## Who builds with it
 
-Plugins wrap their domain (Drizzle, Hono, oRPC, Vite, Tailwind) and re-export only what is needed.
-Consumers do not import `drizzle-orm`, `hono`, `zod`, `vite` or `tailwindcss` directly and install
-none by hand (`slotform init` and `slotform add` write the build tools into the app's `devDependencies`),
-and they do not hand-write glue code, boilerplate config or wiring. If a value can be generated,
-inferred, defaulted or auto-wired, a plugin does it behind the scenes. A new consumer-facing option
-is the last resort, not the first.
+Design Slotform first for AI agents building and maintaining applications. A human owner must still be able to understand and review the result. This concerns the development experience, independently of whether the resulting application uses AI at runtime.
 
-Accessibility is part of that: the roster's components carry the bar the
-[voice page](../packages/ui-core/guide/voice.md) sets as its floors, native semantics with a name on
-every control and keyboard behaviour, so a screen composed from them meets it with no consumer
-code. One correct component covers every product and one broken component breaks every product, so
-a choice that moves this behaviour (a primitive library dropped, a widget hand-built) is judged
-against the bar first. Screen readers are not a target: nothing is built for one alone (an
-announcement, hidden duplicate content, a sentence assembled only to be spoken) and nothing is
-verified with one, since the names and roles the bar keeps already serve keyboard, voice control,
-tests and agents, and the rest is cost no product has asked for.
+An agent adding a screen should be able to find the supported path locally, express the business decision once, get a useful error when it is wrong and show a human the result. If many agents need the same prose reminder, look for a missing default, type or diagnostic. An application does not need a model or an agent runtime to benefit.
 
-## CLI orchestrates; plugins contribute independently
+## How to judge a change
 
-`@slotform/cli` owns the lifecycle (init, dev, build, deploy), the slot graph engine and
-`slotform.config.ts`, nothing else. Codegen surfaces are typed slots defined on the owning plugin:
-`api.slots.workerSource`, `cloudflare.slots.wranglerToml`, `vite.slots.viteConfig`,
-`react.slots.entrySource` / `htmlSource` / `providersSource`, `expo.slots.entrySource`,
-`nativeUi.slots.appCssSource`. CLI-level lifecycle slots (`cliSlots.artifactFiles`,
-`cliSlots.devProcesses`, …) are the cross-cutting sinks every command consumes. Plugins never import each other to coordinate;
-they contribute typed values to one another's slots and read shared values through derived slots.
-Cross-plugin handoff happens through the slot graph, never through shared mutable state.
+- **The consumer supplies intent.** Infer everything the framework can know. A new option earns its place only when it represents a real product choice that cannot be derived.
+- **The CLI coordinates.** Adding a feature in a plugin should not require teaching the CLI what that feature means.
+- **Parts compose by need.** Adding a provider or a platform should not make behavior depend on plugin order or force unrelated plugins into the app.
+- **The domain owns its facts.** Keep app identity shared, plugin concerns local and application policy in the application. Stead is a demanding consumer, not the definition of the framework.
+- **One extension contract.** An independent plugin author should be able to use the same mechanisms as a bundled plugin.
 
-## Everything is opt-in and composable
+## What people using the app should notice
 
-A project can use just the UI, just the database, or the full stack. Plugins declare typed slot
-contributions; the framework resolves dataflow once per command. There is no plugin firing order to
-think about: data dependencies are the order, and the bug class of ordering surprises is
-structurally dead.
+A working keyboard path, legible states, meaningful control names, predictable recovery and a layout that fits are part of the component. Each consumer should not have to rebuild them. The current [visual floors](../packages/ui-core/guide/voice.md#floors) and package guides describe the available system. Current text layout is left to right. Dedicated screen-reader verification is not established by those floors.
 
-## Features live in the plugin that owns the domain; core stays domain-agnostic
-
-`@slotform/cli` does not know what fonts, auth or schemas mean. Typography options go on
-the UI plugins (`react-ui`, `native-ui`); CORS on the `api` plugin; tables on the `db` plugin; HTML `<head>` metadata on
-the `react` plugin; the deep-link scheme on the `expo` plugin. The top-level `app` field is strictly
-cross-cutting identity (`name`, `domain`): values consumed by more than one plugin. A field that
-only makes sense for one plugin's domain belongs on that plugin's options, not on `app`. Domain
-types (`FontEntry`, `AuthOptions`) never leak into `@slotform/cli`.
-
-Quick test: if removing a feature would require changes to `@slotform/cli`, the feature is in the
-wrong place.
-
-## Plugins share one contract
-
-Every plugin, first-party or third-party, is built with `plugin()`, declares typed `slots`,
-contributes typed payloads, and speaks the same AST-spec vocabulary. A third-party plugin
-(`@acme/slotform-plugin-widget`) composes with the official ones: same factory, same slot system, same
-dependency rules. Extending the framework extends that shared interface; it never ships a new one.
-
-## Text runs left to right
-
-The UI is drawn for left-to-right text only. No component reads the page's direction, so a right-to-left page draws as a left-to-right one.
+The [framework review](roadmaps/redesign.md) covers the intended authoring and interaction changes. It is not a usage guide for the installed release.

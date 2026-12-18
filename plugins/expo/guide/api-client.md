@@ -9,15 +9,9 @@ starter it is written from is `node_modules/@slotform/expo/templates/lib-api.ts`
 worker code (or its Node or Workers dependencies) enters the app bundle; the app's type-check
 reads the type from the worker project's declarations (`.slotform/types/`).
 
-A screen imports `orpc` from it:
+The template imports `@slotform/query/tanstack-query`. Include `query()` with `api()` and mount the provider as described in `node_modules/@slotform/query/guide/provider.md`. A screen can use `useQuery(orpc.projects.list.queryOptions({ organizationId }))` for a matching procedure. The app renders the result and its loading and failure states.
 
-```tsx
-const projects = orpc.projects.list.read({ organizationId });
-```
-
-`read` is `queryOptions` as a handle a `Pane`, `Section`, `Sheet` or `Form` takes as its `read`, and
-a `List` or any part that shows a value takes as data; `useQuery(orpc.….queryOptions(…))` still
-serves a region the app draws itself. Page: `node_modules/@slotform/query/guide/reads.md`.
+If `api({ server })` points at a separate server project, use the generated `.slotform/server` type export instead of the template's local worker import. See `node_modules/@slotform/api/guide/config.md`.
 
 ## The URL
 
@@ -38,11 +32,4 @@ not a floor is set, so the [version gate](./version-gate.md) can turn on later w
 release. `createVersionGatedFetch(base?)` from `@slotform/expo/client` wraps `fetch` (the
 global unless given): it merges the two headers, read from `expo-application`'s
 `nativeBuildVersion` and `Platform.OS` and left out when either is unknown, into each request's
-own. On a `426`, `nativeUi()` draws the update wall
-([the update wall](./version-gate.md#the-update-wall)); the app writes no code for it.
-
-## Without `nativeUi()`
-
-`nativeUi()` installs `@tanstack/react-query`, requires `query()` (which installs `@orpc/tanstack-query`), and wraps the app in the
-`QueryProvider` the hooks need, and draws the update wall. An app on `expo()` alone installs both
-and mounts the provider itself, and shows no update wall.
+own. A `426` notifies subscribers. The app owns the [update wall](./version-gate.md#the-update-wall).

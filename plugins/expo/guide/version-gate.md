@@ -14,10 +14,7 @@ floors at `0`, so every build of it passes. Without `minNativeBuild`, or with bo
 
 ## The update wall
 
-With `nativeUi()`, the first `426` replaces the whole app with the update wall: a page titled
-"Update required" that tells the viewer to update from the store. It cannot be dismissed and stays
-until the app restarts. Its Update act opens the platform's store page, which the app config
-holds:
+Subscribe to `onUpdateRequired` from `@slotform/expo/client` before making requests with `createVersionGatedFetch`. The callback signals a `426`; use the returned function to unsubscribe. The app must provide its own update screen. Keep it visible instead of retrying incompatible calls. The generated app config provides the store URLs:
 
 - Android: the Play Store page of the app's Android package, always written.
 - iOS: the App Store page, written only when `appStoreId` is set. It is the numeric Apple ID App
@@ -27,7 +24,7 @@ holds:
 expo({ minNativeBuild: { ios: 42, android: 40 }, appStoreId: 1385361527 });
 ```
 
-Without a store page for the platform the wall keeps its sentence and draws no act. Set
+When the store URL is missing, show instructions without a store button. Set
 `appStoreId` once the app has an App Store record; a build carries its app config, so a build
 made before it opens nothing on iOS.
 

@@ -10,6 +10,6 @@ pnpm changeset
 ```
 
 `pnpm release` applies the pending changesets, proves and publishes
-(`docs/procedures/publishing.md`).
+(see [publishing](../README.md#publishing)).
 
 The private app (`showcase`) is never versioned or published: changesets leaves a private package alone.

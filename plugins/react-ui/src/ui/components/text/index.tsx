@@ -4,6 +4,7 @@ import { text } from "@slotform/ui-core/roster/shared";
 import type { TextRole } from "@slotform/ui-core/roster/text";
 import { isRun, runsOf } from "@slotform/ui-core/runs";
 import type { ReactNode } from "react";
+import { InlineAction } from "../../atoms/button/look.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";
 
@@ -13,7 +14,7 @@ const MEASURE = "max-w-measure";
 export interface TextProps extends Closed {
 	/** The type role: a primary line (`body`, the default) or a secondary one (`meta`). */
 	kind?: TextRole;
-	/** The text (text; wraps): words, links and inline acts (a `Button` at `fit: "inline"`, after the caption that asks for it), or runs, where a `{ strong }` run is words at weight 500 and a `{ code }` run a span of code. */
+	/** The text (text; wraps): words, links and inline acts (a `Button` inside `Text`, after the caption that asks for it), or runs, where a `{ strong }` run is words at weight 500 and a `{ code }` run a span of code. */
 	children?: ReactNode | Run | Runs;
 }
 
@@ -26,7 +27,11 @@ const runsGiven = (children: TextProps["children"]): children is Run | Runs =>
 export function Text({ kind, children }: TextProps) {
 	return (
 		<p className={cn(text({ role: kind ?? "body" }), MEASURE)}>
-			{runsGiven(children) ? <RunText runs={runsOf(children)} /> : children}
+			{runsGiven(children) ? (
+				<RunText runs={runsOf(children)} />
+			) : (
+				<InlineAction value={true}>{children}</InlineAction>
+			)}
 		</p>
 	);
 }

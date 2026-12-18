@@ -17,7 +17,7 @@ what the render is stood beside in step 6.
 
 ## 3. Map every part to the roster
 
-The platform's rules page is `node_modules/@slotform/react-ui/guide/rules.md` (or `@slotform/native-ui`'s), the tokens are `node_modules/@slotform/ui-core/DESIGN.md`, and a shortfall is defined in `node_modules/@slotform/cli/guide/shortfall.md`.
+Use `node_modules/@slotform/react-ui/guide/rules.md` for web components and [voice](./voice.md) for visual foundations. See `node_modules/@slotform/cli/guide/shortfall.md` for gaps.
 
 ## 4. Compose
 

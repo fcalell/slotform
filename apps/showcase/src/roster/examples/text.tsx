@@ -22,8 +22,7 @@ export const examples = {
 	resend: {
 		rest: () => (
 			<Text kind="meta">
-				Didn't get the code?{" "}
-				<Button fit="inline" label="Resend" onAct={() => {}} />
+				Didn't get the code? <Button label="Resend" onAct={() => {}} />
 			</Text>
 		),
 	},

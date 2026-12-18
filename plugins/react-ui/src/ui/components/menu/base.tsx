@@ -1,6 +1,7 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Menu as Control } from "@base-ui/react/menu";
 import { cn } from "@slotform/ui-core/cn";
+import type { Acting } from "@slotform/ui-core/react/acts";
 import {
 	menu,
 	menuGlyph,
@@ -17,6 +18,7 @@ import {
 } from "@slotform/ui-core/roster/shared";
 import { type ReactNode, use, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
+import { routeOf } from "../../atoms/button/link.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Act, MenuEntry } from "../../lib/act.ts";
 import { useAct } from "../../lib/act.ts";
@@ -44,7 +46,7 @@ const destructiveOf = (item: MenuEntry) =>
 	"destructive" in item && item.destructive === true;
 
 function groupsOf(items: readonly MenuEntry[]) {
-	const placed = items.map((item, at) => ({ item, at }));
+	const placed = items.map((item, at) => ({ item, at, href: routeOf(item) }));
 	return [
 		{
 			kind: "acts" as const,
@@ -106,7 +108,7 @@ function rowOf(blocked: boolean, highlighted: boolean): string {
 
 function Groups(props: {
 	items: readonly MenuEntry[];
-	item: (item: MenuEntry, at: number) => ReactNode;
+	item: (item: MenuEntry, at: number, href: string | undefined) => ReactNode;
 }) {
 	return (
 		<>
@@ -118,7 +120,7 @@ function Groups(props: {
 						GROUP,
 					)}
 				>
-					{group.items.map(({ item, at }) => props.item(item, at))}
+					{group.items.map(({ item, at, href }) => props.item(item, at, href))}
 				</div>
 			))}
 		</>
@@ -129,6 +131,7 @@ export function MenuBase({
 	label,
 	title,
 	items,
+	acting: holder,
 	painted,
 	tabIndex,
 }: {
@@ -140,14 +143,17 @@ export function MenuBase({
 	items: readonly MenuEntry[];
 	/** The trigger painted inert while its data is not here. */
 	painted?: boolean;
+	acting?: Acting<number>;
 	/** `-1` where the trigger's host holds the tab stop (a tree's row); absent, the trigger keeps its own. */
 	tabIndex?: -1;
 }) {
 	const touch = useTouch();
 	const container = use(PortalContainer);
 	useQuietGuards();
-	const acting = useAct<number>("toast");
-	const pending = acting.pending !== undefined;
+	const own = useAct<number>("toast");
+	const acting = holder ?? own;
+	const pending = acting.pending !== undefined && acting.pending < items.length;
+	const disabled = acting.holds && !pending;
 	const [open, setOpen] = useState(false);
 	const [sheet] = useState(() => Drawer.createHandle<unknown>());
 	if (touch) {
@@ -161,6 +167,7 @@ export function MenuBase({
 							label={label}
 							painted={painted}
 							pending={pending}
+							disabled={disabled}
 							tabIndex={tabIndex}
 						/>
 					}
@@ -175,11 +182,11 @@ export function MenuBase({
 					<div data-nodrag="" className={cn(menu({ lines: "sheet" }), POPUP)}>
 						<Groups
 							items={items}
-							item={(item, at) =>
-								"href" in item ? (
+							item={(item, at, href) =>
+								href !== undefined ? (
 									<a
 										key={at}
-										href={item.href}
+										href={href}
 										onClick={(event) => {
 											setOpen(false);
 											follow(event);
@@ -194,7 +201,7 @@ export function MenuBase({
 										type="button"
 										aria-disabled={isBlocked(item) || undefined}
 										onClick={() => {
-											if (isBlocked(item)) return;
+											if ("href" in item || isBlocked(item)) return;
 											setOpen(false);
 											acting.attempt(at, item);
 										}}
@@ -219,6 +226,7 @@ export function MenuBase({
 						label={label}
 						painted={painted}
 						pending={pending}
+						disabled={disabled}
 						tabIndex={tabIndex}
 					/>
 				}
@@ -239,12 +247,12 @@ export function MenuBase({
 					>
 						<Groups
 							items={items}
-							item={(item, at) =>
-								"href" in item ? (
+							item={(item, at, href) =>
+								href !== undefined ? (
 									<Control.LinkItem
 										key={at}
 										label={item.label}
-										href={item.href}
+										href={href}
 										closeOnClick
 										onClick={follow}
 										className={(state) =>
@@ -257,9 +265,11 @@ export function MenuBase({
 									<Control.Item
 										key={at}
 										label={item.label}
-										onClick={() => {
-											acting.attempt(at, item);
-										}}
+										onClick={
+											"href" in item
+												? undefined
+												: () => acting.attempt(at, item)
+										}
 										disabled={isBlocked(item)}
 										className={(state) =>
 											rowOf(isBlocked(item), state.highlighted)

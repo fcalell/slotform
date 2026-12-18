@@ -10,7 +10,7 @@ Query plugin for the `slotform` framework: the api's procedures as TanStack Quer
 slotform add query
 ```
 
-It requires `api`. The consumer declares `@orpc/tanstack-query` (the plugin's `dependencies`); TanStack Query comes with the `react` plugin on the web and with native-ui on the phone, which also brings the `expo-network` that `./net` listens to.
+It requires `api`. The query plugin supplies `@orpc/tanstack-query` and `@tanstack/react-query` as app dependencies. For native provider setup and the optional network listener, see [the provider guide](./guide/provider.md).
 
 ## Guide
 

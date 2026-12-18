@@ -52,7 +52,6 @@ that needs another names it, and a missing one fails with the plugin to add:
 | `react()` | `vite()` |
 | `reactUi()` | `react()`, `vite()` |
 | `screens()` | `react()`, `api()` |
-| `nativeUi()` | `expo()`, `api()`, `query()` |
 | `auth()` | `api()`, `db()` |
 | `db()`, `node()`, `query()` | `api()` |
 | `api()` | one of `cloudflare()` or `node()`, unless its `server` option is set |

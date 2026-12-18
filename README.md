@@ -4,10 +4,10 @@ A plugin-driven TypeScript full-stack framework: Hono on Cloudflare Workers or N
 
 [![status: alpha](https://img.shields.io/badge/status-alpha-orange)](#status)
 [![npm](https://img.shields.io/npm/v/@slotform/cli?label=npm)](https://www.npmjs.com/package/@slotform/cli)
-[![license: MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
+[![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 > [!WARNING]
-> **Alpha.** Slotform is under active development. Plugin slots, generated files and CLI commands may change between minor versions; install by [the version rule](docs/procedures/publishing.md#the-version-rule) and read each release's notes before upgrading. It runs one in-repo app and three external consumers, and has no other users.
+> **Alpha.** Slotform is under active development. Plugin slots, generated files and CLI commands may change between minor versions; install by [the version rule](#the-version-rule) and read each release's notes before upgrading. The showcase runs in this repository. Verify changes in external consumers too.
 
 A project is a `slotform.config.ts`, a `domain`, a `plugins` array, and its own business logic:
 
@@ -31,7 +31,7 @@ export default defineConfig({
 });
 ```
 
-Plugins coordinate through typed slots in a dataflow graph: each plugin contributes typed values into other plugins' slots and derives values from them, and the framework resolves the graph once per command. The order of plugins in the array does not matter. Every plugin is listed explicitly; `slotform init` adds missing dependencies (picking `native-ui` also adds `expo`).
+Plugins coordinate through typed slots in a dataflow graph: each plugin contributes typed values into other plugins' slots and derives values from them, and the framework resolves the graph once per command. The order of plugins in the array does not matter. Every plugin is listed explicitly; `slotform init` adds missing dependencies (picking `react-ui` also adds `react` and `vite`).
 
 ## Quick start
 
@@ -55,7 +55,7 @@ pnpm exec slotform init my-app
 
 ## Status
 
-Slotform is alpha. This table says what the two in-repo apps exercise and what nothing does yet.
+Slotform is alpha. This table says what the in-repo showcase exercises and what nothing does yet.
 
 | Surface | State |
 |---------|-------|
@@ -63,17 +63,20 @@ Slotform is alpha. This table says what the two in-repo apps exercise and what n
 | `node` target | Exercised by one consumer outside this repo (a long-running server); no in-repo app uses it |
 | Windows | Untested |
 | Third-party plugins | Less exercised: supported by design, no known plugin outside this repo |
-| Installing from npm | Less exercised: first release (`0.1.0`) |
+| Installing from npm | Verify with the [registry smoke check](#after-publishing) |
+
+The Expo plugin generates native app infrastructure, not a component library. See [phone screens](plugins/expo/guide/add-a-phone-screen.md).
 
 ## Documentation
 
 - [`docs/product.md`](docs/product.md): what the framework is for.
+- [Roadmap](docs/roadmap.md): planned changes. The [framework review](docs/roadmaps/redesign.md) is not the installed API.
 - Each package's `README.md`: its install, guide pages and exports.
 - The guide pages, how to build on Slotform, in `packages/*/guide/` and `plugins/*/guide/`.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The repository's commands:
+Read [AGENTS.md](AGENTS.md) for the repository rules and documentation map. Use the pnpm version pinned in `package.json` (`corepack enable`), then run `pnpm install`. The repository's commands:
 
 ```bash
 pnpm check            # Type-check every package, lint (Biome) and check comments
@@ -83,10 +86,117 @@ pnpm showcase         # Build the showcase's dependencies and serve it on :3000
 
 In this repo `pnpm install` builds every package through its `prepare`, and `pnpm turbo run build` rebuilds after a source change.
 
+### Commits and pull requests
+
+- The commit scope is the package name without its scope, like `auth`: `fix(auth): reject expired codes`.
+- Add a changeset for a user-facing change with `pnpm changeset`. All `@slotform/*` packages are
+  versioned together.
+- Fill in the pull request template.
+
+By contributing you agree your contribution is licensed under the [MIT License](LICENSE).
+
 ## Security
 
-Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes. Do not open a public issue.
+Please do not open a public issue for a security problem. Report it privately through GitHub
+Security Advisories on this repository:
+
+<https://github.com/fcalell/slotform/security/advisories/new>
+
+Include the affected package and version, what an attacker can do, and steps to reproduce. You will
+get an acknowledgement, and a fix is released with an advisory crediting you unless you prefer
+otherwise.
+
+### Supported versions
+
+Slotform is pre-1.0. Only the latest published release of the `@slotform/*` packages receives fixes.
 
 ## License
 
 [MIT](LICENSE)
+
+## Consumer version move
+
+How a consumer that pinned a Slotform commit (`github:fcalell/slotform#<sha>&path:/plugins/db`) or
+links a checkout (`link:../slotform/plugins/db`) moves to a published version once the registry
+holds it. The version rule it moves onto is in
+[publishing](#the-version-rule). A pin under the old names
+(`"@fcalell/plugin-db": "github:fcalell/stack#<sha>&path:/plugins/db"`) moves its names first
+([the app's names](docs/roadmaps/consumer-migration.md#the-apps-names)); the `overrides` and `allowBuilds` entries
+of step 2 then carry `@fcalell/` and `github.com/fcalell/stack` in place of the names shown.
+
+### Version move steps
+
+1. In the consumer's `package.json`, every `@slotform/*` spec in `dependencies` and
+   `devDependencies` becomes the caret of the release:
+
+   ```diff
+   -"@slotform/db": "github:fcalell/slotform#55a1add…&path:/plugins/db",
+   +"@slotform/db": "^0.1.0",
+   ```
+
+   Each required peer of the Slotform packages goes into `dependencies` too
+   ([consumer migration](docs/roadmaps/consumer-migration.md#before-you-start), "Required peers").
+
+2. In its `pnpm-workspace.yaml`, delete what only the git route needed and keep the third-party
+   verdicts:
+   - The `overrides` entries naming `@slotform/*`;
+   - `blockExoticSubdeps: false`;
+   - The `allowBuilds` keys of the form `"@slotform/<name>@git+https://github.com/fcalell/slotform.git": true`;
+   - `childConcurrency` and `networkConcurrency`, which only the git prepares needed.
+
+   Then add `minimumReleaseAgeExclude: ["@slotform/*"]` if it is not there.
+3. Run `pnpm install`.
+4. Check that the lockfile holds no `github.com/fcalell/slotform`, `github.com/fcalell/stack` or
+   `link:` entry and one copy of each Slotform package.
+5. Run `slotform generate`, then the consumer's `pnpm check`.
+
+### After the move
+
+`pnpm update "@slotform/*"` moves every Slotform package together. A review round that fixes Slotform
+runs `slotform link <checkout>` and `slotform unlink` when it ends, and the pin moves to the next
+version.
+
+## Publishing
+
+The owner publishes the public packages to npm.
+
+### The version rule
+
+Every public package carries one version, and a release publishes all of them or none. On `0.x` a breaking change bumps the minor and everything else the patch; from `1.0.0`, semver. The bump goes through changesets: `pnpm changeset` goes with each user-facing change.
+
+### Once per machine
+
+`npm login` as the account that owns the `@slotform` scope, with two-factor on; `pnpm` forwards
+npm's one-time-password prompt.
+
+### Steps
+
+`pnpm release` (`scripts/release.ts`) is the whole release. It stops at the first step that fails,
+and running it again resumes.
+
+1. **Preflight.** On `master` with a clean tree, `git pull --ff-only`, and `npm whoami` answers.
+2. **Install.** `pnpm install --frozen-lockfile`.
+3. **Version.** With changesets pending, `changeset version` applies them and the result is
+   committed as `chore: release v<version>`. With none pending, the version the manifests hold is
+   released if npm lacks it on any public package (the first release, or a run again after a failure
+   part-way). When npm holds it on every one, the run goes straight to Record, and it stops,
+   nothing to release, once the tag `v<version>` is on origin too.
+4. **Prove**, when npm lacks the version. `pnpm turbo run build`, the one build `pnpm pack` and
+   `pnpm publish` ship (a package's `prepare` leaves a `dist/` that is there alone); `pnpm check`; then the
+   release check (`pnpm release:check`) with `--no-build`, which ends on the
+   publish dry run.
+5. **Publish**, when npm lacks the version. `pnpm -r publish --access public`, which forwards npm's
+   one-time-password prompt, goes in dependency order and skips a version npm already holds. A failure part-way (a dropped
+   connection, an expired one-time password) is resumed by running `pnpm release` again.
+6. **Record.** The annotated tag `v<version>` (`git push --follow-tags` pushes annotated tags
+   only), then `git push --follow-tags`. A failure before this step pushes nothing; a failure here
+   is finished by running `pnpm release` again.
+7. **Smoke.** It points at [After publishing](#after-publishing), which runs once the release is a
+   day old.
+
+### After publishing
+
+Once the release is a day old (pnpm refuses a version younger than its `minimumReleaseAge`, 1440
+minutes), from an empty directory, follow the [README](#quick-start)'s route: `pnpm add -D @slotform/cli`,
+then `pnpm exec slotform init my-app`, which must install, generate and finish. A bad release is never
+unpublished; the next patch fixes it.

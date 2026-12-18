@@ -1,7 +1,7 @@
 # Signing in on the phone
 
 The phone signs in against the same worker as the web, through `@slotform/auth/expo`. The
-server side is one option; the client is a scaffolded file; a screen calls one helper per way of
+server side is one option; the app supplies the client; a screen calls one helper per way of
 signing in.
 
 ## The server
@@ -9,19 +9,13 @@ signing in.
 `auth({ expo: true })` adds Better Auth's Expo plugin to the worker, trusts the app's deep-link
 scheme (`<scheme>://` and `<scheme>://*`) and sets the session cookies to `sameSite: "none"`,
 since a phone client is always cross-site. The scheme is the one the app config registers:
-`expo({ scheme })`, by default the slug of `app.name`.
+`expo({ scheme })`, by default the slug of `app.name`. In a separate server project without the Expo plugin, set `auth({ expo: { scheme } })` to match the phone app.
 
 ## The client
 
-`nativeUi()` scaffolds `src/lib/auth.ts` once, and the generated entry wraps the app in
-`AuthProvider` with it, from `node_modules/@slotform/native-ui/templates/lib-auth.ts`: a
-`createAuthClient` from `@slotform/auth/expo` over `expo-secure-store`.
+Create the client in the app with `createAuthClient` from `@slotform/auth/expo`. Pass `baseURL`, the registered `scheme`, a compatible `storage` adapter and the worker's `cookiePrefix`. Mount `AuthProvider` from the same package with that client above the sign-in screens. The Expo plugin does not scaffold the auth client or mount the provider.
 
-Keep `scheme` and `cookiePrefix` imported from `.slotform/native-auth.ts`: it holds the scheme the app
-config carries and the prefix the worker sets its cookies under. The client keeps only the
-cookies under that prefix, so a hand-typed one that differs drops every session, silently, and
-the app reads as signed out. `baseURL` is the worker's origin, the same `EXPO_PUBLIC_API_URL` as
-[the API client](./api-client.md). It may be a function, `baseURL: () => server.url`, for an app
+Match the worker's cookie prefix exactly or the app may appear signed out. Use the same worker origin as [the API client](./api-client.md). It may be a function, `baseURL: () => server.url`, for an app
 whose server is chosen while it runs: the client you hold stands in for the one built for the
 address now, and builds a new one (with no session) when the address moves. Sign out of the old
 server first.
@@ -48,5 +42,4 @@ an app imports it only with that module installed and listed in `expo({ configPl
 development build ([builds](./builds.md)); an app on the browser flow imports neither and installs
 neither.
 
-Which providers the worker accepts is the server's `socialProviders`. The code step draws with code
-`Input` in the step's field, and its look is the voice page's (ui-core's `guide/voice.md`).
+Which providers the worker accepts is the server's `socialProviders`. The app supplies the code input and sign-in screen.

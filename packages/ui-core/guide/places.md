@@ -1,9 +1,6 @@
 # Places and Panes
 
-A screen stands in a place, and a place holds `Pane`s of two kinds. This page holds what both
-platforms share about the kinds, the place's title and the `PlaceSpec` that names a place; how a
-platform lays its Panes out is its own guide: the web's `shell.md` and `pane.md`, the phone's
-`node_modules/@slotform/native-ui/guide/panes.md`.
+A screen stands in a place, and a place holds `Pane`s of two kinds. See `node_modules/@slotform/react-ui/guide/shell.md` and `node_modules/@slotform/react-ui/guide/pane.md` for the web layout.
 
 ## Two kinds of Pane
 
@@ -47,8 +44,7 @@ A place the `Shell` lists is a `PlaceSpec` from `@slotform/ui-core/descriptors`:
 `selector()` mutation takes whole. A place belongs to a group by standing in the group's `places`
 (the web `shell.md`); a group's `places` and a switcher's `options` are constants or selections. A
 branch is a place of its own (route, count, `drop`) and nests to any depth. The web sidebar draws
-the tree; the phone's tab bar draws the top level, and its rules page says how a nested place is
-reached there.
+the tree.
 
 ```tsx
 const places: PlaceSpec[] = [

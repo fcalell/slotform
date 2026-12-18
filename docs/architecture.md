@@ -1,0 +1,29 @@
+# Slotform architecture
+
+The CLI owns the lifecycle and resolves the typed slot graph for each command. A plugin owns its contributions and generated artifacts. The graph orders dependencies instead of relying on plugin array order. The same mechanism supports built-in and external plugins. Coordination through incidental mutable state is invisible to the graph.
+
+## Generation and target lifetimes
+
+Server and client code share generated facts, including procedure input schemas and scope keys. Stale generation can look like missing scope or a form that no longer matches the server. Linked packages also need a coherent dependency graph: duplicate plugin instances can separate a contribution from its reader. A linked checkout and a packaged consumer exercise different failure modes.
+
+Workers and long-running Node services share contracts, not process lifetimes. Node records the cleanup returned by successful service starts. It cannot infer cleanup for resources allocated before a service fails to return. A listening server does not prove a development database was initialized before the first service write. See [integration findings](discovery/redesign/integration.md).
+
+Expo generates app configuration, route types and an entry when routing is enabled. Its API template is a starting point owned by the app. The web provider contribution does not mount providers on the phone. The native app owns its components, provider setup and response to an outdated build. See [phone setup](../plugins/expo/guide/add-a-phone-screen.md).
+
+## Scope and reads
+
+The route resolves scope identifiers. Generated procedure metadata tells the binding which identity to add to a call. Keeping that identity in the input also keeps it in the cache key. Calls outside the boundary need explicit scope. A visible route or a cache hit is not a server authorization check.
+
+The current UI core React hooks observe TanStack Query directly. The query provider supplies the client and plain runtime functions, not hooks passed around as values. This avoids a second observer contract, but replacing the observer would affect UI core. Dependency metadata drives refresh. A derived selection is a projection, not a separate source of truth. The [operation design](design/operations.md) describes the target consumer boundary, not the current export surface.
+
+## UI ownership
+
+A consumer places a collection or form. Its rows and fields are descriptors. Hosts can window, align and render loading states without creating a second public component for every internal part. The trade-off is that an internal part is exercised through its host, and a loading placeholder cannot know every detail of future data.
+
+A form derives controls, optionality and enum values from the generated procedure schema. The application supplies missing semantics and choices that depend on the draft. A hidden identifier and an editable field are different sources for the same submitted object. The server still validates it.
+
+Current acts carry confirmation and completion behavior. A sheet mounted in the root outlet owns live state and reads. Passing a frozen set of props captured at activation would lose subsequent selections and updates. Hosts still differ in how they interpret actions. See the [component evidence](discovery/redesign/components.md#engineering-findings).
+
+Drag state outlives a virtualized row. The selection can represent a query, not only visible identifiers. A named drop target gives keyboard users an alternative. Movement can be shown immediately and reconciled with the next read. Navigation and list changes avoid whole-view transitions that block input while a snapshot animates.
+
+The shell's persistent region is independent of audio. The application connects an output and mounts the player controls. This keeps listeners and platform audio dependencies out of apps that do not play media. The shared player supports one output per page. Route-local controls do not have the same lifetime as the shell.

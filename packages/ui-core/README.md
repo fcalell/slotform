@@ -1,19 +1,14 @@
 # @slotform/ui-core
 
-The design system both Slotform UI plugins render from: one closed token contract, the approved
-foundations sheet as data behind six knobs, the words the molecules speak, the platform-invariant
-variant matrices, the roster every component and its props are pinned to, and the laws that say
-which token to pick. The contract subpaths export build-time data only, so each plugin renders its
-own CSS from the same records and ui-core stays framework-free outside `react/*`. One subpath is Node-only:
-`./manifest`, the guide pages the UI plugins index.
+The design system behind Slotform’s web components. It supplies tokens, words, component descriptors, layout rules and React bindings. The Expo plugin does not include a native renderer.
 
 ## Install
 
 ```bash
-slotform add react-ui   # or: slotform add native-ui
+slotform add react-ui
 ```
 
-Either plugin depends on `@slotform/ui-core`; to import its subpaths directly, `pnpm add @slotform/ui-core`.
+`@slotform/react-ui` depends on `@slotform/ui-core`; to import its subpaths directly, `pnpm add @slotform/ui-core`.
 
 The subpaths:
 
@@ -48,7 +43,7 @@ The subpaths:
 - `@slotform/ui-core/scope`: the route's registered scope (`registerScope`, `releaseScope`, `registeredScope`, `ScopeIds`) and `mergeScope`.
 - `@slotform/ui-core/listen`: `QueryListeners`, the shape of the query provider's `listen`.
 - `@slotform/ui-core/react/port`, `/react/read`, `/react/acts`, `/react/form`, `/react/scope` (React and TanStack Query, optional peers): the read hooks (`useSelections`, `useFrameRead`, `useWindow`, `useNextPage`, `useDraft`, `useAttempt`, ...), which observe a read's query through TanStack Query (its options are `ReadOptions`, its answer `ReadAnswer`, both TanStack's types), `createActs` (a platform's `useAct` and `useHeldDraft` over its `ActPlatform`, with `Acting` and `Attemptable`), `useOffer`, `useOffers` and `useMoreMenu` (an act, a bar's acts or a more menu as a region takes them, each painting while its read waits and ending blocked once it ended), `useFormModel` (a form's model over its procedure, `FormModel` with each field's `FieldModel`, read from `FormModelProps`), `FrameHolds`, `ScopeBoundary`, and `ReadPort`, the plain functions a binding (`@slotform/query`) provides the components through. A component asks the port to say whether a fetch is the next page's, to retry a read, to load a window's pages or wait for fetches to settle, to run an act and carry the binding's context into a portal, to word a failed act (its refusal sentence, whether it retries, its schema issues), to give a procedure's schema, to answer whether the caller may do an action, and to warm a route's reads. With no `QueryProvider` above, the first read hook throws TanStack Query's missing-client error, an act runs as it is, and a port function that needs the client throws naming `QueryProvider`.
-- `@slotform/ui-core/react/words`, `/react/clock`, `/react/arrive`, `/react/reason`, `/react/touched`, `/react/confirm`, `/react/sheets`, `/react/frame`, `/react/field` (React, an optional peer): what both UI plugins' components share over React alone: the words (`WordsProvider`, `useWords`), the one coarse clock (`useClock`, `usePending`), a list's arrivals (`useArrivals`, `useDrawn`), a blocked act's reason host and press (`ReasonHostContext`, `usePressed`, `useReasonShown`), a form's or sheet's touched state (`TouchedContext`, `useTouched`, `useTouchState`, `usePageTurn`), the decision queue (`confirm`, `ask`, `askDiscard`, `dismissConfirmation`, `useConfirmations`), what a sheet outlet draws (`useDrawnSheets`, and `OpenedSheet`, the sheet a subtree stands in, which an act's `close` closes), `ShellHome`, and the field contexts `FieldDisabled` and `FieldOwned`.
+- `@slotform/ui-core/react/words`, `/react/clock`, `/react/arrive`, `/react/reason`, `/react/touched`, `/react/confirm`, `/react/sheets`, `/react/frame`, `/react/field` (React, an optional peer): shared React behavior: the words (`WordsProvider`, `useWords`), the one coarse clock (`useClock`, `usePending`), a list's arrivals (`useArrivals`, `useDrawn`), a blocked act's reason host and press (`ReasonHostContext`, `usePressed`, `useReasonShown`), a form's or sheet's touched state (`TouchedContext`, `useTouched`, `useTouchState`, `usePageTurn`), the decision queue (`confirm`, `ask`, `askDiscard`, `dismissConfirmation`, `useConfirmations`), what a sheet outlet draws (`useDrawnSheets`, and `OpenedSheet`, the sheet a subtree stands in, which an act's `close` closes), `ShellHome`, and the field contexts `FieldDisabled` and `FieldOwned`.
 - `@slotform/ui-core/same-by`: `sameBy`, a collection row's `memo` comparison (its item by value, the other props by identity), free of any framework.
 - `@slotform/ui-core/paint`: what a part draws while its data is not here, free of any framework:
   `paintText` (deterministic filler of a role's length), `painting` (a region over a painted item, a
@@ -72,14 +67,14 @@ The subpaths:
   file's size in the viewer's language.
 - `@slotform/ui-core/commit`: `commitMoment()`, when a typing control's value is final: on
   leaving the field or Enter, only when it changed since focus, Escape restoring the value at
-  focus, and ending the edit. Both plugins' `Input` drive their `onCommit` with it.
+  focus, and ending the edit. `Input` drives `onCommit` with it.
 - `@slotform/ui-core/reason`: `pressStands(blocked, pressedUnder)`, whether a blocked act's press
   still shows its reason: a press is kept as the reason it came under and stands while the act
   is blocked by that reason, so unblocking or a different reason forgets it in render.
 - `@slotform/ui-core/leave`: `createLeave()`, whether leaving a form asks: the form's edit by value writes it (a
   value put back un-edits it), the filled act's press clears the edit while the act runs (`run`; a rejection puts it back), and a leave
-  attempt asks once while the form stands edited. Both plugins' forms drive it.
-- `@slotform/ui-core/form`: what a `Form` is made of on both platforms: the `FieldSpec`, `FormFields`,
+  attempt asks once while the form stands edited.
+- `@slotform/ui-core/form`: what a `Form` is made of: the `FieldSpec`, `FormFields`,
   `MergedInput`, `FormGroupOf`, `Can` and `FormSubmit` types, `pathOf` (a procedure's dotted path, from its mutation key), `formInput` (a
   procedure's input as one object, a union of objects merged) with `standsUnder` (whether a key only some of the union's members have stands under
   the draft), and the derivation of a field from a procedure's input JSON Schema
@@ -92,14 +87,13 @@ The subpaths:
   addresses carrying each parameter, a hash to the address carrying it), and `placeAt(places, at)`,
   the route of the place that owns the address: of the places that hold it, the longest pathname,
   then the most query parameters, the root `/` holding every address so it owns what no other
-  place claims. Both Shells select by `placeAt`; the rows use `isCurrent`. Places nest
+  place claims. The Shell selects by `placeAt`; the rows use `isCurrent`. Places nest
   (`PlaceSpec.children`): `flatPlaces(places)` lists a tree's places, each before its children, for
   `placeAt`; `placeTrail(places, at)` the routes from the top-level place down to the owner of the
   address; `placesFolded(places, chosen, trail)` the branches a sidebar draws folded (the viewer's
   choice by route, else open on the current path).
 - `@slotform/ui-core/format`: `formatterFor(kind, lang, options)`, the platform's `Intl` number,
-  date and relative-time formatters, built once per kind, language and options; every formatter
-  both plugins use comes from it, and `initials(name)`, the letters an avatar draws without its
+  date and relative-time formatters, built once per kind, language and options; and `initials(name)`, the letters an avatar draws without its
   image.
 - `@slotform/ui-core/chart`: what a `BarChart` decides before it draws: `chartScale(peaks, figures)`,
   its axis step, band count and top over a floor of zero (four even bands, or a step of 1 over the
@@ -114,7 +108,7 @@ The subpaths:
 - `@slotform/ui-core/clock`: what a clock-read part draws, as functions of its times and now:
   `timeLeft`, `trackTime` (a time as `3:07`), a `PendingAttempt` with `pendingAttempt` and `pendingShare` (a `Banner` with `until`'s clock
   and fill), and an ISO moment's age: `ageOf` (its value and unit), `ageWords` (long) and `ageShort`
-  (a row's "2 min"). Both plugins tick `now` from one shared clock.
+  (a row's "2 min"). Components tick `now` from one shared clock.
 - `@slotform/ui-core/roster`: the component roster as data (`STATES`,
   `rosterEntries(platform?)`): the layer, prop names, drawn class sets, moves, states and
   platforms of every component the plugins ship.
@@ -139,13 +133,13 @@ The subpaths:
 - `@slotform/ui-core/drag`: drag and drop, free of any framework: when a press becomes a drag (`pressed`), which side of a row a pointer is on (`sideOf`), where a move lands (`movedTo`, `moveOf`, `stepOf`, `moveEntry`), how deep a drag stands in a scroller's edge band and the distance a frame carries it there (`edgeDepth`, `edgeSpeed`), the band's entry and steps (`bandAt`) and the drop a drag is accepted by (`accepts`).
 - `@slotform/ui-core/waveform`: a waveform's arithmetic: the peaks reduced to columns (`columnCount`, `columns`), each column's box and the playhead's place (`columnBoxes`, `headAt`, `COLUMN`), the moment a pointer or key names (`momentAt`, `seekKey`, `shareOf`) and the keyboard's steps (`SEEK`).
 - `@slotform/ui-core/player`: the audio player's rules, free of the sound: `createPlayer` over a `PlayerHost`, the store an app connects its `Engine` to (the `Engine` makes the `Output`), `windowQueue`, `keyOf`, `neighbour` and `shortcut`, with `QueueProvider` and the player's types.
-- `@slotform/ui-core/qr`: `qrModules`, a QR code's modules as one SVG path, so both platforms draw the same code, or none for a text no version holds.
+- `@slotform/ui-core/qr`: `qrModules`, a QR code's modules as one SVG path, or none for a text no version holds.
 - `@slotform/ui-core/manifest`: `uiCoreGuide`, the package's `guide/` pages with their load
-  triggers, which react-ui and native-ui contribute to `cliSlots.guide`.
+  triggers, which react-ui contributes to `cliSlots.guide`.
 
 The package's `guide/` is how to design on it: the screen recipe (`screen.md`), the voice (`voice.md`:
 the anchor, its pinned screens and the floors, with the decisions on its `face-*.md` pages), and the rules and
-shapes both platforms' screens follow, one page per topic: `places.md`, `controls.md`, `pictures.md`,
+shapes web screens follow, one page per topic: `places.md`, `controls.md`, `pictures.md`,
 `tone.md`, `acts.md`, `sheets.md`, `links.md`, `forms.md`, `rows.md`, `facts.md`, `frames.md`,
 `waiting.md` and `words.md`.
 

@@ -32,7 +32,7 @@ import type { ActionBarProps } from "./index.tsx";
 
 const BAR = "@container/acts flex flex-col w-full";
 const ACTS =
-	"flex flex-wrap items-center justify-end min-w-0 acts-stacked:flex-col-reverse acts-stacked:items-stretch acts-stacked:*:w-full";
+	"flex flex-wrap items-center justify-end min-w-0 acts-stacked:flex-col acts-stacked:items-stretch acts-stacked:*:w-full";
 const LINE = "text-end acts-stacked:text-start";
 
 const HOLD = "relative self-stretch";
@@ -65,9 +65,14 @@ interface ActionBarInternal {
 	onBlocked?: () => void;
 }
 
-function AllAct(props: { label: string; onAct: () => void }) {
+function AllAct(props: { label: string; onAct: () => void; pending: boolean }) {
 	return (
-		<BaseButton onClick={props.onAct} className={cn(ACTION_BAR_ALL, ALL)}>
+		<BaseButton
+			disabled={props.pending}
+			focusableWhenDisabled
+			onClick={props.onAct}
+			className={cn(ACTION_BAR_ALL, ALL)}
+		>
 			<span className={cn(text({ role: "meta" }), ALL_LABEL)}>
 				{props.label}
 			</span>
@@ -75,7 +80,7 @@ function AllAct(props: { label: string; onAct: () => void }) {
 	);
 }
 
-function Count({ chosen }: { chosen: ChosenCount }) {
+function Count({ chosen, pending }: { chosen: ChosenCount; pending: boolean }) {
 	const words = useWords();
 	const { onAll } = chosen;
 	const counts = {
@@ -92,10 +97,15 @@ function Count({ chosen }: { chosen: ChosenCount }) {
 				{said}
 			</span>
 			{onAll && chosen.count < chosen.of ? (
-				<AllAct label={words.chooseAll} onAct={() => onAll(true)} />
+				<AllAct
+					pending={pending}
+					label={words.chooseAll}
+					onAct={() => onAll(true)}
+				/>
 			) : null}
 			{onAll && chosen.count > 0 ? (
 				<IconButtonBase
+					disabled={pending}
 					icon="X"
 					label={words.chooseNone}
 					onClick={() => onAll(false)}
@@ -159,7 +169,7 @@ export function ActionBarBase({
 		const running = acting.pending === at;
 		if (act === undefined)
 			return <ActFace key={at} act={act} kind={kindOf({}, last)} />;
-		const href = routeOf(act);
+		const href = acting.holds ? undefined : routeOf(act);
 		if (href !== undefined)
 			return (
 				<ButtonLink
@@ -205,6 +215,7 @@ export function ActionBarBase({
 		<div className={cn(ACTION_BAR_ACTS, CHOSEN_ACTS)}>
 			{folded.length > 0 ? (
 				<MenuBase
+					acting={acting}
 					label={words.more}
 					title={words.more}
 					items={items}
@@ -218,7 +229,7 @@ export function ActionBarBase({
 		<div className={cn(ACTION_BAR, BAR, chosen && ACTION_BAR_CHOSEN_COLUMN)}>
 			{chosen ? (
 				<div className={cn(ACTION_BAR_CHOSEN, SELECTION)}>
-					<Count chosen={chosen} />
+					<Count chosen={chosen} pending={acting.holds} />
 					{chose(ghost)}
 				</div>
 			) : (

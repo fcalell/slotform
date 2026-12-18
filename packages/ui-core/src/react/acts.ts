@@ -1,6 +1,7 @@
 import { use, useRef, useState } from "react";
 import {
 	type AttemptState,
+	afterRun,
 	drew,
 	isPlaced,
 	isThenable,
@@ -22,10 +23,10 @@ import {
 } from "../read.ts";
 import { pressStands } from "../reason.ts";
 import { closeSheet, openSheet } from "../sheets.ts";
-import type { Tone, Words } from "../tokens.ts";
+import type { Tone } from "../tokens.ts";
 import { ask } from "./confirm.ts";
 import { failedSentence } from "./failed.ts";
-import { type ReadPort, usePort } from "./port.ts";
+import { usePort } from "./port.ts";
 import { useDrawsFailure, useSelections } from "./read.ts";
 import { usePressed } from "./reason.ts";
 import { OpenedSheet } from "./sheets.ts";
@@ -56,7 +57,7 @@ function draftFor<T>(
 
 export function useDraft<T>(
 	value: Datum<T>,
-	failed: (error: unknown, again: () => unknown) => void,
+	failed: (error: unknown) => void,
 ): Draft<T> {
 	const port = usePort();
 	const [drawn] = useSelections([value] as const);
@@ -85,7 +86,7 @@ export function useDraft<T>(
 			rollback: (error) => {
 				setHeld(null);
 				drew(error);
-				failed(error, () => change(next, save));
+				failed(error);
 			},
 		});
 		return Promise.resolve(saving).then(
@@ -206,26 +207,13 @@ export function createActs(platform: ActPlatform): {
 	useAct: <K = true>(where: "line" | "toast") => Acting<K>;
 	useHeldDraft: <T>(value: Datum<T>) => Draft<T>;
 } {
-	function failedToast(
-		port: ReadPort,
-		words: Words,
-		error: unknown,
-		again: () => unknown,
-	) {
-		platform.toast(failedSentence(port, words, error), {
-			tone: "failed",
-			act: port.retries(error)
-				? { label: words.retry, onAct: again }
-				: undefined,
-		});
-	}
-
 	function useAct<K = true>(where: "line" | "toast"): Acting<K> {
 		const port = usePort();
 		const words = useWords();
 		const attempt = useAttempt<K>();
 		const sheet = use(OpenedSheet);
 		const { pending, failure } = attempt;
+		const occupied = useRef(false);
 		const work = (act: Attemptable): unknown => {
 			const result = act.onAct?.();
 			const finish = () => {
@@ -242,19 +230,17 @@ export function createActs(platform: ActPlatform): {
 				return value;
 			});
 		};
-		const go = (key: K, act: Attemptable) => {
+		const go = (act: Attemptable) => {
 			if (act.sheet) {
 				openSheet(act.sheet);
 				return;
 			}
-			attempt.attempt(key, () => {
-				const result = work(act);
-				if (where === "line" || !isThenable(result)) return result;
-				return Promise.resolve(result).catch((error: unknown) => {
-					drew(error);
-					if (isPlaced(error)) return;
-					failedToast(port, words, error, () => work(act));
-				});
+			const result = work(act);
+			if (where === "line" || !isThenable(result)) return result;
+			return Promise.resolve(result).catch((error: unknown) => {
+				drew(error);
+				if (isPlaced(error)) return;
+				platform.toast(failedSentence(port, words, error), { tone: "failed" });
 			});
 		};
 		return {
@@ -265,16 +251,25 @@ export function createActs(platform: ActPlatform): {
 					? failedSentence(port, words, failure.error)
 					: undefined,
 			attempt: (key, act) => {
-				if (!act.confirm) return go(key, act);
-				ask({
-					...act.confirm,
-					act: {
-						label: act.label ?? words.done,
-						destructive: act.destructive,
-					},
-				}).then((taken) => {
-					if (taken) go(key, act);
-				});
+				if (occupied.current) return;
+				occupied.current = true;
+				attempt.attempt(key, () =>
+					afterRun(
+						() => {
+							if (!act.confirm) return go(act);
+							return ask({
+								...act.confirm,
+								act: {
+									label: act.label ?? words.done,
+									destructive: act.destructive,
+								},
+							}).then((taken) => (taken ? go(act) : undefined));
+						},
+						() => {
+							occupied.current = false;
+						},
+					),
+				);
 			},
 		};
 	}
@@ -282,8 +277,8 @@ export function createActs(platform: ActPlatform): {
 	function useHeldDraft<T>(value: Datum<T>): Draft<T> {
 		const port = usePort();
 		const words = useWords();
-		const draft = useDraft(value, (error, again) =>
-			failedToast(port, words, error, again),
+		const draft = useDraft(value, (error) =>
+			platform.toast(failedSentence(port, words, error), { tone: "failed" }),
 		);
 		const reason = endedReason(words, draft.endedBy);
 		const [saidUnder, setSaid] = useState<string>();

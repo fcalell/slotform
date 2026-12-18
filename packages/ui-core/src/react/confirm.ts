@@ -20,7 +20,7 @@ export interface Question extends Decision {
 }
 
 export function ask(question: Question): Promise<boolean> {
-	if (queue.entries.size === 0) return Promise.resolve(true);
+	if (queue.entries.size === 0) return Promise.resolve(false);
 	return new Promise((resolve) => {
 		let taken = false;
 		const id = confirm({

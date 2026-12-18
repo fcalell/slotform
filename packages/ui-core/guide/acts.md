@@ -16,9 +16,7 @@ never `mutate()`. The act renderer holds the attempt, so the app passes no `load
 - a host takes over its acts' attempt: a form's or sheet's bar pends one act and the rest stand
   inert;
 - a rejection is drawn by the host, in its line (a bar's line, a `Sheet`'s, a standing `Button`'s
-  under itself) and otherwise in a failed toast whose Retry runs the whole act again. A refusal the
-  server answered (a 4xx other than 408 and 429, `retries(error)` false) draws no Retry, as the same
-  act would be refused again. The sentence is `refusal(error)` from `@slotform/query/acts`,
+  under itself) and otherwise in a failed toast. A callback is not safe to replay just because its error looks transient. The sentence is `refusal(error)` from `@slotform/query/acts`,
   else "That didn't go through." (`words.actFailed`). `.catch` nothing: a handler that catches a
   rejection to toast it draws it twice;
 - an act pressed with no connection is refused at the press: it rejects with `Unreached`, nothing is
@@ -30,7 +28,7 @@ never `mutate()`. The act renderer holds the attempt, so the app passes no `load
 An `Act` carries, beside its `label` and `onAct`:
 
 - `confirm: { title, sentence }` is asked first, as a decision over the page whose act wears the
-  act's own `label` and `destructive`; declined, nothing runs. The app calls no `confirm()` or `ask()`
+  act's own `label` and `destructive`; declined or unavailable, nothing runs. The app calls no `confirm()` or `ask()`
   for an act it draws (`confirm()` stays for a decision no act starts).
 - `done: "Saved"` is a sentence toasted once `onAct` resolves; a rejection toasts the error's
   sentence as a failed toast, as it does without it. `toast()` is for what no act started.
@@ -69,5 +67,4 @@ The order is fixed: confirm, run, toast, close, go. Every host that draws an act
 sheet's bar, a `Section`'s head, band, rows and empty shape, a `Pane`'s bar, a `Banner`, a `Toast`, a
 menu, an `Input`'s or `Picker`'s act, a `Sheet`'s submit) runs it, so the sequence is the same
 wherever the act stands. An act that needs another order (a toast before a confirm, two sheets) has
-no form: file the shortfall (`node_modules/@slotform/cli/guide/shortfall.md`), hand-wire nothing. A
-retry after a failure runs the work again (`onAct`, `done`, `close`, `to`), not the confirm.
+no form: file the shortfall (`node_modules/@slotform/cli/guide/shortfall.md`), hand-wire nothing. A new press after failure asks for confirmation again.

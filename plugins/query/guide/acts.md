@@ -12,8 +12,7 @@ const add = {
 };
 ```
 
-- Return `mutateAsync`'s promise, never `mutate()`, and `.catch` nothing. `retries(error)` decides
-  the toast's Retry: a refusal the server answered and an out connection (`Unreached`) have none.
+- Return `mutateAsync`'s promise, never `mutate()`, and `.catch` nothing. An error alone cannot establish that the callback is safe to repeat.
 - The sentence is `refusal(error)` from `@slotform/query/acts`, else the generic one.
   `refusal` is an `ORPCError`'s own message, capitalised and stopped, for any 4xx
   whose message is neither blank nor the code's stock text, so a 403's or a 404's message is a
@@ -51,10 +50,9 @@ promise, the newest attempt counting alone.
 returns a promise:
 
 ```tsx
-const draft = useDraft(notify, (error, again) =>
+const draft = useDraft(notify, (error) =>
   toast(refusal(error) ?? "Not saved.", {
     tone: "failed",
-    act: retries(error) ? { label: "Retry", onAct: again } : undefined,
   }),
 );
 <input type="checkbox" checked={draft.value} disabled={draft.painted}
@@ -64,12 +62,11 @@ const draft = useDraft(notify, (error, again) =>
 While a save pends the draft holds `next`. Each change supersedes the one before and only the
 latest's outcome counts: resolved, the hold waits for the refetch the write started, then follows
 its datum unless it was edited since; rejected, it falls back to the datum and `failed` hears the
-error with `again`, a way to save the same value. `change` returns the save's promise (never rejecting, since `failed` draws the
-rejection), so an act that saves again holds the attempt. react-ui and native-ui's controls do all of
+error. `change` returns the save's promise (never rejecting, since `failed` draws the
+rejection), so an act that saves again holds the attempt. The web controls handle all of
 this: hand one the promise from `onChange`, or from `onCommit` for an `Input` or
 `Slider`. A form field hosts its control's save: the field holds the draft and a refusal draws in
-the field's own line. A control standing alone holds its own draft and a rejection is a toast with
-Retry. Two saves in flight can reach the server out of order; a mutation that cares gives
+the field's own line. A control standing alone holds its own draft and a rejection is a toast. Two saves in flight can reach the server out of order; a mutation that cares gives
 itself a `scope`.
 
-**Check:** `pnpm check` passes, and under `pnpm dev` a refused act shows its sentence and Retry.
+**Check:** `pnpm check` passes, and under `pnpm dev` a refused act shows its sentence without replaying the callback.

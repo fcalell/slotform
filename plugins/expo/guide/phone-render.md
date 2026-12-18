@@ -2,7 +2,7 @@
 
 The phone app renders on an Android emulator for the design critique, driven by Maestro. It
 needs x86_64 Linux with `/dev/kvm`, and runs a debug build of the app that loads its JavaScript
-from `slotform expo dev`. Expo Go cannot run the native roster, so the build is the app's own.
+from `slotform expo dev`. Use the app's own build and [native components](./add-a-phone-screen.md).
 [Capture a phone screen](./phone-capture.md) drives the running app.
 
 ## The shell

@@ -86,7 +86,7 @@ export function IconButtonBase({
 				{...handed}
 				aria-label={label}
 				aria-busy={pending || undefined}
-				aria-disabled={blocked || undefined}
+				aria-disabled={disabled || blocked || undefined}
 				inert={painted || undefined}
 				disabled={disabled}
 				focusableWhenDisabled

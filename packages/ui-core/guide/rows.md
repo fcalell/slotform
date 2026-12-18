@@ -2,9 +2,7 @@
 
 A collection takes its rows as data: a `Section`'s `items` are `Row`s built from the records by one
 `toRow` function, and nothing public draws a single row. `Row`, `RowItem`, `FileItem` and `Lock` are
-`@slotform/ui-core/descriptors`; each platform's `components/section` exports `Row` widened to its
-`Datum`s. What a row says of itself is [facts](./facts.md); how a platform lays a row out is its own guide:
-the web's `section.md`, the phone's `node_modules/@slotform/native-ui/guide/rows.md`.
+`@slotform/ui-core/descriptors`; the web `components/section` exports `Row` widened to its `Datum`s. See [facts](./facts.md) for row content and `node_modules/@slotform/react-ui/guide/section.md` for layout.
 
 ## Collections take data
 
@@ -44,7 +42,7 @@ selection.
 | `title` | what the row names (`RowTitle`), truncating unless `wrap`: words or runs (a `{ code }` run bare in the mono, a `{ quoted }` run in typographic quotes, a `{ strong }` run at 500); `{ code, copy: true }`, a copyable identifier in the mono with its copy act; `{ absent }`, the word for no value ("None", "Any") in the meta ink; or a `StatusMark`, its tone's mark and word plain at the title's start |
 | `facts` | what the row says of itself, one badge each ([facts](./facts.md)) |
 | `line` | the one sentence under the title, runs that wrap whole |
-| `trailing` | a value in the end group: `{ age, beside? }` (an ISO moment, worded short and ticking; `beside` a short value beside it, a size or a cost, whole or gone with it), `{ count }` or `{ value }` (a word, whole or gone on the web, whole on the phone) |
+| `trailing` | a value in the end group: `{ age, beside? }` (an ISO moment, worded short and ticking; `beside` a short value beside it, a size or a cost, whole or gone with it), `{ count }` or `{ value }` (a word, whole or gone) |
 | `lock` | why the row cannot change here, a phrase or `{ reason, href }` ([the lock](./facts.md#the-lock)) |
 | `progress` | `{ value, max }`: a running task's bar ([progress](#a-running-tasks-progress)) |
 | `dim` | the row stands off a highlighted path: its title in the meta ink, still a hit |

@@ -1,14 +1,11 @@
 # Controls
 
-Both platforms draw every act with one `Button`, every typed or picked value with one `Input` and
-every boolean with one `Switch`, and every control is a field that takes its `label`. Each
-control's props are the platform's controls page (`node_modules/@slotform/react-ui/guide/controls.md`,
-`node_modules/@slotform/native-ui/guide/controls.md`).
+On the web, use `Button` for actions, `Input` for typed values and `Switch` for booleans. See `node_modules/@slotform/react-ui/guide/controls.md` for props.
 
 ## One `Button`, one `Input`, one `Switch`
 
 A `Button` is every act: labelled it runs `onAct`; with an `href` it is a link (in accent ink with
-no other look given, `fit="inline"` for a run of a line of text); with `glyph` it is the icon alone,
+no other look given, inline inside `Text`); with `glyph` it is the icon alone,
 its `label` the accessible name and, on a pointer, the tooltip.
 
 An `Input` is every typed or picked value, chosen by `kind`: a line of text (`text`, the default,

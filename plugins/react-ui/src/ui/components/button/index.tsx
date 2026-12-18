@@ -1,7 +1,7 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { Act as ActData, IconName } from "@slotform/ui-core/descriptors";
 import { useOffer } from "@slotform/ui-core/react/acts";
-import { ReasonHostContext } from "@slotform/ui-core/react/reason";
+import { ReasonHostContext, usePressed } from "@slotform/ui-core/react/reason";
 import type { Datum } from "@slotform/ui-core/read";
 import {
 	type ButtonAct,
@@ -15,6 +15,8 @@ import {
 	PaintedAct,
 } from "../../atoms/button/glyph.tsx";
 import { ButtonLink, TEXT_PRESS } from "../../atoms/button/link.tsx";
+import { InlineAction } from "../../atoms/button/look.ts";
+import { CountBase } from "../../atoms/count/base.tsx";
 import { useAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { ButtonBase } from "./base.tsx";
@@ -35,8 +37,8 @@ interface Wired
 export interface ButtonAttemptProps extends Wired {
 	/** The act's kind: the accent fill (`primary`, the default), the danger fill, a hairline, the hairline in danger ink, or quiet words in the meta ink. */
 	act?: ButtonAct;
-	/** What it sits in: a body (the default), full width under a field, or `inline`, underlined words inside a sentence after its caption ("Didn't get the code? Resend"). */
-	fit?: ButtonFit | "inline";
+	/** What it sits in: a body (the default), full width under a field. */
+	fit?: ButtonFit;
 	/** A glyph before the label, in the label's ink. */
 	icon?: IconName;
 	/** A number after the label, in the label's ink. */
@@ -70,8 +72,8 @@ export interface ButtonGlyphProps extends Wired {
 export interface ButtonRouteProps extends Named {
 	/** Without an `act` the anchor is accent ink in the type of the line it sits in; with one, it takes that act's look. */
 	act?: ButtonAct;
-	/** On its own at the target height (the default), or `inline`, inside a line of text and underlined at rest. */
-	fit?: ButtonFit | "inline";
+	/** The target size outside text. */
+	fit?: ButtonFit;
 	/** A glyph before the label, in an act's look. */
 	icon?: IconName;
 	/** Where it goes: a route of the app or an external URL. */
@@ -104,6 +106,12 @@ interface Shown {
 
 /** An act: a labelled one that runs (it holds its own attempt, and draws a rejection in a line under itself), the same with an `href` as a link, or with `glyph` as an icon alone. Pending and blocked acts keep focus and ignore the press. */
 export function Button(props: ButtonProps) {
+	const inline = use(InlineAction);
+	if (inline) {
+		if (props.href !== undefined)
+			return <ButtonLink fit="inline" href={props.href} label={props.label} />;
+		return <AttemptInline {...props} />;
+	}
 	if (props.href !== undefined)
 		return props.glyph ? (
 			<IconButtonLink
@@ -122,11 +130,11 @@ export function Button(props: ButtonProps) {
 			/>
 		);
 	if (props.glyph) return <AttemptIcon {...props} />;
-	if (props.fit === "inline") return <AttemptInline {...props} />;
-	return <AttemptLabelled {...props} fit={props.fit} />;
+
+	return <AttemptLabelled {...props} />;
 }
 
-function AttemptLabelled(props: ButtonAttemptProps & { fit?: ButtonFit }) {
+function AttemptLabelled(props: ButtonAttemptProps) {
 	const { given } = useOffer<Shown>({
 		label: props.label,
 		blocked: props.blocked,
@@ -171,28 +179,51 @@ function AttemptIcon(props: ButtonGlyphProps) {
 const INLINE_INERT =
 	"aria-disabled:text-ink-meta aria-disabled:decoration-transparent";
 
-function AttemptInline(props: ButtonAttemptProps) {
+function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
 	const { onAct, confirm, done, to, close, sheet } = props;
 	const { given } = useOffer<Shown>({
 		label: props.label,
 		blocked: props.blocked,
 	});
-	const acting = useAct("toast");
+	const acting = useAct("line");
+	const [pressed, press] = usePressed(given?.blocked);
+	const reason = pressed ? given?.blocked : acting.line;
 	const label = given?.label ?? props.label;
 	const pending = acting.pending !== undefined;
 	const inert = !given || given.blocked !== undefined || pending;
-	const run = () =>
-		acting.attempt(true, { onAct, label, confirm, done, to, close, sheet });
+	const run = () => {
+		if (!given || pending) return;
+		if (given.blocked !== undefined) return press();
+		acting.attempt(true, {
+			onAct,
+			label,
+			confirm,
+			done,
+			to,
+			close,
+			sheet,
+			destructive: props.act === "destructive" || props.act === "danger",
+		});
+	};
 	return (
-		<button
-			type="button"
-			aria-busy={pending || undefined}
-			aria-disabled={inert || undefined}
-			onClick={inert ? undefined : run}
-			className={cn(link({ fit: "inline" }), TEXT_PRESS.inline, INLINE_INERT)}
-		>
-			{label}
-		</button>
+		<>
+			<button
+				type="button"
+				aria-busy={pending || undefined}
+				aria-disabled={inert || undefined}
+				onClick={run}
+				className={cn(link({ fit: "inline" }), TEXT_PRESS.inline, INLINE_INERT)}
+			>
+				{label}
+				{"count" in props && props.count !== undefined ? (
+					<>
+						{" "}
+						<CountBase value={props.count} inAct />
+					</>
+				) : null}
+			</button>
+			{reason ? <span role="alert"> {reason}</span> : null}
+		</>
 	);
 }
 

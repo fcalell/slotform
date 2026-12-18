@@ -1,11 +1,13 @@
 # Consumer migration
 
+**Active migration, not the next contract.** Bring existing consumers onto the split packages. The [framework review](redesign.md) is not part of this migration. Finish when each consumer generates, checks and exercises the affected surfaces on the release.
+
 How a consumer moves onto Slotform as it stands now: the Node floor, the check
 that lists every import that no longer resolves, the app's names, the imports that move, the
 renames, the behaviour that changes, and what to run after. It covers a consumer pinned to any
 Slotform commit before the split that made `@slotform/query`. Moving the pin to a published version is
-[consumer version move](consumer-version-move.md); the version rule is in
-[publishing](publishing.md#the-version-rule). A consumer is migrated in its own
+[consumer version move](../../README.md#consumer-version-move); the version rule is in
+[publishing](../../README.md#the-version-rule). A consumer is migrated in its own
 repository, after Slotform, and Slotform never edits it.
 
 ## Before you start
@@ -36,8 +38,7 @@ repository, after Slotform, and Slotform never edits it.
   does not list `vite` in its own dependencies.
 - **The binding.** The read and act hooks reach data through a port that the `query` plugin provides. Add
   `@slotform/query` and its peers (`@orpc/tanstack-query`, `@tanstack/react-query`) to
-  the dependencies and `query()` after `api()` in `slotform.config.ts`. A phone app also has
-  native-ui, which requires `query`. Without the port every read hook throws on its first render;
+  the dependencies and `query()` after `api()` in `slotform.config.ts`. An Expo app mounts the [query provider](../../plugins/query/guide/provider.md) itself. Without the port every read hook throws on its first render;
   `useAttempt` alone works without one.
 - **Measure first.** Move [the app's names](#the-apps-names) and install the new release, then run
   the consumer's typecheck without changing another file. Every import that no longer resolves is
@@ -80,7 +81,7 @@ script or tsconfig `include` that names the file names the new one.
 
 The generated folder is `.slotform/`. The name moves in `.gitignore`, in each tsconfig `include`
 and `paths` entry (`.slotform/*.d.ts`, `.slotform/worker`), in `biome.json`'s `extends`
-(`./.slotform/biome.json`) and in the `CLAUDE.md` import line, which reads `@.slotform/guide.md`.
+(`./.slotform/biome.json`) and in references to the generated guide, `.slotform/guide.md`.
 The old `.stack/` folder is deleted; `slotform generate` writes the new one.
 
 **Check:** `git grep -n -E '(^|[^A-Za-z0-9_])\.stack([^A-Za-z0-9_-]|$)'`
@@ -213,6 +214,8 @@ working. The selection symbol is `Symbol.for("@slotform/ui-core/selection")`.
 
 ### From `@slotform/native-ui`
 
+This package is no longer published. The table maps reusable helpers only. There is no replacement component import for the old native screens. Inventory those screens, including thread and chart regions, before moving the app. Follow [Expo setup](../../plugins/expo/guide/add-a-phone-screen.md) for routing and app-owned UI.
+
 | Old specifier | Old name | New specifier | New name |
 | --- | --- | --- | --- |
 | `@slotform/native-ui/lib/confirm` | `ConfirmEntry`, `confirm`, `Question`, `ask`, `dismissConfirmation`, `useConfirmations` | `@slotform/ui-core/react/confirm` | same |
@@ -223,9 +226,6 @@ working. The selection symbol is `Symbol.for("@slotform/ui-core/selection")`.
 | `@slotform/native-ui/lib/act` | `Acting` | `@slotform/ui-core/react/acts` | same |
 | `@slotform/native-ui/lib/act` | `Runnable` | `@slotform/ui-core/react/acts` | `Attemptable` |
 | `@slotform/native-ui/components/form` | `FormSubmit` | `@slotform/ui-core/form` | same |
-| `@slotform/native-ui/components/thread` | `MessageSlots` | same | `MessageRegions` |
-| `@slotform/native-ui/components/bar-chart` | `BarSlots` | same | `BarRegions` |
-
 ### From `@slotform/ui-core` and `@slotform/screens`
 
 | Old specifier | Old name | New specifier | New name |
@@ -255,8 +255,6 @@ consumer that does has no named successor: it stops using them, or copies the fe
 - **`@slotform/react-ui`:** `useDerivedForm`, `DerivedFrame`, `WithReads`, `PickerListShape`, `Wiring`,
   `plexSans` (off `./node/fonts`), `spacing` and `textSize` (off `./lib/media`), the
   `./components/toast` and `./showcase/*` subpaths.
-- **`@slotform/native-ui`:** `ThemeName`, `Wiring`, `WithReads`, `PickerListShape`, the `./app` subpath
-  and the `appCssImports` slot.
 - **`@slotform/ui-core`:** `asChip`, `ROSTER`, `componentDir`, `PLATFORMS`, `WAIT_DELAY`, `ACT_DELAY`,
   `timings`, `raisedGroundTokens`, `softGroundTokens`, `isStatus`, `isStatusCell` (use
   `isStatusFact`), `SLOP`, `DRAG_SLOP`, `Pointer`, `SHELL_COLUMN_PHONE`, `SetChoice`, `chipWidth`,
@@ -289,7 +287,7 @@ These are not visible to the import check. Search for each.
 | The result of `useFrameRead` and `useFrame` | `marks` (the frame's busy, stale and paused flag) | `flags` |
 | `FrameState` | `form` | `shape` |
 | `Lockup` | `logo` prop | removed |
-| Roster and showcase prose | "frame" for a layout part | "container": `SHELL_FRAME` is `SHELL_CONTAINER`; guide pages `frames.md` are `containers.md` in both UI plugins |
+| Roster and showcase prose | "frame" for a layout part | "container": `SHELL_FRAME` is `SHELL_CONTAINER`; guide pages `frames.md` are `containers.md` in react-ui |
 | Showcase scenes | `src/roster/frames/`, `Frame`, `ShowcaseFrame`, `FRAMES_DIR` | `src/roster/scenes/`, `Scene`, `ShowcaseScene`, `SCENES_DIR` |
 | `@slotform/screens` options | `ScreensMainOptions.floors` | `checks` |
 | CLI guide | `gap.md`, guide key `gap` | `shortfall.md`, guide key `shortfall` |
@@ -357,9 +355,7 @@ Each bullet is what the consumer does.
   tagged `_type: "infinite"`. Code that hands `read.options` to the client narrows first with
   `isPagesOptions` from `@slotform/ui-core/read`, then calls `ensureInfiniteQueryData` or
   `ensureQueryData` (stead's `outline`).
-- A phone app with `nativeUi()` draws the update wall on the version gate's `426` by itself. Delete
-  the app's own `onUpdateRequired` subscription and the screen it routed to, and set `expo({
-  appStoreId })` for the iOS store link.
+- Keep the phone app’s update handling. Subscribe to the [version gate](../../plugins/expo/guide/version-gate.md#the-update-wall) and verify the app displays an update screen on `426`.
 - A phone app's `auth()` takes `expo: true`, which trusts the app's deep-link scheme. With no
   `expo()` in the config it needs `expo: { scheme }`; generate throws otherwise.
 
@@ -392,31 +388,24 @@ Each bullet is what the consumer does.
   }
   ```
 
-- A sheet form closes only once the promise its `onDone` returns resolves, on both platforms. A
+- A sheet form closes only once the promise its `onDone` returns resolves, on the web. A
   rejected `onDone` keeps the sheet open with its reason. Return the promise from `onDone` where the
   sheet should wait.
 - An act's sheet closes as the location changes, and an act inside it with `close: true` closes it
   once it resolves: delete any `closeSheet` or flag the app kept to close a sheet after an inner act.
-- The phone's form clears only a form that stays and goes nowhere, and its fields no longer paint
-  while only the ability loads.
 - `Words` has a new `save` key. A consumer that supplies a full translation adds it; a partial
   override needs nothing.
 - Clearing an optional number field sends it absent; a required `several` with no `minItems` sends
   `[]`; a hint on a non-string field, or a non-date hint on a `date-time` field, throws at derive.
   Fix the schema that trips it.
-- A phone sheet's `onClose` hears only the viewer's closes. A caller that closed the sheet itself
-  and relied on the second call drops that.
-- The phone's slider steps from its `min` as the web's does: `min=1 step=3` offers 1, 4, 7, 10.
-- A row's facts draw every status, the first leading the line, on both platforms. A consumer that
+- A row's facts draw every status, the first leading the line, on the web. A consumer that
   relied on a second status being dropped removes it from `facts`.
-- A row's text group gives way at its two-fifths floor at the default weight on both platforms, the
+- A row's text group gives way at its two-fifths floor at the default weight on the web, the
   Pane head's included. Look at a headed row and a phone row with a long title.
 - A `QrCode` whose value is too long to encode draws the failed tile and logs in dev, where it threw.
   Shorten the value.
 - Prose decodes character references (`&amp;`, `&copy;`, `&#38;`) in text. Text that showed one
   literally on purpose writes it as code.
-- On the phone a failing document or photo pick draws `pickFailed`. A consumer that supplies a full
-  translation adds the key.
 
 **Api, auth and database**
 
@@ -500,12 +489,6 @@ Each bullet is what the consumer does.
   paints or ends alone. Replace each `useAbility` hook a screen kept only to hand one of these a
   constant reason, and each act the screen left out or drew twice while the ability loaded, with the
   selection.
-- On the phone, the dock's full player seeks on a `Waveform` for a track with `peaks` and a known
-  length. An app that drew its own waveform in that sheet drops it. A phone page that shows a
-  track's waveform alone imports `Waveform` from `@slotform/native-ui/components/waveform`.
-- The phone `Slider` answers a screen reader's increment and decrement: each step calls `onChange`
-  and then `onCommit`, as a let-go drag does. A handler that expects a drag first holds no state
-  across the two calls.
 
 ## After
 
@@ -517,6 +500,4 @@ Each bullet is what the consumer does.
 - Boot the server once on a seeded database: the services barrel, the auth routes, the organization
   callbacks and the migrations checks only run there.
 - Run the test run on the changed routes at 320 and 1920 dark; the unit tests do not draw.
-- A phone app has not been run on SDK 58 (the boot, reanimated 4.7, gesture-handler 3.3,
-  list windowing with LegendList, the chat mode and the tall picker sheet): run it on a device
-  before release.
+- Verify the Expo build on a device before release: boot, sign-in, provider lifecycle, update handling, navigation, list windowing, chat, pickers, failed file selection, playback and screen-reader controls. Check that closing a sheet does not submit a form twice or discard a failed edit.

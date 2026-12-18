@@ -1,0 +1,150 @@
+# Slotform component review
+
+**Design proposal complete for the current web inventory. Redesign verification remains open.** Start with [the proposed visual system](visual-direction.md) and [the component and state matrix](visual-coverage.md). Each component links to the proposed treatment, the source evidence and the interaction that could disprove it. The [framework review](../../roadmaps/redesign.md) distinguishes approved requirements, proposals and delivery.
+
+| Area | Source and behavior | Individual treatments |
+| --- | --- | --- |
+| Actions | [Shared command and recovery](controls-review.md#actions) | [Buttons, bars, toolbar, menu and confirmation](visual-controls.md#button) |
+| Fields and selection | [Form derivation](controls-review.md#fields-and-selection) | [Form, fields, editors, pickers and conditions](visual-controls.md#form) |
+| Information and feedback | [Control states](controls-review.md#information-and-feedback) | [Words, symbols, messages and recovery](visual-feedback.md) |
+| Collections and layout | [Reading and movement](layout-review.md#reading-a-collection) | [Rows, grids, progress and measures](visual-collections.md) |
+| Navigation and overlays | [Host behavior](layout-review.md#navigation-and-overlays) | [Places and layers](visual-navigation.md) |
+| Content and media | [Evidence and media](content-review.md#evidence-and-media) | [Reading, inspection and playback](visual-content.md#prose) |
+| Conversation and workflows | [Delivery](content-review.md#conversation) and [editing](content-review.md#canvas-and-workflow-editing) | [Messages, composition and graphs](visual-content.md#message) |
+
+The [foundations and action direction](../../design/actions.md), including [adaptive presentation](../../design/actions.md#adaptive-presentation), and [operations](../../design/operations.md) are agreed here. Partial local action changes are not a redesign release. Apply the [data boundary](data-review.md) and [platform investigation](platform-review.md) across the roster.
+
+## Actions
+
+- [ ] Render a button, local search and confirmation without a data plugin. [Check real bindings separately](data-review.md#bind-once-observe-the-same-answer), including a failed dependency and no artificial delay of data.
+- [ ] Verify the [source trace](controls-review.md#follow-the-same-mutation-through-different-controls) of a standalone command and a form using the same [mutation contract](../../design/operations.md#data-access). Compare validation, structured errors, confirmation and retry with direct execution and the CLI and MCP adapters.
+
+The following checks are inherited action exercises, not passes for the new visual direction.
+
+- [x] Button, including links, icon buttons and inline actions
+- [x] ActionBar
+- [x] Toolbar
+- [x] Menu and overflow
+- [x] Confirmation, blocked reasons, pending actions, failures and retries across hosts. See [agreed recovery policy](../../design/actions.md#confirmation-and-recovery).
+
+### Engineering findings
+
+**Pre-change evidence.** The table below describes the baseline, not the current checkout. Open means the migration and verification are still owed. Reproduced means observed with Slotform controls in Chromium using local sample actions. Source means confirmed by tracing code. Severity and resolutions are proposals. Close each finding only after verifying the affected path.
+
+Local implementation checkpoint: inline commands now forward destructive intent and render counts at `plugins/react-ui/src/ui/components/button/index.tsx:205` and line 218. Missing confirmation now prevents execution but still needs a visible explanation. Opaque callback retries were removed. The pending bar disables sibling navigation, selection controls and overflow. Blocked menu links lose their destinations. Stacking follows DOM order. Text supplies inline placement and blocked inline actions show the reason. Chromium exposed the blocked icon as disabled. Recheck the full matrix after the contract migration.
+
+| Finding | Evidence | Severity | Proposed resolution | Delivery |
+| --- | --- | --- | --- | --- |
+| Plain links accept an icon but omit it. Styled links turn inline fit into a full button. Inline commands drop their icon and count. | Reproduced | Medium | Accept only combinations the presentation can honour. | Open |
+| Inline commands omit destructive intent from confirmation. | Source | High | Pass the same action through every presentation. | Open |
+| Reordering actions changes submission, emphasis, draft handling and overflow. | Source | High | Express responsibility separately from order. | Open |
+| A button accepts both a sheet and a callback. Only the sheet opens. | Source | High | Reuse the mutually exclusive action model. | Open |
+| A sibling link still navigates while Save runs. | Reproduced | High | Coordinate navigation with pending work without losing native link behaviour. | Open |
+| An overflow action runs while Save is busy. | Reproduced | High | Have the menu participate in the group's pending state. | Open |
+| Select all changes the selection during Save. | Reproduced | High | Keep the affected selection stable during execution. | Open |
+| Stacked actions display Save first but Tab reaches Discard first. | Reproduced | Medium | Align visual and keyboard order at every width. | Open |
+| Reordering transfers the busy indicator from Save to Later. | Reproduced | Medium | Track the running action by stable identity. | Open |
+| Without a confirmation subscriber, a standalone inline action ran immediately despite requiring confirmation. | Reproduced | High | Do not run. Explain why confirmation is unavailable. | Open |
+| With Shell, Retry ran the confirmed inline action again without a new prompt. Repeated failure left multiple Retry controls. Skipping confirmation is documented behaviour. | Reproduced | High | Return to the current action for consequential work. Keep one recovery path per operation. | Open |
+| Retry eligibility uses the error category, not whether repeating the operation is safe. | Source | High | Separate transient errors from permission to repeat work. | Open |
+| Hosts interpret execution and presentation independently. | Source review | Medium | Share execution semantics while preserving native controls. | Open |
+| A standalone blocked icon button does not expose its disabled state in Chromium's accessibility tree. | Reproduced | High | Expose the effective disabled state even without a host. | Open |
+| Standalone blocked inline and icon actions do not show the supplied reason on click. The labelled button does. | Reproduced | Medium | Provide a shared, accessible explanation when no host supplies one. | Open |
+| Overflow shows a blocked link's reason but still follows it on Enter and tap. Blocked commands correctly stay inert. | Reproduced | High | Resolve availability before rendering either menu. A blocked destination must not have a live link. | Open |
+| Toolbar filter folding depends on touch and filter count. Stead's lead and repository pickers are children outside that calculation. | Source review | Medium | Distinguish scope selectors from optional filters and evaluate space in the actual container. | Open |
+
+Reviewed the showcase toolbars and selection bar overflow on desktop and emulated touch. Preserve visible reasons, destructive actions grouped last, Escape returning focus to More, and native anchors for available destinations. See [Adaptive toolbars](../../design/actions.md#adaptive-toolbars) for the agreed direction.
+
+Standalone text and icon anchors kept their accessible names and followed local destinations on Enter and tap. The icon command kept focus, exposed busy state and ran once across repeated presses. Stead uses both styled and plain links in the run view. The Links study compares label visibility, not execution.
+
+In Chromium, the hosted confirmation initially focused Cancel. A rejected sheet submit stayed open with an inline failure. A rejected form mutation preserved the edited title and showed an inline failure. These were local callback exercises, not end-to-end submissions. Preserve these behaviours.
+
+## Per-control verification
+
+These are checks of the running redesign. Require both a control's own state changes and its real host composition. For each applicable entry in the [matrix](visual-coverage.md), exercise [adaptive presentation](../../design/actions.md#adaptive-presentation) in both directions during use under the [review conditions](visual-direction.md#review-in-context). Record the host, transition and observed continuity. For a part that needs no layout change, show that it remains usable in its parent. A static pair of frames does not prove continuity. For actions repeat the whole baseline above after migration.
+
+- [ ] Button, links, ActionBar, Toolbar, Menu, overflow, confirmation, refusal and recovery across hosts.
+
+### Fields and selection
+
+- [ ] Input
+- [ ] Form
+- [ ] Compare automatic, configured and dedicated input and result rendering against the [same contract](../../design/operations.md#schema-driven-experiences). Check dependent resource choices and application-defined renderers.
+- [ ] Form field
+- [ ] Slider
+- [ ] Switch
+- [ ] Picker
+- [ ] PickerList
+- [ ] PickerSegments
+- [ ] Checkbox and radio selection inside their hosts
+
+### Information and feedback
+
+- [ ] Text
+- [ ] Icon
+- [ ] Avatar
+- [ ] Chip
+- [ ] Count
+- [ ] Status
+- [ ] Spinner
+- [ ] Banner
+- [ ] Toast
+- [ ] Missing content
+- [ ] Loading, empty, stale and error states across hosts
+
+### Collections and layout
+
+- [ ] Section
+- [ ] Row
+- [ ] File row
+- [ ] Item header
+- [ ] Table
+- [ ] Card
+- [ ] Columns
+- [ ] Rules
+- [ ] Stages
+- [ ] Step count
+- [ ] Stats
+- [ ] BarChart
+- [ ] Drag, drop, reordering and Turn disclosure and sort glyphs
+
+### Navigation and overlays
+
+- [ ] Shell, including sidebar and mobile navigation
+- [ ] Pane, including tabs and pane actions
+- [ ] Gate
+- [ ] Sheet, including a live inspector moving between its dock and the standard drawer without losing edits or submitting twice.
+- [ ] Dialogs, popovers, tooltips and focus restoration
+
+### Content and media
+
+- [ ] Prose
+- [ ] Code
+- [ ] Diff
+- [ ] Image
+- [ ] Gallery
+- [ ] QrCode
+- [ ] Dock
+- [ ] Waveform
+
+### Conversation and workflows
+
+- [ ] Thread
+- [ ] Message
+- [ ] Message input and attachments, including [message composition](../../design/actions.md#message-composition) during input method composition and a change of keyboard.
+- [ ] Canvas
+
+## Final coverage
+
+- [x] Reconcile the existing component tree, atom files, roster, exports, example labels and both applications' import paths in the [matrix](visual-coverage.md).
+- [x] Compare inherited screens and the original studies to the new direction. Give every component and embedded part a treatment and acceptance case.
+- [ ] Verify missing states, integrated screens and isolated consumers in the [review conditions](visual-direction.md#review-in-context). Require separate evidence for keyboard, screen reader, touch, theme, reflow, motion and real devices. Repeat after any change of host.
+- [ ] Compare the released consumer against the linked one. Do not equate example presence, source review or a settled capture with acceptance.
+
+### Visual evidence
+
+See Stead’s consumer study in its `docs/discovery/redesign/slotform-review.md` for the Now, Work and Conversation captures. The following sign-in example belongs to the showcase.
+
+| Observed | Design recommendation | Engineering trace |
+| --- | --- | --- |
+| Sign-in shows equally prominent Continue and Use a passkey buttons. The latter only reports that the feature is not configured in the showcase. | Assign hierarchy across the whole screen. A form and a separate action group should not each promote their own primary action automatically. | `apps/showcase/src/app/routes/sign-in.tsx:59` and `components/gate/index.tsx:143` render separate hosts. This is a showcase example, not a failed Stead sign-in. |

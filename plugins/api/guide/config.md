@@ -68,7 +68,7 @@ none:
 ```ts
 // slotform.config.ts
 plugins: [vite(), react(), reactUi(), api({ server: "../server" })],      // web
-plugins: [expo({ scheme: "acme" }), api({ server: "../server" }), nativeUi()], // native
+plugins: [expo({ scheme: "acme" }), api({ server: "../server" }), query()], // native
 ```
 
 `slotform generate` writes, in the client app, `.slotform/schema.ts` (a copy of the server's, so a `Form`

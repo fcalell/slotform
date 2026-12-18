@@ -15,99 +15,24 @@ writes no `App` component and calls no `registerRootComponent`.
 
 ## The root layout
 
-The root layout draws the `Shell` around the current route. Its `places` are the tab bar: past
-five, four tabs and a More tab listing the rest.
+The app owns navigation and screen components. Define the stack in the root layout. Mount any [query](./api-client.md) and [sign-in](./native-auth.md) providers above the screens that use them.
 
 ```tsx
-// src/app/_layout.tsx
-import { Shell } from "@slotform/native-ui/components/shell";
-import type { PlaceSpec } from "@slotform/ui-core/descriptors";
 import { Stack } from "expo-router";
 
-const places: PlaceSpec[] = [
-  { route: "/", label: "Home", icon: "House" },
-  { route: "/projects", label: "Projects", icon: "Folder" },
-];
-
 export default function Layout() {
-  return (
-    <Shell places={places}>
-      <Stack screenOptions={{ headerShown: false, animation: "none" }}>
-        <Stack.Screen name="projects/[id]" options={{ animation: "slide_from_right" }} />
-      </Stack>
-    </Shell>
-  );
+  return <Stack />;
 }
 ```
 
-The layout draws a `Stack`, not a `Slot`, so a pushed screen is animated: it slides over from the end
-and a pop slides it back, as the web's covering Pane does. A place's own screen has no animation (`"none"`):
-a place's root fades in on `fast` as it mounts, places being peers. List each pushed screen's route in
-a `Stack.Screen` with `animation: "slide_from_right"`.
-
-A place is current at its route and every route under it; `/` only at itself.
-
-## An address no route serves
-
-With `nativeUi()`, `slotform generate` writes `src/app/+not-found.tsx` when the directory holds no
-`+not-found` file: the page for an unmatched address, drawn inside the root layout. It is yours
-from then on: replace its contents to draw another page, and it is never rewritten.
-
-## Places and panes
-
-A route renders its `Pane`; the `Shell` draws the place around the stack, with the tab bar under it. A
-route pushed over a tab's (a record, a form) renders its `Pane` the same way, its `back` the
-route it returns to: the stack animates the push and covers the tab bar while it stands. `cover`
-and `wide` change nothing on the phone.
-
-```tsx
-// src/app/projects/[id].tsx
-export default function ProjectScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const project = orpc.projects.get.read({ id });
-  return (
-    <Pane
-      read={project}
-      title={project.at((p) => p.name)}
-      record={{
-        within: "Projects",
-        overline: [project.at((p) => p.team)],
-        facts: [project.at((p) => p.owner)],
-      }}
-      back="/projects"
-    />
-  );
-}
-```
+Add a `+not-found.tsx` route for a custom unmatched address. Without a plugin contributing a fallback, Slotform does not write that file.
 
 ## Navigating
 
-A roster `href`, `back` or place `route` navigates through expo-router on its own. App code
-navigates with `router` or `Link` from `expo-router`. Every one of these routes is typed: `slotform generate`
-writes the route types from the files under the routes directory, and `slotform dev` rewrites them
-as a route file comes or goes, so an `href` to a path no file serves fails the type-check.
-
-A phone screen starts its reads as it mounts, under the push. A route that wants them under way
-sooner exports `preload`, built from the read its screen draws, as a web route's `loader` is:
+Use `Link` or `router` from `expo-router`. With file routing enabled, `slotform generate` writes route types to `.slotform/routes.d.ts`. After adding or removing a route, regenerate and run the app's typecheck.
 
 ```tsx
-// src/app/projects/[id].tsx
-import { preload as start } from "@slotform/query/preload";
-import type { QueryClient } from "@tanstack/react-query";
-
-const project = (id: string) => orpc.projects.get.read({ id });
-
-export const preload = (client: QueryClient, { id }: { id: string }) =>
-  start(client, project(id));
+<Link href="/projects/12">Project 12</Link>
 ```
 
-A finger landing on a row, `Link`, stat or fact that opens the route calls it with the app's query
-client and the href's params, so the push finds the read under way; navigation never waits on it.
-A press that lands on a button, a tab or a back arrow navigates without it. There is no prop on a
-link: the route's file is the only place it is written.
-
-```tsx
-<Link href="/projects/12">Project 12</Link> // a route file serves it
-<Link href="/settings">Settings</Link> // fails the type-check: no route file
-<Pane title="Settings" back="/setings" /> // fails the type-check too
-```
+The example requires the project route in the table above. A route file alone does not start a query on press. If the app warms data before navigation, use the same scoped read for preloading and rendering.

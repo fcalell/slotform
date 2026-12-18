@@ -1,6 +1,6 @@
 # Forms
 
-A `Form` (`components/form`) takes the procedure it submits and the labels of the fields it shows; the procedure's input schema (`slotform generate` writes it to `.slotform/schema.ts`) gives everything else. This page is what a `Form` and its fields take, how each schema shape draws, and how it steps and commits; when a screen holds a `Form` is `rules.md`, and what both platforms share (the schema's checks, the server's refusal, a settings page, a form in a `Sheet` or a `Gate`) is `node_modules/@slotform/ui-core/guide/forms.md`.
+A `Form` (`components/form`) takes the procedure it submits and the labels of the fields it shows; the procedure's input schema (`slotform generate` writes it to `.slotform/schema.ts`) gives everything else. This page is what a `Form` and its fields take, how each schema shape draws, and how it commits; when a screen holds a `Form` is `rules.md`, and the shared form model (the schema's checks, the server's refusal, a settings page, a form in a `Sheet` or a `Gate`) is `node_modules/@slotform/ui-core/guide/forms.md`.
 
 ```tsx
 <Form
@@ -32,7 +32,6 @@ A `Form` (`components/form`) takes the procedure it submits and the labels of th
 | `can` | the ability the caller needs, `[action, subject]` (`can={["create", "request"]}`), asked in the organization of the route's scope: a caller who may not has the fields disabled and the submit blocked with the word `denied`, and the form paints, inert, until the ability's read lands |
 | `submit` | `{ label, done, to, destructive }`: the bar's filled act's words (default "Save"), its toast, its route, and `destructive` for a form that rejects, abandons or closes something |
 | `acts` | the other acts standing in the bar before the submit (a Cancel, a destructive Decline with `confirm`), each an act of any bar ([acts](./acts.md#actionbar)); a `Gate`'s form passes them through |
-| `steps` | `true`: the form asks one step at a time ([steps](#steps)) |
 | `commit` | `"submit"` (the default) or `"field"`: each field sends `given` and its own key as the viewer commits it, and the form draws no bar (`node_modules/@slotform/ui-core/guide/forms.md#a-settings-page-commits-by-field`); with `acts` they stand in a bar of their own under the fields, the last of them filled |
 
 ## A field's props

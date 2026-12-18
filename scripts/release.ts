@@ -101,5 +101,5 @@ run("git", ["push", "--follow-tags"]);
 
 step("Smoke");
 console.log(
-	`${tag} is published. Smoke it from the registry as docs/procedures/publishing.md, "After publishing", says.`,
+	`${tag} is published. Smoke it from the registry as README.md#after-publishing describes.`,
 );

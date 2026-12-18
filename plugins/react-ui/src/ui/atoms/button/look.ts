@@ -1,7 +1,9 @@
 import type { ButtonAct } from "@slotform/ui-core/roster/button";
 import { PRESS_WASH } from "@slotform/ui-core/roster/shared";
-import type { ComponentProps } from "react";
+import { type ComponentProps, createContext } from "react";
 import type { Closed } from "../../lib/closed.ts";
+
+export const InlineAction = createContext(false);
 
 export type Handed = Omit<ComponentProps<"button">, keyof Closed | "children">;
 

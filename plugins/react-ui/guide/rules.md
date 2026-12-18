@@ -1,7 +1,7 @@
 # Rules for the web UI
 
 Every app `.tsx` follows these rules. The design system is the roster
-(`node_modules/@slotform/ui-core/src/roster.ts`, each component's entry in `src/roster/<component>.ts`; cells, states and tokens in ui-core's `DESIGN.md`)
+(`node_modules/@slotform/ui-core/src/roster.ts`, each component's entry in `src/roster/<component>.ts`; visual foundations in `node_modules/@slotform/ui-core/guide/voice.md`)
 plus the app's own `ui/` directory (any `ui/` path segment); everything else composes components
 and never restyles them.
 
@@ -56,7 +56,7 @@ lines up: [acts](./acts.md#actionbar).
 
 ## A form is its procedure and its field labels
 
-A `Form`'s props: [forms](./forms.md); what both platforms share: `node_modules/@slotform/ui-core/guide/forms.md`.
+A `Form`'s props: [forms](./forms.md); the shared model: `node_modules/@slotform/ui-core/guide/forms.md`.
 
 A screen stands one filled act (`node_modules/@slotform/ui-core/guide/face-surfaces.md`, **Controls**), and a `Form`'s submit is always one. So a `Form`
 beside the Pane's filled act lives in a sheet the Pane's act, or a row's, opens; a `Form` in the Pane's
