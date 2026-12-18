@@ -1,7 +1,10 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Popover } from "@base-ui/react/popover";
 import { cn } from "@slotform/ui-core/cn";
-import type { ToolbarFilter } from "@slotform/ui-core/descriptors";
+import type {
+	ToolbarFilter,
+	ToolbarScope,
+} from "@slotform/ui-core/descriptors";
 import { filterChip } from "@slotform/ui-core/list-state";
 import { useOptions } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
@@ -32,6 +35,7 @@ type Readable<F> = F extends { options: infer O }
 	? Omit<F, "options"> & { options: Fielded<O, OptionText> }
 	: never;
 export type FilterProp = Readable<ToolbarFilter>;
+export type ScopeProp = Readable<ToolbarScope>;
 
 const POPUP = "flex flex-col min-w-0 max-h-(--available-height)";
 const PANEL = "flex flex-col min-h-0 overflow-y-auto overscroll-contain";

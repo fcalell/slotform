@@ -7,14 +7,15 @@ The `Toolbar` over a list, `Rules` and a `Thread`. Each takes its data as props 
 The strip over a list.
 
 - `tabs`: `{ label, href }` views, the one the location selects marked.
+- `scopes`: a `Picker`'s own props with a `value` always chosen, the account, lead or repo the list is read in. They stand after the tabs as bar picks at every width (a line of their own where the toolbar is narrower than `tablet`), never fold into Filters and never become a removable chip: the current scope stays apparent while the filters fold.
 - `search`: `{ value, onChange, placeholder? }`. Absent, the strip has none.
 - `filters`: a `Picker`'s own props (`label`, `options`, `value`, `onChange`; an array `value` picks several). Two or fewer stand beside the acts; three or more fold behind one Filters act that counts those set; where the toolbar itself is narrower than `tablet` every filter folds and the act is its glyph alone. The set filters stand as chips under the bar whenever they are folded. The pointer never folds them.
 - `chips`: `{ label, family, onRemove }`, the applied filters of the app's own, in a row under the strip.
-- `children`: the acts at the bar fit, never a filled act: the create act is the page's.
+- `children`: the acts at the bar fit, never a filled act, a scope or a filter: the create act is the page's.
 
 ## Rules
 
-Rows of inline terms. `rules` is a list of `{ id, terms, onRemove? }` with `terms` a pair (`from`, `to`) or a condition (`field`, `operator`, `value`); `add` is the act that ends the list. A rule is one row while the list is wide enough for its terms side by side (`rulesOneRow`); narrower, its terms stack in the same order with Remove kept on the last term's line. The pointer never changes the arrangement.
+Rows of inline terms. `rules` is a list of `{ id, terms, onRemove?, error? }` with `terms` a pair (`from`, `to`) or a condition (`field`, `operator`, `value`); `add` is the act that ends the list. A value term is one of `pick`, `picks`, `either` (a pick or a typed value), `on` (a switch after its label), `amount` (a slider under its label and value) or `choice` (a radio group of a few choices). A rule's `error` stands under its row and is read as the description of the row's group, the terms named by the row. A rule is one row while the list is wide enough for its terms side by side (`rulesOneRow`); narrower, its terms stack in the same order with Remove kept on the last term's line. The pointer never changes the arrangement.
 
 ## Thread
 

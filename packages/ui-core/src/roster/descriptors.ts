@@ -103,6 +103,8 @@ export type ToolbarFilter =
 	| OptionPick<string | null>
 	| (MultiPick<string> & { several: true });
 
+export type ToolbarScope = OptionPick<string> & { value: string };
+
 /** One option of a pick. */
 export interface Option<V extends string | null = string> {
 	/** What choosing it picks; `null` is the empty choice. */

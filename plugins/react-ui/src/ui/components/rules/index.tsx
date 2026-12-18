@@ -1,19 +1,23 @@
 import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
+	ChoiceTerm,
 	EitherPick,
 	Rule,
 	RuleValue,
+	SliderTerm,
+	SwitchTerm,
 } from "@slotform/ui-core/descriptors";
 import { useOffer } from "@slotform/ui-core/react/acts";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import { useWords } from "@slotform/ui-core/react/words";
+import { FIELD_ERROR_LINE } from "@slotform/ui-core/roster/form-field";
 import { RULE_ROW, RULES, ruleArrow } from "@slotform/ui-core/roster/rules";
-import { BLOCK_IN } from "@slotform/ui-core/roster/shared";
+import { BLOCK_IN, FLOW_IN } from "@slotform/ui-core/roster/shared";
 import { isTyped, marked, pairSet, ruleName } from "@slotform/ui-core/rules";
-import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { Icon } from "../../atoms/icon/index.tsx";
-import type { Act } from "../../lib/act.ts";
+import { type Act, useHeldDraft } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { ActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
@@ -21,11 +25,14 @@ import { HeldInput } from "../input/base.tsx";
 import { HeldPick } from "../picker/body.tsx";
 import { FieldTrigger } from "../picker/field.tsx";
 import type { PickerProps } from "../picker/index.tsx";
+import { SegmentsBase } from "../picker-segments/index.tsx";
+import { SliderBase } from "../slider/base.tsx";
+import { HeldSwitch } from "../switch/base.tsx";
 import { Text } from "../text/index.tsx";
 
 const LIST = "@container/rules flex flex-col";
 const ROW =
-	"flex items-center rules-stacked:flex-col rules-stacked:items-stretch rules-stacked:not-first:border-t rules-stacked:not-first:border-edge rules-stacked:not-first:pt-gap";
+	"flex min-w-0 items-center rules-stacked:flex-col rules-stacked:items-stretch";
 const KEPT =
 	"pe-[calc(var(--spacing-control)+var(--spacing-gap))] rules-stacked:pe-0";
 const TERM =
@@ -35,6 +42,10 @@ const TURN = "flex rules-stacked:rotate-90";
 const TAIL =
 	"contents rules-stacked:flex rules-stacked:items-center rules-stacked:gap-gap";
 const ADD = "flex";
+const SWITCH = "flex min-w-0 items-center justify-between gap-gap";
+const SWITCH_LABEL = "truncate";
+const RULE =
+	"flex flex-col rules-stacked:not-first:border-t rules-stacked:not-first:border-edge rules-stacked:not-first:pt-gap";
 const MARK = "flex shrink-0 items-center justify-center";
 
 /** The rules, each one row of terms. */
@@ -108,9 +119,38 @@ function Either<V extends string | null>(props: EitherPick<V>) {
 	);
 }
 
+function SwitchCell({ label, checked, onChange }: SwitchTerm) {
+	return (
+		<span className={SWITCH}>
+			<span className={SWITCH_LABEL} aria-hidden>
+				{label}
+			</span>
+			<HeldSwitch label={label} checked={checked} onChange={onChange} />
+		</span>
+	);
+}
+
+function SliderCell({ value, ...range }: SliderTerm) {
+	return <SliderBase {...range} draft={useHeldDraft(value)} />;
+}
+
+function ChoiceCell<V extends string>(props: ChoiceTerm<V>) {
+	return (
+		<SegmentsBase<V>
+			label={props.label}
+			options={props.options}
+			draft={useHeldDraft<V>(props.value)}
+			onChange={props.onChange}
+		/>
+	);
+}
+
 function Term<V extends string | null>({ value }: { value: RuleValue<V> }) {
 	if (value.pick) return <TermPick {...value.pick} />;
 	if (value.picks) return <TermPick fold {...value.picks} />;
+	if (value.on) return <SwitchCell {...value.on} />;
+	if (value.amount) return <SliderCell {...value.amount} />;
+	if (value.choice) return <ChoiceCell {...value.choice} />;
 	return <Either {...value.either} />;
 }
 
@@ -154,6 +194,7 @@ function RuleRow<V extends string | null>({
 		);
 		last = <Term value={terms.value} />;
 	}
+	const said = useId();
 	const remove = onRemove ? (
 		<span className={MARK}>
 			<Button
@@ -165,13 +206,24 @@ function RuleRow<V extends string | null>({
 		</span>
 	) : null;
 	return (
-		<li className={cn(RULE_ROW, ROW, !onRemove && KEPT, fades && BLOCK_IN)}>
-			<span className={TERM}>{first}</span>
-			{middle}
-			<span className={TAIL}>
-				<span className={TERM}>{last}</span>
-				{remove}
-			</span>
+		<li className={cn(RULE, fades && BLOCK_IN)}>
+			<fieldset
+				aria-label={ruleName(terms)}
+				aria-describedby={rule.error ? said : undefined}
+				className={cn(RULE_ROW, ROW, !onRemove && KEPT)}
+			>
+				<span className={TERM}>{first}</span>
+				{middle}
+				<span className={TAIL}>
+					<span className={TERM}>{last}</span>
+					{remove}
+				</span>
+			</fieldset>
+			{rule.error ? (
+				<p id={said} key={rule.error} className={cn(FIELD_ERROR_LINE, FLOW_IN)}>
+					{rule.error}
+				</p>
+			) : null}
 		</li>
 	);
 }
