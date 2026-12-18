@@ -1,4 +1,5 @@
 import { outcomeOf } from "@slotform/api/client";
+import type { Refusal } from "@slotform/api/operation";
 import {
 	type Issue,
 	isThenable,
@@ -13,6 +14,12 @@ import {
 	type QueryCache,
 	type QueryClient,
 } from "@tanstack/react-query";
+
+/** The refusal `error` carries, when the server refused the call. */
+export function refusalOf(error: unknown): Refusal | null {
+	const outcome = outcomeOf(error);
+	return outcome?.status === "refused" ? outcome.refusal : null;
+}
 
 function asSentence(message: string): string {
 	const body = `${message.charAt(0).toUpperCase()}${message.slice(1).replace(/[.\s]*$/, "")}`;

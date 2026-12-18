@@ -19,7 +19,7 @@ export type Via = Adapter | "direct";
 /** The adapters an operation is exposed through. An operation with none is internal: only direct calls reach it. */
 export type Exposure = Readonly<Partial<Record<Adapter, true>>>;
 
-/** Why an operation refused before applying anything: no caller, no such (exposed and discoverable) operation, a missing or invisible subject, a caller without the right, invalid input, a submission made against an older contract, a rate limit, or the application's own refusal. */
+/** Why an operation refused before applying anything: no caller, no such (exposed and discoverable) operation, a missing or invisible subject, a caller without the right, invalid input, a submission made against an older contract or a page continuing past a row the list no longer holds, a rate limit, or the application's own refusal. */
 export type RefusalReason =
 	| "unauthenticated"
 	| "unknown"

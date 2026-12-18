@@ -36,7 +36,7 @@ plugin's (`@slotform/query`).
 | `@slotform/api/query-invalidation` | `readsMeet()`, `invalidateForWrites()`, `Change`, `ReadsMeta`, `ScopeOfCall`, `EntityName`, `InvalidatableQuery`, `InvalidatableQueryClient`, `Register`: which cached queries a declared change meets; `invalidateForWrites` takes the app's `Entity` names (type-only) |
 | `@slotform/api/types` | `Operation`, `Router`, `RouterClient`, `ScopedRouterClient`, `EnvSpec`, `EnvValidation`: the types of the client and the worker |
 | `@slotform/api/schema` | `z` (Zod re-export), `ZodObject`, `ZodType`, `ZodRawShape`, `selector()` / `Selector` (rows a mutation acts on: ids, or a read's query less the unticked ids), `describeSchema()` and `inputJsonSchema()` (an operation's input as JSON Schema, also the MCP tool's), `JsonSchema` |
-| `@slotform/api/lib/cursor` | `encodeCursor`, `decodeCursor`, `paginate` (keyset over one or more order columns), `clampLimit`, constants |
+| `@slotform/api/lib/cursor` | `encodeCursor(id)`, `decodeCursor` (a cursor is the last row's id alone), `paginate` (keyset over one or more order columns), `clampLimit`, constants |
 | `@slotform/api/lib/window` | `paginateWindow`: a `paginated: "window"` query's page at an offset with the filter's total, ordered by columns or SQL expressions over an optional join |
 | `@slotform/api/lib/chosen` | `chosenWhere`: a `selector()` (from `/schema`) resolved to a where clause |
 | `@slotform/api/lib/slugify` | `slugify`, `isReservedSlug`, `RESERVED_SLUGS` |

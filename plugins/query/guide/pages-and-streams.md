@@ -22,7 +22,8 @@ remains, the next page painted while it loads, and "Couldn't load more." with Re
 failed. The viewer presses it below `VIRTUAL_FROM` rows; a collection that windows (a `Table` or
 `Section` past that many rows; on the phone, only one that is its Pane's only child) loads the next page as the end of the loaded rows nears, so nothing
 asks for it. The frame is not busy for a next page, draws no count while more remain, and an empty
-first page that has more fetches the next.
+first page that has more fetches the next. A next page refused as `stale` (the row it continues after left the
+list) reads the list again from its first page.
 
 `useNextPage(read)` from `@slotform/ui-core/react/read` is what that row builds on (`{ next, fetching, failed, fetch }`, `fetch` returning
 its promise); reach for it only for a control of your own, since it never fetches by mounting. A

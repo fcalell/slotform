@@ -24,20 +24,21 @@ return paginate(db.query.projects, {
 
 Rows order by the order column in the direction given, an empty value (`null`) last either way,
 then by `id` in the first column's direction, so a `desc` page is the newest rows and rows sharing
-a moment page in a stable order by `id`. The cursor encodes the last row's order-column values and
-`id`, so the next page continues past that row, into the empty values once the others are spent.
+a moment page in a stable order by `id`. The cursor carries only the last row's `id`: the next page
+reads that row again under the same `where` and continues past its order values, into the empty
+values once the others are spent, so no order value leaves the server. When that row no longer
+matches (deleted, moved out of the filter, no longer permitted) the next page refuses as `stale`,
+and the client reads the list again from its first page.
 `nextCursor` is `null` on the last page.
 
 `orderBy` takes one column or an array of them (`[{ column: tasks.title, direction: "asc" }, ...]`),
 and `sort: input.sort` (the caller's, from an operation declaring `sort`) replaces it; `id` is always
-the last tiebreak. Any column of the table is a key, nullable or not. A cursor with another number
-of order columns refuses as `invalid`.
+the last tiebreak. Any column of the table is a key, nullable or not.
 
 `columns` is Drizzle's relational `columns` config narrowed to exclusion: the row's keys other than
-`id` and the order columns, each `false` (`columns: { body: false }`). The answer's row type omits each
-key it names, and `id` and the order columns always stay because the cursor reads them. A malformed
-cursor (not base64, not the JSON of the values and an id, a non-numeric time, an empty id)
-refuses as `invalid`, before any query. `clampLimit(limit)` keeps a limit within 1 to
+`id`, each `false` (`columns: { body: false }`), order columns included. The answer's row type omits
+each key it names, and `id` always stays because the cursor is it. A malformed cursor (not base64,
+not the JSON of one id, an empty id) refuses as `invalid`, before any query. `clampLimit(limit)` keeps a limit within 1 to
 `LIMIT_CEILING` (10 000), defaulting to `DEFAULT_LIMIT` (20).
 
 ## Window pagination

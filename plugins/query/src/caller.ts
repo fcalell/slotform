@@ -1,6 +1,6 @@
-import { outcomeOf } from "@slotform/api/client";
 import type { Refusal } from "@slotform/api/operation";
 import type { ScopeOfCall } from "@slotform/api/query-invalidation";
+import { refusalOf } from "@slotform/query/acts";
 import type {
 	Query as CachedQuery,
 	QueryClient,
@@ -20,11 +20,6 @@ const notSession: QueryFilters = { predicate: (query) => !isSession(query) };
 function sessionIdOf(data: unknown): string | null {
 	const session = (data as { session?: { id?: unknown } } | null)?.session;
 	return typeof session?.id === "string" ? session.id : null;
-}
-
-function refusalOf(error: unknown): Refusal | null {
-	const outcome = outcomeOf(error);
-	return outcome?.status === "refused" ? outcome.refusal : null;
 }
 
 function scopeOf(query: CachedQuery): ScopeOfCall | null {

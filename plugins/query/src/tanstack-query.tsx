@@ -18,6 +18,7 @@ import {
 	mayHaveApplied,
 	type Reach,
 	refusal,
+	refusalOf,
 	retries,
 	watchActs,
 	whenReconciled,
@@ -229,7 +230,14 @@ function readPort(client: QueryClient): ReadPort {
 				next: query.hasNextPage,
 				fetching: query.isFetchingNextPage,
 				failed: query.isFetchNextPageError,
-				fetch: () => query.fetchNextPage(),
+				fetch: async () => {
+					const next = await query.fetchNextPage();
+					if (refusalOf(next.error)?.reason !== "stale") return next;
+					return client.resetQueries({
+						queryKey: read.options.queryKey,
+						exact: true,
+					});
+				},
 			};
 		},
 		useSend: useSubmit,
