@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GENERATED_DIR, type SlotformConfig } from "@slotform/cli";
-import { buildGraphFromConfig } from "@slotform/cli/build-graph";
+import { configuredPlugin, resolveProject } from "@slotform/cli/project";
 import { vite } from "@slotform/vite";
 import { renderComponentHostConfig } from "./config.ts";
 
@@ -13,7 +13,13 @@ export async function writeStorybookConfig(options: {
 	cwd: string;
 	env: NodeJS.ProcessEnv;
 }): Promise<string> {
-	const { graph } = await buildGraphFromConfig(options);
+	const { graph } = resolveProject({
+		config: join(options.cwd, "slotform.config.ts"),
+		app: options.config.app,
+		plugins: options.config.plugins.map(configuredPlugin),
+		cwd: options.cwd,
+		env: options.env,
+	});
 	const outDir = await graph.resolve(vite.slots.outDir);
 	if (outDir === null) {
 		throw new Error(

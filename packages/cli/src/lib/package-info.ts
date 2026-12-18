@@ -5,6 +5,7 @@ import { isErrno } from "./errno.ts";
 
 interface PackageInfo {
 	root: string;
+	version: string | undefined;
 	exports: object | undefined;
 }
 
@@ -26,25 +27,17 @@ export function findPackageInfo(pkg: string, cwd: string): PackageInfo | null {
 	const key = `${cwd}\0${pkg}`;
 	const cached = cache.get(key);
 	if (cached !== undefined) return cached;
-	for (const resolvePkg of [
-		() => resolveFromApp(pkg, cwd),
-		() => createRequire(import.meta.url).resolve(pkg),
-	]) {
-		let mainPath: string;
-		try {
-			mainPath = resolvePkg();
-		} catch (error) {
-			if (!isErrno(error, "MODULE_NOT_FOUND", "ERR_PACKAGE_PATH_NOT_EXPORTED"))
-				throw error;
-			continue;
-		}
-		const info = walkUpToPackageJson(mainPath, pkg);
-		if (info) {
-			cache.set(key, info);
-			return info;
-		}
+	let mainPath: string;
+	try {
+		mainPath = resolveFromApp(pkg, cwd);
+	} catch (error) {
+		if (!isErrno(error, "MODULE_NOT_FOUND", "ERR_PACKAGE_PATH_NOT_EXPORTED"))
+			throw error;
+		return null;
 	}
-	return null;
+	const info = walkUpToPackageJson(mainPath, pkg);
+	if (info) cache.set(key, info);
+	return info;
 }
 
 function walkUpToPackageJson(
@@ -66,7 +59,11 @@ function walkUpToPackageJson(
 				parsed.exports !== null
 					? parsed.exports
 					: undefined;
-			return { root: dir, exports };
+			const version =
+				"version" in parsed && typeof parsed.version === "string"
+					? parsed.version
+					: undefined;
+			return { root: dir, version, exports };
 		}
 		const parent = dirname(dir);
 		if (parent === dir) return null;

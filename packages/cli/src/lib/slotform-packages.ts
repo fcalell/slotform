@@ -22,6 +22,7 @@ export const SLOTFORM_PACKAGES = {
 			"@slotform/api",
 			"@slotform/cloudflare",
 			"@slotform/db",
+			"@slotform/react",
 			"@slotform/screens",
 		],
 		builds: { "@prisma/client": false, "better-sqlite3": true },
@@ -87,7 +88,6 @@ export const SLOTFORM_PACKAGES = {
 		dir: "plugins/react-ui",
 		dependencies: [
 			"@slotform/cli",
-			"@slotform/auth",
 			"@slotform/react",
 			"@slotform/screens",
 			"@slotform/vite",

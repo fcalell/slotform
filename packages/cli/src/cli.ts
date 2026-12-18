@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { resolve } from "node:path";
-import { parseArgs } from "node:util";
+import { type ParseArgsOptionDescriptor, parseArgs } from "node:util";
 import { log } from "@clack/prompts";
 import {
 	DEFAULT_CONFIG,
@@ -9,63 +9,59 @@ import {
 	GLOBAL_OPTIONS,
 	parseCommandFlags,
 } from "./lib/command-router.ts";
-import { ConfigValidationError } from "./lib/errors.ts";
+import { CancelledError, SlotformError } from "./lib/errors.ts";
 import { GENERATED_DIR } from "./lib/generated-dir.ts";
-
-const { positionals, values } = parseArgs({
-	allowPositionals: true,
-	strict: false,
-	options: {
-		...GLOBAL_OPTIONS,
-		plugins: { type: "string" },
-		domain: { type: "string" },
-		package: { type: "string" },
-		dir: { type: "string" },
-		yes: { type: "boolean", short: "y", default: false },
-		force: { type: "boolean", default: false },
-	},
-});
-
-const command = positionals[0];
-const subcommand = positionals[1];
-const string = (value: unknown) =>
-	typeof value === "string" ? value : undefined;
-const configPath = string(values.config) ?? DEFAULT_CONFIG;
-const env = process.env;
-
-function required(name: string | undefined, usage: string): string {
-	if (name) return name;
-	log.error(`Usage: ${usage}`);
-	process.exit(1);
-}
-
-const PLUGIN_USAGE =
-	"slotform plugin init <name> [--package <npm-name>] [--dir <path>]";
 
 interface CoreCommand {
 	usage: string;
 	summary: string;
 	help?: string;
-	run(): Promise<void>;
+	options?: Record<string, ParseArgsOptionDescriptor>;
+	positionals: { min: number; max: number };
+	run(args: { positionals: string[]; values: Values }): Promise<void>;
 }
+
+type Values = Record<string, string | boolean | undefined>;
+
+const env = process.env;
+const argv = process.argv.slice(2);
+const words = parseArgs({
+	args: argv,
+	strict: false,
+	allowPositionals: true,
+	options: GLOBAL_OPTIONS,
+}).positionals;
+const command = words[0];
+
+const string = (value: unknown) =>
+	typeof value === "string" ? value : undefined;
+const configOf = (values: Values) => string(values.config) ?? DEFAULT_CONFIG;
+const yes = { yes: { type: "boolean", short: "y" } } as const;
+
+const PLUGIN_USAGE =
+	"slotform plugin init <name> [--package <npm-name>] [--dir <path>]";
 
 const COMMANDS: Record<string, CoreCommand> = {
 	init: {
-		usage:
-			"slotform init [dir] [--plugins <csv>] [--domain <d>] [-y] [--force]",
+		usage: "slotform init [dir] [--plugins <csv>] [--name <n>] [--domain <d>]",
 		summary: "Scaffold a new project",
-		help: "Scaffold a new project in [dir]. Without a terminal, [dir] is required.\n  --force scaffolds into a directory that already has a project.",
-		run: async () => {
+		help: "Scaffold a new project in [dir]. Without a terminal, [dir] and --plugins are required.",
+		options: {
+			plugins: { type: "string" },
+			name: { type: "string" },
+			domain: { type: "string" },
+		},
+		positionals: { min: 0, max: 1 },
+		run: async ({ positionals: [dir], values }) => {
 			const { init } = await import("./commands/init.ts");
-			await init(subcommand ? resolve(subcommand) : process.cwd(), {
+			await init(dir ? resolve(dir) : process.cwd(), {
 				plugins: string(values.plugins)
 					?.split(",")
 					.map((s) => s.trim())
 					.filter((s) => s.length > 0),
+				name: string(values.name),
 				domain: string(values.domain),
-				yes: values.yes === true,
-				force: values.force === true,
-				dirGiven: subcommand !== undefined,
+				dirGiven: dir !== undefined,
 				env,
 			});
 		},
@@ -73,61 +69,80 @@ const COMMANDS: Record<string, CoreCommand> = {
 	add: {
 		usage: "slotform add <plugin> [-y]",
 		summary: "Add a plugin",
-		help: "Add a plugin. -y replaces a displaced plugin's files without asking.",
-		run: async () => {
-			const name = required(subcommand, "slotform add <plugin>");
+		help: "Add a plugin by name (react) or package (@acme/slotform-plugin). Shows the plan first;\n  -y applies a plan that replaces a plugin without asking.",
+		options: yes,
+		positionals: { min: 1, max: 1 },
+		run: async ({ positionals: [name = ""], values }) => {
 			const { add } = await import("./commands/add.ts");
-			await add(name, configPath, { yes: values.yes === true, env });
+			await add(name, configOf(values), { yes: values.yes === true, env });
 		},
 	},
 	remove: {
 		usage: "slotform remove <plugin> [-y]",
 		summary: "Remove a plugin",
-		help: "Remove a plugin. Lists the files it deletes and asks; -y skips the\n  question (required without a terminal).",
-		run: async () => {
-			const name = required(subcommand, "slotform remove <plugin>");
+		help: "Remove a plugin. Deletes only the files it generated and you left unedited;\n  scaffolded files stay yours. -y applies the plan without asking.",
+		options: yes,
+		positionals: { min: 1, max: 1 },
+		run: async ({ positionals: [name = ""], values }) => {
 			const { remove } = await import("./commands/remove.ts");
-			await remove(name, configPath, { yes: values.yes === true, env });
+			await remove(name, configOf(values), { yes: values.yes === true, env });
 		},
 	},
 	generate: {
-		usage: "slotform generate",
+		usage: "slotform generate [--adopt]",
 		summary: `Generate ${GENERATED_DIR}/ files`,
-		run: async () => {
+		help: "Generate the project's outputs. --adopt lets a plugin replace a file it did not\n  generate or that was edited since; without it such a file stops generation.",
+		options: { adopt: { type: "boolean" } },
+		positionals: { min: 0, max: 0 },
+		run: async ({ values }) => {
 			const { generate } = await import("./commands/generate.ts");
-			await generate(configPath, env);
+			await generate(configOf(values), env, { adopt: values.adopt === true });
+		},
+	},
+	recover: {
+		usage: "slotform recover [--force]",
+		summary: "Undo an interrupted add, remove or init",
+		help: "Put back the files an interrupted command changed. --force also puts back\n  files edited after the command wrote them.",
+		options: { force: { type: "boolean" } },
+		positionals: { min: 0, max: 0 },
+		run: async ({ values }) => {
+			const { recover } = await import("./lib/change.ts");
+			recover(process.cwd(), env, values.force === true);
 		},
 	},
 	dev: {
 		usage: "slotform dev",
 		summary: "Start development",
-		run: async () => {
+		positionals: { min: 0, max: 0 },
+		run: async ({ values }) => {
 			const { dev } = await import("./commands/dev.ts");
-			await dev({ config: configPath, env });
+			await dev({ config: configOf(values), env });
 		},
 	},
 	build: {
 		usage: "slotform build",
 		summary: "Build for production",
-		run: async () => {
+		positionals: { min: 0, max: 0 },
+		run: async ({ values }) => {
 			const { build } = await import("./commands/build.ts");
-			await build(configPath, env);
+			await build(configOf(values), env);
 		},
 	},
 	deploy: {
 		usage: "slotform deploy",
 		summary: "Deploy to production",
-		run: async () => {
+		positionals: { min: 0, max: 0 },
+		run: async ({ values }) => {
 			const { deploy } = await import("./commands/deploy.ts");
-			await deploy({ config: configPath, env });
+			await deploy({ config: configOf(values), env });
 		},
 	},
 	link: {
 		usage: "slotform link <checkout>",
 		summary: "Install Slotform from a checkout",
 		help: "Install every Slotform package of the app from the Slotform checkout at <checkout>,\n  which is built first. Run it again after a rebuild; `slotform unlink` undoes it.",
-		run: async () => {
-			const checkout = required(subcommand, "slotform link <checkout>");
+		positionals: { min: 1, max: 1 },
+		run: async ({ positionals: [checkout = ""] }) => {
 			const { link } = await import("./commands/link.ts");
 			link(process.cwd(), resolve(checkout), env);
 		},
@@ -135,6 +150,7 @@ const COMMANDS: Record<string, CoreCommand> = {
 	unlink: {
 		usage: "slotform unlink",
 		summary: "Install Slotform from the lockfile again",
+		positionals: { min: 0, max: 0 },
 		run: async () => {
 			const { unlink } = await import("./commands/link.ts");
 			unlink(process.cwd(), env);
@@ -143,14 +159,15 @@ const COMMANDS: Record<string, CoreCommand> = {
 	plugin: {
 		usage: PLUGIN_USAGE,
 		summary: "Scaffold a third-party plugin skeleton",
-		run: async () => {
-			if (subcommand !== "init") {
-				log.error(
-					`Unknown plugin command: "${subcommand ?? ""}". Usage: ${PLUGIN_USAGE}`,
+		options: { package: { type: "string" }, dir: { type: "string" } },
+		positionals: { min: 2, max: 2 },
+		run: async ({ positionals: [verb, name = ""], values }) => {
+			if (verb !== "init") {
+				throw new SlotformError(
+					`Unknown plugin command "${verb}". Usage: ${PLUGIN_USAGE}`,
+					"USAGE",
 				);
-				process.exit(1);
 			}
-			const name = required(positionals[2], PLUGIN_USAGE);
 			const { initPlugin } = await import("./commands/plugin.ts");
 			await initPlugin({
 				name,
@@ -176,97 +193,126 @@ Flags: -h/--help, --config <path>, --debug (stack traces)`;
 
 function usage(): never {
 	log.info(USAGE);
-	process.exit(1);
+	process.exit(EXIT.usage);
 }
+
+function parseCore(core: CoreCommand): {
+	positionals: string[];
+	values: Values;
+} {
+	let parsed: ReturnType<typeof parseArgs>;
+	try {
+		parsed = parseArgs({
+			args: argv,
+			allowPositionals: true,
+			strict: true,
+			options: { ...GLOBAL_OPTIONS, ...core.options },
+		});
+	} catch (error) {
+		throw new SlotformError(
+			`${error instanceof Error ? error.message : String(error)}\nUsage: ${core.usage}`,
+			"USAGE",
+		);
+	}
+	const positionals = parsed.positionals.slice(1);
+	if (
+		positionals.length < core.positionals.min ||
+		positionals.length > core.positionals.max
+	) {
+		throw new SlotformError(`Usage: ${core.usage}`, "USAGE");
+	}
+	return { positionals, values: parsed.values as Values };
+}
+
+const help = argv.includes("--help") || argv.includes("-h");
 
 async function main(): Promise<void> {
 	if (!command) {
-		if (values.help === true) {
+		if (help) {
 			log.info(USAGE);
-			process.exit(0);
+			return;
 		}
 		usage();
 	}
 
 	const core = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
 	if (core) {
-		if (values.help === true) {
+		if (help) {
 			log.info(`Usage:\n  ${core.usage}\n  ${core.help ?? core.summary}`);
-			process.exit(0);
+			return;
 		}
-		await core.run();
+		await core.run(parseCore(core));
 		return;
 	}
 
-	const pluginName = command;
-	const commandName = subcommand;
+	const commandName = words[1];
 	if (!commandName) usage();
+	const configPath = configOf(
+		parseArgs({ args: argv, strict: false, options: GLOBAL_OPTIONS })
+			.values as Values,
+	);
 
-	const { loadConfig } = await import("./lib/config.ts");
-	const { buildGraphFromConfig } = await import("./lib/build-graph.ts");
-	const { generate } = await import("./commands/generate.ts");
+	const { loadProject } = await import("./lib/project.ts");
+	const { generateProject } = await import("./commands/generate.ts");
 	const { createLogContext, createPromptContext } = await import(
 		"./lib/prompt.ts"
 	);
 
-	const config = await loadConfig(configPath);
-	const { graph, plugins } = await buildGraphFromConfig({
-		config,
-		cwd: process.cwd(),
-		env,
-	});
-
-	const pluginClis = plugins.map((p) => p.cli);
-	const match = findPluginCommand(pluginClis, pluginName, commandName);
-
+	const cwd = process.cwd();
+	const project = await loadProject({ configPath, cwd, env });
+	const match = findPluginCommand(
+		project.plugins.map((p) => p.cli),
+		command,
+		commandName,
+	);
 	if (!match) {
-		log.error(`Unknown command: slotform ${pluginName} ${commandName}`);
+		log.error(`Unknown command: slotform ${command} ${commandName}`);
 		usage();
 	}
 
-	if (values.help === true) {
+	if (help) {
 		log.info(
-			`Usage:\n  slotform ${pluginName} ${commandName}\n  ${match.command.description}\n  Flags: ${flagList(match.command)}`,
+			`Usage:\n  slotform ${command} ${commandName}\n  ${match.command.description}\n  Flags: ${flagList(match.command)}`,
 		);
-		process.exit(0);
+		return;
 	}
 
-	const flags = parseCommandFlags(match.command, process.argv.slice(2));
-	const plugin = plugins.find((p) => p.name === pluginName);
-
-	const cwd = process.cwd();
+	const flags = parseCommandFlags(match.command, argv);
 	await match.command.handler(
 		{
-			options: plugin?.options ?? {},
+			options: project.plugin(command)?.options ?? {},
 			cwd,
 			env,
-			resolve: graph.resolve,
-			generate: () => generate(configPath, env),
+			project,
+			resolve: project.graph.resolve,
+			generate: async () => {
+				await generateProject(project);
+			},
 			log: createLogContext(),
-			prompt: createPromptContext(),
+			prompt: createPromptContext({ nonInteractive: !process.stdin.isTTY }),
 		},
 		flags,
 	);
 }
 
+const EXIT = { failure: 1, usage: 2, cancelled: 130 } as const;
+
 try {
 	await main();
 } catch (error) {
-	if (error instanceof ConfigValidationError) {
-		for (const err of error.errors) {
-			log.error(
-				`[${err.plugin}] ${err.message}${err.fix ? ` — ${err.fix}` : ""}`,
-			);
-		}
-		process.exit(1);
-	}
+	const flag = env.SLOTFORM_DEBUG;
+	const debug =
+		argv.includes("--debug") || (!!flag && flag !== "0" && flag !== "false");
 	if (error instanceof Error) {
-		const flag = env.SLOTFORM_DEBUG;
-		const debug =
-			values.debug === true || (!!flag && flag !== "0" && flag !== "false");
 		log.error(debug ? (error.stack ?? error.message) : error.message);
 	} else {
 		log.error(String(error));
 	}
-	process.exit(1);
+	process.exit(
+		error instanceof CancelledError
+			? EXIT.cancelled
+			: error instanceof SlotformError && error.code === "USAGE"
+				? EXIT.usage
+				: EXIT.failure,
+	);
 }

@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildGraphFromConfig } from "@slotform/cli/build-graph";
+import { configuredPlugin, resolveProject } from "@slotform/cli/project";
 import { type PreviewGlobal, screens } from "@slotform/screens";
 import { globalTag, stateTag } from "@slotform/screens/node";
 import { rosterEntries } from "@slotform/ui-core/roster";
@@ -111,8 +111,10 @@ export async function writeStories(): Promise<{
 	previewGlobals: PreviewGlobal[];
 	components: RosterExamples[];
 }> {
-	const { graph } = await buildGraphFromConfig({
-		config: slotformConfig,
+	const { graph } = resolveProject({
+		config: join(APP, "slotform.config.ts"),
+		app: slotformConfig.app,
+		plugins: slotformConfig.plugins.map(configuredPlugin),
 		cwd: APP,
 		env: process.env,
 	});

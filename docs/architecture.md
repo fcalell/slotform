@@ -1,6 +1,6 @@
 # Slotform architecture
 
-The CLI owns the lifecycle and resolves the typed slot graph for each command. A plugin owns its contributions and generated artifacts. The graph orders dependencies instead of relying on plugin array order. The same mechanism supports built-in and external plugins. Coordination through incidental mutable state is invisible to the graph.
+The CLI owns the lifecycle and resolves one project for each command (`lib/project.ts`): the config entry carries its plugin's definition, so a plugin comes from the package the app imported, in a canonical order derived from requirements, with missing, ambiguous and version-mismatched plugins reported before anything is written. A contribution to a plugin that is not configured is inert; reading such a plugin's derived or unseeded slot fails with the read chain, and `ctx.has(name)` guards an optional integration. A plugin owns its contributions and the generated files recorded in `.slotform/outputs.json`; a scaffold belongs to the app from creation. `add`, `remove` and `init` journal their edits in `.slotform/change/`, roll back on failure or cancellation, and leave a record `slotform recover` restores after an interruption. The same mechanism supports built-in and external plugins. Coordination through incidental mutable state is invisible to the graph.
 
 ## Generation and target lifetimes
 

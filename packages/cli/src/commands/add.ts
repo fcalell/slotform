@@ -1,177 +1,129 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { log, outro } from "@clack/prompts";
-import { builders } from "magicast";
-import { buildGraphFromDiscovered } from "../lib/build-graph.ts";
-import { loadConfig } from "../lib/config.ts";
-import { editConfig } from "../lib/config-writer.ts";
+import { spawnSync } from "node:child_process";
+import { extname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { log, note, outro } from "@clack/prompts";
+import { Change } from "../lib/change.ts";
 import {
-	type DiscoveredPlugin,
-	loadInstalledPlugins,
-} from "../lib/discovery.ts";
-import { MissingPluginError } from "../lib/errors.ts";
-import { assertKnownPlugins } from "../lib/first-party.ts";
-import { isRecord } from "../lib/is-record.ts";
-import { toCamelCase } from "../lib/naming.ts";
+	appendPluginCall,
+	planConfigEdit,
+	removePluginCall,
+} from "../lib/config-writer.ts";
+import { CancelledError, SlotformError } from "../lib/errors.ts";
+import {
+	assertUnlinked,
+	installRoot,
+	installSlotform,
+} from "../lib/install.ts";
 import {
 	applyScaffold,
-	askPrompts,
-	DEFAULT_DOMAIN,
-	installClosure,
-	withOptions,
+	packageOf,
+	selectPlugins,
 } from "../lib/plugin-setup.ts";
-import { confirm } from "../lib/prompt.ts";
-import { patchPackageJson } from "../lib/scaffold.ts";
-import { slotformPluginSpecs } from "../lib/slotform-packages.ts";
-import { uninstall } from "./remove.ts";
+import { type ChooseRequirement, loadProject } from "../lib/project.ts";
+import { choose, confirm } from "../lib/prompt.ts";
+import { droppedPackages } from "./remove.ts";
 
-function displacedBy(
-	name: string,
-	plugins: readonly DiscoveredPlugin[],
-): string[] {
-	const present = new Set(plugins.map((p) => p.name));
-	const displaced = new Set<string>();
-	for (const plugin of plugins) {
-		for (const req of plugin.cli.requires(plugin.options)) {
-			if (typeof req === "string" || !req.oneOf.includes(name)) continue;
-			for (const option of req.oneOf) {
-				if (option !== name && present.has(option)) displaced.add(option);
-			}
-		}
+export function regenerateFresh(
+	configPath: string,
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+): void {
+	const here = import.meta.url;
+	const entry = fileURLToPath(new URL(`../cli${extname(here)}`, here));
+	const result = spawnSync(
+		process.execPath,
+		[entry, "generate", "--config", configPath],
+		{ cwd, env, stdio: "inherit" },
+	);
+	if (result.status !== 0) {
+		throw new SlotformError(
+			"Generation of the changed project failed; the change is undone.",
+			"GENERATE_FAILED",
+		);
 	}
-	return [...displaced];
 }
 
+export const chooseRequirement: ChooseRequirement = (req, plugin) =>
+	choose(`${plugin} requires exactly one of these plugins`, req.oneOf);
+
 export async function add(
-	pluginName: string,
+	spec: string,
 	configPath: string,
-	options: { yes?: boolean; env: NodeJS.ProcessEnv },
+	options: { yes: boolean; env: NodeJS.ProcessEnv },
 ): Promise<void> {
-	assertKnownPlugins([pluginName]);
-
 	const cwd = process.cwd();
-	const fullConfigPath = resolve(cwd, configPath);
-	const existingConfig = existsSync(fullConfigPath)
-		? await loadConfig(fullConfigPath)
-		: null;
-
-	const configuredNames = existingConfig
-		? existingConfig.plugins.map((p) => p.__plugin)
-		: [];
-
-	if (configuredNames.includes(pluginName)) {
-		log.info(`${pluginName} is already configured.`);
+	const { env } = options;
+	assertUnlinked(cwd);
+	const current = await loadProject({ configPath, cwd, env });
+	const pkg = packageOf(spec);
+	if (current.plugins.some((p) => p.package === pkg || p.name === spec)) {
+		log.info(`${spec} is already configured.`);
 		return;
 	}
+	await planConfigEdit(current.config, () => undefined);
 
-	const nonInteractive = !process.stdin.isTTY;
-
-	let configured = await loadInstalledPlugins(configuredNames, cwd);
-	const displaced = displacedBy(pluginName, configured);
-	if (existingConfig && displaced.length > 0) {
-		if (
-			!nonInteractive &&
-			!(await confirm(`Replace ${displaced.join(", ")} with ${pluginName}?`))
-		) {
-			outro("Nothing changed");
-			return;
-		}
-		for (const name of displaced) {
-			await uninstall(name, {
-				config: existingConfig,
-				configPath,
-				cwd,
-				discovered: configured,
-				yes: options.yes,
-				env: options.env,
-			});
-			configured = configured.filter((p) => p.name !== name);
-			log.info(`Removed ${name}, which ${pluginName} replaces.`);
-		}
-	}
-
-	const existingPluginNames = configuredNames.filter(
-		(n) => !displaced.includes(n),
-	);
-
-	const { plugins: pluginsToAdd, available } = await installClosure({
-		dir: cwd,
-		existing: existingPluginNames,
-		picked: [pluginName],
-		env: options.env,
-		writeManifest: (plugins) =>
-			patchPackageJson(cwd, {
-				dependencies: slotformPluginSpecs(plugins),
-			}),
-	});
-	const pluginInfo = available.find((p) => p.name === pluginName);
-	if (!pluginInfo) {
-		throw new MissingPluginError(
-			pluginName,
-			`"${pluginName}" is installed but does not load.`,
-		);
-	}
-	const addedInfos = pluginsToAdd.flatMap((n) =>
-		available.filter((p) => p.name === n),
-	);
-	const siblings = pluginsToAdd.filter((n) => n !== pluginName);
-	if (siblings.length > 0) {
-		log.info(
-			`${pluginInfo.cli.label} requires ${siblings.join(", ")} — ` +
-				`adding ${siblings.length === 1 ? "it" : "them"} automatically.`,
-		);
-	}
-
-	const app = existingConfig?.app ?? { name: "app", domain: DEFAULT_DOMAIN };
-
-	const existingOptions = new Map<string, Record<string, unknown>>();
-	for (const p of existingConfig?.plugins ?? []) {
-		if (!existingPluginNames.includes(p.__plugin)) continue;
-		existingOptions.set(p.__plugin, isRecord(p.options) ? p.options : {});
-	}
-
-	const { graph } = buildGraphFromDiscovered({
-		discovered: withOptions(available, existingOptions),
-		app,
-		cwd,
-		env: options.env,
-	});
-
-	const answersByPlugin = await askPrompts(graph, pluginsToAdd, nonInteractive);
-	await applyScaffold(graph, pluginsToAdd, cwd, options.env);
-
-	if (existingConfig) {
-		await editConfig(fullConfigPath, ({ mod, config: ast }) => {
-			if (!ast.plugins) ast.plugins = [];
-			const plugins = ast.plugins;
-			if (!Array.isArray(plugins)) {
-				throw new Error("`plugins` is not an array literal");
+	const tty = process.stdin.isTTY === true;
+	const change = Change.begin(cwd, `add ${spec}`);
+	try {
+		const selection = await selectPlugins({
+			change,
+			cwd,
+			config: current.config,
+			app: current.app,
+			existing: current.plugins,
+			picked: [pkg],
+			choose: tty ? chooseRequirement : null,
+			nonInteractive: !tty,
+			env,
+		});
+		const addedNames = selection.added.map((c) => c.plugin.name);
+		const kept = selection.project.plugins;
+		const source = await planConfigEdit(current.config, (ast) => {
+			for (const plugin of selection.displaced) {
+				removePluginCall(ast, current.config, plugin.package);
 			}
-			for (const info of addedInfos) {
-				const importName = toCamelCase(info.name);
-				mod.imports.$append({
-					from: info.cli.package,
-					imported: importName,
-					local: importName,
+			for (const candidate of selection.added) {
+				appendPluginCall(ast, current.config, {
+					from: candidate.plugin.package,
+					imported: candidate.imported,
+					options: candidate.answers,
 				});
-				const answers = answersByPlugin.get(info.name) ?? {};
-				const call =
-					Object.keys(answers).length > 0
-						? builders.functionCall(importName, answers)
-						: builders.functionCall(importName);
-				plugins.push(call);
 			}
 		});
-	}
 
-	const { generate } = await import("./generate.ts");
-	try {
-		await generate(configPath, options.env);
-	} catch (error) {
-		log.warn(
-			`Could not run generate (${error instanceof Error ? error.message : String(error)}); fix it, then run \`slotform generate\`.`,
+		const drop = droppedPackages(cwd, selection.displaced, kept);
+		note(
+			[
+				`Add: ${selection.added.map((c) => `${c.plugin.label} (${c.plugin.package})`).join(", ")}`,
+				...(selection.displaced.length > 0
+					? [
+							`Replace: ${selection.displaced.map((p) => p.name).join(", ")}; their scaffolded files stay yours`,
+						]
+					: []),
+				`Edit: ${relative(cwd, current.config)}, package.json`,
+				...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
+			].join("\n"),
+			"Plan",
 		);
-	}
+		if (selection.displaced.length > 0 && !options.yes) {
+			if (!tty) {
+				throw new SlotformError(
+					`Adding ${spec} replaces ${selection.displaced.map((p) => p.name).join(", ")}; pass --yes to replace without a terminal.`,
+					"CONFIRMATION_REQUIRED",
+				);
+			}
+			if (!(await confirm("Apply this change?"))) throw new CancelledError();
+		}
 
-	outro(`Added ${addedInfos.map((i) => i.cli.label).join(", ")}`);
+		await applyScaffold(change, selection.project, addedNames, drop);
+		change.write(current.config, source);
+		change.install(installRoot(cwd), [join(cwd, "package.json")], () =>
+			installSlotform(cwd, env),
+		);
+		regenerateFresh(configPath, cwd, env);
+		change.commit();
+		outro(`Added ${selection.added.map((c) => c.plugin.label).join(", ")}`);
+	} catch (error) {
+		throw change.abandon(error, env);
+	}
 }

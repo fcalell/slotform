@@ -1,4 +1,4 @@
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import type { ContributionCtx } from "@slotform/cli";
 import { plugin, slot } from "@slotform/cli";
 import type {
@@ -8,7 +8,7 @@ import type {
 	TsTypeRef,
 } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
-import { writeArtifact } from "@slotform/cli/write-artifact";
+import { writeOutput } from "@slotform/cli/outputs";
 import { z } from "zod";
 import { isLocalOrigin } from "./lib/local-origin.ts";
 import { MCP_PATH } from "./mcp-path.ts";
@@ -723,16 +723,13 @@ export const api = plugin("api", {
 		cliSlots.postWrite.contribute(async (ctx) => {
 			if (self.options.server !== undefined) return undefined;
 			const auth = await ctx.resolve(self.slots.serverAuth);
-			return async () => {
-				await writeArtifact(
-					join(ctx.cwd, SERVER_SCHEMA),
-					await schemaSource(ctx.cwd, ctx.env),
-				);
-				await writeArtifact(
-					join(ctx.cwd, SERVER_MANIFEST),
-					`${JSON.stringify({ auth })}\n`,
-				);
-			};
+			return async () => [
+				{
+					path: SERVER_SCHEMA,
+					content: await schemaSource(ctx.cwd, ctx.env),
+				},
+				{ path: SERVER_MANIFEST, content: `${JSON.stringify({ auth })}\n` },
+			];
 		}),
 
 		emitArtifact(SERVER_SCHEMA, self.slots.serverSchemaSource),
@@ -745,9 +742,11 @@ export const api = plugin("api", {
 				paths: posix.join(posix.normalize(server), SERVER_SCHEMA),
 				debounce: 300,
 				async handler() {
-					await writeArtifact(
-						join(ctx.cwd, SERVER_SCHEMA),
+					await writeOutput(
+						ctx.cwd,
+						SERVER_SCHEMA,
 						await readServerFile(ctx, server, SERVER_SCHEMA),
+						SOURCE,
 					);
 					ctx.log.info("Server schema copied");
 				},
@@ -763,15 +762,15 @@ export const api = plugin("api", {
 			debounce: 300,
 			async handler(_path, type) {
 				if (type !== "add" && type !== "unlink") return;
-				await writeArtifact(
-					join(ctx.cwd, ROUTES_BARREL),
+				await writeOutput(
+					ctx.cwd,
+					ROUTES_BARREL,
 					generateRouteBarrel(ctx.cwd),
+					SOURCE,
 				);
 				ctx.log.info("Route barrel regenerated");
 			},
 		})),
-
-		cliSlots.removeFiles.contribute(() => `${ROUTES_DIR}/`),
 	],
 });
 

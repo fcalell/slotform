@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { api } from "@slotform/api";
@@ -133,23 +133,22 @@ const SLOTFORM_DEV_LINE =
 
 async function devVars(
 	ctx: ContributionCtx,
-): Promise<{ content: string; write: boolean }> {
+): Promise<{ content: string; missing: string[] }> {
 	const env = await ctx.resolve(api.slots.env);
 	for (const e of env) assertEnvName(e.name);
-	if (!(await ctx.fileExists(".dev.vars"))) {
-		return {
-			content: `${SLOTFORM_DEV_LINE}${aggregateDevVars(env) ?? ""}`,
-			write: true,
-		};
-	}
-	const existing = await ctx.readFile(".dev.vars");
+	const existing = (await ctx.fileExists(".dev.vars"))
+		? await ctx.readFile(".dev.vars")
+		: "";
 	const declared = (name: string) => declaresDevVar(existing, name);
-	const missing = `${declared("SLOTFORM_DEV") ? "" : SLOTFORM_DEV_LINE}${
-		aggregateDevVars(env.filter((e) => !declared(e.name))) ?? ""
+	const absent = env.filter((e) => !declared(e.name));
+	const defaults = `${declared("SLOTFORM_DEV") ? "" : SLOTFORM_DEV_LINE}${
+		aggregateDevVars(absent) ?? ""
 	}`;
-	if (!missing) return { content: existing, write: false };
 	const separator = existing === "" || existing.endsWith("\n") ? "" : "\n";
-	return { content: `${existing}${separator}${missing}`, write: true };
+	return {
+		content: `${existing}${defaults ? separator : ""}${defaults}`,
+		missing: absent.map((e) => e.name),
+	};
 }
 
 export const cloudflare = plugin("cloudflare", {
@@ -205,15 +204,26 @@ export const cloudflare = plugin("cloudflare", {
 			};
 		}),
 
+		cliSlots.initScaffolds.contribute(async (ctx) => {
+			const env = await ctx.resolve(api.slots.env);
+			return {
+				target: ".dev.vars",
+				content: `${SLOTFORM_DEV_LINE}${aggregateDevVars(env) ?? ""}`,
+				plugin: SOURCE,
+			};
+		}),
+
 		cliSlots.artifactFiles.contribute(async (ctx) => {
-			const { content, write } = await devVars(ctx);
-			return [
-				...(write ? [{ path: ".dev.vars", content }] : []),
-				{
-					path: `${GENERATED_DIR}/.dev.vars`,
-					content: `# Generated mirror of ../.dev.vars — edit that file, then re-run slotform generate.\n${content}`,
-				},
-			];
+			const { content, missing } = await devVars(ctx);
+			if (missing.length > 0 && (await ctx.fileExists(".dev.vars"))) {
+				ctx.log.warn(
+					`.dev.vars does not set ${missing.join(", ")}; the dev server uses their declared defaults until you add them.`,
+				);
+			}
+			return {
+				path: `${GENERATED_DIR}/.dev.vars`,
+				content: `# Generated mirror of ../.dev.vars with declared defaults — edit that file, then re-run slotform generate.\n${content}`,
+			};
 		}),
 
 		api.slots.envType.contribute(
@@ -345,25 +355,16 @@ export const cloudflare = plugin("cloudflare", {
 			if (clientDir !== null) {
 				mkdirSync(join(ctx.cwd, clientDir), { recursive: true });
 			}
+			return [];
 		}),
 
 		cliSlots.postWrite.contribute((ctx) => async () => {
-			const removeStaleDts = () => {
-				try {
-					rmSync(join(ctx.cwd, WORKER_TYPES), { force: true });
-				} catch (err) {
-					const detail = err instanceof Error ? err.message : String(err);
-					ctx.log.warn(`${WORKER_TYPES} could not be removed: ${detail}`);
-				}
-			};
-
 			const result = spawnSync(
 				"npx",
 				["wrangler", "types", WORKER_TYPES, "-c", WRANGLER_CONFIG],
 				{ cwd: ctx.cwd, stdio: "pipe", env: ctx.env },
 			);
 			if (result.error) {
-				removeStaleDts();
 				const err = result.error;
 				const hint =
 					"code" in err && err.code === "ENOENT"
@@ -372,16 +373,22 @@ export const cloudflare = plugin("cloudflare", {
 				ctx.log.warn(
 					`wrangler types could not run (Env typings removed to surface the failure): ${hint}`,
 				);
-				return;
+				return [];
 			}
 			if (result.status !== 0) {
-				removeStaleDts();
 				const stderr = result.stderr?.toString().trim() ?? "";
 				ctx.log.warn(
 					`wrangler types failed (Env typings removed to surface the failure)${stderr ? `: ${stderr}` : ""}. ` +
 						`Run \`pnpm exec wrangler types ${WORKER_TYPES} -c ${WRANGLER_CONFIG}\` manually to see the full error.`,
 				);
+				return [];
 			}
+			return [
+				{
+					path: WORKER_TYPES,
+					content: readFileSync(join(ctx.cwd, WORKER_TYPES), "utf8"),
+				},
+			];
 		}),
 	],
 });
