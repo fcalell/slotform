@@ -190,7 +190,7 @@ export interface Selection<T> {
 	or<F>(fallback: F): Selection<T | F>;
 }
 
-export type QueryKind = "query" | "pages" | "window" | "stream";
+export type QueryKind = "query" | "pages" | "window" | "stream" | "send";
 
 /** The input of a paginated read less what pages it and orders it (`cursor`, `offset`, `limit`, `sort`): what a selection over the read names. */
 export type FilterOf<I> = I extends object

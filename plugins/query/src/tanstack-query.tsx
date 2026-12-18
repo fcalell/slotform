@@ -42,11 +42,22 @@ import {
 	retryOnce,
 	watchUnheld,
 } from "@slotform/query/read";
+import { latestSend, resend, sendAnswer, sendRead } from "@slotform/query/send";
 import type { Mutation } from "@slotform/ui-core/form";
 import type { QueryListeners } from "@slotform/ui-core/listen";
-import { PortProvider, type ReadPort } from "@slotform/ui-core/react/port";
+import {
+	PortProvider,
+	type ReadPort,
+	type SendHow,
+	type Sending,
+} from "@slotform/ui-core/react/port";
 import { useQuery as useQueryState } from "@slotform/ui-core/react/read";
-import type { WindowState } from "@slotform/ui-core/read";
+import type {
+	Observed,
+	Query,
+	ReadAnswer,
+	WindowState,
+} from "@slotform/ui-core/read";
 import {
 	mergeScope,
 	registeredScope,
@@ -73,6 +84,7 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
+	useId,
 	useMemo,
 	useRef,
 	useState,
@@ -175,16 +187,31 @@ const NO_MUTATION: UseMutationOptions<unknown, Error, Sent> = {
 	mutationFn: () => Promise.reject(new Error("No mutation to send")),
 };
 
-function useSubmit<I, O>(
+const ignore = () => undefined;
+
+function useSend<I, O>(
 	mutation: Mutation | undefined,
-): (input: I) => Promise<O> {
-	const { mutateAsync } = useMutation(
-		(mutation?.options ?? NO_MUTATION) as UseMutationOptions<O, Error, Sent>,
+	how: SendHow = {},
+): Sending<I, O> {
+	const cache = useQueryClient().getMutationCache();
+	const hook = useId();
+	const path = mutation?.path ?? "";
+	const key = how.key ?? null;
+	const mutationKey = useMemo(
+		() => ["slotform", "send", path, hook, key],
+		[path, hook, key],
 	);
+	const { mutateAsync } = useMutation({
+		...((mutation?.options ?? NO_MUTATION) as UseMutationOptions<
+			O,
+			Error,
+			Sent
+		>),
+		mutationKey,
+	});
 	const open = useRef<{ hash: string; submission: string } | null>(null);
 	const scope = mutation ? (SCHEMA[mutation.path]?.scope ?? null) : null;
-	const path = mutation?.path ?? "";
-	return useCallback(
+	const submit = useCallback(
 		async (given: I) => {
 			const input = mergeScope(registeredScope(), given, path, scope);
 			const hash = hashKey([input]);
@@ -204,6 +231,32 @@ function useSubmit<I, O>(
 		},
 		[mutateAsync, path, scope],
 	);
+	const latest = useRef(submit);
+	useEffect(() => {
+		latest.current = submit;
+	});
+	const once = how.once === true && key !== null;
+	const sent = useMemo(() => {
+		const read: Query<O> = sendRead<O>({
+			queryKey: mutationKey,
+			once,
+			resend: () =>
+				latest.current(
+					(latestSend(cache, read)?.state.variables as Sent | undefined)
+						?.input as I,
+				),
+		});
+		return read;
+	}, [cache, mutationKey, once]);
+	useEffect(() => {
+		if (once && !latestSend(cache, sent)) {
+			latest.current(undefined as I).catch(ignore);
+		}
+	});
+	return useMemo(
+		() => Object.assign((input: I) => submit(input), { sent }),
+		[submit, sent],
+	);
 }
 
 const subscribeOnline = (notify: () => void) => onlineManager.subscribe(notify);
@@ -214,10 +267,62 @@ const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
 	queryFn: skipToken,
 };
 
+const NO_SENDS = null;
+
+function useSends(
+	cache: MutationCache,
+	observed: readonly Observed[],
+): readonly (ReadAnswer | undefined)[] | null {
+	const last = useRef<readonly (ReadAnswer | undefined)[] | null>(NO_SENDS);
+	const subscribe = useCallback(
+		(notify: () => void) => cache.subscribe(notify),
+		[cache],
+	);
+	const snapshot = () => {
+		if (!observed.some((o) => o.read.kind === "send")) return NO_SENDS;
+		const next = observed.map((o) =>
+			o.read.kind === "send" ? sendAnswer(cache, o.read) : undefined,
+		);
+		const was = last.current;
+		if (was?.length === next.length && was.every((a, at) => a === next[at])) {
+			return was;
+		}
+		last.current = next;
+		return next;
+	};
+	return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+function useAnswers<R>(
+	client: QueryClient,
+	observed: readonly Observed[],
+	combine: (answers: readonly ReadAnswer[]) => R,
+): R {
+	const sends = useSends(client.getMutationCache(), observed);
+	const merged = useMemo(
+		() =>
+			sends === NO_SENDS
+				? combine
+				: (answers: readonly ReadAnswer[]) => {
+						let at = 0;
+						return combine(
+							sends.map((sent) => sent ?? (answers[at++] as ReadAnswer)),
+						);
+					},
+		[combine, sends],
+	);
+	return useQueries({
+		queries: observed
+			.filter((o) => o.read.kind !== "send")
+			.map(observedOptions),
+		combine: merged,
+	});
+}
+
 function readPort(client: QueryClient): ReadPort {
 	return {
 		useReads(observed, combine) {
-			return useQueries({ queries: observed.map(observedOptions), combine });
+			return useAnswers(client, observed, combine);
 		},
 		useWindowState(read) {
 			const options = read ? queryOptionsOf(read) : IDLE;
@@ -251,7 +356,7 @@ function readPort(client: QueryClient): ReadPort {
 				},
 			};
 		},
-		useSend: useSubmit,
+		useSend,
 		useOnline() {
 			return useSyncExternalStore(subscribeOnline, isOnline, isOnline);
 		},
@@ -262,6 +367,7 @@ function readPort(client: QueryClient): ReadPort {
 			);
 		},
 		retry(read) {
+			if (read.kind === "send") return resend(read);
 			return client.refetchQueries({
 				queryKey: read.options.queryKey,
 				exact: true,
