@@ -1,7 +1,6 @@
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { LOCAL_PERSIST } from "@slotform/cloudflare";
+import { dirname, resolve } from "node:path";
 import { type FtsDefinition, ftsResyncStatements } from "../fts.ts";
 import {
 	HISTORY_TABLE,
@@ -15,6 +14,8 @@ import { assertSqliteDriver, introspectSqlite } from "./drizzle-kit.ts";
 import {
 	applyFtsLocal,
 	ftsKeepOut,
+	MASTER_SQL,
+	type MasterRow,
 	migratedFts,
 	pendingFtsMigrations,
 } from "./fts.ts";
@@ -25,6 +26,17 @@ import {
 	type NewMigration,
 	newestSnapshot,
 } from "./layout.ts";
+import {
+	applyFtsD1,
+	d1All,
+	d1Master,
+	d1Transaction,
+	ftsKeepOutD1,
+	LOCAL_D1,
+	type LocalD1,
+	schemaOnlyCopy,
+	withLocalD1,
+} from "./local-d1.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import {
 	dropLines,
@@ -37,7 +49,7 @@ import {
 	stagedChange,
 } from "./schema.ts";
 import { openSqlite } from "./sqlite.ts";
-import { executeSql, MIGRATIONS_TABLE, migrationsApply } from "./wrangler.ts";
+import { MIGRATIONS_TABLE, migrationsApply } from "./wrangler.ts";
 
 const CUSTOM_SQL = "-- Custom migration: write its SQL below.\n";
 
@@ -78,61 +90,25 @@ function sqliteLocalUrl(
 	return url;
 }
 
-const MINIFLARE_D1_DIR = `${LOCAL_PERSIST}/v3/d1/miniflare-D1DatabaseObject`;
-
-function miniflareD1Path(cwd: string, databaseId: string): string {
-	const key = createHash("sha256")
-		.update("miniflare-D1DatabaseObject")
-		.digest();
-	const nameHmac = createHmac("sha256", key)
-		.update(databaseId)
-		.digest()
-		.subarray(0, 16);
-	const hmac = createHmac("sha256", key)
-		.update(nameHmac)
-		.digest()
-		.subarray(0, 16);
-	const id = Buffer.concat([nameHmac, hmac]).toString("hex");
-	return join(cwd, MINIFLARE_D1_DIR, `${id}.sqlite`);
-}
-
-function ensureMiniflareD1(
-	cwd: string,
-	databaseId: string,
-	binding: string,
-	env: NodeJS.ProcessEnv,
-): string {
-	const path = miniflareD1Path(cwd, databaseId);
-	if (existsSync(path)) return path;
-	executeSql(cwd, binding, { kind: "local" }, "SELECT 1", env);
-	if (!existsSync(path)) {
-		throw new Error(
-			"Could not materialize the local D1 database. Run `slotform dev` once, then retry.",
-		);
-	}
-	return path;
-}
-
 interface Stored {
 	sql: ReadonlyMap<string, string>;
 	expressionIndexes: ReadonlyMap<string, string>;
 }
 
-async function readStored(file: string, cur: SqliteSnapshot): Promise<Stored> {
-	const db = openSqlite(file, { readonly: true });
-	try {
-		const rows = db
-			.prepare<[], { name: string; sql: string }>(
-				"SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL",
-			)
-			.all();
-		return {
-			sql: new Map(rows.map((row) => [row.name, row.sql])),
-			expressionIndexes: await expressionIndexSql(cur),
-		};
-	} finally {
-		db.close();
-	}
+async function readStored(
+	rows: MasterRow[],
+	cur: SqliteSnapshot,
+): Promise<Stored> {
+	return {
+		sql: new Map(
+			rows.flatMap((row) =>
+				(row.type === "table" || row.type === "index") && row.sql !== null
+					? [[row.name, row.sql] as const]
+					: [],
+			),
+		),
+		expressionIndexes: await expressionIndexSql(cur),
+	};
 }
 
 const QUOTES: Record<string, string> = {
@@ -257,25 +233,49 @@ async function changeSql(
 const plural = (n: number, one: string): string =>
 	`${n} ${one}${n === 1 ? "" : "s"}`;
 
-function countLosses(file: string, drops: SchemaDrops): string[] {
-	const db = openSqlite(file, { readonly: true });
-	try {
-		const count = (sql: string): number =>
-			db.prepare<[], { n: number }>(sql).get()?.n ?? 0;
-		return [
-			...drops.tables.map(
-				(t) =>
-					`drops the table "${t}" and its ${plural(count(`SELECT count(*) AS n FROM ${ident(t)}`), "row")}`,
-			),
-			...drops.columns.map(
-				({ table, column }) =>
-					`drops the column "${column}" of "${table}" and its ${plural(count(`SELECT count(*) AS n FROM ${ident(table)} WHERE ${ident(column)} IS NOT NULL`), "value")}`,
-			),
-			...drops.views.map((v) => `drops the view "${v}"`),
-		];
-	} finally {
-		db.close();
+type Count = (sql: string) => Promise<number>;
+
+async function countLosses(
+	count: Count,
+	drops: SchemaDrops,
+): Promise<string[]> {
+	const losses: string[] = [];
+	for (const t of drops.tables)
+		losses.push(
+			`drops the table "${t}" and its ${plural(await count(`SELECT count(*) AS n FROM ${ident(t)}`), "row")}`,
+		);
+	for (const { table, column } of drops.columns)
+		losses.push(
+			`drops the column "${column}" of "${table}" and its ${plural(await count(`SELECT count(*) AS n FROM ${ident(table)} WHERE ${ident(column)} IS NOT NULL`), "value")}`,
+		);
+	for (const v of drops.views) losses.push(`drops the view "${v}"`);
+	return losses;
+}
+
+const REMOVES_ON_DELETE = new Set(["cascade", "set null", "set default"]);
+
+async function deleteActions(
+	count: Count,
+	held: SqliteSnapshot,
+	removed: ReadonlySet<string>,
+	dropped: ReadonlySet<string>,
+): Promise<string[]> {
+	const found: string[] = [];
+	for (const [name, table] of Object.entries(held.tables)) {
+		if (dropped.has(name)) continue;
+		for (const fk of Object.values(table.foreignKeys)) {
+			const action = (fk.onDelete ?? "no action").toLowerCase();
+			if (!removed.has(fk.tableTo) || !REMOVES_ON_DELETE.has(action)) continue;
+			const n = await count(
+				`SELECT count(*) AS n FROM ${ident(name)} WHERE ${fk.columnsFrom.map((c) => `${ident(c)} IS NOT NULL`).join(" AND ")}`,
+			);
+			if (n > 0)
+				found.push(
+					`${plural(n, "row")} of "${name}" reference "${fk.tableTo}" ON DELETE ${action.toUpperCase()}, and the push replaces or drops "${fk.tableTo}"`,
+				);
+		}
 	}
+	return found;
 }
 
 const ident = (name: string): string => `"${name.replace(/"/g, '""')}"`;
@@ -316,49 +316,143 @@ export async function pushSchemaLocal(
 ): Promise<boolean> {
 	assertSqliteDriver();
 	return withMigrationLock(migrationLockPath(cwd), async () => {
-		const file =
-			options.dialect === "d1"
-				? ensureMiniflareD1(cwd, options.databaseId ?? "", options.binding, env)
-				: sqliteLocalUrl(cwd, options, env);
 		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
 		refuseNamespaceCollisions(cur, fts);
-		const keepOut = ftsKeepOut(file, fts);
-		const held = forDiff(
-			introspectSqlite(
-				cwd,
-				file,
-				[MIGRATIONS_TABLE, HISTORY_TABLE, ...keepOut],
-				env,
-			),
+		if (options.dialect === "d1")
+			return withLocalD1(cwd, options.binding, (db) =>
+				pushLocalD1(cwd, env, db, cur, fts, review),
+			);
+		return pushSqlite(
+			cwd,
+			env,
+			sqliteLocalUrl(cwd, options, env),
 			cur,
-			await readStored(file, cur),
+			fts,
+			review,
 		);
-		const sql = await changeSql(held, cur, []);
-		if (sql !== null) {
-			const losses = countLosses(file, schemaDrops(held, cur));
-			const statements = splitStatements(sql);
-			if (
-				losses.length > 0 &&
-				!(await review([
-					`Push src/schema to ${file}:`,
-					...losses.map((l) => `  - ${l}`),
-					`  (${plural(statements.length, "statement")}; a renamed table or column is a drop and a create)`,
-				]))
-			)
-				return false;
-			applyStatements(file, statements);
-		}
-		applyFtsLocal(file, fts);
-		return true;
 	});
 }
 
-/**
- * Writes the next migrations from `src/schema` (or an empty custom one). A schema change that drops
- * a table, a column or a view is reviewed here, when it is authored: `review` sees what it drops and
- * the rollout it needs, and nothing is written when it declines (`null`). A committed migration is
- * never reviewed again.
- */
+interface PushPlan {
+	held: SqliteSnapshot;
+	statements: string[];
+	rebuilt: ReadonlySet<string>;
+	drops: SchemaDrops;
+}
+
+async function planPush(
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+	file: string,
+	rows: MasterRow[],
+	keepOut: string[],
+	cur: SqliteSnapshot,
+): Promise<PushPlan | null> {
+	const held = forDiff(
+		introspectSqlite(
+			cwd,
+			file,
+			[MIGRATIONS_TABLE, HISTORY_TABLE, ...keepOut],
+			env,
+		),
+		cur,
+		await readStored(rows, cur),
+	);
+	const { statements, rebuilt } = await stagedChange(held, cur);
+	if (statements.length === 0) return null;
+	return {
+		statements: splitStatements(migrationSql(statements)),
+		rebuilt,
+		drops: schemaDrops(held, cur),
+		held,
+	};
+}
+
+async function approvePush(
+	target: string,
+	count: Count,
+	plan: PushPlan,
+	review: ReviewDrops,
+): Promise<boolean> {
+	const losses = await countLosses(count, plan.drops);
+	return (
+		losses.length === 0 ||
+		review([
+			`Push src/schema to ${target}:`,
+			...losses.map((l) => `  - ${l}`),
+			`  (${plural(plan.statements.length, "statement")}; a renamed table or column is a drop and a create)`,
+		])
+	);
+}
+
+async function pushSqlite(
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+	file: string,
+	cur: SqliteSnapshot,
+	fts: FtsDefinition[],
+	review: ReviewDrops,
+): Promise<boolean> {
+	const keepOut = ftsKeepOut(file, fts);
+	const db = openSqlite(file);
+	let approved: boolean;
+	let plan: PushPlan | null;
+	try {
+		const rows = db.prepare<[], MasterRow>(MASTER_SQL).all();
+		plan = await planPush(cwd, env, file, rows, keepOut, cur);
+		const count: Count = async (sql) =>
+			db.prepare<[], { n: number }>(sql).get()?.n ?? 0;
+		approved = plan === null || (await approvePush(file, count, plan, review));
+	} finally {
+		db.close();
+	}
+	if (!approved) return false;
+	if (plan) applyStatements(file, plan.statements);
+	applyFtsLocal(file, fts);
+	return true;
+}
+
+async function pushLocalD1(
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+	db: LocalD1,
+	cur: SqliteSnapshot,
+	fts: FtsDefinition[],
+	review: ReviewDrops,
+): Promise<boolean> {
+	const keepOut = await ftsKeepOutD1(db, fts);
+	const rows = await d1Master(db);
+	const copy = schemaOnlyCopy(cwd, rows, keepOut);
+	let plan: PushPlan | null;
+	try {
+		plan = await planPush(cwd, env, copy.file, rows, keepOut, cur);
+	} finally {
+		copy.drop();
+	}
+	if (plan) {
+		const count: Count = async (sql) =>
+			(await d1All<{ n: number }>(db, sql))[0]?.n ?? 0;
+		const removed = await deleteActions(
+			count,
+			plan.held,
+			new Set([...plan.rebuilt, ...plan.drops.tables]),
+			new Set(plan.drops.tables),
+		);
+		if (removed.length > 0)
+			throw new Error(
+				[
+					`Pushing src/schema to ${LOCAL_D1} would delete or change rows no part of the change names; nothing was changed:`,
+					...removed.map((r) => `  - ${r}`),
+					"D1 enforces foreign keys while it replaces a table, so dropping the old table runs these actions. Empty those tables first, or run `slotform db reset` and let `slotform dev` seed again.",
+				].join("\n"),
+			);
+		if (!(await approvePush(LOCAL_D1, count, plan, review))) return false;
+		await d1Transaction(db, plan.statements);
+	}
+	await applyFtsD1(db, fts);
+	return true;
+}
+
 export async function generateMigrations(
 	cwd: string,
 	options: ResolvedDbOptions,

@@ -102,7 +102,7 @@ export function deadFtsTriggers(
 	});
 }
 
-interface MasterRow {
+export interface MasterRow {
 	type: string;
 	name: string;
 	tbl_name: string;
@@ -113,7 +113,15 @@ const isFts5 = (row: MasterRow | undefined): boolean =>
 	row?.type === "table" &&
 	/^CREATE VIRTUAL TABLE\b[\s\S]*\bUSING fts5\b/i.test(row.sql ?? "");
 
-interface FtsState {
+export const MASTER_SQL =
+	"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'";
+
+export const REGISTERED_SQL = `SELECT name, hash FROM "${FTS_REGISTRY}"`;
+
+export const holdsRegistry = (rows: MasterRow[]): boolean =>
+	rows.some((r) => r.name === FTS_REGISTRY && r.type === "table");
+
+export interface FtsState {
 	collisions: string[];
 	statements: string[];
 	keepOut: string[];
@@ -123,22 +131,24 @@ function readFtsState(
 	db: Database.Database,
 	declared: FtsDefinition[],
 ): FtsState {
-	const rows = db
-		.prepare<[], MasterRow>(
-			"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'",
-		)
-		.all();
-	const byName = new Map(rows.map((r) => [r.name, r]));
-	const registered = new Map<string, string>(
-		byName.get(FTS_REGISTRY)?.type === "table"
-			? db
-					.prepare<[], { name: string; hash: string }>(
-						`SELECT name, hash FROM "${FTS_REGISTRY}"`,
-					)
-					.all()
-					.map((r) => [r.name, r.hash])
+	const rows = db.prepare<[], MasterRow>(MASTER_SQL).all();
+	return ftsState(
+		rows,
+		holdsRegistry(rows)
+			? db.prepare<[], { name: string; hash: string }>(REGISTERED_SQL).all()
 			: [],
+		declared,
 	);
+}
+
+export function ftsState(
+	rows: MasterRow[],
+	registeredRows: { name: string; hash: string }[],
+	declared: FtsDefinition[],
+): FtsState {
+	assertUnique(declared);
+	const byName = new Map(rows.map((r) => [r.name, r]));
+	const registered = new Map(registeredRows.map((r) => [r.name, r.hash]));
 	const owns = (name: string, def?: FtsDefinition): boolean => {
 		const table = byName.get(name);
 		if (!isFts5(table)) return false;
@@ -200,7 +210,7 @@ function readFtsState(
 	return { collisions, statements, keepOut };
 }
 
-function refuseCollisions(file: string, collisions: string[]): void {
+export function refuseCollisions(file: string, collisions: string[]): void {
 	if (collisions.length === 0) return;
 	throw new Error(
 		[
@@ -228,25 +238,35 @@ export function ftsKeepOut(file: string, declared: FtsDefinition[]): string[] {
 	}
 }
 
-function verifyFts(db: Database.Database, declared: FtsDefinition[]): void {
-	const triggers = new Map(
-		db
-			.prepare<[], { name: string; sql: string }>(
-				"SELECT name, sql FROM sqlite_master WHERE type = 'trigger'",
-			)
-			.all()
-			.map((r) => [r.name, r.sql]),
-	);
+export const TRIGGERS_SQL =
+	"SELECT name, sql FROM sqlite_master WHERE type = 'trigger'";
+
+export function verifyFtsTriggers(
+	triggers: { name: string; sql: string }[],
+	declared: FtsDefinition[],
+): void {
+	const held = new Map(triggers.map((r) => [r.name, r.sql]));
 	for (const def of declared) {
-		const missing = def.triggers.filter((t) => triggers.get(t.name) !== t.sql);
+		const missing = def.triggers.filter((t) => held.get(t.name) !== t.sql);
 		if (missing.length > 0)
 			throw new Error(
 				`The full-text index "${def.name}" lacks ${missing.map((t) => t.name).join(", ")} after it was applied`,
 			);
-		db.prepare(
-			`INSERT INTO "${def.name}"("${def.name}", rank) VALUES ('integrity-check', 1)`,
-		).run();
 	}
+}
+
+export const ftsIntegrityChecks = (declared: FtsDefinition[]): string[] =>
+	declared.map(
+		(def) =>
+			`INSERT INTO "${def.name}"("${def.name}", rank) VALUES ('integrity-check', 1)`,
+	);
+
+function verifyFts(db: Database.Database, declared: FtsDefinition[]): void {
+	verifyFtsTriggers(
+		db.prepare<[], { name: string; sql: string }>(TRIGGERS_SQL).all(),
+		declared,
+	);
+	for (const check of ftsIntegrityChecks(declared)) db.prepare(check).run();
 }
 
 export function applyFtsLocal(file: string, declared: FtsDefinition[]): void {

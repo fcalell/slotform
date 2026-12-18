@@ -18,7 +18,6 @@ import {
 	schemaDrops,
 } from "./schema.ts";
 
-/** Each committed migration whose schema change drops a table, a column or a view, with what it drops. */
 export function committedDrops(
 	cwd: string,
 	options: ResolvedDbOptions,
