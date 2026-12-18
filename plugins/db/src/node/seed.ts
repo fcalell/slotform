@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import type Database from "better-sqlite3";
 import { getTableColumns, getTableName } from "drizzle-orm";
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { SeedEntry } from "../orm.ts";
@@ -221,16 +222,25 @@ export type SeedStore =
 	| { kind: "local" }
 	| { kind: "remote" };
 
+/** What deleting a pruned table's rows does to another table through a foreign key. */
+export interface SeedEffect {
+	table: string;
+	rows: number;
+	action: "deleted" | "set to null" | "reset to its default" | "blocks";
+}
+
 export interface SeedTablePlan {
 	table: string;
 	rows: number;
 	deletes: number;
+	effects: SeedEffect[];
 }
 
 export interface SeedPlan {
 	tables: SeedTablePlan[];
 	prune: boolean;
 	sql: string;
+	specs: TableSeedSpec[];
 }
 
 function assertDistinct(specs: TableSeedSpec[]): void {
@@ -256,20 +266,124 @@ function assertDistinct(specs: TableSeedSpec[]): void {
 	}
 }
 
-function countDeletes(
+type Query = (sql: string) => Array<Record<string, unknown>>;
+
+interface ForeignKey {
+	child: string;
+	from: string[];
+	parent: string;
+	to: string[];
+	onDelete: string;
+}
+
+const FOREIGN_KEYS_SQL = `SELECT m.name AS child, f.id AS id, f.seq AS seq, f."table" AS parent, f."from" AS "from", f."to" AS "to", f.on_delete AS on_delete FROM sqlite_master AS m JOIN pragma_foreign_key_list(m.name) AS f WHERE m.type = 'table' ORDER BY m.name, f.id, f.seq`;
+
+function readForeignKeys(query: Query): ForeignKey[] {
+	const keys = new Map<string, ForeignKey>();
+	const primaryKeys = new Map<string, string[]>();
+	const primaryKey = (table: string): string[] => {
+		let pk = primaryKeys.get(table);
+		if (!pk) {
+			pk = query(
+				`SELECT name FROM pragma_table_info(${literal(table)}) WHERE pk > 0 ORDER BY pk`,
+			).map((r) => String(r.name));
+			primaryKeys.set(table, pk);
+		}
+		return pk;
+	};
+	for (const row of query(FOREIGN_KEYS_SQL)) {
+		const child = String(row.child);
+		const id = `${child}\u0000${String(row.id)}`;
+		const key = keys.get(id) ?? {
+			child,
+			from: [],
+			parent: String(row.parent),
+			to: [],
+			onDelete: String(row.on_delete).toUpperCase(),
+		};
+		key.from.push(String(row.from));
+		if (row.to !== null) key.to.push(String(row.to));
+		keys.set(id, key);
+	}
+	for (const key of keys.values())
+		if (key.to.length === 0) key.to = primaryKey(key.parent);
+	return [...keys.values()];
+}
+
+const columnList = (columns: string[]): string =>
+	columns.length === 1
+		? ident(columns[0] ?? "")
+		: `(${columns.map(ident).join(", ")})`;
+
+const ACTIONS: Record<string, SeedEffect["action"]> = {
+	CASCADE: "deleted",
+	"SET NULL": "set to null",
+	"SET DEFAULT": "reset to its default",
+	RESTRICT: "blocks",
+	"NO ACTION": "blocks",
+};
+
+function effectsOf(
+	query: Query,
+	keys: ForeignKey[],
+	table: string,
+	where: string,
+	path: string[],
+): SeedEffect[] {
+	const effects: SeedEffect[] = [];
+	for (const key of keys) {
+		if (key.parent !== table || path.includes(key.child)) continue;
+		const action = ACTIONS[key.onDelete] ?? "blocks";
+		const childWhere = `${columnList(key.from)} IN (SELECT ${key.to.map(ident).join(", ")} FROM ${ident(table)} WHERE ${where})`;
+		const rows = Number(
+			query(
+				`SELECT count(*) AS n FROM ${ident(key.child)} WHERE ${childWhere}`,
+			)[0]?.n ?? 0,
+		);
+		if (rows === 0) continue;
+		effects.push({ table: key.child, rows, action });
+		if (action === "deleted")
+			effects.push(
+				...effectsOf(query, keys, key.child, childWhere, [...path, key.child]),
+			);
+	}
+	return effects;
+}
+
+function pruneEffects(
+	query: Query,
+	specs: TableSeedSpec[],
+): Array<Pick<SeedTablePlan, "deletes" | "effects">> {
+	let keys: ForeignKey[] | null = null;
+	return specs.map((spec) => {
+		const where = pruneWhere(spec);
+		if (where === null) return { deletes: 0, effects: [] };
+		const deletes = Number(
+			query(`SELECT count(*) AS n FROM ${ident(spec.table)} WHERE ${where}`)[0]
+				?.n ?? 0,
+		);
+		if (deletes === 0) return { deletes, effects: [] };
+		keys ??= readForeignKeys(query);
+		return {
+			deletes,
+			effects: effectsOf(query, keys, spec.table, where, [spec.table]),
+		};
+	});
+}
+
+function sqliteQuery(db: Database.Database): Query {
+	return (sql) => db.prepare<[], Record<string, unknown>>(sql).all();
+}
+
+function readStore(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
 	store: SeedStore,
 	specs: TableSeedSpec[],
-): number[] {
-	const queries = specs.map((spec) => {
-		const where = pruneWhere(spec);
-		return where === null
-			? null
-			: `SELECT count(*) AS n FROM ${ident(spec.table)} WHERE ${where}`;
-	});
-	if (queries.every((q) => q === null)) return specs.map(() => 0);
+): Array<Pick<SeedTablePlan, "deletes" | "effects">> {
+	if (specs.every((spec) => pruneWhere(spec) === null))
+		return specs.map(() => ({ deletes: 0, effects: [] }));
 	if (options.dialect === "sqlite") {
 		const file = sqliteFile(
 			cwd,
@@ -277,29 +391,26 @@ function countDeletes(
 			env,
 			store.kind === "scratch" ? store.scratch : undefined,
 		);
-		if (!existsSync(file)) return specs.map(() => 0);
+		if (!existsSync(file))
+			return specs.map(() => ({ deletes: 0, effects: [] }));
 		const db = openSqlite(file, { readonly: true });
 		try {
-			return queries.map((q) =>
-				q === null ? 0 : (db.prepare<[], { n: number }>(q).get()?.n ?? 0),
-			);
+			return pruneEffects(sqliteQuery(db), specs);
 		} finally {
 			db.close();
 		}
 	}
-	return queries.map((q) =>
-		q === null
-			? 0
-			: Number(
-					queryD1(
-						cwd,
-						d1Name(options),
-						store.kind === "remote" ? "remote" : "local",
-						q,
-						env,
-						store.kind === "scratch" ? store.scratch : undefined,
-					)[0]?.n ?? 0,
-				),
+	return pruneEffects(
+		(sql) =>
+			queryD1(
+				cwd,
+				d1Name(options),
+				store.kind === "remote" ? "remote" : "local",
+				sql,
+				env,
+				store.kind === "scratch" ? store.scratch : undefined,
+			),
+		specs,
 	);
 }
 
@@ -309,7 +420,7 @@ function d1Name(options: ResolvedDbOptions): string {
 	return options.databaseId;
 }
 
-/** The seed's effect on one store, read once: what each table receives and, when `prune` is asked, how many rows it would delete there. Null without `src/schema/seed.ts`. */
+/** The seed's effect on one store, read once: what each table receives and, when `prune` is asked, how many rows it would delete there and what those deletions do through foreign keys. Null without `src/schema/seed.ts`. */
 export async function planSeed(
 	cwd: string,
 	options: ResolvedDbOptions,
@@ -333,39 +444,58 @@ export async function planSeed(
 			`Seeding ${keyless.map((s) => `"${s.table}"`).join(", ")} needs a primary key: without one a seed can only insert duplicates into a database that already holds rows`,
 		);
 	const pruning = prune && seed.prune;
-	const deletes = pruning
-		? countDeletes(cwd, options, env, store, seed.specs)
-		: seed.specs.map(() => 0);
+	const read = pruning
+		? readStore(cwd, options, env, store, seed.specs)
+		: seed.specs.map(() => ({ deletes: 0, effects: [] }));
 	return {
 		tables: seed.specs.map((spec, at) => ({
 			table: spec.table,
 			rows: spec.rows.length,
-			deletes: deletes[at] ?? 0,
+			deletes: read[at]?.deletes ?? 0,
+			effects: read[at]?.effects ?? [],
 		})),
 		prune: pruning,
 		sql: buildSeedSql(seed.specs, { prune: pruning }),
+		specs: seed.specs,
 	};
+}
+
+const plural = (n: number, one: string): string =>
+	`${n} ${one}${n === 1 ? "" : "s"}`;
+
+function describeEffect({ table, rows, action }: SeedEffect): string {
+	return action === "blocks"
+		? `${plural(rows, "row")} of "${table}" still point at them, so the seed fails`
+		: `${plural(rows, "row")} of "${table}" ${action}`;
 }
 
 export function describeSeedPlan(
 	plan: SeedPlan,
 ): Array<{ label: string; detail: string }> {
-	return plan.tables.map(({ table, rows, deletes }) => {
-		const count = `${rows} row${rows === 1 ? "" : "s"} upserted`;
+	return plan.tables.map(({ table, rows, deletes, effects }) => {
+		const count = `${plural(rows, "row")} upserted`;
 		return {
 			label: table,
 			detail:
 				rows === 0
 					? "nothing seeded; existing rows kept"
 					: deletes > 0
-						? `${count}; ${deletes} other row${deletes === 1 ? "" : "s"} DELETED`
+						? [
+								`${count}; ${plural(deletes, "other row")} DELETED`,
+								...effects.map(describeEffect),
+							].join("; ")
 						: `${count}; other rows kept`,
 		};
 	});
 }
 
+/** The rows the plan removes or changes outside what it upserts: pruned rows and what their foreign keys take with them. */
 export function seedDeletes(plan: SeedPlan): number {
-	return plan.tables.reduce((sum, t) => sum + t.deletes, 0);
+	return plan.tables.reduce(
+		(sum, t) =>
+			sum + t.deletes + t.effects.reduce((more, e) => more + e.rows, 0),
+		0,
+	);
 }
 
 export async function executeSeed(
@@ -382,7 +512,20 @@ export async function executeSeed(
 		try {
 			db.pragma(BUSY_TIMEOUT);
 			db.pragma(FOREIGN_KEYS);
-			db.transaction(() => db.exec(plan.sql)).immediate();
+			db.transaction(() => {
+				if (plan.prune) {
+					const now = pruneEffects(sqliteQuery(db), plan.specs);
+					const reviewed = plan.tables.map(({ deletes, effects }) => ({
+						deletes,
+						effects,
+					}));
+					if (JSON.stringify(now) !== JSON.stringify(reviewed))
+						throw new Error(
+							"The database changed since this seed was reviewed: nothing was seeded. Review it again.",
+						);
+				}
+				db.exec(plan.sql);
+			}).immediate();
 		} finally {
 			db.close();
 		}

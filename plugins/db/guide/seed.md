@@ -38,8 +38,11 @@ export const prune = true; // delete the rows of a seeded table that left the se
 
 `prune` applies by itself only to a scratch database. On the local and the deployed database it
 applies only through `slotform db seed [--remote]`: the command counts the rows each table would
-lose, prints the plan and a digest, and deletes nothing until you confirm in a terminal or rerun
-with `--approve <digest>`. `slotform dev` and `slotform deploy` never prune. A table seeded with `[]`
+lose and what their foreign keys do to other tables (rows deleted by a cascade, set to null or
+to their default, or rows that block the delete and fail the seed), prints the plan and a digest,
+and deletes nothing until you confirm in a terminal or rerun with `--approve <digest>`. On
+sqlite the seed counts again under the database's write lock and refuses, seeding nothing, when
+the database changed since the review. `slotform dev` and `slotform deploy` never prune. A table seeded with `[]`
 loses nothing even with `prune`.
 
 ## Rules
