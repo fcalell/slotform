@@ -122,7 +122,7 @@ export interface ActiveOrganization {
 	invitations: Invitation[];
 }
 
-export const DEVICE_KEY_PREFIX = "stk_";
+export { DEVICE_KEY_PREFIX } from "@slotform/api/wire";
 
 export const DEVICE_KEY_LENGTH = 48;
 

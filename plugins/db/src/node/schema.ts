@@ -1,0 +1,319 @@
+import { existsSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { FTS_KEY_NAME, type FtsDefinition, ftsShadowTables } from "../fts.ts";
+import { runCommand } from "./exec.ts";
+
+interface SnapshotColumn {
+	name: string;
+	type: string;
+	primaryKey: boolean;
+	notNull: boolean;
+	autoincrement?: boolean;
+	default?: unknown;
+	generated?: { type: "stored" | "virtual"; as: string };
+}
+
+interface SnapshotForeignKey {
+	name: string;
+	tableFrom: string;
+	columnsFrom: string[];
+	tableTo: string;
+	columnsTo: string[];
+	onUpdate?: string;
+	onDelete?: string;
+}
+
+interface SnapshotTable {
+	name: string;
+	columns: Record<string, SnapshotColumn>;
+	indexes: Record<
+		string,
+		{ name: string; columns: string[]; isUnique: boolean; where?: string }
+	>;
+	foreignKeys: Record<string, SnapshotForeignKey>;
+	compositePrimaryKeys: Record<string, { name?: string; columns: string[] }>;
+	uniqueConstraints: Record<string, { name: string; columns: string[] }>;
+	checkConstraints: Record<string, { name: string; value: string }>;
+}
+
+/** drizzle-kit's snapshot of a SQLite schema (version 6), as its migration folders store it. */
+export interface SqliteSnapshot {
+	version: "6";
+	dialect: "sqlite";
+	id: string;
+	prevId: string;
+	tables: Record<string, SnapshotTable>;
+	views: Record<string, unknown>;
+	enums: Record<string, never>;
+	_meta: { tables: Record<string, string>; columns: Record<string, string> };
+	internal?: unknown;
+}
+
+interface KitApi {
+	generateSQLiteMigration(
+		prev: SqliteSnapshot,
+		cur: SqliteSnapshot,
+	): Promise<string[]>;
+}
+
+const MARK = "@@slotform-schema@@";
+
+const LOADER = `
+const [schemaUrl, ormUrl, coreUrl, ftsKey, kitApi] = process.argv.slice(1);
+const mod = await import(schemaUrl);
+const { is } = await import(ormUrl);
+const { SQLiteTable, SQLiteView } = await import(coreUrl);
+const entities = Object.entries(mod)
+	.filter(([, value]) => is(value, SQLiteTable) || is(value, SQLiteView))
+	.map(([name]) => name)
+	.sort();
+const fts = [];
+for (const value of Object.values(mod)) {
+	const def = value?.[Symbol.for(ftsKey)];
+	if (def && !fts.includes(def)) fts.push(def);
+}
+let snapshot = null;
+if (kitApi) {
+	const { createRequire } = await import("node:module");
+	snapshot = await createRequire(kitApi)(kitApi).generateSQLiteDrizzleJson(mod);
+}
+process.stdout.write("\\n${MARK}" + JSON.stringify({ entities, fts, snapshot }));
+`;
+
+/** What the app's `src/schema` declares, read from its resolved exports: the tables and views by export name, the full-text indexes, and, when asked, drizzle's snapshot of the schema. */
+export interface SchemaRead {
+	entities: string[];
+	fts: FtsDefinition[];
+	snapshot: SqliteSnapshot | null;
+}
+
+const schemaFile = (cwd: string): string =>
+	join(cwd, "src", "schema", "index.ts");
+
+function kitEntry(): string {
+	try {
+		return realpathSync(
+			createRequire(import.meta.url).resolve("drizzle-kit/api"),
+		);
+	} catch {
+		throw new Error(
+			"drizzle-kit is not installed: the db commands read the schema through it. Add it to the app's devDependencies (`pnpm add -D drizzle-kit`).",
+		);
+	}
+}
+
+export function drizzleKitDir(): string {
+	return dirname(kitEntry());
+}
+
+export function readSchema(
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+	{ snapshot }: { snapshot: boolean },
+): SchemaRead | null {
+	const file = schemaFile(cwd);
+	if (!existsSync(file)) return null;
+	const { stdout } = runCommand(
+		process.execPath,
+		[
+			"--input-type=module",
+			"-e",
+			LOADER,
+			pathToFileURL(file).href,
+			import.meta.resolve("drizzle-orm"),
+			import.meta.resolve("drizzle-orm/sqlite-core"),
+			FTS_KEY_NAME,
+			snapshot ? kitEntry() : "",
+		],
+		cwd,
+		env,
+	);
+	const at = stdout.lastIndexOf(MARK);
+	if (at < 0)
+		throw new Error(`Could not read ${file}: its module printed no schema`);
+	return JSON.parse(stdout.slice(at + MARK.length)) as SchemaRead;
+}
+
+/** The schema snapshot of `src/schema`, refusing a schema with no file. */
+export function readSchemaSnapshot(
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+): { snapshot: SqliteSnapshot; fts: FtsDefinition[] } {
+	const read = readSchema(cwd, env, { snapshot: true });
+	if (!read?.snapshot)
+		throw new Error("No src/schema/index.ts: there is no schema to compare.");
+	return { snapshot: read.snapshot, fts: read.fts };
+}
+
+function kit(): KitApi {
+	return createRequire(import.meta.url)(kitEntry()) as KitApi;
+}
+
+export const EMPTY_SNAPSHOT: SqliteSnapshot = {
+	version: "6",
+	dialect: "sqlite",
+	id: "00000000-0000-0000-0000-000000000000",
+	prevId: "",
+	tables: {},
+	views: {},
+	enums: {},
+	_meta: { tables: {}, columns: {} },
+};
+
+const subset = (names: string[], kept: ReadonlySet<string>): boolean =>
+	names.every((n) => kept.has(n));
+
+function retained(prev: SqliteSnapshot, cur: SqliteSnapshot): SqliteSnapshot {
+	const tablesChange =
+		JSON.stringify(prev.tables) !== JSON.stringify(cur.tables);
+	const tables: SqliteSnapshot["tables"] = {};
+	for (const [name, table] of Object.entries(prev.tables)) {
+		const next = cur.tables[name];
+		if (!next) continue;
+		const columns = Object.fromEntries(
+			Object.entries(table.columns).filter(
+				([column]) => column in next.columns,
+			),
+		);
+		const kept = new Set(Object.keys(columns));
+		const narrowed = kept.size < Object.keys(table.columns).length;
+		tables[name] = {
+			...table,
+			columns,
+			indexes: Object.fromEntries(
+				Object.entries(table.indexes).filter(([, index]) =>
+					index.columns.every(
+						(c) => kept.has(c) || (!narrowed && !(c in table.columns)),
+					),
+				),
+			),
+			foreignKeys: Object.fromEntries(
+				Object.entries(table.foreignKeys).filter(
+					([, fk]) =>
+						subset(fk.columnsFrom, kept) &&
+						fk.tableTo in cur.tables &&
+						fk.columnsTo.every(
+							(c) => c in (cur.tables[fk.tableTo]?.columns ?? {}),
+						),
+				),
+			),
+			compositePrimaryKeys: Object.fromEntries(
+				Object.entries(table.compositePrimaryKeys).filter(([, pk]) =>
+					subset(pk.columns, kept),
+				),
+			),
+			uniqueConstraints: Object.fromEntries(
+				Object.entries(table.uniqueConstraints).filter(([, unique]) =>
+					subset(unique.columns, kept),
+				),
+			),
+		};
+	}
+	return {
+		...prev,
+		tables,
+		views: tablesChange
+			? {}
+			: Object.fromEntries(
+					Object.entries(prev.views).filter(([name]) => name in cur.views),
+				),
+		_meta: { tables: {}, columns: {} },
+	};
+}
+
+/** The statements that take a database from `prev` to `cur`, in two stages so drizzle never has a rename to ask about: first everything `cur` no longer has is dropped, then everything new is created. When a table changes, every view is dropped before anything else and created again last, since SQLite refuses to rebuild a table a view reads. A renamed table or column is a drop and a create, which the data-loss review names. */
+export async function stagedStatements(
+	prev: SqliteSnapshot,
+	cur: SqliteSnapshot,
+): Promise<string[]> {
+	const api = kit();
+	const mid = retained(prev, cur);
+	const stages = [prev, { ...prev, views: mid.views }, mid, cur];
+	const out: string[] = [];
+	for (let at = 1; at < stages.length; at++) {
+		const from = stages[at - 1];
+		const to = stages[at];
+		if (from && to) out.push(...(await api.generateSQLiteMigration(from, to)));
+	}
+	return out;
+}
+
+/** What a change from `prev` to `cur` removes: whole tables and views, and the columns of the tables it keeps. */
+export interface SchemaDrops {
+	tables: string[];
+	columns: { table: string; column: string }[];
+	views: string[];
+}
+
+export function schemaDrops(
+	prev: Pick<SqliteSnapshot, "tables" | "views">,
+	cur: Pick<SqliteSnapshot, "tables" | "views">,
+): SchemaDrops {
+	const tables = Object.keys(prev.tables)
+		.filter((t) => !(t in cur.tables))
+		.sort();
+	const columns: { table: string; column: string }[] = [];
+	for (const [table, def] of Object.entries(prev.tables)) {
+		const next = cur.tables[table];
+		if (!next) continue;
+		for (const column of Object.keys(def.columns))
+			if (!(column in next.columns)) columns.push({ table, column });
+	}
+	columns.sort(
+		(a, b) =>
+			a.table.localeCompare(b.table) || a.column.localeCompare(b.column),
+	);
+	const views = Object.keys(prev.views)
+		.filter((v) => !(v in cur.views))
+		.sort();
+	return { tables, columns, views };
+}
+
+/** Every name the schema puts in SQLite's one namespace of tables, views and indexes that two declarations share, each with what declares it. */
+export function namespaceCollisions(
+	snapshot: SqliteSnapshot,
+	fts: FtsDefinition[],
+): string[] {
+	const owners = new Map<string, string[]>();
+	const claim = (name: string, by: string) => {
+		const key = name.toLowerCase();
+		owners.set(key, [...(owners.get(key) ?? []), by]);
+	};
+	for (const [name, table] of Object.entries(snapshot.tables)) {
+		claim(name, `the table "${name}"`);
+		for (const index of Object.keys(table.indexes))
+			claim(index, `the index "${index}" of "${name}"`);
+		for (const unique of Object.keys(table.uniqueConstraints))
+			claim(unique, `the unique constraint "${unique}" of "${name}"`);
+	}
+	for (const name of Object.keys(snapshot.views))
+		claim(name, `the view "${name}"`);
+	for (const def of fts) {
+		claim(def.name, `the full-text index "${def.name}"`);
+		for (const shadow of ftsShadowTables(def.name))
+			claim(
+				shadow,
+				`the full-text index "${def.name}" (its table "${shadow}")`,
+			);
+	}
+	return [...owners.values()]
+		.filter((by) => by.length > 1)
+		.map((by) => by.join(" and "));
+}
+
+export function refuseNamespaceCollisions(
+	snapshot: SqliteSnapshot,
+	fts: FtsDefinition[],
+): void {
+	const collisions = namespaceCollisions(snapshot, fts);
+	if (collisions.length === 0) return;
+	throw new Error(
+		[
+			"src/schema gives one name to two objects, which SQLite keeps in one namespace; nothing was written:",
+			...collisions.map((c) => `  - ${c}`),
+			"Rename one of them.",
+		].join("\n"),
+	);
+}

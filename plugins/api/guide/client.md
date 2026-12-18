@@ -47,7 +47,7 @@ await create({ name });
 
 ## Scope
 
-A procedure with a `scope` takes the scope's id in its input (`organizationId`, `projectId`), and
+An operation with a `scope` takes the scope's id in its input (`organizationId`, `projectId`), and
 the route's boundary supplies it: `ScopeBoundary` from `@slotform/ui-core/react/scope` registers
 the ids the layout resolved from the URL slug, and every query and send under it whose operation
 names that key gets the id (an explicit id wins). The query's identity carries the id, so two
@@ -85,7 +85,7 @@ them alone:
   summary never takes detail the caller's query did not ask for.
 - A change the API never answered (a socket frame) calls
   `invalidateForWrites(queryClient, ["member"], scope)` from `@slotform/api/query-invalidation`.
-- The names are the app's `Entity` (the union in `.slotform/procedure.ts`, also exported from
+- The names are the app's `Entity` (the union in `.slotform/operations.ts`, also exported from
   `.slotform/worker`), so a typo fails `tsc` on web and phone.
 
 ## Submissions

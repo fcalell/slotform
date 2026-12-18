@@ -60,6 +60,7 @@ const BASE_CONTEXT: Record<BaseContextKey, true> = {
 	reqHeaders: true,
 	resHeaders: true,
 	executionCtx: true,
+	credential: true,
 };
 const RESERVED = new Set([
 	...Object.keys(BASE_CONTEXT),
@@ -73,7 +74,6 @@ const RESERVED = new Set([
 	"session",
 	"organization",
 	"member",
-	"_caller",
 	"oauth",
 ]);
 

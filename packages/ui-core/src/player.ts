@@ -527,7 +527,7 @@ export interface WindowQueueOptions<Row> {
 	at: number;
 }
 
-/** A queue over a window read (`orpc.x.list.window(input)`), so Next and Previous walk a list too long to hold: they fetch the rows beside the playing one through the read's own pages, in the read's order and filter, and a page is fetched once. */
+/** A queue over a window read (`api.x.list.query(input)` of a windowed query), so Next and Previous walk a list too long to hold: they fetch the rows beside the playing one through the read's own pages, in the read's order and filter, and a page is fetched once. */
 export function windowQueue<Row>(
 	read: WindowRead,
 	options: WindowQueueOptions<Row>,

@@ -1,6 +1,6 @@
 # API options
 
-`api()` in `slotform.config.ts` serves the procedures under `src/worker/routes/` from the worker.
+`api()` in `slotform.config.ts` serves the operations under `src/worker/routes/` from the worker.
 Its CORS allow-list is no option of its own: it derives from `app.domain` and `app.origins`
 (`node_modules/@slotform/cli/guide/config.md`), plus, on a request a deploy target's listener
 names an origin for (`SLOTFORM_ORIGIN` on the env, the node target's further listeners), that
@@ -43,7 +43,7 @@ asserts it on its first request and refuses to serve when it fails.
 
 ## Entities
 
-`procedure({ reads, writes })` types its names from the entities plugins declare: the Drizzle
+`query({ reads })` and `mutation({ writes })` types its names from the entities plugins declare: the Drizzle
 schema's exports and auth's tables, so a table's name is already an entity. State kept anywhere
 else (files, a repo, a remote service) has no table, so name it in `entities`:
 
@@ -51,7 +51,7 @@ else (files, a repo, a remote service) has no table, so name it in `entities`:
 api({ entities: ["settings", "repos"] }),
 ```
 
-Then `procedure({ auth: true, writes: ["settings"] })` types, and a screen that reads
+Then `mutation({ auth: true, writes: ["settings"] })` types, and a screen that reads
 `settings` redraws after it. A name may contain letters, digits, `_`, `.` and `-`; a bad name
 fails `slotform generate`. A name a plugin already declares (a table) is an error: use the table's
 name as it is. With no database and no auth, the names you list are the whole vocabulary, so
@@ -72,14 +72,14 @@ plugins: [expo({ scheme: "acme" }), api({ server: "../server" }), query()], // n
 ```
 
 `slotform generate` writes, in the client app, `.slotform/schema.ts` (a copy of the server's, so a `Form`
-derives its fields from the server's procedures and a write invalidates the entities the server
+derives its fields from the server's operations and a write invalidates the entities the server
 names) and `.slotform/server.ts`, which exports the server's `AppRouter` type. The client is typed by it
 (`createClient<AppRouter>({ url })`, [the client page](./client.md)) and its `url` is the server's
 address, which the app owns. Generate fails, naming the fix, when the server app has not generated
 its `.slotform/schema.ts`, `.slotform/server.json` or router declaration (run `slotform generate` there
-first, and again after its procedures change), and when this app has routable files under
+first, and again after its operations change), and when this app has routable files under
 `src/worker/routes`. `slotform dev` copies the schema again when the server's changes.
 
 A web client calls the server cross-origin, so the server's `app.origins` lists this app's origin.
 
-**Check:** `pnpm check` passes, and a procedure the server does not have is a type error on the client.
+**Check:** `pnpm check` passes, and an operation the server does not have is a type error on the client.

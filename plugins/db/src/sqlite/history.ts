@@ -66,7 +66,7 @@ export function migrationSetProblems(folder: string): string[] {
 	return problems;
 }
 
-function splitStatements(sql: string): string[] {
+export function splitStatements(sql: string): string[] {
 	return sql
 		.split(BREAKPOINT)
 		.map((s) => s.trim())

@@ -61,7 +61,7 @@ const COUNT = "me-auto tabular-nums";
 const TOTAL = formatterFor("number");
 
 interface TableBase<T, Q> extends Closed {
-	/** The items the rows draw: constants, a selection (painted until its read lands), or a window read (`orpc.x.list.window(input)`) that sizes the grid to its total and loads the pages in view. */
+	/** The items the rows draw: constants, a selection (painted until its read lands), or a window read (`api.x.list.query(input)` of a windowed query) that sizes the grid to its total and loads the pages in view. */
 	items: Datum<readonly T[]> | Query<readonly T[], Q>;
 	/** The columns in order, the first the row's name, each reading its cell from the item. */
 	columns: readonly TableColumn<T>[];

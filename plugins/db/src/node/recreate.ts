@@ -1,22 +1,15 @@
-import { newestSnapshot } from "./layout.ts";
+import type { SqliteSnapshot } from "./schema.ts";
 
-/** The columns of each table in the newest drizzle snapshot of a migrations dir, or none where there is no snapshot. */
-export function columnsBefore(
-	migrationsDir: string,
+/** The columns of each table of a schema snapshot. */
+export function snapshotColumns(
+	snapshot: SqliteSnapshot,
 ): Map<string, ReadonlySet<string>> {
-	const out = new Map<string, ReadonlySet<string>>();
-	const { tables = {} } = newestSnapshot(migrationsDir);
-	for (const [table, def] of Object.entries(tables)) {
-		out.set(
+	return new Map(
+		Object.entries(snapshot.tables).map(([table, def]) => [
 			table,
-			new Set(
-				Object.entries(def.columns ?? {}).map(
-					([key, column]) => column?.name ?? key,
-				),
-			),
-		);
-	}
-	return out;
+			new Set(Object.values(def.columns).map((column) => column.name)),
+		]),
+	);
 }
 
 const unquote = (name: string): string =>

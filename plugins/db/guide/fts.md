@@ -77,7 +77,9 @@ own path:
   then verify its three triggers and run FTS5's `integrity-check` against the table. Before the
   push, they refuse, changing nothing, when the index's name, its storage tables (`<name>_data`,
   `_idx`, `_docsize`, `_config`, `_content`) or its triggers (`<name>_ai`, `_ad`, `_au`) are taken
-  by anything the app does not own: an ordinary table, a view, another trigger.
+  by anything the app does not own: an ordinary table, a view, another trigger. `slotform db
+  generate` refuses, writing nothing, an index whose name or storage tables a table, view or
+  index of `src/schema` already uses.
 - The plugin records each index it creates in `__slotform_fts`. That record is what makes an
   index the app's: a removed declaration drops a recorded index, its triggers and its stored
   tokens, and leaves every other table, including an FTS5 table someone made by hand.

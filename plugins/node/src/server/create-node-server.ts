@@ -3,6 +3,7 @@ import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import type { ServerResponse } from "node:http";
 import { serve, upgradeWebSocket } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { AUTHORITY_LOST_CHANNEL } from "@slotform/api/wire";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { WebSocketServer } from "ws";
@@ -19,13 +20,12 @@ import {
 import { READY_LINE, type ServiceLogger } from "./log.ts";
 import type { ServiceSpec, ServiceStop } from "./service.ts";
 import type { NodeWorker } from "./worker.ts";
+import { authorizeUpgrade, hasAuth, mountSession } from "./ws-guard.ts";
 import {
-	authorizeUpgrade,
-	hasAuth,
-	mountSession,
-	SESSION_ENDED_CHANNEL,
-} from "./ws-guard.ts";
-import { type ConnectionSession, createWsHub } from "./ws-hub.ts";
+	type ConnectionSession,
+	createWsHub,
+	type HubCaller,
+} from "./ws-hub.ts";
 
 export interface NodeServerOptions {
 	port: number;
@@ -59,7 +59,25 @@ interface ListenerBinding {
 	originVar: string | null;
 }
 
-const sessionEndedSchema = z.object({ sessionId: z.string() });
+const authorityLossSchema = z.discriminatedUnion("kind", [
+	z.object({
+		kind: z.literal("session"),
+		sessionId: z.string(),
+		userId: z.string(),
+	}),
+	z.object({
+		kind: z.literal("grant"),
+		grantRevision: z.string(),
+		userId: z.string(),
+		organizationId: z.string(),
+	}),
+	z.object({
+		kind: z.literal("membership"),
+		userId: z.string(),
+		organizationId: z.string(),
+	}),
+	z.object({ kind: z.literal("account"), userId: z.string() }),
+]);
 
 type Bindings = Record<string | symbol, unknown> & {
 	listener: ListenerBinding;
@@ -90,7 +108,7 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 	const app = new Hono<{
 		Bindings: Bindings;
 		Variables: {
-			wsSession: ConnectionSession | null;
+			wsCaller: HubCaller;
 			workerEnv: unknown;
 			listenerOrigin: string | null;
 		};
@@ -188,10 +206,10 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 				log.error(`ws: refused upgrade (${decision.reason})`);
 				return c.text("Forbidden", 403);
 			}
-			c.set("wsSession", decision.session);
+			c.set("wsCaller", decision.caller);
 			return next();
 		},
-		upgradeWebSocket((c) => connectionHandlers(c.get("wsSession") ?? null)),
+		upgradeWebSocket((c) => connectionHandlers(c.get("wsCaller"))),
 	);
 
 	app.use("*", async (c, next) => {
@@ -227,9 +245,9 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		app.get("*", serveStatic({ path: `${staticRoot}/index.html` }));
 	}
 
-	const onSessionEnded = (message: unknown) => {
-		const ended = sessionEndedSchema.safeParse(message);
-		if (ended.success) hub.closeSession(ended.data.sessionId);
+	const onAuthorityLost = (message: unknown) => {
+		const loss = authorityLossSchema.safeParse(message);
+		if (loss.success) hub.retire(loss.data);
 	};
 
 	const stops: Array<{ name: string; stop: ServiceStop }> = [];
@@ -277,7 +295,7 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		if (shuttingDown) return;
 		shuttingDown = true;
 		stopSweep?.();
-		unsubscribe(SESSION_ENDED_CHANNEL, onSessionEnded);
+		unsubscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
 		await stopServices();
 		for (const socket of wss.clients) {
 			socket.terminate();
@@ -331,7 +349,7 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 	async function start(): Promise<void> {
 		try {
 			worker?.checkEnv(env);
-			subscribe(SESSION_ENDED_CHANNEL, onSessionEnded);
+			subscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
 			stopSweep = startSweep();
 			await startServices();
 			for (const [name, extra] of Object.entries(listeners)) {

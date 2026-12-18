@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs";
 import type { ResolvedDbOptions } from "../types.ts";
-import { runCommand } from "./exec.ts";
 import { migrationsDir } from "./layout.ts";
 import { sqliteFile } from "./push.ts";
-import { localD1Flags, remoteD1Flags } from "./wrangler.ts";
+import { listMigrations } from "./wrangler.ts";
 
 export interface MigrationStatus {
 	target: string;
@@ -15,7 +14,7 @@ export async function migrationStatus(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
-	{ remote }: { remote: boolean },
+	{ remote, environment }: { remote: boolean; environment: string | null },
 ): Promise<MigrationStatus> {
 	if (options.dialect === "sqlite") {
 		if (remote)
@@ -34,23 +33,16 @@ export async function migrationStatus(
 			problem: state.divergence,
 		};
 	}
-	const databaseId = options.databaseId;
-	if (!databaseId) throw new Error("No databaseId configured");
-	const { stdout } = runCommand(
-		"npx",
-		[
-			"wrangler",
-			"d1",
-			"migrations",
-			"list",
-			databaseId,
-			...(remote ? remoteD1Flags() : localD1Flags()),
-		],
+	const stdout = listMigrations(
 		cwd,
+		options.binding,
+		remote ? { kind: "remote", environment } : { kind: "local" },
 		env,
 	);
 	return {
-		target: `${remote ? "remote" : "local"} D1 ${databaseId}`,
+		target: remote
+			? `remote D1 ${options.binding}${environment ? ` of environment "${environment}"` : ""}`
+			: `local D1 ${options.binding}`,
 		lines: stdout.split("\n"),
 		problem: null,
 	};

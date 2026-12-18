@@ -1,4 +1,5 @@
 import { apiKey } from "@better-auth/api-key";
+import { STILL_AUTHORIZED_PATH } from "@slotform/api/wire";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { DEVICE_KEY_LENGTH, DEVICE_KEY_PREFIX } from "./outputs.ts";
@@ -20,6 +21,7 @@ export function deviceCredential(
 
 const DEVICE_ENDPOINTS = new Set([
 	"/get-session",
+	STILL_AUTHORIZED_PATH,
 	"/organization/list",
 	"/organization/get-full-organization",
 	"/organization/get-active-member",

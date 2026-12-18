@@ -18,10 +18,10 @@ export const roles = { /* ... */ editor: ac.newRole({ project: ["create", "updat
 
 **Check:** `slotform generate`, then `pnpm check` passes.
 
-## 2. Gate the procedure
+## 2. Gate the operation
 
-Set `can: ["archive", "project"]` on the procedure, beside its `auth: true` and `scope`. Page:
-api's procedures page (`node_modules/@slotform/api/guide/procedures.md`).
+Set `can: ["archive", "project"]` on the operation, beside its `auth: true` and `scope`. Page:
+api's operations page (`node_modules/@slotform/api/guide/operations.md`).
 
 **Check:** `pnpm check` passes, and the action and resource autocomplete in `can`.
 

@@ -16,7 +16,6 @@ import {
 	createD1Database,
 	D1_PLACEHOLDER_ID,
 } from "./node/d1.ts";
-import { extractSchemaEntities } from "./node/entities.ts";
 import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./node/layout.ts";
 import { MIGRATION_CHECKS } from "./node/migration-safety.ts";
 import {
@@ -27,6 +26,7 @@ import {
 	pushSchemaLocal,
 } from "./node/push.ts";
 import { resetLocal } from "./node/reset.ts";
+import { readSchema } from "./node/schema.ts";
 import {
 	describeSeedPlan,
 	executeSeed,
@@ -36,7 +36,7 @@ import {
 	seedDeletes,
 } from "./node/seed.ts";
 import { migrationStatus } from "./node/status.ts";
-import { dbOptionsSchema } from "./types.ts";
+import { type DbOptions, dbOptionsSchema } from "./types.ts";
 
 const SCHEMA_IMPORT: TsImportSpec = {
 	source: "../src/schema/index.ts",
@@ -53,6 +53,40 @@ function withReexports(template: string, modules: string[]): string {
 	const end = template.indexOf("\n\n");
 	const lines = modules.map((m) => `export * from "${m}";`).join("\n");
 	return `${template.slice(0, end)}\n\n${lines}${template.slice(end)}`;
+}
+
+const TARGET: Record<DbOptions["dialect"], { plugin: string; runs: string }> = {
+	d1: { plugin: "cloudflare", runs: "on a Cloudflare Worker" },
+	sqlite: { plugin: "node", runs: "on a Node server" },
+};
+
+function assertDialectTarget(
+	dialect: DbOptions["dialect"],
+	has: (plugin: string) => boolean,
+): void {
+	const target = TARGET[dialect];
+	if (has(target.plugin)) return;
+	const other = dialect === "d1" ? "sqlite" : "d1";
+	throw new SlotformError(
+		`db({ dialect: "${dialect}" }) needs a server that runs ${target.runs}, and this app has no ${target.plugin}() plugin${has(TARGET[other].plugin) ? `: its ${TARGET[other].plugin}() server takes db({ dialect: "${other}" })` : ""}.`,
+		"DB_DIALECT_TARGET",
+	);
+}
+
+const ENV_FLAG = {
+	type: "string" as const,
+	description:
+		"With --remote: the wrangler environment whose D1 the binding names (default: the top-level one)",
+};
+
+function remoteEnvironment(flags: Record<string, unknown>): string | null {
+	if (typeof flags.env !== "string") return null;
+	if (!flags.remote)
+		throw new SlotformError(
+			"`--env` applies to `--remote` only.",
+			"DB_ENV_LOCAL",
+		);
+	return flags.env;
 }
 
 const d1Only = (command: string): string =>
@@ -117,13 +151,20 @@ export const db = plugin("db", {
 
 	commands: {
 		push: {
-			description: "Push schema to local database",
-			handler: async (ctx) => {
+			description:
+				"Push src/schema to the local database without a migration; a drop is reviewed first",
+			options: { approve: APPROVE_FLAG },
+			handler: async (ctx, flags) => {
 				ctx.log.info(
 					`Pushing schema to ${localTarget(ctx.cwd, ctx.options, ctx.env)}...`,
 				);
-				await pushSchemaLocal(ctx.cwd, ctx.options, ctx.env);
-				ctx.log.success("Schema pushed");
+				const done = await pushSchemaLocal(
+					ctx.cwd,
+					ctx.options,
+					ctx.env,
+					(plan) => approveDestructive(ctx, plan, flags.approve),
+				);
+				if (done) ctx.log.success("Schema pushed");
 			},
 		},
 		generate: {
@@ -174,10 +215,16 @@ export const db = plugin("db", {
 					description: "Apply to remote D1",
 					default: false,
 				},
+				env: ENV_FLAG,
 			},
 			handler: async (ctx, flags) => {
 				if (flags.remote) {
-					await applyMigrationsRemote(ctx.cwd, ctx.options, ctx.env);
+					await applyMigrationsRemote(
+						ctx.cwd,
+						ctx.options,
+						ctx.env,
+						remoteEnvironment(flags),
+					);
 					ctx.log.success("Migrations applied");
 					return;
 				}
@@ -202,10 +249,12 @@ export const db = plugin("db", {
 					description: "Read the remote D1",
 					default: false,
 				},
+				env: ENV_FLAG,
 			},
 			handler: async (ctx, flags) => {
 				const status = await migrationStatus(ctx.cwd, ctx.options, ctx.env, {
 					remote: Boolean(flags.remote),
+					environment: remoteEnvironment(flags),
 				});
 				ctx.log.info(status.target);
 				for (const line of status.lines) ctx.log.info(line);
@@ -259,7 +308,7 @@ export const db = plugin("db", {
 			handler: async (ctx) => {
 				const problems: string[] = [];
 				for (const check of MIGRATION_CHECKS) {
-					const problem = check.run(ctx.cwd, ctx.options, ctx.env);
+					const problem = await check.run(ctx.cwd, ctx.options, ctx.env);
 					if (problem) {
 						ctx.log.error(problem);
 						problems.push(check.problem);
@@ -284,11 +333,13 @@ export const db = plugin("db", {
 					description: "Seed the remote (deployed) database",
 					default: false,
 				},
+				env: ENV_FLAG,
 				approve: APPROVE_FLAG,
 			},
 			handler: async (ctx, flags) => {
+				const environment = remoteEnvironment(flags);
 				const store: SeedStore = flags.remote
-					? { kind: "remote" }
+					? { kind: "remote", environment }
 					: { kind: "local" };
 				const plan = await planSeed(ctx.cwd, ctx.options, ctx.env, store, {
 					prune: true,
@@ -298,7 +349,7 @@ export const db = plugin("db", {
 					return;
 				}
 				const target = flags.remote
-					? `the remote D1 ${ctx.options.databaseId}`
+					? `the remote D1 ${ctx.options.binding}${environment ? ` of environment "${environment}"` : ""}`
 					: localTarget(ctx.cwd, ctx.options, ctx.env);
 				const items = describeSeedPlan(plan).map(
 					(i) => `  - ${i.label}: ${i.detail}`,
@@ -328,7 +379,15 @@ export const db = plugin("db", {
 			let refresh = refreshes.get(cwd);
 			if (!refresh) {
 				refresh = coalesce(async () => {
-					await pushSchemaLocal(cwd, self.options, env);
+					await pushSchemaLocal(cwd, self.options, env, async (plan) => {
+						throw new SlotformError(
+							[
+								...plan,
+								"Not applied while serving: run `slotform db push` to review this change.",
+							].join("\n"),
+							"DB_PUSH_UNREVIEWED",
+						);
+					});
 					const store: SeedStore = { kind: "local" };
 					const plan = await planSeed(cwd, self.options, env, store, {
 						prune: false,
@@ -345,7 +404,7 @@ export const db = plugin("db", {
 				ctx.cwd,
 				self.options,
 				ctx.env,
-				{ kind: "remote" },
+				{ kind: "remote", environment: null },
 				{ prune: false },
 			);
 			return remoteSeed;
@@ -458,6 +517,7 @@ export const db = plugin("db", {
 
 			api.slots.pluginRuntimes.contribute(
 				async (ctx): Promise<PluginRuntimeEntry> => {
+					assertDialectTarget(self.options.dialect, ctx.has);
 					const hasSchema = await ctx.fileExists("src/schema");
 					const schema: Record<string, TsExpression> = hasSchema
 						? { schema: { kind: "identifier", name: "schema" } }
@@ -502,13 +562,11 @@ export const db = plugin("db", {
 			),
 
 			api.slots.entities.contribute(async (ctx) => {
-				const hasSchema = await ctx.fileExists("src/schema");
-				if (!hasSchema) return undefined;
-				const names = extractSchemaEntities(ctx.cwd);
-				return names ? [...names] : undefined;
+				const read = readSchema(ctx.cwd, ctx.env, { snapshot: false });
+				return read && read.entities.length > 0 ? read.entities : undefined;
 			}),
 
-			cliSlots.devReadySetup.contribute((ctx) => {
+			cliSlots.devSetup.contribute((ctx) => {
 				const refresh = localRefresh(ctx);
 				return {
 					name: "db-refresh",
@@ -569,9 +627,9 @@ export const db = plugin("db", {
 				}),
 
 				...MIGRATION_CHECKS.map((check) =>
-					cliSlots.deployChecks.contribute((ctx) => {
+					cliSlots.deployChecks.contribute(async (ctx) => {
 						if (!d1()) return undefined;
-						const problem = check.run(ctx.cwd, self.options, ctx.env);
+						const problem = await check.run(ctx.cwd, self.options, ctx.env);
 						if (problem) throw new SlotformError(problem, check.code);
 						return undefined;
 					}),
@@ -595,7 +653,7 @@ export const db = plugin("db", {
 								name: "Database migrations",
 								phase: "pre",
 								run: () =>
-									applyMigrationsRemote(ctx.cwd, self.options, ctx.env),
+									applyMigrationsRemote(ctx.cwd, self.options, ctx.env, null),
 							}
 						: undefined,
 				),
@@ -626,7 +684,7 @@ export const db = plugin("db", {
 									ctx.cwd,
 									self.options,
 									ctx.env,
-									{ kind: "remote" },
+									{ kind: "remote", environment: null },
 									plan,
 								);
 						},

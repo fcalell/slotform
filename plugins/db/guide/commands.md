@@ -2,23 +2,24 @@
 
 Two paths carry a schema into a database. In dev, `slotform dev` pushes `src/schema/index.ts`
 straight into the local database at start and on every schema save, so a change is live with no
-migration and no restart. Everywhere else (the deployed database) is built
+migration and no restart. A push that would drop a table, a column or a view is not applied while
+serving: it names what it would remove and waits for `slotform db push`. Everywhere else (the deployed database) is built
 from the committed migrations in `src/migrations/`, which `slotform db generate` writes. So a
 schema change is done only when its migration is generated and committed.
 
-`push`, `generate` and `check` run the app's `drizzle-kit`
-([config](./config.md#rules)), never one from `PATH`.
+`push`, `generate` and `check` read the schema through the app's `drizzle-kit`
+([config](./config.md#rules)), never one from `PATH`, and never through its prompts.
 
 | Command | Run it when |
 | --- | --- |
-| `slotform db generate` | The schema changed: it writes the next migration (`.sql` plus drizzle's `meta/` snapshot) from the diff, or prints that nothing changed |
+| `slotform db generate` | The schema changed: it writes the next migration (`.sql` plus drizzle's `meta/` snapshot and journal entry, moved in together) from the diff, or prints that nothing changed. It refuses, writing nothing, a schema that gives one name to two of its tables, views, indexes or full-text indexes |
 | `slotform db generate --custom --name <n>` | A migration the schema cannot express: a backfill, a data fix, SQL no table declares. It writes an empty `.sql` (and its `meta/` entry) for you to fill |
 | `slotform db check` | Before committing a schema change; deploy runs the same checks. Page: [migration safety](./migration-safety.md) |
-| `slotform db push` | The local database lags the schema outside `slotform dev` |
+| `slotform db push [--approve <digest>]` | The local database lags the schema outside `slotform dev`, or `slotform dev` held back a push that drops something. It reads what the database holds, lists each table, column and view the change drops with the rows or values it holds, and asks first; without a terminal it needs the digest it printed. The change applies in one transaction with foreign keys checked, so a change that would orphan rows leaves the database as it was |
 | `slotform db apply` | Applying the committed migrations to the local database. On sqlite it prints what it applied, or that the database is current |
-| `slotform db status [--remote]` | Which migrations a database has applied and which are pending; on sqlite it refuses a database whose history is not a prefix of `src/migrations/` |
-| `slotform db apply --remote` | Applying them to the deployed D1 by hand; deploy does it on its own |
-| `slotform db seed [--remote] [--approve <digest>]` | Re-running the seed, and the only way `prune` deletes from a kept database. Page: [seed](./seed.md) |
+| `slotform db status [--remote [--env <name>]]` | Which migrations a database has applied and which are pending; on sqlite it refuses a database whose history is not a prefix of `src/migrations/` |
+| `slotform db apply --remote [--env <name>]` | Applying them to the deployed D1 by hand; deploy does it on its own. Every remote command reaches the D1 the binding names in the wrangler environment `--env` names, the top-level one without it; an exported `CLOUDFLARE_ENV` never chooses it |
+| `slotform db seed [--remote [--env <name>]] [--approve <digest>]` | Re-running the seed, and the only way `prune` deletes from a kept database. Page: [seed](./seed.md) |
 | `slotform db create [--name <n>]` | d1, once: creates the D1 database (named after the app's directory by default) and prints the `databaseId` to set |
 | `slotform db reset [--approve <digest>]` | The local database is in a state a push cannot fix. On sqlite it deletes the one file (with its `-wal` and `-shm`); on d1 it drops every object of the local D1 and leaves the rest of the local worker state. It prints what it removes and asks first; without a terminal it needs the digest it printed. The next `slotform dev` recreates the database |
 
@@ -62,12 +63,13 @@ generates a migration: only committed `.sql` files apply.
   --custom` made, which `apply` and deploy run in order with the rest; put
   `--> statement-breakpoint` between statements, and fill it before applying, since an empty
   one fails. A full-text index is declared, not written: [full-text search](./fts.md).
-- `slotform db generate` never asks whether a column or table is a rename: one added while another
-  of the same table is dropped is written as an add and a drop, never an in-place rename (the
-  live worker still reads the old name). Expand first, backfill, contract later:
-  [make a destructive change](./destructive-change.md). A drizzle-kit failure (a schema that
-  does not load, a missing driver) fails the command with its message; "No schema changes
-  detected" means the diff is empty.
+- `slotform db generate` and `push` never ask whether a column or table is a rename: they drop
+  what the schema no longer has, then create what is new, so a rename is a drop and an add, never
+  an in-place rename (the live worker still reads the old name). A change to a table drops the
+  views first and creates them again last. Expand first, backfill, contract later:
+  [make a destructive change](./destructive-change.md). A schema that does not load or a
+  missing driver fails the command with its message; "No schema changes detected" means the diff
+  is empty.
 - `slotform db create` and `--remote` need `wrangler login`.
 
 **Check:** `slotform db check` passes.

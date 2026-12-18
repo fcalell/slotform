@@ -6,85 +6,96 @@ const WRANGLER_CONFIG = `${GENERATED_DIR}/wrangler.toml`;
 
 export const MIGRATIONS_TABLE = "d1_migrations";
 
-export function localD1Flags(persist = LOCAL_PERSIST): string[] {
-	return ["--local", "--persist-to", persist, "--config", WRANGLER_CONFIG];
-}
+/** Which D1 a wrangler command reaches: the local one (its state under `persist`), or the deployed one of a wrangler environment, `null` being the top-level (production) one. */
+export type D1Store =
+	| { kind: "local"; persist?: string }
+	| { kind: "remote"; environment: string | null };
 
-export function remoteD1Flags(): string[] {
-	return ["--remote", "--config", WRANGLER_CONFIG];
-}
-
-export function migrationsApply(
+function wrangler(
 	cwd: string,
-	databaseName: string,
-	target: "local" | "remote",
+	binding: string,
+	store: D1Store,
+	command: string[],
+	args: string[],
 	env: NodeJS.ProcessEnv,
-	persist?: string,
-): void {
-	const flags = target === "local" ? localD1Flags(persist) : remoteD1Flags();
-	runCommand(
-		"npx",
-		["wrangler", "d1", "migrations", "apply", databaseName, ...flags],
-		cwd,
-		env,
-	);
-}
-
-export function executeSql(
-	cwd: string,
-	databaseName: string,
-	target: "local" | "remote",
-	command: string,
-	env: NodeJS.ProcessEnv,
-): void {
-	const flags = target === "local" ? localD1Flags() : remoteD1Flags();
-	runCommand(
-		"npx",
-		["wrangler", "d1", "execute", databaseName, ...flags, "--command", command],
-		cwd,
-		env,
-	);
-}
-
-export function executeSqlFile(
-	cwd: string,
-	databaseName: string,
-	target: "local" | "remote",
-	file: string,
-	env: NodeJS.ProcessEnv,
-	persist?: string,
-): void {
-	const flags = target === "local" ? localD1Flags(persist) : remoteD1Flags();
-	runCommand(
-		"npx",
-		["wrangler", "d1", "execute", databaseName, ...flags, "--file", file],
-		cwd,
-		env,
-	);
-}
-
-export function queryD1(
-	cwd: string,
-	databaseName: string,
-	target: "local" | "remote",
-	command: string,
-	env: NodeJS.ProcessEnv,
-	persist?: string,
-): Array<Record<string, unknown>> {
-	const flags = target === "local" ? localD1Flags(persist) : remoteD1Flags();
-	const { stdout } = runCommand(
+): { stdout: string } {
+	const where =
+		store.kind === "local"
+			? ["--local", "--persist-to", store.persist ?? LOCAL_PERSIST]
+			: [
+					"--remote",
+					...(store.environment ? ["--env", store.environment] : []),
+				];
+	const explicit = { ...env };
+	delete explicit.CLOUDFLARE_ENV;
+	return runCommand(
 		"npx",
 		[
 			"wrangler",
 			"d1",
-			"execute",
-			databaseName,
-			...flags,
-			"--json",
-			"--command",
-			command,
+			...command,
+			binding,
+			...where,
+			"--config",
+			WRANGLER_CONFIG,
+			...args,
 		],
 		cwd,
+		explicit,
+	);
+}
+
+export function migrationsApply(
+	cwd: string,
+	binding: string,
+	store: D1Store,
+	env: NodeJS.ProcessEnv,
+): void {
+	wrangler(cwd, binding, store, ["migrations", "apply"], [], env);
+}
+
+export function listMigrations(
+	cwd: string,
+	binding: string,
+	store: D1Store,
+	env: NodeJS.ProcessEnv,
+): string {
+	return wrangler(cwd, binding, store, ["migrations", "list"], [], env).stdout;
+}
+
+export function executeSql(
+	cwd: string,
+	binding: string,
+	store: D1Store,
+	command: string,
+	env: NodeJS.ProcessEnv,
+): void {
+	wrangler(cwd, binding, store, ["execute"], ["--command", command], env);
+}
+
+export function executeSqlFile(
+	cwd: string,
+	binding: string,
+	store: D1Store,
+	file: string,
+	env: NodeJS.ProcessEnv,
+): void {
+	wrangler(cwd, binding, store, ["execute"], ["--file", file], env);
+}
+
+export function queryD1(
+	cwd: string,
+	binding: string,
+	store: D1Store,
+	command: string,
+	env: NodeJS.ProcessEnv,
+): Array<Record<string, unknown>> {
+	const { stdout } = wrangler(
+		cwd,
+		binding,
+		store,
+		["execute"],
+		["--json", "--command", command],
 		env,
 	);
 	const parsed = JSON.parse(stdout) as Array<{

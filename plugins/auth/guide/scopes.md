@@ -1,6 +1,6 @@
 # Scopes
 
-A scope is one tenancy tier a procedure acts inside. The organization is the root scope, exported
+A scope is one tenancy tier an operation acts inside. The organization is the root scope, exported
 as `organization` from `@slotform/auth/scope`; a table of yours under it, or under another
 scope, becomes one with `defineScope`. Scopes need `auth({ organization })`.
 
@@ -35,12 +35,12 @@ export const page = defineScope({
 });
 ```
 
-`procedure({ auth: true, scope: page })` then takes `pageId` in its input and loads, per request,
+`query({ auth: true, scope: page })` or `mutation(...)` then takes `pageId` in its input and loads, per request,
 the page, its project, its organization and the caller's `member` row into the context as `page`,
 `project`, `organization` and `member`, one indexed lookup per tier, plus one more for each tier
 that declares `where`. The parents come from the rows, so a client cannot pair a page with another
-project's id. A missing row and a caller who is no member of the organization both answer
-`NOT_FOUND`. `can` checks that member's role: roles live on the organization membership, and every
+project's id. A missing row and a caller who is no member of the organization both refuse
+as `missing`. `can` checks that member's role: roles live on the organization membership, and every
 scope below inherits them.
 
 ## Who sees a row
@@ -53,18 +53,18 @@ isomorphic:
 - A scope's `where` takes the caller's `member` row and returns a fragment over the scope's table:
   whether that row is visible to them. Reuse the same function to filter your lists.
 
-A failing predicate answers the same `NOT_FOUND` as a missing row, before `can` runs, in every
-scoped procedure, `bySlug` and `auth.orgRules`. A tier below an invisible one is refused with it.
+A failing predicate refuses as the same `missing` as a missing row, before `can` runs, in every
+scoped operation, `bySlug` and `auth.orgRules`. A tier below an invisible one is refused with it.
 The refusal's message is `No such <scope>`, the scope's name in plain words: `lineItem` and
 `line_item` read "No such line item".
 
 ## Lookup by slug
 
-Each scope with a `slug`, the organization included, gets a procedure that resolves a URL's slug
+Each scope with a `slug`, the organization included, gets an operation that resolves a URL's slug
 to its chain: `auth.scope.<name>.bySlug`, taking `{ slug }` for the organization and
 `{ slug, parentId }` below it. It answers the chain of ids, one `<name>Id` per tier from the
-organization down (`{ organizationId, projectId }`), the same keys a scoped procedure takes, or
-`NOT_FOUND`; never the rows or the membership. Read what a page shows through a scoped query.
+organization down (`{ organizationId, projectId }`), the same keys a scoped operation takes, or
+refuses as `missing`; never the rows or the membership. Read what a page shows through a scoped query.
 The worker's `AppRouter` types it: `AppRouter["auth"]["scope"]` has a key for each scope with a
 `slug`, and each `bySlug` answers `ScopeChain<typeof scope>`.
 It declares `reads` on `member` and on each table of its chain by the table's SQL name, so a
@@ -81,7 +81,7 @@ typed by the scope: `ScopeContext<typeof scope> | null`.
   slug.
 - Export each scope's table from `src/schema/index.ts` under its SQL name (`project` for the table
   `project`), so its entity matches the lookup's reads.
-- A scope name is never a key the procedure context already carries (`env`, `httpRequest`, `reqHeaders`, `resHeaders`, `executionCtx`, `_devMode`, `db`, `auth`, `tenancy`, `_rateLimiter`, `_trustedOrigins`, `user`, `session`, `organization`, `member`, `_caller`, `oauth`): `defineScope` throws on one. Every scope name is unique.
+- A scope name is never a key the operation context already carries (`env`, `httpRequest`, `credential`, `reqHeaders`, `resHeaders`, `executionCtx`, `_devMode`, `db`, `auth`, `tenancy`, `_rateLimiter`, `_trustedOrigins`, `user`, `session`, `organization`, `member`, `oauth`): `defineScope` throws on one. Every scope name is unique.
 - The parent column references the parent's `id` with `onDelete: "cascade"`, so a deleted
   organization takes its scopes with it.
 - Never resolve a tenancy tier by hand in a handler: declare the scope.

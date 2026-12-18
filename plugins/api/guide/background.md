@@ -11,7 +11,7 @@ gives it this same context (the `node` plugin's `services.md`, "Writing to the d
 
 ```ts
 // src/worker/queue.ts
-import { defineQueue } from "virtual:slotform-procedure";
+import { defineQueue } from "virtual:slotform-operations";
 
 type Job = { kind: "welcome"; email: string } | { kind: "digest"; org: string };
 
@@ -39,7 +39,7 @@ it, as above.
 
 ```ts
 // src/worker/scheduled.ts
-import { defineScheduled } from "virtual:slotform-procedure";
+import { defineScheduled } from "virtual:slotform-operations";
 
 export default defineScheduled(async (event, { db }) => {
   switch (event.cron) {
@@ -60,7 +60,7 @@ retries it: the next tick is the retry.
 
 ## The context
 
-The second argument is `JobContext`, the context a procedure gets without its request. It holds
+The second argument is `JobContext`, the context an operation gets without its request. It holds
 `env`, `executionCtx` (`waitUntil`), `_devMode` and whatever the plugins provide: `db`, the
 `auth` runtime, `tenancy`. It has no `httpRequest`, `reqHeaders` or `resHeaders`, and no user or
 session, because nothing called the job as someone. Check what the job may do in the job, not in
@@ -70,7 +70,7 @@ request. A node service gets the same context from `jobContext()`, built afresh 
 
 ## Enqueueing and bindings
 
-A procedure puts a job on the queue through the `QUEUE` binding on `context.env`; the queue, its
+An operation puts a job on the queue through the `QUEUE` binding on `context.env`; the queue, its
 consumer settings and the cron `[triggers]` are Cloudflare's, set in the `cloudflare` plugin (its
 `wrangler` page for the bindings and local runs, its `deploy` page for creating the queue).
 The shape of a message is yours: type the body with `defineQueue<Body>` and share the type with

@@ -159,7 +159,7 @@ const serverSchemaSource = slot.derived({
 		if (server === undefined) return null;
 		if (hasRoutableFiles(ctx.cwd)) {
 			throw new Error(
-				`api: \`server: "${server}"\` makes this app a client, which serves no procedures: remove ${ROUTES_DIR} or the option.`,
+				`api: \`server: "${server}"\` makes this app a client, which serves no operations: remove ${ROUTES_DIR} or the option.`,
 			);
 		}
 		await checkServer(ctx, server);
@@ -192,7 +192,7 @@ const mcpMount = slot.derived({
 		}
 		if (inp.handler === null) {
 			throw new Error(
-				`api: ${MCP_FILE} lists procedures of ${ROUTES_DIR}, which has no routable file.`,
+				`api: ${MCP_FILE} lists operations of ${ROUTES_DIR}, which has no routable file.`,
 			);
 		}
 		if (ctx.options.prefix === MCP_PATH) {
@@ -498,13 +498,9 @@ export const api = plugin("api", {
 
 	guide: [
 		{
-			page: "add-a-procedure",
-			trigger: "Adding an endpoint the app calls",
-		},
-		{
-			page: "procedures",
+			page: "operations",
 			trigger:
-				"Writing or changing a procedure: its `procedure()` options, input, output, middleware or errors",
+				"Adding or changing an endpoint the app calls: `query()` and `mutation()` options, input, output, middleware, refusals, policy or outcomes",
 		},
 		{
 			page: "middleware",
@@ -514,7 +510,7 @@ export const api = plugin("api", {
 		{
 			page: "mcp",
 			trigger:
-				"Letting an MCP client call procedures: `src/worker/mcp.ts`, or `defineMcp`",
+				"Letting an MCP client call operations: `src/worker/mcp.ts`, or `defineMcp`",
 		},
 		{
 			page: "background",
@@ -533,7 +529,7 @@ export const api = plugin("api", {
 		{
 			page: "utilities",
 			trigger:
-				"Paginating a list procedure (cursor or window), sorting it, acting on a selection of its query, or turning a name into a slug",
+				"Paginating a list query (cursor or window), sorting it, acting on a selection of its query, or turning a name into a slug",
 		},
 	],
 

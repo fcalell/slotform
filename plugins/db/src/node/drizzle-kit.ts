@@ -1,33 +1,23 @@
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { runCommand } from "./exec.ts";
 import { DB_KIT_DIR } from "./layout.ts";
-
-function drizzleKitBin(): string {
-	let entry: string;
-	try {
-		entry = createRequire(import.meta.url).resolve("drizzle-kit");
-	} catch {
-		throw new Error(
-			"drizzle-kit is not installed: the db commands run it. Add it to the app's devDependencies (`pnpm add -D drizzle-kit`).",
-		);
-	}
-	return join(dirname(realpathSync(entry)), "bin.cjs");
-}
-
-function assertDrizzleOrm(bin: string): void {
-	try {
-		createRequire(bin).resolve("drizzle-orm/version");
-	} catch {
-		throw new Error(
-			`drizzle-orm is not resolvable from drizzle-kit (${dirname(bin)}). Declare drizzle-orm at the project root, or restore pnpm's hoist (node_modules/.pnpm/node_modules), then retry.`,
-		);
-	}
-}
+import {
+	drizzleKitDir,
+	EMPTY_SNAPSHOT,
+	type SqliteSnapshot,
+} from "./schema.ts";
 
 export function assertSqliteDriver(): void {
-	const requireFromKit = createRequire(drizzleKitBin());
+	const requireFromKit = createRequire(join(drizzleKitDir(), "bin.cjs"));
 	try {
 		const Database = requireFromKit("better-sqlite3");
 		new Database(":memory:").close();
@@ -40,57 +30,45 @@ export function assertSqliteDriver(): void {
 	}
 }
 
-const ANSWER_CREATE = `process.stdin.isTTY = true;
-process.stdout.isTTY = true;
-if (!process.stdin.setRawMode) process.stdin.setRawMode = () => process.stdin;
-const on = process.stdin.on;
-process.stdin.on = function (event, listener) {
-	const result = on.call(this, event, listener);
-	if (event === "keypress") {
-		setImmediate(() => this.emit("keypress", "\\r", { name: "return", sequence: "\\r" }));
-	}
-	return result;
-};
-`;
-
 const FAILED = /^\s*(?:[A-Za-z]*Error\b|ERROR\b)/m;
 
-export function runDrizzleKit(
+/** The schema a SQLite file holds, as drizzle-kit reads it: `drizzle-kit pull` into a private folder writes the snapshot it introspected, leaving out the tables `exclude` names. */
+export function introspectSqlite(
 	cwd: string,
-	args: string[],
+	file: string,
+	exclude: string[],
 	env: NodeJS.ProcessEnv,
-	{ createOnConflict = false }: { createOnConflict?: boolean } = {},
-): { stdout: string; stderr: string } {
-	const bin = drizzleKitBin();
-	assertDrizzleOrm(bin);
-	let node = [bin, ...args];
-	if (createOnConflict) {
-		const preload = join(cwd, DB_KIT_DIR, "answer-create.cjs");
-		mkdirSync(dirname(preload), { recursive: true });
-		writeFileSync(preload, ANSWER_CREATE, "utf-8");
-		node = ["--require", preload, ...node];
-	}
-	const result = runCommand(process.execPath, node, cwd, env);
-	if (FAILED.test(result.stderr) || FAILED.test(result.stdout)) {
-		throw new Error(
-			`Command failed: drizzle-kit ${args.join(" ")}\n${result.stderr || result.stdout}`,
+): SqliteSnapshot {
+	const root = join(cwd, DB_KIT_DIR);
+	mkdirSync(root, { recursive: true });
+	const scratch = mkdtempSync(join(root, "pull-"));
+	try {
+		const config = join(scratch, "drizzle.config.ts");
+		const body = JSON.stringify(
+			{
+				dialect: "sqlite",
+				out: join(scratch, "out"),
+				dbCredentials: { url: file },
+				tablesFilter: exclude.map((t) => `!${t}`),
+			},
+			null,
+			"\t",
 		);
+		writeFileSync(config, `export default ${body};\n`, "utf-8");
+		const result = runCommand(
+			process.execPath,
+			[join(drizzleKitDir(), "bin.cjs"), "pull", "--config", config],
+			cwd,
+			env,
+		);
+		if (FAILED.test(result.stderr) || FAILED.test(result.stdout))
+			throw new Error(
+				`drizzle-kit could not read ${file}:\n${result.stderr || result.stdout}`,
+			);
+		const snapshot = join(scratch, "out", "meta", "0000_snapshot.json");
+		if (!existsSync(snapshot)) return EMPTY_SNAPSHOT;
+		return JSON.parse(readFileSync(snapshot, "utf-8")) as SqliteSnapshot;
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
 	}
-	return result;
-}
-
-interface DrizzleConfig {
-	schema: string;
-	out?: string;
-	dbCredentials?: { url: string };
-	tablesFilter?: string[];
-}
-
-export function writeDrizzleConfig(
-	configPath: string,
-	config: DrizzleConfig,
-): void {
-	mkdirSync(dirname(configPath), { recursive: true });
-	const body = JSON.stringify({ dialect: "sqlite", ...config }, null, "\t");
-	writeFileSync(configPath, `export default ${body};\n`, "utf-8");
 }

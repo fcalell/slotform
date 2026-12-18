@@ -2,7 +2,11 @@ import type { apiKey } from "@better-auth/api-key";
 import type { oauthProvider } from "@better-auth/oauth-provider";
 import { createMongoAbility } from "@casl/ability";
 import { type RefusalReason, refuse } from "@slotform/api/operation";
-import { noSuch, type Operations } from "@slotform/api/procedure";
+import {
+	type Credential,
+	noSuch,
+	type Operations,
+} from "@slotform/api/procedure";
 import { z } from "@slotform/api/schema";
 import type { Operation } from "@slotform/api/types";
 import { getTableName } from "@slotform/db/orm";
@@ -18,6 +22,7 @@ import {
 	type Scope,
 	type ScopeContext,
 } from "../scope.ts";
+import { publishAuthorityLoss } from "./authority.ts";
 import { type RedirectInput, unsafeCallbackField } from "./callback-url.ts";
 import { asCaller, type Caller } from "./caller.ts";
 import { DEVICE_EXPIRES_MAX_DAYS, DEVICE_NAME_MAX } from "./devices.ts";
@@ -75,6 +80,7 @@ export type AuthOperations = Operations<
 		oauth: OAuth;
 		reqHeaders: Headers;
 		resHeaders: Headers;
+		credential?: Credential;
 		auth: { api: FullApi };
 		_rateLimiter?: AuthRateLimiter;
 		_devMode?: boolean;
@@ -105,7 +111,15 @@ function refusal(error: unknown): unknown {
 	if (!isAPIError(error)) return error;
 	const reason = REASONS[error.statusCode];
 	if (!reason) return error;
-	return refuse(error.body?.message ?? error.message, { reason });
+	const fieldErrors = (error.body as { fieldErrors?: unknown } | undefined)
+		?.fieldErrors;
+	const issues =
+		typeof fieldErrors === "object" && fieldErrors !== null
+			? Object.entries(fieldErrors).flatMap(([field, message]) =>
+					typeof message === "string" ? [{ path: [field], message }] : [],
+				)
+			: [];
+	return refuse(error.body?.message ?? error.message, { reason, issues });
 }
 
 async function callAuth<R>(
@@ -680,6 +694,7 @@ export function oauthOperations(ops: AuthOperations) {
 				),
 			consent: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["oauthConsent"] })
+				.use(interactive)
 				.input(
 					z.object({
 						accept: z.boolean(),
@@ -703,6 +718,7 @@ export function oauthOperations(ops: AuthOperations) {
 						auth: true,
 						reads: ["oauthConsent", "oauthClient"],
 					})
+					.use(interactive)
 					.output(z.array(OAUTH_GRANT))
 					.run(({ context }) => context.oauth.listGrants(context.user.id)),
 				revoke: ops
@@ -711,6 +727,7 @@ export function oauthOperations(ops: AuthOperations) {
 						auth: true,
 						writes: ["oauthConsent"],
 					})
+					.use(interactive)
 					.input(z.object({ id: z.string().min(1) }))
 					.run(async ({ input, context }) => {
 						if (!(await context.oauth.revokeGrant(input.id, context.user.id))) {
@@ -720,6 +737,18 @@ export function oauthOperations(ops: AuthOperations) {
 			},
 		},
 	};
+}
+
+function interactive({ context }: { context: { credential?: Credential } }) {
+	if (context.credential?.kind !== "browser") {
+		throw refuse(
+			"Manage devices and connected apps from a signed-in browser.",
+			{
+				reason: "forbidden",
+			},
+		);
+	}
+	return {};
 }
 
 interface KeyRow {
@@ -749,6 +778,7 @@ export function deviceOperations(ops: AuthOperations) {
 		devices: {
 			list: ops
 				.query({ expose: CLIENT, auth: true, reads: ["apikey"] })
+				.use(interactive)
 				.output(z.array(DEVICE))
 				.run(async ({ context }) => {
 					const { apiKeys } = await callAuth(context, (options) =>
@@ -760,6 +790,7 @@ export function deviceOperations(ops: AuthOperations) {
 				}),
 			create: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["apikey"] })
+				.use(interactive)
 				.input(
 					z.object({
 						name: z.string().trim().min(1).max(DEVICE_NAME_MAX),
@@ -800,15 +831,21 @@ export function deviceOperations(ops: AuthOperations) {
 				}),
 			revoke: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["apikey"] })
+				.use(interactive)
 				.input(z.object({ id: z.string().min(1) }))
-				.run(({ input, context }) =>
-					callAuth(context, (options) =>
+				.run(async ({ input, context }) => {
+					await callAuth(context, (options) =>
 						context.auth.api.deleteApiKey({
 							...options,
 							body: { keyId: input.id },
 						}),
-					),
-				),
+					);
+					publishAuthorityLoss({
+						kind: "session",
+						sessionId: input.id,
+						userId: context.user.id,
+					});
+				}),
 		},
 	};
 }

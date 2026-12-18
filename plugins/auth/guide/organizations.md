@@ -1,7 +1,7 @@
 # Organizations and roles
 
 `auth({ organization: true })` gives the app organizations, members with a role each, and
-invitations. Re-export the organization tables (see [config](./config.md)). A procedure acts in
+invitations. Re-export the organization tables (see [config](./config.md)). An operation acts in
 one organization by taking its `scope` (see [scopes](./scopes.md)), and checks the caller's role
 with `can`.
 
@@ -50,7 +50,7 @@ export const authClient = createAuthClient({
 });
 ```
 
-`roles` replaces the default roles. Its statements name what `procedure({ can })` autocompletes.
+`roles` replaces the default roles. Its statements name what `query({ can })` and `mutation({ can })` autocompletes.
 A role is a `string` in the calls below: the roles are yours, so a name Better Auth does not know
 is refused by the server, not the type.
 
@@ -59,7 +59,7 @@ is refused by the server, not the type.
 - Keep an `owner` role: Better Auth makes an organization's creator its owner.
 - Keep the `organization`, `member` and `invitation` statements, granted to whoever manages them:
   Better Auth's own endpoints check them.
-- Gate a procedure with `can: [action, resource]`, never by reading `member.role` in the handler.
+- Gate an operation with `can: [action, resource]`, never by reading `member.role` in the handler.
 - Never read the session's active organization: the organization comes from the scope's input.
 - Delete an organization through `api.auth.organization.delete`, which removes its members
   and invitations first; your tables that reference `organization.id` with
@@ -72,9 +72,8 @@ is refused by the server, not the type.
 An organization is served at `/<slug>`, so the server refuses a slug the app holds: the reserved
 words (`admin`, `api`, `system`, `auth`, `new`, `settings`) and every top-level route of the app.
 `auth.organization.create` and an `auth.organization.update` that sets a slug
-answer it with `BAD_REQUEST` whose `data` holds the code `ORGANIZATION_SLUG_RESERVED` and
-`fieldErrors: { slug }`. A form with a
-`slug` field shows it there; a form that derives the slug from a name maps it onto the name.
+refuse it as `invalid`, the message saying which address is reserved. A form shows it as
+its error.
 
 ## The web app's calls
 
@@ -84,7 +83,7 @@ needs a session, and a mutation invalidates the queries that read what it writes
 | Procedure | Input | Answers |
 | --- | --- | --- |
 | `list` (query) | none | the caller's organizations under the membership condition, each `{ id, name, slug, logo, role }`; reads `organization`, `member` |
-| `create` | `{ name, slug?, logo?, metadata?, keepCurrentActiveOrganization? }`; a missing `slug` is the name's lowercase words joined by hyphens, and a name with no letter or digit needs one (`BAD_REQUEST` `ORGANIZATION_SLUG_REQUIRED`, `fieldErrors: { slug }`) | the organization's `{ id, name, slug, logo, createdAt }`; writes `organization`, `member`, `session` |
+| `create` | `{ name, slug?, logo?, metadata?, keepCurrentActiveOrganization? }`; a missing `slug` is the name's lowercase words joined by hyphens, and a name with no letter or digit needs one (refused as `invalid` with an issue on `slug`) | the organization's `{ id, name, slug, logo, createdAt }`; writes `organization`, `member`, `session` |
 | `update` | `{ name?, slug?, logo?, metadata?, organizationId? }` | nothing; writes `organization` |
 | `delete` | `{ organizationId }` | writes `organization`, `member`, `session` |
 | `setActive` | `{ organizationId?, organizationSlug? }` | nothing, or with `mcp` `{ redirect, url }` (else `null`); writes `session` |
@@ -105,23 +104,23 @@ await invite({ email, role: "editor", organizationId });
 ```
 
 Better Auth checks the caller's role against the statements on each call, and a refusal reaches the
-app as an `ORPCError` (`FORBIDDEN`, with Better Auth's `data.code`).
+app as a refusal (`forbidden`).
 
-## Inviting from your own procedure
+## Inviting from your own operation
 
 An invitation that writes rows of your own beside it (the access it grants, the projects it opens)
-is one procedure of yours that calls `inviteMember` from `@slotform/auth/runtime`. It invites as the
-procedure's caller, a member's session or an MCP agent's grant alike, so an agent invites through
+is one operation of yours that calls `inviteMember` from `@slotform/auth/runtime`. It invites as the
+operation's caller, a member's session or an MCP agent's grant alike, so an agent invites through
 the same tool. Better Auth's checks apply as on `invitations.create`: the caller holds
 `invitation: ["create"]`, only an `owner` invites an `owner`, and the email is no member and holds
-no pending invitation. A refusal is the `ORPCError` that `invitations.create` answers.
+no pending invitation. A refusal is the `RefusalError` that `invitations.create` answers.
 
 ```ts
 import { inviteMember } from "@slotform/auth/runtime";
 
-invite: procedure({ auth: true, scope: organization, can: ["create", "invitation"], writes: ["invitation", "invitationAccess"] })
+invite: mutation({ auth: true, scope: organization, can: ["create", "invitation"], writes: ["invitation", "invitationAccess"], expose: { client: true } })
   .input(z.object({ email: z.email(), role: z.string() }))
-  .mutation(({ input, context }) =>
+  .run(({ input, context }) =>
     inviteMember(context, { ...input, organizationId: context.organization.id }, (sent) =>
       context.db.insert(invitationAccess).values({ invitationId: sent.id }),
     ),
