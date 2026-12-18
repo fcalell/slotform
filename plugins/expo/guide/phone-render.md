@@ -76,7 +76,7 @@ Reanimated answers with a development warning and its toast, which a flow dismis
 "installing React Native DevTools" error is the host's, never the app's.
 
 `adb reverse` is what lets the API client's localhost fallback reach the worker
-([the URL](./api-client.md#the-url)); without it every query fails. The worker's port is fixed, so one
+([the server](./api-client.md#the-server)); without it every query fails. The worker's port is fixed, so one
 `slotform dev` runs on the machine at a time.
 
 ## Shut down

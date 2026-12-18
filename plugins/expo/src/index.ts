@@ -224,7 +224,7 @@ const nativeSource = slot.derived({
 			`${GENERATED_LINE}`,
 			'import { createDestinations, type Destination } from "@slotform/expo/client";',
 			"",
-			`export type { AppRouter } from ${JSON.stringify(`./${posix.relative(GENERATED_DIR, inp.routerTypes)}`)};`,
+			`export type { AppRouter } from ${JSON.stringify(`./${posix.relative(GENERATED_DIR, inp.routerTypes).replace(/\.ts$/, "")}`)};`,
 			"",
 			`export const scheme = ${JSON.stringify(inp.identity.scheme)};`,
 			"",
@@ -610,7 +610,7 @@ export const expo = plugin("expo", {
 			(): ProviderSpec => ({
 				imports: [
 					{ source: "@slotform/expo/client", named: ["DestinationRoot"] },
-					{ source: "./native.ts", named: ["destinations"] },
+					{ source: "./native", named: ["destinations"] },
 				],
 				wrap: {
 					identifier: "DestinationRoot",
