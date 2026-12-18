@@ -50,6 +50,13 @@ function readJournal(root: string): Journal | null {
 	return raw === null ? null : journalSchema.parse(JSON.parse(raw.toString()));
 }
 
+export function pendingChange(
+	root: string,
+): { label: string; files: string[] } | null {
+	const journal = readJournal(root);
+	return journal && { label: journal.label, files: Object.keys(journal.files) };
+}
+
 export function assertNoPendingChange(root: string): void {
 	const journal = readJournal(root);
 	if (!journal) return;

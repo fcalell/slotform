@@ -99,6 +99,16 @@ const COMMANDS: Record<string, CoreCommand> = {
 			await generate(configOf(values), env, { adopt: values.adopt === true });
 		},
 	},
+	inspect: {
+		usage: "slotform inspect",
+		summary: "Show the resolved project, its owners and outputs",
+		help: "Resolve the project and show its plugins, integrations, the files the app owns,\n  the dependencies the plugins declare and the state of every generated output.\n  Writes nothing.",
+		positionals: { min: 0, max: 0 },
+		run: async ({ values }) => {
+			const { inspect } = await import("./commands/inspect.ts");
+			await inspect(configOf(values), env);
+		},
+	},
 	recover: {
 		usage: "slotform recover [--force]",
 		summary: "Undo an interrupted add, remove or init",
