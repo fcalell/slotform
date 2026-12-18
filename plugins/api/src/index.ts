@@ -818,7 +818,7 @@ export const api = plugin("api", {
 		emitArtifact(ROUTES_BARREL, self.slots.routeBarrelSource),
 
 		cliSlots.devWatchers.contribute((ctx) => ({
-			name: "routes",
+			name: "api-routes",
 			paths: `${ROUTES_DIR}/**`,
 			ignore: ["**/index.ts"],
 			debounce: 300,
