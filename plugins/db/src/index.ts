@@ -18,7 +18,7 @@ import {
 	D1_PLACEHOLDER_ID,
 } from "./node/d1.ts";
 import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./node/layout.ts";
-import { MIGRATION_CHECKS } from "./node/migration-safety.ts";
+import { committedDrops, MIGRATION_CHECKS } from "./node/migration-safety.ts";
 import {
 	applyMigrationsLocal,
 	applyMigrationsRemote,
@@ -137,7 +137,7 @@ export const db = plugin("db", {
 		{
 			page: "migration-safety",
 			trigger:
-				"`slotform db check` or a deploy refuses a migration (drift or a drop)",
+				"`slotform db check` or a deploy refuses a migration, or `slotform db generate` asks about a drop",
 		},
 		{
 			page: "config",
@@ -171,6 +171,7 @@ export const db = plugin("db", {
 		generate: {
 			description: "Generate migration files from schema diff",
 			options: {
+				approve: APPROVE_FLAG,
 				custom: {
 					type: "boolean" as const,
 					description:
@@ -193,11 +194,13 @@ export const db = plugin("db", {
 					ctx.cwd,
 					ctx.options,
 					ctx.env,
-					{
-						custom,
-						name,
-					},
+					(plan) => approveDestructive(ctx, plan, flags.approve),
+					{ custom, name },
 				);
+				if (migrations === null) {
+					ctx.log.info("Nothing generated");
+					return;
+				}
 				if (migrations.length === 0) {
 					ctx.log.info("No schema changes detected");
 					return;
@@ -305,7 +308,8 @@ export const db = plugin("db", {
 			},
 		},
 		check: {
-			description: "Check migrations for schema drift and destructive changes",
+			description:
+				"Check that the migrations are a complete set, match src/schema, keep full-text triggers and apply from nothing",
 			handler: async (ctx) => {
 				const problems: string[] = [];
 				for (const check of MIGRATION_CHECKS) {
@@ -684,9 +688,13 @@ export const db = plugin("db", {
 										migrationsDir(ctx.cwd, self.options),
 									);
 									if (files.length === 0) return undefined;
+									const drops = committedDrops(ctx.cwd, self.options);
 									return {
 										description: `${files.length} committed migration(s); pending ones apply before the worker deploys`,
-										items: files.map((name) => ({ label: name })),
+										items: files.map((name) => ({
+											label: name,
+											detail: drops.get(name)?.join("; "),
+										})),
 									};
 								},
 							}

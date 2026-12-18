@@ -43,8 +43,8 @@ old shape from the code (the schema keeps it).
 
 ### 4. Contract
 
-Remove the old shape from the schema, run `slotform db generate`, and add
-`-- slotform:allow-destructive`, alone on its line, to the `.sql` it wrote.
+Remove the old shape from the schema and run `slotform db generate`. It lists what the migration
+drops and asks before writing it; approve it only now.
 
 **Check:** `slotform db check` passes; commit and deploy.
 
@@ -52,7 +52,8 @@ Remove the old shape from the schema, run `slotform db generate`, and add
 
 A node app whose only server stops for the change (the boot runner applies migrations before the
 server admits work) can do it in one release: stop the server, copy the database file, ship one
-migration that adds the new shape, copies the data and drops the old shape (with the marker),
+migration that adds the new shape, copies the data and drops the old shape (`generate` reviews the
+drop),
 check the copy, and start the new release. If the migration fails, the runner leaves the database
 as it was; if the release itself must be undone, the copy is the recovery, since the old code
 cannot read the new shape.

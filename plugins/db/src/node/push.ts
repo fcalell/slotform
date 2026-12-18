@@ -27,6 +27,7 @@ import {
 } from "./layout.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import {
+	dropLines,
 	expressionIndexSql,
 	readSchemaSnapshot,
 	refuseNamespaceCollisions,
@@ -297,8 +298,8 @@ function applyStatements(file: string, statements: string[]): void {
 	}
 }
 
-/** A destructive push's review: the lines that describe it, and whether to go ahead. */
-export type ReviewPush = (plan: string[]) => Promise<boolean>;
+/** The review of a change that drops: the lines that describe it, and whether to go ahead. */
+export type ReviewDrops = (plan: string[]) => Promise<boolean>;
 
 /**
  * Brings the local database to `src/schema` directly, without a migration: reads what the database
@@ -311,7 +312,7 @@ export async function pushSchemaLocal(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
-	review: ReviewPush,
+	review: ReviewDrops,
 ): Promise<boolean> {
 	assertSqliteDriver();
 	return withMigrationLock(migrationLockPath(cwd), async () => {
@@ -352,12 +353,19 @@ export async function pushSchemaLocal(
 	});
 }
 
+/**
+ * Writes the next migrations from `src/schema` (or an empty custom one). A schema change that drops
+ * a table, a column or a view is reviewed here, when it is authored: `review` sees what it drops and
+ * the rollout it needs, and nothing is written when it declines (`null`). A committed migration is
+ * never reviewed again.
+ */
 export async function generateMigrations(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
+	review: ReviewDrops,
 	{ custom = false, name }: { custom?: boolean; name?: string } = {},
-): Promise<Array<{ name: string; sql: string }>> {
+): Promise<Array<{ name: string; sql: string }> | null> {
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const dir = migrationsDir(cwd, options);
 		const broken = existsSync(dir) ? migrationSetProblems(dir) : [];
@@ -385,6 +393,19 @@ export async function generateMigrations(
 				cur,
 				fts.filter((def) => migrated.get(def.name) === def.hash),
 			);
+			const drops = dropLines(schemaDrops(prev, cur));
+			if (
+				sql !== null &&
+				drops.length > 0 &&
+				!(await review([
+					`Generate a migration in ${options.migrations} that:`,
+					...drops.map((d) => `  - ${d}`),
+					"",
+					"Old code still reads the dropped shape while a rolling deploy runs and after a rollback.",
+					"Generate it only as the contract step, once no running or rollback code reads it.",
+				]))
+			)
+				return null;
 			if (sql !== null) adds.push({ name: "schema", sql, snapshot: cur });
 			for (const pending of pendingFtsMigrations(fts, migrated))
 				adds.push({

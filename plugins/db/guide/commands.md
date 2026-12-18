@@ -12,7 +12,7 @@ schema change is done only when its migration is generated and committed.
 
 | Command | Run it when |
 | --- | --- |
-| `slotform db generate` | The schema changed: it writes the next migration (`.sql` plus drizzle's `meta/` snapshot and journal entry, moved in together) from the diff, or prints that nothing changed. It refuses, writing nothing, a schema that gives one name to two of its tables, views, indexes or full-text indexes |
+| `slotform db generate [--approve <digest>]` | The schema changed: it writes the next migration (`.sql` plus drizzle's `meta/` snapshot and journal entry, moved in together) from the diff, or prints that nothing changed. A change that drops a table, a column or a view is reviewed here: it lists what the migration drops and asks first; without a terminal it needs the digest it printed, and declining writes nothing. It refuses, writing nothing, a schema that gives one name to two of its tables, views, indexes or full-text indexes |
 | `slotform db generate --custom --name <n>` | A migration the schema cannot express: a backfill, a data fix, SQL no table declares. It writes an empty `.sql` (and its `meta/` entry) for you to fill |
 | `slotform db check` | Before committing a schema change; deploy runs the same checks. Page: [migration safety](./migration-safety.md) |
 | `slotform db push [--approve <digest>]` | The local database lags the schema outside `slotform dev`, or `slotform dev` held back a push that drops something. It reads what the database holds, lists each table, column and view the change drops with the rows or values it holds, and asks first; without a terminal it needs the digest it printed. The change applies in one transaction with foreign keys checked, so a change that would orphan rows leaves the database as it was |
@@ -48,7 +48,8 @@ runner and `inspectSqliteMigrations`, which reads the same state without writing
 ## On deploy
 
 On the d1 dialect, `slotform deploy` refuses to start when `slotform db check` would fail or the
-`databaseId` is not a real one, lists the committed migrations for confirmation, applies the
+`databaseId` is not a real one, lists the committed migrations for confirmation (each with what
+it drops), applies the
 pending ones to the remote database, then upserts the seed, all before the new worker goes live. It never
 generates a migration: only committed `.sql` files apply.
 
@@ -56,8 +57,8 @@ generates a migration: only committed `.sql` files apply.
 
 - Commit `src/migrations/` whole, `meta/` included: `slotform db check` diffs its snapshots.
 - Never edit or delete a migration that has shipped; change the schema and generate the next
-  one. Before it ships, a generated migration takes added statements only (a backfill, the
-  marker in [migration safety](./migration-safety.md)), never edits to its generated DDL.
+  one. Before it ships, a generated migration takes added statements only (a backfill), never
+  edits to its generated DDL.
 - Never create a migration file by hand or run `drizzle-kit` directly: `slotform db generate` writes
   it with the config the plugin builds. Hand-written SQL goes into the empty file `generate
   --custom` made, which `apply` and deploy run in order with the rest; put
