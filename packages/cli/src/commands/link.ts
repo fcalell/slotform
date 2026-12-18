@@ -3,6 +3,7 @@ import {
 	existsSync,
 	mkdirSync,
 	readFileSync,
+	rmdirSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -10,6 +11,7 @@ import { join, posix, relative } from "node:path";
 import { log } from "@clack/prompts";
 import { parseDocument } from "yaml";
 import { z } from "zod";
+import { isErrno } from "../lib/errno.ts";
 import { SlotformError } from "../lib/errors.ts";
 import { GENERATED_DIR, VITE_CACHE_DIR } from "../lib/generated-dir.ts";
 import {
@@ -42,6 +44,16 @@ function clearOptimizerCaches(apps: readonly string[]): void {
 			join(dir, STORYBOOK_CACHE_DIR),
 		]) {
 			rmSync(cache, { recursive: true, force: true });
+		}
+	}
+}
+
+function dropEmptyGenerated(dirs: readonly string[]): void {
+	for (const dir of dirs) {
+		try {
+			rmdirSync(join(dir, GENERATED_DIR));
+		} catch (error) {
+			if (!isErrno(error, "ENOENT", "ENOTEMPTY", "EEXIST")) throw error;
 		}
 	}
 }
@@ -268,6 +280,7 @@ export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	}
 	rmSync(linkBackup(root), { recursive: true, force: true });
 	clearOptimizerCaches(projects);
+	dropEmptyGenerated([...new Set([root, ...projects])]);
 	log.success(
 		"Unlinked; every app of the install root installs from its lockfile.",
 	);

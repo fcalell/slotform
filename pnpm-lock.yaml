@@ -339,6 +339,9 @@ importers:
       '@slotform/cloudflare':
         specifier: workspace:^
         version: link:../cloudflare
+      '@slotform/expo':
+        specifier: workspace:^
+        version: link:../expo
       '@slotform/react':
         specifier: workspace:^
         version: link:../react
@@ -378,9 +381,6 @@ importers:
 
   plugins/cloudflare:
     dependencies:
-      '@slotform/api':
-        specifier: workspace:^
-        version: link:../api
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
@@ -388,6 +388,9 @@ importers:
         specifier: ^1.9.1
         version: 1.9.1
     devDependencies:
+      '@slotform/api':
+        specifier: workspace:^
+        version: link:../api
       '@slotform/screens':
         specifier: workspace:^
         version: link:../screens
@@ -452,9 +455,6 @@ importers:
 
   plugins/expo:
     dependencies:
-      '@slotform/api':
-        specifier: workspace:^
-        version: link:../api
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
@@ -462,6 +462,9 @@ importers:
         specifier: workspace:^
         version: link:../../packages/ui-core
     devDependencies:
+      '@slotform/api':
+        specifier: workspace:^
+        version: link:../api
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config

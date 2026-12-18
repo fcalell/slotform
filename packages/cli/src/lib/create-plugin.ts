@@ -49,7 +49,7 @@ export const callback: CallbackFactory = Object.assign(
 
 export interface PromptContext {
 	text(msg: string, opts?: { default?: string }): Promise<string>;
-	confirm(msg: string): Promise<boolean>;
+	confirm(msg: string, opts?: { default?: boolean }): Promise<boolean>;
 	select<T>(
 		msg: string,
 		options: { label: string; value: T }[],

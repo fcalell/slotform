@@ -131,12 +131,14 @@ export type HtmlDocument = {
 	bodyEnd: HtmlInjection[];
 };
 
+/** A file a plugin writes once for the app to own. `amend` returns the content an existing copy needs for the plugins now configured, or null when it needs nothing, as a schema that must re-export a newly added plugin's tables. */
 export type ScaffoldSpec = (
 	| { source: URL; content?: never }
 	| { content: string; source?: never }
 ) & {
 	target: string;
 	plugin: string;
+	amend?: (current: string) => string | null;
 };
 
 export type TsJsxExpression = Extract<TsExpression, { kind: "jsx" }>;

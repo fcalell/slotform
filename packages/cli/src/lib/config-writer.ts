@@ -118,7 +118,7 @@ export function appendPluginCall(
 	mod.imports.$append({ from: call.from, imported: call.imported, local });
 	plugins.push(
 		Object.keys(call.options).length > 0
-			? builders.functionCall(local, call.options)
+			? builders.functionCall(local, builders.raw(JSON.stringify(call.options)))
 			: builders.functionCall(local),
 	);
 }

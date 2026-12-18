@@ -5,6 +5,7 @@ import { Change } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import { planConfigEdit, removePluginCall } from "../lib/config-writer.ts";
 import { CancelledError, SlotformError } from "../lib/errors.ts";
+import { formattedSource } from "../lib/format.ts";
 import { GENERATED_DIR } from "../lib/generated-dir.ts";
 import {
 	assertUnlinked,
@@ -130,8 +131,13 @@ export async function remove(
 			"PLUGIN_LOCAL",
 		);
 	}
-	const source = await planConfigEdit(project.config, (ast) =>
-		removePluginCall(ast, project.config, plugin.package),
+	const source = formattedSource(
+		cwd,
+		project.config,
+		await planConfigEdit(project.config, (ast) =>
+			removePluginCall(ast, project.config, plugin.package),
+		),
+		env,
 	);
 	const drop = droppedPackages(cwd, [plugin], kept);
 	const scaffolds = (await project.graph.entries(cliSlots.initScaffolds))
