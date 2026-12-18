@@ -22,6 +22,7 @@ import {
 	sanitizeWranglerName,
 } from "./node/codegen.ts";
 import { assertEnvName, declaresDevVar } from "./node/dev-vars.ts";
+import { builtWorkerReadiness } from "./node/readiness.ts";
 import {
 	cloudflareOptionsSchema,
 	type ServeConfig,
@@ -318,6 +319,19 @@ export const cloudflare = plugin("cloudflare", {
 					);
 				},
 			};
+		}),
+
+		api.slots.builtWorkerReadiness.contribute(async (ctx) => {
+			if ((await ctx.resolve(api.slots.workerSource)) === null)
+				return undefined;
+			const tsconfig = await ctx.resolve(cliSlots.workerTsconfig);
+			return () =>
+				builtWorkerReadiness({
+					cwd: ctx.cwd,
+					config: WRANGLER_CONFIG,
+					tsconfig,
+					env: ctx.env,
+				});
 		}),
 
 		cliSlots.deploySteps.contribute(async (ctx) => ({

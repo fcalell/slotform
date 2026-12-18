@@ -8,6 +8,7 @@ import type {
 	TsTypeRef,
 } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
+import { SlotformError } from "@slotform/cli/errors";
 import { writeOutput } from "@slotform/cli/outputs";
 import { z } from "zod";
 import { isLocalOrigin } from "./lib/local-origin.ts";
@@ -314,6 +315,14 @@ const callbacks = slot.map<CallbackSpec>({
 	name: "callbacks",
 });
 
+const builtWorkerReadiness = slot.value<
+	(() => Promise<readonly string[]>) | null
+>({
+	source: SOURCE,
+	name: "builtWorkerReadiness",
+	seed: () => null,
+});
+
 const env = slot.list<EnvSpec>({
 	source: SOURCE,
 	name: "env",
@@ -609,6 +618,7 @@ export const api = plugin("api", {
 		rpcPrefix,
 		cors,
 		callbacks,
+		builtWorkerReadiness,
 		env,
 		envType,
 		workerBase,
@@ -621,6 +631,16 @@ export const api = plugin("api", {
 	},
 
 	contributes: (self) => [
+		cliSlots.deployChecks.contribute(async (ctx) => {
+			const read = await ctx.resolve(self.slots.builtWorkerReadiness);
+			if (read === null) return undefined;
+			const missing = await read();
+			if (missing.length === 0) return undefined;
+			throw new SlotformError(
+				`the built worker is not ready, so it is not deployed:\n${missing.map((line) => `  - ${line}`).join("\n")}`,
+				"WORKER_NOT_READY",
+			);
+		}),
 		self.slots.routePrefixes.contribute(() => self.options.prefix),
 		self.slots.routePrefixes.contribute(async (ctx) =>
 			(await ctx.resolve(self.slots.mcpMount)) ? MCP_PATH : undefined,
