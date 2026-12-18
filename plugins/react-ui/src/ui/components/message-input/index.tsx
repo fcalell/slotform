@@ -22,6 +22,7 @@ import {
 	type ChangeEvent,
 	type ClipboardEvent,
 	type KeyboardEvent,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -62,6 +63,14 @@ function sendsBy(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
 	return event.ctrlKey || event.metaKey;
 }
 
+/** Where the text's caret and selection stood (offsets in the text), how far it was scrolled, and whether it held focus. */
+export interface TextPlace {
+	start: number;
+	end: number;
+	scroll: number;
+	focused: boolean;
+}
+
 /** Where a message is written and sent. */
 export interface MessageInputProps extends Closed {
 	/** The text being written (text; wraps). */
@@ -86,6 +95,10 @@ export interface MessageInputProps extends Closed {
 	onStop?: () => unknown;
 	/** Nothing can be written or sent: the disabled fill and ink, the attach act inert in its place. */
 	disabled?: boolean;
+	/** Where the text stood when this input last unmounted, given back as `onPlace` heard it: the input mounts again with that caret, selection and scroll, and takes focus when it held it and nothing else holds it now. */
+	place?: TextPlace;
+	/** Hears the caret, the selection, the scroll and focus as they move, to keep them past an unmount beside the draft. */
+	onPlace?: (place: TextPlace) => void;
 }
 
 /** One box at every width and pointer (its attachments, the text growing to eight lines and scrolling past them, then the attach act, the send shortcut, Stop while an answer comes, and Send), the notice under it; the text stays mounted through any resize, so the draft, caret and focus carry. */
@@ -101,8 +114,38 @@ export function MessageInput({
 	onSend,
 	onStop,
 	disabled,
+	place,
+	onPlace,
 }: MessageInputProps) {
 	useModality();
+	const field = useRef<HTMLTextAreaElement>(null);
+	const placed = useRef(place);
+	useLayoutEffect(() => {
+		const at = placed.current;
+		const text = field.current;
+		if (!at || !text) return;
+		const length = text.value.length;
+		text.setSelectionRange(
+			Math.min(at.start, length),
+			Math.min(at.end, length),
+		);
+		text.scrollTop = at.scroll;
+		const active = document.activeElement;
+		if (at.focused && (active === null || active === document.body))
+			text.focus({ preventScroll: true });
+	}, []);
+	const hear = onPlace
+		? (focused?: boolean) => {
+				const text = field.current;
+				if (!text) return;
+				onPlace({
+					start: text.selectionStart,
+					end: text.selectionEnd,
+					scroll: text.scrollTop,
+					focused: focused ?? document.activeElement === text,
+				});
+			}
+		: undefined;
 	const words = useWords();
 	const empty = value.trim() === "";
 	const sendable = !empty && !disabled;
@@ -187,9 +230,19 @@ export function MessageInput({
 			>
 				{chips ? <div className={MESSAGE_INPUT_CHIPS}>{chips}</div> : null}
 				<textarea
+					ref={field}
 					value={value}
 					onChange={(event) => onChange(event.target.value)}
 					onKeyDown={keyDown}
+					onSelect={hear && (() => hear())}
+					onScroll={hear && (() => hear())}
+					onFocus={hear && (() => hear(true))}
+					onBlur={
+						hear &&
+						((event) => {
+							if (event.relatedTarget !== null) hear(false);
+						})
+					}
 					onPaste={onAttach && paste}
 					aria-label={words.message}
 					placeholder={placeholder}
