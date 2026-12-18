@@ -7,11 +7,12 @@ import type {
 } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import type { z } from "zod";
-import { type Credential, delegated } from "../credential.ts";
+import { delegated, type Identity } from "../credential.ts";
 import { descriptorOf, type Executor } from "../execute.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type { OperationDescriptor, Outcome } from "../operation.ts";
 import { inputJsonSchema, type JsonSchema } from "../schema.ts";
+import { listenerName } from "../wire.ts";
 import { ipLimited, isForbiddenOrigin } from "./guards.ts";
 
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
@@ -253,7 +254,7 @@ interface CallExtra {
 
 type Sdk = typeof import("@modelcontextprotocol/server");
 
-interface McpEndpoint {
+export interface McpEndpoint {
 	fetch(
 		request: Request,
 		options: { parsedBody: unknown; authInfo: AuthInfo },
@@ -353,18 +354,90 @@ export function createMcpEndpoint(options: {
 	};
 }
 
-interface VerifiedCaller {
-	user: unknown;
-	session: { expiresAt: Date };
-	grant: { clientId: string; organizationId?: string | null; scopes: string[] };
-	tenancy: unknown;
-}
-
 function jsonRpcError(code: number, message: string, status: number): Response {
 	return Response.json(
 		{ jsonrpc: "2.0", error: { code, message }, id: null },
 		{ status },
 	);
+}
+
+const stringOf = (value: unknown): string | null =>
+	typeof value === "string" ? value : null;
+
+/** Serves one MCP request to a caller already established: the operations run as `identity`, as a delegated credential, in the context `base` the worker built for this request. */
+export async function serveMcp(
+	endpoint: McpEndpoint,
+	request: Request,
+	caller: {
+		base: Record<string, unknown>;
+		identity: Identity;
+		clientId: string;
+		scopes: string[];
+		tenancy?: unknown;
+		env: unknown;
+	},
+): Promise<Response> {
+	const text = await endpoint.readBody(request);
+	if (text === null) {
+		return jsonRpcError(-32000, "Request body too large", 413);
+	}
+	let parsedBody: unknown;
+	try {
+		parsedBody = JSON.parse(text);
+	} catch {
+		return jsonRpcError(-32700, "Parse error: the body is not valid JSON", 400);
+	}
+	if (Array.isArray(parsedBody)) {
+		return jsonRpcError(-32600, "Invalid request: batches are not served", 400);
+	}
+
+	const reqHeaders = new Headers(request.headers);
+	reqHeaders.delete("cookie");
+	reqHeaders.delete("authorization");
+	const session = caller.identity.session as Record<string, unknown> | null;
+	const expiresAt = session?.expiresAt;
+	const appUrl = stringOf(
+		(caller.env as Record<string, unknown> | undefined)?.APP_URL,
+	);
+	const authInfo: AuthInfo = {
+		token: request.headers.get("authorization")?.split(/\s+/)[1] ?? "",
+		clientId: caller.clientId,
+		scopes: caller.scopes,
+		...(expiresAt instanceof Date
+			? { expiresAt: Math.floor(expiresAt.getTime() / 1000) }
+			: {}),
+		...(appUrl
+			? { resource: new URL(`${appUrl.replace(/\/+$/, "")}${MCP_PATH}`) }
+			: {}),
+		extra: {
+			context: {
+				...caller.base,
+				...(caller.tenancy === undefined ? {} : { tenancy: caller.tenancy }),
+				credential: delegated(caller.identity, listenerName(caller.env)),
+				reqHeaders,
+				httpRequest: new Request(request.url, {
+					method: request.method,
+					headers: reqHeaders,
+				}),
+				resHeaders: new Headers(),
+			},
+			organizationId: stringOf(session?.activeOrganizationId),
+		} satisfies CallExtra,
+	};
+	return endpoint.fetch(
+		new Request(request.url, {
+			method: request.method,
+			headers: request.headers,
+		}),
+		{ parsedBody, authInfo },
+	);
+}
+
+interface VerifiedCaller {
+	user: unknown;
+	session: { expiresAt: Date; activeOrganizationId: string };
+	grant: { clientId: string; scopes: string[] };
+	tenancy: unknown;
 }
 
 export function createMcpRoute(endpoint: McpEndpoint) {
@@ -385,75 +458,20 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 				"mcp: the request context has no `oauth`; the MCP endpoint needs auth({ mcp: true }).",
 			);
 		}
-		const request = c.req.raw;
-		const verified = await oauth.verify(request);
+		const verified = await oauth.verify(c.req.raw);
 		if (verified instanceof Response) {
 			if (verified.status === 401 && (await ipLimited(c, ctx))) {
 				return c.json({ code: "TOO_MANY_REQUESTS" }, 429);
 			}
 			return verified;
 		}
-
-		const text = await endpoint.readBody(request);
-		if (text === null) {
-			return jsonRpcError(-32000, "Request body too large", 413);
-		}
-		let parsedBody: unknown;
-		try {
-			parsedBody = JSON.parse(text);
-		} catch {
-			return jsonRpcError(
-				-32700,
-				"Parse error: the body is not valid JSON",
-				400,
-			);
-		}
-		if (Array.isArray(parsedBody)) {
-			return jsonRpcError(
-				-32600,
-				"Invalid request: batches are not served",
-				400,
-			);
-		}
-
-		const reqHeaders = new Headers(request.headers);
-		reqHeaders.delete("cookie");
-		reqHeaders.delete("authorization");
-		const env = ctx.env as Record<string, unknown> | undefined;
-		const appUrl = env?.APP_URL;
-		const token = request.headers.get("authorization")?.split(/\s+/)[1] ?? "";
-		const authInfo: AuthInfo = {
-			token,
+		return serveMcp(endpoint, c.req.raw, {
+			base: ctx,
+			identity: { user: verified.user, session: verified.session },
 			clientId: verified.grant.clientId,
 			scopes: verified.grant.scopes,
-			expiresAt: Math.floor(verified.session.expiresAt.getTime() / 1000),
-			...(typeof appUrl === "string"
-				? { resource: new URL(`${appUrl.replace(/\/+$/, "")}${MCP_PATH}`) }
-				: {}),
-			extra: {
-				context: {
-					...ctx,
-					tenancy: verified.tenancy,
-					credential: delegated(
-						(ctx.credential as Credential | undefined)?.listener ?? null,
-						{ user: verified.user, session: verified.session },
-					),
-					reqHeaders,
-					httpRequest: new Request(request.url, {
-						method: request.method,
-						headers: reqHeaders,
-					}),
-					resHeaders: new Headers(),
-				},
-				organizationId: verified.grant.organizationId ?? null,
-			} satisfies CallExtra,
-		};
-		return endpoint.fetch(
-			new Request(request.url, {
-				method: request.method,
-				headers: request.headers,
-			}),
-			{ parsedBody, authInfo },
-		);
+			tenancy: verified.tenancy,
+			env: ctx.env,
+		});
 	};
 }

@@ -4,12 +4,13 @@ import {
 	listenerName,
 } from "./wire.ts";
 
+/** A caller acting for someone: `user` and `session` are what operations read as `context.user` and `context.session`. An OAuth grant verifies one; an app establishes its own (an agent acting for its owner) and its policy decides what that caller may discover and run. */
 export interface Identity {
 	readonly user: unknown;
 	readonly session: unknown;
 }
 
-/** The credential a request presented, established once by the api plugin per listener and request; an MCP call carries the identity its grant verified. */
+/** The credential a request presented, established once by the api plugin per listener and request; a delegated credential carries an identity an OAuth grant verified or the app established. */
 export type Credential =
 	| {
 			readonly kind: Exclude<CredentialKind, "delegated">;
@@ -36,9 +37,10 @@ export function credentialOf(
 	return { kind: devMode ? "development" : "public", listener };
 }
 
+/** The credential of a caller the app established, for a direct call: `worker.call(operation, input, { context: { ...(await worker.jobContext(env)), credential: delegated(identity) } })`. */
 export function delegated(
-	listener: string | null,
 	identity: Identity,
+	listener: string | null = null,
 ): Credential {
 	return { kind: "delegated", listener, identity };
 }
