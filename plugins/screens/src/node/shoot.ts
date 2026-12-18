@@ -196,6 +196,11 @@ export class Page {
 	review(remaining: number): boolean {
 		for (const dialog of this.tab.dialogs)
 			this.report(`${dialog}: dismissed, never accepted`);
+		for (const [socket, count] of this.tab.socketSends)
+			this.notes.push(
+				`${this.label}: sent ${count} message${count === 1 ? "" : "s"} on ${socket} (content not recorded; a message may write)`,
+			);
+		this.tab.socketSends.clear();
 		const { writes } = this.tab;
 		if (writes.length === 0) return false;
 		const wrote = `wrote ${writes.join(", ")}`;
