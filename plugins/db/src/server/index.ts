@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import type { RuntimePlugin } from "@slotform/cli/runtime";
+import { defineService } from "@slotform/node/server";
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import { createClient } from "../sqlite/client.ts";
+import { closeClients, createClient } from "../sqlite/client.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
 
 export default function dbRuntime<
@@ -40,3 +41,11 @@ export function migrateSqlite(options: {
 		applySqliteMigrations(file, fileURLToPath(options.folder));
 	};
 }
+
+/** The node server's service that owns this process's SQLite clients: it starts before the app's own services, so when the server stops it closes every client after they have released. */
+export const sqliteClients = defineService({
+	name: "db",
+	start(ctx) {
+		ctx.defer(closeClients);
+	},
+});

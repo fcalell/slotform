@@ -45,10 +45,15 @@ export interface SqliteSnapshot {
 	id: string;
 	prevId: string;
 	tables: Record<string, SnapshotTable>;
-	views: Record<string, unknown>;
+	views: Record<string, { isExisting?: boolean }>;
 	enums: Record<string, never>;
 	_meta: { tables: Record<string, string>; columns: Record<string, string> };
-	internal?: unknown;
+	internal?: {
+		indexes?: Record<
+			string,
+			{ columns: Record<string, { isExpression?: boolean }> }
+		>;
+	};
 }
 
 interface KitApi {
@@ -168,79 +173,246 @@ export const EMPTY_SNAPSHOT: SqliteSnapshot = {
 const subset = (names: string[], kept: ReadonlySet<string>): boolean =>
 	names.every((n) => kept.has(n));
 
+const only = <T>(
+	record: Record<string, T>,
+	keep: (value: T, name: string) => boolean,
+): Record<string, T> =>
+	Object.fromEntries(
+		Object.entries(record).filter(([name, value]) => keep(value, name)),
+	);
+
+const isExpression = (snapshot: SqliteSnapshot, index: string): boolean =>
+	Object.values(snapshot.internal?.indexes?.[index]?.columns ?? {}).some(
+		(column) => column.isExpression === true,
+	);
+
+const same = (a: unknown, b: unknown): boolean =>
+	JSON.stringify(a) === JSON.stringify(b);
+
 function retained(prev: SqliteSnapshot, cur: SqliteSnapshot): SqliteSnapshot {
-	const tablesChange =
-		JSON.stringify(prev.tables) !== JSON.stringify(cur.tables);
 	const tables: SqliteSnapshot["tables"] = {};
 	for (const [name, table] of Object.entries(prev.tables)) {
 		const next = cur.tables[name];
 		if (!next) continue;
-		const columns = Object.fromEntries(
-			Object.entries(table.columns).filter(
-				([column]) => column in next.columns,
-			),
-		);
+		const columns = only(table.columns, (_, column) => column in next.columns);
 		const kept = new Set(Object.keys(columns));
 		const narrowed = kept.size < Object.keys(table.columns).length;
 		tables[name] = {
 			...table,
 			columns,
-			indexes: Object.fromEntries(
-				Object.entries(table.indexes).filter(([, index]) =>
-					index.columns.every(
-						(c) => kept.has(c) || (!narrowed && !(c in table.columns)),
+			indexes: only(table.indexes, (index, at) =>
+				isExpression(prev, at) ? !narrowed : subset(index.columns, kept),
+			),
+			foreignKeys: only(
+				table.foreignKeys,
+				(fk) =>
+					subset(fk.columnsFrom, kept) &&
+					fk.tableTo in cur.tables &&
+					fk.columnsTo.every(
+						(c) => c in (cur.tables[fk.tableTo]?.columns ?? {}),
 					),
-				),
 			),
-			foreignKeys: Object.fromEntries(
-				Object.entries(table.foreignKeys).filter(
-					([, fk]) =>
-						subset(fk.columnsFrom, kept) &&
-						fk.tableTo in cur.tables &&
-						fk.columnsTo.every(
-							(c) => c in (cur.tables[fk.tableTo]?.columns ?? {}),
-						),
-				),
+			compositePrimaryKeys: only(table.compositePrimaryKeys, (pk) =>
+				subset(pk.columns, kept),
 			),
-			compositePrimaryKeys: Object.fromEntries(
-				Object.entries(table.compositePrimaryKeys).filter(([, pk]) =>
-					subset(pk.columns, kept),
-				),
-			),
-			uniqueConstraints: Object.fromEntries(
-				Object.entries(table.uniqueConstraints).filter(([, unique]) =>
-					subset(unique.columns, kept),
-				),
+			uniqueConstraints: only(table.uniqueConstraints, (unique) =>
+				subset(unique.columns, kept),
 			),
 		};
 	}
 	return {
 		...prev,
 		tables,
-		views: tablesChange
-			? {}
-			: Object.fromEntries(
-					Object.entries(prev.views).filter(([name]) => name in cur.views),
-				),
+		views: same(prev.tables, cur.tables)
+			? only(prev.views, (_, name) => name in cur.views)
+			: {},
 		_meta: { tables: {}, columns: {} },
 	};
 }
 
-/** The statements that take a database from `prev` to `cur`, in two stages so drizzle never has a rename to ask about: first everything `cur` no longer has is dropped, then everything new is created. When a table changes, every view is dropped before anything else and created again last, since SQLite refuses to rebuild a table a view reads. A renamed table or column is a drop and a create, which the data-loss review names. */
-export async function stagedStatements(
-	prev: SqliteSnapshot,
+function reshaped(
+	mid: SqliteSnapshot,
 	cur: SqliteSnapshot,
-): Promise<string[]> {
+	late: ReadonlySet<string>,
+): SqliteSnapshot {
+	const tables: SqliteSnapshot["tables"] = {};
+	for (const [name, held] of Object.entries(mid.tables)) {
+		const next = cur.tables[name];
+		if (!next) continue;
+		if (late.has(name)) {
+			tables[name] = held;
+			continue;
+		}
+		const kept = new Set(Object.keys(held.columns));
+		tables[name] = {
+			...next,
+			columns: only(next.columns, (_, column) => kept.has(column)),
+			indexes: only(next.indexes, (index, at) =>
+				isExpression(cur, at)
+					? same(held.indexes[at], index)
+					: subset(index.columns, kept),
+			),
+			foreignKeys: only(
+				next.foreignKeys,
+				(fk) =>
+					subset(fk.columnsFrom, kept) &&
+					subset(
+						fk.columnsTo,
+						new Set(Object.keys(mid.tables[fk.tableTo]?.columns ?? {})),
+					),
+			),
+			compositePrimaryKeys: only(next.compositePrimaryKeys, (pk) =>
+				subset(pk.columns, kept),
+			),
+			uniqueConstraints: only(next.uniqueConstraints, (unique) =>
+				subset(unique.columns, kept),
+			),
+			checkConstraints: only(
+				held.checkConstraints,
+				(_, check) => check in next.checkConstraints,
+			),
+		};
+	}
+	return { ...cur, tables, views: mid.views };
+}
+
+function widened(altered: SqliteSnapshot, cur: SqliteSnapshot): SqliteSnapshot {
+	const tables: SqliteSnapshot["tables"] = {};
+	for (const [name, next] of Object.entries(cur.tables)) {
+		const base = altered.tables[name];
+		if (!base) {
+			tables[name] = next;
+			continue;
+		}
+		tables[name] = {
+			...base,
+			columns: Object.fromEntries(
+				Object.entries(next.columns).map(([column, def]) => [
+					column,
+					base.columns[column] ?? {
+						...def,
+						primaryKey: false,
+						autoincrement: false,
+						notNull: def.notNull && def.default !== undefined,
+					},
+				]),
+			),
+			indexes: only(
+				next.indexes,
+				(_, at) => !isExpression(cur, at) || at in base.indexes,
+			),
+			foreignKeys: {
+				...base.foreignKeys,
+				...only(
+					next.foreignKeys,
+					(fk) =>
+						fk.columnsFrom.length === 1 &&
+						!((fk.columnsFrom[0] ?? "") in base.columns),
+				),
+			},
+		};
+	}
+	return { ...cur, tables, views: altered.views };
+}
+
+function withoutExpressionIndexes(
+	snapshot: SqliteSnapshot,
+	of: ReadonlySet<string>,
+): SqliteSnapshot {
+	return {
+		...snapshot,
+		tables: Object.fromEntries(
+			Object.entries(snapshot.tables).map(([name, table]) => [
+				name,
+				of.has(name)
+					? {
+							...table,
+							indexes: only(
+								table.indexes,
+								(_, at) => !isExpression(snapshot, at),
+							),
+						}
+					: table,
+			]),
+		),
+	};
+}
+
+const rebuildsAs = (table: string): string =>
+	`ALTER TABLE \`__new_${table}\` RENAME TO \`${table}\`;`;
+
+/** A change from `prev` to `cur`: its statements, and the tables it rebuilds (copies into a new table, then drops and renames). */
+export interface StagedChange {
+	statements: string[];
+	rebuilt: ReadonlySet<string>;
+}
+
+async function diffStages(
+	stages: SqliteSnapshot[],
+): Promise<StagedChange & { rebuiltLast: ReadonlySet<string> }> {
 	const api = kit();
-	const mid = retained(prev, cur);
-	const stages = [prev, { ...prev, views: mid.views }, mid, cur];
-	const out: string[] = [];
+	const statements: string[] = [];
+	const rebuilt = new Set<string>();
+	let rebuiltLast = new Set<string>();
 	for (let at = 1; at < stages.length; at++) {
 		const from = stages[at - 1];
 		const to = stages[at];
-		if (from && to) out.push(...(await api.generateSQLiteMigration(from, to)));
+		if (!from || !to) continue;
+		const out = await api.generateSQLiteMigration(from, to);
+		rebuiltLast = new Set(
+			Object.keys(to.tables).filter((table) => out.includes(rebuildsAs(table))),
+		);
+		for (const table of rebuiltLast) rebuilt.add(table);
+		statements.push(...out);
 	}
-	return out;
+	return { statements, rebuilt, rebuiltLast };
+}
+
+function stagesOf(
+	prev: SqliteSnapshot,
+	cur: SqliteSnapshot,
+	late: ReadonlySet<string>,
+): SqliteSnapshot[] {
+	const mid = retained(prev, cur);
+	const altered = reshaped(mid, cur, late);
+	return [
+		prev,
+		{ ...prev, views: mid.views },
+		mid,
+		altered,
+		widened(altered, cur),
+		cur,
+	];
+}
+
+/**
+ * The statements that take a database from `prev` to `cur`, in stages so drizzle-kit is only ever asked what it answers correctly. Everything `cur` no longer has is dropped first, so no stage has a rename to ask about; when a table changes, every view goes first and comes back last, since SQLite refuses to rebuild a table a view reads. The kept columns then take their new definitions, so a rebuild copies only columns the table has; new tables and columns come after, a new column added plain, and its key, its `NOT NULL` without a default and the constraints that may read it come last, where a rebuild copies every column. A table the last stage rebuilds anyway skips the earlier one. A rebuilt table's expression indexes are created after the rebuild, which writes them as columns otherwise. A renamed table or column is a drop and a create, which the data-loss review names.
+ */
+export async function stagedChange(
+	prev: SqliteSnapshot,
+	cur: SqliteSnapshot,
+): Promise<StagedChange> {
+	let stages = stagesOf(prev, cur, new Set());
+	let change = await diffStages(stages);
+	if (change.rebuiltLast.size > 0) {
+		stages = stagesOf(prev, cur, change.rebuiltLast);
+		change = await diffStages(stages);
+	}
+	const losing = new Set(
+		[...change.rebuilt].filter((table) =>
+			stages.some((stage) =>
+				Object.keys(stage.tables[table]?.indexes ?? {}).some((index) =>
+					isExpression(stage, index),
+				),
+			),
+		),
+	);
+	if (losing.size === 0) return change;
+	return diffStages([
+		prev,
+		...stages.slice(1).map((stage) => withoutExpressionIndexes(stage, losing)),
+		cur,
+	]);
 }
 
 /** What a change from `prev` to `cur` removes: whole tables and views, and the columns of the tables it keeps. */
@@ -268,8 +440,9 @@ export function schemaDrops(
 		(a, b) =>
 			a.table.localeCompare(b.table) || a.column.localeCompare(b.column),
 	);
-	const views = Object.keys(prev.views)
-		.filter((v) => !(v in cur.views))
+	const views = Object.entries(prev.views)
+		.filter(([v, view]) => !view.isExisting && !(v in cur.views))
+		.map(([v]) => v)
 		.sort();
 	return { tables, columns, views };
 }
@@ -291,8 +464,8 @@ export function namespaceCollisions(
 		for (const unique of Object.keys(table.uniqueConstraints))
 			claim(unique, `the unique constraint "${unique}" of "${name}"`);
 	}
-	for (const name of Object.keys(snapshot.views))
-		claim(name, `the view "${name}"`);
+	for (const [name, view] of Object.entries(snapshot.views))
+		if (!view.isExisting) claim(name, `the view "${name}"`);
 	for (const def of fts) {
 		claim(def.name, `the full-text index "${def.name}"`);
 		for (const shadow of ftsShadowTables(def.name))
@@ -319,4 +492,30 @@ export function refuseNamespaceCollisions(
 			"Rename one of them.",
 		].join("\n"),
 	);
+}
+
+/** The statement that creates each expression index of `snapshot`, by index name, as drizzle-kit writes it. */
+export async function expressionIndexSql(
+	snapshot: SqliteSnapshot,
+): Promise<Map<string, string>> {
+	const api = kit();
+	const out = new Map<string, string>();
+	for (const [name, table] of Object.entries(snapshot.tables)) {
+		const bare = withoutExpressionIndexes(snapshot, new Set([name]));
+		for (const [index, def] of Object.entries(table.indexes)) {
+			if (!isExpression(snapshot, index)) continue;
+			const [statement] = await api.generateSQLiteMigration(bare, {
+				...bare,
+				tables: {
+					...bare.tables,
+					[name]: {
+						...table,
+						indexes: { ...bare.tables[name]?.indexes, [index]: def },
+					},
+				},
+			});
+			if (statement) out.set(index, statement);
+		}
+	}
+	return out;
 }

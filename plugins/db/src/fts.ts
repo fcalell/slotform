@@ -188,7 +188,7 @@ const creationStatements = (def: FtsDefinition): string[] => [
 	...register(def),
 ];
 
-const resyncStatements = (def: FtsDefinition): string[] => [
+export const ftsResyncStatements = (def: FtsDefinition): string[] => [
 	...dropTriggers(def.name),
 	...triggersAndRebuild(def),
 ];
@@ -224,10 +224,6 @@ export function ftsDropMigrationSql(name: string): string {
 	return `${ftsDropMarker(name)}\n${join(ftsDropStatements(name))}`;
 }
 
-export function ftsResyncSql(def: FtsDefinition): string {
-	return join(resyncStatements(def));
-}
-
 export function ftsConvergeStatements(
 	def: FtsDefinition,
 	state: { table: string | null; triggers: Map<string, string> },
@@ -237,7 +233,7 @@ export function ftsConvergeStatements(
 		(t) => state.triggers.get(t.name) === t.sql,
 	);
 	if (tableOk && triggersOk) return register(def);
-	if (tableOk) return [...resyncStatements(def), ...register(def)];
+	if (tableOk) return [...ftsResyncStatements(def), ...register(def)];
 	return [
 		...dropTriggers(def.name),
 		`DROP TABLE IF EXISTS ${q(def.name)};`,

@@ -29,7 +29,9 @@ no configured server runs, naming the one that fits.
   `--remote` is refused, and a deploy runs no database step. The connection is tuned for a
   server that owns its file, with no option. Its WAL journal gives the file `-wal` and `-shm`
   siblings: back it up with them, or with SQLite's backup, never a bare copy of the main file
-  while it runs. Foreign keys are enforced. D1 manages its own.
+  while it runs. Foreign keys are enforced. The node server holds one connection per file for the
+  process and closes it when it stops, after the app's own services have released, which folds the
+  `-wal` back into the file. D1 manages its own.
 
 ## Options
 

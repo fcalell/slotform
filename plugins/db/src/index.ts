@@ -479,6 +479,21 @@ export const db = plugin("db", {
 				return { name: self.options.fileVar, devDefault: self.options.path };
 			}),
 
+			node.slots.services.contribute(() =>
+				self.options.dialect === "sqlite"
+					? {
+							name: "db",
+							imports: [
+								{
+									source: "@slotform/db/runtime/sqlite",
+									named: ["sqliteClients"],
+								},
+							],
+							expression: { kind: "identifier", name: "sqliteClients" },
+						}
+					: undefined,
+			),
+
 			node.slots.bootEntries.contribute(() => {
 				if (self.options.dialect !== "sqlite") return undefined;
 				const bundled = "migrations";

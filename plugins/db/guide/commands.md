@@ -66,7 +66,11 @@ generates a migration: only committed `.sql` files apply.
 - `slotform db generate` and `push` never ask whether a column or table is a rename: they drop
   what the schema no longer has, then create what is new, so a rename is a drop and an add, never
   an in-place rename (the live worker still reads the old name). A change to a table drops the
-  views first and creates them again last. Expand first, backfill, contract later:
+  views first and creates them again last. A change SQLite can only make by copying the table
+  copies the columns it already has; a new column is added, then its key, its `NOT NULL` without
+  a default and a new constraint apply in one copy at the end, which refuses rows that break
+  them. A push compares what the database holds with what the schema declares, so an unchanged
+  schema changes nothing. Expand first, backfill, contract later:
   [make a destructive change](./destructive-change.md). A schema that does not load or a
   missing driver fails the command with its message; "No schema changes detected" means the diff
   is empty.
