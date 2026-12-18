@@ -114,8 +114,10 @@ function queryOf(
 			reads: descriptor.reads,
 			scope: descriptor.scope ? { key: descriptor.scope, id: scopeId } : null,
 			lifetime: descriptor.lifetime,
+			maxAge: descriptor.maxAge,
 		},
 		...(descriptor.lifetime === "observed" ? { gcTime: 0 } : {}),
+		...(descriptor.maxAge === null ? {} : { staleTime: descriptor.maxAge }),
 	};
 	const queryKey = [
 		"slotform",

@@ -3,6 +3,7 @@ import { type Credential, presented } from "./credential.ts";
 import { DEFAULT_LIMIT, LIMIT_CEILING, MAX_LIMIT } from "./lib/limits.ts";
 import {
 	type Decision,
+	type DeclaredLifetime,
 	type decide,
 	type Exposure,
 	type Lifetime,
@@ -69,7 +70,7 @@ interface BaseOptions<TEntity extends string = string> {
 	reads?: readonly TEntity[];
 	writes?: readonly TEntity[];
 	repeatable?: true;
-	lifetime?: Lifetime;
+	lifetime?: DeclaredLifetime;
 }
 
 export interface ScopeLike<TName extends string = string, TContext = unknown> {
@@ -264,7 +265,7 @@ type MutationTerminal<
 	| { paginated: true | "window" }
 	| { sort: readonly unknown[] }
 	| { reads: readonly unknown[] }
-	| { lifetime: Lifetime }
+	| { lifetime: DeclaredLifetime }
 	? (
 			correction: "A mutation neither pages nor reads into the cache: drop `paginated`, `sort`, `reads` and `lifetime`, or define it with query()",
 		) => never
@@ -400,6 +401,7 @@ export interface OperationDefinition {
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
 	readonly lifetime: Lifetime;
+	readonly maxAge: number | null;
 	readonly input: z.ZodType | null;
 	readonly output: z.ZodType | null;
 	readonly decision: z.ZodType | null;
@@ -713,6 +715,16 @@ interface BuilderState {
 	decision: z.ZodType | null;
 }
 
+function lifetimeOf(declared: DeclaredLifetime | undefined): {
+	lifetime: Lifetime;
+	maxAge: number | null;
+} {
+	if (typeof declared === "object") {
+		return { lifetime: "observed", maxAge: declared.maxAge };
+	}
+	return { lifetime: declared ?? "retained", maxAge: null };
+}
+
 function kindProblems(
 	kind: OperationKind,
 	declared: Declared,
@@ -734,6 +746,15 @@ function kindProblems(
 		if (opts.repeatable) {
 			problems.push(
 				"a query declares `repeatable`, which only a mutation carries: drop it",
+			);
+		}
+		const lifetime = opts.lifetime;
+		if (
+			typeof lifetime === "object" &&
+			!(Number.isFinite(lifetime.maxAge) && lifetime.maxAge > 0)
+		) {
+			problems.push(
+				"a query declares a `maxAge` that is no age: give the milliseconds an answer may stand, above zero",
 			);
 		}
 		if (state.decision) {
@@ -786,7 +807,7 @@ function createBuilder(
 			repeatable: declared.opts.repeatable === true,
 			reads: declared.opts.reads ?? [],
 			writes: declared.opts.writes ?? [],
-			lifetime: declared.opts.lifetime ?? "retained",
+			...lifetimeOf(declared.opts.lifetime),
 			input,
 			output: state.output ? envelope(declared.paging, state.output) : null,
 			decision: state.decision,
