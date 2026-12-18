@@ -638,8 +638,6 @@ async function boot(
 	);
 }
 
-const HASHED = /[-.][A-Za-z0-9_-]{8}(?=\.[a-z]+$)|\b[0-9a-f]{32}\b/g;
-
 function fingerprint(dir: string): Map<string, string> {
 	const generated = join(dir, ".slotform");
 	const prints = new Map<string, string>();
@@ -648,11 +646,6 @@ function fingerprint(dir: string): Map<string, string> {
 		if (path.startsWith(".slotform/types/")) continue;
 		prints.set(path, readFileSync(file, "utf8").replaceAll(dir, "<app>"));
 	}
-	const built = join(dir, "dist");
-	const names = (existsSync(built) ? walk(built) : [])
-		.map((file) => relative(dir, file).replace(HASHED, "#"))
-		.sort();
-	prints.set("dist/", names.join("\n"));
 	return prints;
 }
 
@@ -677,7 +670,7 @@ function compare(
 		);
 	else
 		console.log(
-			`  linked: ${paths.length - 1} generated files and the dist/ listing match the packed consumer`,
+			`  linked: its ${paths.length} generated files match the packed consumer's`,
 		);
 }
 
@@ -686,6 +679,7 @@ function steps(
 	dir: string,
 	label: string,
 	install: readonly string[],
+	build: boolean,
 ): boolean {
 	const name = `consumer-${label}`;
 	let ok = run(`${name}-install`, install[0] ?? "pnpm", install.slice(1), dir);
@@ -699,7 +693,8 @@ function steps(
 				["exec", ...command],
 				dir,
 			);
-	if (ok) ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
+	if (ok && build)
+		ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
 	if (ok) ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
 	return ok;
 }
@@ -829,11 +824,13 @@ for (const consumer of CONSUMERS) {
 	if (ok) {
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
 		cpSync(dir, twin, { recursive: true });
-		ok = steps(consumer, dir, consumer.name, [
-			"pnpm",
-			"install",
-			"--frozen-lockfile",
-		]);
+		ok = steps(
+			consumer,
+			dir,
+			consumer.name,
+			["pnpm", "install", "--frozen-lockfile"],
+			true,
+		);
 	}
 	if (ok) {
 		const guide = readFileSync(join(dir, ".slotform/guide.md"), "utf8");
@@ -851,10 +848,8 @@ for (const consumer of CONSUMERS) {
 	if (ok) ok = await boot(consumer, dir, consumer.name);
 	if (ok) {
 		const label = `${consumer.name}-linked`;
-		ok = steps(consumer, twin, label, [cli, "link", ROOT]);
-		if (ok) ok = await boot(consumer, twin, label);
+		ok = steps(consumer, twin, label, [cli, "link", ROOT], false);
 		if (ok) compare(consumer, fingerprint(dir), fingerprint(twin));
-		else fail(`${label}: the linked consumer did not reach its boot`);
 	}
 	if (ok) ran.push(consumer.name);
 	if (!values.keep)

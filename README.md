@@ -216,8 +216,8 @@ closure its plugins and the scaffolded presets require and nothing incidental), 
 index lists no missing page, and starts it: the static build's pages, the Node bundle copied out of
 the consumer, the worker under `wrangler dev` and the phone's Expo dev server (its Android manifest
 and bundle), each answering its paths. Each consumer then has a linked twin, the same sources
-linked to this checkout with `slotform link`, which runs the same steps and start, and whose
-generated files and `dist/` listing must match the packed consumer's. `--only <consumers>`
+linked to this checkout with `slotform link`, which generates and type-checks (a linked app
+refuses `slotform build`), and whose generated files must match the packed consumer's. `--only <consumers>`
 diagnoses and certifies nothing.
 
 ### After publishing
