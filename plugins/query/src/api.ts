@@ -1,5 +1,6 @@
 import type { CallContext } from "@slotform/api/client";
 import type { OperationDescriptor } from "@slotform/api/operation";
+import { recordsOf } from "@slotform/api/query-invalidation";
 import type {
 	ClientExposed,
 	Operation,
@@ -67,9 +68,10 @@ export interface Sent {
 	submission: string;
 }
 
-/** A mutation's options' `meta`: what it declares it writes and its scope key, which the cache reads to refresh what it changed. */
+/** A mutation's options' `meta`: what it declares it writes, the input fields naming the records it changes, and its scope key, which the cache reads to refresh what it changed. */
 export interface WritesMeta {
 	writes: readonly string[];
+	records: Readonly<Record<string, string>>;
 	scope: string | null;
 }
 
@@ -112,6 +114,7 @@ function queryOf(
 	const extra = {
 		meta: {
 			reads: descriptor.reads,
+			records: recordsOf(descriptor.records, input),
 			scope: descriptor.scope ? { key: descriptor.scope, id: scopeId } : null,
 			lifetime: descriptor.lifetime,
 			maxAge: descriptor.maxAge,
@@ -189,6 +192,7 @@ function mutationOf(
 				call(input, { context: { submission } }),
 			meta: {
 				writes: descriptor.writes,
+				records: descriptor.records,
 				scope: descriptor.scope,
 			} satisfies WritesMeta,
 		},
