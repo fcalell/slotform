@@ -2,7 +2,6 @@ import type { Mutation } from "@slotform/ui-core/form";
 import { FrameHolds } from "@slotform/ui-core/react/read";
 import { NO_HOLDS } from "@slotform/ui-core/read";
 import { type ReactNode, useState } from "react";
-import { keptField } from "../../lib/kept-field.ts";
 import { SheetBase } from "./base.tsx";
 import { type SheetTask, useSheetTask } from "./form.tsx";
 import type { SheetProps } from "./index.tsx";
@@ -42,7 +41,7 @@ export function HeldSheet<P extends Mutation>({
 			<SheetBase
 				acting={task.acting}
 				touched={task.touched}
-				resume={(popup) => keptField(task.keeper, popup)}
+				keeper={task.keeper}
 				open={props.open}
 				onClose={props.onClose}
 				title={props.title}

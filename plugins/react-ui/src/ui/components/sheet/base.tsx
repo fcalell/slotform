@@ -16,9 +16,14 @@ import {
 	SHEET_PARTS,
 	SHEET_PARTS_END,
 } from "@slotform/ui-core/roster/sheet";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import { type Act, type BarAct, useAct } from "../../lib/act.ts";
+import {
+	type FieldKeeper,
+	keepField,
+	keptField,
+} from "../../lib/kept-field.ts";
 import { useLeaving } from "../../lib/leave.ts";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
@@ -92,7 +97,7 @@ interface SheetBaseProps
 	centred?: boolean;
 	acting?: Acting<string>;
 	touched?: ReturnType<typeof useTouchState>;
-	resume?: (popup: HTMLElement | null) => HTMLElement | null;
+	keeper?: FieldKeeper;
 	handle?: Drawer.Handle<unknown>;
 	children?: ReactNode;
 	fields?: ReactNode;
@@ -113,7 +118,7 @@ export function SheetBase({
 	handle,
 	acting: holder,
 	touched,
-	resume,
+	keeper,
 	read,
 	empty,
 	children,
@@ -151,6 +156,10 @@ export function SheetBase({
 	const { leave } = touchedValue;
 	const scroll = useScroller();
 	useScrolls(scroll.node);
+	useEffect(
+		() => (keeper ? keepField(keeper, scroll.node) : undefined),
+		[keeper, scroll.node],
+	);
 	const leaving = useLeaving(leave, onClose);
 	const dismiss = decision ? onClose : leaving;
 	const centred = decision === true && !raised;
@@ -197,6 +206,7 @@ export function SheetBase({
 			{body ? (
 				<div
 					ref={scroll.ref}
+					data-task=""
 					aria-busy={busyOf(frame)}
 					data-still={stillOf(frame)}
 					className={cn(BODY, DIVIDER)}
@@ -218,7 +228,7 @@ export function SheetBase({
 			place={decision ? "centred" : undefined}
 			onChange={() => setTouched(true)}
 			nested={nested}
-			resume={resume}
+			resume={keeper && ((popup) => keptField(keeper, popup))}
 		>
 			<TouchedContext value={touchedValue}>{content}</TouchedContext>
 		</SheetLayer>

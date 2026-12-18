@@ -16,6 +16,7 @@ import { lineBox } from "@slotform/ui-core/roster/text";
 import { dockedBodyMax } from "@slotform/ui-core/tokens";
 import {
 	type ReactNode,
+	useEffect,
 	useId,
 	useLayoutEffect,
 	useRef,
@@ -23,7 +24,7 @@ import {
 } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { FootRegionValue } from "../../lib/container.ts";
-import { resumeField } from "../../lib/kept-field.ts";
+import { keepField, resumeField } from "../../lib/kept-field.ts";
 import { useLeaving } from "../../lib/leave.ts";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
@@ -84,6 +85,7 @@ export function DockedSheet<P extends Mutation>({
 	const page = usePageTurn(open, title, description, () => setTouched(false));
 	const leaving = useLeaving(touchedValue.leave, onClose);
 	useLayoutEffect(() => resumeField(keeper, root.current), [keeper]);
+	useEffect(() => keepField(keeper, body), [keeper, body]);
 	useLayoutEffect(() => {
 		const sheet = root.current;
 		if (!sheet || !body) return;
@@ -157,6 +159,7 @@ export function DockedSheet<P extends Mutation>({
 				<div
 					key={page}
 					ref={scroll.ref}
+					data-task=""
 					style={maxHeight === undefined ? undefined : { maxHeight }}
 					className={BODY}
 				>

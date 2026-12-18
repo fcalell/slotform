@@ -9,9 +9,9 @@ import {
 } from "@slotform/ui-core/react/touched";
 import { FORM_FOOT, FORM_FOOT_STUCK } from "@slotform/ui-core/roster/form";
 import { ROWS } from "@slotform/ui-core/roster/shared";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useAct } from "../../lib/act.ts";
-import { type FieldKeeper, keepField } from "../../lib/kept-field.ts";
+import type { FieldKeeper } from "../../lib/kept-field.ts";
 import {
 	type FormFrameProps,
 	FormRows,
@@ -25,16 +25,13 @@ function SheetForm(props: {
 	form: FormFrameProps;
 	outer: readonly unknown[];
 	acting: Acting<string>;
-	keeper: FieldKeeper;
 }) {
-	const { form, keeper } = props;
+	const { form } = props;
 	const touch = useTouched();
 	const frame = useFrame(form.read);
 	const bar = useFormBar(form.bar, frame, props.outer, props.acting);
-	const keep = useMemo(() => keepField(keeper), [keeper]);
 	return (
 		<FormShell
-			ref={keep}
 			frame={frame}
 			touch={touch}
 			guards={false}
@@ -94,7 +91,6 @@ export function useSheetTask<P extends Mutation>(
 				form={derived.frame}
 				acting={acting}
 				outer={[...outer, ...derived.outer]}
-				keeper={keeper}
 			/>
 		) : undefined,
 	};
