@@ -33,7 +33,8 @@ and with `organization` the organization list, `create`, `delete`, `setActive` a
 | `session.freshAge` | 1 day | How young a session must be to count as fresh. `0` turns the check off, so any stolen cookie can delete its account |
 | `emailOtp` | `true` | Email one-time-code sign-in; `false` for an OAuth-only app |
 | `magicLink` | `false` | Magic-link sign-in; on, `sendMagicLink` is required, see [sign-in](./sign-in.md) |
-| `signUp` | `"open"` | Who may create an account: `"open"`, `"invite"` or `"first"`; the closed modes need `organization`, see [sign-in](./sign-in.md#who-may-sign-up) |
+| `signUp` | `"open"` | Who may create an account: `"open"` or `"closed"` (the owner address and invited addresses), see [sign-in](./sign-in.md#who-may-sign-up) |
+| `ownerVar` | `"AUTH_OWNER_EMAIL"` | The env var holding the owner address `signUp: "closed"` admits |
 | `socialProviders.google` / `.apple` | off | OAuth, see [sign-in](./sign-in.md) |
 | `passkey` | `false` | `{}` turns passkeys on, see [sign-in](./sign-in.md) |
 | `organization` | off | `true` or `{ ac, roles }`, see [organizations](./organizations.md) |

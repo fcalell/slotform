@@ -6,29 +6,39 @@ const SIGN_UP_CLOSED_MESSAGE =
 	"Sign-up is closed. Ask for an invitation to join.";
 
 export interface PolicyAdapter {
-	count(args: { model: string }): Promise<number>;
 	findMany<T>(args: {
 		model: string;
 		where: { field: string; value: unknown }[];
 	}): Promise<T[]>;
 }
 
-async function maySignUp(
+export interface Admission {
+	owner: string;
+	invitations: boolean;
+}
+
+async function invited(
 	adapter: PolicyAdapter,
-	mode: "invite" | "first",
 	email: string,
 ): Promise<boolean> {
-	if (mode === "first" && (await adapter.count({ model: "user" })) === 0) {
-		return true;
-	}
 	const invitations = await adapter.findMany<{ expiresAt: Date | number }>({
 		model: "invitation",
 		where: [
-			{ field: "email", value: email.toLowerCase() },
+			{ field: "email", value: email },
 			{ field: "status", value: "pending" },
 		],
 	});
 	return invitations.some((i) => new Date(i.expiresAt).getTime() > Date.now());
+}
+
+async function admits(
+	adapter: PolicyAdapter,
+	admission: Admission,
+	email: string,
+): Promise<boolean> {
+	const address = email.toLowerCase();
+	if (address === admission.owner.toLowerCase()) return true;
+	return admission.invitations && (await invited(adapter, address));
 }
 
 function signUpClosed(): APIError {
@@ -39,7 +49,7 @@ function signUpClosed(): APIError {
 }
 
 export function signUpPolicy(
-	mode: "invite" | "first",
+	admission: Admission,
 	adapterOf: () => Promise<PolicyAdapter>,
 ): {
 	plugin: BetterAuthPlugin;
@@ -53,12 +63,13 @@ export function signUpPolicy(
 			where: [{ field: "email", value: email.toLowerCase() }],
 		});
 		if (existing.length > 0) return;
-		if (!(await maySignUp(adapter, mode, email))) throw signUpClosed();
+		if (!(await admits(adapter, admission, email))) throw signUpClosed();
 	};
 	return {
 		beforeCreate: async (user) => {
-			const adapter = await adapterOf();
-			if (!(await maySignUp(adapter, mode, user.email))) throw signUpClosed();
+			if (!(await admits(await adapterOf(), admission, user.email))) {
+				throw signUpClosed();
+			}
 		},
 		plugin: {
 			id: "sign-up-policy",

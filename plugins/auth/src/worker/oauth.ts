@@ -56,6 +56,8 @@ const MCP_CONSENT_PAGE = "/connect/consent";
 const MCP_SCOPE = "mcp";
 const MCP_SCOPES = [MCP_SCOPE, "offline_access"] as const;
 
+const GRANT_CLAIM = "grant_revision";
+
 export function tooManyRequests(): Response {
 	return new Response(JSON.stringify({ code: "TOO_MANY_REQUESTS" }), {
 		status: 429,
@@ -95,6 +97,19 @@ export interface GrantAdapter {
 		model: string;
 		where: { field: string; value: unknown }[];
 	}): Promise<T | null>;
+}
+
+interface GrantStore {
+	delete(table: unknown): {
+		where(condition: unknown): {
+			returning(fields: Record<string, unknown>): { get(): unknown };
+		};
+	};
+	update(table: unknown): {
+		set(values: Record<string, unknown>): {
+			where(condition: unknown): { run(): unknown };
+		};
+	};
 }
 
 interface GrantFilter {
@@ -270,10 +285,12 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 			const userId = payload.sub;
 			const clientId = payload.azp;
 			const organizationId = payload.organization_id;
+			const revision = payload[GRANT_CLAIM];
 			if (
 				typeof userId !== "string" ||
 				typeof clientId !== "string" ||
 				typeof organizationId !== "string" ||
+				typeof revision !== "string" ||
 				typeof payload.iat !== "number" ||
 				typeof payload.exp !== "number"
 			) {
@@ -300,6 +317,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 						eq(oauthConsent.userId, userId),
 						eq(oauthConsent.clientId, clientId),
 						eq(oauthConsent.referenceId, organizationId),
+						eq(oauthConsent.revision, revision),
 						deps.membership ? sql`(${deps.membership.where})` : undefined,
 					),
 				)
@@ -310,19 +328,21 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 						member: MemberRow;
 				  }
 				| undefined;
-			if (!row?.consent.createdAt) throw unauthorized("grant not found");
-			if (payload.iat < Math.floor(row.consent.createdAt.getTime() / 1000)) {
-				throw unauthorized("grant not found");
+			if (!row) throw unauthorized("grant not found");
+			const consented = new Set(scopesOf(row.consent.scopes));
+			const scopes = granted.filter((scope) => consented.has(scope));
+			if (!scopes.includes(MCP_SCOPE)) {
+				throw createInsufficientScopeError([MCP_SCOPE]);
 			}
 			if (deps.limiter) {
-				const { success } = await deps.limiter.limit({ key: row.consent.id });
+				const { success } = await deps.limiter.limit({ key: revision });
 				if (!success) return tooManyRequests();
 			}
 			const issuedAt = new Date(payload.iat * 1000);
 			return {
 				user: { ...row.user, agent: true },
 				session: {
-					id: row.consent.id,
+					id: revision,
 					userId: row.user.id,
 					activeOrganizationId: organizationId,
 					createdAt: issuedAt,
@@ -333,10 +353,10 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				},
 				member: row.member,
 				grant: {
-					id: row.consent.id,
+					id: revision,
 					clientId,
 					organizationId,
-					scopes: granted,
+					scopes,
 				},
 				tenancy: createTenancy(
 					deps.db,
@@ -351,9 +371,9 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 	}
 
 	async function listGrants(userId: string): Promise<OAuthGrant[]> {
-		const rows = (deps.db as DbClient)
+		const rows = (await (deps.db as DbClient)
 			.select({
-				id: oauthConsent.id,
+				revision: oauthConsent.revision,
 				clientId: oauthClient.clientId,
 				name: oauthClient.name,
 				uri: oauthClient.uri,
@@ -367,12 +387,13 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				and(
 					eq(oauthConsent.userId, userId),
 					isNotNull(oauthConsent.referenceId),
+					isNotNull(oauthConsent.revision),
 					isNotNull(oauthConsent.createdAt),
 				),
 			)
 			.orderBy(desc(oauthConsent.createdAt))
-			.all() as {
-			id: string;
+			.all()) as {
+			revision: string;
 			clientId: string;
 			name: string | null;
 			uri: string | null;
@@ -381,7 +402,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 			createdAt: Date;
 		}[];
 		return rows.map((row) => ({
-			id: row.id,
+			id: row.revision,
 			name: row.name ?? row.clientId,
 			uri: row.uri,
 			organizationId: row.organizationId,
@@ -391,15 +412,34 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 	}
 
 	async function revokeGrant(id: string, userId?: string): Promise<boolean> {
+		const removed = (await (deps.db as GrantStore)
+			.delete(oauthConsent)
+			.where(
+				and(
+					eq(oauthConsent.revision, id),
+					userId === undefined ? undefined : eq(oauthConsent.userId, userId),
+				),
+			)
+			.returning({
+				clientId: oauthConsent.clientId,
+				userId: oauthConsent.userId,
+				referenceId: oauthConsent.referenceId,
+			})
+			.get()) as
+			| { clientId: string; userId: string | null; referenceId: string | null }
+			| undefined;
+		if (!removed?.referenceId || !removed.userId) return Boolean(removed);
+		const filter = {
+			clientId: removed.clientId,
+			userId: removed.userId,
+			referenceId: removed.referenceId,
+		};
 		const { adapter } = await context();
-		const consent = await adapter.findOne<{
-			clientId: string;
-			userId: string;
-			referenceId: string;
-		}>({ model: "oauthConsent", where: [{ field: "id", value: id }] });
-		if (!consent?.referenceId) return false;
-		if (userId !== undefined && consent.userId !== userId) return false;
-		await deleteGrants(adapter, consent);
+		const replaced = await adapter.findOne({
+			model: "oauthConsent",
+			where: grantWhere(filter),
+		});
+		if (!replaced) await deleteTokens(adapter, grantWhere(filter));
 		return true;
 	}
 
@@ -415,6 +455,20 @@ interface McpPluginsDeps {
 }
 
 const chosenInRequest = defineRequestState(() => false);
+
+const issuingClient = defineRequestState<string | null>(() => null);
+
+function clientOfTokenRequest(
+	body: unknown,
+	authorization: string | null | undefined,
+): string | null {
+	const named = (body as { client_id?: unknown } | undefined)?.client_id;
+	if (typeof named === "string" && named) return named;
+	const basic = /^basic\s+(\S+)$/i.exec(authorization?.trim() ?? "")?.[1];
+	if (!basic) return null;
+	const [id] = atob(basic).split(":");
+	return id ? decodeURIComponent(id) : null;
+}
 
 function promptWithConsent(existing: unknown): string {
 	const kept =
@@ -477,9 +531,27 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 		allowUnauthenticatedClientRegistration: false,
 		clientPrivileges: () => false,
 		resourcePrivileges: () => false,
-		customAccessTokenClaims: ({ referenceId }) => ({
-			organization_id: referenceId,
-		}),
+		customAccessTokenClaims: async ({ user, referenceId }) => {
+			const clientId = await issuingClient.get();
+			const consent =
+				clientId && user?.id && referenceId
+					? ((await (deps.db as DbClient)
+							.select({ revision: oauthConsent.revision })
+							.from(oauthConsent)
+							.where(
+								and(
+									eq(oauthConsent.clientId, clientId),
+									eq(oauthConsent.userId, user.id),
+									eq(oauthConsent.referenceId, referenceId),
+								),
+							)
+							.get()) as { revision: string | null } | undefined)
+					: undefined;
+			return {
+				organization_id: referenceId,
+				[GRANT_CLAIM]: consent?.revision ?? null,
+			};
+		},
 		postLogin: {
 			page: MCP_ORGANIZATION_PAGE,
 			shouldRedirect: async ({ user }) => {
@@ -500,6 +572,14 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 		id: "mcp-guards",
 		hooks: {
 			before: [
+				{
+					matcher: (ctx) => ctx.path === "/oauth2/token",
+					handler: createAuthMiddleware(async (ctx) => {
+						await issuingClient.set(
+							clientOfTokenRequest(ctx.body, ctx.headers?.get("authorization")),
+						);
+					}),
+				},
 				{
 					matcher: (ctx) => ctx.path === "/oauth2/authorize",
 					handler: createAuthMiddleware(async (ctx) => {
@@ -564,24 +644,22 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 							session.user.id,
 							session.session.activeOrganizationId,
 						);
-						const adapter = ctx.context.adapter as unknown as GrantAdapter;
-						const consent = await adapter.findOne<{ createdAt: Date }>({
-							model: "oauthConsent",
-							where: [
-								{ field: "clientId", value: clientId },
-								{ field: "userId", value: session.user.id },
-								{ field: "referenceId", value: referenceId },
-							],
-						});
-						if (!consent) return;
-						await deleteTokens(adapter, [
-							...grantWhere({ clientId, userId: session.user.id, referenceId }),
-							{
-								field: "createdAt",
-								value: new Date(consent.createdAt),
-								operator: "lt",
-							},
-						]);
+						const filter = { clientId, userId: session.user.id, referenceId };
+						await (deps.db as GrantStore)
+							.update(oauthConsent)
+							.set({ revision: crypto.randomUUID() })
+							.where(
+								and(
+									eq(oauthConsent.clientId, clientId),
+									eq(oauthConsent.userId, session.user.id),
+									eq(oauthConsent.referenceId, referenceId),
+								),
+							)
+							.run();
+						await deleteTokens(
+							ctx.context.adapter as unknown as GrantAdapter,
+							grantWhere(filter),
+						);
 					}),
 				},
 				{

@@ -57,7 +57,7 @@ if (verified instanceof Response) return verified; // 401, 403 or 429, with WWW-
 const { user, session, member, grant, tenancy } = verified;
 ```
 
-`user` is the member's user row with `agent: true`, `session.id` is the grant's id, and `tenancy`
+`user` is the member's user row with `agent: true`, `session.id` is the grant's id (its revision: a token is bound to the consent it was issued under, and consenting again replaces it), and `tenancy`
 resolves the grant's organization and no other. `grant` is
 `{ id, clientId, organizationId, scopes }`. A drizzle read of a grant row's `scopes` answers JSON
 text; `scopesOf` from `@slotform/auth/schema/oauth` returns the list. A token is refused when

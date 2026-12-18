@@ -1,5 +1,7 @@
 # What a signed-in caller can do
 
+**Shipped on `rd/f3`:** closed sign-up admits only the configured owner address and invited addresses (the first visitor of an empty app is never its owner); MCP tokens carry the consent revision they were issued under, verification intersects their scopes with the current consent, consenting again rotates the revision and purges prior tokens, listing awaits on both stores and names grants by revision, and revocation deletes by exact revision; deleting the sole owner of an organization is refused. Still open below: invitation eligibility is checked before creation rather than within it, credential kind in the caller, cookie-cache bypass for authorization, live-delivery recheck, callback readiness, projections.
+
 **Proposal.** Keep Better Auth for identity and credential ceremonies. Slotform should establish the caller once, carry the kind and limits of the credential into [operation execution](data-review.md), and check current access before work or disclosure. The application defines the meaning of membership, visibility, sensitive actions and deletion. A client gets a permitted answer, not the server's context. A static site needs none of this. A personal app does not need an organization to sign in.
 
 These are source findings, not reports of live access. Paths are relative to `plugins/auth/src` unless they name a package or plugin.

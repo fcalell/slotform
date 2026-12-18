@@ -51,6 +51,7 @@ import {
 	mcpPlugins,
 	type OAuth,
 } from "./oauth.ts";
+import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
 import {
 	type AuthProcedureFactory,
 	bySlugProcedure,
@@ -170,7 +171,8 @@ export interface AuthRuntimeInput {
 				statements?: Record<string, readonly string[]>;
 				roles?: Record<string, Record<string, readonly string[]>>;
 		  };
-	signUp?: "open" | "invite" | "first";
+	signUp?: "open" | "closed";
+	ownerVar?: string;
 	emailOtp?: boolean;
 	magicLink?: boolean;
 	socialProviders?: Partial<Record<SocialProviderName, ResolvedSocialProvider>>;
@@ -247,6 +249,20 @@ function missingCallback(callback: string, option: string, off: string): Error {
 	);
 }
 
+function ownerOf(
+	env: Record<string, unknown>,
+	options: AuthRuntimeInput,
+): string {
+	const name = options.ownerVar ?? "AUTH_OWNER_EMAIL";
+	const owner = env[name];
+	if (typeof owner !== "string" || owner === "") {
+		throw new Error(
+			`auth: \`signUp: "closed"\` admits the owner address, and \`${name}\` is not set.`,
+		);
+	}
+	return owner;
+}
+
 function organizationRoles(options: AuthRuntimeInput): Record<string, unknown> {
 	return typeof options.organization === "object" && options.organization.roles
 		? options.organization.roles
@@ -274,9 +290,12 @@ function buildAuth(
 		: undefined;
 
 	const policy =
-		options.signUp === "invite" || options.signUp === "first"
+		options.signUp === "closed"
 			? signUpPolicy(
-					options.signUp,
+					{
+						owner: ownerOf(env, options),
+						invitations: Boolean(options.organization),
+					},
 					async () => (await authContext)?.adapter as unknown as PolicyAdapter,
 				)
 			: undefined;
@@ -467,6 +486,13 @@ function buildAuth(
 						? {
 								enabled: true,
 								beforeDelete: async (user, request) => {
+									if (options.organization) {
+										await refuseStrandedOwnership(
+											(await authContext)
+												?.adapter as unknown as OwnershipAdapter,
+											(user as AuthUser).id,
+										);
+									}
 									await options.callbacks?.beforeDelete?.({
 										user: user as AuthUser,
 										request,
