@@ -21,7 +21,7 @@ import { Icon } from "../../atoms/icon/index.tsx";
 import { SHEET_CARD } from "../../atoms/section/card.tsx";
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useCoarse } from "../../lib/media.ts";
 import { ActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
 import { HeldInput } from "../input/base.tsx";
@@ -219,7 +219,7 @@ export function Rules<V extends string | null = string>({
 	rules,
 	add,
 }: RulesProps<V>) {
-	const touch = useTouch();
+	const touch = useCoarse();
 	const arrived = useArrivals(
 		rules.map((rule) => rule.id),
 		true,

@@ -61,8 +61,14 @@ export function aggregateWrangler(opts: {
 	const consumerR2 = extractConsumerR2(consumerParsed);
 	const consumerRoutes = extractConsumerRoutes(consumerParsed);
 	const consumerQueues = extractConsumerQueues(consumerParsed);
-	assertTriggersMatchHandler(consumerParsed, opts.payload.scheduledHandler);
-	assertQueueConsumersMatchHandler(consumerQueues, opts.payload.queueHandler);
+	assertTriggersMatchHandler(
+		consumerParsed,
+		opts.payload.worker?.scheduled === true,
+	);
+	assertQueueConsumersMatchHandler(
+		consumerQueues,
+		opts.payload.worker?.queue === true,
+	);
 
 	assertNoNamespaceCollisions(
 		opts.payload,
@@ -103,8 +109,14 @@ export function aggregateWrangler(opts: {
 		);
 	}
 	if (root.main === undefined) {
-		root.main = "worker.ts";
+		if (opts.payload.worker !== null) root.main = "worker.ts";
+		else if (opts.payload.clientDir === null && !opts.payload.serve) {
+			throw new Error(
+				"Cloudflare has nothing to serve: configure api() for a worker, vite() for a client, or set `main` in wrangler.toml.",
+			);
+		}
 	} else if (
+		opts.payload.worker !== null &&
 		typeof root.main === "string" &&
 		!GENERATED_MAIN_VALUES.has(root.main)
 	) {
@@ -749,7 +761,11 @@ function overlayEnvironments(
 		if (section.triggers === undefined) {
 			section.triggers = { crons: [] };
 		} else {
-			assertTriggersMatchHandler(section, payload.scheduledHandler, true);
+			assertTriggersMatchHandler(
+				section,
+				payload.worker?.scheduled === true,
+				true,
+			);
 		}
 		if (section.routes === undefined && section.route === undefined) {
 			section.routes = [];

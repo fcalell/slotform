@@ -69,6 +69,16 @@ These are checks of the running redesign. Require both a control's own state cha
 
 - [ ] Button, links, ActionBar, Toolbar, Menu, overflow, confirmation, refusal and recovery across hosts.
 
+### Exercised on `rd/f8`
+
+**Built (source):** density follows the primary pointer alone and no arrangement follows it. Shell (sidebar or drawer), Table (grid or list), Section head (truncated or wrapping title), Diff (one or two gutters) and Dock (one or two bars) measure their own width against the split floor (`tablet`); a Sheet is raised or a card by the viewport and draws both with one Base UI Drawer, so a crossing does not remount its contents; Banner stacks by its own width, a docked sheet by its Pane's, toasts and Gate by the viewport; Row uses its container path at every pointer. The composer keeps one arrangement, Enter breaks the line, Ctrl+Enter or Command+Enter sends through the same act as Send (`aria-keyshortcuts`, a visible shortcut that leaves first when the box narrows). `lib/media` is no longer exported; Stead's four device branches and the showcase Home's composer branch are gone.
+
+**Exercised** (stories in Chromium at 320 and 1920 px, dark and light; the tool offers no 768 width, so the 768 floor is crossed inside the 1920 run by narrowing the region in place): `shell` `fit`: the sidebar stands with the density pinned to touch at the same size, then narrowing the region to 360 px and back twice swaps sidebar and drawer while the page node stays the same and the page never scrolls sideways. `table` `fit`: a sorted grid with one ticked row narrows to the list and widens back with the same sort direction, one tick and the same ticked row. `thread` `composer`: Enter adds a line, a composing Ctrl+Enter sends nothing, four crossings keep the same text area, focus, caret and draft, and Ctrl+Enter pressed twice while the send is pending sends once.
+
+**Not exercised:** screen reader output, forced colors, reduced motion, short landscape, zoom and a real coarse pointer; a Sheet crossing the viewport floor while open (the story tool cannot resize the viewport from a play); reading position by subject after a Table crossing (the form remounts and its scroll is not restored); Back restoring a list's filter and originating row after a Pane narrows; the adaptive inspector docking beside a workspace (not built).
+
+**Still chosen by the pointer, owned by controls (F7):** Menu and Picker open a sheet rather than a popover on a coarse pointer; Toolbar folds filters by pointer and count; Rules and the form field stack with `touch:`; the action bar's pending row stacks with `touch:`.
+
 ### Fields and selection
 
 - [ ] Input

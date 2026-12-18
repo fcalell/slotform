@@ -29,6 +29,7 @@ import { builtWorkerReadiness } from "./node/readiness.ts";
 import {
 	cloudflareOptionsSchema,
 	type ServeConfig,
+	type WorkerHandlers,
 	type WranglerBindingSpec,
 } from "./types.ts";
 
@@ -66,14 +67,26 @@ const compatibilityDate = slot.value<string>({
 	seed: () => DEFAULT_COMPATIBILITY_DATE,
 });
 
+const worker = slot.value<WorkerHandlers | null>({
+	source: SOURCE,
+	name: "worker",
+	seed: async (ctx) => {
+		if (!ctx.has("api")) return null;
+		if ((await ctx.resolve(api.slots.workerSource)) === null) return null;
+		return {
+			queue: (await ctx.resolve(api.slots.queueHandler)) !== null,
+			scheduled: (await ctx.resolve(api.slots.scheduledHandler)) !== null,
+		};
+	},
+});
+
 const wranglerInputs = {
 	bindings,
 	env: api.slots.env,
 	compatibilityDate,
 	compatibilityFlags,
 	routePrefixes: api.slots.routePrefixes,
-	queueHandler: api.slots.queueHandler,
-	scheduledHandler: api.slots.scheduledHandler,
+	worker,
 };
 
 type WranglerInputs = {
@@ -113,8 +126,7 @@ function renderWrangler(
 			compatibilityFlags: inp.compatibilityFlags,
 			clientDir,
 			routePrefixes: inp.routePrefixes,
-			queueHandler: inp.queueHandler !== null,
-			scheduledHandler: inp.scheduledHandler !== null,
+			worker: inp.worker,
 			serve,
 		},
 		name: ctx.app.name,
@@ -217,9 +229,7 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		self.slots.bindings.contribute(async (ctx) => {
-			if ((await ctx.resolve(api.slots.queueHandler)) === null) {
-				return undefined;
-			}
+			if ((await ctx.resolve(worker))?.queue !== true) return undefined;
 			return {
 				kind: "queue" as const,
 				binding: "QUEUE",
@@ -266,28 +276,30 @@ export const cloudflare = plugin("cloudflare", {
 
 		viteSlots.watchIgnored.contribute(() => "**/.wrangler/**"),
 
-		cliSlots.devProcesses.contribute(async (ctx) => ({
-			name: "wrangler",
-			command: "npx",
-			args: [
-				"wrangler",
-				"dev",
-				...(await wranglerConfigArgs(ctx)),
-				"--port",
-				String(WRANGLER_DEV_PORT),
-				"--persist-to",
-				LOCAL_PERSIST,
-				"--var",
-				"SLOTFORM_DEV:1",
-			],
-			defaultPort: WRANGLER_DEV_PORT,
-			readyPattern: /Ready on/,
-		})),
+		cliSlots.devProcesses.contribute(async (ctx) =>
+			(await ctx.resolve(worker)) === null
+				? undefined
+				: {
+						name: "wrangler",
+						command: "npx",
+						args: [
+							"wrangler",
+							"dev",
+							...(await wranglerConfigArgs(ctx)),
+							"--port",
+							String(WRANGLER_DEV_PORT),
+							"--persist-to",
+							LOCAL_PERSIST,
+							"--var",
+							"SLOTFORM_DEV:1",
+						],
+						defaultPort: WRANGLER_DEV_PORT,
+						readyPattern: /Ready on/,
+					},
+		),
 
 		screensSlots.serveTargets.contribute(async (ctx) => {
-			if ((await ctx.resolve(api.slots.workerSource)) === null) {
-				return undefined;
-			}
+			if ((await ctx.resolve(worker)) === null) return undefined;
 			const render = await ctx.resolve(self.slots.serveWranglerToml);
 			const require = createRequire(join(ctx.cwd, "package.json"));
 			const controls = require.resolve("@slotform/screens/serve");

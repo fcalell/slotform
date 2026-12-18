@@ -35,7 +35,6 @@ import {
 	ROW_LEADING,
 	ROW_LEADING_STATUS,
 	ROW_TEXT_FLOOR,
-	ROW_TITLE_LINE,
 	ROW_TRAILING,
 	row,
 	rowTitle,
@@ -86,7 +85,6 @@ import { ChangeMark } from "../../atoms/status/change.tsx";
 import { ageShort } from "../../lib/age.ts";
 import { CodeCut, CodeWhole, RunText, Soft } from "../../lib/code.tsx";
 import { press, useDrop, useDropActs, useTouchHold } from "../../lib/drag.ts";
-import { useTouch } from "../../lib/media.ts";
 import { follow, navigate, useRoute } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { FailedMark, RetryButton, RetryMark } from "../../lib/read.tsx";
@@ -105,7 +103,7 @@ import { ActLine, hasMore, PaintedMore, RowAct, RowMore } from "./acts.tsx";
 import { CopyAct, IdValue, WHOLE } from "./fact.tsx";
 import { RowProgress } from "./progress.tsx";
 import { StatusValue } from "./status.tsx";
-import { TITLE_ADAPTS, TITLE_COMPACT } from "./title.ts";
+import { TITLE_ADAPTS } from "./title.ts";
 
 const ROW_WHOLE = "relative flex items-start min-h-row";
 const ROW_LABELLED = "relative";
@@ -125,17 +123,14 @@ const TREE_CHOSEN_PRESS =
 const LEADING = "flex shrink-0 items-center justify-center";
 const TICK = "relative size-target";
 const CONTAINED = "@container/row";
-const TEXT_WORDS = "basis-auto w-min max-w-full shrink-0";
 const TEXT_ADAPTS =
 	"row-two-line:basis-auto row-two-line:w-min row-two-line:max-w-full row-two-line:shrink-0";
-const BADGES_APART = "[contain:inline-size]";
 const BADGES_APART_ADAPTS = "row-two-line:[contain:inline-size]";
 const TEXT_LINES = "flex flex-col grow min-w-0 gap-badge";
 const TEXT_LISTS = {
 	plain: `${TEXT_LINES} ${ROW_TEXT_FLOOR}`,
 	reads: `${TEXT_LINES} ${TEXT_READS} ${YIELDS_FIRST}`,
 	controlled: `${TEXT_LINES} ${YIELDS_FIRST}`,
-	whole: `${TEXT_LINES} ${TEXT_WORDS}`,
 };
 function textGroup(form: keyof typeof TEXT_LISTS, adapts: boolean): string {
 	return adapts ? `${TEXT_LISTS[form]} ${TEXT_ADAPTS}` : TEXT_LISTS[form];
@@ -149,10 +144,6 @@ const POINTED = "pointer-events-auto";
 const END_SELF = "self-center";
 const END_LINE = "h-line-body";
 const END_WHOLE = "shrink-0";
-const HEAD = "flex flex-wrap items-start min-w-0";
-const HEAD_END = "self-start";
-const HEAD_TEXT = "flex flex-col grow max-w-full";
-const HEAD_WORDS = "min-w-min";
 const TRAILING = "min-w-0 max-w-measure-short truncate";
 const TRAILING_WHOLE = "shrink-0";
 const CONTROL = "flex shrink-0";
@@ -328,13 +319,11 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		lock !== undefined ||
 		chips.length > 0 ||
 		metaFacts.length > 0;
-	const touch = useTouch();
-	const twoLined = marked || (touch && (hasMeta || hasLine));
+	const twoLined = marked;
 	const adapts = !twoLined && !wrap && hasMeta;
 	const oneLine = !wrap && !twoLined;
-	const contained = !touch && (adapts || marked);
-	const onFirst =
-		wrap || (labelled && !touch && (hasMeta || hasLine || twoLined));
+	const contained = adapts || marked;
+	const onFirst = wrap || (labelled && (hasMeta || hasLine || twoLined));
 	const dotFirst =
 		(!oneLine || hasLine) &&
 		!onFirst &&
@@ -351,8 +340,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const controlled = !labelled && (pick !== undefined || toggle !== undefined);
 	const wordsWhole = !wrap && !quotedWraps;
 	let form: keyof typeof TEXT_LISTS = "plain";
-	if (wordsWhole && touch) form = "whole";
-	else if (reads) form = "reads";
+	if (reads) form = "reads";
 	else if (controlled) form = "controlled";
 	const bar =
 		progress && !painted ? <RowProgress {...progress} name={named} /> : null;
@@ -425,9 +413,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		const whole = wrap || quotedWraps;
 		const box = cn(
 			rowTitle({ lines: rowTitleLines(dim) }),
-			whole
-				? TITLE_WHOLE
-				: cn(TITLE, touch && TITLE_COMPACT, contained && TITLE_ADAPTS),
+			whole ? TITLE_WHOLE : cn(TITLE, contained && TITLE_ADAPTS),
 			FIGURES,
 			oneLine && hasMeta && INLINE_TITLE,
 		);
@@ -530,7 +516,6 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				adapts={adapts}
 				className={cn(
 					oneLine && BADGES_INLINE,
-					wordsWhole && touch && BADGES_APART,
 					wordsWhole && contained && BADGES_APART_ADAPTS,
 				)}
 			>
@@ -580,7 +565,6 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		control !== null ||
 		pick !== undefined ||
 		acting;
-	const headed = touch && twoLined && !labelled && hasEnd && titleLine !== null;
 	const pointed = tree ? -1 : undefined;
 	const rove = tree && !tree.tabbable ? (-1 as const) : undefined;
 	let hit = null;
@@ -674,7 +658,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 			className={cn(
 				ROW_END,
 				END,
-				headed ? HEAD_END : END_SELF,
+				END_SELF,
 				END_LINE,
 				pick === undefined && END_WHOLE,
 			)}
@@ -717,22 +701,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	) : null;
 	const blank = titleLine === null && metaNode === null && lineNode === null;
 	let textNode: ReactNode = null;
-	if (!blank && headed)
-		textNode = (
-			<span className={column}>
-				<span className={cn(ROW_TITLE_LINE, HEAD)}>
-					<span className={cn(HEAD_TEXT, TEXT_READS, HEAD_WORDS)}>
-						{titleLine}
-					</span>
-					{endGroup}
-				</span>
-				{metaNode}
-				{lineNode}
-				{actLine}
-				{bar}
-			</span>
-		);
-	else if (!blank)
+	if (!blank)
 		textNode = (
 			<span className={column}>
 				{oneLine && titleLine !== null && metaNode !== null ? (
@@ -756,15 +725,12 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		<>
 			{tree ? <TreeLead tree={tree} /> : null}
 			{change ? (
-				<First on={onFirst || headed} top={headed && !wrap}>
+				<First on={onFirst}>
 					<ChangeMark kind={change} />
 				</First>
 			) : null}
 			{leading ? (
-				<First
-					on={onFirst || dotFirst || headed}
-					top={(dotFirst || headed) && !wrap}
-				>
+				<First on={onFirst || dotFirst} top={dotFirst && !wrap}>
 					<span
 						className={cn(
 							"tone" in leading ? ROW_LEADING_STATUS : ROW_LEADING,
@@ -782,7 +748,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 				</First>
 			) : null}
 			{textNode}
-			{headed ? null : endGroup}
+			{endGroup}
 		</>
 	);
 	return (

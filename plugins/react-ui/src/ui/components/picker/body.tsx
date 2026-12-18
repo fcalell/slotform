@@ -71,7 +71,7 @@ import type { IconAct } from "../../lib/act.ts";
 import { useAct, useHeldDraft } from "../../lib/act.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useCoarse } from "../../lib/media.ts";
 import { follow } from "../../lib/navigate.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -199,7 +199,7 @@ export function PickBody<V extends string | null>(props: BodyProps<V>) {
 		: undefined;
 	const value = isSet(held) ? undefined : held;
 	const acting = useAct("toast");
-	const touch = useTouch();
+	const touch = useCoarse();
 	const box = useRef<HTMLDivElement>(null);
 	const [opened, setOpened] = useState(false);
 	const open = props.opens?.open ?? opened;

@@ -1,7 +1,7 @@
 import { Tooltip } from "@base-ui/react/tooltip";
 import { useEffect, useState } from "react";
 import { NamePopup, SHOW_AFTER } from "../../atoms/button/glyph.tsx";
-import { useTouch } from "../../lib/media.ts";
+import { useCoarse } from "../../lib/media.ts";
 import { hid, recently } from "../../lib/rest.ts";
 
 function cutOf(element: Element): boolean | null {
@@ -35,7 +35,7 @@ function named(element: Element): boolean {
 
 /** The one tooltip for text that is cut: a pointer resting on it or the keyboard reaching it shows the whole text; Escape, a press, a scroll or leaving hides it; touch draws none. */
 export function CutText() {
-	const touch = useTouch();
+	const touch = useCoarse();
 	const [shown, setShown] = useState<{
 		element: Element;
 		instant: boolean;

@@ -20,7 +20,7 @@ page it needs and ends with its check.
    exists: an upsert of the seeded rows, and a prune of the rows it does not list only when the
    seed exports `prune = true` (`plugins/db/guide/seed.md`).
 5. Runs `wrangler deploy --config .slotform/wrangler.toml` (with `--env <name>` for an environment), which uploads the worker and, with
-   `vite()`, `dist/client` as its static assets. The worker answers its own paths (`/rpc/*`,
+   `vite()`, `dist/client` as its static assets. Without `api()` there is no worker and the deploy serves the assets alone. The worker answers its own paths (`/rpc/*`,
    `/api/auth/*`); any other path is a file from `dist/client`, else its `index.html`.
 
 ## 1. Sign in to Cloudflare

@@ -104,14 +104,8 @@ export const MESSAGE_INPUT_TEXT = "px-gap";
 export const MESSAGE_INPUT_VALUE =
 	"py-gap max-h-[calc(8*var(--spacing-line-body)+2*var(--spacing-gap))]";
 export const MESSAGE_INPUT_FOOT = "gap-gap";
-export const MESSAGE_INPUT_ROW = "gap-gap";
-export const MESSAGE_INPUT_FIELD_CHIPS = "pt-gap";
-export const MESSAGE_INPUT_FIELD_VALUE =
-	"-my-hairline py-[calc((var(--spacing-control)-var(--spacing-line-body))/2)]";
 export const MESSAGE_NOTICE =
 	"gap-gap pl-pad pr-gap border-x border-transparent";
-export const MESSAGE_NOTICE_TEXT = "px-pad border-x border-transparent";
-export const MESSAGE_ATTACH_REGION = "w-control";
 
 export const THREAD = "gap-section";
 

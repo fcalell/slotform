@@ -38,9 +38,13 @@ export interface CodegenWranglerPayload {
 	compatibilityFlags: string[];
 	clientDir: string | null;
 	routePrefixes: string[];
-	queueHandler: boolean;
-	scheduledHandler: boolean;
+	worker: WorkerHandlers | null;
 	serve?: ServeConfig;
+}
+
+export interface WorkerHandlers {
+	queue: boolean;
+	scheduled: boolean;
 }
 
 export interface ServeConfig {

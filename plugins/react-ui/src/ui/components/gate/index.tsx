@@ -35,7 +35,7 @@ import { StepCount } from "../step-count/index.tsx";
 const BOX = "flex flex-col grow min-w-0 h-dvh overflow-hidden";
 const PAGE = `flex flex-col items-center grow min-h-0 ${SCROLL_Y}`;
 const COLUMN = GATE_CENTRED;
-const COLUMN_TOUCH = "touch:my-0";
+const COLUMN_NARROW = "max-tablet:my-0";
 const STACK = "flex flex-col";
 
 /** A page outside the shell: what the product is, where the flow stands, what this step is. */
@@ -124,7 +124,7 @@ export function Gate<P extends Mutation = Mutation>({
 						<ContainerMain>
 							<div ref={scroll.ref} className={cn(GATE, PAGE)}>
 								<Scroller value={scroll}>
-									<div className={cn(GATE_COLUMN, COLUMN, COLUMN_TOUCH)}>
+									<div className={cn(GATE_COLUMN, COLUMN, COLUMN_NARROW)}>
 										<GateStep key={title} fresh={title !== opened}>
 											{lockup ? (
 												<Lockup lockup={lockup} className={GATE_LOCKUP_ROW} />

@@ -45,9 +45,9 @@ import { Icon } from "../../atoms/icon/index.tsx";
 import { Turn } from "../../atoms/turn.tsx";
 import type { Closed } from "../../lib/closed.ts";
 import { PlaceTrail, ShellMenu } from "../../lib/container.ts";
+import { useFits } from "../../lib/fit.ts";
 import { useDocked, useFolds } from "../../lib/folds.ts";
 import { type AppLockup, useLockup } from "../../lib/lockup.tsx";
-import { useTouch } from "../../lib/media.ts";
 import { follow, isPage, navigate, useRoute } from "../../lib/navigate.ts";
 import { PAINT_BOX, Painted } from "../../lib/paint.tsx";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -133,7 +133,7 @@ function placesOf(group: ShellGroup): Datum<readonly PlaceSpec[]> {
 	return isSelection(value) ? value.at(of) : of(value);
 }
 
-/** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing. */
+/** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing; where the frame is narrower than the split floor the places open as a modal drawer instead of standing beside the column, whatever the pointer. */
 export function Shell({
 	places = [],
 	groups,
@@ -142,7 +142,8 @@ export function Shell({
 	foot,
 	children,
 }: ShellProps) {
-	const touch = useTouch();
+	const [fits, fit] = useFits();
+	const narrow = !fits;
 	const words = useWords();
 	const at = useRoute();
 	const [openAt, setOpenAt] = useState<string>();
@@ -166,14 +167,14 @@ export function Shell({
 	const home = first && { label: first.label, href: first.route };
 	const close = () => setOpenAt(undefined);
 	const lead = leadOf(switcher, lockup);
-	const onPlace = touch ? close : undefined;
+	const onPlace = narrow ? close : undefined;
 	const keep = (index: number, group: ShellSwitchedGroup) => (next: string) => {
 		const kept = (held[index] ?? []).findIndex((spec) => holds(spec, route));
 		const then = group.places(next);
 		const target = [then[kept], ...then].find((one) => isPage(one?.route));
 		return target && navigate(target.route);
 	};
-	const closer = touch ? (
+	const closer = narrow ? (
 		<span className={CLOSE}>
 			<Button glyph icon="X" label={words.close} onAct={close} />
 		</span>
@@ -189,7 +190,7 @@ export function Shell({
 				label: words.showSidebar,
 				onAct: () => dock(true),
 			};
-	const toggle = touch ? null : <SidebarAct {...flip} />;
+	const toggle = narrow ? null : <SidebarAct {...flip} />;
 	const sections = (groups ?? []).map((group, index) => (
 		<FoldedGroup
 			key={group.label}
@@ -303,19 +304,19 @@ export function Shell({
 		</Drawer.Root>
 	);
 	const standing = docked ? sidebar : peek;
-	const menu = touch
+	const menu = narrow
 		? { icon: "Menu" as const, label: words.places, onAct: () => setOpenAt(at) }
 		: undefined;
 	const shown = docked ? undefined : flip;
 	const column = cn(
 		SHELL_COLUMN,
 		COLUMN,
-		!touch && docked && SHELL_COLUMN_BESIDE,
+		!narrow && docked && SHELL_COLUMN_BESIDE,
 	);
 	return (
 		<ContainerHost>
-			<div className={BOX}>
-				{touch ? drawer : standing}
+			<div ref={fit} className={BOX}>
+				{narrow ? drawer : standing}
 				<div className={column}>
 					{banner ? (
 						<div className={cn(SHELL_BANNER, BANNER_REGION)}>{banner}</div>

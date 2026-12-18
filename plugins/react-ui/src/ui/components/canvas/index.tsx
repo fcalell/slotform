@@ -31,7 +31,7 @@ import {
 import type { Act } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { spacing, textSize } from "../../lib/measure.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useCoarse } from "../../lib/media.ts";
 import { FrameBody, FrameLine } from "../../lib/read.tsx";
 import { ConnectionLine } from "./connection.tsx";
 import { EdgeLayer } from "./edges.tsx";
@@ -144,7 +144,7 @@ function CanvasGraph({
 }: CanvasGraphProps) {
 	const region = useRef<HTMLElement>(null);
 	const viewport = useViewport(region);
-	const touch = useTouch();
+	const touch = useCoarse();
 	const below = useViewportValue(viewport, (view) =>
 		belowFloor(view.k, TEXT_FLOOR, TEXT_FLOOR),
 	);

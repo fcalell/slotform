@@ -1,7 +1,9 @@
+import { Button } from "@slotform/react-ui/components/button";
 import { Table } from "@slotform/react-ui/components/table";
 import type { ChangeKind, TableColumn } from "@slotform/ui-core/descriptors";
 import type { Tone } from "@slotform/ui-core/tokens";
 import { useState } from "react";
+import { expect, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
 
@@ -240,6 +242,33 @@ function TickedMembers() {
 	);
 }
 
+function NarrowedMembers() {
+	const [chosen, setChosen] = useState<string[]>([]);
+	const [narrow, setNarrow] = useState(false);
+	return (
+		<div>
+			<Button
+				act="secondary"
+				label={narrow ? "Widen the region" : "Narrow the region"}
+				onAct={() => setNarrow((was) => !was)}
+			/>
+			<div style={{ width: narrow ? 320 : "100%" }}>
+				<Table
+					columns={MEMBER_COLUMNS}
+					items={MEMBERS}
+					row={MEMBER_ROW}
+					choose={{ chosen, onChange: setChosen, blocked: OWNER_KEPT }}
+				/>
+			</div>
+		</div>
+	);
+}
+
+const firstTicked = () =>
+	Array.from(
+		document.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
+	).find((box) => box.checked && !box.disabled);
+
 const intoGrid = async (tab: () => Promise<void>) => {
 	for (let step = 0; step < 8; step++) {
 		await tab();
@@ -253,6 +282,56 @@ const NO_DEPLOYS = {
 };
 
 export const examples = {
+	fit: {
+		selected: {
+			render: () => <NarrowedMembers />,
+			play: async ({ canvas, userEvent }) => {
+				if (innerWidth < 900) return;
+				await userEvent.click(
+					canvas
+						.getByRole("columnheader", { name: /Name/ })
+						.querySelector("button") ??
+						canvas.getByRole("columnheader", { name: /Name/ }),
+				);
+				await waitFor(() =>
+					expect(
+						canvas.getByRole("columnheader", { name: /Name/ }),
+					).toHaveAttribute("aria-sort"),
+				);
+				const sorted = canvas
+					.getByRole("columnheader", { name: /Name/ })
+					.getAttribute("aria-sort");
+				const boxes = canvas
+					.getAllByRole("checkbox")
+					.filter((box) => !(box as HTMLInputElement).disabled);
+				await userEvent.click(boxes[1] as HTMLElement);
+				const ticked =
+					firstTicked()?.closest("[data-key],tr,[role=row]")?.textContent ?? "";
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Narrow the region" }),
+				);
+				await waitFor(() => expect(canvas.queryByRole("grid")).toBeNull());
+				await waitFor(() => expect(firstTicked()).toBeDefined());
+				expect(
+					document.querySelectorAll(
+						"input[type=checkbox]:checked:not(:disabled)",
+					).length,
+				).toBe(1);
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Widen the region" }),
+				);
+				await waitFor(() => expect(canvas.getByRole("grid")).toBeDefined());
+				expect(
+					canvas
+						.getByRole("columnheader", { name: /Name/ })
+						.getAttribute("aria-sort"),
+				).toBe(sorted);
+				const back =
+					firstTicked()?.closest("[data-key],tr,[role=row]")?.textContent ?? "";
+				expect(back).toBe(ticked);
+			},
+		},
+	},
 	deploys: {
 		rest: () => (
 			<Table

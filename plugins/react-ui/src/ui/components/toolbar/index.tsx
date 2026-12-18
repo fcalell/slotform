@@ -17,7 +17,7 @@ import {
 import type { ReactNode } from "react";
 import { CHIP_LINES } from "../../lib/chip-lines.ts";
 import type { Closed } from "../../lib/closed.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useCoarse } from "../../lib/media.ts";
 import { Chip } from "../chip/index.tsx";
 import { Input } from "../input/index.tsx";
 import { Picker } from "../picker/index.tsx";
@@ -53,7 +53,7 @@ export function Toolbar({
 	children,
 }: ToolbarProps) {
 	const words = useWords();
-	const touch = useTouch();
+	const touch = useCoarse();
 	const folded = filtersFold(filters.length, touch);
 	const set = filters.filter(filterSet);
 	const applied = (folded ? set.length : 0) + (chips?.length ?? 0);

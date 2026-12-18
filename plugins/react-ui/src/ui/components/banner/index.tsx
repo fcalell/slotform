@@ -27,21 +27,23 @@ import { RunText } from "../../lib/code.tsx";
 import { ActFace } from "../button/face.tsx";
 import { Fill } from "./pending.tsx";
 
-const BOX = "flex flex-col justify-center";
+const BOX = "@container/banner flex flex-col justify-center";
 const PENDING = "relative overflow-hidden";
 const MAIN = "relative flex flex-wrap items-center";
-const MAIN_RUN = "items-start touch:flex-col touch:items-stretch";
+const MAIN_RUN =
+	"items-start @max-list/banner:flex-col @max-list/banner:items-stretch";
 const YIELDS = `grow ${YIELDS_FIRST} basis-0 min-w-2/3`;
 const LINE = `items-start flex ${YIELDS}`;
-const CONTROL_AIR = "py-[calc((var(--spacing-control)-1lh)/2)] touch:py-0";
+const CONTROL_AIR =
+	"py-[calc((var(--spacing-control)-1lh)/2)] @max-list/banner:py-0";
 const GLYPH_BOX = "flex shrink-0 items-center h-lh";
 const TIME = "shrink-0";
 const SENTENCE = "min-w-0 grow";
 const FLOW =
-	"flex flex-wrap items-center gap-x-gap grow min-w-0 touch:flex-col touch:items-start touch:gap-y-gap";
-const FLOW_SENTENCE = `${YIELDS} touch:grow-0 touch:shrink touch:basis-auto touch:min-w-0`;
+	"flex flex-wrap items-center gap-x-gap grow min-w-0 @max-list/banner:flex-col @max-list/banner:items-start @max-list/banner:gap-y-gap";
+const FLOW_SENTENCE = `${YIELDS} @max-list/banner:grow-0 @max-list/banner:shrink @max-list/banner:basis-auto @max-list/banner:min-w-0`;
 const FLOW_ACTED = "items-start";
-const GLYPH_ACTED = "h-control touch:h-lh";
+const GLYPH_ACTED = "h-control @max-list/banner:h-lh";
 const END = "flex items-center gap-gap min-w-0 max-w-full";
 const ACT_REGION = "flex min-w-0 max-w-full";
 
