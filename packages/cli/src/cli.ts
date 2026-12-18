@@ -264,7 +264,6 @@ async function main(): Promise<void> {
 	}
 
 	const commandName = words[1];
-	if (!commandName) usage();
 	const configPath = configOf(
 		parseArgs({ args: argv, strict: false, options: GLOBAL_OPTIONS })
 			.values as Values,
@@ -278,6 +277,21 @@ async function main(): Promise<void> {
 
 	const cwd = process.cwd();
 	const project = await loadProject({ configPath, cwd, env });
+	if (!commandName) {
+		const owner = project.plugin(command);
+		if (!owner) usage();
+		const lines = Object.entries(owner.cli.commands).map(
+			([name, cmd]) =>
+				`  slotform ${command} ${name}`.padEnd(COLUMN) + cmd.description,
+		);
+		log.info(
+			lines.length > 0
+				? `Usage:\n${lines.join("\n")}`
+				: `${command} has no commands.`,
+		);
+		if (!help) process.exit(EXIT.usage);
+		return;
+	}
 	const match = findPluginCommand(
 		project.plugins.map((p) => p.cli),
 		command,

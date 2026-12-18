@@ -11,3 +11,4 @@ allowBuilds:
   "@prisma/client": false
   better-sqlite3: true
   dtrace-provider: false
+  protobufjs: false
