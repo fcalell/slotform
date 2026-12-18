@@ -201,19 +201,7 @@ function OpenPill({ label }: { label: Run }) {
 	);
 }
 
-function PaintedFact({ fact, at }: { fact: unknown; at: number }) {
-	if (isStatusFact(fact))
-		return (
-			<span className={PICK}>
-				<StatusBadge status={fact} painted />
-			</span>
-		);
-	if (typeof fact === "object" && fact !== null && "pick" in fact)
-		return (
-			<span className={PICK}>
-				<FactPick pick={fact.pick as OptionPick} painted />
-			</span>
-		);
+function PaintedFact({ at }: { at: number }) {
 	return (
 		<span className={PICK}>
 			<Badge painted paint={{ role: "word", at }} />
@@ -299,7 +287,7 @@ export function ItemHeaderBase<V extends string | null = string>({
 				<div inert={painted || undefined} className={cn(BADGE_LINE, FACTS)}>
 					{line.map((fact, at) =>
 						fact.painted ? (
-							<PaintedFact key={at} fact={fact.value} at={at} />
+							<PaintedFact key={at} at={at} />
 						) : (
 							<FactPart
 								key={factKey(fact.value)}

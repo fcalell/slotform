@@ -1,9 +1,7 @@
 import { isMissing } from "@slotform/api/client";
 import {
 	dev,
-	heldStandIn,
 	type Observed,
-	placeholderData,
 	type Query,
 	type QueryHow,
 	type QueryKind,
@@ -243,11 +241,12 @@ export function pagesOptionsOf(read: Query<unknown>): PagesOptionsOf {
 	return read.options as PagesOptionsOf;
 }
 
-/** The options a read is observed with: its own, standing in its stand-in while it has no answer, and redrawing nothing where only mounted. */
+/** The options a read is observed with: its own, its observer's `role` in its `meta`, and redrawing nothing where only mounted. */
 export function observedOptions(observed: Observed): QueryOptionsOf {
+	const options = queryOptionsOf(observed.read);
 	return {
-		...queryOptionsOf(observed.read),
-		...(observed.standIn && { placeholderData: observed.standIn }),
+		...options,
+		...(observed.role && { meta: { ...options.meta, role: observed.role } }),
 		...(observed.silent && { notifyOnChangeProps: [] }),
 	};
 }
@@ -489,16 +488,16 @@ export function retryOnce(failures: number, error: unknown): boolean {
 export function watchUnheld(cache: QueryCache): () => void {
 	if (!dev()) return () => {};
 	const named = new Map<string, number>();
-	const tagged = (query: CachedQuery, tag: () => unknown) =>
-		query.observers.some((o) => o.options.placeholderData === tag);
+	const observes = (query: CachedQuery, role: Observed["role"]) =>
+		query.observers.some((o) => o.options.meta?.role === role);
 	const report = (query: CachedQuery) => {
 		const key = query.queryHash;
 		if (
 			query.state.status !== "error" ||
 			query.meta?.ambient === true ||
 			query.state.data !== undefined ||
-			!tagged(query, placeholderData) ||
-			tagged(query, heldStandIn) ||
+			!observes(query, "draws") ||
+			observes(query, "holds") ||
 			named.get(key) === query.state.errorUpdatedAt
 		) {
 			return;

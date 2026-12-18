@@ -66,7 +66,7 @@ export function readState(
 }
 
 export interface Held {
-	drawn?: { painted: boolean; value: unknown; more?: boolean };
+	drawn?: Drawn<unknown> & { more?: boolean };
 	reads?: {
 		result: ReadResult;
 		missing: (e: unknown) => boolean;
@@ -178,9 +178,6 @@ export function endedSentence(words: Words, ended: "failed" | "missing") {
 }
 
 const SELECTION = Symbol.for("@slotform/ui-core/selection");
-const STAND_IN = Symbol.for("@slotform/ui-core/stand-in");
-
-const WAITING_CHAR = "\uE000";
 
 export interface Selection<T> {
 	/** @internal */ readonly [SELECTION]: {
@@ -345,11 +342,7 @@ export function lift<T, K extends string>(
 export type DrawnPhase = "waiting" | "still" | "failed" | "missing";
 export type Drawn<T> =
 	| { readonly painted: false; readonly value: T }
-	| {
-			readonly painted: true;
-			readonly value: unknown;
-			readonly phase: DrawnPhase;
-	  };
+	| { readonly painted: true; readonly phase: DrawnPhase };
 
 export function paints(drawn: Drawn<unknown>): boolean {
 	return (
@@ -365,126 +358,8 @@ export function shownText(
 	return { painted: false, text: drawn.value };
 }
 
-const NO_KEYS = new Set(["then", "toJSON", "$$typeof"]);
-
-const WALK_LIMIT = 10_000;
-let depth = 0;
-let steps = 0;
-
-function bounded<T>(run: () => T): T {
-	if (depth === 0) steps = 0;
-	depth++;
-	try {
-		return run();
-	} finally {
-		depth--;
-	}
-}
-
-function step(): void {
-	if (depth > 0 && ++steps > WALK_LIMIT)
-		throw new Error(
-			`a selector read the stand-in more than ${WALK_LIMIT} times: a walk that follows a key which is always there never ends, so bound it (a counter, or the real data's own end)`,
-		);
-}
-const emptyIterator = function* () {};
-const toPrimitive = (hint: string) => (hint === "string" ? WAITING_CHAR : 0);
-
-const P: unknown = new Proxy(() => P, {
-	get(_, key) {
-		if (key === STAND_IN) return true;
-		step();
-		if (key === Symbol.toPrimitive) return toPrimitive;
-		if (key === Symbol.iterator) return emptyIterator;
-		if (typeof key === "symbol" || NO_KEYS.has(key)) return undefined;
-		return P;
-	},
-	apply: () => P,
-	has: () => true,
-	ownKeys: () => [],
-	set: () => false,
-	defineProperty: () => false,
-	deleteProperty: () => false,
-});
-
-export function isStandIn(v: unknown): boolean {
-	return (
-		v === P || v === S || (typeof v === "string" && v.includes(WAITING_CHAR))
-	);
-}
-
-export const placeholderData = (): unknown => P;
-export const heldStandIn = (): unknown => P;
-
-type Each = (value: unknown, index: number, list: unknown) => unknown;
-const SAMPLE_LIST: Record<string, (fn?: unknown) => unknown> = {
-	map: (fn) => [(fn as Each)(S, 0, S)],
-	flatMap: (fn) => [(fn as Each)(S, 0, S)].flat(),
-	find: () => S,
-	filter: () => S,
-	slice: () => S,
-	sort: () => S,
-	toSorted: () => S,
-	reverse: () => S,
-	concat: () => S,
-};
-const sampleIterator = function* () {
-	yield S;
-};
-const S: unknown = new Proxy(() => S, {
-	get(_, key) {
-		if (key === STAND_IN) return true;
-		step();
-		if (key === Symbol.toPrimitive) return toPrimitive;
-		if (key === Symbol.iterator) return sampleIterator;
-		if (typeof key === "symbol" || NO_KEYS.has(key)) return undefined;
-		return SAMPLE_LIST[key] ?? S;
-	},
-	apply: () => S,
-	has: () => true,
-	ownKeys: () => [],
-	set: () => false,
-	defineProperty: () => false,
-	deleteProperty: () => false,
-});
-
-export function sampleOf<T>(
-	v: Selection<readonly T[]>,
-): Exclude<T, undefined> | undefined {
-	const { reads, pick } = v[SELECTION];
-	if (reads.length !== 1) return undefined;
-	try {
-		const value: unknown = bounded(() => pick([S], [false]));
-		if (!Array.isArray(value) || value.length !== 1) return undefined;
-		const [one] = value;
-		if (one === undefined || one === null || isStandIn(one)) return undefined;
-		return slotted(one) as Exclude<T, undefined>;
-	} catch {
-		return undefined;
-	}
-}
-
-function slotted(v: unknown): unknown {
-	if (isStandIn(v)) return "";
-	if (Array.isArray(v)) return v.map(slotted);
-	if (isPlain(v))
-		return Object.fromEntries(
-			Object.entries(v).map(([key, value]) => [key, slotted(value)]),
-		);
-	return v;
-}
-
 export function isSelection(v: unknown): v is Selection<unknown> {
 	return typeof v === "object" && v !== null && SELECTION in v;
-}
-
-function guarded<T>(data: readonly unknown[], run: () => T): T {
-	try {
-		return bounded(run);
-	} catch (error) {
-		if (!data.some(isStandIn)) throw error;
-		return P as T;
-	}
 }
 
 const SELECTION_PROTOTYPE = {};
@@ -496,10 +371,7 @@ function selection<T>(
 ): Selection<T> {
 	return Object.assign(Object.create(SELECTION_PROTOTYPE) as Selection<T>, {
 		[SELECTION]: { reads, quiet, pick },
-		at: (fn) =>
-			selection(reads, quiet, (data, real) =>
-				guarded(data, () => fn(pick(data, real))),
-			),
+		at: (fn) => selection(reads, quiet, (data, real) => fn(pick(data, real))),
 		or: (fallback) =>
 			selection(
 				reads,
@@ -516,14 +388,14 @@ const isWindowState = (data: unknown): data is WindowState =>
 	!Array.isArray((data as Pages).pages);
 
 export function moreOf(data: unknown): boolean {
-	if (data === undefined || isStandIn(data)) return false;
+	if (data === undefined) return false;
 	if (isWindowState(data)) return data.reach * data.size < data.total;
 	const last = (data as Pages).pages.at(-1);
 	return last !== undefined && last.nextCursor != null;
 }
 
 function flatten(data: unknown): unknown {
-	if (data === undefined || isStandIn(data)) return data;
+	if (data === undefined) return data;
 	if (isWindowState(data)) {
 		return Array.from({ length: data.reach }, (_, page) => [
 			...(data.pages[page] ?? []),
@@ -551,17 +423,16 @@ export function combine<const S extends readonly Selection<unknown>[], R>(
 	return selection(
 		parts.flatMap((p) => p.reads),
 		parts.flatMap((p) => p.quiet),
-		(data, real) =>
-			guarded(data, () => {
-				let from = 0;
-				const values = parts.map((p) => {
-					const to = from + p.reads.length;
-					const value = p.pick(data.slice(from, to), real.slice(from, to));
-					from = to;
-					return value;
-				});
-				return fn(...(values as never));
-			}),
+		(data, real) => {
+			let from = 0;
+			const values = parts.map((p) => {
+				const to = from + p.reads.length;
+				const value = p.pick(data.slice(from, to), real.slice(from, to));
+				from = to;
+				return value;
+			});
+			return fn(...(values as never));
+		},
 	);
 }
 
@@ -569,9 +440,10 @@ export type SortSchema = Readonly<
 	Record<string, { readonly input: object | null } | undefined>
 >;
 
+/** How a component observes a read: it `draws` it (its failure stands in a frame that holds the read), it `holds` it (the frame its failure stands in), or neither (a hook that answers its own state); `silent` observes without redrawing. */
 export interface Observed {
 	read: Query<unknown>;
-	standIn?: () => unknown;
+	role?: "draws" | "holds";
 	silent?: boolean;
 }
 
@@ -585,7 +457,7 @@ function phaseOf(r: ReadAnswer, read: Query<unknown>): DrawnPhase {
 export function planSelections(values: readonly unknown[]): {
 	reads: readonly Query<unknown>[];
 	painted: readonly Query<unknown>[];
-	queries: (standIn: () => unknown) => Observed[];
+	queries: (role: "draws" | "holds") => Observed[];
 	draw: (results: readonly ReadAnswer[]) => readonly Drawn<unknown>[];
 } {
 	const reads: Query<unknown>[] = [];
@@ -608,10 +480,8 @@ export function planSelections(values: readonly unknown[]): {
 	return {
 		reads,
 		painted: reads.filter((_, slot) => plain.has(slot)),
-		queries: (standIn) =>
-			reads.map((read, slot) =>
-				plain.has(slot) ? { read, standIn } : { read },
-			),
+		queries: (role) =>
+			reads.map((read, slot) => (plain.has(slot) ? { read, role } : { read })),
 		draw: (results) =>
 			values.map((value, i) => {
 				const p = plan[i];
@@ -637,11 +507,6 @@ export function planSelections(values: readonly unknown[]): {
 				return {
 					painted: true,
 					phase: ended ?? (phases.includes("still") ? "still" : "waiting"),
-					value:
-						p.pick(
-							inputs.map((r) => r.data ?? P),
-							real,
-						) ?? P,
 				};
 			}),
 	};
@@ -665,7 +530,7 @@ export function planFrame<S>(
 	const plan = planSelections(selection === undefined ? [] : [selection]);
 	const [held, ...extra] = plan.painted.filter((r) => !enclosing.has(r.key));
 	return {
-		queries: plan.queries(heldStandIn),
+		queries: plan.queries("holds"),
 		held,
 		extra,
 		combine: (results) => {

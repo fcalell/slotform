@@ -41,7 +41,7 @@ import {
 	toShown,
 } from "../form.ts";
 import { groupsOf, isGrouped, type PickOptions } from "../pick.ts";
-import { type Datum, isSelection, isStandIn, type Selection } from "../read.ts";
+import { type Datum, isSelection, type Selection } from "../read.ts";
 import { registeredScope } from "../scope.ts";
 import type { ActPlatform } from "./acts.ts";
 import { failedSentence } from "./failed.ts";
@@ -205,9 +205,7 @@ function pickOf(
 			: [empty, ...all];
 	return {
 		as: "one",
-		options: isSelection(listed)
-			? listed.at((all) => (isStandIn(all) ? all : led(all)))
-			: led(listed),
+		options: isSelection(listed) ? listed.at(led) : led(listed),
 	};
 }
 
@@ -532,11 +530,9 @@ export function useFormModel<P extends Mutation, A, E = never>(
 		const source = valuesOf(key);
 		return isSelection(source)
 			? (source as Selection<Values | undefined>).at((all) =>
-					isStandIn(all)
-						? (all as never)
-						: derived.control === "secret"
-							? undefined
-							: toShown(derived, all?.[key]),
+					derived.control === "secret"
+						? undefined
+						: toShown(derived, all?.[key]),
 				)
 			: derived.control === "secret"
 				? undefined

@@ -1,6 +1,6 @@
 import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@slotform/ui-core/cn";
-import type { RowTitle, RowTrailing, Run } from "@slotform/ui-core/descriptors";
+import type { RowTrailing, Run } from "@slotform/ui-core/descriptors";
 import { stepOf } from "@slotform/ui-core/drag";
 import {
 	isAbsent,
@@ -293,16 +293,14 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 	const lockHref =
 		ended || typeof lockGiven !== "object" ? undefined : lockGiven.href;
 	const copied = isCopy(plain) ? plain.code : undefined;
-	const shape = (waitsTitle && title !== undefined ? read.value : plain) as
-		| RowTitle
-		| undefined;
+	const shape = read.painted ? undefined : read.value;
 	const wrap = wraps || (label !== undefined && isCopy(shape));
 	const sketched = paints(said) ? [""] : [];
 	const drawn = said.painted
 		? sketched
 		: each
 				.filter((fact) => !fact.painted || paints(fact))
-				.map((fact) => fact.value);
+				.map((fact) => (fact.painted ? "" : fact.value));
 	const split = splitFacts(drawn);
 	const status = split.facts.flatMap((part) =>
 		part.kind === "status" ? [part.fact] : [],

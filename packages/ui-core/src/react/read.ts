@@ -21,7 +21,6 @@ import {
 	frameOf,
 	type Held,
 	type Holds,
-	heldStandIn,
 	holdReads,
 	holdsOf,
 	isEnded,
@@ -30,7 +29,6 @@ import {
 	type More,
 	moreOf,
 	NO_HOLDS,
-	placeholderData,
 	planFrame,
 	planSelections,
 	type Query,
@@ -109,14 +107,18 @@ export function useSelections<const V extends readonly unknown[]>(
 } {
 	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
-	return port.useReads(plan.queries(placeholderData), plan.draw) as never;
+	return port.useReads(plan.queries("draws"), plan.draw) as never;
 }
 
 export function useDrawsFailure(values: readonly unknown[]): void {
 	const port = usePort();
 	const plan = useMemo(() => planSelections(values), [values]);
 	port.useReads(
-		plan.painted.map((read) => ({ read, standIn: heldStandIn, silent: true })),
+		plan.painted.map((read) => ({
+			read,
+			role: "holds" as const,
+			silent: true,
+		})),
 		NOTHING,
 	);
 }
@@ -129,7 +131,7 @@ export function usePainted(values: readonly unknown[]): boolean {
 			plan.draw(results).some((drawn) => drawn.painted),
 		[plan],
 	);
-	return port.useReads(plan.queries(placeholderData), combine);
+	return port.useReads(plan.queries("draws"), combine);
 }
 
 const NOTHING = () => undefined;
@@ -202,7 +204,7 @@ export function useFrame(read?: Selection<unknown>) {
 
 export type Frame = ReturnType<typeof useFrame>;
 
-/** A collection's subscription to its items: what it draws (the stand-in while its read waits) and its own frame, from its own selection alone, so its failed, missing and empty shapes never depend on what stands above it. */
+/** A collection's subscription to its items: what it draws (painted, with no value, while its read waits) and its own frame, from its own selection alone, so its failed, missing and empty shapes never depend on what stands above it. */
 export function useCollection<T>(items: Datum<readonly T[]>) {
 	const [drawn] = useSelections([items] as const);
 	const frame = useFrame(isSelection(items) ? items : undefined);
@@ -222,7 +224,7 @@ export function useRow(data: readonly unknown[]) {
 
 const NO_FLAGS = () => null;
 
-/** A control's subscription to its options: what it draws (the stand-in while its read waits, with the phase it stands in) and the retry. */
+/** A control's subscription to its options: what it draws (painted with its phase, and no value, while its read waits) and the retry. */
 export function useOptions<O>(given: Fielded<O, OptionText>) {
 	const options = lift<O, OptionText>(given, OPTION_TEXT, "options");
 	const [drawn] = useSelections([options] as const);

@@ -27,7 +27,6 @@ import {
 	type Datum,
 	isQuery,
 	pagesOf,
-	placeholderData,
 	type Query,
 	readKey,
 	sameQuery,
@@ -106,6 +105,8 @@ const OFFER = (): Dragged => ({ kind: "", picked: { ids: [] } });
 
 const recordId = (record: Entry | undefined) => record?.id;
 
+const PAINTED: readonly undefined[] = Array.from({ length: PAINT_ROWS });
+
 /** Where the density is desktop a grid of sortable heads over one row per record, its leading column frozen, its keyboard a cell cursor; on touch one list row per record under the sort's pick. */
 export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const { choose } = props;
@@ -149,27 +150,25 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const { drawn, frame } = useCollection(items$);
 	const view = useWindow(windowRead);
 	const virtual = windowRead !== undefined && scroll !== null && wide;
-	const record = (item: T, paint: boolean): Entry =>
-		tableRecord(item, columns, props.row, props.choose, paint);
-	const standIn = placeholderData() as T;
+	const record = (item: T): Entry =>
+		tableRecord(item, columns, props.row, props.choose);
 	let made: readonly (Entry | undefined)[] | undefined;
 	if (virtual && view) {
 		const placed = new Array<Entry | undefined>(view.total);
 		(view.rows as readonly T[]).forEach((item, at) => {
-			placed[at] = record(item, false);
+			placed[at] = record(item);
 		});
 		made = placed;
 	} else if (!virtual && !drawn.painted) {
-		const all = drawn.value.map((item) => record(item, false));
+		const all = drawn.value.map(record);
 		made = sorting ? all : sorted(all, columns, sort);
 	}
 	const painted = made === undefined;
 	const { rows: records, movable } = useMovable({
 		reorder: props.reorder,
 		on: !painted && sort === undefined,
-		source: virtual ? view?.rows : drawn.value,
-		rows:
-			made ?? Array.from({ length: PAINT_ROWS }, () => record(standIn, true)),
+		source: virtual ? view?.rows : drawn.painted ? undefined : drawn.value,
+		rows: made ?? PAINTED,
 		idOf: recordId,
 		box: rootBox,
 	});
@@ -237,7 +236,6 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		) : null;
 	const gridMore = virtual ? undefined : more;
 	const gridRange = virtual ? onRange : undefined;
-	const blank = more ? record(standIn, true) : undefined;
 	const form = wide ? (
 		<Grid
 			columns={columns}
@@ -270,7 +268,6 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 			chooser={chooser}
 			painted={painted}
 			more={more}
-			blank={blank}
 			drag={props.drag}
 			movable={movable}
 			label={props.label}

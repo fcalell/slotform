@@ -25,7 +25,6 @@ import type {
 	ToolbarFilter,
 } from "./descriptors.ts";
 import { formatterFor } from "./format.ts";
-import { painting } from "./paint.ts";
 import { isSelection, type Selection } from "./read.ts";
 import { nounOf } from "./rules.ts";
 import { partText } from "./runs.ts";
@@ -311,23 +310,19 @@ export function tableRecord<T, A, M>(
 	columns: readonly TableColumn<T>[],
 	row: TableRowRegions<T, unknown, A, M>,
 	choose: ChoiceRegions<T> | undefined,
-	painted: boolean,
 ): TableRecord<A, M> {
 	return {
-		id: painting(painted, row.id, item),
-		href: row.href && painting(painted, row.href, item),
-		warning: row.warning && painting(painted, row.warning, item),
-		change: row.change && painting(painted, row.change, item),
-		blocked: choose?.blocked && painting(painted, choose.blocked, item),
-		moved: choose?.moved && painting(painted, choose.moved, item),
-		act: painted ? undefined : row.act?.(item),
-		more: painted ? undefined : row.more?.(item),
-		drop: painted ? undefined : row.drop?.(item),
+		id: row.id(item),
+		href: row.href?.(item),
+		warning: row.warning?.(item),
+		change: row.change?.(item),
+		blocked: choose?.blocked?.(item),
+		moved: choose?.moved?.(item),
+		act: row.act?.(item),
+		more: row.more?.(item),
+		drop: row.drop?.(item),
 		cells: Object.fromEntries(
-			columns.map((column) => [
-				column.key,
-				painting(painted, column.cell, item),
-			]),
+			columns.map((column) => [column.key, column.cell(item)]),
 		),
 	};
 }
@@ -1110,7 +1105,7 @@ export interface FactParts {
 	quiet: RowMark[];
 }
 
-/** A list of facts by kind. A member that is none of the marks is words (a stand-in too, which a painted list counts as one filler); an absent member and a ring that does not hold say nothing. */
+/** A list of facts by kind. A member that is none of the marks is words; an absent member and a ring that does not hold say nothing. */
 export function splitFacts(facts: readonly unknown[] | undefined): FactParts {
 	const parts: FactParts = { facts: [], quiet: [] };
 	for (const fact of facts ?? []) {

@@ -60,7 +60,7 @@ export function Waveform(props: WaveformProps) {
 	const { label, duration, onSeek, fit = "record" } = props;
 	const [pointer, hold] = useState<number>();
 	const draft = useHeldDraft(props.at);
-	const at = pointer ?? draft.value;
+	const at = pointer ?? draft.value ?? 0;
 	const root = useRef<HTMLDivElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const latest = useRef(props);
@@ -174,8 +174,8 @@ export function Waveform(props: WaveformProps) {
 			aria-label={label}
 			aria-valuemin={0}
 			aria-valuemax={Math.round(duration)}
-			aria-valuenow={Math.round(at)}
-			aria-valuetext={trackTime(at)}
+			aria-valuenow={draft.painted ? undefined : Math.round(at)}
+			aria-valuetext={draft.painted ? undefined : trackTime(at)}
 			className={cn(fit === "bar" ? WAVEFORM_BAR : WAVEFORM_RECORD, ROOT)}
 			onPointerDown={(event) => {
 				if (event.button !== 0) return;

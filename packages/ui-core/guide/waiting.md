@@ -6,8 +6,9 @@ its own datum, and a read that waits for a connection says so once. What holds a
 ## A waiting screen is the loaded tree
 
 A page's outline comes from its route and its data fills it. A `Section` with `items` paints as many
-rows as it last loaded, each in the shape its selector gives one record (a list row or a file row),
-four (`PAINT_ROWS`) when it has not, so the Sections under it stand where the loaded ones will. A
+rows as it last loaded, each in the shape of the first of them (its regions and their kinds, none of
+its content), and four (`PAINT_ROWS`) title-and-fact rows when it has loaded none; a `Table` paints
+its rows from its columns. The Sections under it stand where the loaded ones will. A
 painted part is inert and hidden from the screen reader. The switch from the painted shape to the
 loaded one moves nothing, since the painted shape is the loaded one's geometry: draw nothing for it.
 

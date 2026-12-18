@@ -30,11 +30,10 @@ import {
 	isSelection,
 	pagesOf,
 	type Selection,
-	sampleOf,
 } from "@slotform/ui-core/read";
 import { SECTION, SECTION_BODY } from "@slotform/ui-core/roster/section";
 import { ROWS } from "@slotform/ui-core/roster/shared";
-import { type ReactNode, use, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, use, useId, useRef, useState } from "react";
 import { SheetCard } from "../../atoms/section/card.tsx";
 import type { IconAct, MenuEntry, Sheeted } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
@@ -49,7 +48,7 @@ import {
 } from "../../lib/read.tsx";
 import { useMovable } from "../../lib/reorder.ts";
 import { SectionHead } from "./head.tsx";
-import { isList, keyOf, Rows } from "./rows.tsx";
+import { keyOf, Rows } from "./rows.tsx";
 
 const BOX = "min-w-0";
 const BODY = ROWS;
@@ -166,16 +165,6 @@ export function Section<V extends string | null = string, Q = unknown>(
 	);
 }
 
-function paintOf<V extends string | null, Q>(
-	items: Datum<readonly Row<V, Q>[]>,
-): Row | undefined {
-	if (!isSelection(items)) return undefined;
-	const one = sampleOf(items);
-	if (one === undefined || !isList(one)) return one;
-	const row = one as RowItem;
-	return typeof row.facts === "string" ? { ...row, facts: [""] } : row;
-}
-
 function emptyOf(
 	description: Datum<string> | undefined,
 	empty: Empty | Required<Pick<Empty, "act">> | undefined,
@@ -242,7 +231,6 @@ function SheetSection<V extends string | null, Q>(props: Sheet<V, Q>) {
 		idOf: keyOf,
 		box,
 	});
-	const paint = useMemo(() => paintOf(items), [items]);
 	const forms = (
 		<FrameBody
 			frame={frame}
@@ -256,14 +244,9 @@ function SheetSection<V extends string | null, Q>(props: Sheet<V, Q>) {
 					drawn={drawn.painted ? drawn : { ...drawn, value: ordered }}
 					more={pagesOf(items)}
 					box={box}
-					paint={paint}
 					groups={bands.painted ? undefined : bands.value}
 					movable={movable}
-					counted={
-						!one &&
-						title !== undefined &&
-						!factsOnly(drawn.value as readonly Row[])
-					}
+					counted={!one && title !== undefined && !factsOnly(loaded)}
 				/>
 			</SheetCard>
 		</FrameBody>

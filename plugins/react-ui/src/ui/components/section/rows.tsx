@@ -1,6 +1,9 @@
 import { cn } from "@slotform/ui-core/cn";
 import {
 	folding,
+	isCopy,
+	isStatusFact,
+	isWarningFact,
 	type SheetEntry,
 	sheetEntries,
 	toggled,
@@ -11,11 +14,7 @@ import {
 import { PAINT_ROWS } from "@slotform/ui-core/paint";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
 import { useReach } from "@slotform/ui-core/react/read";
-import {
-	type Drawn,
-	placeholderData,
-	type Query,
-} from "@slotform/ui-core/read";
+import { type Drawn, isSelection, type Query } from "@slotform/ui-core/read";
 import { isRun, partText } from "@slotform/ui-core/runs";
 import { VIRTUAL_FROM } from "@slotform/ui-core/window";
 import {
@@ -53,6 +52,65 @@ interface RowsInternal {
 }
 
 const PAINTED: RowItemData = { key: "", title: "", facts: [""] };
+
+export const WAITING: Drawn<readonly Row[]> = {
+	painted: true,
+	phase: "waiting",
+};
+
+const NOOP = () => undefined;
+
+const PAINT_ACT = { icon: "Circle", label: "", onAct: NOOP } as const;
+
+function factShape(fact: unknown): unknown {
+	if (isSelection(fact)) return "";
+	if (isStatusFact(fact)) return { tone: "done" };
+	if (isWarningFact(fact)) return { warning: "" };
+	return typeof fact === "object" && fact !== null && !Array.isArray(fact)
+		? undefined
+		: "";
+}
+
+function paintRow(row: Row): Row {
+	if (!isList(row)) return { key: "", path: "", added: 0, removed: 0 };
+	const title = row.title;
+	const facts = row.facts;
+	return {
+		key: "",
+		title:
+			title === undefined
+				? undefined
+				: isSelection(title)
+					? ""
+					: isStatusFact(title)
+						? { tone: "done" }
+						: isCopy(title)
+							? { code: "", copy: true }
+							: "",
+		label: row.label === undefined ? undefined : "",
+		leading: row.leading,
+		facts:
+			facts === undefined
+				? undefined
+				: isSelection(facts)
+					? [""]
+					: (facts.map(factShape).filter((one) => one !== undefined) as never),
+		line: row.line === undefined ? undefined : "",
+		trailing:
+			row.trailing === undefined
+				? undefined
+				: "value" in row.trailing
+					? { value: "" }
+					: { age: "" },
+		lock: row.lock === undefined ? undefined : "",
+		act: row.act === undefined ? undefined : PAINT_ACT,
+		more: row.more === undefined ? undefined : [PAINT_ACT],
+		switch: row.switch && { checked: false, onChange: NOOP },
+		pick: row.pick && { label: "", options: [], onChange: NOOP },
+		wrap: row.wrap,
+		dim: row.dim,
+	};
+}
 
 export const isList = <V extends string | null, Q>(
 	item: Row<V, Q>,
@@ -100,15 +158,18 @@ export function Rows(props: RowsInternal) {
 	}, [wanted]);
 	const { drawn } = props;
 	const painted = drawn.painted;
-	const last = useRef<number>(undefined);
+	const last = useRef<{ count: number; row: Row }>(undefined);
 	useEffect(() => {
-		if (!drawn.painted && drawn.value.length > 0)
-			last.current = drawn.value.length;
+		const [first] = drawn.painted ? [] : drawn.value;
+		if (!drawn.painted && first)
+			last.current = { count: drawn.value.length, row: paintRow(first) };
 	}, [drawn]);
 	const loaded: readonly Row[] = drawn.painted
 		? Array.from(
-				{ length: Math.min(last.current ?? PAINT_ROWS, VIRTUAL_FROM - 1) },
-				() => props.paint ?? PAINTED,
+				{
+					length: Math.min(last.current?.count ?? PAINT_ROWS, VIRTUAL_FROM - 1),
+				},
+				() => props.paint ?? last.current?.row ?? PAINTED,
 			)
 		: drawn.value;
 	const groups = painted ? undefined : props.groups;
@@ -201,12 +262,8 @@ export function Rows(props: RowsInternal) {
 							{...props}
 							more={undefined}
 							tail={!nav}
-							paint={props.paint ?? items[0]}
-							drawn={{
-								painted: true,
-								phase: "waiting",
-								value: placeholderData(),
-							}}
+							paint={props.paint ?? (items[0] && paintRow(items[0]))}
+							drawn={WAITING}
 						/>
 					)}
 				/>

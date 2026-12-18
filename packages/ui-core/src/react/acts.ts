@@ -43,16 +43,17 @@ type Send<M extends Mutation> =
 		? (...input: undefined extends I ? [input?: I] : [input: I]) => Promise<O>
 		: never;
 
-export interface Draft<T> {
-	/** The value is not here (its read waits, stands still or ended): `value` is the stand-in. */
-	painted: boolean;
+/** A control's value as its host draws it: `value` once its read has it, none while `painted` (its read waits, stands still or ended). */
+export type Draft<T> = (
+	| { painted: false; value: T }
+	| { painted: true; value: undefined }
+) & {
 	/** The read the value is a selection over ended: the control stands with no value and blocked, a change saying so instead of changing. */
 	ended: boolean;
 	/** How that read ended, while `ended`. */
 	endedBy: "failed" | "missing" | undefined;
-	value: T;
 	change: (next: T, save?: () => unknown) => Promise<void> | undefined;
-}
+};
 
 interface Kept<T> {
 	key: string | undefined;
@@ -116,13 +117,24 @@ export function useDraft<T>(
 	};
 	const endedBy =
 		!live && drawn.painted && isEnded(drawn.phase) ? drawn.phase : undefined;
-	return {
-		painted: !live && drawn.painted,
-		ended: endedBy !== undefined,
-		endedBy,
-		value: live ? live.value : (drawn.value as T),
-		change,
-	};
+	const shown: Draft<T> = live
+		? { painted: false, value: live.value, ended: false, endedBy, change }
+		: drawn.painted
+			? {
+					painted: true,
+					value: undefined,
+					ended: endedBy !== undefined,
+					endedBy,
+					change,
+				}
+			: {
+					painted: false,
+					value: drawn.value as T,
+					ended: false,
+					endedBy,
+					change,
+				};
+	return shown;
 }
 
 export function blocked<T>(
