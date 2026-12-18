@@ -6,17 +6,11 @@ import { callback, GENERATED_DIR, plugin, slot } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { literalToProps } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
-import { SlotformError } from "@slotform/cli/errors";
 import { cloudflare } from "@slotform/cloudflare";
 import { db } from "@slotform/db";
 import { react } from "@slotform/react";
 import { screens } from "@slotform/screens";
 import { defaultOrgStatements } from "./access.ts";
-import {
-	pendingCallbacks,
-	requiredCallbacks,
-	stubbedCallbacksMessage,
-} from "./callback-stubs.ts";
 import type { AuthClientOptions, OrganizationAccess } from "./client.ts";
 import { tableSetsOf } from "./schema/sets.ts";
 import {
@@ -442,17 +436,7 @@ export const auth = plugin("auth", {
 		api.slots.callbacks.contribute(async (ctx) => {
 			const path = await ctx.resolve(self.slots.callbackFile);
 			const exists = await ctx.fileExists(path);
-			if (!exists) {
-				const required = requiredCallbacks(self.options);
-				if (required.length === 0) return undefined;
-				const needs = required.map((name) => `\`${name}\``).join(" and ");
-				throw new Error(
-					`auth: callback file \`${path}\` is missing. ` +
-						`The consumer implements ${needs} there. ` +
-						"Run `slotform init` / `slotform add auth` to scaffold the file, " +
-						"or turn the sign-in that needs it off.",
-				);
-			}
+			if (!exists) return undefined;
 			if (!path.startsWith("src/")) {
 				throw new Error(
 					`auth: \`auth.slots.callbackFile\` must live under \`src/\` ` +
@@ -470,20 +454,6 @@ export const auth = plugin("auth", {
 					identifier: "authCallbacks",
 				},
 			};
-		}),
-
-		cliSlots.deployChecks.contribute(async (ctx) => {
-			const path = await ctx.resolve(self.slots.callbackFile);
-			if (!(await ctx.fileExists(path))) return undefined;
-			const pending = pendingCallbacks(
-				await ctx.readFile(path),
-				requiredCallbacks(self.options),
-			);
-			if (pending.length === 0) return undefined;
-			throw new SlotformError(
-				stubbedCallbacksMessage(path, pending),
-				"AUTH_CALLBACK_STUB",
-			);
 		}),
 
 		api.slots.rbacStatements.contribute(() => {

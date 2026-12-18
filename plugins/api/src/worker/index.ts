@@ -49,6 +49,7 @@ export interface WorkerExport<
 		ctx: unknown,
 	) => Response | Promise<Response>;
 	checkEnv: (env: unknown) => void;
+	readiness: () => readonly string[];
 	jobContext: (env: unknown, ctx?: unknown) => Promise<Record<string, unknown>>;
 	queue?: (batch: JobBatch, env: unknown, ctx: unknown) => Promise<void>;
 	scheduled?: (
@@ -357,6 +358,9 @@ function createAppBuilder<
 
 			const sortedEntries = sortPluginEntries(entries);
 			const pluginEntries = sortedEntries.filter(isPluginEntry);
+			const unready = pluginEntries.flatMap(
+				(entry) => entry.plugin.readiness?.() ?? [],
+			);
 
 			const operations = createOperations<TContext>();
 
@@ -473,6 +477,9 @@ function createAppBuilder<
 
 				for (const entry of pluginEntries) {
 					entry.plugin.validateEnv?.(env);
+				}
+				if (unready.length > 0 && !isDevMode(env)) {
+					throw new Error(`the server is not ready:\n${unready.join("\n")}`);
 				}
 
 				let ctx: Record<string, unknown> = {
@@ -613,9 +620,10 @@ function createAppBuilder<
 						if (!problems.includes(message)) problems.push(message);
 					}
 				}
+				if (!isDevMode(env)) problems.push(...unready);
 				if (problems.length > 0) {
 					throw new Error(
-						`the environment is incomplete:\n${problems.map((line) => `  - ${line}`).join("\n")}`,
+						`the server is not ready:\n${problems.map((line) => `  - ${line}`).join("\n")}`,
 					);
 				}
 			};
@@ -630,6 +638,7 @@ function createAppBuilder<
 			return {
 				fetch: (request, env, ctx) => honoFetch(request, env, ctx as undefined),
 				checkEnv,
+				readiness: () => unready,
 				jobContext,
 				call: async (operation, input, options) => {
 					const name = executor.nameOf(operation as Operation);
