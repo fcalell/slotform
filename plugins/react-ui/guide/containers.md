@@ -13,7 +13,7 @@ A page outside the shell: one centred step.
 | `step` | `{ at, of }`, the onboarding count between the mark and the title |
 | `banner` | a `Banner` under the title, at the column's width, so a verdict stands with the content it is about |
 | `children` | the body ahead of the form: a `PickerList`, `Section`s of rows, controls |
-| `acts` | `Act`s and `LinkAct`s (a Back, a way home) in reading order, the filled act last, drawn as an `ActionBar` under the body at the auth width, stacked in reading order on narrow screens |
+| `acts` | keyed `Act`s and `LinkAct`s (a Back, a way home) in reading order, the `primary` one filled, drawn as an `ActionBar` under the body at the auth width, stacked in reading order on narrow screens |
 | `form` | a `Form`'s props ([forms](./forms.md)): its fields a card and its bar after the card |
 
 A Gate holds one bar, its `acts` or its `form`'s. A step with a `form` gives its alternatives as the form's `acts`; a resend is a caption with an inline act (`Button` inside `Text`) in the form's `after`.

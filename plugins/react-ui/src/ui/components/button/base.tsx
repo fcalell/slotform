@@ -8,7 +8,7 @@ import {
 	button,
 } from "@slotform/ui-core/roster/button";
 import { buttonLabel } from "@slotform/ui-core/roster/shared";
-import { use } from "react";
+import { use, useEffect } from "react";
 import {
 	BOX,
 	FADE_IN,
@@ -51,6 +51,7 @@ export function ButtonBase({
 	label,
 	count,
 	onAct,
+	send,
 	confirm,
 	done,
 	to,
@@ -85,22 +86,24 @@ export function ButtonBase({
 		? PAINT_CONTROL
 		: lookOf(look, pending, muted || inert);
 	const labelLook = pending ? FADE_OUT : (muted || inert) && look.label;
+	const pressing = {
+		onAct,
+		send,
+		label,
+		destructive: kind === "destructive" || kind === "danger",
+		confirm,
+		done,
+		to,
+		close,
+		sheet,
+	};
+	useEffect(() => acting.track(() => ({ ...pressing, blocked })));
 	const press = () => {
 		if (inert || pending) return;
 		if (muted) {
 			if (host) host();
 			else keep();
-		} else if (given === undefined)
-			acting.attempt(true, {
-				onAct: () => onAct?.(),
-				label,
-				destructive: kind === "destructive" || kind === "danger",
-				confirm,
-				done,
-				to,
-				close,
-				sheet,
-			});
+		} else if (given === undefined) acting.attempt(true, pressing);
 		else onAct?.();
 	};
 	const face = (
@@ -153,6 +156,7 @@ export function ButtonBase({
 		<Reason
 			shown={acting.line !== undefined}
 			failed={acting.holds || acting.pending === undefined}
+			retry={acting.retry}
 		>
 			{acting.line ?? ""}
 		</Reason>

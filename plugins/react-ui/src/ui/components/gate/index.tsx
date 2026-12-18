@@ -1,6 +1,6 @@
 import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
-import type { LinkAct, Run, Runs } from "@slotform/ui-core/descriptors";
+import type { Run, Runs } from "@slotform/ui-core/descriptors";
 import type { Mutation } from "@slotform/ui-core/form";
 import {
 	GATE,
@@ -16,7 +16,7 @@ import {
 } from "@slotform/ui-core/roster/shared";
 import { runsOf } from "@slotform/ui-core/runs";
 import { Children, type ReactNode, useId, useState } from "react";
-import type { Act } from "../../lib/act.ts";
+import type { BarAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { RunText } from "../../lib/code.tsx";
 import { PageTitle } from "../../lib/container.ts";
@@ -55,8 +55,8 @@ export interface GateProps<P extends Mutation = Mutation> extends Closed {
 	};
 	/** The step's body, ahead of the `form`: a `PickerList`, `Section`s of rows, a first run's `Button`s, or the step's controls drawn directly when it holds only local state. */
 	children?: ReactNode;
-	/** The step's acts in reading order, the filled act last (a first run's "Connect", a consent's Decline then Allow, a Back then a Continue, a way home as a `LinkAct`), drawn as an `ActionBar` under the body, as a form's bar stands: across the column, the filled act on top, a blocked act's reason under them. Each act's `label` and `blocked` may be selections, or the whole act one, as an `ActionBar`'s. */
-	acts?: readonly Offered<Act | LinkAct>[];
+	/** The step's acts in reading and Tab order, each keyed, the `primary` one filled (a first run's "Connect", a consent's Decline and Allow, a Back and a Continue, a way home as a `LinkAct`), drawn as an `ActionBar` under the body, as a form's bar stands: across the column, a blocked act's reason under them. Each act's `label` and `blocked` may be selections, or the whole act one, as an `ActionBar`'s. */
+	acts?: readonly Offered<BarAct>[];
 	/** The step's form, a `Form`'s props (its procedure, its fields), drawn after the body in the column: its fields a card, its bar after the card. */
 	form?: FormProps<P>;
 }

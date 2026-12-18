@@ -1,16 +1,18 @@
 # Acts and saves
 
-An act's `onAct` returns the promise of the work it starts, and the host that draws the act holds
-the attempt and draws its rejection (`node_modules/@slotform/ui-core/guide/acts.md`). This page is
-the query side: the mutation's promise, the refusal's sentence, and a value that saves as it changes.
+An act sends a typed mutation, and the host that draws the act holds the attempt and draws its
+outcome (`node_modules/@slotform/ui-core/guide/acts.md#a-sent-act-knows-its-outcome`). This page is
+the query side: the send, the refusal's sentence, and a value that saves as it changes.
 
 ```tsx
-const create = useMutation(api.projects.create.mutation());
 const add = {
   label: "Add",
-  onAct: () => create({ name }),
+  send: sent(api.projects.create.mutation(), { name }),
 };
 ```
+
+An `onAct` that calls `useMutation`'s send (`onAct: () => create({ name })`) is a callback: its
+rejection reads as an outcome too, but it is never retried.
 
 - Return the send's promise and `.catch` nothing. An error alone cannot establish that the callback is safe to repeat.
 - The sentence is `refusal(error)` from `@slotform/query/acts`, else the generic one: the refusal's own message, capitalised and stopped, or its first issue's; anything else is `undefined`.

@@ -16,6 +16,7 @@ import {
 	heldAct,
 	issues,
 	mayHaveApplied,
+	outcome,
 	type Reach,
 	refusal,
 	refusalOf,
@@ -56,6 +57,8 @@ import {
 	hashKey,
 	keepPreviousData,
 	MutationCache,
+	MutationObserver,
+	type MutationObserverOptions,
 	onlineManager,
 	QueryClient,
 	type QueryClientConfig,
@@ -209,6 +212,31 @@ function useSubmit<I, O>(
 const subscribeOnline = (notify: () => void) => onlineManager.subscribe(notify);
 const isOnline = () => onlineManager.isOnline();
 
+function sender(client: QueryClient): ReadPort["send"] {
+	const open = new Map<string, string>();
+	return async (mutation, given) => {
+		const scope = SCHEMA[mutation.path]?.scope ?? null;
+		const input = mergeScope(registeredScope(), given, mutation.path, scope);
+		const hash = hashKey([mutation.path, input]);
+		const submission = open.get(hash) ?? crypto.randomUUID();
+		open.set(hash, submission);
+		const observer = new MutationObserver(
+			client,
+			mutation.options as MutationObserverOptions<unknown, Error, Sent>,
+		);
+		try {
+			const output = await observer.mutate({ input, submission });
+			open.delete(hash);
+			return output;
+		} catch (error) {
+			if (!mayHaveApplied(error)) open.delete(hash);
+			throw error;
+		} finally {
+			observer.reset();
+		}
+	};
+}
+
 const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
 	queryKey: ["slotform", "window", "idle"],
 	queryFn: skipToken,
@@ -216,6 +244,8 @@ const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
 
 function readPort(client: QueryClient): ReadPort {
 	return {
+		send: sender(client),
+		outcome,
 		useReads(observed, combine) {
 			return useQueries({ queries: observed.map(observedOptions), combine });
 		},

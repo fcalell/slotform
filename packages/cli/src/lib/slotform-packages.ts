@@ -50,12 +50,7 @@ export const SLOTFORM_PACKAGES = {
 	},
 	"@slotform/expo": {
 		dir: "plugins/expo",
-		dependencies: [
-			"@slotform/cli",
-			"@slotform/api",
-			"@slotform/cloudflare",
-			"@slotform/ui-core",
-		],
+		dependencies: ["@slotform/cli", "@slotform/api", "@slotform/ui-core"],
 		builds: { "dtrace-provider": false, protobufjs: false },
 	},
 	"@slotform/node": {
