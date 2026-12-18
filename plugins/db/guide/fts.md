@@ -73,7 +73,14 @@ own path:
   triggers and a rebuild of the index appended, since the copy takes the old table's triggers with
   it. The copy itself reads only the columns the table had before the migration, so a column
   added in the same change takes its default instead of failing the migration.
-- `slotform dev` and `slotform db push` create or converge the index after the tables are pushed.
+- `slotform dev` and `slotform db push` create or converge the index after the tables are pushed,
+  then verify its three triggers and run FTS5's `integrity-check` against the table. Before the
+  push, they refuse, changing nothing, when the index's name, its storage tables (`<name>_data`,
+  `_idx`, `_docsize`, `_config`, `_content`) or its triggers (`<name>_ai`, `_ad`, `_au`) are taken
+  by anything the app does not own: an ordinary table, a view, another trigger.
+- The plugin records each index it creates in `__slotform_fts`. That record is what makes an
+  index the app's: a removed declaration drops a recorded index, its triggers and its stored
+  tokens, and leaves every other table, including an FTS5 table someone made by hand.
 - `slotform db check` reports a declared, changed or removed index with no migration as drift.
 - `slotform db check` (and a d1 `slotform deploy`) refuses a committed migration that rebuilds an
   indexed table and creates the index's triggers nowhere after the rebuild: a hand-written copy,

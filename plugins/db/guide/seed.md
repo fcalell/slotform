@@ -18,26 +18,29 @@ export default defineSeed([
 
 ## When it runs
 
-- `slotform dev`, after the schema push at start, and again on every save of `seed.ts`.
+- `slotform dev`, after the schema push at start, and again on every save under `src/schema/`:
+  schema and seed apply as one refresh, and a failed schema change skips the seed.
 - `slotform db seed`, against the local database; `slotform db seed --remote`, against the deployed D1.
 - `slotform deploy` on d1, after the migrations.
+- `slotform screens serve` and `test`, into the scratch database they build for one run.
 
-Each run converges the database on the file: rows upsert by primary key, then rows whose key
-left the seed are deleted. A table with no primary key is emptied and refilled, and a table
-seeded with `[]` is emptied. So a seeded table belongs to the seed; never seed a table the app's
-users write to.
+The seed is data, never permission to delete. Each run upserts its rows by primary key and keeps
+every other row. A table seeded with `[]` is left alone, everywhere. A table without a primary key
+can be seeded only into a scratch database the run created empty; anywhere else the seed is
+refused, since inserting again would duplicate its rows.
 
-The deployed database is the exception: `slotform deploy` and `slotform db seed --remote` only upsert,
-and keep every row outside the seed. A table with no primary key, or seeded with `[]`, is left
-alone there. The deploy plan lists each seeded table and what the run does to it. To make the
-deployed database converge too, export `prune`:
+To make a database converge on the seed, export `prune`:
 
 ```ts
 // src/schema/seed.ts
-export const prune = true; // delete the deployed rows that are not in the seed
+export const prune = true; // delete the rows of a seeded table that left the seed
 ```
 
-Set it only when no user writes to a seeded table: a deploy then deletes those rows, in CI too.
+`prune` applies by itself only to a scratch database. On the local and the deployed database it
+applies only through `slotform db seed [--remote]`: the command counts the rows each table would
+lose, prints the plan and a digest, and deletes nothing until you confirm in a terminal or rerun
+with `--approve <digest>`. `slotform dev` and `slotform deploy` never prune. A table seeded with `[]`
+loses nothing even with `prune`.
 
 ## Rules
 
@@ -45,8 +48,8 @@ Set it only when no user writes to a seeded table: a deploy then deletes those r
   stripping, so no enums, no parameter properties, no `namespace`, and every relative import
   names its file's extension (`./index.ts`, never `./index`).
 - `export default defineSeed([...])`; any other default export is refused.
-- Every row carries its primary key; a row without it is refused. Omit any other column to let
-  its SQL default apply.
+- Every row carries its primary key; a row without it is refused, and so is a key twice or a
+  table seeded twice. Omit any other column to let its SQL default apply.
 - A row a user's data points at keeps that link only while its key stays in the seed; give the
   foreign key `onDelete: "set null"` when the row may leave it.
 

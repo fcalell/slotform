@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getTableColumns, getTableName } from "drizzle-orm";
@@ -6,9 +7,9 @@ import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { SeedEntry } from "../orm.ts";
 import { BUSY_TIMEOUT, FOREIGN_KEYS } from "../sqlite/pragmas.ts";
 import type { ResolvedDbOptions } from "../types.ts";
-import { DB_KIT_DIR } from "./layout.ts";
 import { sqliteFile } from "./push.ts";
-import { executeSqlFile } from "./wrangler.ts";
+import { openSqlite } from "./sqlite.ts";
+import { executeSqlFile, queryD1 } from "./wrangler.ts";
 
 const MAX_PARAMS_PER_STATEMENT = 100;
 
@@ -104,73 +105,35 @@ function insertStatements(
 	return statements;
 }
 
-function pruneStatement(
-	table: string,
-	pkColumns: string[],
-	rows: Array<Record<string, SqlPrimitive>>,
-): string {
+function pruneWhere(spec: TableSeedSpec): string | null {
+	const { pkColumns, rows } = spec;
+	if (rows.length === 0 || pkColumns.length === 0) return null;
 	const [single] = pkColumns;
 	if (pkColumns.length === 1 && single !== undefined) {
 		const keep = rows.map((r) => literal(cell(r, single))).join(", ");
-		return `DELETE FROM ${ident(table)} WHERE ${ident(single)} NOT IN (${keep});`;
+		return `${ident(single)} NOT IN (${keep})`;
 	}
 	const target = pkColumns.map(ident).join(", ");
 	const keep = rows
 		.map((r) => `(${pkColumns.map((c) => literal(cell(r, c))).join(", ")})`)
 		.join(", ");
-	return `DELETE FROM ${ident(table)} WHERE (${target}) NOT IN (${keep});`;
+	return `(${target}) NOT IN (VALUES ${keep})`;
 }
 
 export function buildSeedSql(
 	specs: TableSeedSpec[],
-	{ prune = true }: { prune?: boolean } = {},
+	{ prune }: { prune: boolean },
 ): string {
 	const statements: string[] = [];
 	for (const spec of specs) {
-		const { table, pkColumns, rows } = spec;
-		if (rows.length === 0) {
-			if (prune) statements.push(`DELETE FROM ${ident(table)};`);
-			continue;
-		}
-		if (pkColumns.length === 0) {
-			if (!prune) continue;
-			statements.push(`DELETE FROM ${ident(table)};`);
-			statements.push(...insertStatements(table, rows, null));
-			continue;
-		}
-		statements.push(...insertStatements(table, rows, pkColumns));
-		if (prune) statements.push(pruneStatement(table, pkColumns, rows));
+		if (spec.rows.length === 0) continue;
+		const keys = spec.pkColumns.length > 0 ? spec.pkColumns : null;
+		statements.push(...insertStatements(spec.table, spec.rows, keys));
+		const where = prune ? pruneWhere(spec) : null;
+		if (where !== null)
+			statements.push(`DELETE FROM ${ident(spec.table)} WHERE ${where};`);
 	}
 	return statements.length ? `${statements.join("\n")}\n` : "";
-}
-
-export function describeSeed(
-	specs: TableSeedSpec[],
-	{ prune }: { prune: boolean },
-): Array<{ label: string; detail: string }> {
-	return specs.map(({ table, pkColumns, rows }) => {
-		const count = `${rows.length} row${rows.length === 1 ? "" : "s"}`;
-		if (rows.length === 0) {
-			return {
-				label: table,
-				detail: prune ? "all rows deleted" : "left alone",
-			};
-		}
-		if (pkColumns.length === 0) {
-			return {
-				label: table,
-				detail: prune
-					? `${count}; table emptied and refilled`
-					: "left alone: no primary key",
-			};
-		}
-		return {
-			label: table,
-			detail: prune
-				? `${count} upserted; every other row deleted`
-				: `${count} upserted; other rows kept`,
-		};
-	});
 }
 
 function tableToSpec(
@@ -253,57 +216,191 @@ export async function loadSeed(cwd: string): Promise<LoadedSeed | null> {
 	};
 }
 
-async function buildSeedSqlFromCwd(
-	cwd: string,
-	{ remote = false }: { remote?: boolean } = {},
-): Promise<string | null> {
-	const seed = await loadSeed(cwd);
-	if (seed === null) return null;
-	const sql = buildSeedSql(seed.specs, { prune: !remote || seed.prune });
-	return sql.length ? sql : null;
+export type SeedStore =
+	| { kind: "scratch"; scratch: string }
+	| { kind: "local" }
+	| { kind: "remote" };
+
+export interface SeedTablePlan {
+	table: string;
+	rows: number;
+	deletes: number;
 }
 
-export async function applySeed(
+export interface SeedPlan {
+	tables: SeedTablePlan[];
+	prune: boolean;
+	sql: string;
+}
+
+function assertDistinct(specs: TableSeedSpec[]): void {
+	const tables = new Set<string>();
+	for (const spec of specs) {
+		if (tables.has(spec.table))
+			throw new Error(
+				`src/schema/seed.ts seeds the table "${spec.table}" twice; give each table one seedTable()`,
+			);
+		tables.add(spec.table);
+		if (spec.pkColumns.length === 0) continue;
+		const keys = new Set<string>();
+		for (const row of spec.rows) {
+			const key = JSON.stringify(
+				spec.pkColumns.map((c) => String(cell(row, c))),
+			);
+			if (keys.has(key))
+				throw new Error(
+					`src/schema/seed.ts has two rows of "${spec.table}" with the key ${key}`,
+				);
+			keys.add(key);
+		}
+	}
+}
+
+function countDeletes(
 	cwd: string,
 	options: ResolvedDbOptions,
 	env: NodeJS.ProcessEnv,
-	opts: { remote: boolean; scratch?: string },
-): Promise<boolean> {
-	const sql = await buildSeedSqlFromCwd(cwd, { remote: opts.remote });
-	if (sql === null) return false;
-
+	store: SeedStore,
+	specs: TableSeedSpec[],
+): number[] {
+	const queries = specs.map((spec) => {
+		const where = pruneWhere(spec);
+		return where === null
+			? null
+			: `SELECT count(*) AS n FROM ${ident(spec.table)} WHERE ${where}`;
+	});
+	if (queries.every((q) => q === null)) return specs.map(() => 0);
 	if (options.dialect === "sqlite") {
-		if (opts.remote) {
-			throw new Error(
-				"`--remote` seeding is not supported for the sqlite dialect",
-			);
-		}
-		const { default: Database } = await import("better-sqlite3");
-		const db = new Database(sqliteFile(cwd, options, env, opts.scratch));
+		const file = sqliteFile(
+			cwd,
+			options,
+			env,
+			store.kind === "scratch" ? store.scratch : undefined,
+		);
+		if (!existsSync(file)) return specs.map(() => 0);
+		const db = openSqlite(file, { readonly: true });
 		try {
-			db.pragma(BUSY_TIMEOUT);
-			db.pragma(FOREIGN_KEYS);
-			db.transaction(() => db.exec(sql))();
+			return queries.map((q) =>
+				q === null ? 0 : (db.prepare<[], { n: number }>(q).get()?.n ?? 0),
+			);
 		} finally {
 			db.close();
 		}
-		return true;
 	}
-
-	const databaseName = options.databaseId;
-	if (!databaseName) {
-		throw new Error("Cannot seed: no databaseId configured");
-	}
-	const seedFile = join(DB_KIT_DIR, "seed.sql");
-	mkdirSync(join(cwd, DB_KIT_DIR), { recursive: true });
-	writeFileSync(join(cwd, seedFile), sql, "utf-8");
-	executeSqlFile(
-		cwd,
-		databaseName,
-		opts.remote ? "remote" : "local",
-		seedFile,
-		env,
-		opts.scratch,
+	return queries.map((q) =>
+		q === null
+			? 0
+			: Number(
+					queryD1(
+						cwd,
+						d1Name(options),
+						store.kind === "remote" ? "remote" : "local",
+						q,
+						env,
+						store.kind === "scratch" ? store.scratch : undefined,
+					)[0]?.n ?? 0,
+				),
 	);
-	return true;
+}
+
+function d1Name(options: ResolvedDbOptions): string {
+	if (!options.databaseId)
+		throw new Error("Cannot seed: no databaseId configured");
+	return options.databaseId;
+}
+
+/** The seed's effect on one store, read once: what each table receives and, when `prune` is asked, how many rows it would delete there. Null without `src/schema/seed.ts`. */
+export async function planSeed(
+	cwd: string,
+	options: ResolvedDbOptions,
+	env: NodeJS.ProcessEnv,
+	store: SeedStore,
+	{ prune }: { prune: boolean },
+): Promise<SeedPlan | null> {
+	if (options.dialect === "sqlite" && store.kind === "remote")
+		throw new Error(
+			"`--remote` seeding is not supported for the sqlite dialect",
+		);
+	const seed = await loadSeed(cwd);
+	if (seed === null) return null;
+	assertDistinct(seed.specs);
+	const fresh = store.kind === "scratch";
+	const keyless = seed.specs.filter(
+		(s) => s.pkColumns.length === 0 && s.rows.length > 0,
+	);
+	if (!fresh && keyless.length > 0)
+		throw new Error(
+			`Seeding ${keyless.map((s) => `"${s.table}"`).join(", ")} needs a primary key: without one a seed can only insert duplicates into a database that already holds rows`,
+		);
+	const pruning = prune && seed.prune;
+	const deletes = pruning
+		? countDeletes(cwd, options, env, store, seed.specs)
+		: seed.specs.map(() => 0);
+	return {
+		tables: seed.specs.map((spec, at) => ({
+			table: spec.table,
+			rows: spec.rows.length,
+			deletes: deletes[at] ?? 0,
+		})),
+		prune: pruning,
+		sql: buildSeedSql(seed.specs, { prune: pruning }),
+	};
+}
+
+export function describeSeedPlan(
+	plan: SeedPlan,
+): Array<{ label: string; detail: string }> {
+	return plan.tables.map(({ table, rows, deletes }) => {
+		const count = `${rows} row${rows === 1 ? "" : "s"} upserted`;
+		return {
+			label: table,
+			detail:
+				rows === 0
+					? "nothing seeded; existing rows kept"
+					: deletes > 0
+						? `${count}; ${deletes} other row${deletes === 1 ? "" : "s"} DELETED`
+						: `${count}; other rows kept`,
+		};
+	});
+}
+
+export function seedDeletes(plan: SeedPlan): number {
+	return plan.tables.reduce((sum, t) => sum + t.deletes, 0);
+}
+
+export async function executeSeed(
+	cwd: string,
+	options: ResolvedDbOptions,
+	env: NodeJS.ProcessEnv,
+	store: SeedStore,
+	plan: SeedPlan,
+): Promise<void> {
+	if (plan.sql === "") return;
+	const scratch = store.kind === "scratch" ? store.scratch : undefined;
+	if (options.dialect === "sqlite") {
+		const db = openSqlite(sqliteFile(cwd, options, env, scratch));
+		try {
+			db.pragma(BUSY_TIMEOUT);
+			db.pragma(FOREIGN_KEYS);
+			db.transaction(() => db.exec(plan.sql)).immediate();
+		} finally {
+			db.close();
+		}
+		return;
+	}
+	const dir = mkdtempSync(join(tmpdir(), "slotform-seed-"));
+	try {
+		const file = join(dir, "seed.sql");
+		writeFileSync(file, plan.sql, { encoding: "utf-8", mode: 0o600 });
+		executeSqlFile(
+			cwd,
+			d1Name(options),
+			store.kind === "remote" ? "remote" : "local",
+			file,
+			env,
+			scratch,
+		);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 }
