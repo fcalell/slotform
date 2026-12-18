@@ -12,6 +12,7 @@ import type { vite } from "@slotform/vite";
 import { generateServiceBarrel, hasServiceFiles } from "./node/barrel.ts";
 import { bundleServer } from "./node/bundle.ts";
 import { aggregateServer, bundleDir } from "./node/codegen.ts";
+import { builtServerReadiness } from "./node/readiness.ts";
 import { READY_LINE } from "./server/log.ts";
 import {
 	type BootEntry,
@@ -290,6 +291,12 @@ export const node = plugin("node", {
 					);
 				},
 			};
+		}),
+
+		api.slots.builtWorkerReadiness.contribute(async (ctx) => {
+			if ((await ctx.resolve(self.slots.serverBundleSource)) === null)
+				return undefined;
+			return () => builtServerReadiness({ cwd: ctx.cwd, env: ctx.env });
 		}),
 
 		screensSlots.serveTargets.contribute(async (ctx) => {

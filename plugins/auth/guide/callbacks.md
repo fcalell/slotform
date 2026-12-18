@@ -42,8 +42,10 @@ through it. `AuthCallbacks<Env>` types it with the worker's `Env`; bare `AuthCal
   server console instead. Anywhere else the server refuses to start and names each missing callback
   with the method that needs it (`the server is not ready:`, then one line per callback); on
   Cloudflare the worker answers every request with that refusal.
-- `slotform deploy` on Cloudflare builds the worker as it deploys it (`wrangler deploy --dry-run`),
-  runs it locally, reads what it lacks and stops before anything deploys, with the same names.
+- `slotform build` (and so `slotform deploy`) builds the worker as the target ships it, runs that
+  build, reads what it lacks and fails the build with the same names, so nothing deploys:
+  Cloudflare builds it with `wrangler deploy --dry-run` and runs it locally, Node bundles it as the
+  server bundle is built and runs it in a child process.
 - Import only `@slotform/auth/runtime` here, never the package root: the file is bundled
   into the worker, and the root drags in the plugin's Node-only codegen.
 - Key a `generateOTP` override on `type` as well as `email`: it runs for every code type.
@@ -98,5 +100,5 @@ Before writing one, check [sign-in](./sign-in.md): a flow every app needs is a s
 (`node_modules/@slotform/cli/guide/shortfall.md`).
 
 **Check:** `slotform generate`, then `pnpm check` passes, and under `pnpm dev` a sign-in code
-reaches `sendOTP`; while a required callback is missing, `slotform deploy` stops and the server
+reaches `sendOTP`; while a required callback is missing, `slotform build` stops and the server
 refuses to start outside dev, both naming it.

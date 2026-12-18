@@ -59,6 +59,8 @@ The worker's `env` is `process.env`, and `context.env` is untyped (`unknown`) in
 opens the port or starts a service, together with each plugin's readiness (a sign-in method whose
 delivery callback is missing): any problem stops the boot with one message listing them all
 (`slotform node: failed to start: the server is not ready: - Missing env var: AUTH_SECRET ...`).
+`slotform build` reads the same plugin readiness from a bundle of the worker and fails
+when a delivery callback is missing.
 
 What a production process needs, by the plugin that declares it (a renamed var, `fileVar`,
 `secretVar` or `appUrlVar`, replaces its default name):
