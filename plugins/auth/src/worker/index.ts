@@ -41,6 +41,7 @@ import {
 	type MemberAdapter,
 	membershipLoss,
 	publishAuthorityLoss,
+	stillAuthorized,
 } from "./authority.ts";
 import { callerSession } from "./caller.ts";
 import { devicePlugins } from "./devices.ts";
@@ -441,6 +442,17 @@ function buildAuth(
 	if (mcpSetup) plugins.push(...mcpSetup.plugins);
 
 	if (options.devices) plugins.push(...devicePlugins());
+
+	const tenancy = options.organization
+		? createTenancy(
+				db,
+				organizationRoles(options),
+				consumerMembership(options.scopes),
+			)
+		: null;
+	plugins.push(
+		stillAuthorized(tenancy ? (userId) => tenancy.organizations(userId) : null),
+	);
 
 	plugins.push(...(options.callbacks?.plugins ?? []));
 

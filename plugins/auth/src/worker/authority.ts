@@ -1,8 +1,18 @@
 import { channel } from "node:diagnostics_channel";
 import { defineRequestState } from "@better-auth/core/context";
-import { AUTHORITY_LOST_CHANNEL, type AuthorityLoss } from "@slotform/api/wire";
+import {
+	AUTHORITY_LOST_CHANNEL,
+	type AuthorityLoss,
+	STILL_AUTHORIZED_PATH,
+} from "@slotform/api/wire";
 import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import {
+	APIError,
+	createAuthEndpoint,
+	createAuthMiddleware,
+	getSessionFromCtx,
+	isAPIError,
+} from "better-auth/api";
 
 const lost = channel(AUTHORITY_LOST_CHANNEL);
 
@@ -80,6 +90,35 @@ export function membershipLoss(adapter: () => Promise<MemberAdapter>) {
 			for (const userId of await deletedMembers.get()) {
 				membershipEnded({ userId, organizationId: organization.id });
 			}
+		},
+	};
+}
+
+export function stillAuthorized(
+	organizations: ((userId: string) => Promise<{ id: string }[]>) | null,
+): BetterAuthPlugin {
+	return {
+		id: "still-authorized",
+		endpoints: {
+			stillAuthorized: createAuthEndpoint(
+				STILL_AUTHORIZED_PATH,
+				{ method: "GET" },
+				async (ctx) => {
+					const caller = await getSessionFromCtx(ctx, {
+						disableCookieCache: true,
+					});
+					if (!caller) throw new APIError("UNAUTHORIZED");
+					const active = (caller.session as { activeOrganizationId?: unknown })
+						.activeOrganizationId;
+					if (typeof active === "string" && organizations) {
+						const reachable = await organizations(caller.user.id);
+						if (!reachable.some((organization) => organization.id === active)) {
+							throw new APIError("FORBIDDEN");
+						}
+					}
+					return ctx.json(caller);
+				},
+			),
 		},
 	};
 }

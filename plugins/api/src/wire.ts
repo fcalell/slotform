@@ -72,3 +72,5 @@ export type AuthorityLoss =
 			readonly organizationId: string;
 	  }
 	| { readonly kind: "account"; readonly userId: string };
+
+export const STILL_AUTHORIZED_PATH = "/still-authorized";

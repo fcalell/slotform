@@ -1,3 +1,4 @@
+import { STILL_AUTHORIZED_PATH } from "@slotform/api/wire";
 import type { NodeWorker } from "./worker.ts";
 import type { ConnectionSession, HubCaller } from "./ws-hub.ts";
 
@@ -91,19 +92,10 @@ async function currentSession(
 		const body = await readJson(
 			worker,
 			env,
-			new URL(`${AUTH_PREFIX}/get-session?disableCookieCache=true`, base),
+			new URL(`${AUTH_PREFIX}${STILL_AUTHORIZED_PATH}`, base),
 			headers,
 		);
 		if (!body || !isRecord(body.user) || !isRecord(body.session)) return null;
-		if (typeof body.session.activeOrganizationId === "string") {
-			const member = await readJson(
-				worker,
-				env,
-				new URL(`${AUTH_PREFIX}/organization/get-active-member`, base),
-				headers,
-			);
-			if (member?.userId !== body.user.id) return null;
-		}
 		return { user: body.user, session: body.session };
 	} catch {
 		return null;
