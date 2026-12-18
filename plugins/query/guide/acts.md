@@ -29,6 +29,25 @@ rejection reads as an outcome too, but it is never retried.
   act's `done` and its sheet's close land on the screen the act changed. A stream read it meets
   restarts without holding the act.
 
+## A send in progress
+
+`useMutation(mutation, how)` is the send and `sent`, the latest send as a read: idle before it,
+waiting while it is in flight, failed with its refusal, and its result once it answered. Draw it as
+any read (`<QrCode value={mint.sent.at((m) => m.url)} />`, a Sheet's `read`), or observe it with
+`useQuery(send.sent)` (`status === "waiting"` while it is in flight, `data` its result). A frame's
+Try again sends the latest input again.
+
+- `how.key` follows the sends made under one key: a send under another key leaves `sent` idle, so a
+  view over one record or one attempt never draws another's send.
+- `how.once` sends a mutation that takes no input once for each `key` the hook renders with (a
+  code minted as a sheet opens), and `sent` waits from the first render with that key. With no
+  `key` it sends nothing. A caller change drops the send, and the hook sends again for the new caller.
+
+```tsx
+const mint = useMutation(api.devices.mint.mutation(), { key: attempt, once: true }).sent;
+<QrCode value={mint.at((m) => m.url)} label="A code that adds a device" />
+```
+
 In dev, `QueryProvider` checks the two ways an act goes unseen with `console.error`: a mutation an
 `onAct` started that returned no promise (the act would read as done at once), and a mutation that
 failed with nothing drawing it within a tick.

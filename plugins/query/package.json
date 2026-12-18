@@ -51,6 +51,10 @@
 			"types": "./dist/preload.d.ts",
 			"default": "./dist/preload.js"
 		},
+		"./send": {
+			"types": "./dist/send.d.ts",
+			"default": "./dist/send.js"
+		},
 		"./net": "./src/ui/net.ts"
 	},
 	"files": [

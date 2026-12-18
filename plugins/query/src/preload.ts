@@ -15,6 +15,7 @@ function start(
 		const options = queryOptionsOf(r);
 		if (
 			r.kind === "stream" ||
+			r.kind === "send" ||
 			options.meta?.lifetime === "observed" ||
 			options.queryFn === skipToken ||
 			options.enabled === false
