@@ -257,7 +257,11 @@ function webApp(): Project {
 	return {
 		extends: "@slotform/typescript-config/web-vite.json",
 		compilerOptions: {},
-		include: ["src", `${GENERATED_DIR}/routes.d.ts`],
+		include: [
+			"src",
+			`${GENERATED_DIR}/routes.d.ts`,
+			`${GENERATED_DIR}/vite-env.d.ts`,
+		],
 	};
 }
 
