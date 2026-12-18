@@ -80,6 +80,7 @@ function assertDialectTarget(
 }
 
 const APPLY_DESTRUCTIVE = "Apply this destructive change?";
+const WRITE_DESTRUCTIVE = "Write this migration?";
 
 const ENV_FLAG = {
 	type: "string" as const,
@@ -201,7 +202,7 @@ export const db = plugin("db", {
 					ctx.cwd,
 					ctx.options,
 					ctx.env,
-					(plan) => approveDestructive(ctx, plan, flags.approve),
+					(plan) => approvePlan(ctx, plan, flags.approve, WRITE_DESTRUCTIVE),
 					{ custom, name },
 				);
 				if (migrations === null) {
