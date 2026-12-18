@@ -434,7 +434,6 @@ export const expo = plugin("expo", {
 		api.slots.nativeScheme.contribute(() => deepLinkScheme(self)),
 
 		api.slots.devCorsOrigins.contribute(async (ctx) => {
-			if (ctx.app.origins !== undefined) return undefined;
 			const port = await ctx.resolve(self.slots.devServerPort);
 			return `http://localhost:${port}`;
 		}),

@@ -37,7 +37,10 @@ export default defineConfig({
 - `domain` (required): the production origins, `https://<domain>` and `https://app.<domain>`, and
   the URLs auth builds.
 - `origins` (optional): replaces the derived CORS allow-list. A local origin in it (`localhost`,
-  `127.0.0.1`, `*.localhost`) counts only in dev, unless the deploy target itself is local.
+  `127.0.0.1`, `*.localhost`) counts only in dev, unless the deploy target itself is local. The
+  dev servers' own origins (`vite({ port })`, Expo's web port) are trusted in dev either way, so
+  `slotform dev` never serves a page its server refuses; two dev processes on one port stop
+  `slotform dev` before anything starts.
 
 Anything one plugin alone reads is that plugin's option, never a field of `app`: the page title
 is `react({ title })`, the API prefix `api({ prefix })`, the deep-link scheme `expo({ scheme })`.

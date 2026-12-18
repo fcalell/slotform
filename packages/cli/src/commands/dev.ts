@@ -3,12 +3,12 @@ import { basename, dirname, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { intro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
-
 import {
 	createScreenView,
 	createStreamView,
 	type DevView,
 } from "../lib/dev-view.ts";
+import { SlotformError } from "../lib/errors.ts";
 import { type SupervisedProcess, supervise } from "../lib/proc.ts";
 import { loadProject } from "../lib/project.ts";
 import type { LogContext } from "../lib/slots.ts";
@@ -144,6 +144,19 @@ export async function dev(options: DevOptions): Promise<void> {
 			graph.resolve(cliSlots.devSetup),
 			graph.resolve(cliSlots.devWatchers),
 		]);
+
+		const claimed = new Map<number, string>();
+		for (const spec of processes) {
+			if (spec.defaultPort === undefined) continue;
+			const holder = claimed.get(spec.defaultPort);
+			if (holder !== undefined) {
+				throw new SlotformError(
+					`${holder} and ${spec.name} both listen on port ${spec.defaultPort}: give one of them another port in slotform.config.ts.`,
+					"DEV_PORT_TAKEN",
+				);
+			}
+			claimed.set(spec.defaultPort, spec.name);
+		}
 
 		for (const task of setup) {
 			log.step(`Setup: ${task.name}`);
