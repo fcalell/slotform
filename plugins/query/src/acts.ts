@@ -104,20 +104,24 @@ export function watchActs(cache: MutationCache): () => void {
 	});
 }
 
-export function whenSettled(
+export function whenReconciled(
 	cache: QueryCache,
 	reads: readonly Read<unknown>[],
+	since: number,
 ): Promise<void> {
 	const watching = reads.filter((r) => r.kind !== "stream");
-	const busy = () =>
+	const open = () =>
 		watching.some((r) => {
 			const query = cache.find({ queryKey: r.options.queryKey, exact: true });
-			return query !== undefined && query.state.fetchStatus !== "idle";
+			if (!query) return false;
+			const { fetchStatus, dataUpdatedAt, errorUpdatedAt } = query.state;
+			if (fetchStatus !== "idle") return true;
+			return errorUpdatedAt >= since && errorUpdatedAt > dataUpdatedAt;
 		});
-	if (!busy()) return Promise.resolve();
+	if (!open()) return Promise.resolve();
 	return new Promise((resolve) => {
 		const stop = cache.subscribe(() => {
-			if (busy()) return;
+			if (open()) return;
 			stop();
 			resolve();
 		});

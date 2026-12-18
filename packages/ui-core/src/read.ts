@@ -1,36 +1,22 @@
-import type {
-	QueryObserverResult,
-	UseInfiniteQueryOptions,
-	UseQueryOptions,
-} from "@tanstack/react-query";
 import { isPlain, stable } from "./plain.ts";
 import { createStore } from "./store.ts";
 import type { Words } from "./tokens.ts";
 
-// biome-ignore-start lint/suspicious/noExplicitAny: a read of any output is one options type (variance)
-/** A read's TanStack options: a pages read's are infinite-query options, tagged `_type: "infinite"`. */
-export type ReadOptions =
-	| UseQueryOptions<any, any, any, any>
-	| (UseInfiniteQueryOptions<any, any, any, any, any> & { _type: "infinite" });
-// biome-ignore-end lint/suspicious/noExplicitAny: ReadOptions ends
+/** A read's options as its binding made them: their key is the read's identity, the rest only the binding reads. */
+export interface ReadOptions {
+	readonly queryKey: readonly unknown[];
+}
 
-/** Whether a read's options are a pages read's infinite-query options. */
-export const isPagesOptions = <O extends object>(
-	options: O,
-): options is Extract<O, { getNextPageParam: unknown }> =>
-	"getNextPageParam" in options;
-
-/** What a read's query answers, as TanStack Query observes it. */
-export type ReadAnswer = Pick<
-	QueryObserverResult<unknown, unknown>,
-	| "status"
-	| "fetchStatus"
-	| "isEnabled"
-	| "isPlaceholderData"
-	| "isRefetchError"
-	| "error"
-	| "data"
->;
+/** What a read answers as the binding observes it. */
+export interface ReadAnswer {
+	status: "pending" | "error" | "success";
+	fetchStatus: "fetching" | "paused" | "idle";
+	isEnabled: boolean;
+	isPlaceholderData: boolean;
+	isRefetchError: boolean;
+	error: unknown;
+	data: unknown;
+}
 
 export type ReadResult = Omit<ReadAnswer, "data"> & {
 	hasNextPage?: boolean;

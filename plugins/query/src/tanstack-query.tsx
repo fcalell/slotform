@@ -28,16 +28,18 @@ import {
 	refusal,
 	retries,
 	watchActs,
-	whenSettled,
+	whenReconciled,
 } from "@slotform/query/acts";
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
 	extendWindow,
 	isStreamQuery,
+	observedOptions,
+	pagesOptionsOf,
+	queryOptionsOf,
 	retryOnce,
 	watchUnheld,
-	withHold,
 	withRead,
 } from "@slotform/query/read";
 import { scoped as scopedBy, withScope } from "@slotform/query/scope";
@@ -48,15 +50,23 @@ import {
 	type QueryOf,
 	type Read,
 	type Selection,
+	type WindowState,
 } from "@slotform/ui-core/read";
 import type { ScopeIds } from "@slotform/ui-core/scope";
 import {
+	keepPreviousData,
 	MutationCache,
 	QueryClient,
 	type QueryClientConfig,
 	QueryClientProvider,
 	type SkipToken,
+	skipToken,
+	type UseMutationOptions,
+	type UseQueryOptions,
+	useInfiniteQuery,
+	useMutation,
 	useQueries,
+	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -76,7 +86,6 @@ declare module "@tanstack/react-query" {
 	interface Register {
 		queryMeta: {
 			reads?: readonly EntityName[];
-			hold?: (elapsed: number) => number;
 			reach?: Reach;
 		} & Record<string, unknown>;
 	}
@@ -171,8 +180,43 @@ export function scoped<U extends object>(utils: U, scope: ScopeIds): U {
 	return scopedBy(utils, scope, SCHEMA);
 }
 
+const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
+	queryKey: ["slotform", "window", "idle"],
+	queryFn: skipToken,
+};
+
 function readPort(client: QueryClient): ReadPort {
 	return {
+		useReads(observed, combine) {
+			return useQueries({ queries: observed.map(observedOptions), combine });
+		},
+		useWindowState(read) {
+			const query = useQuery({
+				...(read ? queryOptionsOf(read) : IDLE),
+				enabled: false,
+				placeholderData: keepPreviousData,
+			});
+			return {
+				state: query.data as WindowState | undefined,
+				kept: query.isPlaceholderData,
+			};
+		},
+		useNextPage(read) {
+			const query = useInfiniteQuery({
+				...pagesOptionsOf(read),
+				enabled: false,
+			});
+			return {
+				next: query.hasNextPage,
+				fetching: query.isFetchingNextPage,
+				failed: query.isFetchNextPageError,
+				fetch: () => query.fetchNextPage(),
+			};
+		},
+		useSend<I, O>(options: object | undefined) {
+			return useMutation((options ?? {}) as UseMutationOptions<O, Error, I>)
+				.mutateAsync;
+		},
 		fetchingNext(read) {
 			return (
 				client.getQueryCache().find({ queryKey: read.options.queryKey })?.state
@@ -191,8 +235,8 @@ function readPort(client: QueryClient): ReadPort {
 		extend(read) {
 			return extendWindow(client, read);
 		},
-		settled(reads) {
-			return whenSettled(client.getQueryCache(), reads);
+		reconciled(reads, since) {
+			return whenReconciled(client.getQueryCache(), reads, since);
 		},
 		act(onAct) {
 			return heldAct(client.getMutationCache(), onAct);
@@ -222,14 +266,11 @@ function readPort(client: QueryClient): ReadPort {
 export interface QueryProviderProps {
 	client?: QueryClient;
 	listen?: QueryListeners;
-	hold?: (elapsed: number) => number;
 	children: ReactNode;
 }
 
 export function QueryProvider(props: QueryProviderProps) {
-	const [client] = useState(() =>
-		withHold(props.client ?? createQueryClient(), props.hold),
-	);
+	const [client] = useState(() => props.client ?? createQueryClient());
 	const [port] = useState(() => readPort(client));
 	const { listen } = props;
 	useEffect(() => (listen ? listenQueries(listen) : undefined), [listen]);
@@ -257,7 +298,7 @@ export function useRead<T>(selection: Selection<T>): T | undefined {
 		[plan],
 	);
 	return useQueries({
-		queries: plan.reads.map((r) => r.options),
+		queries: plan.reads.map(queryOptionsOf),
 		combine,
 	});
 }

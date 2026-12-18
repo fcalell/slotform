@@ -59,10 +59,13 @@ const draft = useDraft(notify, (error) =>
   onChange={(e) => draft.change(e.target.checked, () => save.mutateAsync({ notify: e.target.checked }))} />
 ```
 
-While a save pends the draft holds `next`. Each change supersedes the one before and only the
-latest's outcome counts: resolved, the hold waits for the refetch the write started, then follows
-its datum unless it was edited since; rejected, it falls back to the datum and `failed` hears the
-error. `change` returns the save's promise (never rejecting, since `failed` draws the
+While a save pends the draft holds `next`, and each change is its own intent over the ones before.
+The draft shows the newest intent still standing. A save that resolves stands until its datum's
+read is reconciled with it (the refetch the write started answered), then it and every older
+intent give way to the datum; when that refetch fails the write still stands, so the intent waits
+for the read's next answer rather than showing the stale value. A save that rejects removes its own
+intent alone, so a newer edit stays drawn, and `failed` hears the error only when no change came
+after it. `change` returns the save's promise (never rejecting, since `failed` draws the
 rejection), so an act that saves again holds the attempt. The web controls handle all of
 this: hand one the promise from `onChange`, or from `onCommit` for an `Input` or
 `Slider`. A form field hosts its control's save: the field holds the draft and a refusal draws in

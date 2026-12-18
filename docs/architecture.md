@@ -14,7 +14,7 @@ Expo generates app configuration, route types and an entry when routing is enabl
 
 The route resolves scope identifiers. Generated procedure metadata tells the binding which identity to add to a call. Keeping that identity in the input also keeps it in the cache key. Calls outside the boundary need explicit scope. A visible route or a cache hit is not a server authorization check.
 
-The current UI core React hooks observe TanStack Query directly. The query provider supplies the client and plain runtime functions, not hooks passed around as values. This avoids a second observer contract, but replacing the observer would affect UI core. Dependency metadata drives refresh. A derived selection is a projection, not a separate source of truth. The [operation design](design/operations.md) describes the target consumer boundary, not the current export surface.
+UI core knows no query library. Its React hooks observe reads through the port the query provider supplies: plain runtime functions and four hooks (`useReads`, `useWindowState`, `useNextPage`, `useSend`) that the binding implements over TanStack Query. A read's options are opaque to UI core beyond their key, so replacing the observer touches the binding alone; the cost is that the port is the one observer contract both sides keep. Dependency metadata drives refresh. A derived selection is a projection, not a separate source of truth. The [operation design](design/operations.md) describes the target consumer boundary, not the current export surface.
 
 ## UI ownership
 
