@@ -36,6 +36,8 @@ The body is a two-column grid: every `Section` and `Form` in it passes the colum
 
 Width follows content: a `Table`, a line `Diff`, a code block, a `Canvas`, a `BarChart` and a `Gallery` mark themselves `data-wide` and span the body, while definition rows, forms and prose keep the reading width. A place's Pane standing alone, with no record's Pane beside it, lifts the reading width: its `Section`s, `Toolbar` and everything else in its body span the body, and only `Prose` and its `description`, which mark themselves `data-measure`, keep the reading width. A record's Pane keeps the reading width alone or not. Widths are `node_modules/@slotform/ui-core/guide/face-panes.md#widths`.
 
+Where a record's Pane stands alone below `tablet`, the place's Pane is hidden, not unmounted, so its filters, search and draft stand as they were. When it is shown again (Back, or a widening), the row the record was opened from, by its record id, stands at the offset it was opened from and takes focus if focus left with the record.
+
 ## The place's intro
 
 A place's Pane given `description` opens its body with it, a sentence under the bar in the body size and the meta ink, before its first Section, standing over the empty shape too; while its read waits it paints a sentence's line, and an empty or ended one draws nothing.

@@ -5,6 +5,7 @@ import type {
 	OptionGroup,
 	OptionPick,
 } from "./descriptors.ts";
+import type { ChoiceSegment } from "./picker.ts";
 import type { RosterEntry } from "./shared.ts";
 import { matrix } from "./shared.ts";
 
@@ -35,31 +36,69 @@ export interface EitherPick<V extends string | null = string> {
 	placeholder?: string;
 }
 
-export type RuleValue<V extends string | null = string> =
-	| {
-			/** A pick of one option. */
-			pick: OptionPick<V>;
-			/** Not with `pick`. */
-			picks?: never;
-			/** Not with `pick`. */
-			either?: never;
-	  }
-	| {
-			/** A pick of several options. */
-			picks: MultiPick<V>;
-			/** Not with `picks`. */
-			pick?: never;
-			/** Not with `picks`. */
-			either?: never;
-	  }
-	| {
-			/** A picked option or a typed value in one cell. */
-			either: EitherPick<V>;
-			/** Not with `either`. */
-			pick?: never;
-			/** Not with `either`. */
-			picks?: never;
-	  };
+/** A rule's term that is on or off, a switch after its label. */
+export interface SwitchTerm {
+	/** What it turns on (a short phrase; truncates), drawn before the switch and naming it. */
+	label: string;
+	/** Whether it is on. */
+	checked: boolean;
+	/** Hears the next value when the viewer flips it. */
+	onChange: (checked: boolean) => unknown;
+}
+
+/** A rule's term that is a number along a range, a slider under its label and value. */
+export interface SliderTerm {
+	/** What the number is (a short phrase; truncates), drawn over the track and naming its thumb. */
+	label: string;
+	/** The value, between `min` and `max`. */
+	value: number;
+	/** Hears each value the viewer moves it to. */
+	onChange: (value: number) => void;
+	/** Hears the value the viewer lets go of the thumb on. */
+	onCommit?: (value: number) => unknown;
+	/** The value at the track's start. */
+	min: number;
+	/** The value at the track's end. */
+	max: number;
+	/** The distance between two values it can take; 1 unless set. */
+	step?: number;
+	/** An Intl unit identifier (`minute`, `percent`), formatted after the value in the viewer's locale. */
+	unit?: string;
+}
+
+/** A rule's term that is one of a few choices, all in view as a radio group. */
+export interface ChoiceTerm<V extends string = string> {
+	/** What is chosen, the group's name (a short phrase; read aloud). */
+	label: string;
+	/** The choices in order, each a word up to the short measure. */
+	options: readonly ChoiceSegment<V>[];
+	/** The chosen choice's value. */
+	value: NoInfer<V>;
+	/** Hears the chosen value. */
+	onChange: (value: NoInfer<V>) => unknown;
+}
+
+interface TermKinds<V extends string | null> {
+	/** A pick of one option. */
+	pick: OptionPick<V>;
+	/** A pick of several options. */
+	picks: MultiPick<V>;
+	/** A picked option or a typed value in one cell. */
+	either: EitherPick<V>;
+	/** On or off. */
+	on: SwitchTerm;
+	/** A number along a range. */
+	amount: SliderTerm;
+	/** One of a few choices, all in view. */
+	choice: ChoiceTerm<NonNullable<V>>;
+}
+
+type OneOf<T> = {
+	[K in keyof T]: Pick<T, K> & { [O in Exclude<keyof T, K>]?: never };
+}[keyof T];
+
+/** A rule's value term: exactly one of `pick`, `picks`, `either`, `on`, `amount` or `choice`. */
+export type RuleValue<V extends string | null = string> = OneOf<TermKinds<V>>;
 
 export type RuleTerms<V extends string | null = string> =
 	| {
@@ -88,6 +127,8 @@ export interface Rule<V extends string | null = string> {
 	terms: RuleTerms<V>;
 	/** Draws the row's remove act and runs when it is pressed; leave it off for a rule that cannot be removed. */
 	onRemove?: () => void;
+	/** What is wrong with the rule as it stands (a sentence; wraps): drawn under its row, and read with the row's terms, until the rule is corrected. */
+	error?: string;
 }
 
 const RULE_ARROW = matrix({

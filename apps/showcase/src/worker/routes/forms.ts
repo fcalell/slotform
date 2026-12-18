@@ -35,6 +35,17 @@ export const forms = {
 		)
 		.run(() => ({ id: "alert-1" })),
 
+	connect: mutation({ expose: { client: true }, writes: ["forms"] })
+		.input(
+			z.object({
+				workspaceId: z.string(),
+				provider: z.enum(["github", "gitlab"]),
+				repo: z.string().min(1),
+				token: z.string().min(1),
+			}),
+		)
+		.run(() => ({ id: "connection-1" })),
+
 	rename: mutation({ expose: { client: true }, writes: ["forms"] })
 		.input(z.object({ workspaceId: z.string(), name: z.string().min(1) }))
 		.run(() => ({ id: "workspace-1" })),

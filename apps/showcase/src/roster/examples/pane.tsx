@@ -2,8 +2,10 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { type Row, Section } from "@slotform/react-ui/components/section";
 import { Panes } from "@slotform/react-ui/components/shell";
 import type { State } from "@slotform/ui-core/roster";
+import { expect, screen, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
-import { readIn } from "../reads.ts";
+import { hostOf, tabTo } from "../host.ts";
+import { never, readIn } from "../reads.ts";
 
 interface Deploy {
 	message: string;
@@ -121,7 +123,80 @@ const deploy = (state: State) => {
 	);
 };
 
+const folding = () => (
+	<Panes title="Deploys">
+		<Pane
+			title="Fix the cart totals"
+			record={{ facts: [{ tone: "done", label: "Ready" }, "Production"] }}
+			acts={[
+				{ key: "refresh", icon: "RefreshCw", label: "Refresh", onAct: never },
+				{ key: "graph", icon: "Network", label: "Graph", onAct: () => {} },
+				{
+					key: "redeploy",
+					primary: true,
+					icon: "RotateCw",
+					label: "Redeploy",
+					onAct: () => {},
+				},
+			]}
+			more={[{ label: "Copy URL", onAct: () => {} }]}
+		>
+			<Section items={PROJECTS} />
+		</Pane>
+	</Panes>
+);
+
 export const examples = {
+	folding: {
+		pending: {
+			render: folding,
+			play: async ({ canvas, loaded, userEvent }) => {
+				const host = hostOf(loaded);
+				await host.width(1920);
+				const more = () => canvas.getByRole("button", { name: "More" });
+				await tabTo(host, more());
+				await host.key("Enter");
+				await screen.findByRole("menuitem", { name: "Copy URL" });
+				await host.key("ArrowDown");
+				await host.key("Escape");
+				await waitFor(() => expect(more()).toHaveFocus());
+				await expect(screen.queryByRole("menu")).toBeNull();
+				await userEvent.click(canvas.getByRole("button", { name: "Refresh" }));
+				await waitFor(() =>
+					expect(
+						canvas.getByRole("button", { name: "Refresh" }),
+					).toHaveAttribute("aria-busy", "true"),
+				);
+				for (const width of [320, 1920, 320, 1920]) {
+					await host.width(width);
+					if (width === 320) {
+						await waitFor(() =>
+							expect(
+								canvas.queryByRole("button", { name: "Refresh" }),
+							).toBeNull(),
+						);
+						await expect(more()).toHaveAttribute("aria-busy", "true");
+						await tabTo(host, more());
+						await host.key("Enter");
+						await expect(screen.queryByRole("dialog")).toBeNull();
+					} else {
+						await waitFor(() =>
+							expect(
+								canvas.getByRole("button", { name: "Refresh" }),
+							).toHaveAttribute("aria-busy", "true"),
+						);
+						await expect(more()).not.toHaveAttribute("aria-busy");
+					}
+					await expect(
+						canvas.getAllByRole("button", { name: "Redeploy" }),
+					).toHaveLength(1);
+					await expect(
+						canvas.getByRole("button", { name: "Redeploy" }),
+					).toHaveAttribute("aria-disabled", "true");
+				}
+			},
+		},
+	},
 	projects: {
 		rest: () => projects("rest"),
 		loading: () => projects("loading"),

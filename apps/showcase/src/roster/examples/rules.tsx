@@ -1,6 +1,9 @@
 import { Rules } from "@slotform/react-ui/components/rules";
 import type { Rule } from "@slotform/ui-core/descriptors";
+import { useState } from "react";
+import { expect, within } from "storybook/test";
 import type { Examples } from "../example.ts";
+import { axNode, hostOf, type PlayContext } from "../host.ts";
 
 const TEAMS = [
 	{ value: "platform", label: "acme/platform" },
@@ -143,6 +146,143 @@ const ALERTS: Rule[] = [
 	},
 ];
 
+function Mapped() {
+	const [contractors, setContractors] = useState("admin");
+	const [platform, setPlatform] = useState("admin");
+	const rule = (
+		id: string,
+		team: string,
+		role: string,
+		onRole: (role: string) => void,
+	): Rule => ({
+		id,
+		terms: {
+			from: {
+				pick: {
+					label: "GitHub team",
+					options: TEAMS,
+					value: team,
+					onChange: () => {},
+				},
+			},
+			to: {
+				pick: {
+					label: "Role",
+					options: ROLES,
+					value: role,
+					onChange: onRole,
+				},
+			},
+		},
+		onRemove: () => {},
+		error:
+			team === "contractors" && role === "admin"
+				? "A contractors team can't map to Admin."
+				: undefined,
+	});
+	return (
+		<Rules
+			rules={[
+				rule("platform", "platform", platform, setPlatform),
+				rule("contractors", "contractors", contractors, setContractors),
+			]}
+			add={{ label: "Map a team", onAct: () => {} }}
+		/>
+	);
+}
+
+function Routing() {
+	const [severity, setSeverity] = useState(3);
+	const [paged, setPaged] = useState(true);
+	const [hours, setHours] = useState("business");
+	const field = (value: string) => ({
+		label: "Field",
+		options: [
+			{ value: "severity", label: "Severity" },
+			{ value: "page", label: "Page" },
+			{ value: "window", label: "Window" },
+		],
+		value,
+		onChange: () => {},
+	});
+	return (
+		<Rules
+			rules={[
+				{
+					id: "severity",
+					terms: {
+						field: field("severity"),
+						operator: "at least",
+						value: {
+							amount: {
+								label: "Severity",
+								value: severity,
+								onChange: setSeverity,
+								min: 1,
+								max: 5,
+							},
+						},
+					},
+					onRemove: () => {},
+				},
+				{
+					id: "page",
+					terms: {
+						field: field("page"),
+						operator: "is",
+						value: {
+							on: { label: "Page on call", checked: paged, onChange: setPaged },
+						},
+					},
+					onRemove: () => {},
+				},
+				{
+					id: "window",
+					terms: {
+						field: field("window"),
+						operator: "is",
+						value: {
+							choice: {
+								label: "Window",
+								options: [
+									{ value: "business", label: "Business hours" },
+									{ value: "always", label: "Always" },
+								],
+								value: hours,
+								onChange: setHours,
+							},
+						},
+					},
+				},
+			]}
+			add={{ label: "Add a condition", onAct: () => {} }}
+		/>
+	);
+}
+
+async function rowsHold(
+	{ canvas, loaded }: PlayContext,
+	check: () => Promise<void>,
+) {
+	const host = hostOf(loaded);
+	const wide = innerWidth;
+	const across = wide >= 768 ? 320 : 1920;
+	const order = () =>
+		canvas
+			.getAllByRole("group")
+			.map((group) => group.getAttribute("aria-label"));
+	const before = order();
+	for (const width of [wide, across, wide, across, wide]) {
+		await host.width(width);
+		await expect(order()).toEqual(before);
+		for (const group of canvas.getAllByRole("group")) {
+			const remove = within(group).queryByRole("button", { name: /^Remove/ });
+			if (remove) await expect(group.contains(remove)).toBe(true);
+		}
+		await check();
+	}
+}
+
 export const examples = {
 	teamRoles: {
 		rest: () => (
@@ -159,5 +299,54 @@ export const examples = {
 				add={{ label: "Add a condition", onAct: () => {} }}
 			/>
 		),
+	},
+	teamRolesInvalid: {
+		error: {
+			render: () => <Mapped />,
+			play: async (context) => {
+				const host = hostOf(context.loaded);
+				await rowsHold(context, async () => {
+					const group = context.canvas.getByRole("group", {
+						name: /^GitHub team, acme\/contractors/,
+					});
+					await expect(group).toHaveAccessibleDescription(
+						"A contractors team can't map to Admin.",
+					);
+					await expect(
+						within(group).getByRole("button", { name: /^Role/ }),
+					).toHaveTextContent("Admin");
+					await axNode(host, "group", /^GitHub team, acme\/contractors/);
+				});
+			},
+		},
+	},
+	routing: {
+		rest: {
+			render: () => <Routing />,
+			play: async (context) => {
+				const host = hostOf(context.loaded);
+				const { canvas, userEvent } = context;
+				await userEvent.click(canvas.getByRole("radio", { name: "Always" }));
+				await userEvent.click(
+					canvas.getByRole("switch", { name: "Page on call" }),
+				);
+				const thumb = canvas.getByRole("slider", { name: "Severity" });
+				thumb.focus();
+				await host.key("ArrowRight");
+				await rowsHold(context, async () => {
+					await expect(
+						canvas.getByRole("slider", { name: "Severity" }),
+					).toHaveValue(4);
+					await expect(
+						canvas.getByRole("switch", { name: "Page on call" }),
+					).not.toBeChecked();
+					await expect(
+						canvas.getByRole("radio", { name: "Always" }),
+					).toBeChecked();
+					await axNode(host, "radiogroup", "Window");
+					await axNode(host, "slider", "Severity");
+				});
+			},
+		},
 	},
 } satisfies Examples;

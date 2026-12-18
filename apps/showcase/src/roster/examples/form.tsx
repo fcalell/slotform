@@ -2,8 +2,10 @@ import { Form } from "@slotform/react-ui/components/form";
 import type { Option } from "@slotform/ui-core/descriptors";
 import type { FieldOption, FieldOptionGroup } from "@slotform/ui-core/form";
 import type { State } from "@slotform/ui-core/roster";
+import { expect, waitFor } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
+import { hostOf } from "../host.ts";
 import { never, readIn } from "../reads.ts";
 
 interface Workspace {
@@ -155,6 +157,42 @@ const notifications = (state: State) => (
 	/>
 );
 
+const REPOS = {
+	github: [
+		{ value: "acme/web", label: "acme/web" },
+		{ value: "acme/api", label: "acme/api" },
+	],
+	gitlab: [{ value: "acme/infra", label: "acme/infra" }],
+};
+
+const TOKEN = "glpat-never-echoed-4417";
+
+const connect = () => (
+	<>
+		<Form
+			act={api.forms.connect.mutation()}
+			given={{ workspaceId: "acme" }}
+			values={{ provider: "github" }}
+			fields={{
+				provider: { label: "Provider", control: "segments" },
+				repo: {
+					label: "Repository",
+					options: (draft) => REPOS[draft.provider ?? "github"],
+				},
+				token: { label: "Access token", control: "secret" },
+			}}
+			submit={{ label: "Connect", done: "Connected" }}
+		/>
+		<Form
+			act={api.forms.rename.mutation()}
+			given={{ workspaceId: "acme" }}
+			values={{ name: "Acme" }}
+			fields={{ name: { label: "Workspace name" } }}
+			submit={{ label: "Rename", done: "Renamed" }}
+		/>
+	</>
+);
+
 export const examples = {
 	createKey: {
 		rest: () => (
@@ -210,6 +248,50 @@ export const examples = {
 				await userEvent.click(
 					await canvas.findByRole("button", { name: "Send request" }),
 				);
+			},
+		},
+	},
+	connect: {
+		error: {
+			render: connect,
+			play: async ({ canvas, canvasElement, loaded, userEvent }) => {
+				const host = hostOf(loaded);
+				const name = await canvas.findByRole("textbox", {
+					name: "Workspace name",
+				});
+				await userEvent.clear(name);
+				await userEvent.type(name, "Acme Labs");
+				await userEvent.click(
+					canvas.getByRole("button", { name: /^Repository/ }),
+				);
+				await userEvent.click(
+					await canvas.findByRole("option", { name: "acme/web" }),
+				);
+				const token = canvas.getByLabelText("Access token");
+				await userEvent.type(token, TOKEN);
+				await userEvent.click(canvas.getByRole("radio", { name: /gitlab/i }));
+				const repo = canvas.getByRole("button", { name: /^Repository/ });
+				await waitFor(() => expect(repo).not.toHaveTextContent("acme/web"));
+				await userEvent.click(canvas.getByRole("button", { name: "Connect" }));
+				await waitFor(() =>
+					expect(
+						canvas.getByRole("button", { name: /^Repository/ }),
+					).toHaveFocus(),
+				);
+				await expect(
+					canvas.getByRole("button", { name: /^Repository/ }),
+				).toHaveAttribute("aria-invalid", "true");
+				await expect(token).toHaveAttribute("type", "password");
+				await expect(token).toHaveValue(TOKEN);
+				await expect(canvasElement.textContent).not.toContain(TOKEN);
+				for (const node of await host.ax())
+					await expect(
+						`${node.name} ${node.description} ${node.value}`,
+					).not.toContain(TOKEN);
+				await expect(name).toHaveValue("Acme Labs");
+				await expect(
+					canvas.getByRole("button", { name: "Rename" }),
+				).toBeEnabled();
 			},
 		},
 	},

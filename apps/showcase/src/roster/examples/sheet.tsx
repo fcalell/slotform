@@ -9,7 +9,7 @@ import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import { expect, screen, waitFor, within } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
-import { hostOf } from "../host.ts";
+import { axNode, hostOf } from "../host.ts";
 import { readIn } from "../reads.ts";
 
 const PLACES: PlaceSpec[] = [
@@ -233,6 +233,61 @@ export const examples = {
 		},
 	},
 	invite: {
+		active: {
+			render: () => invite("jonas.becker@acme.app"),
+			play: async ({ loaded, userEvent }) => {
+				const host = hostOf(loaded);
+				const name = "Invite members";
+				const dialog = await screen.findByRole("dialog", { name });
+				const email = within(dialog).getByRole("textbox", { name: "Email" });
+				await userEvent.clear(email);
+				await userEvent.type(email, "mei.tanaka@acme.app");
+				const role = within(dialog).getByRole("button", { name: /^Role/ });
+				await userEvent.click(role);
+				await screen.findByRole("option", { name: /^Viewer/ });
+				const turns: [number, number, Parameters<typeof host.media>[0]][] = [
+					[390, 844, {}],
+					[844, 390, {}],
+					[390, 844, { forcedColors: true }],
+					[480, 270, {}],
+					[1920, 1080, { fullMotion: true }],
+				];
+				for (const [width, height, media] of turns) {
+					await host.size(width, height);
+					await host.media(media);
+					const option = await screen.findByRole("option", { name: /^Viewer/ });
+					await waitFor(() =>
+						expect(
+							option
+								.closest("[role=listbox], [role=dialog]")
+								?.contains(document.activeElement),
+						).toBe(true),
+					);
+					await expect(
+						screen.getByRole("dialog", { name }).querySelector("input"),
+					).toHaveValue("mei.tanaka@acme.app");
+					await axNode(host, "dialog", name);
+					await expect(
+						document.documentElement.scrollWidth,
+					).toBeLessThanOrEqual(innerWidth);
+				}
+				await host.key("Escape");
+				await waitFor(() =>
+					expect(screen.queryByRole("option", { name: /^Viewer/ })).toBeNull(),
+				);
+				const kept = screen.getByRole("dialog", { name });
+				await waitFor(() =>
+					expect(
+						within(kept).getByRole("button", { name: /^Role/ }),
+					).toHaveFocus(),
+				);
+				const send = within(kept).getByRole("button", { name: "Send invite" });
+				send.scrollIntoView({ block: "nearest" });
+				await expect(send.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+					innerHeight,
+				);
+			},
+		},
 		rest: () => invite("jonas.becker@acme.app"),
 		disabled: () => invite(),
 		focus: {

@@ -18,12 +18,20 @@ export function isTyped<V extends string | null>(
 function termSet<V extends string | null>(value: RuleValue<V>): boolean {
 	if (value.pick) return value.pick.value !== undefined;
 	if (value.picks) return value.picks.value.length > 0;
+	if (!value.either) return true;
 	const either = value.either.value;
 	return isTyped(either) ? either.typed !== "" : either.picked !== undefined;
 }
 
 function termLabel<V extends string | null>(value: RuleValue<V>): string {
-	return (value.pick ?? value.picks ?? value.either).label;
+	return (
+		value.pick ??
+		value.picks ??
+		value.either ??
+		value.on ??
+		value.amount ??
+		value.choice
+	).label;
 }
 
 function labelsOf<V extends string | null>(
@@ -43,6 +51,14 @@ function termHeld<V extends string | null>(value: RuleValue<V>): string[] {
 		return held === undefined ? [] : labelsOf(options, [held]);
 	}
 	if (value.picks) return labelsOf(value.picks.options, value.picks.value);
+	if (value.on) return value.on.checked ? [value.on.label] : [];
+	if (value.amount) return [String(value.amount.value)];
+	if (value.choice) {
+		const { options, value: held } = value.choice;
+		return options.flatMap((option) =>
+			option.value === held ? [option.label] : [],
+		);
+	}
 	const { options, value: held } = value.either;
 	if (isTyped(held)) return held.typed === "" ? [] : [held.typed];
 	return held.picked === undefined ? [] : labelsOf(options, [held.picked]);

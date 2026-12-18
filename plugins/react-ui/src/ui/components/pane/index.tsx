@@ -50,6 +50,7 @@ import type { Empty } from "../../lib/empty.tsx";
 import { useFits } from "../../lib/fit.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
+import { useOriginKept } from "../../lib/origin.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
@@ -195,6 +196,8 @@ export function Pane<
 	const body = useRef<HTMLDivElement | null>(null);
 	const scroll = useScroller(body);
 	useScrolls(scroll.node);
+	const section = useRef<HTMLElement | null>(null);
+	useOriginKept(section, scroll.node, kind === "place");
 	const dock = useRef<HTMLDivElement | null>(null);
 	const [roomy, stage] = useFits(BREAKPOINT_PX.desktop);
 	const inspected = useSheetTask(sheet ?? NO_SHEET, [], true);
@@ -236,6 +239,7 @@ export function Pane<
 				<PageTitle value={named}>
 					<HeadingContext value={3}>
 						<section
+							ref={section}
 							aria-labelledby={named}
 							aria-busy={busyOf(frame)}
 							data-still={stillOf(frame)}

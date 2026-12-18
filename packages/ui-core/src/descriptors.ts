@@ -14,11 +14,14 @@ export type { Track } from "./roster/dock.ts";
 export type { RecordFact } from "./roster/pane.ts";
 export type { ChoiceSegment } from "./roster/picker.ts";
 export type {
+	ChoiceTerm,
 	EitherPick,
 	EitherValue,
 	Rule,
 	RuleTerms,
 	RuleValue,
+	SliderTerm,
+	SwitchTerm,
 } from "./roster/rules.ts";
 export type {
 	Band,
