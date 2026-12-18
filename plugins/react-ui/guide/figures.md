@@ -15,7 +15,7 @@ Figures in cells. `items` are cells `{ label, value, line? }`, the `line` a sent
 
 Columns over time, or over buckets (hours, plans, countries).
 
-- `label`: what the chart counts, read aloud and never drawn.
+- `label`: what the chart counts, read aloud and never drawn: it names the plot and captions the table a screen reader reads in the plot's place, one row per bar with its exact figure and unit, its parts, "so far" on a partial bar and the selected bar read as current.
 - `items` and `bar`: the bars oldest first and the regions that read each (`key`, `value`, `parts`, `at`, `label`, `partial`, `selected`). `bar.label` names a bucket under its bar, in the time line's place: every bar is named when the names fit, and every second, third… one when they would touch (`bar.at` times a chart of moments instead); `bar.partial` hatches a bar whose period is not over; `bar.selected` stands the bar of the open record in the selection wash; a chart that scrolls sideways keeps that bar drawn and in view when it is chosen and across a resize while the viewer has it in view.
 - `keys`: the names a bar's parts stack by, bottom first. Present, the chart is stacked and the names are its legend.
 - `unit`: what the values count, drawn after the total. `{ one, other }` for a plural, `{ currency: "USD" }` for money.

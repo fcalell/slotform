@@ -24,6 +24,7 @@ import {
 import { cn } from "@slotform/ui-core/cn";
 import { formatterFor } from "@slotform/ui-core/format";
 import { useCollection } from "@slotform/ui-core/react/read";
+import { useWords } from "@slotform/ui-core/react/words";
 import type { Datum } from "@slotform/ui-core/read";
 import {
 	CHART,
@@ -110,6 +111,8 @@ const CATEGORY_REGION =
 	"flex justify-center min-w-0 w-[calc(100%/var(--span))]";
 const CATEGORY_NAME = "whitespace-nowrap";
 const META_FIGURES = cn(text({ role: "meta" }), FIGURES);
+
+const READOUT = "sr-only";
 
 const percent = (share: number) => `${share * 100}%`;
 const sum = (values: readonly number[]) =>
@@ -291,6 +294,7 @@ const BarRegion = memo(function BarRegion(props: {
 /** The total (the bars' span with `level`, none where that span is one reading) at body 500 with its unit, the parts' keys under it, then the axis beside the plot, its four gridlines a hairline each with its tick centred on it and the baseline with its 0, the columns in the chip marks by part, each bar in its region of the plot (at least `CHART_REGIONS`, seven: a shorter series, a day's first hours, stands in the first of them, the rest of the plot its gridlines); with `level`, each reading a dot in its mark against an axis around the readings (`levelScale`: its floor a step under the lowest, its top over the highest), the baseline's tick that floor. */
 export function BarChart<T>(props: BarChartProps<T>) {
 	const { label, keys, unit, level } = props;
+	const words = useWords();
 	const { drawn, frame } = useCollection(props.items);
 	const { painted } = drawn;
 	const { bar } = props;
@@ -361,6 +365,12 @@ export function BarChart<T>(props: BarChartProps<T>) {
 		insetInlineStart: percent((index + 0.5) / regionCount),
 	});
 	const word = unit ? spanUnit(unit, total) : undefined;
+	const reading = (value: number) => {
+		const span = { low: value, high: value };
+		const named = unit ? spanUnit(unit, span) : undefined;
+		const figured = spanText(span, figure.format) + (unitSymbol(unit) ?? "");
+		return named ? `${figured} ${named}` : figured;
+	};
 	const keyTotals = labels.map((label, at) => ({
 		label,
 		value: head.parts[at] ?? { low: 0, high: 0 },
@@ -540,7 +550,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
 								{painted ? (
 									<div className={cn(CHART_GRID, PAINT_BOX)} />
 								) : (
-									<div role="img" aria-label={label} className={PLOT}>
+									<div aria-hidden className={PLOT}>
 										<div className={cn(CHART_GRID, GRID)}>
 											{Array.from({ length: bands }, (_, index) => (
 												<div
@@ -574,6 +584,35 @@ export function BarChart<T>(props: BarChartProps<T>) {
 								{under}
 							</div>
 						</Scroller>
+						{painted ? null : (
+							<table className={READOUT}>
+								<caption>{label}</caption>
+								<tbody>
+									{items.map((item, index) => {
+										const one = barAt(index);
+										const named =
+											bar.label?.(item) ?? bar.at?.(item) ?? String(index + 1);
+										return (
+											<tr
+												key={one.key}
+												aria-current={one.selected || undefined}
+											>
+												<th scope="row">{named}</th>
+												<td>
+													{reading(one.value)}
+													{one.partial && !leveled ? `, ${words.soFar}` : ""}
+												</td>
+												{labels.map((key, at) => (
+													<td key={key}>
+														{`${key}: ${reading(partValues(one, labels)[at] ?? 0)}`}
+													</td>
+												))}
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						)}
 					</div>
 				</div>
 			</div>
