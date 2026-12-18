@@ -9,13 +9,13 @@ import {
 	plugin,
 	type Slot,
 	slot,
+	slotsOf,
 } from "@slotform/cli";
 import type { TsTypeRef } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
-import { screens } from "@slotform/screens";
-import { startServer } from "@slotform/screens/node";
-import { vite } from "@slotform/vite";
+import type { screens } from "@slotform/screens";
+import type { vite } from "@slotform/vite";
 import {
 	aggregateDevVars,
 	aggregateWrangler,
@@ -71,7 +71,6 @@ const wranglerInputs = {
 	env: api.slots.env,
 	compatibilityDate,
 	compatibilityFlags,
-	clientDir: vite.slots.outDir,
 	routePrefixes: api.slots.routePrefixes,
 	queueHandler: api.slots.queueHandler,
 	scheduledHandler: api.slots.scheduledHandler,
@@ -85,6 +84,13 @@ type WranglerInputs = {
 		: never;
 };
 
+const viteSlots = slotsOf<typeof vite>("vite");
+const screensSlots = slotsOf<typeof screens>("screens");
+
+async function clientDirOf(ctx: ContributionCtx): Promise<string | null> {
+	return ctx.has("vite") ? ctx.resolve(viteSlots.outDir) : null;
+}
+
 async function consumerWrangler(ctx: ContributionCtx): Promise<string | null> {
 	return (await ctx.fileExists("wrangler.toml"))
 		? ctx.readFile("wrangler.toml")
@@ -96,6 +102,7 @@ function renderWrangler(
 	ctx: ContributionCtx,
 	consumer: string | null,
 	serve: ServeConfig | undefined,
+	clientDir: string | null,
 ): string {
 	return aggregateWrangler({
 		consumerWrangler: consumer,
@@ -104,7 +111,7 @@ function renderWrangler(
 			secrets: inp.env,
 			compatibilityDate: inp.compatibilityDate,
 			compatibilityFlags: inp.compatibilityFlags,
-			clientDir: inp.clientDir,
+			clientDir,
 			routePrefixes: inp.routePrefixes,
 			queueHandler: inp.queueHandler !== null,
 			scheduledHandler: inp.scheduledHandler !== null,
@@ -120,7 +127,13 @@ const wranglerToml = slot.derived({
 	name: "wranglerToml",
 	inputs: wranglerInputs,
 	compute: async (inp, ctx) =>
-		renderWrangler(inp, ctx, await consumerWrangler(ctx), undefined),
+		renderWrangler(
+			inp,
+			ctx,
+			await consumerWrangler(ctx),
+			undefined,
+			await clientDirOf(ctx),
+		),
 });
 
 const serveWranglerToml = slot.derived({
@@ -129,7 +142,9 @@ const serveWranglerToml = slot.derived({
 	inputs: wranglerInputs,
 	compute: async (inp, ctx) => {
 		const consumer = await consumerWrangler(ctx);
-		return (serve: ServeConfig) => renderWrangler(inp, ctx, consumer, serve);
+		const clientDir = await clientDirOf(ctx);
+		return (serve: ServeConfig) =>
+			renderWrangler(inp, ctx, consumer, serve, clientDir);
 	},
 });
 
@@ -244,12 +259,12 @@ export const cloudflare = plugin("cloudflare", {
 			ctx.app.origins !== undefined ? undefined : DEV_ORIGIN,
 		),
 
-		vite.slots.serverProxy.contribute(async (ctx) => {
+		viteSlots.serverProxy.contribute(async (ctx) => {
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
 			return prefixes.map((path) => ({ path, target: DEV_ORIGIN }));
 		}),
 
-		vite.slots.watchIgnored.contribute(() => "**/.wrangler/**"),
+		viteSlots.watchIgnored.contribute(() => "**/.wrangler/**"),
 
 		cliSlots.devProcesses.contribute(async (ctx) => ({
 			name: "wrangler",
@@ -269,14 +284,14 @@ export const cloudflare = plugin("cloudflare", {
 			readyPattern: /Ready on/,
 		})),
 
-		screens.slots.serveTargets.contribute(async (ctx) => {
+		screensSlots.serveTargets.contribute(async (ctx) => {
 			if ((await ctx.resolve(api.slots.workerSource)) === null) {
 				return undefined;
 			}
 			const render = await ctx.resolve(self.slots.serveWranglerToml);
 			const require = createRequire(join(ctx.cwd, "package.json"));
 			const controls = require.resolve("@slotform/screens/serve");
-			const named = await ctx.resolve(screens.slots.serveControls);
+			const named = await ctx.resolve(screensSlots.serveControls);
 			const extra = named.map((spec) => require.resolve(spec));
 			const declared = await ctx.resolve(api.slots.env);
 			const devValues = `${SLOTFORM_DEV_LINE}${aggregateDevVars(declared) ?? ""}`;
@@ -314,6 +329,7 @@ export const cloudflare = plugin("cloudflare", {
 						join(serve.dir, ".dev.vars"),
 						`${devValues}\n${overrides}\n`,
 					);
+					const { startServer } = await import("@slotform/screens/node");
 					return startServer(
 						serve,
 						"wrangler",
@@ -395,10 +411,11 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		cliSlots.buildSteps.contribute(async (ctx) => {
-			const clientDir = await ctx.resolve(vite.slots.outDir);
-			const headers = await ctx.resolve(vite.slots.clientHeaders);
+			const clientDir = await clientDirOf(ctx);
+			if (clientDir === null) return undefined;
+			const headers = await ctx.resolve(viteSlots.clientHeaders);
 			const names = Object.keys(headers).sort();
-			if (clientDir === null || names.length === 0) return undefined;
+			if (names.length === 0) return undefined;
 			return {
 				name: "client-headers",
 				phase: "post" as const,
@@ -406,7 +423,7 @@ export const cloudflare = plugin("cloudflare", {
 					const file = join(ctx.cwd, clientDir, "_headers");
 					if (existsSync(file)) {
 						throw new Error(
-							"public/_headers is refused: Slotform writes the web client's _headers from vite.slots.clientHeaders, and Cloudflare joins a header two rules set. Remove public/_headers.",
+							"public/_headers is refused: Slotform writes the web client's _headers from vite's clientHeaders slot, and Cloudflare joins a header two rules set. Remove public/_headers.",
 						);
 					}
 					const rules = names.map((n) => `  ${n}: ${headers[n]}`).join("\n");
@@ -416,7 +433,7 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		cliSlots.postWrite.contribute((ctx) => async () => {
-			const clientDir = await ctx.resolve(vite.slots.outDir);
+			const clientDir = await clientDirOf(ctx);
 			if (clientDir !== null) {
 				mkdirSync(join(ctx.cwd, clientDir), { recursive: true });
 			}
