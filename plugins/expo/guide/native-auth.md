@@ -35,6 +35,9 @@ entry's `DestinationRoot`, so a switch remounts it with the new server's client:
 `useState(() => createAuthClient({ ... }))` with `useDestination(destinations)`. The Expo plugin does not scaffold the auth client or mount the
 provider.
 
+The API calls carry the session only through this client: build the query provider's API below
+`AuthProvider` with `apiFor(destination, useAuthClient())` ([the API client](./api-client.md)).
+
 ## A sign-in screen
 
 A screen reads the client with `useAuthClient()` and calls a helper with it.

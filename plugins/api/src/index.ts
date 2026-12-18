@@ -155,6 +155,13 @@ const serverAuth = slot.value<boolean, ParsedOptions>({
 			: (await readServerManifest(ctx, ctx.options.server)).auth,
 });
 
+const routerTypes = slot.value<string, ParsedOptions>({
+	source: SOURCE,
+	name: "routerTypes",
+	seed: (ctx) =>
+		ctx.options.server === undefined ? WORKER_FILE : SERVER_TYPES,
+});
+
 const serverSchemaSource = slot.derived({
 	source: SOURCE,
 	name: "serverSchemaSource",
@@ -610,6 +617,7 @@ export const api = plugin("api", {
 		routesHandler,
 		mcpAuth,
 		serverAuth,
+		routerTypes,
 		serverSchemaSource,
 		serverTypesSource,
 		mcpMount,

@@ -1,12 +1,9 @@
-function slugify(name: string, separator: "-" | "_"): string {
-	return name
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, separator)
-		.replace(/^[-_]+|[-_]+$/g, "");
-}
-
 export function appSlug(name: string): string {
-	return slugify(name, "-") || "app";
+	const slug = name
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "");
+	return slug || "app";
 }
 
 function packageSegment(raw: string): string {
