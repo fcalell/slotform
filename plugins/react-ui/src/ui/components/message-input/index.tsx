@@ -6,37 +6,28 @@ import type {
 } from "@slotform/ui-core/descriptors";
 import { FieldDisabled } from "@slotform/ui-core/react/field";
 import { useWords } from "@slotform/ui-core/react/words";
-import { field, fieldValue } from "@slotform/ui-core/roster/input";
-import { FLOW_IN, text, YIELDS_FIRST } from "@slotform/ui-core/roster/shared";
+import { fieldValue } from "@slotform/ui-core/roster/input";
+import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
 import {
-	MESSAGE_ATTACH_REGION,
 	MESSAGE_INPUT,
 	MESSAGE_INPUT_BOX,
 	MESSAGE_INPUT_CHIPS,
-	MESSAGE_INPUT_FIELD_CHIPS,
-	MESSAGE_INPUT_FIELD_VALUE,
 	MESSAGE_INPUT_FOOT,
-	MESSAGE_INPUT_ROW,
 	MESSAGE_INPUT_TEXT,
 	MESSAGE_INPUT_VALUE,
 	MESSAGE_NOTICE,
-	MESSAGE_NOTICE_TEXT,
 	THREAD_COLUMN,
 } from "@slotform/ui-core/roster/thread";
 import {
 	type ChangeEvent,
 	type ClipboardEvent,
 	type KeyboardEvent,
-	type ReactNode,
-	useId,
 	useRef,
 	useState,
 } from "react";
-import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { useAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { ActInert } from "../../lib/form.ts";
-import { useTouch } from "../../lib/media.ts";
 import { BOX_FOCUS, useModality } from "../../lib/modality.ts";
 import { attachedFrom } from "../../lib/picked.ts";
 import { ButtonBase } from "../button/base.tsx";
@@ -46,21 +37,30 @@ import { BOX_HOVER_VALUE } from "../input/base.tsx";
 import { chosenFiles, fileDrop } from "../input/drop.ts";
 import { Attachments } from "../message/attachments.tsx";
 
-const ROOT = "flex flex-col w-full";
-const STACK = "flex flex-col";
+const ROOT = "@container/composer flex flex-col w-full";
+const STACK = "flex flex-col min-w-0";
 const BOX_DISABLED = "bg-fill-disabled";
-const FIELD_BOX = "flex flex-col justify-center grow min-w-0";
 const VALUE =
 	"block w-full resize-none field-sizing-content overflow-y-auto outline-none placeholder:text-ink-meta disabled:text-ink-disabled disabled:placeholder:text-ink-disabled";
-const ROW = "flex items-end";
 const OVER = "border-edge-hover";
 const FOOT = "flex items-center";
 const SPACER = "grow";
 const ACTS = "flex items-center min-w-0 max-w-full";
-const ACTS_ICON = "flex items-center shrink-0";
+const KEYS = "shrink-0 text-ink-meta @max-region-min/composer:hidden";
 const NOTICE = "flex items-center";
-const NOTICE_TEXT = `grow ${YIELDS_FIRST} min-w-0`;
-const ATTACH_REGION = "shrink-0";
+const NOTICE_TEXT = "grow min-w-0";
+
+const APPLE = /Mac|iPhone|iPad/;
+
+function onApple(): boolean {
+	return typeof navigator !== "undefined" && APPLE.test(navigator.userAgent);
+}
+
+function sendsBy(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
+	if (event.key !== "Enter" || event.shiftKey || event.altKey) return false;
+	if (event.nativeEvent.isComposing || event.keyCode === 229) return false;
+	return event.ctrlKey || event.metaKey;
+}
 
 /** Where a message is written and sent. */
 export interface MessageInputProps extends Closed {
@@ -80,7 +80,7 @@ export interface MessageInputProps extends Closed {
 	notice?: Notice;
 	/** An answer is coming: Stop stands before Send, and Send still sends. */
 	working?: boolean;
-	/** Sends the text; inert while it is empty. Enter sends on the desktop, Shift+Enter breaks the line. */
+	/** Sends the text; inert while it is empty. Enter breaks the line in every host; Ctrl+Enter or Command+Enter sends as Send does, never while an input method is composing and never twice while a send is pending. */
 	onSend: () => unknown;
 	/** Stops the answer; without it Stop is drawn inert. */
 	onStop?: () => unknown;
@@ -88,7 +88,7 @@ export interface MessageInputProps extends Closed {
 	disabled?: boolean;
 }
 
-/** On the desktop one box (its attachments, the text growing to eight lines and scrolling past them, then the attach act, Stop while an answer comes, and Send), the notice under it at the text's x; on touch one row (attach, the field growing upward, Stop's icon act while an answer comes, Send's icon act), the notice under it in the same columns. */
+/** One box at every width and pointer (its attachments, the text growing to eight lines and scrolling past them, then the attach act, the send shortcut, Stop while an answer comes, and Send), the notice under it; the text stays mounted through any resize, so the draft, caret and focus carry. */
 export function MessageInput({
 	value,
 	onChange,
@@ -104,17 +104,15 @@ export function MessageInput({
 }: MessageInputProps) {
 	useModality();
 	const words = useWords();
-	const touch = useTouch();
-	const column = !touch && THREAD_COLUMN;
 	const empty = value.trim() === "";
 	const sendable = !empty && !disabled;
 	const chooser = useRef<HTMLInputElement>(null);
-	const textId = useId();
 	const [over, setOver] = useState(false);
 	const acting = useAct<"send" | "stop">("toast");
 	const sending = acting.pending === "send";
 	const stopping = acting.pending === "stop";
 	const send = () => {
+		if (!sendable || sending) return;
 		acting.attempt("send", { onAct: onSend });
 	};
 	const stop = () => {
@@ -136,16 +134,13 @@ export function MessageInput({
 	};
 	const dropping = onAttach && !disabled ? fileDrop(setOver, take) : undefined;
 	const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-		if (touch || event.key !== "Enter" || event.shiftKey) return;
-		if (event.nativeEvent.isComposing) return;
+		if (!sendsBy(event)) return;
 		event.preventDefault();
-		if (sendable && !sending) send();
+		send();
 	};
-	const box = cn(
-		BOX_FOCUS,
-		disabled ? BOX_DISABLED : BOX_HOVER_VALUE,
-		over && OVER,
-	);
+	const apple = onApple();
+	const keys = apple ? words.sendKeysApple : words.sendKeys;
+	const shortcut = apple ? "Meta+Enter" : "Control+Enter";
 	const attach = onAttach ? (
 		<FieldDisabled value={disabled === true}>
 			<Button
@@ -160,158 +155,80 @@ export function MessageInput({
 		attachments && attachments.length > 0 ? (
 			<Attachments attachments={attachments} onRemove={onDetach} />
 		) : null;
-	const textarea = (
-		<textarea
-			id={textId}
-			value={value}
-			onChange={(event) => onChange(event.target.value)}
-			onKeyDown={keyDown}
-			onPaste={onAttach && paste}
-			aria-label={words.message}
-			placeholder={placeholder}
-			disabled={disabled}
-			className={cn(
-				fieldValue({ kind: "text" }),
-				MESSAGE_INPUT_VALUE,
-				VALUE,
-				touch ? [MESSAGE_INPUT_FIELD_VALUE, "grow"] : MESSAGE_INPUT_TEXT,
-			)}
-		/>
-	);
-	let stopAct: ReactNode = null;
-	if (working && touch)
-		stopAct = (
-			<IconButtonBase
-				icon="CircleStop"
+	const stopAct = working ? (
+		<ActInert value={!onStop}>
+			<ButtonBase
+				act="secondary"
 				label={words.stop}
-				onClick={stop}
+				onAct={stop}
 				pending={stopping}
-				disabled={!onStop}
 			/>
-		);
-	else if (working)
-		stopAct = (
-			<ActInert value={!onStop}>
-				<ButtonBase
-					act="secondary"
-					label={words.stop}
-					onAct={stop}
-					pending={stopping}
-				/>
-			</ActInert>
-		);
-	const acts = (
-		<div
-			className={cn(
-				touch ? MESSAGE_INPUT_ROW : MESSAGE_INPUT_FOOT,
-				touch ? ACTS_ICON : ACTS,
-			)}
-		>
-			{stopAct}
-			{touch ? (
-				<IconButtonBase
-					icon="Send"
-					label={words.send}
-					onClick={send}
-					pending={sending}
-					disabled={!sendable}
-				/>
-			) : (
-				<ActInert value={!sendable}>
-					<ButtonBase
-						act="primary"
-						label={words.send}
-						onAct={send}
-						pending={sending}
-					/>
-				</ActInert>
-			)}
-		</div>
-	);
+		</ActInert>
+	) : null;
 	const act = notice?.act ? (
 		<ActFace act={notice.act} kind="secondary" />
 	) : null;
-	let input: ReactNode;
-	let under: ReactNode = null;
-	if (touch) {
-		input = (
-			<div className={cn(MESSAGE_INPUT_ROW, ROW)}>
-				{attach}
-				<label
-					htmlFor={textId}
-					onDragOver={dropping?.onDragOver}
-					onDragLeave={dropping?.onDragLeave}
-					onDrop={dropping?.onDrop}
-					className={cn(
-						field({ trailing: "none", state: "rest" }),
-						FIELD_BOX,
-						box,
-					)}
-				>
-					{chips ? (
-						<div className={MESSAGE_INPUT_FIELD_CHIPS}>{chips}</div>
-					) : null}
-					{textarea}
-				</label>
-				{acts}
-			</div>
-		);
-		if (notice)
-			under = (
-				<div className={cn(MESSAGE_INPUT_ROW, NOTICE, FLOW_IN)}>
-					{attach ? (
-						<span
-							aria-hidden
-							className={cn(MESSAGE_ATTACH_REGION, ATTACH_REGION)}
-						/>
-					) : null}
-					<p
-						className={cn(
-							text({ role: "meta" }),
-							MESSAGE_NOTICE_TEXT,
-							NOTICE_TEXT,
-						)}
-					>
-						{notice.sentence}
-					</p>
-					{act}
-				</div>
-			);
-	} else {
-		input = (
-			<label
-				htmlFor={textId}
+	return (
+		<div className={cn(MESSAGE_INPUT, ROOT, THREAD_COLUMN)}>
+			{onAttach ? (
+				<input ref={chooser} type="file" multiple hidden onChange={choose} />
+			) : null}
+			<fieldset
 				onDragOver={dropping?.onDragOver}
 				onDragLeave={dropping?.onDragLeave}
 				onDrop={dropping?.onDrop}
-				className={cn(MESSAGE_INPUT_BOX, STACK, box)}
+				className={cn(
+					MESSAGE_INPUT_BOX,
+					STACK,
+					BOX_FOCUS,
+					disabled ? BOX_DISABLED : BOX_HOVER_VALUE,
+					over && OVER,
+				)}
 			>
 				{chips ? <div className={MESSAGE_INPUT_CHIPS}>{chips}</div> : null}
-				{textarea}
+				<textarea
+					value={value}
+					onChange={(event) => onChange(event.target.value)}
+					onKeyDown={keyDown}
+					onPaste={onAttach && paste}
+					aria-label={words.message}
+					placeholder={placeholder}
+					disabled={disabled}
+					className={cn(
+						fieldValue({ kind: "text" }),
+						MESSAGE_INPUT_VALUE,
+						VALUE,
+						MESSAGE_INPUT_TEXT,
+					)}
+				/>
 				<div className={cn(MESSAGE_INPUT_FOOT, FOOT)}>
 					{attach}
 					<span className={SPACER} />
-					{acts}
+					<div className={cn(MESSAGE_INPUT_FOOT, ACTS)}>
+						<kbd aria-hidden className={cn(text({ role: "meta" }), KEYS)}>
+							{keys}
+						</kbd>
+						{stopAct}
+						<ActInert value={!sendable}>
+							<ButtonBase
+								act="primary"
+								label={words.send}
+								onAct={send}
+								pending={sending}
+								aria-keyshortcuts={shortcut}
+							/>
+						</ActInert>
+					</div>
 				</div>
-			</label>
-		);
-		if (notice)
-			under = (
+			</fieldset>
+			{notice ? (
 				<div className={cn(MESSAGE_NOTICE, NOTICE, FLOW_IN)}>
 					<p className={cn(text({ role: "meta" }), NOTICE_TEXT)}>
 						{notice.sentence}
 					</p>
 					{act}
 				</div>
-			);
-	}
-	return (
-		<div className={cn(MESSAGE_INPUT, ROOT, column)}>
-			{onAttach ? (
-				<input ref={chooser} type="file" multiple hidden onChange={choose} />
 			) : null}
-			{input}
-			{under}
 		</div>
 	);
 }

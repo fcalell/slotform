@@ -3,6 +3,7 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Section } from "@slotform/react-ui/components/section";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import type { PlaceSpec } from "@slotform/ui-core/descriptors";
+import { expect, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
 
 const PLACES: PlaceSpec[] = [
@@ -84,7 +85,53 @@ const home = (
 	</Panes>
 );
 
+const standing = (root: HTMLElement) =>
+	root.querySelector("[data-region] nav[aria-label=Places]") !== null;
+
+const frames = () =>
+	new Promise((done) =>
+		requestAnimationFrame(() => requestAnimationFrame(done)),
+	);
+
 export const examples = {
+	fit: {
+		selected: {
+			render: () => (
+				<div data-region="">
+					<Shell places={PLACES} switcher={SWITCHER}>
+						{home}
+					</Shell>
+				</div>
+			),
+			play: async ({ canvas, canvasElement }) => {
+				if (innerWidth < 900) {
+					expect(standing(canvasElement)).toBe(false);
+					expect(canvas.getByRole("button", { name: "Places" })).toBeDefined();
+					return;
+				}
+				const region =
+					canvasElement.querySelector<HTMLElement>("[data-region]");
+				const page = canvasElement.querySelector<HTMLElement>("[data-page]");
+				const root = document.documentElement;
+				expect(standing(canvasElement)).toBe(true);
+				root.dataset.density = "touch";
+				await frames();
+				expect(standing(canvasElement)).toBe(true);
+				delete root.dataset.density;
+				for (const [width, stands] of [
+					["360px", false],
+					["", true],
+					["360px", false],
+					["", true],
+				] as const) {
+					if (region) region.style.width = width;
+					await waitFor(() => expect(standing(canvasElement)).toBe(stands));
+					expect(canvasElement.querySelector("[data-page]")).toBe(page);
+					expect(document.body.scrollWidth).toBeLessThanOrEqual(innerWidth);
+				}
+			},
+		},
+	},
 	workspace: {
 		rest: () => (
 			<Shell places={PLACES} switcher={SWITCHER}>

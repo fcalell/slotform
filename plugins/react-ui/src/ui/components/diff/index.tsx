@@ -30,7 +30,7 @@ import {
 import { counted } from "@slotform/ui-core/tokens";
 import { Fragment, type ReactNode, useMemo } from "react";
 import type { Closed } from "../../lib/closed.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useFits } from "../../lib/fit.ts";
 import { Painted } from "../../lib/paint.tsx";
 import { FrameBody, FrameLine, stillOf } from "../../lib/read.tsx";
 import { CODE_CARD } from "../code/frame.ts";
@@ -175,14 +175,20 @@ function LineDiff({ label, hunks, before, after }: DiffProps) {
 		if (painted) return [];
 		return hunked ?? lineHunks(from as string, to as string);
 	}, [painted, hunked, from, to]);
-	const touch = useTouch();
-	const numbers = numbersAt(numbersOf(shown), touch);
+	const [fits, fit] = useFits();
+	const numbers = numbersAt(numbersOf(shown), !fits);
 	const body = painted ? (
-		<div data-wide="" inert data-still={stillOf(frame)} className={CODE_CARD}>
+		<div
+			ref={fit}
+			data-wide=""
+			inert
+			data-still={stillOf(frame)}
+			className={CODE_CARD}
+		>
 			<table className={TABLE}>
 				<tbody>
 					{Array.from({ length: PAINT_ROWS }, (_, at) => (
-						<Row key={at} numbers={numbersAt(BOTH, touch)}>
+						<Row key={at} numbers={numbersAt(BOTH, !fits)}>
 							<div className={LINE}>
 								<span className={cn(DIFF_HANG, HANG)}>
 									<Painted role="sentence" at={at} />
@@ -194,7 +200,7 @@ function LineDiff({ label, hunks, before, after }: DiffProps) {
 			</table>
 		</div>
 	) : (
-		<div data-wide="" className={CODE_CARD}>
+		<div ref={fit} data-wide="" className={CODE_CARD}>
 			<table aria-label={label} className={TABLE}>
 				<tbody>
 					{shown.map((hunk, at) => (

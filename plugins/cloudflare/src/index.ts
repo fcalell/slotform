@@ -42,7 +42,13 @@ const DEV_ORIGIN = `http://localhost:${WRANGLER_DEV_PORT}`;
 const WRANGLER_CONFIG = `${GENERATED_DIR}/wrangler.toml`;
 const WORKER_TYPES = `${GENERATED_DIR}/worker-configuration.d.ts`;
 
-export const LOCAL_PERSIST = ".wrangler/state";
+const LOCAL_PERSIST = ".wrangler/state";
+
+const localState = slot.value<string>({
+	source: SOURCE,
+	name: "localState",
+	seed: () => LOCAL_PERSIST,
+});
 
 const bindings = slot.list<WranglerBindingSpec>({
 	source: SOURCE,
@@ -174,6 +180,7 @@ export const cloudflare = plugin("cloudflare", {
 
 	slots: {
 		bindings,
+		localState,
 		compatibilityDate,
 		compatibilityFlags,
 		wranglerToml,

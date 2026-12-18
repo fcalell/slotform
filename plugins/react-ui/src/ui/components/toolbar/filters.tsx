@@ -22,7 +22,7 @@ import { ChipBase } from "../../atoms/chip/base.tsx";
 import { useAct } from "../../lib/act.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
-import { useTouch } from "../../lib/media.ts";
+import { useCoarse } from "../../lib/media.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { ButtonBase } from "../button/base.tsx";
 import { PickerField } from "../picker/index.tsx";
@@ -86,7 +86,7 @@ export function FiltersAct(props: {
 	set: number;
 }) {
 	const words = useWords();
-	const touch = useTouch();
+	const touch = useCoarse();
 	const container = use(PortalContainer);
 	useQuietGuards();
 	const [open, setOpen] = useState(false);

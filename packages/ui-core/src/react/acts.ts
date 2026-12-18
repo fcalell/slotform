@@ -12,7 +12,7 @@ import {
 	startAttempt,
 } from "../acts.ts";
 import type { Act, ActText, Decision, Sent } from "../descriptors.ts";
-import type { Mutation } from "../form.ts";
+import type { Mutation, OutputOf } from "../form.ts";
 import { stable } from "../plain.ts";
 import {
 	type Datum,
@@ -21,26 +21,45 @@ import {
 	isEnded,
 	readKey,
 	readsOf,
+	type Selection,
 } from "../read.ts";
 import { pressStands } from "../reason.ts";
 import { closeSheet, openSheet } from "../sheets.ts";
 import type { Tone } from "../tokens.ts";
 import { ask } from "./confirm.ts";
 import { failedSentence, outcomeOf } from "./failed.ts";
-import { type ReadPort, usePort } from "./port.ts";
+import { type ReadPort, type SendHow, usePort } from "./port.ts";
 import { useDrawsFailure, useSelections } from "./read.ts";
 import { usePressed } from "./reason.ts";
 import { OpenedSheet } from "./sheets.ts";
 import { useWords } from "./words.ts";
 
-/** The send of a mutation, `useMutation(api.x.create.mutation())`: its promise resolves with the result, or rejects with the outcome, once the reads its declared writes meet stand refreshed. Sending the same input again after an unknown outcome repeats the same submission rather than making a second. */
-export function useMutation<M extends Mutation>(mutation: M): Send<M> {
-	return usePort().useSend(mutation) as Send<M>;
+/** The send of a mutation, `useMutation(api.x.create.mutation())`: its promise resolves with the result, or rejects with the outcome, once the reads its declared writes meet stand refreshed. Sending the same input again after an unknown outcome repeats the same submission rather than making a second. `sent` is the latest send as a read a view draws or `useQuery` observes: idle before it, waiting while it is in flight, failed with its refusal, answered with its result. `how.key` follows the sends made under one key (a record, an attempt), and `how.once` sends a mutation that takes no input once for each key. */
+export function useMutation<M extends Mutation>(
+	mutation: M,
+	how?: SendHowOf<M>,
+): Send<M> {
+	return usePort().useSend(mutation, how) as Send<M>;
 }
 
-type Send<M extends Mutation> =
-	M extends Mutation<infer I, infer O>
-		? (...input: undefined extends I ? [input?: I] : [input: I]) => Promise<O>
+type Given<M extends Mutation> =
+	M extends Mutation<infer I, unknown>
+		? undefined extends I
+			? [input?: I]
+			: [input: I]
+		: never;
+
+type Send<M extends Mutation> = ((
+	...input: Given<M>
+) => Promise<OutputOf<M>>) & {
+	readonly sent: Selection<OutputOf<M>>;
+};
+
+type SendHowOf<M extends Mutation> =
+	M extends Mutation<infer I, unknown>
+		? undefined extends I
+			? SendHow
+			: Omit<SendHow, "once">
 		: never;
 
 /** A control's value as its host draws it: `value` once its read has it, none while `painted` (its read waits, stands still or ended). */

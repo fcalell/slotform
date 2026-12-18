@@ -39,13 +39,7 @@ function pluginFiles(options: PluginFilesOptions): Array<[string, string]> {
 		["README.md", pluginReadmeTemplate({ name, packageName, label })],
 	];
 	if (!workspace) {
-		files.push([
-			"pnpm-workspace.yaml",
-			pnpmWorkspaceTemplate(null, [
-				"@slotform/cli",
-				"@slotform/typescript-config",
-			]),
-		]);
+		files.push(["pnpm-workspace.yaml", pnpmWorkspaceTemplate(null)]);
 	}
 	return files;
 }

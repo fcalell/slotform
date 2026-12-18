@@ -151,6 +151,7 @@ export function descriptorOf(
 		reads: definition.reads,
 		writes: definition.writes,
 		lifetime: definition.lifetime,
+		maxAge: definition.maxAge,
 		expose: definition.expose,
 		revision: fnv1a64(
 			canonical({ kind: definition.kind, scope: definition.scope, input }),

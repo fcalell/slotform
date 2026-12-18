@@ -2,23 +2,23 @@ import { DESKTOP_MEDIA } from "@slotform/react-ui/density";
 import { createStore } from "@slotform/ui-core/store";
 import { useSyncExternalStore } from "react";
 
-let desktop: MediaQueryList | undefined;
+let fine: MediaQueryList | undefined;
 
-function desktopQuery(): MediaQueryList {
-	desktop ??= matchMedia(DESKTOP_MEDIA);
-	return desktop;
+function fineQuery(): MediaQueryList {
+	fine ??= matchMedia(DESKTOP_MEDIA);
+	return fine;
 }
 
-function touchNow(): boolean {
+function coarseNow(): boolean {
 	const pinned = document.documentElement.dataset.density;
 	if (pinned === "touch") return true;
 	if (pinned === "desktop") return false;
-	return !desktopQuery().matches;
+	return !fineQuery().matches;
 }
 
 const density = createStore(undefined, {
 	source: (store) => {
-		const query = desktopQuery();
+		const query = fineQuery();
 		query.addEventListener("change", store.emit);
 		const pin = new MutationObserver(store.emit);
 		pin.observe(document.documentElement, {
@@ -31,8 +31,9 @@ const density = createStore(undefined, {
 	},
 });
 
-export function useTouch(): boolean {
-	return useSyncExternalStore(density.subscribe, touchNow, () => false);
+/** The primary pointer is coarse (or the density is pinned to touch): it sizes targets and picks gestures, never the arrangement, which follows the space (`useFits`). */
+export function useCoarse(): boolean {
+	return useSyncExternalStore(density.subscribe, coarseNow, () => false);
 }
 
 const REDUCED = "(prefers-reduced-motion: reduce)";

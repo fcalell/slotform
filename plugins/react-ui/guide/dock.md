@@ -10,7 +10,7 @@ It draws the picture, the name over its line, previous, play or pause (the prima
 volume slider and a close. The name, the transport and the seek share the bar's width by flex, so the
 transport stands at its centre. An `image` given as a selection paints the tile until its read lands. A track with no `image`, or one that fails to load, draws the tile's
 failed shape, so the name keeps its place. The seek is a `Waveform` where the track has `peaks` and a
-slider where not. On touch the transport and the name stand on a first bar and the seek on a second,
+slider where not. Where the dock is narrower than the split floor the transport and the name stand on a first bar and the seek on a second,
 with no volume: the device's own buttons set it. Volume and mute are kept from one visit to the next.
 
 While it stands the dock takes Space and the horizontal arrows anywhere that is not typing or a

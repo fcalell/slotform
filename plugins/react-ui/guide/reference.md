@@ -22,8 +22,7 @@ import { useWords } from "@slotform/ui-core/react/words";
 read `now` from the shared clock, `useClock((now) => age(moment, now))` (`@slotform/ui-core/react/clock`), and the age
 ticks on its own, the part drawing again only when its words change. A row's trailing age takes
 the ISO moment itself, `trailing: { age: item.madeAt }`: the row words it short and ticks it, so
-pass the moment, never a worded string. `useTouch()` (`lib/media`) says whether the touch density is
-drawing. The icon set is Lucide, drawn from `lucide-react`: every `icon` a component takes is an
+pass the moment, never a worded string. The icon set is Lucide, drawn from `lucide-react`: every `icon` a component takes is an
 `IconName`, a Lucide PascalCase name.
 
 `player` and `usePlayer()` (`lib/player`), the `Dock` and the `Waveform` play and draw sound: [audio](./audio.md).

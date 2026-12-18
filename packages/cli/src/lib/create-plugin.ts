@@ -8,7 +8,7 @@ import { SlotformError } from "./errors.ts";
 import { pluginPackage } from "./first-party.ts";
 import { findPackageInfo } from "./package-info.ts";
 import type { Project } from "./project.ts";
-import type { Contribution, LogContext, Slot } from "./slots.ts";
+import type { Contribution, LogContext, Slot, SlotRef } from "./slots.ts";
 
 export interface CallbackMarker<T, R = void | Promise<void>> {
 	readonly __type?: T;
@@ -66,7 +66,7 @@ export interface CommandContext<TOptions> {
 	cwd: string;
 	env: NodeJS.ProcessEnv;
 	project: Project;
-	resolve<T>(slot: Slot<T>): Promise<T>;
+	resolve<T>(slot: Slot<T> | SlotRef<T>): Promise<T>;
 	generate(): Promise<void>;
 	log: LogContext;
 	prompt: PromptContext;

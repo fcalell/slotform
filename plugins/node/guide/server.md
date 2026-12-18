@@ -11,7 +11,7 @@ import { node } from "@slotform/node";
 
 plugins: [
   node({ port: 8788 }),
-  db({ dialect: "sqlite", path: "./data/app.sqlite" }),
+  db({ path: "./data/app.sqlite" }),
   api(),
   // ...
 ],
@@ -50,8 +50,8 @@ admits that origin's Host alone, the worker's env there carries `SLOTFORM_LISTEN
 
 ## Moving from Cloudflare
 
-Replace `cloudflare()` with `node()`, and the database with `db({ dialect: "sqlite", path })`:
-`d1` runs on Cloudflare only. Remove a root `wrangler.toml` and `.dev.vars`; neither is read.
+Replace `cloudflare()` with `node()`, and the database's `databaseId` with `path`: the
+database follows the server. Remove a root `wrangler.toml` and `.dev.vars`; neither is read.
 
 ## Env
 
@@ -65,7 +65,7 @@ What a production process needs, by the plugin that declares it (a renamed var, 
 
 | Plugin | Var | Needed | Rule |
 | --- | --- | --- | --- |
-| `db({ dialect: "sqlite" })` | `DB_FILE` | always | The database file's path. `path` is only its dev default, and `slotform db` commands read the same var (see the `db` plugin's `commands.md`) |
+| `db()` | `DB_FILE` | always | The database file's path. `path` is only its dev default, and `slotform db` commands read the same var (see the `db` plugin's `commands.md`) |
 | `auth()` | `AUTH_SECRET` | always | At least 32 characters; signs sessions |
 | `auth()` | `APP_URL` | always | The app's public origin as a URL (`https://app.example.com`); it is the sign-in links' and cookies' origin, and `SLOTFORM_DEV` with a non-local `APP_URL` refuses to start |
 | `auth({ socialProviders })` | `<PROVIDER>_CLIENT_ID`, `<PROVIDER>_CLIENT_SECRET` | per enabled provider | e.g. `GOOGLE_CLIENT_ID` |

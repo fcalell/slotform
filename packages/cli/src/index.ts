@@ -7,6 +7,7 @@ export type {
 	ValidationResult,
 } from "./config.ts";
 export { defineConfig, getPlugin } from "./config.ts";
+export { APPROVE_FLAG, approvePlan } from "./lib/approval.ts";
 export type {
 	CallbackMarker,
 	CommandContext,
@@ -24,5 +25,6 @@ export type {
 	Contribution,
 	Slot,
 	SlotKind,
+	SlotRef,
 } from "./lib/slots.ts";
-export { slot } from "./lib/slots.ts";
+export { slot, slotsOf } from "./lib/slots.ts";

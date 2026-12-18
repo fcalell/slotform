@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import type { ResolvedDbOptions } from "../types.ts";
+import type { DbSettings } from "../types.ts";
 import { migrationsDir } from "./layout.ts";
 import { sqliteFile } from "./push.ts";
 import { listMigrations } from "./wrangler.ts";
@@ -12,7 +12,7 @@ export interface MigrationStatus {
 
 export async function migrationStatus(
 	cwd: string,
-	options: ResolvedDbOptions,
+	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	{ remote, environment }: { remote: boolean; environment: string | null },
 ): Promise<MigrationStatus> {
@@ -36,7 +36,9 @@ export async function migrationStatus(
 	const stdout = listMigrations(
 		cwd,
 		options.binding,
-		remote ? { kind: "remote", environment } : { kind: "local" },
+		remote
+			? { kind: "remote", environment }
+			: { kind: "local", persist: options.persist },
 		env,
 	);
 	return {

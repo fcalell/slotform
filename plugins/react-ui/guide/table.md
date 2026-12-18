@@ -1,7 +1,7 @@
 # Table
 
-Records as rows and columns: a grid where the density is desktop, a list on touch. This page is what
-a `Table` takes, its columns and row regions, the rows a viewer ticks, its keys and its form on touch. A narrow container (a list beside an open record) keeps the grid and scrolls it sideways under its frozen leading column.
+Records as rows and columns: a grid where the table's own width reaches the split floor (`tablet`, 768 px), a list where it is narrower, whatever the pointer; the sort, the ticked rows and the current record carry across. This page is what
+a `Table` takes, its columns and row regions, the rows a viewer ticks, its keys and its narrow form.
 
 | Prop | Is |
 | --- | --- |
@@ -126,6 +126,6 @@ The grid is one Tab stop and its keyboard is a cell cursor: the arrows move by a
 
 A key runs the act as a press does (confirm, run, toast, go). The act icons stay out of the Tab order. Without `choose` Space is not claimed: the grid leaves it unprevented, and a `Dock` takes it, which also skips a key the grid took (`preventDefault`) and the arrows while focus is in a `role="grid"`.
 
-## On touch
+## Narrow
 
-A `Table` on touch is one row per record: each status column a status badge with its tone mark (the first leads the row's badges; several say their column, `Staging: Passing`), a column of changes and a column with `wrap` its `line` (several joined by "; "), a value longer than the short measure its `line` too, said whole with its column's label, and values of a kind that stands in several columns each saying their column. The sort's pick stands bare above the list.
+A narrow `Table` is one row per record: each status column a status badge with its tone mark (the first leads the row's badges; several say their column, `Staging: Passing`), a column of changes and a column with `wrap` its `line` (several joined by "; "), a value longer than the short measure its `line` too, said whole with its column's label, and values of a kind that stands in several columns each saying their column. The sort's pick stands bare above the list.

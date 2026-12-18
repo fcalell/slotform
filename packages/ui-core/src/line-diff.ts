@@ -344,8 +344,8 @@ export interface Numbers {
 
 export const BOTH: Numbers = { before: true, after: true };
 
-export function numbersAt(numbers: Numbers, touch: boolean): Numbers {
-	return touch && numbers.before && numbers.after
+export function numbersAt(numbers: Numbers, narrow: boolean): Numbers {
+	return narrow && numbers.before && numbers.after
 		? { before: false, after: true }
 		: numbers;
 }

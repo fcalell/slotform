@@ -17,7 +17,7 @@ import { type ToastData, ToastEntry } from "../../lib/toast.ts";
 import { ActFace } from "../button/face.tsx";
 
 const BOX = "flex items-center max-w-full pointer-events-auto touch-pan-y";
-const HUG = "touch:w-fit touch:left-0 touch:mx-auto";
+const HUG = "max-tablet:w-fit max-tablet:left-0 max-tablet:mx-auto";
 const STACKED =
 	"absolute bottom-0 right-0 -translate-y-[calc(var(--toast-offset-y)_+_var(--toast-index)_*_var(--spacing-gap))]";
 const GLYPH = "flex shrink-0";
