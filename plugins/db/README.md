@@ -33,6 +33,7 @@ safety live in `guide/`, indexed into a consumer's `.slotform/guide.md`:
 | `@slotform/db/sqlite` | `createClient()` for SQLite, over the plugin's own `better-sqlite3` |
 | `@slotform/db/runtime` | `dbRuntime()`, the D1 runtime plugin factory |
 | `@slotform/db/runtime/sqlite` | `dbRuntime()`, the SQLite runtime plugin factory (node target), and `migrateSqlite()`, the production bundle's migrate task |
+| `@slotform/db/migrations` | `applySqliteMigrations()` and `inspectSqliteMigrations()`: apply or read a SQLite file's place in a migrations folder, refusing a history that is not its prefix |
 
 ## License
 

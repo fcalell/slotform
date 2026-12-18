@@ -1,18 +1,23 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import type Database from "better-sqlite3";
 import {
 	createsFtsTriggers,
 	FTS_KEY_NAME,
+	FTS_REGISTRY,
 	type FtsDefinition,
 	ftsConvergeStatements,
 	ftsDropMigrationSql,
+	ftsDropStatements,
 	ftsMigrationSql,
 	ftsResyncSql,
 	ftsShadowTables,
 } from "../fts.ts";
+import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
 import { runCommand } from "./exec.ts";
 import { migrationFiles } from "./layout.ts";
+import { openSqlite } from "./sqlite.ts";
 
 const LOADER = `
 const [file, key] = process.argv.slice(1);
@@ -150,67 +155,164 @@ export function deadFtsTriggers(
 	});
 }
 
-interface Row {
+interface MasterRow {
+	type: string;
 	name: string;
+	tbl_name: string;
 	sql: string | null;
 }
 
-export async function existingFtsNames(file: string): Promise<string[]> {
-	if (!existsSync(file)) return [];
-	const { default: Database } = await import("better-sqlite3");
-	const db = new Database(file, { readonly: true });
-	try {
-		const rows = db
-			.prepare<[], Row>(
-				"SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%USING fts5%'",
+const isFts5 = (row: MasterRow | undefined): boolean =>
+	row?.type === "table" &&
+	/^CREATE VIRTUAL TABLE\b[\s\S]*\bUSING fts5\b/i.test(row.sql ?? "");
+
+interface FtsState {
+	collisions: string[];
+	statements: string[];
+	keepOut: string[];
+}
+
+function readFtsState(
+	db: Database.Database,
+	declared: FtsDefinition[],
+): FtsState {
+	const rows = db
+		.prepare<[], MasterRow>(
+			"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'",
+		)
+		.all();
+	const byName = new Map(rows.map((r) => [r.name, r]));
+	const registered = new Map<string, string>(
+		byName.get(FTS_REGISTRY)?.type === "table"
+			? db
+					.prepare<[], { name: string; hash: string }>(
+						`SELECT name, hash FROM "${FTS_REGISTRY}"`,
+					)
+					.all()
+					.map((r) => [r.name, r.hash])
+			: [],
+	);
+	const owns = (name: string, def?: FtsDefinition): boolean => {
+		const table = byName.get(name);
+		if (!isFts5(table)) return false;
+		return registered.has(name) || table?.sql === def?.create;
+	};
+
+	const collisions: string[] = [];
+	const statements: string[] = [];
+	const triggers = new Map(
+		rows.flatMap((r) =>
+			r.type === "trigger" && r.sql !== null ? [[r.name, r.sql] as const] : [],
+		),
+	);
+	for (const def of declared) {
+		const owned = owns(def.name, def);
+		const table = byName.get(def.name);
+		const found: string[] = [];
+		if (table && !owned)
+			found.push(
+				`"${def.name}" is an existing ${table.type} this app's full-text index does not own`,
+			);
+		for (const shadow of ftsShadowTables(def.name)) {
+			if (byName.has(shadow) && !owned)
+				found.push(
+					`"${shadow}" exists, and the index "${def.name}" would use that name for its own storage`,
+				);
+		}
+		for (const trigger of def.triggers) {
+			const existing = byName.get(trigger.name);
+			if (!existing) continue;
+			if (
+				existing.type !== "trigger" ||
+				!owned ||
+				existing.tbl_name !== def.content
 			)
-			.all();
-		return rows.map((r) => r.name);
+				found.push(
+					`"${trigger.name}" is an existing ${existing.type} on "${existing.tbl_name}" the index "${def.name}" does not own`,
+				);
+		}
+		collisions.push(...found);
+		if (found.length > 0) continue;
+		statements.push(
+			...ftsConvergeStatements(def, { table: table?.sql ?? null, triggers }),
+		);
+	}
+	const names = new Set(declared.map((d) => d.name));
+	for (const name of registered.keys()) {
+		if (!names.has(name) && owns(name))
+			statements.push(...ftsDropStatements(name));
+	}
+	const indexes = new Set([
+		...rows.filter(isFts5).map((r) => r.name),
+		...names,
+	]);
+	const keepOut = [
+		FTS_REGISTRY,
+		...[...indexes].flatMap((n) => [n, ...ftsShadowTables(n)]),
+	];
+	return { collisions, statements, keepOut };
+}
+
+function refuseCollisions(file: string, collisions: string[]): void {
+	if (collisions.length === 0) return;
+	throw new Error(
+		[
+			`Full-text indexes collide with what ${file} already holds; nothing was changed:`,
+			...collisions.map((c) => `  - ${c}`),
+			"Rename the index in src/schema, or move the other object out of the way yourself.",
+		].join("\n"),
+	);
+}
+
+export function ftsKeepOut(file: string, declared: FtsDefinition[]): string[] {
+	assertUnique(declared);
+	if (!existsSync(file))
+		return [
+			FTS_REGISTRY,
+			...declared.flatMap((d) => [d.name, ...ftsShadowTables(d.name)]),
+		];
+	const db = openSqlite(file, { readonly: true });
+	try {
+		const state = readFtsState(db, declared);
+		refuseCollisions(file, state.collisions);
+		return state.keepOut;
 	} finally {
 		db.close();
 	}
 }
 
-export function ftsTablesFilter(names: string[]): string[] {
-	return names.flatMap((n) => [n, ...ftsShadowTables(n)]).map((t) => `!${t}`);
+function verifyFts(db: Database.Database, declared: FtsDefinition[]): void {
+	const triggers = new Map(
+		db
+			.prepare<[], { name: string; sql: string }>(
+				"SELECT name, sql FROM sqlite_master WHERE type = 'trigger'",
+			)
+			.all()
+			.map((r) => [r.name, r.sql]),
+	);
+	for (const def of declared) {
+		const missing = def.triggers.filter((t) => triggers.get(t.name) !== t.sql);
+		if (missing.length > 0)
+			throw new Error(
+				`The full-text index "${def.name}" lacks ${missing.map((t) => t.name).join(", ")} after it was applied`,
+			);
+		db.prepare(
+			`INSERT INTO "${def.name}"("${def.name}", rank) VALUES ('integrity-check', 1)`,
+		).run();
+	}
 }
 
-export async function applyFtsLocal(
-	cwd: string,
-	file: string,
-	declared: FtsDefinition[],
-): Promise<void> {
+export function applyFtsLocal(file: string, declared: FtsDefinition[]): void {
 	assertUnique(declared);
-	const path = resolve(cwd, file);
-	const { default: Database } = await import("better-sqlite3");
-	const db = new Database(path);
+	const db = openSqlite(file);
 	try {
-		const rows = db
-			.prepare<[], Row & { type: string }>(
-				"SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'trigger')",
-			)
-			.all();
-		const statements: string[] = [];
-		for (const def of declared) {
-			const table = rows.find((r) => r.type === "table" && r.name === def.name);
-			const triggers = new Map(
-				rows.flatMap((r) =>
-					r.type === "trigger" && r.sql !== null
-						? [[r.name, r.sql] as const]
-						: [],
-				),
-			);
-			statements.push(
-				...ftsConvergeStatements(def, {
-					table: table?.sql ?? null,
-					triggers,
-				}),
-			);
-		}
-		if (statements.length === 0) return;
+		db.pragma(BUSY_TIMEOUT);
 		db.transaction(() => {
-			for (const statement of statements) db.exec(statement);
-		})();
+			const state = readFtsState(db, declared);
+			refuseCollisions(file, state.collisions);
+			for (const statement of state.statements) db.exec(statement);
+			verifyFts(db, declared);
+		}).immediate();
 	} finally {
 		db.close();
 	}
