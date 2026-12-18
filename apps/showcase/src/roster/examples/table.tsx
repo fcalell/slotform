@@ -1,7 +1,7 @@
 import { Button } from "@slotform/react-ui/components/button";
 import { Table } from "@slotform/react-ui/components/table";
 import type { ChangeKind, TableColumn } from "@slotform/ui-core/descriptors";
-import type { Tone } from "@slotform/ui-core/tokens";
+import { BREAKPOINT_PX, type Tone } from "@slotform/ui-core/tokens";
 import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
@@ -108,6 +108,16 @@ const MEMBERS: readonly Member[] = [
 		team: "Web",
 	},
 ];
+
+const ROSTER: readonly Member[] = Array.from({ length: 48 }, (_, at) => {
+	const member = MEMBERS[at % MEMBERS.length] as Member;
+	return {
+		...member,
+		id: `mem_r${at}`,
+		name: `${member.name} ${at + 1}`,
+		role: at === 0 ? "Owner" : member.role === "Owner" ? "Member" : member.role,
+	};
+});
 
 const MEMBER_COLUMNS: TableColumn<Member>[] = [
 	{ key: "name", label: "Name", sortable: true, cell: (m) => m.name },
@@ -255,7 +265,7 @@ function NarrowedMembers() {
 			<div style={{ width: narrow ? 320 : "100%" }}>
 				<Table
 					columns={MEMBER_COLUMNS}
-					items={MEMBERS}
+					items={ROSTER}
 					row={MEMBER_ROW}
 					choose={{ chosen, onChange: setChosen, blocked: OWNER_KEPT }}
 				/>
@@ -268,6 +278,17 @@ const firstTicked = () =>
 	Array.from(
 		document.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
 	).find((box) => box.checked && !box.disabled);
+
+const rowTop = (id: string) =>
+	(
+		document.querySelector(`[data-row="${CSS.escape(id)}"]`)?.closest("tr") ??
+		document.querySelector(`[data-row="${CSS.escape(id)}"]`)
+	)?.getBoundingClientRect().top ?? Number.NaN;
+
+const nextFrame = () =>
+	new Promise((done) =>
+		requestAnimationFrame(() => requestAnimationFrame(done)),
+	);
 
 const intoGrid = async (tab: () => Promise<void>) => {
 	for (let step = 0; step < 8; step++) {
@@ -285,8 +306,8 @@ export const examples = {
 	fit: {
 		selected: {
 			render: () => <NarrowedMembers />,
-			play: async ({ canvas, userEvent }) => {
-				if (innerWidth < 900) return;
+			play: async ({ canvas, canvasElement, userEvent }) => {
+				if (canvasElement.offsetWidth < BREAKPOINT_PX.tablet) return;
 				await userEvent.click(
 					canvas
 						.getByRole("columnheader", { name: /Name/ })
@@ -307,10 +328,20 @@ export const examples = {
 				await userEvent.click(boxes[1] as HTMLElement);
 				const ticked =
 					firstTicked()?.closest("[data-key],tr,[role=row]")?.textContent ?? "";
+				const reading =
+					canvasElement.querySelectorAll("tr[aria-rowindex]")[30] ?? null;
+				const subject =
+					reading?.querySelector("[data-row]")?.getAttribute("data-row") ?? "";
+				reading?.scrollIntoView({ block: "start" });
+				await nextFrame();
+				const offset = rowTop(subject);
+				expect(scrollY).toBeGreaterThan(0);
 				await userEvent.click(
 					canvas.getByRole("button", { name: "Narrow the region" }),
 				);
 				await waitFor(() => expect(canvas.queryByRole("grid")).toBeNull());
+				await nextFrame();
+				expect(Math.abs(rowTop(subject) - offset)).toBeLessThan(2);
 				await waitFor(() => expect(firstTicked()).toBeDefined());
 				expect(
 					document.querySelectorAll(
@@ -321,6 +352,8 @@ export const examples = {
 					canvas.getByRole("button", { name: "Widen the region" }),
 				);
 				await waitFor(() => expect(canvas.getByRole("grid")).toBeDefined());
+				await nextFrame();
+				expect(Math.abs(rowTop(subject) - offset)).toBeLessThan(2);
 				expect(
 					canvas
 						.getByRole("columnheader", { name: /Name/ })

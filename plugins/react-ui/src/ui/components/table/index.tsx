@@ -50,6 +50,7 @@ import type { Empty } from "../../lib/empty.tsx";
 import { useFits } from "../../lib/fit.ts";
 import { FrameBody, FrameLine, StateLine, stillOf } from "../../lib/read.tsx";
 import { useMovable } from "../../lib/reorder.ts";
+import { useReadingKept } from "../../lib/subject.ts";
 import { Scroller } from "../../lib/window.tsx";
 import { BAR, type Entry, FORM } from "./cell.tsx";
 import { ColumnsMenu } from "./columns.tsx";
@@ -107,7 +108,7 @@ const recordId = (record: Entry | undefined) => record?.id;
 
 const PAINTED: readonly undefined[] = Array.from({ length: PAINT_ROWS });
 
-/** Where its own width reaches the split floor a grid of sortable heads over one row per record, its leading column frozen, its keyboard a cell cursor; narrower, one list row per record under the sort's pick. The sort, selection and current record carry across. */
+/** Where its own width reaches the split floor a grid of sortable heads over one row per record, its leading column frozen, its keyboard a cell cursor; narrower, one list row per record under the sort's pick. The sort, selection, current record and the record the viewer reads carry across. */
 export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const { choose } = props;
 	const words = useWords();
@@ -121,6 +122,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		[fit],
 	);
 	const scroll = use(Scroller);
+	useReadingKept(rootBox, scroll?.node ?? null, wide);
 	const [picked, setSort] = useState<Sort>();
 	const {
 		shown: visible,

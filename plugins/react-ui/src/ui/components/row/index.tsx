@@ -756,7 +756,7 @@ export function RowBase<V extends string | null = string>(props: RowProps<V>) {
 		<div
 			{...treeItem}
 			{...dropMark}
-			{...(movable && id !== undefined ? { "data-row": id } : {})}
+			{...(id === undefined ? {} : { "data-row": id })}
 			onPointerDown={onPress}
 			onDragStart={draggable ? noDrag : undefined}
 			{...(movable ? { onKeyDown: onMoveKey } : {})}
