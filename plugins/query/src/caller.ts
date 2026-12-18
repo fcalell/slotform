@@ -49,8 +49,10 @@ export function retireOnCallerChange(client: QueryClient): () => void {
 	const queries = client.getQueryCache();
 	const mutations = client.getMutationCache();
 	let known: string | null | undefined;
+	let retired = 0;
 
 	const retire = () => {
+		retired++;
 		for (const listener of changeListeners) listener();
 		void client.cancelQueries(notSession);
 		mutations.clear();
@@ -120,12 +122,13 @@ export function retireOnCallerChange(client: QueryClient): () => void {
 		}
 	});
 
-	const recheck = () => {
-		void client.invalidateQueries({
+	const recheck = async () => {
+		const before = retired;
+		await client.invalidateQueries({
 			predicate: isSession,
 			refetchType: "all",
 		});
-		void client.invalidateQueries(notSession);
+		if (retired === before) await client.invalidateQueries(notSession);
 	};
 	lostListeners.add(recheck);
 
