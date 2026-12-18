@@ -574,7 +574,7 @@ export const screens = plugin("screens", {
 							"--passWithNoTests",
 							"--reporter=default",
 							"--reporter=json",
-							`--outputFile.json=${GENERATED_DIR}/${REVIEW_REPORT}`,
+							`--outputFile.json=${report}`,
 							...files,
 							...(flags.all || (requested && typeof flags.changed !== "string")
 								? []
