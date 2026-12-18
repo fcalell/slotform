@@ -56,6 +56,8 @@ export interface ChannelHandlers<
 	S extends MessageSchemas,
 	C extends MessageSchemas,
 > {
+	/** The application's decision on a join, read before the connection joins: false leaves it outside, so it receives nothing and its messages on the channel are dropped, exactly as for a channel it never asked for. */
+	admit?(conn: ChannelConnection<S>): boolean | Promise<boolean>;
 	onSubscribe?(conn: ChannelConnection<S>): void | Promise<void>;
 	onUnsubscribe?(conn: ChannelConnection<S>): void | Promise<void>;
 	onMessage?: {
@@ -296,14 +298,22 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		}
 		if (frame.t === "sub") {
 			if (!(await stillAuthorized(socket))) return;
+			const conn = connectionFor(registered, socket, caller);
+			if (registered.handlers.admit && !(await registered.handlers.admit(conn)))
+				return;
+			if (!current(socket)) return;
 			registered.sockets.add(socket);
-			await registered.handlers.onSubscribe?.(
-				connectionFor(registered, socket, caller),
-			);
+			await registered.handlers.onSubscribe?.(conn);
 			return;
 		}
 		if (frame.t === "unsub") {
 			unsubscribe(registered, socket, caller);
+			return;
+		}
+		if (!registered.sockets.has(socket)) {
+			log.error(
+				`ws channel ${frame.ch}: dropped "${frame.type}" from a connection that has not joined`,
+			);
 			return;
 		}
 		const handler = registered.handlers.onMessage?.[frame.type];

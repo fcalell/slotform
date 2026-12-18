@@ -18,8 +18,7 @@ import {
 } from "@slotform/ui-core/roster/sheet";
 import type { ReactNode } from "react";
 import { DIVIDER } from "../../atoms/section/card.tsx";
-import type { Act } from "../../lib/act.ts";
-import { useAct } from "../../lib/act.ts";
+import { type Act, type BarAct, useAct } from "../../lib/act.ts";
 import { useLeaving } from "../../lib/leave.ts";
 import { useTouch } from "../../lib/media.ts";
 import { busyOf, FrameBody, stillOf } from "../../lib/read.tsx";
@@ -42,6 +41,8 @@ export interface Acknowledge {
 	label: string;
 	/** Never set: an acknowledgement runs nothing. */
 	onAct?: never;
+	/** Never set: an acknowledgement sends nothing. */
+	send?: never;
 	/** Never set: an acknowledgement opens no sheet. */
 	sheet?: never;
 }
@@ -53,16 +54,26 @@ function acknowledges(submit: SheetSubmit): submit is Acknowledge {
 	return (
 		!isSelection(submit) &&
 		submit.onAct === undefined &&
+		submit.send === undefined &&
 		submit.sheet === undefined
 	);
 }
 
-/** The act a sheet's submit runs: its own, or the sheet's close where it acknowledges. Outside the package's exports. */
+const asSubmit = <A extends object>(act: A) => ({
+	...act,
+	key: "submit",
+	primary: true as const,
+});
+
+/** The act a sheet's submit runs, its bar's primary: its own, or the sheet's close where it acknowledges. Outside the package's exports. */
 export function submitAct(
 	submit: SheetSubmit,
 	close: () => void,
-): Offered<Act> {
-	return acknowledges(submit) ? { label: submit.label, onAct: close } : submit;
+): Offered<BarAct> {
+	if (isSelection(submit)) return submit.at(asSubmit);
+	if (acknowledges(submit))
+		return asSubmit({ label: submit.label, onAct: close });
+	return asSubmit(submit);
 }
 
 interface SheetBaseProps
@@ -78,9 +89,9 @@ interface SheetBaseProps
 		| "empty"
 	> {
 	onOpen?: () => void;
-	acts?: Act[];
+	acts?: BarAct[];
 	centred?: boolean;
-	acting?: Acting<number>;
+	acting?: Acting<string>;
 	handle?: Drawer.Handle<unknown>;
 	children?: ReactNode;
 	fields?: ReactNode;
@@ -109,7 +120,7 @@ export function SheetBase({
 	const touch = useTouch();
 	const frame = useFrame(read);
 	const words = useWords();
-	const own = useAct<number>("line");
+	const own = useAct<string>("line");
 	const { waiting, ended } = submitOf(words, frame.shape);
 	const acknowledging = given !== undefined && acknowledges(given);
 	const offered = given && submitAct(given, onClose);
@@ -156,7 +167,7 @@ export function SheetBase({
 		(offered &&
 			(touch || acknowledging
 				? [offered]
-				: [{ label: words.cancel, onAct: dismiss }, offered]));
+				: [{ key: "cancel", label: words.cancel, onAct: dismiss }, offered]));
 	const actionBar = bar ? (
 		<ActionBarBase
 			acts={bar}

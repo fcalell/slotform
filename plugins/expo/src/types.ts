@@ -20,8 +20,6 @@ export const expoOptionsSchema = z.object({
 			}),
 		])
 		.optional(),
-	easProfiles: z.array(z.string().min(1)).min(1).optional(),
-	updateChannel: z.string().min(1).optional(),
 	configPlugins: z.array(configPluginSchema).optional(),
 });
 

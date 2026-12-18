@@ -2,7 +2,13 @@ import { readFile } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
 import type { PluginRuntimeEntry } from "@slotform/api";
 import { api } from "@slotform/api";
-import { type ContributionCtx, plugin, slot } from "@slotform/cli";
+import {
+	APPROVE_FLAG,
+	approvePlan,
+	type ContributionCtx,
+	plugin,
+	slot,
+} from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
@@ -10,7 +16,6 @@ import type { DeployTarget } from "@slotform/cli/specs";
 import { cloudflare } from "@slotform/cloudflare";
 import { node } from "@slotform/node";
 import { screens } from "@slotform/screens";
-import { APPROVE_FLAG, approveDestructive } from "./node/approval.ts";
 import { coalesce } from "./node/coalesce.ts";
 import {
 	assertDeployableDatabaseId,
@@ -73,6 +78,8 @@ function assertDialectTarget(
 		"DB_DIALECT_TARGET",
 	);
 }
+
+const APPLY_DESTRUCTIVE = "Apply this destructive change?";
 
 const ENV_FLAG = {
 	type: "string" as const,
@@ -163,7 +170,7 @@ export const db = plugin("db", {
 					ctx.cwd,
 					ctx.options,
 					ctx.env,
-					(plan) => approveDestructive(ctx, plan, flags.approve),
+					(plan) => approvePlan(ctx, plan, flags.approve, APPLY_DESTRUCTIVE),
 				);
 				if (done) ctx.log.success("Schema pushed");
 			},
@@ -272,7 +279,7 @@ export const db = plugin("db", {
 			options: { approve: APPROVE_FLAG },
 			handler: async (ctx, flags) => {
 				const done = await resetLocal(ctx.cwd, ctx.options, ctx.env, (plan) =>
-					approveDestructive(ctx, plan, flags.approve),
+					approvePlan(ctx, plan, flags.approve, APPLY_DESTRUCTIVE),
 				);
 				if (done)
 					ctx.log.success(
@@ -360,10 +367,11 @@ export const db = plugin("db", {
 					(i) => `  - ${i.label}: ${i.detail}`,
 				);
 				if (seedDeletes(plan) > 0) {
-					const ok = await approveDestructive(
+					const ok = await approvePlan(
 						ctx,
 						[`Seed ${target}:`, ...items],
 						flags.approve,
+						APPLY_DESTRUCTIVE,
 					);
 					if (!ok) return;
 				} else {

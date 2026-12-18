@@ -5,7 +5,7 @@ import type { FormModelProps } from "@slotform/ui-core/react/form";
 import { FORM_FOOT } from "@slotform/ui-core/roster/form";
 import { CARD_ROWS } from "@slotform/ui-core/roster/shared";
 import type { ReactNode } from "react";
-import type { Act } from "../../lib/act.ts";
+import type { BarAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { FormRows, FormShell } from "./base.tsx";
@@ -21,7 +21,7 @@ interface FormBase<P extends Mutation> extends Closed {
 /** A form is its procedure and its field labels: `fields` or `groups`, never both. */
 export type FormProps<P extends Mutation = Mutation> = FormModelProps<
 	P,
-	Offered<Act>,
+	Offered<BarAct>,
 	Empty
 > &
 	FormBase<P>;

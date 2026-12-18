@@ -39,14 +39,17 @@ upgrade (a browser ignores `headers`), and it is judged by that key alone, its c
 session is read from the database, past the cookie cache, so a revoked one opens nothing.
 
 Every handler's `conn` carries the session the socket opened with, `conn.session`: `{ user, session }`
-as `auth.api.getSession` answers, or `null` when the app has no auth. A channel decides what a
-connection may see or do from it; a channel with no check sends to anyone signed in.
+as `auth.api.getSession` answers, or `null` when the app has no auth. A channel decides who may join
+it with `admit(conn)`, read after the session is read again and before the connection joins: a
+connection it refuses receives nothing from the channel, and its messages there are dropped, as for
+any connection that has not joined. A channel with no `admit` admits anyone signed in, and one whose
+data is per user still decides what each connection sees.
 
 ```ts
 const channel = ws.channel(notifications, {
+  admit: (conn) => typeof conn.session?.user.id === "string",
   onSubscribe(conn) {
-    const userId = conn.session?.user.id;
-    if (typeof userId !== "string") return;
+    const userId = String(conn.session?.user.id);
     conn.send("snapshot", { items: itemsFor(userId) });
   },
 });

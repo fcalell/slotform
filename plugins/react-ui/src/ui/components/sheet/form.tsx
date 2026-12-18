@@ -19,7 +19,7 @@ import type { FormProps } from "../form/index.tsx";
 function SheetForm(props: {
 	form: FormFrameProps;
 	outer: readonly unknown[];
-	acting: Acting<number>;
+	acting: Acting<string>;
 }) {
 	const { form } = props;
 	const touch = useTouched();
@@ -52,8 +52,8 @@ export function useSheetForm<P extends Mutation>(
 	open: boolean,
 	outer: readonly unknown[],
 	opens: boolean,
-): { acting: Acting<number>; fields: ReactNode } {
-	const acting = useAct<number>("line");
+): { acting: Acting<string>; fields: ReactNode } {
+	const acting = useAct<string>("line");
 	const derived = useDerivedForm(form, false, opens);
 	const [wasOpen, setWasOpen] = useState(open);
 	if (open !== wasOpen) {

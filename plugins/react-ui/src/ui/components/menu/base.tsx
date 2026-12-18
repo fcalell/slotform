@@ -16,7 +16,7 @@ import {
 	POPOVER_POSITIONER,
 	text,
 } from "@slotform/ui-core/roster/shared";
-import { type ReactNode, use, useState } from "react";
+import { type ReactNode, use, useEffect, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { routeOf } from "../../atoms/button/link.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
@@ -45,8 +45,16 @@ const isBlocked = (item: Pick<MenuEntry, "blocked">) =>
 const destructiveOf = (item: MenuEntry) =>
 	"destructive" in item && item.destructive === true;
 
-function groupsOf(items: readonly MenuEntry[]) {
-	const placed = items.map((item, at) => ({ item, at, href: routeOf(item) }));
+type Item = MenuEntry & { key?: string };
+
+const keyOf = (item: Item, at: number) => item.key ?? `#${at}`;
+
+function groupsOf(items: readonly Item[]) {
+	const placed = items.map((item, at) => ({
+		item,
+		key: keyOf(item, at),
+		href: routeOf(item),
+	}));
 	return [
 		{
 			kind: "acts" as const,
@@ -107,8 +115,8 @@ function rowOf(blocked: boolean, highlighted: boolean): string {
 }
 
 function Groups(props: {
-	items: readonly MenuEntry[];
-	item: (item: MenuEntry, at: number, href: string | undefined) => ReactNode;
+	items: readonly Item[];
+	item: (item: MenuEntry, key: string, href: string | undefined) => ReactNode;
 }) {
 	return (
 		<>
@@ -120,7 +128,9 @@ function Groups(props: {
 						GROUP,
 					)}
 				>
-					{group.items.map(({ item, at, href }) => props.item(item, at, href))}
+					{group.items.map(({ item, key, href }) =>
+						props.item(item, key, href),
+					)}
 				</div>
 			))}
 		</>
@@ -139,20 +149,28 @@ export function MenuBase({
 	label: string;
 	/** The touch sheet's title: the row's name. */
 	title: string;
-	/** The acts that run and the links that go; destructive ones stand last under a hairline. */
-	items: readonly MenuEntry[];
+	/** The acts that run and the links that go; destructive ones stand last under a hairline. An item's `key` keeps its pending work with it where its holder shares the attempt (a bar's overflow). */
+	items: readonly Item[];
 	/** The trigger painted inert while its data is not here. */
 	painted?: boolean;
-	acting?: Acting<number>;
+	acting?: Acting<string>;
 	/** `-1` where the trigger's host holds the tab stop (a tree's row); absent, the trigger keeps its own. */
 	tabIndex?: -1;
 }) {
 	const touch = useTouch();
 	const container = use(PortalContainer);
 	useQuietGuards();
-	const own = useAct<number>("toast");
+	const own = useAct<string>("toast");
 	const acting = holder ?? own;
-	const pending = acting.pending !== undefined && acting.pending < items.length;
+	const keyed = new Map(items.map((item, at) => [keyOf(item, at), item]));
+	useEffect(() => {
+		if (holder) return;
+		own.track((key) => {
+			const item = keyed.get(key);
+			return item === undefined || "href" in item ? undefined : item;
+		});
+	});
+	const pending = acting.pending !== undefined && keyed.has(acting.pending);
 	const disabled = acting.holds && !pending;
 	const [open, setOpen] = useState(false);
 	const [sheet] = useState(() => Drawer.createHandle<unknown>());
@@ -182,10 +200,10 @@ export function MenuBase({
 					<div data-nodrag="" className={cn(menu({ lines: "sheet" }), POPUP)}>
 						<Groups
 							items={items}
-							item={(item, at, href) =>
+							item={(item, key, href) =>
 								href !== undefined ? (
 									<a
-										key={at}
+										key={key}
 										href={href}
 										onClick={(event) => {
 											setOpen(false);
@@ -197,13 +215,13 @@ export function MenuBase({
 									</a>
 								) : (
 									<button
-										key={at}
+										key={key}
 										type="button"
 										aria-disabled={isBlocked(item) || undefined}
 										onClick={() => {
 											if ("href" in item || isBlocked(item)) return;
 											setOpen(false);
-											acting.attempt(at, item);
+											acting.attempt(key, item);
 										}}
 										className={cn(rowOf(isBlocked(item), false), BUTTON)}
 									>
@@ -247,10 +265,10 @@ export function MenuBase({
 					>
 						<Groups
 							items={items}
-							item={(item, at, href) =>
+							item={(item, key, href) =>
 								href !== undefined ? (
 									<Control.LinkItem
-										key={at}
+										key={key}
 										label={item.label}
 										href={href}
 										closeOnClick
@@ -263,12 +281,12 @@ export function MenuBase({
 									</Control.LinkItem>
 								) : (
 									<Control.Item
-										key={at}
+										key={key}
 										label={item.label}
 										onClick={
 											"href" in item
 												? undefined
-												: () => acting.attempt(at, item)
+												: () => acting.attempt(key, item)
 										}
 										disabled={isBlocked(item)}
 										className={(state) =>

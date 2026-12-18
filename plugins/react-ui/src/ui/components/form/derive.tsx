@@ -6,7 +6,7 @@ import { type FieldModel, useFormModel } from "@slotform/ui-core/react/form";
 import { useFrame } from "@slotform/ui-core/react/read";
 import { useTouchState } from "@slotform/ui-core/react/touched";
 import type { Datum } from "@slotform/ui-core/read";
-import type { Act } from "../../lib/act.ts";
+import type { BarAct } from "../../lib/act.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { toast } from "../../lib/toast.ts";
 import { FieldAround, type FieldFacts } from "../form-field/index.tsx";
@@ -47,7 +47,9 @@ export function useDerivedForm<P extends Mutation>(
 	stays: boolean,
 	opens: boolean,
 ): DerivedFrame | NoFrame {
-	const model = useFormModel<P, Offered<Act>, Empty>(props, stays, { toast });
+	const model = useFormModel<P, Offered<BarAct>, Empty>(props, stays, {
+		toast,
+	});
 	if (!props || model.fields === undefined) return { clear: model.clear };
 	const byField = model.commit === "field";
 	const opening = opens ? model.fields[0]?.key : undefined;
