@@ -17,6 +17,7 @@ import {
 	PLUGIN_NAMES,
 	pluginPackage,
 } from "../packages/cli/src/lib/first-party.ts";
+import { linkBackup } from "../packages/cli/src/lib/install.ts";
 import type { Manifest as PackageManifest } from "../packages/cli/src/lib/manifest.ts";
 import {
 	isSlotformPackage,
@@ -640,10 +641,11 @@ async function boot(
 
 function fingerprint(dir: string): Map<string, string> {
 	const generated = join(dir, ".slotform");
+	const skipped = [join(generated, "types"), linkBackup(dir)];
 	const prints = new Map<string, string>();
 	for (const file of existsSync(generated) ? walk(generated) : []) {
+		if (skipped.some((path) => file.startsWith(`${path}/`))) continue;
 		const path = relative(dir, file);
-		if (path.startsWith(".slotform/types/")) continue;
 		prints.set(path, readFileSync(file, "utf8").replaceAll(dir, "<app>"));
 	}
 	return prints;
