@@ -33,14 +33,14 @@ import {
 	useState,
 } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
-import { ButtonLink } from "../../atoms/button/link.tsx";
-import { useAct, wiringOf } from "../../lib/act.ts";
+import { useAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { ActInert } from "../../lib/form.ts";
 import { useTouch } from "../../lib/media.ts";
 import { BOX_FOCUS, useModality } from "../../lib/modality.ts";
 import { attachedFrom } from "../../lib/picked.ts";
 import { ButtonBase } from "../button/base.tsx";
+import { ActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
 import { BOX_HOVER_VALUE } from "../input/base.tsx";
 import { chosenFiles, fileDrop } from "../input/drop.ts";
@@ -228,22 +228,9 @@ export function MessageInput({
 			)}
 		</div>
 	);
-	const noticed = notice?.act;
-	let act: ReactNode = null;
-	if (noticed && "href" in noticed)
-		act = (
-			<ButtonLink act="secondary" label={noticed.label} href={noticed.href} />
-		);
-	else if (noticed)
-		act = (
-			<ButtonBase
-				act="secondary"
-				label={noticed.label}
-				onAct={noticed.onAct}
-				blocked={noticed.blocked}
-				{...wiringOf(noticed)}
-			/>
-		);
+	const act = notice?.act ? (
+		<ActFace act={notice.act} kind="secondary" />
+	) : null;
 	let input: ReactNode;
 	let under: ReactNode = null;
 	if (touch) {

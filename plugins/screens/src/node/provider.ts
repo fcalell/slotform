@@ -83,8 +83,9 @@ const press: BrowserCommand<[number, number]> = ({ tab }, x, y) =>
 	tab.click(x, y);
 const key: BrowserCommand<[string]> = ({ tab }, name) => tab.key(name);
 const rest: BrowserCommand<[]> = ({ tab }) => tab.rest();
+const ax: BrowserCommand<[]> = ({ tab }) => tab.ax();
 
-const inputCommands = { press, key, rest };
+const inputCommands = { press, key, rest, ax };
 
 const commands = {
 	__vitest_viewport: viewport,
