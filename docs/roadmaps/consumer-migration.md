@@ -375,10 +375,9 @@ Each bullet is what the consumer does.
   sentence. Delete workarounds for either.
 - Every `read(..., { kind: "stream" })` returns `StreamRead<T>` with `stop()`. An app that wrote its
   own streaming reducer uses `streamRead` from `@slotform/query/read`.
-- A read's `options` is `ReadOptions`: query options, or a pages read's infinite-query options
-  tagged `_type: "infinite"`. Code that hands `read.options` to the client narrows first with
-  `isPagesOptions` from `@slotform/ui-core/read`, then calls `ensureInfiniteQueryData` or
-  `ensureQueryData` (stead's `outline`).
+- A loader that awaited a route's head through the query client (`ensureQueryData`, stead's
+  `outline`) awaits `hold(client, head)` from `@slotform/query/preload`. An offline banner that read
+  TanStack's `onlineManager` reads `useOnline()` from `@slotform/query/tanstack-query`.
 - Keep the phone app’s update handling. Subscribe to the [version gate](../../plugins/expo/guide/version-gate.md#the-update-wall) and verify the app displays an update screen on `426`.
 - A phone app's `auth()` takes `expo: true`, which trusts the app's deep-link scheme. With no
   `expo()` in the config it needs `expo: { scheme }`; generate throws otherwise.
