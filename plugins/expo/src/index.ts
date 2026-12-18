@@ -1,15 +1,23 @@
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { posix } from "node:path";
+import { join, posix } from "node:path";
 import { api } from "@slotform/api";
 import type { ContributionCtx } from "@slotform/cli";
-import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
+import {
+	APPROVE_FLAG,
+	approvePlan,
+	GENERATED_DIR,
+	plugin,
+	slot,
+} from "@slotform/cli";
 import type {
 	ProviderSpec,
 	ScaffoldSpec,
 	TsImportSpec,
 } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
+import { SlotformError } from "@slotform/cli/errors";
 import { writeOutput } from "@slotform/cli/outputs";
 import type { GeneratedFile } from "@slotform/cli/specs";
 import { z } from "zod";
@@ -19,6 +27,7 @@ import {
 	aggregateMetroConfig,
 	GENERATED_LINE,
 } from "./node/codegen.ts";
+import { easProfile, publicConfig } from "./node/eas.ts";
 import {
 	type AppIdentity,
 	appIdentity,
@@ -31,6 +40,11 @@ import {
 	NOT_FOUND_FILE,
 	notFoundRouteSource,
 } from "./node/not-found.ts";
+import {
+	easPlatform,
+	NATIVE_PLATFORMS,
+	nativePlatform,
+} from "./node/platform.ts";
 import { buildRoutesDts } from "./node/routes.ts";
 import {
 	type ExpoConfigPlugin,
@@ -43,15 +57,26 @@ import {
 const SOURCE = "expo";
 
 const DEFAULT_PORT = 8081;
-const DEFAULT_APP_DIR = "src/app";
 const EAS_CLI_FLOOR = "27.10.0";
-const DEFAULT_EAS_BUILD = {
-	development: { developmentClient: true, distribution: "internal" },
-	preview: { distribution: "internal" },
-	production: { autoIncrement: true },
+const DEFAULT_APP_DIR = "src/app";
+const EAS_BUILD = {
+	development: {
+		developmentClient: true,
+		distribution: "internal",
+		channel: "development",
+		environment: "development",
+	},
+	preview: {
+		distribution: "internal",
+		channel: "preview",
+		environment: "preview",
+	},
+	production: {
+		autoIncrement: true,
+		channel: "production",
+		environment: "production",
+	},
 };
-const DEFAULT_EAS_PROFILES = Object.keys(DEFAULT_EAS_BUILD);
-const DEFAULT_UPDATE_CHANNEL = "production";
 
 const require = createRequire(import.meta.url);
 const expoVersion = z
@@ -148,24 +173,6 @@ const notFoundFile = slot.derived({
 			path: `${inp.pagesDir}/${NOT_FOUND_FILE}`,
 			content: notFoundRouteSource(inp.module),
 		};
-	},
-});
-
-const easBuildProfiles = slot.value<string[], ExpoOptions>({
-	source: SOURCE,
-	name: "easBuildProfiles",
-	seed: (ctx) => {
-		const opts = ctx.options;
-		return opts.easProfiles ?? DEFAULT_EAS_PROFILES;
-	},
-});
-
-const easUpdateChannel = slot.value<string, ExpoOptions>({
-	source: SOURCE,
-	name: "easUpdateChannel",
-	seed: (ctx) => {
-		const opts = ctx.options;
-		return opts.updateChannel ?? DEFAULT_UPDATE_CHANNEL;
 	},
 });
 
@@ -355,8 +362,6 @@ export const expo = plugin("expo", {
 		routesPagesDir,
 		notFoundRoute,
 		notFoundFile,
-		easBuildProfiles,
-		easUpdateChannel,
 		metroConfig,
 		identity,
 		expoConfig,
@@ -387,34 +392,63 @@ export const expo = plugin("expo", {
 			},
 		},
 		prebuild: {
-			description: "Generate native ios/ + android/ projects (expo prebuild)",
+			description:
+				"Generate native ios/ + android/ projects (expo prebuild); --clean deletes them first, after review",
 			options: {
 				clean: {
 					type: "boolean",
-					description: "Delete existing native directories first",
+					description:
+						"Delete the existing native directories first (reviewed before it runs)",
 					default: false,
 				},
 				platform: {
 					type: "string",
 					description: "Restrict to a single platform (ios | android)",
 				},
+				approve: APPROVE_FLAG,
 			},
 			handler: async (ctx, flags) => {
+				const platforms =
+					flags.platform === undefined
+						? NATIVE_PLATFORMS
+						: [nativePlatform(flags.platform)];
 				const args = ["expo", "prebuild"];
-				if (flags.clean) args.push("--clean");
-				if (typeof flags.platform === "string") {
-					args.push("--platform", flags.platform);
+				if (flags.platform !== undefined) {
+					args.push("--platform", nativePlatform(flags.platform));
+				}
+				if (flags.clean) {
+					args.push("--clean");
+					const existing = platforms.filter((p) =>
+						existsSync(join(ctx.cwd, p)),
+					);
+					if (existing.length > 0) {
+						const id = await ctx.resolve(identity);
+						const ok = await approvePlan(
+							ctx,
+							[
+								`Delete and regenerate the native projects of ${id.slug} in ${ctx.cwd}:`,
+								...existing.map(
+									(p) =>
+										`  - ${p}/ (${p === "android" ? `package ${id.androidPackage}` : `bundle ${id.bundleIdentifier}`}): every change made in it is lost`,
+								),
+							],
+							flags.approve,
+							"Delete these native directories?",
+						);
+						if (!ok) return;
+					}
 				}
 				const { ok } = runInherit(args, ctx.cwd, ctx.env);
 				if (!ok) throw new Error("expo prebuild failed");
 			},
 		},
 		build: {
-			description: "Create a native build with EAS Build (eas build)",
+			description:
+				"Create a native build with EAS Build (eas build) from a build profile of eas.json",
 			options: {
 				profile: {
 					type: "string",
-					description: "EAS build profile (defaults to the first configured)",
+					description: "The build profile of eas.json to build",
 				},
 				platform: {
 					type: "string",
@@ -423,18 +457,10 @@ export const expo = plugin("expo", {
 				},
 			},
 			handler: async (ctx, flags) => {
-				const profiles = await ctx.resolve(easBuildProfiles);
-				const profile =
-					typeof flags.profile === "string" ? flags.profile : profiles[0];
-				if (!profile || !profiles.includes(profile)) {
-					throw new Error(
-						`Unknown EAS build profile "${profile}". Configured profiles: ${profiles.join(", ")}.`,
-					);
-				}
-				const platform =
-					typeof flags.platform === "string" ? flags.platform : "all";
+				const profile = easProfile(ctx.cwd, flags.profile);
+				const platform = easPlatform(flags.platform);
 				const { ok } = runInherit(
-					["eas", "build", "--profile", profile, "--platform", platform],
+					["eas", "build", "--profile", profile.name, "--platform", platform],
 					ctx.cwd,
 					ctx.env,
 				);
@@ -442,28 +468,63 @@ export const expo = plugin("expo", {
 			},
 		},
 		update: {
-			description: "Publish an OTA update with EAS Update (eas update)",
+			description:
+				"Publish an OTA update (eas update) to the builds of one eas.json profile, after review",
 			options: {
-				channel: {
+				profile: {
 					type: "string",
 					description:
-						"EAS Update channel (defaults to the configured channel)",
+						"The build profile of eas.json whose builds receive the update: its channel and environment",
+				},
+				platform: {
+					type: "string",
+					description: "Target platform (ios | android | all)",
+					default: "all",
 				},
 				message: {
 					type: "string",
 					description: "Update message",
 				},
+				approve: APPROVE_FLAG,
 			},
 			handler: async (ctx, flags) => {
-				const defaultChannel = await ctx.resolve(easUpdateChannel);
-				const channel =
-					typeof flags.channel === "string" ? flags.channel : defaultChannel;
-				const args = ["eas", "update", "--channel", channel];
-				if (typeof flags.message === "string") {
-					args.push("--message", flags.message);
+				const profile = easProfile(ctx.cwd, flags.profile);
+				if (profile.channel === null || profile.environment === null) {
+					throw new SlotformError(
+						`Build profile "${profile.name}" in eas.json names no ${profile.channel === null ? "channel" : "environment"}, so no update can target its builds. Set its \`channel\` and \`environment\`, then rebuild.`,
+						"EAS_PROFILE",
+					);
 				}
-				const { ok } = runInherit(args, ctx.cwd, ctx.env);
-				if (!ok) throw new Error("eas update failed");
+				const platform = easPlatform(flags.platform);
+				const config = publicConfig(ctx.cwd, ctx.env);
+				const message =
+					typeof flags.message === "string" ? flags.message : null;
+				const ok = await approvePlan(
+					ctx,
+					[
+						`Publish an EAS update of ${config.owner ? `@${config.owner}/` : ""}${config.slug} (project ${config.projectId ?? "not linked to EAS"}):`,
+						`  - builds of profile ${profile.name}: channel ${profile.channel}, environment ${profile.environment}`,
+						`  - platform: ${platform}`,
+						`  - runtime version: ${config.runtimeVersion}`,
+						`  - message: ${message ?? "(none)"}`,
+					],
+					flags.approve,
+					"Publish this update?",
+				);
+				if (!ok) return;
+				const args = [
+					"eas",
+					"update",
+					"--channel",
+					profile.channel,
+					"--environment",
+					profile.environment,
+					"--platform",
+					platform,
+				];
+				if (message !== null) args.push("--message", message);
+				const done = runInherit(args, ctx.cwd, ctx.env);
+				if (!done.ok) throw new Error("eas update failed");
 			},
 		},
 	},
@@ -571,7 +632,7 @@ export const expo = plugin("expo", {
 				content: `${JSON.stringify(
 					{
 						cli: { version: `>= ${EAS_CLI_FLOOR}`, appVersionSource: "remote" },
-						build: DEFAULT_EAS_BUILD,
+						build: EAS_BUILD,
 						submit: { production: {} },
 					},
 					null,
