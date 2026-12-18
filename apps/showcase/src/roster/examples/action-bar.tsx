@@ -1,5 +1,129 @@
+import { OutcomeError } from "@slotform/api/client";
 import { ActionBar } from "@slotform/react-ui/components/action-bar";
+import { sent } from "@slotform/ui-core/form";
+import type { StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, waitFor } from "storybook/test";
+import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
+import { never } from "../reads.ts";
+
+type Answer =
+	| "refused"
+	| "decision"
+	| "applied"
+	| "unknown"
+	| "failed"
+	| "lost";
+
+const SUBMIT = api.forms.submit.mutation();
+
+const INPUT = {
+	workspaceId: "acme",
+	title: "Rotate the deploy key",
+	kind: "change" as const,
+	seats: 1,
+	urgent: false,
+};
+
+function answering(answers: Answer[]): typeof SUBMIT {
+	let call = 0;
+	return {
+		...SUBMIT,
+		options: {
+			...SUBMIT.options,
+			mutationFn: async () => {
+				const answer = answers[call++];
+				if (answer === undefined) return null;
+				if (answer === "lost") throw new TypeError("Failed to fetch");
+				if (answer === "refused")
+					throw new OutcomeError({
+						status: "refused",
+						refusal: {
+							reason: "invalid",
+							message: "the request was closed by someone else",
+							issues: [],
+						},
+					});
+				if (answer === "decision")
+					throw new OutcomeError({ status: answer, decision: null });
+				throw new OutcomeError({ status: answer });
+			},
+		},
+	};
+}
+
+function Sending(props: { answers: Answer[] }) {
+	const [mutation] = useState(() => answering(props.answers));
+	return (
+		<ActionBar
+			acts={[
+				{ key: "discard", label: "Discard", onAct: () => {} },
+				{
+					key: "send",
+					primary: true,
+					label: "Send request",
+					send: sent(mutation, INPUT),
+				},
+			]}
+		/>
+	);
+}
+
+type PlayContext = Parameters<NonNullable<StoryObj["play"]>>[0];
+
+const said =
+	(line: RegExp, retry: boolean) =>
+	async ({ canvas, userEvent }: PlayContext) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Send request" }));
+		await canvas.findByText(line);
+		const offered = canvas.queryByRole("button", { name: "Retry" });
+		if (!retry) {
+			await expect(offered).toBeNull();
+			return;
+		}
+		await expect(offered).not.toBeNull();
+		if (offered) await userEvent.click(offered);
+		await waitFor(() => expect(canvas.queryByText(line)).toBeNull());
+	};
+
+function Reordering() {
+	const [flipped, setFlipped] = useState(false);
+	const acts = [
+		{ key: "later", label: "Later", onAct: () => {} },
+		{ key: "save", primary: true as const, label: "Save", onAct: never },
+	];
+	return (
+		<>
+			<button type="button" onClick={() => setFlipped(!flipped)}>
+				Reorder
+			</button>
+			<ActionBar acts={flipped ? [...acts].reverse() : acts} />
+		</>
+	);
+}
+
+function Withdrawn() {
+	const [title, setTitle] = useState("Rotate the deploy key");
+	return (
+		<>
+			<button type="button" onClick={() => setTitle("Revoke every key")}>
+				Change terms
+			</button>
+			<ActionBar
+				acts={[
+					{
+						key: "send",
+						primary: true,
+						label: "Send request",
+						confirm: { title, sentence: `Send "${title}" to the owners.` },
+						send: sent(answering([]), { ...INPUT, title }),
+					},
+				]}
+			/>
+		</>
+	);
+}
 
 export const examples = {
 	save: {
@@ -125,5 +249,84 @@ export const examples = {
 				}}
 			/>
 		),
+	},
+	outcomes: {
+		error: {
+			render: () => <Sending answers={["refused"]} />,
+			play: said(/Closed by someone else\./i, false),
+		},
+		stale: {
+			render: () => <Sending answers={["lost"]} />,
+			play: said(/may have gone through/, false),
+		},
+		paused: {
+			render: () => <Sending answers={["applied"]} />,
+			play: said(/result couldn't be shown/, false),
+		},
+		more: {
+			render: () => <Sending answers={["decision"]} />,
+			play: said(/needs a decision/, false),
+		},
+		active: {
+			render: () => <Sending answers={["failed"]} />,
+			play: said(/didn't go through/, true),
+		},
+		rest: {
+			render: () => (
+				<ActionBar
+					acts={[
+						{
+							key: "save",
+							primary: true,
+							label: "Save",
+							onAct: () => Promise.reject(new Error("local")),
+						},
+					]}
+				/>
+			),
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(canvas.getByRole("button", { name: "Save" }));
+				await canvas.findByText(/didn't go through/);
+				await expect(
+					canvas.queryByRole("button", { name: "Retry" }),
+				).toBeNull();
+			},
+		},
+	},
+	keyed: {
+		pending: {
+			render: () => <Reordering />,
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(canvas.getByRole("button", { name: "Save" }));
+				await waitFor(() =>
+					expect(canvas.getByRole("button", { name: "Save" })).toHaveAttribute(
+						"aria-busy",
+						"true",
+					),
+				);
+				await userEvent.click(canvas.getByRole("button", { name: "Reorder" }));
+				await expect(
+					canvas.getByRole("button", { name: "Save" }),
+				).toHaveAttribute("aria-busy", "true");
+				await expect(
+					canvas.getByRole("button", { name: "Later" }),
+				).not.toHaveAttribute("aria-busy");
+				const order = canvas
+					.getAllByRole("button")
+					.map((one) => one.textContent);
+				await expect(order.indexOf("Save")).toBeLessThan(
+					order.indexOf("Later"),
+				);
+			},
+		},
+		error: {
+			render: () => <Withdrawn />,
+			play: async ({ canvas, userEvent }) => {
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Send request" }),
+				);
+				await canvas.findByText(/confirmation that can't be shown here/);
+			},
+		},
 	},
 } satisfies Examples;

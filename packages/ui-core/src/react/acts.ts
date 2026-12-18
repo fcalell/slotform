@@ -26,7 +26,7 @@ import { pressStands } from "../reason.ts";
 import { closeSheet, openSheet } from "../sheets.ts";
 import type { Tone } from "../tokens.ts";
 import { ask } from "./confirm.ts";
-import { failedSentence } from "./failed.ts";
+import { failedSentence, outcomeOf } from "./failed.ts";
 import { type ReadPort, usePort } from "./port.ts";
 import { useDrawsFailure, useSelections } from "./read.ts";
 import { usePressed } from "./reason.ts";
@@ -262,7 +262,7 @@ function termsOf(act: Attemptable): string {
 
 function repeatsSafely(port: ReadPort, act: Attemptable, error: unknown) {
 	if (act.send === undefined) return false;
-	switch (port.outcome(error)) {
+	switch (outcomeOf(port, error, true)) {
 		case "failed":
 		case "refused":
 			return port.retries(error);
@@ -305,10 +305,10 @@ export function createActs(platform: ActPlatform): {
 				open.withdraw();
 		};
 		useEffect(() => () => asking.current?.withdraw(), []);
-		const sentence = (error: unknown) =>
+		const sentence = ({ act, error }: Failure<K>) =>
 			error instanceof Unshown
 				? words.confirmUnshown
-				: failedSentence(port, words, error);
+				: failedSentence(port, words, error, act.send !== undefined);
 		const unchanged = (failure: Failure<K>) => {
 			const act = now.current?.(failure.key) ?? failure.act;
 			return act.blocked === undefined && termsOf(act) === termsOf(failure.act);
@@ -366,7 +366,7 @@ export function createActs(platform: ActPlatform): {
 			if (isPlaced(failure.error)) return undefined;
 			if (where === "line") return failure;
 			const retry = retryOf(failure);
-			platform.toast(sentence(failure.error), {
+			platform.toast(sentence(failure), {
 				tone: "failed",
 				act: retry ? { label: words.retry, onAct: retry } : undefined,
 			});
@@ -401,7 +401,7 @@ export function createActs(platform: ActPlatform): {
 		return {
 			pending,
 			holds: pending !== undefined,
-			line: failure ? sentence(failure.error) : undefined,
+			line: failure ? sentence(failure) : undefined,
 			retry: failure && unchanged(failure) ? retryOf(failure) : undefined,
 			attempt,
 			track,

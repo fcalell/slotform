@@ -27,6 +27,10 @@ The following checks are inherited action exercises, not passes for the new visu
 - [x] Menu and overflow
 - [x] Confirmation, blocked reasons, pending actions, failures and retries across hosts. See [agreed recovery policy](../../design/actions.md#confirmation-and-recovery).
 
+### Exercised on `rd/f7`
+
+Stories in Chromium at 320 and 1920 px, dark, through the query binding with the operation's outcome thrown by the mutation (`apps/showcase/src/roster/examples/action-bar.tsx` `outcomes` and `keyed`, `gate.tsx` `confirmation`): a sent act's refusal reads the server's sentence with no Retry; a lost reply, an applied result and a decision each read their own line with no Retry; a failure before the handler offers Retry, which sends again and clears the line; a local callback's rejection offers no Retry. Reordering a bar while Save pends keeps Save busy and Later not, in the new reading order. With no presenter mounted, a confirmed act runs nothing and says why. Under a Gate, a taken confirmation sends the reviewed terms, and terms that change while it is open withdraw it and nothing is sent. Not exercised: keyboard and screen-reader paths, overflow folding while pending, a confirmation over a sheet, and toolbars, inline links, fields and `Rules`.
+
 ### Engineering findings
 
 **Pre-change evidence.** The table below describes the baseline, not the current checkout. Open means the migration and verification are still owed. Reproduced means observed with Slotform controls in Chromium using local sample actions. Source means confirmed by tracing code. Severity and resolutions are proposals. Close each finding only after verifying the affected path.

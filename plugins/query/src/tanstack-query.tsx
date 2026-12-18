@@ -2,12 +2,7 @@
 
 import { SCHEMA } from "virtual:slotform-schema";
 import type { AbilityTuple, MongoAbility } from "@casl/ability";
-import {
-	type ClientConfig,
-	createClient,
-	OutcomeError,
-	outcomeOf,
-} from "@slotform/api/client";
+import { type ClientConfig, createClient } from "@slotform/api/client";
 import { type ReadsMeta, readsMeet } from "@slotform/api/query-invalidation";
 import {
 	ability,
@@ -48,7 +43,6 @@ import {
 	retryOnce,
 	watchUnheld,
 } from "@slotform/query/read";
-import { Unreached } from "@slotform/ui-core/acts";
 import type { Mutation } from "@slotform/ui-core/form";
 import type { QueryListeners } from "@slotform/ui-core/listen";
 import { PortProvider, type ReadPort } from "@slotform/ui-core/react/port";
@@ -227,8 +221,7 @@ function sender(client: QueryClient): ReadPort["send"] {
 			return output;
 		} catch (error) {
 			if (!mayHaveApplied(error)) open.delete(hash);
-			if (error instanceof Unreached || outcomeOf(error) !== null) throw error;
-			throw new OutcomeError({ status: "unknown" });
+			throw error;
 		} finally {
 			observer.reset();
 		}
