@@ -128,13 +128,7 @@ export function PaneHead(
 	const pick =
 		menu && back === undefined ? (
 			<span className={START}>
-				<Button
-					glyph
-					icon={menu.icon}
-					label={menu.label}
-					onAct={menu.onAct}
-					{...wiringOf(menu)}
-				/>
+				<Button glyph icon={menu.icon} label={menu.label} {...wiringOf(menu)} />
 			</span>
 		) : null;
 	const split = actsSplit(offers);
@@ -144,7 +138,10 @@ export function PaneHead(
 				<span className={cn(PAGE_ACT, LABELLED)}>
 					<ActFace
 						act={one.given}
-						kind={kindOf("href" in one.given ? {} : one.given, true)}
+						kind={kindOf({
+							primary: true,
+							destructive: "href" in one.given ? false : one.given.destructive,
+						})}
 						icon={one.given.icon}
 					/>
 				</span>

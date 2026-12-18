@@ -3,6 +3,7 @@ import { drew, type Issue, placed } from "../acts.ts";
 import type {
 	Act,
 	ChangeKind,
+	Keyed,
 	Option,
 	OptionGroup,
 	PickedFile,
@@ -67,7 +68,7 @@ interface FormModelBase<P extends Mutation, A> {
 	submit?: FormSubmit;
 	/** Called with the output once the procedure resolves and the input it was sent; a promise it returns keeps the submit pending until it settles. */
 	onDone?: (output: OutputOf<P>, input: InputOf<P>) => unknown;
-	/** Other acts standing in the form's bar before the filled submit, such as a Cancel. */
+	/** Other acts in the form's bar, each keyed, beside its submit, which is the bar's primary (a Cancel). */
 	acts?: readonly A[];
 	/** What the caller must be allowed to do to submit, as an ability's `[action, subject]`: a caller who may not stands the fields disabled and the submit blocked. */
 	can?: Can;
@@ -162,8 +163,10 @@ export interface FormModel<P extends Mutation, A, E = never> {
 	groups: readonly GroupModel<E>[] | undefined;
 	/** How the form commits. */
 	commit: "submit" | "field" | undefined;
-	/** The bar's acts, the submit last, and `onBlocked`, which the platform's bar calls on a press of the blocked submit (a pointer, Enter, a tap): every field is left, so each typed field's own issue stands. */
-	bar: { acts: (A | Act)[]; onBlocked: (() => void) | undefined } | undefined;
+	/** The bar's acts, the submit keyed `submit` and primary, and `onBlocked`, which the platform's bar calls on a press of the blocked submit (a pointer, Enter, a tap): every field is left, so each typed field's own issue stands. */
+	bar:
+		| { acts: (A | Keyed<Act>)[]; onBlocked: (() => void) | undefined }
+		| undefined;
 	/** The form's frame: its `read`, else a selection of its `values`. */
 	read: Selection<unknown> | undefined;
 	/** The input the fields make now: `given` and every field that holds a value, as the procedure would take them, a file as the picked file. */
@@ -652,6 +655,8 @@ export function useFormModel<P extends Mutation, A, E = never>(
 	const others = props.acts ?? [];
 	const submitAct = {
 		...submit,
+		key: "submit",
+		primary: true as const,
 		label: submit?.label ?? words.save,
 		blocked: denied ?? order.map((key) => reasons.get(key)).find(Boolean),
 		onAct,

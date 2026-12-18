@@ -1,5 +1,5 @@
 import { cn } from "@slotform/ui-core/cn";
-import type { Act as ActData, IconName } from "@slotform/ui-core/descriptors";
+import type { ActText, IconName, Sent } from "@slotform/ui-core/descriptors";
 import { useOffer } from "@slotform/ui-core/react/acts";
 import { ReasonHostContext, usePressed } from "@slotform/ui-core/react/reason";
 import type { Datum } from "@slotform/ui-core/read";
@@ -26,15 +26,17 @@ interface Named extends Closed {
 	label: string;
 }
 
-interface Wired
-	extends Named,
-		Pick<ActData, "confirm" | "done" | "to" | "close"> {
-	/** The sheet a press opens, in place of running `onAct`: a component that renders `ActSheet`, open until it is dismissed, its `submit` or an act inside it with `close` has resolved, or the location changes. */
-	sheet?: ReactElement;
-}
+type ButtonPressing =
+	| { onAct?: () => unknown; send?: undefined; sheet?: undefined }
+	| { send: Sent; onAct?: undefined; sheet?: undefined }
+	| { sheet: ReactElement; onAct?: undefined; send?: undefined };
+
+type Wired = Named &
+	Pick<ActText, "confirm" | "done" | "to" | "close"> &
+	ButtonPressing;
 
 /** A labelled act that runs. */
-export interface ButtonAttemptProps extends Wired {
+export type ButtonAttemptProps = Wired & {
 	/** The act's kind: the accent fill (`primary`, the default), the danger fill, a hairline, the hairline in danger ink, or quiet words in the meta ink. */
 	act?: ButtonAct;
 	/** What it sits in: a body (the default), full width under a field. */
@@ -43,16 +45,14 @@ export interface ButtonAttemptProps extends Wired {
 	icon?: IconName;
 	/** A number after the label, in the label's ink. */
 	count?: number;
-	/** Runs the act; a promise it returns holds the act pending under a spinner until it settles, and a rejection reads under the act. */
-	onAct?: () => unknown;
 	/** Why the act cannot run (a sentence; wraps): it is inert, and shows this under itself once pressed or once its form or sheet is touched. A selection (an ability's answer) paints the act while its read waits and blocks it with the failed sentence once it ended. */
 	blocked?: Datum<string | undefined>;
 	href?: undefined;
 	glyph?: undefined;
-}
+};
 
 /** The icon form that runs: a square act with no boundary at rest. */
-export interface ButtonGlyphProps extends Wired {
+export type ButtonGlyphProps = Wired & {
 	/** `quiet` (the default) draws the glyph in the meta ink, `destructive` in the danger ink, `primary` on the accent fill. */
 	act?: "quiet" | "destructive" | "primary";
 	/** What it sits in: a body (the default), or a field's end. */
@@ -61,12 +61,10 @@ export interface ButtonGlyphProps extends Wired {
 	icon: IconName;
 	/** Draws the glyph alone, the label its tooltip and accessible name. */
 	glyph: true;
-	/** Runs the act; a promise it returns swaps the glyph for a spinner until it settles, and a rejection raises a failed toast with Retry. */
-	onAct?: () => unknown;
 	/** Why the act cannot run: it stands inert (its holder draws the reason). A selection paints the glyph while its read waits and stands it as the alert glyph, blocked and named by the failed sentence, once it ended. */
 	blocked?: Datum<string | undefined>;
 	href?: undefined;
-}
+};
 
 /** The link form: an anchor to a route or an external URL, which runs nothing, so it never pends and is never blocked. */
 export interface ButtonRouteProps extends Named {
@@ -147,6 +145,7 @@ function AttemptLabelled(props: ButtonAttemptProps) {
 			label={given?.label ?? props.label}
 			count={props.count}
 			onAct={props.onAct}
+			send={props.send}
 			confirm={props.confirm}
 			done={props.done}
 			to={props.to}
@@ -180,7 +179,7 @@ const INLINE_INERT =
 	"aria-disabled:text-ink-meta aria-disabled:decoration-transparent";
 
 function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
-	const { onAct, confirm, done, to, close, sheet } = props;
+	const { onAct, send, confirm, done, to, close, sheet } = props;
 	const { given } = useOffer<Shown>({
 		label: props.label,
 		blocked: props.blocked,
@@ -196,6 +195,7 @@ function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
 		if (given.blocked !== undefined) return press();
 		acting.attempt(true, {
 			onAct,
+			send,
 			label,
 			confirm,
 			done,

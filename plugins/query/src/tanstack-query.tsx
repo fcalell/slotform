@@ -2,7 +2,12 @@
 
 import { SCHEMA } from "virtual:slotform-schema";
 import type { AbilityTuple, MongoAbility } from "@casl/ability";
-import { type ClientConfig, createClient } from "@slotform/api/client";
+import {
+	type ClientConfig,
+	createClient,
+	OutcomeError,
+	outcomeOf,
+} from "@slotform/api/client";
 import { type ReadsMeta, readsMeet } from "@slotform/api/query-invalidation";
 import {
 	ability,
@@ -16,6 +21,7 @@ import {
 	heldAct,
 	issues,
 	mayHaveApplied,
+	outcome,
 	type Reach,
 	refusal,
 	refusalOf,
@@ -42,6 +48,7 @@ import {
 	retryOnce,
 	watchUnheld,
 } from "@slotform/query/read";
+import { Unreached } from "@slotform/ui-core/acts";
 import type { Mutation } from "@slotform/ui-core/form";
 import type { QueryListeners } from "@slotform/ui-core/listen";
 import { PortProvider, type ReadPort } from "@slotform/ui-core/react/port";
@@ -56,6 +63,8 @@ import {
 	hashKey,
 	keepPreviousData,
 	MutationCache,
+	MutationObserver,
+	type MutationObserverOptions,
 	QueryClient,
 	type QueryClientConfig,
 	QueryClientProvider,
@@ -200,6 +209,32 @@ function useSubmit<I, O>(
 	);
 }
 
+function sender(client: QueryClient): ReadPort["send"] {
+	const open = new Map<string, string>();
+	return async (mutation, given) => {
+		const scope = SCHEMA[mutation.path]?.scope ?? null;
+		const input = mergeScope(registeredScope(), given, mutation.path, scope);
+		const hash = hashKey([mutation.path, input]);
+		const submission = open.get(hash) ?? crypto.randomUUID();
+		open.set(hash, submission);
+		const observer = new MutationObserver(
+			client,
+			mutation.options as MutationObserverOptions<unknown, Error, Sent>,
+		);
+		try {
+			const output = await observer.mutate({ input, submission });
+			open.delete(hash);
+			return output;
+		} catch (error) {
+			if (!mayHaveApplied(error)) open.delete(hash);
+			if (error instanceof Unreached || outcomeOf(error) !== null) throw error;
+			throw new OutcomeError({ status: "unknown" });
+		} finally {
+			observer.reset();
+		}
+	};
+}
+
 const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
 	queryKey: ["slotform", "window", "idle"],
 	queryFn: skipToken,
@@ -207,6 +242,8 @@ const IDLE: UseQueryOptions<unknown, unknown, unknown> = {
 
 function readPort(client: QueryClient): ReadPort {
 	return {
+		send: sender(client),
+		outcome,
 		useReads(observed, combine) {
 			return useQueries({ queries: observed.map(observedOptions), combine });
 		},

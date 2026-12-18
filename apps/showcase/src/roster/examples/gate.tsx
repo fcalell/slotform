@@ -40,7 +40,9 @@ export const examples = {
 					fields: { email: { label: "Email" } },
 					submit: { label: "Continue" },
 				}}
-				acts={[{ label: "Use a passkey", onAct: () => {} }]}
+				acts={[
+					{ key: "use-a-passkey", label: "Use a passkey", onAct: () => {} },
+				]}
 			/>
 		),
 	},
@@ -54,8 +56,8 @@ export const examples = {
 					". The CLI asks to:",
 				]}
 				acts={[
-					{ label: "Decline", onAct: () => {} },
-					{ label: "Allow", onAct: () => {} },
+					{ key: "decline", label: "Decline", onAct: () => {} },
+					{ key: "allow", primary: true, label: "Allow", onAct: () => {} },
 				]}
 			>
 				<Section items={SCOPES} />
@@ -80,8 +82,8 @@ export const examples = {
 					submit: { label: "Verify" },
 				}}
 				acts={[
-					{ label: "Back", onAct: () => {} },
-					{ label: "Resend", onAct: () => {} },
+					{ key: "back", label: "Back", onAct: () => {} },
+					{ key: "resend", label: "Resend", onAct: () => {} },
 				]}
 			/>
 		),
@@ -93,8 +95,13 @@ export const examples = {
 				description="Acme deploys every push to its main branch."
 				step={{ at: 2, of: 3 }}
 				acts={[
-					{ label: "Back", onAct: () => {} },
-					{ label: "Connect GitHub", onAct: () => {} },
+					{ key: "back", label: "Back", onAct: () => {} },
+					{
+						key: "connect-github",
+						primary: true,
+						label: "Connect GitHub",
+						onAct: () => {},
+					},
 				]}
 			/>
 		),

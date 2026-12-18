@@ -1,30 +1,35 @@
 import { cn } from "@slotform/ui-core/cn";
 import { markedRuns } from "@slotform/ui-core/form";
 import { useReasonShown } from "@slotform/ui-core/react/reason";
+import { useWords } from "@slotform/ui-core/react/words";
+import { link } from "@slotform/ui-core/roster/button";
 import { FIELD_ERROR_LINE } from "@slotform/ui-core/roster/form-field";
 import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
 import { partRuns } from "@slotform/ui-core/runs";
 import { RunText } from "../../lib/code.tsx";
+import { TEXT_PRESS } from "./link.tsx";
 
 const END = "text-end";
 const END_DESKTOP = "text-end touch:text-start";
 const KEPT = "invisible";
 
-/** A blocked act's reason, drawn once `shown`: a line, so it fades in on `fast` and pushes what follows at once, and leaves at once. */
+/** A blocked act's reason or a failed act's outcome, drawn once `shown`: a line, so it fades in on `fast` and pushes what follows at once, and leaves at once. A `retry` ends it with Retry, the one way to send the act again. */
 export function Reason(props: {
 	shown: boolean;
 	kept?: boolean;
 	failed?: boolean;
 	end?: boolean | "desktop";
+	retry?: () => void;
 	children: string;
 }) {
+	const words = useWords();
 	if (!(props.shown || props.kept)) return null;
 	const end = props.end === "desktop" ? END_DESKTOP : props.end && END;
-	const words = props.children;
-	const said = props.failed ? partRuns(markedRuns(words)) : [words];
+	const sentence = props.children;
+	const said = props.failed ? partRuns(markedRuns(sentence)) : [sentence];
 	const drawn =
 		said.length === 1 && typeof said[0] === "string" ? (
-			words
+			sentence
 		) : (
 			<RunText runs={said} whole />
 		);
@@ -38,8 +43,20 @@ export function Reason(props: {
 			)}
 		>
 			{props.shown ? (
-				<span key={words} className={FLOW_IN}>
+				<span key={sentence} className={FLOW_IN}>
 					{drawn}
+					{props.retry ? (
+						<>
+							{" "}
+							<button
+								type="button"
+								onClick={props.retry}
+								className={cn(link({ fit: "inline" }), TEXT_PRESS.inline)}
+							>
+								{words.retry}
+							</button>
+						</>
+					) : null}
 				</span>
 			) : (
 				drawn

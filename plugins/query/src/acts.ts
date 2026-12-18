@@ -6,6 +6,7 @@ import {
 	Unreached,
 	wasDrawn,
 } from "@slotform/ui-core/acts";
+import type { ActOutcome } from "@slotform/ui-core/react/port";
 import { dev, type Query } from "@slotform/ui-core/read";
 import {
 	hashKey,
@@ -55,6 +56,12 @@ export function mayHaveApplied(error: unknown): boolean {
 		outcome.status === "applied" ||
 		outcome.status === "unknown"
 	);
+}
+
+/** What an act's rejection proves, when an operation answered it; undefined for a local callback's own error. */
+export function outcome(error: unknown): ActOutcome | undefined {
+	if (error instanceof Unreached) return "failed";
+	return outcomeOf(error)?.status;
 }
 
 export function retries(error: unknown): boolean {

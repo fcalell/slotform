@@ -22,10 +22,12 @@ function ConfirmSheet(props: {
 		setDecision(entry.id);
 		setTyped("");
 	}
+	const { act } = entry;
 	const run = () =>
-		afterRun(entry.act.onAct, (failed) => {
+		afterRun(act.onAct, (failed) => {
 			if (!failed) onDone();
 		});
+	const safe = act.destructive === true;
 	const words = useWords();
 	const name = entry.confirmName;
 	const blocked = name && typed !== name.value ? name.blocked : undefined;
@@ -37,10 +39,17 @@ function ConfirmSheet(props: {
 			title={entry.title}
 			description={entry.sentence}
 			acts={[
-				{ label: entry.cancel ?? words.cancel, onAct: onDone },
 				{
-					label: entry.act.label,
-					destructive: entry.act.destructive,
+					key: "cancel",
+					label: entry.cancel ?? words.cancel,
+					primary: safe || undefined,
+					onAct: onDone,
+				},
+				{
+					key: "act",
+					label: act.label,
+					destructive: act.destructive,
+					primary: safe ? undefined : true,
 					blocked,
 					onAct: run,
 				},

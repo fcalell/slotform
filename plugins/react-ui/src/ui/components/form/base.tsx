@@ -172,7 +172,7 @@ export function useFormBar(
 	bar: FormBar | undefined,
 	frame: Frame,
 	outer: readonly unknown[],
-	acting?: Acting<number>,
+	acting?: Acting<string>,
 ): ReactNode {
 	const words = useWords();
 	const { waiting, ended } = submitOf(words, frame.shape);

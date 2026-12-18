@@ -6,16 +6,23 @@ export const examples = {
 		rest: () => (
 			<ActionBar
 				acts={[
-					{ label: "Discard", onAct: () => {} },
-					{ label: "Save changes", onAct: () => {} },
+					{ key: "discard", label: "Discard", onAct: () => {} },
+					{
+						key: "save-changes",
+						primary: true,
+						label: "Save changes",
+						onAct: () => {},
+					},
 				]}
 			/>
 		),
 		disabled: () => (
 			<ActionBar
 				acts={[
-					{ label: "Discard", onAct: () => {} },
+					{ key: "discard", label: "Discard", onAct: () => {} },
 					{
+						key: "save-changes",
+						primary: true,
 						label: "Save changes",
 						blocked: "Nothing has changed yet.",
 						onAct: () => {},
@@ -29,8 +36,10 @@ export const examples = {
 			render: () => (
 				<ActionBar
 					acts={[
-						{ label: "Discard", onAct: () => {} },
+						{ key: "discard", label: "Discard", onAct: () => {} },
 						{
+							key: "save-changes",
+							primary: true,
 							label: "Save changes",
 							onAct: () => Promise.reject(new Error("The save was refused.")),
 						},
@@ -49,8 +58,13 @@ export const examples = {
 			<ActionBar
 				chosen={{ count: 3, of: 24, noun: "deploys", onAll: () => {} }}
 				acts={[
-					{ label: "Cancel", onAct: () => {} },
-					{ label: "Redeploy", onAct: () => {} },
+					{ key: "cancel", label: "Cancel", onAct: () => {} },
+					{
+						key: "redeploy",
+						primary: true,
+						label: "Redeploy",
+						onAct: () => {},
+					},
 				]}
 			/>
 		),
@@ -58,8 +72,10 @@ export const examples = {
 			<ActionBar
 				chosen={{ count: 3, of: 24, noun: "deploys", onAll: () => {} }}
 				acts={[
-					{ label: "Cancel", onAct: () => {} },
+					{ key: "cancel", label: "Cancel", onAct: () => {} },
 					{
+						key: "redeploy",
+						primary: true,
 						label: "Redeploy",
 						blocked: "A deploy that is still building cannot be redeployed.",
 						onAct: () => {},
@@ -72,16 +88,36 @@ export const examples = {
 		rest: () => (
 			<ActionBar
 				acts={[
-					{ label: "Keep this deploy", onAct: () => {} },
-					{ label: "Roll back", destructive: true, onAct: () => {} },
+					{
+						key: "keep-this-deploy",
+						primary: true,
+						label: "Keep this deploy",
+						onAct: () => {},
+					},
+					{
+						key: "roll-back",
+						label: "Roll back",
+						destructive: true,
+						onAct: () => {},
+					},
 				]}
 			/>
 		),
 		pending: () => (
 			<ActionBar
 				acts={[
-					{ label: "Keep this deploy", onAct: () => {} },
-					{ label: "Roll back", destructive: true, onAct: () => {} },
+					{
+						key: "keep-this-deploy",
+						primary: true,
+						label: "Keep this deploy",
+						onAct: () => {},
+					},
+					{
+						key: "roll-back",
+						label: "Roll back",
+						destructive: true,
+						onAct: () => {},
+					},
 				]}
 				pending={{
 					sentence: "Rolling production back to a1f9c3e",
