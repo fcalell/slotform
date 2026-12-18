@@ -1,15 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join, matchesGlob, posix, relative, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse } from "yaml";
 import { z } from "zod";
 import { pnpmWorkspaceTemplate } from "../templates/pnpm-workspace.ts";
 import { isErrno } from "./errno.ts";
 import { SlotformError } from "./errors.ts";
 import { GENERATED_DIR } from "./generated-dir.ts";
-import { leaves } from "./inside-project.ts";
-import { isRecord } from "./is-record.ts";
 import { type Manifest, readManifest } from "./manifest.ts";
 import {
 	isSlotformPackage,
@@ -25,8 +22,8 @@ export function linkBackup(root: string): string {
 	return join(root, GENERATED_DIR, "link");
 }
 
-export function assertUnlinked(cwd: string): void {
-	if (existsSync(linkBackup(installRoot(cwd)))) {
+export function assertUnlinked(cwd: string, env: NodeJS.ProcessEnv): void {
+	if (existsSync(linkBackup(installRoot(cwd, env)))) {
 		throw new SlotformError(
 			"The app is linked to a Slotform checkout; run `slotform unlink` first.",
 			"APP_LINKED",
@@ -35,10 +32,10 @@ export function assertUnlinked(cwd: string): void {
 }
 
 export function installSlotform(cwd: string, env: NodeJS.ProcessEnv): void {
-	assertUnlinked(cwd);
+	assertUnlinked(cwd, env);
 	const pkgPath = join(cwd, "package.json");
 	const pkg = readManifest(pkgPath);
-	const workspace = slotformWorkspaceRoot(cwd);
+	const workspace = slotformWorkspaceRoot(cwd, env);
 	if (workspace) {
 		const next = JSON.stringify(toWorkspaceSpecs(pkg), null, "\t");
 		if (next !== JSON.stringify(pkg, null, "\t")) {
@@ -47,7 +44,7 @@ export function installSlotform(cwd: string, env: NodeJS.ProcessEnv): void {
 		pnpmInstall(workspace, [], env);
 		return;
 	}
-	const root = installRoot(cwd);
+	const root = installRoot(cwd, env);
 	const workspacePath = join(root, WORKSPACE_YAML);
 	writeFileSync(
 		workspacePath,
@@ -139,13 +136,22 @@ export function toWorkspaceSpecs(pkg: Manifest): Manifest {
 
 export const toPosix = (path: string): string => path.split(sep).join("/");
 
-export function installRoot(cwd: string): string {
-	return workspaceOf(cwd)?.root ?? realpathSync(cwd);
+const listings = new Map<string, readonly string[]>();
+
+function listedProjects(
+	root: string,
+	env: NodeJS.ProcessEnv,
+): readonly string[] {
+	const cached = listings.get(root);
+	if (cached) return cached;
+	const projects = workspaceProjects(root, env).map((path) =>
+		realpathSync(path),
+	);
+	listings.set(root, projects);
+	return projects;
 }
 
-function workspaceOf(
-	dir: string,
-): { root: string; isProject: (path: string) => boolean } | null {
+function workspaceOf(dir: string, env: NodeJS.ProcessEnv): string | null {
 	const target = realpathSync(dir);
 	let root = target;
 	while (!existsSync(join(root, WORKSPACE_YAML))) {
@@ -153,29 +159,34 @@ function workspaceOf(
 		if (parent === root) return null;
 		root = parent;
 	}
-	const manifest: unknown = parse(
-		readFileSync(join(root, WORKSPACE_YAML), "utf8"),
-	);
-	const packages =
-		isRecord(manifest) && Array.isArray(manifest.packages)
-			? manifest.packages.filter((p): p is string => typeof p === "string")
-			: [];
-	const globs = packages.map((p) => ({
-		exclude: p.startsWith("!"),
-		glob: posix.normalize(p.replace(/^!/, "")),
-	}));
-	const isProject = (path: string): boolean => {
-		const rel = relative(root, path);
-		if (leaves(rel)) return false;
-		const project = toPosix(rel);
-		const matches = (exclude: boolean) =>
-			globs.some((g) => g.exclude === exclude && matchesGlob(project, g.glob));
-		return matches(false) && !matches(true);
-	};
-	return isProject(target) ? { root, isProject } : null;
+	return listedProjects(root, env).includes(target) ? root : null;
 }
 
-export function slotformWorkspaceRoot(dir: string): string | null {
-	const workspace = workspaceOf(dir);
-	return workspace?.isProject(realpathSync(CLI_DIR)) ? workspace.root : null;
+export function installRoot(cwd: string, env: NodeJS.ProcessEnv): string {
+	return workspaceOf(cwd, env) ?? realpathSync(cwd);
+}
+
+export function slotformWorkspaceRoot(
+	dir: string,
+	env: NodeJS.ProcessEnv,
+): string | null {
+	const root = workspaceOf(dir, env);
+	return root !== null &&
+		listedProjects(root, env).includes(realpathSync(CLI_DIR))
+		? root
+		: null;
+}
+
+export function writeMemberManifest(
+	dir: string,
+	env: NodeJS.ProcessEnv,
+	render: (workspace: boolean) => string,
+	write: (path: string, content: string) => void,
+): boolean {
+	const path = join(dir, "package.json");
+	write(path, render(false));
+	listings.clear();
+	const workspace = slotformWorkspaceRoot(dir, env) !== null;
+	if (workspace) write(path, render(true));
+	return workspace;
 }

@@ -32,6 +32,7 @@ export async function pluginDependencies(
 	graph: Graph,
 	packages: readonly string[],
 	dir: string,
+	env: NodeJS.ProcessEnv,
 ): Promise<PluginDependencies> {
 	const [deps, devDependencies] = await Promise.all([
 		graph.resolve(cliSlots.initDeps),
@@ -42,7 +43,7 @@ export async function pluginDependencies(
 		...devDependencies,
 	});
 	const dependencies = { ...peers, ...deps, ...slotformPluginSpecs(packages) };
-	if (slotformWorkspaceRoot(dir) === null) {
+	if (slotformWorkspaceRoot(dir, env) === null) {
 		return { dependencies, devDependencies };
 	}
 	return {

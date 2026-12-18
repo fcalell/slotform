@@ -180,6 +180,7 @@ const COMMANDS: Record<string, CoreCommand> = {
 				name,
 				package: string(values.package),
 				dir: string(values.dir),
+				env,
 			});
 		},
 	},

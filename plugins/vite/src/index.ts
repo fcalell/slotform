@@ -186,6 +186,10 @@ export const vite = plugin("vite", {
 	contributes: (self) => [
 		self.slots.outDir.contribute(() => "dist/client"),
 
+		cliSlots.packageJsonFields.contribute(() => ({
+			imports: { "#/*": "./src/*" },
+		})),
+
 		self.slots.clientHeaders.contribute(() => ({
 			"Content-Security-Policy": "frame-ancestors 'none'",
 			"X-Frame-Options": "DENY",

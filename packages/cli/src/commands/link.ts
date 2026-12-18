@@ -177,13 +177,13 @@ export function link(
 	checkout: string,
 	env: NodeJS.ProcessEnv,
 ): void {
-	if (slotformWorkspaceRoot(cwd) !== null) {
+	if (slotformWorkspaceRoot(cwd, env) !== null) {
 		throw new SlotformError(
 			"An app inside the Slotform workspace takes each Slotform package as `workspace:*`; it links nothing.",
 			"LINK_FAILED",
 		);
 	}
-	const root = installRoot(cwd);
+	const root = installRoot(cwd, env);
 	const apps = projectsOf(root, env)
 		.map((dir) => {
 			const manifestPath = join(dir, "package.json");
@@ -261,7 +261,7 @@ export function link(
 }
 
 export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
-	const root = installRoot(cwd);
+	const root = installRoot(cwd, env);
 	const projects = projectsOf(root, env);
 	if (!existsSync(recordPath(root))) {
 		throw new SlotformError("The app is not linked.", "NOT_LINKED");

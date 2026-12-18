@@ -34,6 +34,7 @@ export interface Project {
 	readonly app: AppConfig;
 	readonly plugins: readonly ProjectPlugin[];
 	readonly graph: Graph;
+	readonly env: NodeJS.ProcessEnv;
 	has(name: string): boolean;
 	plugin(name: string): ProjectPlugin | undefined;
 }
@@ -222,6 +223,7 @@ export function resolveProject(opts: ResolveProjectOptions): Project {
 		app: opts.app,
 		plugins: ordered,
 		graph,
+		env: opts.env,
 		has: (name) => byName.has(name),
 		plugin: (name) => byName.get(name),
 	};

@@ -13,6 +13,7 @@ import {
 	installRoot,
 	installSlotform,
 	slotformWorkspaceRoot,
+	writeMemberManifest,
 } from "../lib/install.ts";
 import { cliManifest } from "../lib/manifest.ts";
 import {
@@ -88,13 +89,11 @@ export async function init(dir: string, options: InitOptions): Promise<void> {
 	try {
 		const manifestPath = join(dir, "package.json");
 		if (!existsSync(manifestPath)) {
-			change.write(
-				manifestPath,
-				packageJsonTemplate({
-					name: basename(dir),
-					plugins: [],
-					workspace: slotformWorkspaceRoot(dir) !== null,
-				}),
+			writeMemberManifest(
+				dir,
+				options.env,
+				(workspace) => packageJsonTemplate({ name: basename(dir), workspace }),
+				(path, content) => change.write(path, content),
 			);
 		}
 		const selection = await selectPlugins({
@@ -167,7 +166,7 @@ export async function scaffold(
 	const names = project.plugins.map((p) => p.name);
 	const change = Change.begin(dir, "init scaffold");
 	try {
-		const workspaceRoot = slotformWorkspaceRoot(dir);
+		const workspaceRoot = slotformWorkspaceRoot(dir, env);
 		const base: Array<[string, string]> = [
 			...tsconfigTemplate({
 				...tsconfigLayout(names),
@@ -209,7 +208,7 @@ export async function scaffold(
 		if (claude !== null) change.write(join(dir, "CLAUDE.md"), claude);
 		written.push(...(await applyScaffold(change, project, names)));
 		if (written.length > 0) log.success(`Created: ${written.join(", ")}`);
-		change.install(installRoot(dir), [join(dir, "package.json")], () =>
+		change.install(installRoot(dir, env), [join(dir, "package.json")], () =>
 			installSlotform(dir, env),
 		);
 		regenerateFresh(DEFAULT_CONFIG, dir, env);
