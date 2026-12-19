@@ -3,6 +3,7 @@ import { cn } from "@slotform/ui-core/cn";
 import { PATH_TONE } from "@slotform/ui-core/roster/canvas";
 import { ChipBase } from "../../atoms/chip/base.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
+import { UNZOOM } from "./floor.ts";
 import type { Box } from "./geometry.ts";
 import { keyboardFocus } from "./hit.ts";
 import { type EdgeTone, FOCUSED } from "./look.ts";
@@ -15,6 +16,9 @@ const HIDDEN = "invisible";
 const CONTROL =
 	"pointer-events-auto rounded-full hover:bg-wash-hover active:bg-wash-press";
 const CHOSEN = "ring-2 ring-ink-body";
+const RAISED = "z-1";
+const RESTING =
+	"opacity-0 pointer-events-none focus:opacity-100 focus:pointer-events-auto focus:z-1";
 
 export interface EdgeChoice {
 	name: string;
@@ -54,7 +58,6 @@ export function EdgeLabel({
 		PATH_TONE,
 		tone === "dimmed" ? DIM : INK,
 		at && PLACED,
-		below && HIDDEN,
 	);
 	const style = at && { left: at.x, top: at.y };
 	if (choice && at)
@@ -65,14 +68,20 @@ export function EdgeLabel({
 				aria-current={choice.chosen || undefined}
 				onClick={choice.onSelect}
 				onFocus={keyboardFocus("", choice.onFocusVisible)}
-				className={cn(classes, CONTROL, FOCUSED, choice.chosen && CHOSEN)}
-				style={style}
+				className={cn(
+					classes,
+					CONTROL,
+					FOCUSED,
+					choice.chosen && CHOSEN,
+					below && (choice.chosen ? RAISED : RESTING),
+				)}
+				style={below ? { ...style, ...UNZOOM } : style}
 			>
 				{marks}
 			</button>
 		);
 	return (
-		<div className={classes} style={style}>
+		<div className={cn(classes, below && HIDDEN)} style={style}>
 			{marks}
 		</div>
 	);
