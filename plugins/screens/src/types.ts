@@ -1,6 +1,7 @@
 import type { TsImportSpec } from "@slotform/cli/ast";
 import type { NamedImport, RouterOptions } from "@slotform/react";
 import type { ViteConfigValues } from "@slotform/vite/node";
+import type { ScreenState } from "./ui/answers.ts";
 
 export interface PreviewGlobal {
 	name: string;
@@ -18,11 +19,22 @@ export interface ScreensConfigValues extends ViteConfigValues {
 	entryImports: TsImportSpec[];
 	routerBindings: TsImportSpec[];
 	routerContext: NamedImport | null;
-	prefixes: string[];
-	rpcPrefix: string;
+	previewParts: PreviewPartModule[];
+	states: ScreenState[];
 	handlerModules: string[];
 	fixtureModules: string[];
 	previewGlobals: PreviewGlobal[];
+}
+
+/** A module whose default export makes a preview part (`PreviewPartFactory` from `@slotform/screens/part`), and the JSON options it is called with. */
+export interface PreviewPartModule {
+	source: string;
+	options: unknown;
+}
+
+export interface OperationAnswers {
+	prefixes: string[];
+	rpcPrefix: string;
 }
 
 export type ServeEnv = (serve: { url: string }) => Record<string, string>;

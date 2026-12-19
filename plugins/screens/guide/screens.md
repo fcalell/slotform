@@ -37,7 +37,10 @@ gone. `slotform screens browser` starts one that stays, for a session of many sh
 
 ## The states
 
-Each route has five states: **data**, **loading**, **error**, **empty** and **not found**. The
+An app with the `api` plugin draws each route in five states: **data**, **loading**, **error**,
+**empty** and **not found**. A static app (no `api`) has no calls to answer, so each route draws in
+**data** alone, and `--state` names only `data`; it needs no fixtures, and a call to a path the app
+does not serve fails the screen as an unanswered call. The
 toolbar sets the mode (light, dark) and the density (desktop, touch) for the screen in view.
 Draw each state in the screen itself (the screen recipe,
 `node_modules/@slotform/ui-core/guide/screen.md`); the workbench only reaches them.

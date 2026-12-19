@@ -1,4 +1,4 @@
-import { previewGlobals } from "virtual:slotform-screens";
+import { parts, previewGlobals } from "virtual:slotform-screens";
 import type { Preview } from "@storybook/react-vite";
 import { expect, inject } from "vitest";
 import { commands, page } from "vitest/browser";
@@ -6,9 +6,7 @@ import { stateTag } from "../node/screens.ts";
 import { openedPart, slug } from "../slug.ts";
 import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
 import { aim, landed } from "./aim.ts";
-import { heldReads, startStory, unansweredCalls } from "./answer.ts";
-import { fetchingReads } from "./busy.ts";
-import { storyClient } from "./client.tsx";
+import { heldReads, startStory, unansweredCalls } from "./answers.ts";
 import { repinGlobal, unpinGlobal } from "./globals.ts";
 import { storyHost } from "./host.ts";
 import { hiddenHeight, READ_BUSY } from "./page.ts";
@@ -43,9 +41,11 @@ function shotPath(
 
 const LOAD_TIMEOUT = 5000;
 
+const pendingReads = (): number =>
+	parts.reduce((sum, part) => sum + (part.pending?.() ?? 0), 0);
+
 const waiting = (): boolean =>
-	document.querySelector(READ_BUSY) !== null ||
-	fetchingReads(storyClient()) > 0;
+	document.querySelector(READ_BUSY) !== null || pendingReads() > 0;
 
 async function quiet(busy: () => boolean): Promise<boolean> {
 	const end = performance.now() + LOAD_TIMEOUT;
@@ -64,7 +64,7 @@ async function loaded(): Promise<string | undefined> {
 	return undefined;
 }
 
-const answering = (): boolean => fetchingReads(storyClient()) > heldReads();
+const answering = (): boolean => pendingReads() > heldReads();
 
 async function answered(): Promise<string | undefined> {
 	if (!(await quiet(answering)))

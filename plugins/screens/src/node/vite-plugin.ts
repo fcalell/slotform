@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 import { join, resolve, sep } from "node:path";
 import type { NamedImport } from "@slotform/react";
 import type { Plugin, ViteDevServer } from "vite";
-import type { PreviewGlobal } from "../types.ts";
+import type { PreviewGlobal, PreviewPartModule } from "../types.ts";
+import type { ScreenState } from "../ui/answers.ts";
 import { syncStories } from "./stories.ts";
 
 export interface ScreensModuleOptions {
@@ -13,8 +14,8 @@ export interface ScreensModuleOptions {
 	entryImports: string[];
 	routerBindings: NamedImport[];
 	routerContext: NamedImport | null;
-	prefixes: string[];
-	rpcPrefix: string;
+	previewParts: PreviewPartModule[];
+	states: ScreenState[];
 	handlerModules: string[];
 	fixtureModules: string[];
 	previewGlobals: PreviewGlobal[];
@@ -38,6 +39,10 @@ function screensModule(options: ScreensModuleOptions): string {
 		(source, index) =>
 			`import handlers${index} from ${JSON.stringify(fromSlotform(slotformDir, source))};`,
 	);
+	const parts = options.previewParts.map(
+		(part, index) =>
+			`import part${index} from ${JSON.stringify(fromSlotform(slotformDir, part.source))};`,
+	);
 	const trees = options.fixtureModules.map(
 		(source, index) =>
 			`import tree${index} from ${JSON.stringify(fromSlotform(slotformDir, source))};`,
@@ -49,6 +54,7 @@ function screensModule(options: ScreensModuleOptions): string {
 		),
 		...bindings,
 		...modules,
+		...parts,
 		...trees,
 		`import { routeTree } from ${JSON.stringify(join(slotformDir, ROUTE_TREE))};`,
 		existsSync(fixtures)
@@ -59,8 +65,7 @@ function screensModule(options: ScreensModuleOptions): string {
 			: "const plays = undefined;",
 		"",
 		"export { fixtures, plays, routeTree };",
-		`export const prefixes = ${JSON.stringify(options.prefixes)};`,
-		`export const rpcPrefix = ${JSON.stringify(options.rpcPrefix)};`,
+		`export const parts = [${options.previewParts.map((part, index) => `part${index}(${JSON.stringify(part.options ?? null)})`).join(", ")}];`,
 		`export const previewGlobals = ${JSON.stringify(options.previewGlobals)};`,
 		`export const pluginFixtures = [${options.fixtureModules.map((_, index) => `tree${index}`).join(", ")}];`,
 		`export const handlers = [${options.handlerModules.map((_, index) => `...handlers${index}`).join(", ")}];`,
@@ -137,6 +142,7 @@ export function screensPlugin(options: ScreensPluginOptions): Plugin {
 							fixtures: resolve(options.slotformDir, options.fixtures),
 							plays: resolve(options.slotformDir, options.plays),
 							previewGlobals: options.previewGlobals,
+							states: options.states,
 						}),
 					)
 					.catch((error) => server.config.logger.error(String(error)));

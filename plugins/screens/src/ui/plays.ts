@@ -1,4 +1,4 @@
-import type { ScreenState } from "./answer.ts";
+import type { ScreenState } from "./answers.ts";
 import type { RouteId } from "./fixtures.ts";
 import type { StoryHost } from "./host.ts";
 

@@ -1,13 +1,11 @@
-import { SCHEMA } from "virtual:slotform-schema";
 import {
 	bindRouter,
 	fixtures,
 	handlers,
+	parts,
 	plays,
 	pluginFixtures,
-	prefixes,
 	routeTree,
-	rpcPrefix,
 	useRouterContext,
 } from "virtual:slotform-screens";
 import type { StoryObj } from "@storybook/react-vite";
@@ -17,7 +15,7 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import { fixtureHandlers, type ScreenState } from "./answer.ts";
+import type { ScreenState } from "./answers.ts";
 import { setStory } from "./channels.ts";
 import type { StoryHost } from "./host.ts";
 import { paramsFor, routeUrl, withSearch } from "./route.ts";
@@ -76,13 +74,13 @@ export function screenStory(
 			msw: {
 				handlers: [
 					...handlers,
-					...fixtureHandlers(
-						prefixes,
-						rpcPrefix,
-						fixtures?.procedures,
-						pluginFixtures,
-						story,
-						SCHEMA,
+					...parts.flatMap(
+						(part) =>
+							part.handlers?.({
+								...story,
+								procedures: fixtures?.procedures,
+								plugins: pluginFixtures,
+							}) ?? [],
 					),
 				],
 			},

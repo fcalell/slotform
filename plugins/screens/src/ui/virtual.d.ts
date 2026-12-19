@@ -3,14 +3,14 @@ declare module "virtual:slotform-screens" {
 	import type { RequestHandler, WebSocketHandler } from "msw";
 	import type { PreviewGlobal } from "../types.ts";
 	import type { ScreenFixtures } from "./fixtures.ts";
+	import type { PreviewPart } from "./part.ts";
 	import type { ScreenPlays } from "./plays.ts";
 
 	export const routeTree: AnyRoute;
 	export const fixtures: ScreenFixtures<never> | undefined;
 	export const plays: ScreenPlays | undefined;
 	export const pluginFixtures: unknown[];
-	export const prefixes: string[];
-	export const rpcPrefix: string;
+	export const parts: PreviewPart[];
 	export const previewGlobals: PreviewGlobal[];
 	export const handlers: (RequestHandler | WebSocketHandler)[];
 	export function bindRouter(router: unknown): void;

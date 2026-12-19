@@ -721,15 +721,9 @@ importers:
       '@orpc/standard-server-fetch':
         specifier: ^1.16.2
         version: 1.16.2
-      '@slotform/api':
-        specifier: workspace:^
-        version: link:../api
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
-      '@slotform/query':
-        specifier: workspace:^
-        version: link:../query
       '@slotform/react':
         specifier: workspace:^
         version: link:../react
@@ -749,6 +743,12 @@ importers:
       '@orpc/server':
         specifier: ^1.16.2
         version: 1.16.2(ws@8.23.0)
+      '@slotform/api':
+        specifier: workspace:^
+        version: link:../api
+      '@slotform/query':
+        specifier: workspace:^
+        version: link:../query
       '@slotform/typescript-config':
         specifier: workspace:^
         version: link:../../packages/typescript-config

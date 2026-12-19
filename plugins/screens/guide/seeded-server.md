@@ -43,8 +43,9 @@ slotform screens serve --watch --port 8791 --server http://127.0.0.1:8792
 
 ## The app's seed
 
-The app's seed is `src/app/seed.ts`, run once the server answers. `client` is the app's typed API
-client, signed in as the fixture member, so a seed goes through the procedures the screens call:
+The app's seed is `src/app/seed.ts`, run once the server answers. It needs the `api` plugin: `client`
+is the app's typed API client, signed in as the fixture member, so a seed goes through the
+procedures the screens call:
 
 ```ts
 // src/app/seed.ts

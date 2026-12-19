@@ -11,7 +11,9 @@ slotform add screens
 ```
 
 `slotform add screens` installs the workbench's packages into the app. It requires `react` (the
-routes) and `api` (the procedures).
+routes). With `api` the workbench answers the app's procedures from fixtures in each state; with
+`query` it waits for the screen's reads. A static app with neither previews its routes in the data
+state alone.
 
 ## Guide
 

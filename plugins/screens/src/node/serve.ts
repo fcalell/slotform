@@ -141,10 +141,14 @@ async function seed(run: ServeRun, rpc: string | null): Promise<void> {
 	);
 	if (typeof fill !== "function")
 		throw new Error(`${SEED_FILE} must export default defineServeSeed(...)`);
+	if (rpc === null)
+		throw new Error(
+			`${SEED_FILE} seeds through the app's API, and the app has no api plugin`,
+		);
 	await fill(await seedContext(run, rpc, run.dir));
 }
 
-async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
+async function seedContext(serve: ServeRun, rpc: string, dir: string) {
 	const link = `${FIXTURE_PREFIX}/link`;
 	const answer = await fetch(`${serve.url}${link}`, { redirect: "manual" });
 	if (answer.status !== 404 && answer.status !== 302)
@@ -160,7 +164,7 @@ async function seedContext(serve: ServeRun, rpc: string | null, dir: string) {
 	return {
 		client: createClient({
 			schema: SCHEMA,
-			url: `${serve.url}${rpc ?? "/rpc"}`,
+			url: `${serve.url}${rpc}`,
 			headers: { cookie, origin: serve.url },
 		}),
 		url: serve.url,

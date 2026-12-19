@@ -1,3 +1,4 @@
+import { SCHEMA } from "virtual:slotform-schema";
 import { ORPCError } from "@orpc/client";
 import {
 	StandardRPCJsonSerializer,
@@ -15,9 +16,14 @@ import {
 } from "@slotform/api/operation";
 import { ORG_RULES_PATH, SCOPE_ROUTES_PATH } from "@slotform/api/wire";
 import { http } from "msw/http";
-import type { SCREEN_STATES } from "../node/screens.ts";
-
-export type ScreenState = (typeof SCREEN_STATES)[number]["state"];
+import type { OperationAnswers } from "../types.ts";
+import {
+	emptyOf,
+	holdRead,
+	recordUnanswered,
+	type ScreenState,
+} from "./answers.ts";
+import type { PreviewPartFactory, PreviewStory } from "./part.ts";
 
 type Fixture = (input: unknown) => unknown;
 
@@ -152,28 +158,6 @@ function findFixture(
 	return undefined;
 }
 
-export const isPlain = (value: unknown): value is Record<string, unknown> => {
-	if (typeof value !== "object" || value === null) return false;
-	const prototype = Object.getPrototypeOf(value);
-	return prototype === Object.prototype || prototype === null;
-};
-
-export function emptyOf(value: unknown): unknown {
-	if (Array.isArray(value)) return [];
-	if (!isPlain(value)) return value;
-	if (Array.isArray(value.data) && "nextCursor" in value)
-		return { ...value, data: [], nextCursor: null };
-	if (Array.isArray(value.data) && "total" in value && "offset" in value)
-		return { ...value, data: [], total: 0 };
-	const schema = value.type === "object" && isPlain(value.properties);
-	return Object.fromEntries(
-		Object.entries(value).map(([key, item]) => [
-			key,
-			schema && key === "properties" ? {} : emptyOf(item),
-		]),
-	);
-}
-
 function procedurePath(url: string, prefix: string): string[] {
 	const { pathname } = new URL(url);
 	const at = pathname.indexOf(`${prefix}/`);
@@ -182,12 +166,6 @@ function procedurePath(url: string, prefix: string): string[] {
 		.split("/")
 		.filter(Boolean)
 		.map(decodeURIComponent);
-}
-
-const unanswered = new Set<string>();
-
-export function unansweredCalls(): readonly string[] {
-	return [...unanswered];
 }
 
 function failedInData(
@@ -207,55 +185,25 @@ function failedInData(
 	return `${path.join(".")} answered ${code} in the data state for the param ${named.join(", ")}: give the route an example value the procedure accepts, under its id in the params of src/app/fixtures.ts`;
 }
 
-/** What a call of a loading story waits on: it never answers. */
-export const loadingHold = new Promise<never>(() => {});
-
-let held = 0;
-
-export function heldReads(): number {
-	return held;
-}
-
-export function startStory(): void {
-	held = 0;
-	unanswered.clear();
-}
-
-export function noteUnanswered(message: string): void {
-	if (unanswered.has(message)) return;
-	unanswered.add(message);
-	console.error(message);
-}
-
-type ProcedureKinds = Readonly<
-	Record<string, { readonly kind: "query" | "mutation" } | undefined>
->;
-
 async function answer(
 	request: Request,
 	prefix: string,
 	wire: Wire,
-	app: unknown,
-	plugins: readonly unknown[],
-	story: { state: ScreenState; params: Readonly<Record<string, string>> },
-	kinds: ProcedureKinds,
+	story: PreviewStory,
 ): Promise<Response> {
 	const path = procedurePath(request.url, prefix);
-	const kind = kinds[path.join(".")]?.kind;
+	const kind = SCHEMA[path.join(".")]?.kind;
 	const query = kind ? kind === "query" : request.method === "GET";
-	const found = findFixture(app, plugins, path);
+	const found = findFixture(story.procedures, story.plugins, path);
 	const owned = found?.plugin || isContainerRoute(path) || isSessionRead(path);
 	const state: ScreenState = query && !owned ? story.state : "data";
-	if (state === "loading") {
-		held += 1;
-		return loadingHold;
-	}
+	if (state === "loading") return holdRead();
 	if (state === "error")
 		return wire.replyError(new ORPCError("INTERNAL_SERVER_ERROR"));
 	if (state === "notFound") return wire.replyError(new ORPCError("NOT_FOUND"));
 	if (!found) {
 		const message = `no fixture for ${path.join(".")}`;
-		unanswered.add(message);
+		recordUnanswered(message);
 		return wire.replyError(new ORPCError("NOT_IMPLEMENTED", { message }));
 	}
 	let input: unknown;
@@ -263,7 +211,7 @@ async function answer(
 		input = await wire.decode(request);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		unanswered.add(`the input of ${path.join(".")} is malformed: ${message}`);
+		recordUnanswered(`the input of ${path.join(".")} is malformed: ${message}`);
 		return wire.replyError(new ORPCError("BAD_REQUEST", { message }));
 	}
 	try {
@@ -276,40 +224,27 @@ async function answer(
 				query && story.state === "data" && !isContainerRoute(path)
 					? failedInData(path, input, story.params, thrown.code)
 					: undefined;
-			if (lost) unanswered.add(lost);
+			if (lost) recordUnanswered(lost);
 			return wire.replyError(thrown);
 		}
 		const message = error instanceof Error ? error.message : String(error);
-		unanswered.add(`the fixture for ${path.join(".")} threw: ${message}`);
+		recordUnanswered(`the fixture for ${path.join(".")} threw: ${message}`);
 		return wire.replyError(new ORPCError("INTERNAL_SERVER_ERROR", { message }));
 	}
 }
 
-export function fixtureHandlers(
-	prefixes: readonly string[],
-	rpcPrefix: string,
-	app: unknown,
-	plugins: readonly unknown[],
-	story: { state: ScreenState; params: Readonly<Record<string, string>> },
-	kinds: ProcedureKinds,
-) {
-	return prefixes.map((prefix) => {
-		const wire = prefix === rpcPrefix ? rpcWire : jsonWire;
-		return http.all(`*${prefix}/*`, ({ request }) =>
-			answer(request, prefix, wire, app, plugins, story, kinds),
-		);
-	});
-}
+const operations: PreviewPartFactory<OperationAnswers> = ({
+	prefixes,
+	rpcPrefix,
+}) => ({
+	answers: prefixes,
+	handlers: (story) =>
+		prefixes.map((prefix) => {
+			const wire = prefix === rpcPrefix ? rpcWire : jsonWire;
+			return http.all(`*${prefix}/*`, ({ request }) =>
+				answer(request, prefix, wire, story),
+			);
+		}),
+});
 
-export function mustBeMocked(
-	url: string,
-	origin: string,
-	prefixes: readonly string[],
-): boolean {
-	const target = new URL(url);
-	if (target.origin !== origin) return true;
-	return prefixes.some(
-		(prefix) =>
-			target.pathname === prefix || target.pathname.startsWith(`${prefix}/`),
-	);
-}
+export default operations;

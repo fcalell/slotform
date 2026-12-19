@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { api } from "@slotform/api";
-import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
+import type { api } from "@slotform/api";
+import { GENERATED_DIR, plugin, slot, slotsOf } from "@slotform/cli";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { react } from "@slotform/react";
 import { vite } from "@slotform/vite";
@@ -44,14 +44,19 @@ import {
 	storyPath,
 } from "./node/stories.ts";
 import type {
+	OperationAnswers,
 	PreviewGlobal,
+	PreviewPartModule,
 	ServeEnv,
 	ServeStep,
 	ServeTarget,
 } from "./types.ts";
+import type { ScreenState } from "./ui/answers.ts";
 import { ASKABLE_WIDTHS, HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "./widths.ts";
 
 const SOURCE = "screens";
+
+const apiSlots = slotsOf<typeof api>("api");
 
 const handlerModules = slot.list<string>({
 	source: SOURCE,
@@ -63,6 +68,21 @@ const fixtureModules = slot.list<string>({
 	source: SOURCE,
 	name: "fixtureModules",
 	sortBy: (a, b) => a.localeCompare(b),
+});
+
+const previewParts = slot.list<PreviewPartModule>({
+	source: SOURCE,
+	name: "previewParts",
+	sortBy: (a, b) => a.source.localeCompare(b.source),
+	uniqueBy: (part) => part.source,
+});
+
+const states = slot.derived({
+	source: SOURCE,
+	name: "states",
+	inputs: {},
+	compute: (_inp, ctx): ScreenState[] =>
+		ctx.has("api") ? SCREEN_STATES.map(({ state }) => state) : ["data"],
 });
 
 const previewGlobals = slot.list<PreviewGlobal>({
@@ -86,6 +106,14 @@ const serveEnv = slot.list<ServeEnv>({
 const serveControls = slot.list<string>({
 	source: SOURCE,
 	name: "serveControls",
+});
+
+const serveRpc = slot.derived({
+	source: SOURCE,
+	name: "serveRpc",
+	inputs: {},
+	compute: (_inp, ctx): Promise<string> | null =>
+		ctx.has("api") ? ctx.resolve(apiSlots.rpcPrefix) : null,
 });
 
 const serveTargets = slot.list<ServeTarget>({
@@ -114,8 +142,8 @@ const viteConfig = slot.derived({
 		entryImports: react.slots.entryImports,
 		routerBindings: react.slots.routerBindings,
 		routerContext: react.slots.routerContext,
-		prefixes: api.slots.routePrefixes,
-		rpcPrefix: api.slots.rpcPrefix,
+		previewParts,
+		states,
 		handlerModules,
 		fixtureModules,
 		previewGlobals,
@@ -197,7 +225,7 @@ async function run(
 export const screens = plugin("screens", {
 	label: "Screens",
 
-	requires: ["react", "api"],
+	requires: ["react"],
 
 	guide: [
 		{
@@ -245,7 +273,10 @@ export const screens = plugin("screens", {
 		serveSteps,
 		serveEnv,
 		serveControls,
+		serveRpc,
 		serveTargets,
+		previewParts,
+		states,
 		previewGlobals,
 		viteConfig,
 		storybookMain,
@@ -254,6 +285,22 @@ export const screens = plugin("screens", {
 	},
 
 	contributes: (self) => [
+		self.slots.previewParts.contribute(async (ctx) =>
+			ctx.has("api")
+				? {
+						source: "@slotform/screens/operations",
+						options: {
+							prefixes: await ctx.resolve(apiSlots.routePrefixes),
+							rpcPrefix: await ctx.resolve(apiSlots.rpcPrefix),
+						} satisfies OperationAnswers,
+					}
+				: undefined,
+		),
+		self.slots.previewParts.contribute((ctx) =>
+			ctx.has("query")
+				? { source: "@slotform/screens/reads", options: null }
+				: undefined,
+		),
 		emitArtifact(`${GENERATED_DIR}/${VITE_CONFIG}`, self.slots.viteConfig),
 		emitArtifact(
 			`${GENERATED_DIR}/${STORYBOOK_DIR}/main.ts`,
@@ -274,6 +321,7 @@ export const screens = plugin("screens", {
 				fixtures: join(ctx.cwd, FIXTURES),
 				plays: join(ctx.cwd, PLAYS),
 				previewGlobals: await ctx.resolve(self.slots.previewGlobals),
+				states: await ctx.resolve(self.slots.states),
 			});
 		}),
 	],
@@ -454,7 +502,7 @@ export const screens = plugin("screens", {
 					envs: await ctx.resolve(serveEnv),
 					controls: await ctx.resolve(serveControls),
 					targets: await ctx.resolve(serveTargets),
-					rpc: await ctx.resolve(api.slots.rpcPrefix),
+					rpc: await ctx.resolve(serveRpc),
 					vite: outDir === null ? null : binOf(ctx.cwd, "vite"),
 				});
 			},
@@ -490,7 +538,7 @@ export const screens = plugin("screens", {
 				},
 				state: {
 					type: "string" as const,
-					description: `Draw these states only (a comma list of ${SCREEN_STATES.map(({ state }) => state).join(", ")}; default: all)`,
+					description: `Draw these states only (a comma list of those the app draws, out of ${SCREEN_STATES.map(({ state }) => state).join(", ")}; default: all)`,
 				},
 				shots: {
 					type: "string" as const,
@@ -515,14 +563,12 @@ export const screens = plugin("screens", {
 			handler: async (ctx, flags) => {
 				const routesDir = await ctx.resolve(react.slots.routesDir);
 				const globals = await ctx.resolve(previewGlobals);
+				const drawn = await ctx.resolve(states);
 				const selection: RunSelection = {
 					widths: parseWidths(flags.width),
 					exclude: [
 						...globalExcludes(globals, "mode", flags.mode),
-						...stateExcludes(
-							flags.state,
-							SCREEN_STATES.map(({ state }) => state),
-						),
+						...stateExcludes(flags.state, drawn),
 					],
 					shots: parseShots(flags.shots, ctx.cwd),
 					full: flags.full === true,
@@ -544,11 +590,7 @@ export const screens = plugin("screens", {
 						"slotform screens test:",
 						`widths ${selection.widths.join(", ")};`,
 						`modes ${checked.filter((m) => !selection.exclude.includes(`mode:${m}`)).join(", ") || "default"};`,
-						`states ${SCREEN_STATES.filter(
-							({ state }) => !selection.exclude.includes(`state:${state}`),
-						)
-							.map(({ state }) => state)
-							.join(", ")};`,
+						`states ${drawn.filter((state) => !selection.exclude.includes(`state:${state}`)).join(", ")};`,
 						...(selection.shots ? [`shots in ${selection.shots};`] : []),
 						...(selection.open ? [`open "${selection.open}";`] : []),
 						...(selection.search !== null

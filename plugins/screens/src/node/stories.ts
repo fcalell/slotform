@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { type Output, writeOutputGroup } from "@slotform/cli/outputs";
 import type { PreviewGlobal } from "../types.ts";
+import type { ScreenState } from "../ui/answers.ts";
 import {
 	globalTag,
 	isPathless,
@@ -110,6 +111,7 @@ function renderStoryFile(
 	routeId: string,
 	imports: string[],
 	globals: PreviewGlobal[],
+	states: readonly ScreenState[],
 ): string {
 	const call = (state: string, chosen?: Record<string, string>): string =>
 		`screenStory(${[routeId, state].map((v) => JSON.stringify(v)).join(", ")}${chosen ? `, ${JSON.stringify(chosen)}` : ""})`;
@@ -130,13 +132,15 @@ function renderStoryFile(
 		"",
 		`export default { title: ${JSON.stringify(screenTitle(routeId))} };`,
 		"",
-		...SCREEN_STATES.flatMap(({ state, exportName, name }) => [
-			`export const ${exportName} = { ...${call(state)}, name: ${JSON.stringify(name)}, tags: ${tags(state, {}, false)} };`,
-			...variants.map(
-				({ globals: chosen, label }) =>
-					`export const ${exportName}${label.map(pascal).join("")} = { ...${call(state, chosen)}, name: ${JSON.stringify(`${name}, ${label.join(", ")}`)}, tags: ${tags(state, chosen, true)} };`,
-			),
-		]),
+		...SCREEN_STATES.filter(({ state }) => states.includes(state)).flatMap(
+			({ state, exportName, name }) => [
+				`export const ${exportName} = { ...${call(state)}, name: ${JSON.stringify(name)}, tags: ${tags(state, {}, false)} };`,
+				...variants.map(
+					({ globals: chosen, label }) =>
+						`export const ${exportName}${label.map(pascal).join("")} = { ...${call(state, chosen)}, name: ${JSON.stringify(`${name}, ${label.join(", ")}`)}, tags: ${tags(state, chosen, true)} };`,
+				),
+			],
+		),
 		"",
 	].join("\n");
 }
@@ -147,6 +151,7 @@ interface SyncOptions {
 	fixtures: string;
 	plays: string;
 	previewGlobals: PreviewGlobal[];
+	states: ScreenState[];
 }
 
 export async function storyOutputs(options: SyncOptions): Promise<Output[]> {
@@ -163,7 +168,12 @@ export async function storyOutputs(options: SyncOptions): Promise<Output[]> {
 		].map((path) => posix(relative(from, path)));
 		return {
 			path: `${STORIES_DIR}/${file}`,
-			content: renderStoryFile(routeId, imports, options.previewGlobals),
+			content: renderStoryFile(
+				routeId,
+				imports,
+				options.previewGlobals,
+				options.states,
+			),
 			plugin: "screens",
 		};
 	});

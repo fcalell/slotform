@@ -4,7 +4,7 @@ import {
 	loadingHold,
 	noteUnanswered,
 	type ScreenState,
-} from "./answer.ts";
+} from "./answers.ts";
 
 type ChannelFixture = (params: Record<string, string>) => unknown;
 

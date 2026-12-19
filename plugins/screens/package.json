@@ -42,14 +42,18 @@
 			"types": "./dist/node/storybook.d.ts",
 			"default": "./dist/node/storybook.js"
 		},
+		"./answers": "./src/ui/answers.ts",
 		"./channels": "./src/ui/channels.ts",
 		"./fixtures": "./src/ui/fixtures.ts",
 		"./globals": "./src/ui/globals.ts",
 		"./host": "./src/ui/host.ts",
 		"./checks": "./src/ui/checks.ts",
 		"./msw": "./src/ui/msw.ts",
+		"./operations": "./src/ui/operations.ts",
+		"./part": "./src/ui/part.ts",
 		"./plays": "./src/ui/plays.ts",
 		"./preview": "./src/ui/preview.tsx",
+		"./reads": "./src/ui/reads.tsx",
 		"./settle": "./src/ui/settle.ts",
 		"./stories": "./src/ui/stories.tsx"
 	},
@@ -69,6 +73,8 @@
 	"peerDependencies": {
 		"@orpc/client": "^1.16.2",
 		"@orpc/server": "^1.16.2",
+		"@slotform/api": "workspace:^",
+		"@slotform/query": "workspace:^",
 		"@storybook/addon-vitest": "^10.6.7",
 		"@storybook/react-vite": "^10.6.7",
 		"@tanstack/react-query": "^5.107.1",
@@ -82,6 +88,18 @@
 		"vitest": "^5.0.3"
 	},
 	"peerDependenciesMeta": {
+		"@orpc/client": {
+			"optional": true
+		},
+		"@orpc/server": {
+			"optional": true
+		},
+		"@slotform/api": {
+			"optional": true
+		},
+		"@slotform/query": {
+			"optional": true
+		},
 		"@storybook/addon-vitest": {
 			"optional": true
 		},
@@ -118,17 +136,17 @@
 	},
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
-		"@slotform/api": "workspace:^",
-		"@slotform/query": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/vite": "workspace:^",
 		"@slotform/ui-core": "workspace:^",
-		"@orpc/standard-server-fetch": "^1.16.2",
-		"ws": "^8.23.0"
+		"ws": "^8.23.0",
+		"@orpc/standard-server-fetch": "^1.16.2"
 	},
 	"devDependencies": {
 		"@orpc/client": "^1.16.2",
 		"@orpc/server": "^1.16.2",
+		"@slotform/api": "workspace:^",
+		"@slotform/query": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@storybook/addon-vitest": "^10.6.7",
 		"@storybook/react-vite": "^10.6.7",
