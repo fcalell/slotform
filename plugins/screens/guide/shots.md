@@ -44,7 +44,7 @@ A run never acts twice for the critic. A browser dialog (`alert`, `confirm`, `pr
 that is not a `GET`, `HEAD` or `OPTIONS` is a write: the run notes each write. `shoot` presses
 at each size, so when sizes remain after a write it stops there and fails, naming how many did not
 run, so the write is not replayed at another size. `drive` runs its plan once, in one tab, and
-changes size between steps, so an open interaction is followed through contraction and expansion. Messages on an open socket are not inspected. A
+changes size between steps, so an open interaction is followed through contraction and expansion. A message the page sends on an open socket is noted per socket and size, counted without its content, since a socket message may write as well. A
 seeded server is still not isolation: point a run that writes only at a disposable app.
 
 ```bash
