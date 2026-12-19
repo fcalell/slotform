@@ -468,7 +468,7 @@ function checkInstall(
 
 const SECRET = "release-check-secret-release-check-secret";
 const ORIGIN = `http://127.0.0.1:${BOOT_PORT}`;
-const DEV_ORIGIN = `http://127.0.0.1:${DEV_PORT}`;
+const DEV_ORIGIN = `http://localhost:${DEV_PORT}`;
 
 interface Answer {
 	status: number;
