@@ -682,7 +682,7 @@ function steps(
 	label: string,
 	install: readonly string[],
 	build: boolean,
-): boolean {
+): Map<string, string> | null {
 	const name = `consumer-${label}`;
 	let ok = run(`${name}-install`, install[0] ?? "pnpm", install.slice(1), dir);
 	if (ok)
@@ -695,10 +695,11 @@ function steps(
 				["exec", ...command],
 				dir,
 			);
+	const generated = ok ? fingerprint(dir) : null;
 	if (ok && build)
 		ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
 	if (ok) ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
-	return ok;
+	return ok ? generated : null;
 }
 
 let cli: string | undefined;
@@ -823,16 +824,18 @@ for (const consumer of CONSUMERS) {
 			dir,
 		);
 	const twin = join(consumersDir, `${consumer.name}-linked`);
+	let generated: Map<string, string> | null = null;
 	if (ok) {
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
 		cpSync(dir, twin, { recursive: true });
-		ok = steps(
+		generated = steps(
 			consumer,
 			dir,
 			consumer.name,
 			["pnpm", "install", "--frozen-lockfile"],
 			true,
 		);
+		ok = generated !== null;
 	}
 	if (ok) {
 		const guide = readFileSync(join(dir, ".slotform/guide.md"), "utf8");
@@ -848,10 +851,16 @@ for (const consumer of CONSUMERS) {
 	}
 	if (ok) checkInstall(consumer, dir, expected);
 	if (ok) ok = await boot(consumer, dir, consumer.name);
-	if (ok) {
-		const label = `${consumer.name}-linked`;
-		ok = steps(consumer, twin, label, [cli, "link", ROOT], false);
-		if (ok) compare(consumer, fingerprint(dir), fingerprint(twin));
+	if (ok && generated !== null) {
+		const linked = steps(
+			consumer,
+			twin,
+			`${consumer.name}-linked`,
+			[cli, "link", ROOT],
+			false,
+		);
+		ok = linked !== null;
+		if (linked !== null) compare(consumer, generated, linked);
 	}
 	if (ok) ran.push(consumer.name);
 	if (!values.keep)
