@@ -209,15 +209,15 @@ The release check alone (`pnpm release:check [--out <new dir>]`) packs every pub
 compares the archives with the exact public package set (every export target, the files each
 wildcard export and the `guide` and `templates` directories hold in the workspace, bin, license,
 no workspace or link range), then, from the packed CLI installed alone, inits each consumer
-(`static`, `external`: a `slotform plugin init` plugin packed and added from its tarball, `web`,
+(`static`, `static-review`: the static app with `screens` and neither `api` nor `query`, `external`: a `slotform plugin init` plugin packed and added from its tarball, `web`,
 `node`, with organizations, `native`), installs it frozen, generates, builds and type-checks it, reads its lockfile
 (every Slotform package once, from its tarball, none from the registry or a link, exactly the
 closure its plugins and the scaffolded presets require and nothing incidental), checks the guide
 index lists no missing page, and starts it: the static build's pages, the Node bundle copied out of
 the consumer, the worker under `wrangler dev` and the phone's Expo dev server (its Android manifest
-and bundle), each answering its paths. Each consumer then has a linked twin, the same sources
+and bundle), each answering its paths. `static-review` then runs `slotform screens test --all`, which must execute at least one case. Each consumer then has a linked twin, the same sources
 linked to this checkout with `slotform link`, which generates and type-checks (a linked app
-refuses `slotform build`), and whose generated files must match the packed consumer's. `--only <consumers>`
+refuses `slotform build`), and whose generated files must match the packed consumer's. A twin with a started server then runs on its dev servers (`slotform dev` on ports 8824 and 8825, or `expo start`), and each path the packed start probed must answer with the same status and the same shape (the keys and kinds of a JSON answer, or HTML or text). `--only <consumers>`
 diagnoses and certifies nothing.
 
 ### After publishing

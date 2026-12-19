@@ -43,10 +43,12 @@ interface Consumer {
 	files?: Record<string, string>;
 	before?: readonly (readonly string[])[];
 	boot?: Boot;
+	review?: boolean;
 }
 
 const EXTERNAL = { name: "probe", package: "slotform-plugin-probe" };
 const BOOT_PORT = 8821;
+const DEV_PORT = 8824;
 
 const AUTH_CALLBACKS = "src/worker/plugins/auth.ts";
 
@@ -78,6 +80,13 @@ const CONSUMERS: Consumer[] = [
 		plugins: "vite,react,react-ui",
 		build: ["slotform", "build"],
 		boot: { kind: "static" },
+	},
+	{
+		name: "static-review",
+		plugins: "vite,react,react-ui,screens",
+		build: ["slotform", "build"],
+		boot: { kind: "static" },
+		review: true,
 	},
 	{
 		name: "external",
@@ -459,11 +468,14 @@ function checkInstall(
 
 const SECRET = "release-check-secret-release-check-secret";
 const ORIGIN = `http://127.0.0.1:${BOOT_PORT}`;
+const DEV_ORIGIN = `http://127.0.0.1:${DEV_PORT}`;
 
 interface Answer {
 	status: number;
 	body: string;
 }
+
+type Answers = Map<string, Answer>;
 
 async function answer(
 	url: string,
@@ -522,15 +534,58 @@ async function served(
 }
 
 async function paths(
+	origin: string,
 	list: readonly string[],
 	within: number,
+	answers: Answers,
 ): Promise<string | null> {
 	for (const path of list) {
-		const reply = await answer(`${ORIGIN}${path}`, {}, within);
+		const reply = await answer(`${origin}${path}`, {}, within);
 		if (reply?.status !== 200)
 			return `${path} did not answer 200 (${shown(reply)})`;
+		answers.set(path, reply);
 		console.log(`  boot: ${path} answered ${shown(reply)}`);
 	}
+	return null;
+}
+
+async function expoStart(
+	origin: string,
+	platform: "android" | "ios",
+	answers: Answers,
+): Promise<string | null> {
+	const manifest = await answer(
+		`${origin}/`,
+		{
+			"expo-platform": platform,
+			accept: "application/expo+json,application/json",
+		},
+		120_000,
+	);
+	if (manifest?.status !== 200)
+		return `the dev server did not answer its ${platform} manifest (${shown(manifest)})`;
+	let url: string | undefined;
+	try {
+		url = (JSON.parse(manifest.body) as { launchAsset?: { url?: string } })
+			.launchAsset?.url;
+	} catch {
+		url = undefined;
+	}
+	if (url === undefined)
+		return `the ${platform} manifest names no launch asset (${shown(manifest)})`;
+	const local = new URL(url);
+	const bundle = await answer(
+		`${origin}${local.pathname}${local.search}`,
+		{},
+		300_000,
+	);
+	if (bundle?.status !== 200 || bundle.body.length === 0)
+		return `the ${platform} bundle did not build (${shown(bundle)})`;
+	answers.set("manifest", manifest);
+	answers.set("bundle", bundle);
+	console.log(
+		`  boot: the ${platform} manifest and its ${Math.round(bundle.body.length / 1024)} KB bundle answered`,
+	);
 	return null;
 }
 
@@ -538,6 +593,7 @@ async function boot(
 	consumer: Consumer,
 	dir: string,
 	label: string,
+	answers: Answers,
 ): Promise<boolean> {
 	const plan = consumer.boot;
 	if (plan === undefined) return true;
@@ -567,7 +623,7 @@ async function boot(
 				AUTH_SECRET: SECRET,
 				APP_URL: ORIGIN,
 			},
-			() => paths(plan.paths, 30_000),
+			() => paths(ORIGIN, plan.paths, 30_000, answers),
 		);
 	}
 	if (plan.kind === "worker")
@@ -594,49 +650,119 @@ async function boot(
 			],
 			dir,
 			{ CI: "1", WRANGLER_SEND_METRICS: "false" },
-			() => paths(plan.paths, 120_000),
+			() => paths(ORIGIN, plan.paths, 120_000, answers),
 		);
-	const { platform } = plan;
 	return served(
 		label,
 		"pnpm",
 		["exec", "expo", "start", "--port", String(BOOT_PORT), "--localhost"],
 		dir,
 		{ CI: "1", EXPO_NO_TELEMETRY: "1", EXPO_OFFLINE: "1" },
-		async () => {
-			const manifest = await answer(
-				`${ORIGIN}/`,
-				{
-					"expo-platform": platform,
-					accept: "application/expo+json,application/json",
-				},
-				120_000,
-			);
-			if (manifest?.status !== 200)
-				return `the dev server did not answer its ${platform} manifest (${shown(manifest)})`;
-			let url: string | undefined;
-			try {
-				url = (JSON.parse(manifest.body) as { launchAsset?: { url?: string } })
-					.launchAsset?.url;
-			} catch {
-				url = undefined;
-			}
-			if (url === undefined)
-				return `the ${platform} manifest names no launch asset (${shown(manifest)})`;
-			const local = new URL(url);
-			const bundle = await answer(
-				`${ORIGIN}${local.pathname}${local.search}`,
-				{},
-				300_000,
-			);
-			if (bundle?.status !== 200 || bundle.body.length === 0)
-				return `the ${platform} bundle did not build (${shown(bundle)})`;
-			console.log(
-				`  boot: the ${platform} manifest and its ${Math.round(bundle.body.length / 1024)} KB bundle answered`,
-			);
-			return null;
-		},
+		() => expoStart(ORIGIN, plan.platform, answers),
 	);
+}
+
+const DEV_PORTS: Record<string, string> = {
+	"vite()": `vite({ port: ${DEV_PORT} })`,
+	"node()": `node({ port: ${DEV_PORT + 1} })`,
+};
+
+function shapeOf(value: unknown): string {
+	if (value === null) return "null";
+	if (Array.isArray(value))
+		return value.length === 0 ? "[]" : `[${shapeOf(value[0])}]`;
+	if (typeof value === "object")
+		return `{${Object.keys(value)
+			.sort()
+			.map((key) => `${key}:${shapeOf(Reflect.get(value, key))}`)
+			.join(",")}}`;
+	return typeof value;
+}
+
+function bodyShape(body: string): string {
+	try {
+		return shapeOf(JSON.parse(body));
+	} catch {
+		return /^\s*<(!doctype html|html)/i.test(body) ? "html" : "text";
+	}
+}
+
+async function devStart(
+	consumer: Consumer,
+	twin: string,
+	packedAnswers: Answers,
+): Promise<boolean> {
+	const plan = consumer.boot;
+	if (plan === undefined || plan.kind === "static") return true;
+	const label = `${consumer.name}-linked`;
+	const answers: Answers = new Map();
+	let started: boolean;
+	if (plan.kind === "expo") {
+		started = await served(
+			label,
+			"pnpm",
+			["exec", "expo", "start", "--port", String(DEV_PORT), "--localhost"],
+			twin,
+			{ CI: "1", EXPO_NO_TELEMETRY: "1", EXPO_OFFLINE: "1" },
+			() => expoStart(DEV_ORIGIN, plan.platform, answers),
+		);
+	} else {
+		const config = join(twin, "slotform.config.ts");
+		let text = readFileSync(config, "utf8");
+		for (const [call, configured] of Object.entries(DEV_PORTS))
+			text = text.replace(call, configured);
+		writeFileSync(config, text);
+		started = await served(
+			label,
+			"pnpm",
+			["exec", "slotform", "dev"],
+			twin,
+			{
+				CI: "1",
+				WRANGLER_SEND_METRICS: "false",
+				AUTH_SECRET: SECRET,
+				APP_URL: DEV_ORIGIN,
+				DB_FILE: join(twin, "data", "dev.sqlite"),
+			},
+			() => paths(DEV_ORIGIN, plan.paths, 180_000, answers),
+		);
+	}
+	if (!started) return false;
+	const differ = [...packedAnswers].flatMap(([path, packed]) => {
+		const linked = answers.get(path);
+		if (linked === undefined) return [`${path} (no linked answer)`];
+		const shapes = [bodyShape(packed.body), bodyShape(linked.body)];
+		return packed.status === linked.status && shapes[0] === shapes[1]
+			? []
+			: [
+					`${path} (packed ${packed.status} ${shapes[0]}, linked ${linked.status} ${shapes[1]})`,
+				];
+	});
+	if (differ.length > 0) {
+		fail(
+			`${consumer.name}: the linked dev servers answer otherwise than the packed start: ${differ.join("; ")}`,
+		);
+		return false;
+	}
+	console.log(
+		`  linked dev: ${[...answers.keys()].join(", ")} answered as the packed start did, status and shape`,
+	);
+	return true;
+}
+
+function review(consumer: Consumer, dir: string): boolean {
+	const log = `consumer-${consumer.name}-review`;
+	if (!run(log, "pnpm", ["exec", "slotform", "screens", "test", "--all"], dir))
+		return false;
+	const counted = /(\d+) cases executed[^\n]*/.exec(
+		readFileSync(join(logs, `${log}.log`), "utf8"),
+	);
+	if (counted === null || Number(counted[1]) === 0) {
+		fail(`${consumer.name}: screens test --all executed no case`);
+		return false;
+	}
+	console.log(`  review: ${counted[0]}`);
+	return true;
 }
 
 function fingerprint(dir: string): Map<string, string> {
@@ -850,7 +976,9 @@ for (const consumer of CONSUMERS) {
 			);
 	}
 	if (ok) checkInstall(consumer, dir, expected);
-	if (ok) ok = await boot(consumer, dir, consumer.name);
+	const packedAnswers: Answers = new Map();
+	if (ok) ok = await boot(consumer, dir, consumer.name, packedAnswers);
+	if (ok && consumer.review) ok = review(consumer, dir);
 	if (ok && generated !== null) {
 		const linked = steps(
 			consumer,
@@ -861,6 +989,7 @@ for (const consumer of CONSUMERS) {
 		);
 		ok = linked !== null;
 		if (linked !== null) compare(consumer, generated, linked);
+		if (ok) ok = await devStart(consumer, twin, packedAnswers);
 	}
 	if (ok) ran.push(consumer.name);
 	if (!values.keep)
