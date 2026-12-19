@@ -20,11 +20,12 @@ export class NodeStartError extends Error {
 	}
 }
 
-export type Release = () => void | Promise<void>;
+/** Releases one resource when the server stops; `left` is what remains of the stop's drain bound, in milliseconds, when it runs. */
+export type Release = (left: number) => void | Promise<void>;
 
 export interface Releases {
 	defer(name: string, release: Release): void;
-	releaseAll(): Promise<unknown[]>;
+	releaseAll(left: () => number): Promise<unknown[]>;
 }
 
 export function createReleases(late: (failure: unknown) => void): Releases {
@@ -37,19 +38,19 @@ export function createReleases(late: (failure: unknown) => void): Releases {
 				return;
 			}
 			Promise.resolve()
-				.then(release)
+				.then(() => release(0))
 				.catch((error: unknown) =>
 					late(new Error(`${name}: ${String(error)}`)),
 				);
 		},
-		async releaseAll() {
+		async releaseAll(left) {
 			released = true;
 			const failures: unknown[] = [];
 			while (held.length > 0) {
 				const entry = held.pop();
 				if (!entry) break;
 				try {
-					await entry.release();
+					await entry.release(left());
 				} catch (error) {
 					failures.push(
 						new Error(

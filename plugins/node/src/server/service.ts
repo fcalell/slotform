@@ -31,6 +31,8 @@ export interface ServiceContext {
 	mcp: Register extends { jobContext: unknown } ? ServeMcp : ServeMcp | null;
 	/** Aborts when the server stops, including a stop that interrupts this service's own start. */
 	signal: AbortSignal;
+	/** Sets the stop's drain bound in milliseconds, read when the stop begins: running requests get up to it, and every release runs within what is left of it. The longest bound any service sets replaces `bounds.drain`. */
+	drain(bound: () => number): void;
 	/** Hands a resource to the server the moment it is acquired: it is released once, in reverse order, when the server stops or a later start step fails. */
 	defer(release: Release): void;
 }
