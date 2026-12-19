@@ -72,7 +72,8 @@ wait on another's.
 | `call(name, input, { context })` | Runs one of the app's operations by its dotted name, through the same discovery, validation, policy and outcome a request gets, as the caller in `context` (a stored request's caller, or `jobContext()`); for a call the service holds by name, such as one approved later. `null` without a worker |
 | `mcp(request, identity)` | Serves one MCP request to a caller this service established on a listener of its own, such as an agent's socket, with the app's tools and policy (the `api` plugin's `mcp.md`); `null` when the app has no worker, and it throws when the app has no `src/worker/mcp.ts` |
 | `signal` | An `AbortSignal` that aborts when the server stops, including during this service's own `start`: pass it to a long wait or a fetch |
-| `defer(release)` | Hands a release (a timer, a watcher, a connection) to the server as soon as it is acquired |
+| `drain(bound)` | Sets the stop's drain bound: `bound()` (milliseconds) is read when the stop begins, the running requests get up to it, and the releases run within what is left. The longest bound any service sets replaces `bounds.drain`; for a bound the app reads at run time, such as its own setting |
+| `defer(release)` | Hands a release (a timer, a watcher, a connection) to the server as soon as it is acquired. A stop calls it with `left`, the milliseconds left of the drain bound: a release that waits on work (a queue it drains) waits no longer than that |
 
 ## Writing to the database
 

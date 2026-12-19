@@ -123,6 +123,7 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		log.error(`slotform node: release failed: ${String(failure)}`),
 	);
 	const stopping = new AbortController();
+	const drainBounds: Array<() => number> = [];
 
 	const app = new Hono<{
 		Bindings: Bindings;
@@ -332,17 +333,27 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		return Promise.all(closing).then(() => undefined);
 	}
 
+	function drainBound(): number {
+		return drainBounds.length === 0
+			? drainMs
+			: Math.max(...drainBounds.map((of) => of()));
+	}
+
 	async function teardown(drain: boolean): Promise<unknown[]> {
 		admission.close();
 		stopping.abort();
 		const failures: unknown[] = [];
-		if (drain && !(await admission.drained(drainMs))) {
+		const bound = drain ? drainBound() : 0;
+		const deadline = Date.now() + bound;
+		if (drain && !(await admission.drained(bound))) {
 			log.error(
-				`slotform node: requests still running after ${drainMs} ms; closing them`,
+				`slotform node: requests still running after ${bound} ms; closing them`,
 			);
 		}
 		for (const socket of wss.clients) socket.terminate();
-		failures.push(...(await releases.releaseAll()));
+		failures.push(
+			...(await releases.releaseAll(() => Math.max(0, deadline - Date.now()))),
+		);
 		try {
 			await closeListeners();
 		} catch (error) {
@@ -362,6 +373,9 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 				? (request, identity) => worker.mcp(request, { env, identity })
 				: null,
 			signal: stopping.signal,
+			drain: (bound) => {
+				drainBounds.push(bound);
+			},
 			defer: (release: Release) => releases.defer(name, release),
 		};
 	}

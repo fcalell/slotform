@@ -24,7 +24,7 @@ plugins: [
 | `listeners` | none | Further ports, each serving one origin of its own (below) |
 | `bounds.body` | 16 MiB | A request body over it answers 413 |
 | `bounds.frame` | 1 MiB | A WebSocket frame over it closes its socket |
-| `bounds.drain` | 10 s | How long a stop waits for running requests before closing them |
+| `bounds.drain` | 10 s | How long a stop may take to drain: the running requests get up to it, and the releases run within what is left. A service's `drain(bound)` replaces it ([services](services.md#the-context)) |
 
 ## Hosts and listeners
 
@@ -120,9 +120,10 @@ closes every listener and exits 1 naming the step:
 6. Admit requests and log `slotform node: listening on`.
 
 `SIGINT` and `SIGTERM`, also during the start, stop it once: admission closes (a new request
-answers 503), the requests already running get `bounds.drain` (10 s) to finish, the sockets close,
-the services' deferred releases run in reverse, and the listeners close. A failed release is logged
-and the process exits 1. In code, `startNodeServer(options)` resolves to `{ stop }` once the server
+answers 503), the requests already running get up to the drain bound (`bounds.drain`, or a
+service's `drain`) to finish, the sockets close, the services' deferred releases run in reverse
+within what is left of that bound, and the listeners close. A failed release is logged and the
+process exits 1. In code, `startNodeServer(options)` resolves to `{ stop }` once the server
 admits work or rejects with a `NodeStartError` (`phase`, `subject`) after releasing everything; it
 never exits the process. `runNodeServer`, which the generated `.slotform/server.ts` calls, adds the
 signals and the exit code.
