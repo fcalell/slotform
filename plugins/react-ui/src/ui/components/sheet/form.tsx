@@ -12,6 +12,7 @@ import { ROWS } from "@slotform/ui-core/roster/shared";
 import { type ReactNode, useState } from "react";
 import { useAct } from "../../lib/act.ts";
 import type { FieldKeeper } from "../../lib/kept-field.ts";
+import { useOpener } from "../../lib/opener.ts";
 import {
 	type FormFrameProps,
 	FormRows,
@@ -51,11 +52,12 @@ function SheetForm(props: {
 	);
 }
 
-/** What a sheet's task holds whichever presentation draws it: the run its foot's act and its form's bar share (one act pends at a time, and the dismissal is held while it runs), the touched state the dismissal asks about, the field the viewer was in, and the form's rows. */
+/** What a sheet's task holds whichever presentation draws it: the run its foot's act and its form's bar share (one act pends at a time, and the dismissal is held while it runs), the touched state the dismissal asks about, the field the viewer was in, the control it was opened from, which takes focus back as it closes, and the form's rows. */
 export interface SheetTask {
 	acting: Acting<string>;
 	touched: ReturnType<typeof useTouchState>;
 	keeper: FieldKeeper;
+	opener: () => HTMLElement | null;
 	fields: ReactNode;
 }
 
@@ -76,6 +78,7 @@ export function useSheetTask<P extends Mutation>(
 	const [, setTouched] = touched;
 	usePageTurn(open, sheet.title, sheet.description, () => setTouched(false));
 	const [keeper] = useState<FieldKeeper>(() => ({ current: null }));
+	const opener = useOpener(open);
 	const derived = useDerivedForm(form, false, opens);
 	const [wasOpen, setWasOpen] = useState(open);
 	if (open !== wasOpen) {
@@ -86,6 +89,7 @@ export function useSheetTask<P extends Mutation>(
 		acting,
 		touched,
 		keeper,
+		opener,
 		fields: derived.frame ? (
 			<SheetForm
 				form={derived.frame}

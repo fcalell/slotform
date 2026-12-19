@@ -1,5 +1,6 @@
-import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
+import { BREAKPOINT_PX, type PxWidth } from "@slotform/ui-core/tokens";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { widthOf } from "./measure.ts";
 
 export const SPLIT_FLOOR = BREAKPOINT_PX.tablet;
 
@@ -15,6 +16,23 @@ export function useFits(floor: number = SPLIT_FLOOR) {
 		return () => resize.disconnect();
 	}, [node, floor]);
 	return [fits, ref] as const;
+}
+
+export function useColumns(width: PxWidth) {
+	const [node, ref] = useState<HTMLElement | null>(null);
+	const [columns, setColumns] = useState(Number.POSITIVE_INFINITY);
+	useLayoutEffect(() => {
+		if (!node) return;
+		const measure = () =>
+			setColumns(
+				Math.floor(node.getBoundingClientRect().width / widthOf(width)),
+			);
+		measure();
+		const resize = new ResizeObserver(measure);
+		resize.observe(node);
+		return () => resize.disconnect();
+	}, [node, width]);
+	return [columns, ref] as const;
 }
 
 const viewport = (floor: number) => `(width >= ${floor}px)`;

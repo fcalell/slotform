@@ -24,6 +24,7 @@ import { useViewportFits } from "../../lib/fit.ts";
 import { firstTabbable } from "../../lib/focus.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { typesInto } from "../../lib/modality.ts";
+import { useOpener } from "../../lib/opener.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { SHEET_BACKDROP } from "../../lib/walk-classes.ts";
 
@@ -59,6 +60,7 @@ export function SheetLayer({
 	onKeyDown,
 	focus,
 	resume,
+	opener: held,
 	nested,
 	children,
 }: {
@@ -83,11 +85,15 @@ export function SheetLayer({
 	focus?: RefObject<HTMLElement | null>;
 	/** The field a task handed over from another presentation was in, which the layer opens focused on in place of its first text field. */
 	resume?: (popup: HTMLElement | null) => HTMLElement | null;
+	/** The control the layer's task was opened from, held above the layer where a docked presentation hands the task over, which takes focus back as it closes; without it the layer reads its own as it opens. */
+	opener?: () => HTMLElement | null;
 	/** A sheet opened over this one, drawn in this dialog's tree and outside its popup, so it takes none of the popup's contexts. */
 	nested?: ReactNode;
 	children?: ReactNode;
 }) {
 	const raised = useRaised();
+	const own = useOpener(open && held === undefined);
+	const opener = held ?? own;
 	const container = use(PortalContainer);
 	const titleId = useId();
 	const popup = useRef<HTMLDivElement>(null);
@@ -132,6 +138,7 @@ export function SheetLayer({
 						onChange={onChange}
 						ref={popup}
 						initialFocus={focus ?? firstField}
+						finalFocus={() => opener() ?? true}
 						onKeyDown={onKeyDown}
 						className={boxOf()}
 					>

@@ -1,4 +1,4 @@
-import type { Size, SpacingRole } from "@slotform/ui-core/tokens";
+import type { PxWidth, Size, SpacingRole } from "@slotform/ui-core/tokens";
 
 export function spacing(role: SpacingRole | Size): number {
 	return Number.parseFloat(
@@ -14,5 +14,13 @@ export function textSize(
 ): number {
 	return Number.parseFloat(
 		getComputedStyle(node).getPropertyValue(`--text-${role}`),
+	);
+}
+
+export function widthOf(role: PxWidth): number {
+	return Number.parseFloat(
+		getComputedStyle(document.documentElement).getPropertyValue(
+			`--container-${role}`,
+		),
 	);
 }

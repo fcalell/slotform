@@ -42,6 +42,7 @@ export function HeldSheet<P extends Mutation>({
 				acting={task.acting}
 				touched={task.touched}
 				keeper={task.keeper}
+				opener={task.opener}
 				open={props.open}
 				onClose={props.onClose}
 				title={props.title}

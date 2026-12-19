@@ -99,6 +99,7 @@ interface SheetBaseProps
 	acting?: Acting<string>;
 	touched?: ReturnType<typeof useTouchState>;
 	keeper?: FieldKeeper;
+	opener?: () => HTMLElement | null;
 	handle?: Drawer.Handle<unknown>;
 	children?: ReactNode;
 	fields?: ReactNode;
@@ -121,6 +122,7 @@ export function SheetBase({
 	acting: holder,
 	touched,
 	keeper,
+	opener,
 	read,
 	empty,
 	children,
@@ -232,6 +234,7 @@ export function SheetBase({
 			onChange={() => setTouched(true)}
 			nested={nested}
 			resume={keeper && ((popup) => keptField(keeper, popup))}
+			opener={opener}
 		>
 			<TouchedContext value={touchedValue}>{content}</TouchedContext>
 		</SheetLayer>

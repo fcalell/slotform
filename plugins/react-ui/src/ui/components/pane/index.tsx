@@ -28,7 +28,6 @@ import {
 } from "@slotform/ui-core/roster/pane";
 import { SCROLL_Y, text } from "@slotform/ui-core/roster/shared";
 import { type TrailPart, trailEnds } from "@slotform/ui-core/route";
-import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import {
 	type ReactNode,
 	use,
@@ -47,7 +46,7 @@ import {
 	useFootRegion,
 } from "../../lib/container.ts";
 import type { Empty } from "../../lib/empty.tsx";
-import { useFits } from "../../lib/fit.ts";
+import { useColumns } from "../../lib/fit.ts";
 import { HeadingContext } from "../../lib/heading.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
 import { useOriginKept } from "../../lib/origin.ts";
@@ -70,11 +69,12 @@ const GRID = "auto-rows-max content-start";
 const FLEX = "flex flex-col";
 const MEASURED =
 	"*:max-w-(--body-measure) [&>[data-measure]]:max-w-reading [&>[data-wide]]:max-w-none [&>:has([data-wide])]:max-w-none [&>[data-thread]]:max-w-none";
-const STAGE = "flex grow min-h-0 min-w-0";
+const STAGE = "flex grow min-h-0 min-w-0 [--docks:1]";
+const STAGE_TWO = "[--docks:2]";
 const REGION =
 	"flex flex-col grow basis-0 min-h-0 min-w-0 [--body-measure:var(--container-reading)]";
 const INSPECTOR =
-	"flex flex-col shrink-0 min-h-0 w-sheet max-w-1/2 border-s border-edge";
+	"flex flex-col shrink-0 min-h-0 w-sheet max-w-[calc((100%-var(--container-region-min))/var(--docks))] border-s border-edge";
 const NO_SHEET = { open: false, title: "" };
 const NO_REGION = { height: 0, chrome: 0, logFloor: 0 };
 const ALONE = "group-last-of-type/pane:[--body-measure:100%]";
@@ -202,14 +202,17 @@ export function Pane<
 	const section = useRef<HTMLElement | null>(null);
 	useOriginKept(section, scroll.node, kind === "place");
 	const dock = useRef<HTMLDivElement | null>(null);
-	const [roomy, stage] = useFits(BREAKPOINT_PX.desktop);
+	const [columns, stage] = useColumns("region-min");
 	const inspected = useSheetTask(sheet ?? NO_SHEET, [], true);
 	const inspects = fill === true && sheet !== undefined;
 	const task = sheet?.open && !inspects ? sheet : undefined;
-	const beside = inspects && roomy && sheet.open ? sheet : undefined;
 	const companion = useSheetTask(aside ?? NO_SHEET, [], true);
 	const accompanies = fill === true && aside !== undefined;
-	const alongside = accompanies && roomy && aside.open ? aside : undefined;
+	const companionDocks = columns >= 2;
+	const alongside =
+		accompanies && companionDocks && aside.open ? aside : undefined;
+	const inspectorDocks = columns >= (alongside ? 3 : 2);
+	const beside = inspects && inspectorDocks && sheet.open ? sheet : undefined;
 	const region = useFootRegion(task !== undefined, dock, body);
 	const docked = task ? (
 		<DockedSheet {...task} task={inspected} region={region.value} />
@@ -274,7 +277,10 @@ export function Pane<
 								noun={noun}
 							/>
 							{bodied || footed || beside || alongside ? (
-								<div ref={stage} className={STAGE}>
+								<div
+									ref={stage}
+									className={cn(STAGE, alongside && beside && STAGE_TWO)}
+								>
 									{bodied || footed ? (
 										<div
 											ref={footed ? region.ref : undefined}
@@ -358,10 +364,10 @@ export function Pane<
 									) : null}
 								</div>
 							) : null}
-							{inspects && !roomy ? (
+							{inspects && !inspectorDocks ? (
 								<HeldSheet {...sheet} task={inspected} />
 							) : null}
-							{accompanies && !roomy ? (
+							{accompanies && !companionDocks ? (
 								<HeldSheet {...aside} task={companion} />
 							) : null}
 						</section>
