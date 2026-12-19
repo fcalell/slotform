@@ -10,6 +10,11 @@ export const uiCoreGuide = [
 		trigger: "Building or redesigning a screen, page or route",
 	},
 	{
+		page: "examples",
+		trigger:
+			"Choosing a screen's pattern (list, record, settings, form, static page), or reviewing a screen against its worked example",
+	},
+	{
 		page: "voice",
 		trigger:
 			"Deciding or judging how anything looks: the anchor, the decisions, the floors",

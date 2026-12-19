@@ -8,14 +8,9 @@ looking at the render.
 ## The anchor, for mechanics only
 
 Linear's web app sets the density and the hierarchy: one-line rows, a panel on a canvas, a bar
-over each page, bands over groups, a record's name in the body. Its pinned screens are read for
-how much a row carries and where things stand, never for colour, type, corners or rules:
-
-| Pattern | Screen |
-| --- | --- |
-| List grouped with bands, counts and pills | https://mobbin.com/screens/0ac97560-1aef-4907-a356-8c18c749437b |
-| Record: name, facts, description, sub-list, activity | https://mobbin.com/screens/1ea32209-1221-46de-b4ad-875a8f1b5777 |
-| Settings: a titled column of grouped rows | https://mobbin.com/screens/f3134ca3-b7e5-47ab-a283-92ce2db403db |
+over each page, bands over groups, a record's name in the body. It is read for how much a row
+carries and where things stand, never for colour, type, corners or rules. A screen is built and
+reviewed against the local [worked example](./examples.md) of its pattern, never an outside page.
 
 ## The face: a drafting table
 

@@ -8,12 +8,12 @@ phone screen follows `node_modules/@slotform/expo/guide/add-a-phone-screen.md`.
 
 Read the app's `ui/` directory and two existing screens, so a product molecule is reused.
 
-## 2. Pick the anchor screen
+## 2. Pick the pattern
 
-Open the voice page's pinned screen of the pattern the screen implements (a list, a record, a
-settings column, a form). Where no pinned screen fits, search Mobbin for Linear's screen of that
-pattern, one query, and pin it on the voice page with the pattern it answers. The pinned screen is
-what the render is stood beside in step 6.
+Choose the pattern the screen implements (a list, a record, a settings column, a form, a static
+page) and open its [worked example](./examples.md). Its roster parts, its owned controls and its
+review conditions are what the screen is built from and checked against in step 6. Where no
+pattern fits, take the nearest and write down what differs.
 
 ## 3. Map every part to the roster
 
@@ -43,6 +43,9 @@ A route's `loader` warms what the screen reads: `node_modules/@slotform/react/gu
 
 Shoot the screen: `slotform screens test --screen <it> --mode dark --width 320,1920 --state data,empty --shots shots/<round>`,
 adding `--open <control text>` for each layer the screen opens. Screenshot each state from step 5
-the same way, and stand each shot beside the anchor screen from step 2.
+the same way, and go through the worked example's review conditions on the shots and on the
+running screen.
 
-**Check:** the run passes, and a shot exists for every state.
+**Check:** the run passes, a shot exists for every state, and every review condition holds. A
+failed focus, contrast, legibility or overflow condition is a defect to fix, never polish. Which
+of two passing renders looks better is the owner's call.

@@ -2,7 +2,8 @@
 
 A shortfall is one of two things, and nothing else:
 
-- **a bug**: Slotform renders or behaves wrong for what it already offers;
+- **a bug**: Slotform renders or behaves wrong for what it already offers, a failed focus,
+  contrast, legibility or overflow condition of a roster part included;
 - **a missing feature that matters**: an act, an option or a contract the app cannot ship
   without (a component, an option in a plugin, a feature of an operation, a column type), which no
   composition of what Slotform provides delivers.
@@ -19,6 +20,8 @@ Before reporting a shortfall, check whether Slotform's latest release already ha
 version is the one `pnpm-lock.yaml` records for the `@slotform/*` packages, and npm may hold a newer
 one (`pnpm outdated "@slotform/*"`). When it does, the fix is moving the version
 (`pnpm update "@slotform/*"`, which moves every Slotform package together), proposed to the owner of
-the app. When it does not, open an issue on the Slotform repository saying what is missing, the app
-work that needs it, and why nothing Slotform ships provides it. Only the work that cannot ship
-without the part waits for it.
+the app. When it does not, write the smallest reproduction locally: a route of roster parts and sample
+data, with no data, name or credential of the app's own, and the command that shows it. Give it
+to the owner of the app, who decides whether and where it is reported; nothing is filed on its own.
+A security finding is never filed in public: it goes privately through the Slotform repository's GitHub Security Advisories. Only the work that
+cannot ship without the part waits for it.
