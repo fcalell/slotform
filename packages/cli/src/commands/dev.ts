@@ -12,7 +12,7 @@ import { SlotformError } from "../lib/errors.ts";
 import { type SupervisedProcess, supervise } from "../lib/proc.ts";
 import { loadProject } from "../lib/project.ts";
 import type { LogContext } from "../lib/slots.ts";
-import type { WatcherSpec } from "../specs.ts";
+import type { ProcessSpec, WatcherSpec } from "../specs.ts";
 import { generateProject } from "./generate.ts";
 
 interface DevOptions {
@@ -164,9 +164,26 @@ export async function dev(options: DevOptions): Promise<void> {
 		}
 		if (stopping) return;
 
-		const readyWaits: Array<Promise<boolean>> = [];
-		for (const spec of processes) {
+		const settles = new Map<string, (ready: boolean) => void>();
+		const readiness = new Map<string, Promise<boolean>>(
+			processes.map((spec) => [
+				spec.name,
+				new Promise<boolean>((resolve) => settles.set(spec.name, resolve)),
+			]),
+		);
+		const upstreams = (spec: ProcessSpec): Array<Promise<boolean>> =>
+			(spec.proxiesTo ?? []).flatMap((origin) => {
+				const holder = claimed.get(Number(new URL(origin).port));
+				const ready =
+					holder === undefined || holder === spec.name
+						? undefined
+						: readiness.get(holder);
+				return ready === undefined ? [] : [ready];
+			});
+
+		const launch = (spec: ProcessSpec) => {
 			const { readyPattern } = spec;
+			const settleReady = settles.get(spec.name);
 			let ready = false;
 			let live = false;
 			let restarting = false;
@@ -174,14 +191,6 @@ export async function dev(options: DevOptions): Promise<void> {
 				spec.defaultPort === undefined
 					? undefined
 					: `http://localhost:${spec.defaultPort}`;
-			let settleReady: ((matched: boolean) => void) | undefined;
-			if (readyPattern) {
-				readyWaits.push(
-					new Promise((resolve) => {
-						settleReady = resolve;
-					}),
-				);
-			}
 			const proc = supervise({
 				env: options.env,
 				spec: forceColor
@@ -190,6 +199,7 @@ export async function dev(options: DevOptions): Promise<void> {
 				onLaunch: (attempt) => {
 					live = true;
 					ready = readyPattern === undefined;
+					if (ready) settleReady?.(true);
 					view.status(
 						spec.name,
 						ready
@@ -246,11 +256,16 @@ export async function dev(options: DevOptions): Promise<void> {
 				if (live) restarting = true;
 				proc.restart();
 			});
-		}
+		};
 
-		if (readyWaits.length > 0) {
-			await Promise.all(readyWaits);
-		}
+		await Promise.all(
+			processes.map(async (spec) => {
+				await Promise.all(upstreams(spec));
+				if (stopping) settles.get(spec.name)?.(false);
+				else launch(spec);
+			}),
+		);
+		await Promise.all(readiness.values());
 		if (stopping) return;
 
 		for (const w of watchers) {

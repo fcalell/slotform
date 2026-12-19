@@ -25,6 +25,8 @@ export interface ProcessSpec {
 	args: string[];
 	defaultPort?: number;
 	readyPattern?: RegExp;
+	/** Origins this process forwards requests to: `slotform dev` launches it once the dev processes listening there are ready. */
+	proxiesTo?: string[];
 	env?: Record<string, string>;
 	restart?: ProcessRestartPolicy;
 	maxRestarts?: number;

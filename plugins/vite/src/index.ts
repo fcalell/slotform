@@ -237,6 +237,7 @@ export const vite = plugin("vite", {
 
 		cliSlots.devProcesses.contribute(async (ctx) => {
 			const port = await ctx.resolve(self.slots.devServerPort);
+			const proxy = await ctx.resolve(self.slots.serverProxy);
 			const opts = self.options;
 			return {
 				name: "vite",
@@ -249,6 +250,7 @@ export const vite = plugin("vite", {
 				],
 				defaultPort: port,
 				readyPattern: /Local:/,
+				proxiesTo: [...new Set(proxy.map((entry) => entry.target))],
 				restart: opts.restart ?? "never",
 				maxRestarts: opts.maxRestarts,
 				onExit: (event) => {
