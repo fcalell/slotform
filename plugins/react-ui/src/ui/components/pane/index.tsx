@@ -121,6 +121,8 @@ interface PaneBase<P extends Mutation> extends Closed, PaneBar {
 	foot?: ReactNode;
 	/** A task over the foot: while it is `open` the sheet docks there in the foot's place. Over a `fill` body it is an inspector instead: docked at the end beside the workspace, which stays interactive, where the Pane is wide enough for both, and otherwise the modal `Sheet`; crossing between the two keeps its edits, its pending act and the field the viewer is in. */
 	sheet?: SheetProps<P>;
+	/** A companion beside a `fill` body, such as a conversation about what the body shows: docked at the end beside the workspace and before the `sheet` where the Pane is wide enough, and otherwise the modal `Sheet`. It opens and closes on its own, apart from the `sheet`. */
+	aside?: SheetProps;
 	/** The body's one child is a filler (a `Thread` or a `Canvas`) that takes the body's free height; without it the body is the two-column grid every Section's definition rows align to. */
 	fill?: boolean;
 	/** The Pane's sections, a sections gap apart; none stand while the `read` is empty and the Pane declares an `empty`. */
@@ -166,6 +168,7 @@ export function Pane<
 	float,
 	foot,
 	sheet,
+	aside,
 	read,
 	empty,
 	fill,
@@ -204,6 +207,9 @@ export function Pane<
 	const inspects = fill === true && sheet !== undefined;
 	const task = sheet?.open && !inspects ? sheet : undefined;
 	const beside = inspects && roomy && sheet.open ? sheet : undefined;
+	const companion = useSheetTask(aside ?? NO_SHEET, [], true);
+	const accompanies = fill === true && aside !== undefined;
+	const alongside = accompanies && roomy && aside.open ? aside : undefined;
 	const region = useFootRegion(task !== undefined, dock, body);
 	const docked = task ? (
 		<DockedSheet {...task} task={inspected} region={region.value} />
@@ -267,7 +273,7 @@ export function Pane<
 								frame={frame}
 								noun={noun}
 							/>
-							{bodied || footed || beside ? (
+							{bodied || footed || beside || alongside ? (
 								<div ref={stage} className={STAGE}>
 									{bodied || footed ? (
 										<div
@@ -328,6 +334,17 @@ export function Pane<
 											) : null}
 										</div>
 									) : null}
+									{alongside ? (
+										<aside className={INSPECTOR}>
+											<FrameHolds holds={NO_HOLDS}>
+												<DockedSheet
+													{...alongside}
+													task={companion}
+													region={NO_REGION}
+												/>
+											</FrameHolds>
+										</aside>
+									) : null}
 									{beside ? (
 										<aside className={INSPECTOR}>
 											<FrameHolds holds={NO_HOLDS}>
@@ -343,6 +360,9 @@ export function Pane<
 							) : null}
 							{inspects && !roomy ? (
 								<HeldSheet {...sheet} task={inspected} />
+							) : null}
+							{accompanies && !roomy ? (
+								<HeldSheet {...aside} task={companion} />
 							) : null}
 						</section>
 					</HeadingContext>
