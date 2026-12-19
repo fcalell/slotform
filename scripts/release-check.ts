@@ -17,15 +17,22 @@ import {
 	PLUGIN_NAMES,
 	pluginPackage,
 } from "../packages/cli/src/lib/first-party.ts";
+import { linkBackup } from "../packages/cli/src/lib/install.ts";
+import type { Manifest as PackageManifest } from "../packages/cli/src/lib/manifest.ts";
 import {
+	isSlotformPackage,
 	type SlotformPackage,
 	slotformClosure,
+	slotformEdges,
 } from "../packages/cli/src/lib/slotform-packages.ts";
+import { packageJsonTemplate } from "../packages/cli/src/templates/package-json.ts";
 import { publicPackages, ROOT } from "./public-packages.ts";
 
-interface Boot {
-	kind: "node" | "static";
-}
+type Boot =
+	| { kind: "static" }
+	| { kind: "node"; paths: readonly string[] }
+	| { kind: "worker"; paths: readonly string[] }
+	| { kind: "expo"; platform: "android" | "ios" };
 
 interface Consumer {
 	name: string;
@@ -40,6 +47,30 @@ interface Consumer {
 
 const EXTERNAL = { name: "probe", package: "slotform-plugin-probe" };
 const BOOT_PORT = 8821;
+
+const AUTH_CALLBACKS = "src/worker/plugins/auth.ts";
+
+function callbacks(organization: boolean): string {
+	return [
+		`import type { AuthCallbacks } from "@slotform/auth/runtime";`,
+		"",
+		"const callbacks: AuthCallbacks = {",
+		"\tasync sendOTP({ email, type }) {",
+		`\t\tconsole.log(\`code for \${email} (\${type})\`);`,
+		"\t},",
+		...(organization
+			? [
+					"\tasync sendInvitation({ invitationId, email }) {",
+					`\t\tconsole.log(\`invitation \${invitationId} for \${email}\`);`,
+					"\t},",
+				]
+			: []),
+		"};",
+		"",
+		"export default callbacks;",
+		"",
+	].join("\n");
+}
 
 const CONSUMERS: Consumer[] = [
 	{
@@ -58,6 +89,8 @@ const CONSUMERS: Consumer[] = [
 		name: "web",
 		plugins: "cloudflare,db,auth,api,query,vite,react,react-ui,screens",
 		build: ["slotform", "build"],
+		files: { [AUTH_CALLBACKS]: callbacks(false) },
+		boot: { kind: "worker", paths: ["/", "/api/auth/get-session"] },
 	},
 	{
 		name: "node",
@@ -65,27 +98,14 @@ const CONSUMERS: Consumer[] = [
 		build: ["slotform", "build"],
 		options: { "organization: false": "organization: true" },
 		before: [["slotform", "db", "generate"]],
-		files: {
-			"src/worker/plugins/auth.ts": `import type { AuthCallbacks } from "@slotform/auth/runtime";
-
-const callbacks: AuthCallbacks = {
-	async sendOTP({ email, type }) {
-		console.log(\`code for \${email} (\${type})\`);
-	},
-	async sendInvitation({ invitationId, email }) {
-		console.log(\`invitation \${invitationId} for \${email}\`);
-	},
-};
-
-export default callbacks;
-`,
-		},
-		boot: { kind: "node" },
+		files: { [AUTH_CALLBACKS]: callbacks(true) },
+		boot: { kind: "node", paths: ["/", "/api/auth/get-session"] },
 	},
 	{
 		name: "native",
 		plugins: "expo,db,auth,api,query,cloudflare",
 		build: ["expo", "export", "--platform", "android"],
+		boot: { kind: "expo", platform: "android" },
 	},
 ];
 
@@ -150,7 +170,7 @@ function run(
 	return true;
 }
 
-interface Manifest {
+type Manifest = PackageManifest & {
 	name: string;
 	version: string;
 	license?: string;
@@ -159,10 +179,7 @@ interface Manifest {
 	bin?: Record<string, string>;
 	exports?: Record<string, unknown>;
 	files?: string[];
-	dependencies?: Record<string, string>;
-	peerDependencies?: Record<string, string>;
-	peerDependenciesMeta?: Record<string, { optional?: boolean }>;
-}
+};
 
 function walk(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -335,12 +352,34 @@ const versions = new Set([...seen.values()].map((m) => m.version));
 if (versions.size > 1) fail("the public packages are not at one version");
 const [releaseVersion = ""] = versions;
 
-function overrides(extra: Record<string, string> = {}): string {
+function closureOf(roots: Iterable<SlotformPackage>): SlotformPackage[] {
+	return slotformClosure(roots, (name) => {
+		const manifest = seen.get(name);
+		if (manifest === undefined) throw new Error(`${name} was not packed`);
+		return manifest;
+	});
+}
+
+function slotformDependencies(manifest: PackageManifest): SlotformPackage[] {
+	return [
+		...slotformEdges(manifest),
+		...Object.keys(manifest.devDependencies ?? {}).filter(isSlotformPackage),
+	];
+}
+
+const initialized = slotformDependencies(
+	JSON.parse(packageJsonTemplate({ name: "consumer", workspace: false })),
+);
+
+function overrides(
+	names: Iterable<SlotformPackage>,
+	extra: Record<string, string> = {},
+): string {
 	const entries = {
 		...Object.fromEntries(
-			[...seen.values()].map((m) => [
-				m.name,
-				`file:${join(tarballs, tarballName(m.name, m.version))}`,
+			[...names].map((name) => [
+				name,
+				`file:${join(tarballs, tarballName(name, releaseVersion))}`,
 			]),
 		),
 		...extra,
@@ -364,19 +403,22 @@ function lockedSlotform(lockfile: string): Map<string, string[]> {
 	return specs;
 }
 
-function expectedClosure(consumer: Consumer): SlotformPackage[] {
-	const roots = [
-		"@slotform/cli",
-		...consumer.plugins.split(",").map(pluginPackage),
-	] as SlotformPackage[];
-	return slotformClosure(roots, (name) => {
-		const manifest = seen.get(name);
-		if (manifest === undefined) throw new Error(`${name} was not packed`);
-		return manifest;
-	});
+function expectedClosure(
+	consumer: Consumer,
+	extra: readonly SlotformPackage[],
+): SlotformPackage[] {
+	return closureOf([
+		...initialized,
+		...(consumer.plugins.split(",").map(pluginPackage) as SlotformPackage[]),
+		...extra,
+	]);
 }
 
-function checkInstall(consumer: Consumer, dir: string): void {
+function checkInstall(
+	consumer: Consumer,
+	dir: string,
+	expected: readonly SlotformPackage[],
+): void {
 	const locked = lockedSlotform(join(dir, "pnpm-lock.yaml"));
 	if (locked.size === 0)
 		fail(`${consumer.name}: its lockfile names no Slotform package`);
@@ -394,10 +436,17 @@ function checkInstall(consumer: Consumer, dir: string): void {
 				fail(`${consumer.name}: ${name} resolved another file (${spec})`);
 		}
 	}
-	const missing = expectedClosure(consumer).filter((n) => !locked.has(n));
+	const missing = expected.filter((n) => !locked.has(n));
 	if (missing.length > 0)
 		fail(
 			`${consumer.name}: the lockfile lacks ${missing.join(", ")}, which its plugins require`,
+		);
+	const incidental = [...locked.keys()].filter(
+		(n) => !expected.includes(n as SlotformPackage),
+	);
+	if (incidental.length > 0)
+		fail(
+			`${consumer.name}: the lockfile holds ${incidental.join(", ")}, which nothing it uses requires`,
 		);
 	const du = spawnSync("du", ["-sk", join(dir, "node_modules")], {
 		encoding: "utf8",
@@ -408,16 +457,27 @@ function checkInstall(consumer: Consumer, dir: string): void {
 	);
 }
 
-async function answers(url: string, host?: string): Promise<string | null> {
-	const deadline = Date.now() + 30_000;
+const SECRET = "release-check-secret-release-check-secret";
+const ORIGIN = `http://127.0.0.1:${BOOT_PORT}`;
+
+interface Answer {
+	status: number;
+	body: string;
+}
+
+async function answer(
+	url: string,
+	headers: Record<string, string>,
+	within: number,
+): Promise<Answer | null> {
+	const deadline = Date.now() + within;
 	while (Date.now() < deadline) {
 		try {
 			const response = await fetch(url, {
-				headers: host ? { host } : {},
-				signal: AbortSignal.timeout(2_000),
+				headers,
+				signal: AbortSignal.timeout(within),
 			});
-			const body = await response.text();
-			return `${response.status} ${body.slice(0, 200)}`;
+			return { status: response.status, body: await response.text() };
 		} catch {
 			await new Promise((r) => setTimeout(r, 500));
 		}
@@ -425,49 +485,221 @@ async function answers(url: string, host?: string): Promise<string | null> {
 	return null;
 }
 
-async function boot(consumer: Consumer, dir: string): Promise<boolean> {
-	if (consumer.boot?.kind === "static") {
+function shown(reply: Answer | null): string {
+	return reply === null
+		? "no answer"
+		: `${reply.status} ${reply.body.slice(0, 60).replace(/\s+/g, " ")}`;
+}
+
+async function served(
+	label: string,
+	command: string,
+	args: readonly string[],
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+	probe: () => Promise<string | null>,
+): Promise<boolean> {
+	const log = `consumer-${label}-boot.log`;
+	const server = spawn(command, args, {
+		cwd,
+		env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env },
+		stdio: ["ignore", "pipe", "pipe"],
+		detached: true,
+	});
+	const lines: string[] = [`$ ${command} ${args.join(" ")}\n`];
+	server.stdout.on("data", (d) => lines.push(String(d)));
+	server.stderr.on("data", (d) => lines.push(String(d)));
+	const exited = new Promise<void>((done) => server.once("exit", () => done()));
+	const failure = await probe();
+	if (server.pid !== undefined) process.kill(-server.pid, "SIGTERM");
+	await Promise.race([exited, new Promise((r) => setTimeout(r, 5_000))]);
+	writeFileSync(join(logs, log), lines.join(""));
+	if (failure !== null) {
+		fail(`${label}: ${failure}, see ${log}`);
+		return false;
+	}
+	return true;
+}
+
+async function paths(
+	list: readonly string[],
+	within: number,
+): Promise<string | null> {
+	for (const path of list) {
+		const reply = await answer(`${ORIGIN}${path}`, {}, within);
+		if (reply?.status !== 200)
+			return `${path} did not answer 200 (${shown(reply)})`;
+		console.log(`  boot: ${path} answered ${shown(reply)}`);
+	}
+	return null;
+}
+
+async function boot(
+	consumer: Consumer,
+	dir: string,
+	label: string,
+): Promise<boolean> {
+	const plan = consumer.boot;
+	if (plan === undefined) return true;
+	if (plan.kind === "static") {
 		const pages = walk(join(dir, "dist")).filter((f) =>
 			f.endsWith("index.html"),
 		);
 		if (pages.length === 0) {
-			fail(`${consumer.name}: the build wrote no index.html under dist/`);
+			fail(`${label}: the build wrote no index.html under dist/`);
 			return false;
 		}
 		console.log(`  boot: ${relative(dir, pages[0] ?? "")} built`);
 		return true;
 	}
-	const copy = join(out, "boot", consumer.name);
-	cpSync(join(dir, "dist"), join(copy, "dist"), { recursive: true });
-	const server = spawn("node", ["dist/server/server.mjs"], {
-		cwd: copy,
-		env: {
-			PATH: process.env.PATH,
-			PORT: String(BOOT_PORT),
-			HOST: "127.0.0.1",
-			DB_FILE: join(copy, "app.sqlite"),
-			AUTH_SECRET: "release-check-secret-release-check-secret",
-			APP_URL: `http://127.0.0.1:${BOOT_PORT}`,
-		},
-		stdio: ["ignore", "pipe", "pipe"],
-	});
-	const lines: string[] = [];
-	server.stdout.on("data", (d) => lines.push(String(d)));
-	server.stderr.on("data", (d) => lines.push(String(d)));
-	const answer = await answers(`http://127.0.0.1:${BOOT_PORT}/`);
-	server.kill("SIGTERM");
-	writeFileSync(
-		join(logs, `consumer-${consumer.name}-boot.log`),
-		lines.join(""),
-	);
-	if (answer === null || !answer.startsWith("200")) {
-		fail(
-			`${consumer.name}: the copied bundle did not answer / with 200 (${answer ?? "no answer"}), see consumer-${consumer.name}-boot.log`,
+	const place = join(out, "boot", label);
+	if (plan.kind === "node") {
+		cpSync(join(dir, "dist"), join(place, "dist"), { recursive: true });
+		return served(
+			label,
+			"node",
+			["dist/server/server.mjs"],
+			place,
+			{
+				PORT: String(BOOT_PORT),
+				HOST: "127.0.0.1",
+				DB_FILE: join(place, "app.sqlite"),
+				AUTH_SECRET: SECRET,
+				APP_URL: ORIGIN,
+			},
+			() => paths(plan.paths, 30_000),
 		);
-		return false;
 	}
-	console.log(`  boot: / answered ${answer.slice(0, 60).replace(/\s+/g, " ")}`);
-	return true;
+	if (plan.kind === "worker")
+		return served(
+			label,
+			"pnpm",
+			[
+				"exec",
+				"wrangler",
+				"dev",
+				"--config",
+				".slotform/wrangler.toml",
+				"--ip",
+				"127.0.0.1",
+				"--port",
+				String(BOOT_PORT),
+				"--persist-to",
+				join(place, "state"),
+				"--var",
+				`AUTH_SECRET:${SECRET}`,
+				"--var",
+				`APP_URL:${ORIGIN}`,
+				"--show-interactive-dev-session=false",
+			],
+			dir,
+			{ CI: "1", WRANGLER_SEND_METRICS: "false" },
+			() => paths(plan.paths, 120_000),
+		);
+	const { platform } = plan;
+	return served(
+		label,
+		"pnpm",
+		["exec", "expo", "start", "--port", String(BOOT_PORT), "--localhost"],
+		dir,
+		{ CI: "1", EXPO_NO_TELEMETRY: "1", EXPO_OFFLINE: "1" },
+		async () => {
+			const manifest = await answer(
+				`${ORIGIN}/`,
+				{
+					"expo-platform": platform,
+					accept: "application/expo+json,application/json",
+				},
+				120_000,
+			);
+			if (manifest?.status !== 200)
+				return `the dev server did not answer its ${platform} manifest (${shown(manifest)})`;
+			let url: string | undefined;
+			try {
+				url = (JSON.parse(manifest.body) as { launchAsset?: { url?: string } })
+					.launchAsset?.url;
+			} catch {
+				url = undefined;
+			}
+			if (url === undefined)
+				return `the ${platform} manifest names no launch asset (${shown(manifest)})`;
+			const local = new URL(url);
+			const bundle = await answer(
+				`${ORIGIN}${local.pathname}${local.search}`,
+				{},
+				300_000,
+			);
+			if (bundle?.status !== 200 || bundle.body.length === 0)
+				return `the ${platform} bundle did not build (${shown(bundle)})`;
+			console.log(
+				`  boot: the ${platform} manifest and its ${Math.round(bundle.body.length / 1024)} KB bundle answered`,
+			);
+			return null;
+		},
+	);
+}
+
+function fingerprint(dir: string): Map<string, string> {
+	const generated = join(dir, ".slotform");
+	const skipped = [join(generated, "types"), linkBackup(dir)];
+	const prints = new Map<string, string>();
+	for (const file of existsSync(generated) ? walk(generated) : []) {
+		if (skipped.some((path) => file.startsWith(`${path}/`))) continue;
+		const path = relative(dir, file);
+		prints.set(path, readFileSync(file, "utf8").replaceAll(dir, "<app>"));
+	}
+	return prints;
+}
+
+function compare(
+	consumer: Consumer,
+	packedPrint: Map<string, string>,
+	linkedPrint: Map<string, string>,
+): void {
+	const paths = [...new Set([...packedPrint.keys(), ...linkedPrint.keys()])];
+	const differ = paths
+		.filter((path) => packedPrint.get(path) !== linkedPrint.get(path))
+		.map((path) =>
+			!packedPrint.has(path)
+				? `${path} (linked only)`
+				: !linkedPrint.has(path)
+					? `${path} (packed only)`
+					: path,
+		);
+	if (differ.length > 0)
+		fail(
+			`${consumer.name}: the packed and linked consumers differ in ${differ.join(", ")}`,
+		);
+	else
+		console.log(
+			`  linked: its ${paths.length} generated files match the packed consumer's`,
+		);
+}
+
+function steps(
+	consumer: Consumer,
+	dir: string,
+	label: string,
+	install: readonly string[],
+	build: boolean,
+): Map<string, string> | null {
+	const name = `consumer-${label}`;
+	let ok = run(`${name}-install`, install[0] ?? "pnpm", install.slice(1), dir);
+	if (ok)
+		ok = run(`${name}-generate`, "pnpm", ["exec", "slotform", "generate"], dir);
+	for (const [index, command] of (consumer.before ?? []).entries())
+		if (ok)
+			ok = run(
+				`${name}-before-${index + 1}`,
+				"pnpm",
+				["exec", ...command],
+				dir,
+			);
+	const generated = ok ? fingerprint(dir) : null;
+	if (ok && build)
+		ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
+	if (ok) ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
+	return ok ? generated : null;
 }
 
 let cli: string | undefined;
@@ -478,7 +710,10 @@ if (packed && seen.has("@slotform/cli")) {
 		join(bootstrap, "package.json"),
 		`${JSON.stringify({ name: "bootstrap", private: true })}\n`,
 	);
-	writeFileSync(join(bootstrap, "pnpm-workspace.yaml"), overrides());
+	writeFileSync(
+		join(bootstrap, "pnpm-workspace.yaml"),
+		overrides(closureOf(["@slotform/cli"])),
+	);
 	const cliTarball = join(
 		tarballs,
 		tarballName("@slotform/cli", releaseVersion),
@@ -487,10 +722,11 @@ if (packed && seen.has("@slotform/cli")) {
 		cli = join(bootstrap, "node_modules/.bin/slotform");
 }
 
-let externalTarball: string | undefined;
-function external(): string | undefined {
-	if (externalTarball !== undefined || cli === undefined)
-		return externalTarball;
+let externalPlugin:
+	| { tarball: string; requires: SlotformPackage[] }
+	| undefined;
+function external(): typeof externalPlugin {
+	if (externalPlugin !== undefined || cli === undefined) return externalPlugin;
 	const dir = join(out, "external", EXTERNAL.name);
 	if (
 		!run(
@@ -509,7 +745,13 @@ function external(): string | undefined {
 		)
 	)
 		return undefined;
-	writeFileSync(join(dir, "pnpm-workspace.yaml"), overrides());
+	const manifest = JSON.parse(
+		readFileSync(join(dir, "package.json"), "utf8"),
+	) as Manifest;
+	writeFileSync(
+		join(dir, "pnpm-workspace.yaml"),
+		overrides(closureOf(slotformDependencies(manifest))),
+	);
 	if (!run("external-install", "pnpm", ["install"], dir)) return undefined;
 	if (!run("external-types", "pnpm", ["check-types"], dir)) return undefined;
 	if (
@@ -525,8 +767,8 @@ function external(): string | undefined {
 	const listing = spawnSync("tar", ["-tzf", tarball], { encoding: "utf8" });
 	if (!listing.stdout.includes(`package/guide/${EXTERNAL.name}.md`))
 		fail(`the external plugin's tarball ships no guide/${EXTERNAL.name}.md`);
-	externalTarball = tarball;
-	return tarball;
+	externalPlugin = { tarball, requires: slotformEdges(manifest) };
+	return externalPlugin;
 }
 
 const consumersDir = join(out, "consumers");
@@ -541,9 +783,13 @@ for (const consumer of CONSUMERS) {
 		fail(`${consumer.name}: the external plugin did not pack`);
 		continue;
 	}
+	const expected = expectedClosure(consumer, plugin?.requires ?? []);
 	writeFileSync(
 		join(dir, "pnpm-workspace.yaml"),
-		overrides(plugin ? { [EXTERNAL.package]: `file:${plugin}` } : {}),
+		overrides(
+			expected,
+			plugin ? { [EXTERNAL.package]: `file:${plugin.tarball}` } : {},
+		),
 	);
 	const name = `consumer-${consumer.name}`;
 	let ok = run(
@@ -577,12 +823,20 @@ for (const consumer of CONSUMERS) {
 			["exec", "slotform", "add", EXTERNAL.package, "-y"],
 			dir,
 		);
+	const twin = join(consumersDir, `${consumer.name}-linked`);
+	let generated: Map<string, string> | null = null;
 	if (ok) {
 		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
-		ok = run(`${name}-install`, "pnpm", ["install", "--frozen-lockfile"], dir);
+		cpSync(dir, twin, { recursive: true });
+		generated = steps(
+			consumer,
+			dir,
+			consumer.name,
+			["pnpm", "install", "--frozen-lockfile"],
+			true,
+		);
+		ok = generated !== null;
 	}
-	if (ok)
-		ok = run(`${name}-generate`, "pnpm", ["exec", "slotform", "generate"], dir);
 	if (ok) {
 		const guide = readFileSync(join(dir, ".slotform/guide.md"), "utf8");
 		if (guide.includes("## Missing pages"))
@@ -595,21 +849,23 @@ for (const consumer of CONSUMERS) {
 				`${consumer.name}: .slotform/guide.md does not list the external plugin's page`,
 			);
 	}
-	for (const [index, command] of (consumer.before ?? []).entries())
-		if (ok)
-			ok = run(
-				`${name}-before-${index + 1}`,
-				"pnpm",
-				["exec", ...command],
-				dir,
-			);
-	if (ok) ok = run(`${name}-build`, "pnpm", ["exec", ...consumer.build], dir);
-	if (ok) ok = run(`${name}-types`, "pnpm", ["check-types"], dir);
-	if (ok) checkInstall(consumer, dir);
-	if (ok && consumer.boot) ok = await boot(consumer, dir);
+	if (ok) checkInstall(consumer, dir, expected);
+	if (ok) ok = await boot(consumer, dir, consumer.name);
+	if (ok && generated !== null) {
+		const linked = steps(
+			consumer,
+			twin,
+			`${consumer.name}-linked`,
+			[cli, "link", ROOT],
+			false,
+		);
+		ok = linked !== null;
+		if (linked !== null) compare(consumer, generated, linked);
+	}
 	if (ok) ran.push(consumer.name);
 	if (!values.keep)
-		rmSync(join(dir, "node_modules"), { recursive: true, force: true });
+		for (const path of [dir, twin])
+			rmSync(join(path, "node_modules"), { recursive: true, force: true });
 }
 
 const exercised = new Set(

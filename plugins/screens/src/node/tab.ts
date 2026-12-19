@@ -123,7 +123,9 @@ export class Tab {
 	private scheme: string | undefined;
 	private preferences: StoryMedia = {};
 	readonly writes: string[] = [];
+	readonly socketSends = new Map<string, number>();
 	readonly dialogs: string[] = [];
+	private sockets = new Map<string, string>();
 	private open = new Map<string, OpenRequest>();
 	private lastNet = 0;
 	private loaded = new Set<string>();
@@ -182,6 +184,17 @@ export class Tab {
 				this.lastNet = Date.now();
 			},
 		);
+		this.listen(
+			"Network.webSocketCreated",
+			(p: { requestId: string; url: string }) => {
+				const url = new URL(p.url);
+				this.sockets.set(p.requestId, `${url.origin}${url.pathname}`);
+			},
+		);
+		this.listen("Network.webSocketFrameSent", (p: { requestId: string }) => {
+			const socket = this.sockets.get(p.requestId) ?? "an unknown socket";
+			this.socketSends.set(socket, (this.socketSends.get(socket) ?? 0) + 1);
+		});
 		this.listen(
 			"Network.responseReceived",
 			(p: { requestId: string; response: { mimeType?: string } }) => {

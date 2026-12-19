@@ -184,7 +184,9 @@ hold, never from a version string.
    is committed as `chore: release v<version>`, and a change outside the manifests, changelogs,
    changesets and lockfile stops it. The registry is then read for every public package at that
    version: a lookup that fails stops the run, and a version that is already there, on some or all
-   packages, with no record of the artifacts it came from, stops it with the list.
+   packages, with no record of the artifacts it came from, stops it with the list. Any stop or
+   interruption before the proof is recorded resets the checkout to the revision it started from, so
+   a refused release leaves no local version commit.
 3. **Prove.** From the clean revision: `pnpm turbo run build`, `pnpm check`, then the release
    check (`pnpm release:check --no-build --out .release/check`), which ends on the publish dry
    run. The proven tarballs and their sha512 digests are recorded in `.release/` (ignored) with the
@@ -209,10 +211,14 @@ wildcard export and the `guide` and `templates` directories hold in the workspac
 no workspace or link range), then, from the packed CLI installed alone, inits each consumer
 (`static`, `external`: a `slotform plugin init` plugin packed and added from its tarball, `web`,
 `node`, with organizations, `native`), installs it frozen, generates, builds and type-checks it, reads its lockfile
-(every Slotform package once, from its tarball, none from the registry or a link, and the whole
-closure its plugins require), checks the guide index lists no missing page, and boots the static
-build and the Node bundle copied out of the consumer. `--only <consumers>` diagnoses and certifies
-nothing.
+(every Slotform package once, from its tarball, none from the registry or a link, exactly the
+closure its plugins and the scaffolded presets require and nothing incidental), checks the guide
+index lists no missing page, and starts it: the static build's pages, the Node bundle copied out of
+the consumer, the worker under `wrangler dev` and the phone's Expo dev server (its Android manifest
+and bundle), each answering its paths. Each consumer then has a linked twin, the same sources
+linked to this checkout with `slotform link`, which generates and type-checks (a linked app
+refuses `slotform build`), and whose generated files must match the packed consumer's. `--only <consumers>`
+diagnoses and certifies nothing.
 
 ### After publishing
 
