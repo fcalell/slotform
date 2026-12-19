@@ -59,24 +59,28 @@ window (or `pages`) read picks the query itself; see `selector()` in `@slotform/
 ## Streams
 
 A read that stays fetching while it writes is `kind: "stream"`: fetching with data is writing,
-not busy. Build one from an async iterable with `streamRead` (`@slotform/query/read`),
-which folds each chunk into the read's value and calls `onDone` with the whole value when the
-stream ends on its own, and hand it to a `Thread`'s `reply`.
+not busy. An operation declared `stream: true` (`node_modules/@slotform/api/guide/operations.md#streams`)
+is one through `api`: `api.x.y.query(input, { onDone })` is a `StreamRead` of its chunks so far,
+keyed by its input and scope like any query, opened when a view observes it and never preloaded.
+Fold the chunks with `.select()` and hand that to a `Thread`'s `reply`:
 
 ```tsx
-const answer = streamRead<string, Turn>({
-  queryKey: ["assistant", "answer", id],
-  stream: (signal) => words(signal),
-  reducer: (turn, word) => ({ ...turn, body: turn.body + word }),
-  initialValue: { id, author: "other", body: "", at: new Date().toISOString() },
-  onDone: (turn) => record(turn),
-});
-<Thread items={history} reply={answer} message={{ key: (t) => t.id, author: (t) => t.author, body: (t) => t.body }} />
+const answer = api.assistant.answer.query({ id }, { onDone: (words) => record(words.join("")) });
+<Thread
+  items={history}
+  reply={answer.select((words) => ({ id, author: "other", body: words.join(""), at }))}
+  message={{ key: (t) => t.id, author: (t) => t.author, body: (t) => t.body }}
+/>
 ```
 
 Every stream read has `stop()`: it ends the run in flight, whose query lands with the data so
 far, and resolves with that data (`undefined` with no run in flight), so a composer's stop keeps
 the partial turn with `const partial = await answer.stop()`. `onDone` never runs after `stop`.
+A stream that ends on a refusal or failure fails the read with that outcome; a refusal before the
+first chunk (no access, invalid input) fails it before any chunk is drawn.
+
+A stream from no operation (a local generator) is `streamRead` (`@slotform/query/read`), which
+folds each chunk into the read's value from `initialValue` through `reducer`.
 
 A WebSocket channel is a stream read too: `channelRead` in `@slotform/node/live`
 (`plugins/node/guide/live.md`).

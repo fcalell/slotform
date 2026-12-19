@@ -16,7 +16,7 @@ import type {
 } from "@slotform/ui-core/read";
 import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
 import { type SkipToken, skipToken } from "@tanstack/react-query";
-import { read, windowRead } from "./read.ts";
+import { read, type StreamRead, streamRead, windowRead } from "./read.ts";
 
 type Rows<O> = O extends { data: (infer R)[] } ? R[] : never;
 
@@ -35,12 +35,20 @@ type QueryNode<I, O, P> = {
 	): P extends "cursor" | "window" ? Query<Rows<O>, FilterOf<I>> : Query<O>;
 };
 
+type StreamNode<I, O> = {
+	/** The stream as a `StreamRead` of its chunks so far, in order: it opens when observed, a selection over it draws as writing until it ends, and `stop()` ends it. `onDone` gets every chunk when the stream ends on its own. `skipToken` leaves it idle until its input exists. */
+	query(
+		input: I | SkipToken,
+		options?: { onDone?: (chunks: O) => void },
+	): StreamRead<O>;
+};
+
 type MutationNode<I, O> = {
 	/** The mutation bound for `useMutation` and a `Form`'s `act`. */
 	mutation(): Mutation<I, O>;
 };
 
-/** The app's operations as the client binds them: `api.x.y.query(input)` for a query and `api.x.y.mutation()` for a mutation, each typed from its definition. */
+/** The app's operations as the client binds them: `api.x.y.query(input)` for a query or a stream and `api.x.y.mutation()` for a mutation, each typed from its definition. */
 export type Api<T> = {
 	[K in keyof ClientExposed<T>]: T[K] extends Operation<
 		infer I,
@@ -49,10 +57,13 @@ export type Api<T> = {
 		infer Kind,
 		infer _D,
 		infer _E,
-		infer P
+		infer P,
+		infer Streams
 	>
 		? Kind extends "query"
-			? QueryNode<ScopeOptional<I, S>, O, P>
+			? true extends Streams
+				? StreamNode<ScopeOptional<I, S>, O>
+				: QueryNode<ScopeOptional<I, S>, O, P>
 			: MutationNode<ScopeOptional<I, S>, O>
 		: Api<T[K]>;
 };
@@ -102,6 +113,7 @@ function queryOf(
 	ids: () => ScopeIds,
 	lenient: boolean,
 	given: unknown,
+	onDone?: (chunks: unknown[]) => void,
 ): Query<unknown> {
 	const waiting = given === skipToken;
 	const input = waiting
@@ -125,7 +137,7 @@ function queryOf(
 	const queryKey = [
 		"slotform",
 		name,
-		descriptor.paging ?? "query",
+		descriptor.paging ?? (descriptor.stream ? "stream" : "query"),
 		input ?? null,
 	];
 	const at = (more: object) => ({ ...(input as object), ...more });
@@ -146,6 +158,19 @@ function queryOf(
 						: undefined,
 			}
 		: {};
+	if (descriptor.stream) {
+		return streamRead<unknown, unknown[]>({
+			queryKey,
+			meta: extra.meta,
+			stream: waiting
+				? skipToken
+				: (signal) =>
+						call(input, { signal }) as Promise<AsyncIterable<unknown>>,
+			reducer: (chunks, chunk) => [...chunks, chunk],
+			initialValue: [],
+			...(onDone && { onDone }),
+		});
+	}
 	if (descriptor.paging === "window") {
 		return windowRead(
 			queryKey,
@@ -221,8 +246,19 @@ function nodeAt(
 				if (typeof key !== "string") return undefined;
 				const descriptor = schema[name];
 				if (descriptor?.kind === "query" && key === "query") {
-					return (given?: unknown) =>
-						queryOf(name, descriptor, call, ids, lenient, given);
+					return (
+						given?: unknown,
+						options?: { onDone?: (chunks: unknown[]) => void },
+					) =>
+						queryOf(
+							name,
+							descriptor,
+							call,
+							ids,
+							lenient,
+							given,
+							options?.onDone,
+						);
 				}
 				if (descriptor?.kind === "mutation" && key === "mutation") {
 					return () => mutationOf(name, descriptor, call);
