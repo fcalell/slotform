@@ -31,6 +31,7 @@ import { type TrailPart, trailEnds } from "@slotform/ui-core/route";
 import {
 	type ReactNode,
 	use,
+	useCallback,
 	useId,
 	useLayoutEffect,
 	useRef,
@@ -46,8 +47,8 @@ import {
 	useFootRegion,
 } from "../../lib/container.ts";
 import type { Empty } from "../../lib/empty.tsx";
-import { useColumns } from "../../lib/fit.ts";
 import { HeadingContext } from "../../lib/heading.ts";
+import { widthOf } from "../../lib/measure.ts";
 import { useParentRoute, useReturnRoute } from "../../lib/navigate.ts";
 import { useOriginKept } from "../../lib/origin.ts";
 import { Painted } from "../../lib/paint.tsx";
@@ -202,7 +203,12 @@ export function Pane<
 	const section = useRef<HTMLElement | null>(null);
 	useOriginKept(section, scroll.node, kind === "place");
 	const dock = useRef<HTMLDivElement | null>(null);
-	const [columns, stage] = useColumns("region-min");
+	const [page, setPage] = useState<HTMLElement | null>(null);
+	const placed = useCallback((node: HTMLElement | null) => {
+		section.current = node;
+		setPage(node);
+	}, []);
+	const columns = useColumns(page);
 	const inspected = useSheetTask(sheet ?? NO_SHEET, [], true);
 	const inspects = fill === true && sheet !== undefined;
 	const task = sheet?.open && !inspects ? sheet : undefined;
@@ -248,7 +254,14 @@ export function Pane<
 				<PageTitle value={named}>
 					<HeadingContext value={3}>
 						<section
-							ref={section}
+							ref={placed}
+							style={
+								alongside || beside
+									? {
+											minWidth: `calc(var(--container-region-min) * ${alongside && beside ? 3 : 2})`,
+										}
+									: undefined
+							}
 							aria-labelledby={named}
 							aria-busy={busyOf(frame)}
 							data-still={stillOf(frame)}
@@ -277,10 +290,7 @@ export function Pane<
 								noun={noun}
 							/>
 							{bodied || footed || beside || alongside ? (
-								<div
-									ref={stage}
-									className={cn(STAGE, alongside && beside && STAGE_TWO)}
-								>
+								<div className={cn(STAGE, alongside && beside && STAGE_TWO)}>
 									{bodied || footed ? (
 										<div
 											ref={footed ? region.ref : undefined}
@@ -376,6 +386,34 @@ export function Pane<
 			</InPane>
 		</BackRoute>
 	);
+}
+
+function useColumns(page: HTMLElement | null): number {
+	const [columns, setColumns] = useState(Number.POSITIVE_INFINITY);
+	useLayoutEffect(() => {
+		const panes = page?.parentElement;
+		if (!page || !panes) return;
+		const measure = () => {
+			const yielding = Array.from(panes.children).filter(
+				(other) =>
+					other !== page &&
+					other instanceof HTMLElement &&
+					other.matches("[data-page]") &&
+					other.getBoundingClientRect().width > 0,
+			).length;
+			setColumns(
+				Math.floor(
+					panes.getBoundingClientRect().width / widthOf("region-min"),
+				) - yielding,
+			);
+		};
+		measure();
+		const resize = new ResizeObserver(measure);
+		resize.observe(panes);
+		resize.observe(page);
+		return () => resize.disconnect();
+	}, [page]);
+	return columns;
 }
 
 function PlaceIntro({ description }: { description: Datum<string> }) {

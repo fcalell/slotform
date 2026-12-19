@@ -26,10 +26,12 @@ function opened(): Opened | null {
 function backTo(was: Opened | null): HTMLElement | null {
 	if (!was) return null;
 	if (was.element.isConnected && isTabbable(was.element)) return was.element;
-	const found = was.again
-		? document.querySelector<HTMLElement>(was.again)
-		: null;
-	return found && isTabbable(found) ? found : null;
+	if (!was.again) return null;
+	return (
+		Array.from(document.querySelectorAll<HTMLElement>(was.again)).find(
+			isTabbable,
+		) ?? null
+	);
 }
 
 function lost(): boolean {
