@@ -1,5 +1,5 @@
 import { preload } from "@slotform/query/preload";
-import { type StreamRead, streamRead } from "@slotform/query/read";
+import type { StreamRead } from "@slotform/query/read";
 import { useMutation } from "@slotform/query/tanstack-query";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Thread } from "@slotform/react-ui/components/thread";
@@ -10,7 +10,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { AppRouter } from "../../../../.slotform/worker";
 import { api } from "../../lib/api.ts";
-import { NAME, PLAN_USED } from "../../lib/assistant.ts";
+import { NAME } from "../../lib/assistant.ts";
 
 export const Route = createFileRoute("/_app/assistant")({
 	loader: ({ context }) =>
@@ -20,32 +20,21 @@ export const Route = createFileRoute("/_app/assistant")({
 
 type Turn = AppRouter["assistant"]["history"]["__output"][number];
 
-const ANSWER = `${PLAN_USED} Most come from \`acme-web\` itself; the rest from \`acme-api\`.`;
-
-const WORDS = ANSWER.split(/(?<= )/);
-const FIRST = 900;
-const PACE = 90;
-
-const pause = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener(
-			"abort",
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true },
-		);
-	});
-
-async function* spoken(signal: AbortSignal) {
-	for (const [at, word] of WORDS.entries()) {
-		await pause(at === 0 ? FIRST : PACE, signal);
-		if (signal.aborted) return;
-		yield word;
-	}
+interface Asked {
+	id: string;
+	at: string;
 }
+
+interface Answer extends Asked {
+	words: StreamRead<string[]>;
+}
+
+const turnOf = ({ id, at }: Asked, words: readonly string[]): Turn => ({
+	id,
+	author: "other",
+	body: words.join(""),
+	at,
+});
 
 const ATTACHED: Attachment[] = [{ id: "log", name: "build-0c5e4aa.log" }];
 
@@ -58,45 +47,38 @@ const QUEUED: Notice = {
 	sentence: "A message sent now is read once this answer ends.",
 };
 
-function answerOf(id: string, done: (turn: Turn) => void): StreamRead<Turn> {
-	return streamRead<string, Turn>({
-		queryKey: ["assistant", "answer", id],
-		stream: spoken,
-		reducer: (turn, word) => ({ ...turn, body: turn.body + word }),
-		initialValue: {
-			id,
-			author: "other",
-			body: "",
-			at: new Date().toISOString(),
-		},
-		onDone: done,
-	});
-}
-
 function Assistant() {
 	const history = api.assistant.history.query();
 	const say = useMutation(api.assistant.say.mutation());
 	const [value, setValue] = useState("");
 	const [attachments, setAttachments] = useState<Attachment[]>(ATTACHED);
 	const [working, setWorking] = useState(false);
-	const [answer, setAnswer] = useState<StreamRead<Turn>>();
-	const asked = useRef(0);
+	const [answer, setAnswer] = useState<Answer>();
 	const queued = useRef(0);
 	const record = ({ author, body, deploy }: Turn) =>
 		say({ author, body, deploy });
 	const reply = () => {
 		setWorking(true);
-		asked.current += 1;
-		setAnswer(
-			answerOf(`a${asked.current}`, (turn) => {
-				record(turn);
-				if (queued.current === 0) setWorking(false);
-				else {
-					queued.current -= 1;
-					reply();
-				}
-			}),
-		);
+		const asked: Asked = {
+			id: crypto.randomUUID(),
+			at: new Date().toISOString(),
+		};
+		setAnswer({
+			...asked,
+			words: api.assistant.answer.query(
+				{ id: asked.id },
+				{
+					onDone: (words) => {
+						record(turnOf(asked, words));
+						if (queued.current === 0) setWorking(false);
+						else {
+							queued.current -= 1;
+							reply();
+						}
+					},
+				},
+			),
+		});
 	};
 	return (
 		<Pane fill>
@@ -106,7 +88,7 @@ function Assistant() {
 					sentence:
 						"Ask about your deploys: why one failed, what changed between two, or how much of the plan is used.",
 				}}
-				reply={answer}
+				reply={answer?.words.select((words) => turnOf(answer, words))}
 				message={{
 					key: (turn) => turn.id,
 					author: (turn) => turn.author,
@@ -149,8 +131,8 @@ function Assistant() {
 						else reply();
 					},
 					onStop: async () => {
-						const partial = await answer?.stop();
-						if (partial?.body) record(partial);
+						const partial = answer && (await answer.words.stop());
+						if (answer && partial?.length) record(turnOf(answer, partial));
 						setAnswer(undefined);
 						queued.current = 0;
 						setWorking(false);
