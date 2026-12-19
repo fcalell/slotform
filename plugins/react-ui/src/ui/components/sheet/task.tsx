@@ -47,6 +47,7 @@ export function HeldSheet<P extends Mutation>({
 				title={props.title}
 				description={props.description}
 				back={props.back}
+				tabs={props.tabs}
 				submit={props.submit}
 				read={props.read}
 				empty={props.empty}

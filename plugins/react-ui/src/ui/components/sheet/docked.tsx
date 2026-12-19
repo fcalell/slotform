@@ -33,10 +33,12 @@ import { Button } from "../button/index.tsx";
 import { submitAct } from "./base.tsx";
 import { type SheetTask, useSheetTask } from "./form.tsx";
 import type { SheetProps } from "./index.tsx";
+import { SheetTabTrack } from "./tabs.tsx";
 
 const ROOT = "flex flex-col w-full min-h-0";
 const HEAD = "flex items-start shrink-0";
 const HEAD_MAIN = "flex flex-col grow min-w-0";
+const TABS = "flex shrink-0 min-w-0 pb-gap";
 const FIRST_LINE = "flex shrink-0 items-center h-lh";
 const TITLE = "min-w-0";
 const BODY = `min-h-0 overscroll-contain ${SCROLL_Y}`;
@@ -49,7 +51,14 @@ const COLUMN = "max-w-measure page-max-tablet:max-w-none";
 interface SheetDockedProps<P extends Mutation = Mutation>
 	extends Pick<
 		SheetProps<P>,
-		"open" | "onClose" | "title" | "description" | "back" | "submit" | "form"
+		| "open"
+		| "onClose"
+		| "title"
+		| "description"
+		| "back"
+		| "tabs"
+		| "submit"
+		| "form"
 	> {
 	region: FootRegionValue;
 	children?: ReactNode;
@@ -69,6 +78,7 @@ export function DockedSheet<P extends Mutation>({
 	title,
 	description,
 	back,
+	tabs,
 	submit,
 	region,
 	children,
@@ -156,6 +166,11 @@ export function DockedSheet<P extends Mutation>({
 						<Button glyph icon="X" label={words.close} onAct={close} />
 					</div>
 				</div>
+				{tabs ? (
+					<div className={TABS}>
+						<SheetTabTrack tabs={tabs} />
+					</div>
+				) : null}
 				<div
 					key={page}
 					ref={scroll.ref}

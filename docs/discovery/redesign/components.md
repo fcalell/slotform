@@ -169,7 +169,7 @@ These are checks of the running redesign. Require both a control's own state cha
 - [ ] Thread
 - [ ] Message
 - [ ] Message input and attachments, including [message composition](../../design/actions.md#message-composition) during input method composition and a change of keyboard.
-- [ ] Canvas
+- [ ] Canvas. **Built (source), S11 on `rd/s11`, verification deferred:** with `onSelect` every edge is a button, at its label or, unlabelled, at a dot at its middle, named by its label or by the nodes it links; the chosen edge is `aria-current`, Escape and a press on the ground clear it, and keyboard focus centres it. A sheet takes `tabs` (an inspector's views of one subject): a tab list under the title, docked and modal alike, outside the scrolling body, a flagged tab marked by a failed dot named by its reason; the consumer draws the chosen tab's parts. Owed: a `canvas` play that tabs to an edge and chooses it by Enter, and a `sheet` play that switches tabs across a crossing.
 
 ## Final coverage
 

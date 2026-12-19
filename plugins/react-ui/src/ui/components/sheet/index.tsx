@@ -7,9 +7,11 @@ import type { Closed } from "../../lib/closed.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import type { FormProps } from "../form/index.tsx";
 import type { SheetSubmit } from "./base.tsx";
+import type { SheetTabs } from "./tabs.tsx";
 import { TaskSheet } from "./task.tsx";
 
 export type { Acknowledge, SheetSubmit } from "./base.tsx";
+export type { SheetTab, SheetTabs } from "./tabs.tsx";
 
 /** An `ActSheet`'s props, or a `Pane`'s or a `Thread`'s docked sheet's, over the procedure its form submits (`P`, read off the form's `act`, so `onDone` hears that procedure's output): a `Sheet`'s props but the two its holder owns, `open` and `onClose` (the sheet outlet, for an act's). */
 export interface ActSheetProps<P extends Mutation = Mutation> extends Closed {
@@ -19,6 +21,8 @@ export interface ActSheetProps<P extends Mutation = Mutation> extends Closed {
 	description?: string;
 	/** A second page's way back: the back act stands first in the head, on touch in the close act's place. */
 	back?: () => void;
+	/** Views of one subject (an inspector's General, Inputs, Outputs): a tab track under the title, docked or modal alike, outside the scrolling body; the children are the chosen tab's parts. */
+	tabs?: SheetTabs;
 	/** The act that completes the task, in the foot after the body: after Cancel on the desktop, alone on touch. Its `label` and `blocked` may be selections, or the whole act one: it paints while its read waits and stands blocked with the failed sentence once it ended. */
 	submit?: SheetSubmit;
 	/** What the body holds, read once for the frame: while it waits the body's leaves paint and the submit with them, inert; its failure and a missing record stand in the body's place, the submit blocked with the failed sentence. */

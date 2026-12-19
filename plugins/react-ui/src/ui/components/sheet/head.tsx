@@ -10,6 +10,7 @@ import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { BusyMark, FrameLine } from "../../lib/read.tsx";
 import { Button } from "../button/index.tsx";
 import { SheetLayerContext, useRaised } from "./layer.tsx";
+import { type SheetTabs, SheetTabTrack } from "./tabs.tsx";
 
 const HEAD = "flex flex-col";
 const HEAD_ROW = "flex items-center";
@@ -24,6 +25,7 @@ export function SheetHead({
 	title,
 	description,
 	back,
+	tabs,
 	frame,
 	centred,
 	close = true,
@@ -32,6 +34,8 @@ export function SheetHead({
 	title: string;
 	description?: string;
 	back?: () => void;
+	/** The sheet's tab track, under the title. */
+	tabs?: SheetTabs;
 	/** The sheet's frame, whose busy mark stands after the title and whose line under the head. */
 	frame?: Frame;
 	/** A decision's head on the desktop: the row is one line tall. */
@@ -93,6 +97,7 @@ export function SheetHead({
 		<div className={cn(SHEET_HEAD, HEAD)}>
 			{headRow}
 			{raised ? said : null}
+			{tabs ? <SheetTabTrack tabs={tabs} /> : null}
 			{line}
 		</div>
 	);

@@ -53,7 +53,8 @@ export function SegmentLabel(props: { chosen: boolean; label: string }) {
 	);
 }
 
-const CHOSEN = '[role="radio"][aria-checked="true"], [aria-current="page"]';
+const CHOSEN =
+	'[role="radio"][aria-checked="true"], [role="tab"][aria-selected="true"], [aria-current="page"]';
 
 /** Scrolls a track's chosen segment into view within the track whenever `chosen` changes or the track resizes. Outside the package's exports. */
 export function useReveal(chosen: string) {

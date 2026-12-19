@@ -88,6 +88,7 @@ interface SheetBaseProps
 		| "title"
 		| "description"
 		| "back"
+		| "tabs"
 		| "submit"
 		| "read"
 		| "empty"
@@ -112,6 +113,7 @@ export function SheetBase({
 	title,
 	description,
 	back,
+	tabs,
 	submit: given,
 	acts,
 	centred: decision,
@@ -169,6 +171,7 @@ export function SheetBase({
 			title={title}
 			description={description}
 			back={back}
+			tabs={tabs}
 			frame={frame}
 			centred={centred}
 			close={!acts}

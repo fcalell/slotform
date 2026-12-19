@@ -65,9 +65,9 @@ export interface CanvasProps extends Closed {
 	edges?: Datum<readonly CanvasEdge[]>;
 	/** Frames around the nodes they hold; a group holding none is a frame of its head alone that an edge may name, placed by the layout while no node has a position. */
 	groups?: Datum<readonly CanvasGroup[]>;
-	/** The selected node's or group's id. */
+	/** The selected node's, group's or edge's id. */
 	selected?: string;
-	/** Hears a node's or group's id when it is chosen, `null` when the choice is cleared; with it nodes and group heads are buttons. */
+	/** Hears a node's, group's or edge's id when it is chosen, `null` when the choice is cleared; with it nodes, group heads and edges are buttons, an edge's at its label or, unlabelled, at a dot at its middle, named by its label or by the nodes it links. */
 	onSelect?: (id: string | null) => void;
 	/** A run's taken path; what it leaves out dims. */
 	path?: CanvasPath;
@@ -159,7 +159,8 @@ function CanvasGraph({
 		[nodes, hollow, edges],
 	);
 	const chipped = edges.filter(
-		(edge) => edge.label !== undefined || edge.handoff,
+		(edge) =>
+			onSelect !== undefined || edge.label !== undefined || edge.handoff,
 	);
 	const probed = groups.length > 0 || chipped.length > 0;
 	const [live, setLive] = useState(NO_POINTS);
@@ -396,6 +397,19 @@ function CanvasGraph({
 					tones={tones}
 					radius={space.pair}
 					below={below}
+					choose={
+						onSelect
+							? (edge, at) => ({
+									name:
+										edge.label ??
+										`${byId.get(edge.from)?.title ?? edge.from} → ${byId.get(edge.to)?.title ?? edge.to}`,
+									chosen: selected === edge.id,
+									onSelect: () => onSelect(edge.id),
+									onFocusVisible: () =>
+										viewport.centreOn(at, [...drawn.values()], "go"),
+								})
+							: undefined
+					}
 				/>
 				{order.map((id) => {
 					const node = byId.get(id);
@@ -451,7 +465,11 @@ function CanvasGraph({
 					))}
 					{chipped.map((edge) => (
 						<div key={edge.id} data-label={edge.id}>
-							<EdgeLabel label={edge.label} handoff={edge.handoff ?? false} />
+							<EdgeLabel
+								label={edge.label}
+								handoff={edge.handoff ?? false}
+								handle={onSelect !== undefined}
+							/>
 						</div>
 					))}
 				</div>

@@ -4,13 +4,24 @@ import { PATH_TONE } from "@slotform/ui-core/roster/canvas";
 import { ChipBase } from "../../atoms/chip/base.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import type { Box } from "./geometry.ts";
-import type { EdgeTone } from "./look.ts";
+import { keyboardFocus } from "./hit.ts";
+import { type EdgeTone, FOCUSED } from "./look.ts";
 
 const CHIP = "flex items-center gap-gap";
 const INK = "text-ink-meta";
 const DIM = "text-ink-mark";
 const PLACED = "absolute pointer-events-none";
 const HIDDEN = "invisible";
+const CONTROL =
+	"pointer-events-auto rounded-full hover:bg-wash-hover active:bg-wash-press";
+const CHOSEN = "ring-2 ring-ink-body";
+
+export interface EdgeChoice {
+	name: string;
+	chosen: boolean;
+	onSelect: () => void;
+	onFocusVisible: () => void;
+}
 
 export function EdgeLabel({
 	label,
@@ -18,28 +29,51 @@ export function EdgeLabel({
 	tone = "rest",
 	at,
 	below = false,
+	choice,
+	handle = false,
 }: {
 	label?: string;
 	handoff: boolean;
 	tone?: EdgeTone;
 	at?: Box;
 	below?: boolean;
+	choice?: EdgeChoice;
+	handle?: boolean;
 }) {
-	return (
-		<div
-			className={cn(
-				CHIP,
-				PATH_TONE,
-				tone === "dimmed" ? DIM : INK,
-				at && PLACED,
-				below && HIDDEN,
-			)}
-			style={at && { left: at.x, top: at.y }}
-		>
+	const marks = (
+		<>
 			{handoff ? <Icon name={HANDOFF_GLYPH} fit="meta" /> : null}
 			{label ? (
 				<ChipBase label={label} family="neutral" quiet={tone === "dimmed"} />
 			) : null}
+			{handle && !handoff && !label ? <Icon name="Dot" fit="meta" /> : null}
+		</>
+	);
+	const classes = cn(
+		CHIP,
+		PATH_TONE,
+		tone === "dimmed" ? DIM : INK,
+		at && PLACED,
+		below && HIDDEN,
+	);
+	const style = at && { left: at.x, top: at.y };
+	if (choice && at)
+		return (
+			<button
+				type="button"
+				aria-label={choice.name}
+				aria-current={choice.chosen || undefined}
+				onClick={choice.onSelect}
+				onFocus={keyboardFocus("", choice.onFocusVisible)}
+				className={cn(classes, CONTROL, FOCUSED, choice.chosen && CHOSEN)}
+				style={style}
+			>
+				{marks}
+			</button>
+		);
+	return (
+		<div className={classes} style={style}>
+			{marks}
 		</div>
 	);
 }

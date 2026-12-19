@@ -5,11 +5,12 @@ import { useId } from "react";
 import {
 	ARROW,
 	ARROW_REF,
+	type Box,
 	crisp,
 	type Route,
 	roundedPath,
 } from "./geometry.ts";
-import { EdgeLabel } from "./label.tsx";
+import { type EdgeChoice, EdgeLabel } from "./label.tsx";
 import type { EdgeTone } from "./look.ts";
 
 export const SVG = "absolute left-0 top-0 overflow-visible pointer-events-none";
@@ -64,12 +65,14 @@ export function EdgeLayer({
 	tones,
 	radius,
 	below,
+	choose,
 }: {
 	edges: readonly CanvasEdge[];
 	routes: ReadonlyMap<string, Route>;
 	tones: ReadonlyMap<string, EdgeTone>;
 	radius: number;
 	below: boolean;
+	choose?: (edge: CanvasEdge, at: Box) => EdgeChoice;
 }) {
 	return (
 		<>
@@ -97,6 +100,8 @@ export function EdgeLayer({
 						tone={tones.get(edge.id) ?? "rest"}
 						at={at}
 						below={below}
+						choice={choose?.(edge, at)}
+						handle={choose !== undefined}
 					/>
 				) : null;
 			})}
