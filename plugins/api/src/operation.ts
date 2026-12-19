@@ -106,7 +106,7 @@ export interface OperationInfo {
 	readonly repeatable: boolean;
 }
 
-/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema, kind, scope key, paging, repeatability, the resources a query reads and a mutation writes and the records it names of them, a query's lifetime and the age past which an observed answer is dropped, exposure, and the revision a submission must match. Holds no handler, credential or grant. */
+/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema (a stream's result is one chunk), kind, scope key, paging, whether a query streams, repeatability, the resources a query reads and a mutation writes and the records it names of them, a query's lifetime and the age past which an observed answer is dropped, exposure, and the revision a submission must match. Holds no handler, credential or grant. */
 export interface OperationDescriptor {
 	readonly kind: OperationKind;
 	readonly summary: string | null;
@@ -115,6 +115,7 @@ export interface OperationDescriptor {
 	readonly decision: JsonSchema | null;
 	readonly scope: string | null;
 	readonly paging: Paging | null;
+	readonly stream: boolean;
 	readonly repeatable: boolean;
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];

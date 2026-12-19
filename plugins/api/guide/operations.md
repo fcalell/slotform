@@ -85,12 +85,14 @@ export const projects = {
 | `records` | The entities of `reads` or `writes` the call names one record of, each by the input field holding its id (`records: { project: "id" }`): a change then refreshes that record's reads and the entity's whole reads, not its other records'. A name outside `reads`/`writes` or a field outside the input is a generation diagnostic |
 | `repeatable: true` | A mutation safe to submit again unchanged. Nothing else is retried |
 | `lifetime` | A query: `"observed"` keeps its answer only while a view observes it, never preloaded or drawn stale; `"retained"` (the default) keeps it cached |
+| `stream: true` | A query whose handler is an `async function*`: it yields chunks, each validated against `.output()` (the chunk's schema) and projected as a result is, and reads `signal`, which aborts when the caller stops. Exposed to the client alone ([streams](#streams)) |
 
-The generated schema carries `reads`, `writes`, `records` and `lifetime`; a mutation that may have applied
+The generated schema carries `reads`, `writes`, `records`, `lifetime` and `stream`; a mutation that may have applied
 refreshes every query whose `reads` meet its `writes` ([client](./client.md)), and an operation
 that declares nothing refreshes nothing. A query with `writes` or `repeatable`, and a mutation
-with `paginated`, `sort`, `reads` or `lifetime`, is a type error
-and a generation diagnostic naming the operation; so is `.decision()` on a query.
+with `paginated`, `sort`, `reads`, `lifetime` or `stream`, is a type error
+and a generation diagnostic naming the operation; so is `.decision()` on a query, and a stream
+that pages, declares `lifetime` or is exposed to MCP.
 
 A scoped or paginated operation takes an object input schema, which keeps its unknown-key policy
 (`.strict()` refuses extras) and refinements, or a `z.discriminatedUnion(key, [...])` of
@@ -165,6 +167,28 @@ mutation committed but its result cannot be disclosed) and `unknown` (a mutation
 applied). A handler refuses with `throw refuse(message, { reason, issues })`. A client call
 resolves `done` and throws an `OutcomeError` carrying the rest; `outcomeOf(error)` reads it.
 
+## Streams
+
+```ts
+answer: query({ auth: true, expose: { client: true }, stream: true })
+  .input(z.object({ question: z.string() }))
+  .output(z.string())
+  .run(async function* ({ input, context, signal }) {
+    for await (const word of context.model.answer(input.question, { signal })) yield word;
+  }),
+```
+
+A stream runs every check a query does before its handler starts (caller, discovery, input,
+scope, role, `authorize`) and answers a refusal or failure there as an ordinary outcome: the
+client call throws it before any chunk. Each chunk is projected by the policy and validated
+against `.output()`; a chunk that fails either, a `refuse(...)` the handler throws or any other
+throw ends the stream with that outcome, which the client's iterator throws after the chunks
+already sent. A policy whose `project` refuses mid-stream (the caller lost the subject) ends it
+the same way. Stopping (the client's signal, `return()`, or the last observer leaving) aborts
+the handler's `signal`. A stream is client-only: MCP answers a call whole, so exposing one to it
+is a generation diagnostic. A direct `worker.call` and `slotform api call` collect the chunks, in
+order, into one `done` result.
+
 ## Revisions
 
 Each exposed operation has a revision over its kind, scope and input schema, defaults included.
@@ -174,9 +198,10 @@ client.
 
 ## Direct calls and the CLI
 
-`worker.call(operation, input, { context })` runs the same pipeline without a request.
+`worker.call(operation, input, { context })` runs the same pipeline without a request; a
+stream's chunks come back as one array.
 `slotform api call --url <rpc> [--operation <name> --input <json>] [--token <t>]` lists what the
-caller may discover or calls one operation; its exit status is the outcome (done 0, failed 1,
+caller may discover or calls one operation (a stream's chunks printed as one array); its exit status is the outcome (done 0, failed 1,
 refused 2, decision 3, applied 4, unknown 5).
 
 ## Add an operation

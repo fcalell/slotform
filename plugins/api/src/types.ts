@@ -1,7 +1,7 @@
 import type { Client } from "@orpc/client";
 import type { Exposure, OperationKind, Paging } from "./operation.ts";
 
-/** A query or mutation as `query(...)` or `mutation(...)` defines it: its client input, result, scope key, kind, decision, exposure and paging, as types. */
+/** A query or mutation as `query(...)` or `mutation(...)` defines it: its client input, result, scope key, kind, decision, exposure, paging and whether it streams, as types. A stream's result is its chunks in order. */
 export interface Operation<
 	TInput = unknown,
 	TOutput = unknown,
@@ -10,6 +10,7 @@ export interface Operation<
 	TDecision = unknown,
 	TExpose extends Exposure = Exposure,
 	TPaging extends Paging | null = Paging | null,
+	TStream extends boolean = boolean,
 > {
 	readonly __brand: "Operation";
 	readonly __input: TInput;
@@ -19,7 +20,28 @@ export interface Operation<
 	readonly __decision: TDecision;
 	readonly __expose: TExpose;
 	readonly __paging: TPaging;
+	readonly __stream: TStream;
 }
+
+/** One chunk of a stream's result. */
+export type Chunk<TOutput> = TOutput extends readonly (infer C)[] ? C : never;
+
+/** What a client call of an operation answers: its result, or for a stream an iterator of its chunks, which stops when the call's signal aborts or `return()` is called. */
+export type Answered<TOperation> =
+	TOperation extends Operation<
+		unknown,
+		infer TOut,
+		string,
+		OperationKind,
+		unknown,
+		Exposure,
+		Paging | null,
+		infer TStream
+	>
+		? true extends TStream
+			? AsyncIteratorObject<Chunk<TOut>, unknown, void>
+			: TOut
+		: never;
 
 export type Router = {
 	[key: string]: Operation | Router;
@@ -46,8 +68,8 @@ export type ClientExposed<T> = {
 };
 
 export type RouterClient<T> = {
-	[K in keyof ClientExposed<T>]: T[K] extends Operation<infer TIn, infer TOut>
-		? ClientCall<TIn, TOut>
+	[K in keyof ClientExposed<T>]: T[K] extends Operation<infer TIn>
+		? ClientCall<TIn, Answered<T[K]>>
 		: T[K] extends Record<string, unknown>
 			? RouterClient<T[K]>
 			: never;
@@ -67,10 +89,10 @@ export type ScopeOptional<TIn, TScope extends string> = [TScope] extends [never]
 export type ScopedRouterClient<T> = {
 	[K in keyof ClientExposed<T>]: T[K] extends Operation<
 		infer TIn,
-		infer TOut,
+		unknown,
 		infer TScope
 	>
-		? ClientCall<ScopeOptional<TIn, TScope>, TOut>
+		? ClientCall<ScopeOptional<TIn, TScope>, Answered<T[K]>>
 		: T[K] extends Record<string, unknown>
 			? ScopedRouterClient<T[K]>
 			: never;

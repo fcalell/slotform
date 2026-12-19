@@ -39,7 +39,7 @@ export async function discoverOperations(
 	return (await response.json()) as Discovered[];
 }
 
-/** Calls one operation by its dotted name as the caller the transport carries, through the same endpoint, validation and policy as the app's own client, and answers its outcome. A name the caller cannot discover refuses as unknown. */
+/** Calls one operation by its dotted name as the caller the transport carries, through the same endpoint, validation and policy as the app's own client, and answers its outcome. A stream's chunks are collected, in order, into its result. A name the caller cannot discover refuses as unknown. */
 export async function callOperation(
 	transport: CommandTransport,
 	name: string,
@@ -65,8 +65,13 @@ export async function callOperation(
 		call = (call as Record<string, unknown>)[segment];
 	}
 	try {
-		const result = await (call as (input: unknown) => Promise<unknown>)(input);
-		return { status: "done", result };
+		const answer = await (call as (input: unknown) => Promise<unknown>)(input);
+		if (!found.descriptor.stream) return { status: "done", result: answer };
+		const chunks: unknown[] = [];
+		for await (const chunk of answer as AsyncIterable<unknown>) {
+			chunks.push(chunk);
+		}
+		return { status: "done", result: chunks };
 	} catch (error) {
 		return (
 			outcomeOf(error) ??

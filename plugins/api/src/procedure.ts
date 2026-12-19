@@ -72,6 +72,7 @@ interface BaseOptions<TEntity extends string = string> {
 	records?: Partial<Record<TEntity, string>>;
 	repeatable?: true;
 	lifetime?: DeclaredLifetime;
+	stream?: true;
 }
 
 export interface ScopeLike<TName extends string = string, TContext = unknown> {
@@ -225,6 +226,11 @@ interface HandlerOptions<TContext, TInput> {
 	context: TContext;
 }
 
+interface StreamHandlerOptions<TContext, TInput>
+	extends HandlerOptions<TContext, TInput> {
+	signal: AbortSignal;
+}
+
 interface MutationHandlerOptions<TContext, TInput, TDecision>
 	extends HandlerOptions<TContext, TInput> {
 	submission: string | null;
@@ -241,18 +247,49 @@ type QueryTerminal<
 	? (
 			correction: "A query reads and changes nothing: drop `writes` and `repeatable`, or define it with mutation()",
 		) => never
-	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
+	: O extends { stream: true }
+		? StreamTerminal<O, TContext, TInput, TOutput, TOutputHandler>
+		: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
+				fn: (
+					opts: HandlerOptions<TContext, TInput["handler"]>,
+				) => Promisable<TResult>,
+			) => Operation<
+				TInput["client"],
+				[TOutput] extends [Unset] ? TResult : TOutput,
+				TInput["scope"],
+				"query",
+				never,
+				ExposeOf<O>,
+				PagingOf<O>,
+				false
+			>;
+
+type StreamTerminal<
+	O,
+	TContext,
+	TInput extends AnySides,
+	TOutput,
+	TOutputHandler,
+> = O extends
+	| { paginated: true | "window" }
+	| { lifetime: DeclaredLifetime }
+	| { expose: { mcp: true } }
+	? (
+			correction: "A stream is read whole by the client alone: drop `paginated`, `lifetime` and `expose.mcp`",
+		) => never
+	: <TChunk extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
 			fn: (
-				opts: HandlerOptions<TContext, TInput["handler"]>,
-			) => Promisable<TResult>,
+				opts: StreamHandlerOptions<TContext, TInput["handler"]>,
+			) => AsyncIterable<TChunk>,
 		) => Operation<
 			TInput["client"],
-			[TOutput] extends [Unset] ? TResult : TOutput,
+			([TOutput] extends [Unset] ? TChunk : TOutput)[],
 			TInput["scope"],
 			"query",
 			never,
 			ExposeOf<O>,
-			PagingOf<O>
+			null,
+			true
 		>;
 
 type MutationTerminal<
@@ -267,8 +304,9 @@ type MutationTerminal<
 	| { sort: readonly unknown[] }
 	| { reads: readonly unknown[] }
 	| { lifetime: DeclaredLifetime }
+	| { stream: true }
 	? (
-			correction: "A mutation neither pages nor reads into the cache: drop `paginated`, `sort`, `reads` and `lifetime`, or define it with query()",
+			correction: "A mutation neither pages, streams nor reads into the cache: drop `paginated`, `sort`, `reads`, `lifetime` and `stream`, or define it with query()",
 		) => never
 	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
 			fn: (
@@ -281,7 +319,8 @@ type MutationTerminal<
 			"mutation",
 			TDecision,
 			ExposeOf<O>,
-			null
+			null,
+			false
 		>;
 
 export interface OperationBuilder<
@@ -389,6 +428,7 @@ export type Handler = (opts: {
 	context: Record<string, unknown>;
 	submission: string | null;
 	decide: typeof decide;
+	signal?: AbortSignal;
 }) => unknown;
 
 /** What the builder records about an operation: everything the executor, the adapters and generation read. */
@@ -398,6 +438,7 @@ export interface OperationDefinition {
 	readonly summary: string | null;
 	readonly scope: string | null;
 	readonly paging: Paging | null;
+	readonly stream: boolean;
 	readonly repeatable: boolean;
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
@@ -791,6 +832,23 @@ function kindProblems(
 				"an exposed query declares its result: add .output(schema)",
 			);
 		}
+		if (opts.stream) {
+			if (opts.expose?.mcp) {
+				problems.push(
+					"a stream is exposed to MCP, which answers a call whole: drop `expose.mcp`; the command line collects a stream's chunks",
+				);
+			}
+			if (declared.paging) {
+				problems.push(
+					"a stream declares `paginated`: a stream delivers its chunks in order; drop `paginated`",
+				);
+			}
+			if (opts.lifetime) {
+				problems.push(
+					"a stream declares `lifetime`: a stream is kept while observed and never preloaded; drop it",
+				);
+			}
+		}
 	} else {
 		if (declared.paging) {
 			problems.push(
@@ -805,6 +863,11 @@ function kindProblems(
 		if (opts.lifetime) {
 			problems.push(
 				"a mutation declares `lifetime`: only a query's answer is kept; drop it",
+			);
+		}
+		if (opts.stream) {
+			problems.push(
+				"a mutation declares `stream`: only a query streams; define it with query()",
 			);
 		}
 	}
@@ -829,6 +892,7 @@ function createBuilder(
 			summary: declared.opts.summary ?? null,
 			scope: declared.scope,
 			paging: declared.paging,
+			stream: declared.opts.stream === true,
 			repeatable: declared.opts.repeatable === true,
 			reads: declared.opts.reads ?? [],
 			writes: declared.opts.writes ?? [],

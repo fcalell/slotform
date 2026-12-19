@@ -153,6 +153,7 @@ export function descriptorOf(
 		decision,
 		scope: definition.scope,
 		paging: definition.paging,
+		stream: definition.stream,
 		repeatable: definition.repeatable,
 		reads: definition.reads,
 		writes: definition.writes,
@@ -175,6 +176,23 @@ function issuesOf(error: z.ZodError): Issue[] {
 	}));
 }
 
+function failure(name: string, error: unknown): Outcome {
+	if (error instanceof RefusalError) {
+		return { status: "refused", refusal: error.refusal };
+	}
+	console.error(`[api] ${name} failed:`, error);
+	return { status: "failed" };
+}
+
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		typeof (value as Record<symbol, unknown>)[Symbol.asyncIterator] ===
+			"function"
+	);
+}
+
 function exposedTo(definition: OperationDefinition, via: Via): boolean {
 	return via === "direct" || definition.expose[via as Adapter] === true;
 }
@@ -185,6 +203,8 @@ export interface CallRequest {
 	readonly via: Via;
 	readonly revision?: string | null;
 	readonly submission?: string | null;
+	/** Ends a stream: its handler's signal aborts and no further chunk is sent. */
+	readonly signal?: AbortSignal;
 }
 
 export interface Executor {
@@ -198,8 +218,14 @@ export interface Executor {
 		context: Record<string, unknown>,
 		via: Adapter,
 	): Promise<Array<{ name: string; descriptor: OperationDescriptor }>>;
-	/** Runs one call through exposure, discovery, the caller's steps, revision, input validation, the subject's steps, authorization, the handler, projection and result validation. Never throws. */
+	/** Runs one call through exposure, discovery, the caller's steps, revision, input validation, the subject's steps, authorization, the handler, projection and result validation. A stream's call collects its chunks into one result. Never throws. */
 	execute(name: string, input: unknown, request: CallRequest): Promise<Outcome>;
+	/** Runs one stream through the same pipeline: its first frame is the opening outcome (`done` with a null result once every check before the handler passed), then one `done` frame per chunk, each projected and validated as a result is. A frame that is not `done` ends it; so does the request's signal. Never throws. */
+	open(
+		name: string,
+		input: unknown,
+		request: CallRequest,
+	): AsyncGenerator<Outcome, void, undefined>;
 	/** The dotted name of a defined operation. */
 	nameOf(operation: Operation): string | null;
 }
@@ -254,12 +280,20 @@ export function createExecutor(
 		});
 	};
 
-	async function run(
+	type Admission =
+		| { readonly outcome: Outcome }
+		| {
+				readonly operation: OperationInfo;
+				readonly context: Record<string, unknown>;
+				readonly input: unknown;
+		  };
+
+	async function admit(
 		name: string,
 		definition: OperationDefinition,
 		raw: unknown,
 		request: CallRequest,
-	): Promise<Outcome> {
+	): Promise<Admission> {
 		const { via } = request;
 		const operation = infoOf(name, definition);
 		let context = request.context;
@@ -268,26 +302,30 @@ export function createExecutor(
 			context = { ...context, ...(await step.run({ context, input: raw })) };
 		}
 		if (!(await discoverable(name, definition, context, via))) {
-			return refusal("unknown", UNKNOWN_OPERATION);
+			return { outcome: refusal("unknown", UNKNOWN_OPERATION) };
 		}
 		const expected = describe(name)?.revision ?? null;
 		const given = request.revision ?? null;
 		const mustMatch = definition.kind === "mutation" && via === "client";
 		if ((given !== null || mustMatch) && given !== expected) {
-			return refusal(
-				"stale",
-				"This was made against an older version of the app. Reload and try again.",
-			);
+			return {
+				outcome: refusal(
+					"stale",
+					"This was made against an older version of the app. Reload and try again.",
+				),
+			};
 		}
 		let input: unknown = raw;
 		if (definition.input) {
 			const parsed = await definition.input.safeParseAsync(raw);
 			if (!parsed.success) {
-				return refusal(
-					"invalid",
-					"Check the highlighted fields",
-					issuesOf(parsed.error),
-				);
+				return {
+					outcome: refusal(
+						"invalid",
+						"Check the highlighted fields",
+						issuesOf(parsed.error),
+					),
+				};
 			}
 			input = parsed.data;
 		}
@@ -310,11 +348,65 @@ export function createExecutor(
 				console.error(
 					`[api] the policy answered ${name} with a decision it does not declare`,
 				);
-				return { status: "failed" };
+				return { outcome: { status: "failed" } };
 			}
-			return { status: "decision", decision: next.data };
+			return { outcome: { status: "decision", decision: next.data } };
 		}
-		if (denied) return { status: "refused", refusal: denied };
+		if (denied) return { outcome: { status: "refused", refusal: denied } };
+		return { operation, context, input };
+	}
+
+	async function disclose(
+		definition: OperationDefinition,
+		operation: OperationInfo,
+		context: Record<string, unknown>,
+		via: Via,
+		value: unknown,
+	): Promise<Outcome> {
+		const { name } = operation;
+		const lost: Outcome =
+			definition.kind === "query"
+				? { status: "failed" }
+				: { status: "applied" };
+		try {
+			const projected = policy?.project
+				? await policy.project({ operation, context, result: value, via })
+				: value;
+			if (!definition.output) {
+				return {
+					status: "done",
+					result: definition.kind === "query" ? projected : null,
+				};
+			}
+			const result = await definition.output.safeParseAsync(projected);
+			if (!result.success) {
+				console.error(
+					`[api] ${name}: the result does not match its output schema`,
+					issuesOf(result.error),
+				);
+				return lost;
+			}
+			return { status: "done", result: result.data };
+		} catch (error) {
+			if (error instanceof RefusalError) {
+				return definition.kind === "query"
+					? { status: "refused", refusal: error.refusal }
+					: lost;
+			}
+			console.error(`[api] ${name}: projecting the result failed:`, error);
+			return lost;
+		}
+	}
+
+	async function run(
+		name: string,
+		definition: OperationDefinition,
+		raw: unknown,
+		request: CallRequest,
+	): Promise<Outcome> {
+		const admitted = await admit(name, definition, raw, request);
+		if ("outcome" in admitted) return admitted.outcome;
+		const { operation, context, input } = admitted;
 
 		let value: unknown;
 		try {
@@ -349,38 +441,82 @@ export function createExecutor(
 			return { status: "decision", decision: decision.data };
 		}
 
-		const lost: Outcome =
-			definition.kind === "query"
-				? { status: "failed" }
-				: { status: "applied" };
+		return disclose(definition, operation, context, request.via, value);
+	}
+
+	async function* stream(
+		name: string,
+		definition: OperationDefinition,
+		raw: unknown,
+		request: CallRequest,
+	): AsyncGenerator<Outcome, void, undefined> {
+		let admitted: Admission;
 		try {
-			const projected = policy?.project
-				? await policy.project({ operation, context, result: value, via })
-				: value;
-			if (!definition.output) {
-				return {
-					status: "done",
-					result: definition.kind === "query" ? projected : null,
-				};
-			}
-			const result = await definition.output.safeParseAsync(projected);
-			if (!result.success) {
-				console.error(
-					`[api] ${name}: the result does not match its output schema`,
-					issuesOf(result.error),
-				);
-				return lost;
-			}
-			return { status: "done", result: result.data };
+			admitted = await admit(name, definition, raw, request);
 		} catch (error) {
-			if (error instanceof RefusalError) {
-				return definition.kind === "query"
-					? { status: "refused", refusal: error.refusal }
-					: lost;
-			}
-			console.error(`[api] ${name}: projecting the result failed:`, error);
-			return lost;
+			yield failure(name, error);
+			return;
 		}
+		if ("outcome" in admitted) {
+			yield admitted.outcome;
+			return;
+		}
+		const { operation, context, input } = admitted;
+		const controller = new AbortController();
+		const stop = () => controller.abort();
+		request.signal?.addEventListener("abort", stop, { once: true });
+		try {
+			let chunks: unknown;
+			try {
+				chunks = definition.handler({
+					input,
+					context,
+					submission: null,
+					decide,
+					signal: controller.signal,
+				});
+			} catch (error) {
+				yield failure(name, error);
+				return;
+			}
+			if (!isAsyncIterable(chunks)) {
+				console.error(
+					`[api] ${name} streams, but its handler returned no async iterable: write it as \`async function*\``,
+				);
+				yield { status: "failed" };
+				return;
+			}
+			yield { status: "done", result: null };
+			try {
+				for await (const chunk of chunks) {
+					const frame = await disclose(
+						definition,
+						operation,
+						context,
+						request.via,
+						chunk,
+					);
+					yield frame;
+					if (frame.status !== "done") return;
+				}
+			} catch (error) {
+				yield failure(name, error);
+			}
+		} finally {
+			request.signal?.removeEventListener("abort", stop);
+			controller.abort();
+		}
+	}
+
+	async function collect(frames: AsyncIterable<Outcome>): Promise<Outcome> {
+		const chunks: unknown[] = [];
+		let opened = false;
+		for await (const frame of frames) {
+			if (frame.status !== "done") return frame;
+			if (opened) chunks.push(frame.result);
+			opened = true;
+		}
+		return { status: "done", result: chunks };
 	}
 
 	return {
@@ -421,15 +557,22 @@ export function createExecutor(
 			if (!definition || !exposedTo(definition, request.via)) {
 				return refusal("unknown", UNKNOWN_OPERATION);
 			}
+			if (definition.stream) {
+				return collect(stream(name, definition, input, request));
+			}
 			try {
 				return await run(name, definition, input, request);
 			} catch (error) {
-				if (error instanceof RefusalError) {
-					return { status: "refused", refusal: error.refusal };
-				}
-				console.error(`[api] ${name} failed before it ran:`, error);
-				return { status: "failed" };
+				return failure(name, error);
 			}
+		},
+		async *open(name, input, request) {
+			const definition = catalog.get(name);
+			if (!definition?.stream || !exposedTo(definition, request.via)) {
+				yield refusal("unknown", UNKNOWN_OPERATION);
+				return;
+			}
+			yield* stream(name, definition, input, request);
 		},
 		nameOf(operation) {
 			const definition = (operation as unknown as Record<string, unknown>)[
