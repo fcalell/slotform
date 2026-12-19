@@ -5,8 +5,13 @@ export type Fixtures<TRouter> = {
 		readonly __brand: "Operation";
 		readonly __input: infer I;
 		readonly __output: infer O;
+		readonly __stream: infer S;
 	}
-		? (input: I) => O
+		? true extends S
+			? (
+					input: I,
+				) => O | AsyncIterable<O extends readonly (infer C)[] ? C : never>
+			: (input: I) => O
 		: TRouter[K] extends (input: never) => unknown
 			? TRouter[K]
 			: TRouter[K] extends Record<string, unknown>

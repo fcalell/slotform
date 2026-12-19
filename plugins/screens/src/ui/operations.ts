@@ -31,6 +31,7 @@ interface Wire {
 	decode(request: Request): Promise<unknown>;
 	reply(output: unknown): Response;
 	replyError(error: ORPCError<string, unknown>): Response;
+	replyFrames(frames: AsyncIterable<Outcome>): Response;
 }
 
 const serializer = new StandardRPCSerializer(new StandardRPCJsonSerializer());
@@ -48,7 +49,24 @@ const rpcWire: Wire = {
 		),
 	replyError: (error) =>
 		toFetchResponse(codec.encode(outcomeOfError(error), undefined as never)),
+	replyFrames: (frames) =>
+		toFetchResponse(
+			codec.encode(frames[Symbol.asyncIterator](), undefined as never),
+		),
 };
+
+async function* framesOf(
+	chunks: AsyncIterable<unknown> | Iterable<unknown>,
+): AsyncGenerator<Outcome> {
+	yield { status: "done", result: null };
+	for await (const chunk of chunks) {
+		yield { status: "done", result: chunk };
+	}
+}
+
+async function* single(outcome: Outcome): AsyncGenerator<Outcome> {
+	yield outcome;
+}
 
 const REASONS: Partial<Record<string, RefusalReason>> = {
 	NOT_FOUND: "missing",
@@ -90,6 +108,18 @@ const jsonWire: Wire = {
 		Response.json(
 			{ code: error.code, message: error.message },
 			{ status: error.status },
+		),
+	replyFrames: (frames) =>
+		new Response(
+			new ReadableStream({
+				async start(controller) {
+					const all: Outcome[] = [];
+					for await (const frame of frames) all.push(frame);
+					controller.enqueue(new TextEncoder().encode(JSON.stringify(all)));
+					controller.close();
+				},
+			}),
+			{ headers: { "content-type": "application/json" } },
 		),
 };
 
@@ -194,17 +224,28 @@ async function answer(
 	const path = procedurePath(request.url, prefix);
 	const kind = SCHEMA[path.join(".")]?.kind;
 	const query = kind ? kind === "query" : request.method === "GET";
+	const streams = SCHEMA[path.join(".")]?.stream === true;
+	const reply = (output: unknown) =>
+		streams
+			? wire.replyFrames(
+					framesOf(output as AsyncIterable<unknown> | Iterable<unknown>),
+				)
+			: wire.reply(output);
+	const replyError = (error: ORPCError<string, unknown>) =>
+		streams
+			? wire.replyFrames(single(outcomeOfError(error)))
+			: wire.replyError(error);
 	const found = findFixture(story.procedures, story.plugins, path);
 	const owned = found?.plugin || isContainerRoute(path) || isSessionRead(path);
 	const state: ScreenState = query && !owned ? story.state : "data";
 	if (state === "loading") return holdRead();
 	if (state === "error")
-		return wire.replyError(new ORPCError("INTERNAL_SERVER_ERROR"));
-	if (state === "notFound") return wire.replyError(new ORPCError("NOT_FOUND"));
+		return replyError(new ORPCError("INTERNAL_SERVER_ERROR"));
+	if (state === "notFound") return replyError(new ORPCError("NOT_FOUND"));
 	if (!found) {
 		const message = `no fixture for ${path.join(".")}`;
 		recordUnanswered(message);
-		return wire.replyError(new ORPCError("NOT_IMPLEMENTED", { message }));
+		return replyError(new ORPCError("NOT_IMPLEMENTED", { message }));
 	}
 	let input: unknown;
 	try {
@@ -212,11 +253,12 @@ async function answer(
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		recordUnanswered(`the input of ${path.join(".")} is malformed: ${message}`);
-		return wire.replyError(new ORPCError("BAD_REQUEST", { message }));
+		return replyError(new ORPCError("BAD_REQUEST", { message }));
 	}
 	try {
 		const output = found.fixture(input);
-		return wire.reply(state === "empty" ? emptyOf(output) : output);
+		if (state !== "empty") return reply(output);
+		return reply(streams ? [] : emptyOf(output));
 	} catch (error) {
 		const thrown = asORPCError(error);
 		if (thrown) {
@@ -225,11 +267,11 @@ async function answer(
 					? failedInData(path, input, story.params, thrown.code)
 					: undefined;
 			if (lost) recordUnanswered(lost);
-			return wire.replyError(thrown);
+			return replyError(thrown);
 		}
 		const message = error instanceof Error ? error.message : String(error);
 		recordUnanswered(`the fixture for ${path.join(".")} threw: ${message}`);
-		return wire.replyError(new ORPCError("INTERNAL_SERVER_ERROR", { message }));
+		return replyError(new ORPCError("INTERNAL_SERVER_ERROR", { message }));
 	}
 }
 

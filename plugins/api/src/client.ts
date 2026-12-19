@@ -73,7 +73,31 @@ function isOutcome(value: unknown): value is Outcome {
 	);
 }
 
-/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome. A mutation is sent under the submission id its call's `context.submission` names, so every retry of one logical submission carries the same id; a call that names none is its own submission. */
+async function* chunksOf(
+	frames: AsyncIteratorObject<unknown, unknown, void>,
+): AsyncGenerator<unknown, void, undefined> {
+	for await (const frame of frames) {
+		if (!isOutcome(frame)) throw new OutcomeError({ status: "failed" });
+		if (frame.status !== "done") throw new OutcomeError(frame);
+		yield frame.result;
+	}
+}
+
+async function opened(
+	frames: AsyncIteratorObject<unknown, unknown, void>,
+): Promise<AsyncGenerator<unknown, void, undefined>> {
+	const first = await frames.next();
+	const outcome: unknown = first.done ? undefined : first.value;
+	if (!isOutcome(outcome)) {
+		await frames.return?.();
+		throw new OutcomeError({ status: "failed" });
+	}
+	if (outcome.status === "done") return chunksOf(frames);
+	await frames.return?.();
+	throw new OutcomeError(outcome);
+}
+
+/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome. A stream's call resolves once the server opened it, with an iterator of its chunks that throws an `OutcomeError` when the stream ends on any outcome but `done`; aborting the call's signal or calling `return()` stops it. A mutation is sent under the submission id its call's `context.submission` names, so every retry of one logical submission carries the same id; a call that names none is its own submission. */
 export function createClient<TRouter>(
 	config: ClientConfig,
 ): RouterClient<TRouter> {
@@ -107,13 +131,16 @@ export function createClient<TRouter>(
 			};
 		},
 		interceptors: [
-			async ({ next }) => {
-				const outcome = await next();
-				if (!isOutcome(outcome)) {
+			async ({ next, path }) => {
+				const answer = await next();
+				if (describe(path)?.stream) {
+					return opened(answer as AsyncIteratorObject<unknown, unknown, void>);
+				}
+				if (!isOutcome(answer)) {
 					throw new OutcomeError({ status: "unknown" });
 				}
-				if (outcome.status === "done") return outcome.result;
-				throw new OutcomeError(outcome);
+				if (answer.status === "done") return answer.result;
+				throw new OutcomeError(answer);
 			},
 		],
 		fetch: (request, init) =>

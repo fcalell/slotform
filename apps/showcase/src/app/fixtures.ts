@@ -7,6 +7,7 @@ import { dayAfter } from "./fixtures/day.ts";
 import { CHANGES, DEPLOYS, STEPS } from "./fixtures/deploys.ts";
 import { requests } from "./fixtures/requests.ts";
 import { BANDS, OWNERS, SPRINT_TASKS } from "./fixtures/sprints.ts";
+import { ANSWER } from "./lib/assistant.ts";
 
 type Day = AppRouter["usage"]["requests"]["__output"][number];
 type Member = AppRouter["members"]["list"]["__output"][number];
@@ -410,6 +411,7 @@ export default defineFixtures<AppRouter>(
 		},
 		assistant: {
 			history: () => [...turns],
+			answer: () => ANSWER.split(/(?<= )/),
 			say: (said) => {
 				turns.push({
 					...said,

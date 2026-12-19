@@ -335,33 +335,44 @@ export function read<T, E = unknown, Q = unknown>(
 	return bound(options);
 }
 
-/** A stream read whose value folds the chunks of `stream` from `initialValue` through `reducer`, written to its query as each arrives. `onDone` gets the whole value when the stream ends on its own, never after `stop` or a cancel. */
+/** A stream read whose value folds the chunks of `stream` from `initialValue` through `reducer`, written to its query as each arrives; `skipToken` leaves it idle. `onDone` gets the whole value when the stream ends on its own, never after `stop` or a cancel. An operation that streams is read through `api` instead, which builds this read. */
 export function streamRead<C, T>({
 	queryKey,
 	stream,
 	reducer,
 	initialValue,
 	onDone,
+	meta,
 }: {
 	queryKey: QueryKey;
-	stream: (signal: AbortSignal) => AsyncIterable<C>;
+	stream:
+		| ((signal: AbortSignal) => AsyncIterable<C> | Promise<AsyncIterable<C>>)
+		| SkipToken;
 	reducer: (value: T, chunk: C) => T;
 	initialValue: T;
 	onDone?: (value: T) => void;
+	meta?: UseQueryOptions<T>["meta"];
 }): StreamRead<T> {
-	const streamed = streamedQuery<C, T>({
-		streamFn: ({ signal }) => stream(signal),
-		reducer,
-		initialValue,
-	});
+	const streamed =
+		stream === skipToken
+			? skipToken
+			: streamedQuery<C, T>({
+					streamFn: ({ signal }) => stream(signal),
+					reducer,
+					initialValue,
+				});
 	return read<T>(
 		{
 			queryKey,
-			queryFn: async (context) => {
-				const value = await streamed(context);
-				if (!context.signal.aborted) onDone?.(value);
-				return value;
-			},
+			...(meta && { meta }),
+			queryFn:
+				streamed === skipToken
+					? skipToken
+					: async (context) => {
+							const value = await streamed(context);
+							if (!context.signal.aborted) onDone?.(value);
+							return value;
+						},
 			staleTime: Number.POSITIVE_INFINITY,
 			retry: false,
 		},

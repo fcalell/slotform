@@ -39,6 +39,11 @@ await create({ name });
   `query(input)` pages by cursor and a `paginated: "window"` one by window, each a `Query` of its
   rows that a collection pages (`node_modules/@slotform/query/guide/pages-and-streams.md`). The
   input drops `cursor` or `offset`.
+- A `stream: true` query's `query(input, { onDone })` is a `StreamRead` of its chunks so far,
+  opened when a view observes it: it draws as writing until the stream ends, `stop()` ends it and
+  resolves with the chunks so far, and `onDone` gets every chunk when it ends on its own. Fold the
+  chunks with `.select()` (`answer.select((words) => words.join(""))`) and hand that to a
+  `Thread`'s `reply`; see `node_modules/@slotform/query/guide/pages-and-streams.md#streams`.
 - `useMutation(mutation)` is its send: it resolves with the result once the reads it changed stand
   refreshed, or rejects with the outcome. A `Form` takes the mutation itself,
   `act={api.x.create.mutation()}`.

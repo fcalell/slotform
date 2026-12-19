@@ -10,6 +10,7 @@ import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import { type Credential, credentialOf, type Identity } from "../credential.ts";
 import {
+	type CallRequest,
 	catalogOf,
 	createExecutor,
 	type Executor,
@@ -55,7 +56,7 @@ export interface WorkerExport<
 		env: unknown,
 		ctx: unknown,
 	) => Promise<void>;
-	/** Runs an operation directly, without a request: the same exposure-free pipeline of discovery, validation, steps, authorization, projection and result validation a remote call gets, as the caller in `context` (a request context, or `jobContext()` with the job's own authority). */
+	/** Runs an operation directly, without a request: the same exposure-free pipeline of discovery, validation, steps, authorization, projection and result validation a remote call gets, as the caller in `context`; a stream's chunks are collected into its result (a request context, or `jobContext()` with the job's own authority). */
 	call<TInput, TOutput, TDecision>(
 		operation: Operation<
 			TInput,
@@ -415,18 +416,29 @@ function createAppBuilder<
 					node[segment] ??= {};
 					node = node[segment] as Record<string, unknown>;
 				}
-				node[last] = os
+				const procedure = os
 					.$context<Record<string, unknown>>()
-					.route({ method: definition.kind === "query" ? "GET" : "POST" })
-					.handler(async ({ context, input }) => {
-						const headers = context.reqHeaders as Headers;
-						return executor.execute(name, input, {
-							context,
-							via: "client",
-							revision: headers.get(SLOTFORM_REVISION_HEADER),
-							submission: headers.get(SLOTFORM_SUBMISSION_HEADER),
-						});
-					});
+					.route({ method: definition.kind === "query" ? "GET" : "POST" });
+				const requestOf = (
+					context: Record<string, unknown>,
+					signal?: AbortSignal,
+				): CallRequest => {
+					const headers = context.reqHeaders as Headers;
+					return {
+						context,
+						via: "client",
+						revision: headers.get(SLOTFORM_REVISION_HEADER),
+						submission: headers.get(SLOTFORM_SUBMISSION_HEADER),
+						...(signal ? { signal } : {}),
+					};
+				};
+				node[last] = definition.stream
+					? procedure.handler(async function* ({ context, input, signal }) {
+							yield* executor.open(name, input, requestOf(context, signal));
+						})
+					: procedure.handler(({ context, input }) =>
+							executor.execute(name, input, requestOf(context)),
+						);
 			}
 
 			const rpcHandler = new RPCHandler(wire as AnyRouter, {
