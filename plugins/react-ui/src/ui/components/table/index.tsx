@@ -185,24 +185,25 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const more = painted ? undefined : pagesOf(items$);
 	const query = more?.query as Q | undefined;
 	const total = view && windowRead ? view.total : undefined;
+	const membership = view && windowRead ? view.membership : undefined;
 	let chooser: Chooser | undefined;
 	if (choose && isPick(choose))
 		chooser = pickChooser(standing, choose.picked, choose.onPick, {
 			query,
 			total,
+			membership,
 		});
 	else if (choose)
 		chooser = idsChooser(standing, choose.chosen, choose.onChange);
 	const key = readKey(items$);
 	const last = useRef(key);
 	useEffect(() => {
-		if (
-			choose &&
-			isPick(choose) &&
-			"query" in choose.picked &&
-			!sameQuery(choose.picked.query, query)
-		)
+		if (!choose || !isPick(choose) || !("query" in choose.picked)) return;
+		const { picked } = choose;
+		if (!sameQuery(picked.query, query) || membership === undefined)
 			choose.onPick({ ids: [] });
+		else if (!view?.kept && picked.membership !== membership)
+			choose.onPick({ ...picked, membership });
 	});
 	useLayoutEffect(() => {
 		if (last.current === key) return;

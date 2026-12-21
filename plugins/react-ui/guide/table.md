@@ -88,7 +88,7 @@ function TeamSheet(props: { id: string }) {
 | --- | --- |
 | `chosen` | the ticked ids |
 | `onChange` | hears the set a tick makes: apply your rule to it and return the ruled set through `chosen` |
-| `picked`, `onPick` | in place of `chosen` and `onChange` over a paginated read: a `Picked`, the ids or the query less the ids unticked, which the head tick sets to the whole query and a mutation takes whole (`selector()` of `@slotform/api`) |
+| `picked`, `onPick` | in place of `chosen` and `onChange` over a paginated read: a `Picked`, the ids, or a window read's query less the ids unticked with the read's membership, which the head tick sets to the whole query and a mutation takes whole (`selector()` of `@slotform/api`). Over a `pages` read the head tick picks the rows loaded. When the window answers with another membership the table hands the pick back with it; a pick whose query is no longer the read's is cleared |
 | `blocked` | reads why a row cannot be ticked from its item, a short phrase under its leading cell |
 | `moved` | reads why a rule moved a row's tick, the same way |
 

@@ -1,4 +1,4 @@
-import { and, countDistinct, inArray, type SQL } from "drizzle-orm";
+import { and, inArray, type SQL } from "drizzle-orm";
 import type {
 	BaseSQLiteDatabase,
 	SQLiteColumn,
@@ -15,6 +15,7 @@ import {
 	type SortInput,
 	sortOf,
 } from "./cursor.ts";
+import { membership } from "./membership.ts";
 
 /** One thing a window orders by: a column or an SQL expression, and the way round. */
 export interface WindowOrder {
@@ -37,7 +38,7 @@ export interface WindowOptions<C = object, K extends string = string> {
 	offset?: number;
 	/** The database: `context.db`. */
 	db: BaseSQLiteDatabase<"sync" | "async", unknown, Record<string, unknown>>;
-	/** Joins the query selects the ids and the count from (it starts at `idColumn`'s table), so `where` and the order may name a joined table: `(query) => query.innerJoin(taskSearch, eq(taskSearch.rowid, tasks.seq))`. */
+	/** Joins the query selects the ids from (it starts at `idColumn`'s table), so `where` and the order may name a joined table: `(query) => query.innerJoin(taskSearch, eq(taskSearch.rowid, tasks.seq))`. */
 	join?: (query: SQLiteSelect) => SQLiteSelect;
 }
 
@@ -45,6 +46,8 @@ export interface WindowResult<T> {
 	data: T[];
 	/** Every row the filter matches: the scroller's length. */
 	total: number;
+	/** The membership of every row the filter matches, which a query selection over this read carries to the mutation that acts on it. */
+	membership: string;
 	offset: number;
 }
 
@@ -76,6 +79,19 @@ function orders<K extends string>(
 		: [options.orderBy as WindowOrder];
 }
 
+/** The distinct ids of the rows `where` matches, from `idColumn`'s table and its joins, as a select a caller may order and page. */
+export function matching(
+	options: Pick<WindowOptions, "db" | "idColumn" | "join">,
+	where: SQL | undefined,
+): SQLiteSelect {
+	const { db, idColumn, join } = options;
+	const query = db
+		.selectDistinct({ id: idColumn })
+		.from(idColumn.table as SQLiteTable)
+		.$dynamic() as SQLiteSelect;
+	return (join ? join(query) : query).where(where);
+}
+
 /** The answer of a `paginated: "window"` procedure: one page at `offset` and the filter's total, both from the one `where`, in the order `orderBy` (or the caller's `sort`) gives, then `id`. */
 export async function paginateWindow<
 	T extends { id: string },
@@ -88,49 +104,41 @@ export async function paginateWindow<
 	const limit = clampLimit(options.limit);
 	const offset = Math.max(0, Math.trunc(options.offset ?? 0));
 	const { idColumn, where, db, join } = options;
-	const table = idColumn.table as SQLiteTable;
 	const orderBy = orderSql(
 		orders(options as WindowOptions<object, K>),
 		idColumn,
 	);
 	const columns = options.columns ? { columns: options.columns } : {};
 
-	const source = (
-		fields: Record<string, SQLiteColumn | SQL>,
-		filter: SQL | undefined = where,
-	) => {
-		const query = db
-			.selectDistinct(fields)
-			.from(table)
-			.$dynamic() as SQLiteSelect;
-		return (join ? join(query) : query).where(filter);
-	};
-	const total = async (): Promise<number> => {
-		const [row] = (await source({ n: countDistinct(idColumn) })) as {
-			n: number;
-		}[];
-		return row?.n ?? 0;
+	const source = (filter: SQL | undefined = where) =>
+		matching({ db, idColumn, join }, filter);
+	const members = async () => {
+		const every = (await source()) as { id: string }[];
+		return {
+			total: every.length,
+			membership: membership(every.map((row) => row.id)),
+		};
 	};
 
 	if (offset === 0 && !join) {
-		const [data, n] = await Promise.all([
+		const [data, set] = await Promise.all([
 			queryBuilder.findMany({ ...columns, where, limit, orderBy }),
-			total(),
+			members(),
 		]);
-		return { data: data as Omit<T, keyof C>[], total: n, offset };
+		return { data: data as Omit<T, keyof C>[], ...set, offset };
 	}
 
-	const [ids, n] = await Promise.all([
+	const [ids, set] = await Promise.all([
 		(async () =>
 			(
-				(await source({ id: idColumn })
+				(await source()
 					.orderBy(...orderBy)
 					.limit(limit)
 					.offset(offset)) as { id: string }[]
 			).map((row) => row.id))(),
-		total(),
+		members(),
 	]);
-	if (ids.length === 0) return { data: [], total: n, offset };
+	if (ids.length === 0) return { data: [], ...set, offset };
 	const batches: string[][] = [];
 	for (let at = 0; at < ids.length; at += BATCH) {
 		batches.push(ids.slice(at, at + BATCH));
@@ -142,7 +150,7 @@ export async function paginateWindow<
 					...columns,
 					where: inArray(
 						idColumn,
-						source({ id: idColumn }, and(where, inArray(idColumn, batch))),
+						source(and(where, inArray(idColumn, batch))),
 					),
 				}),
 			),
@@ -153,5 +161,5 @@ export async function paginateWindow<
 		const row = byId.get(id);
 		return row ? [row] : [];
 	});
-	return { data: data as Omit<T, keyof C>[], total: n, offset };
+	return { data: data as Omit<T, keyof C>[], ...set, offset };
 }

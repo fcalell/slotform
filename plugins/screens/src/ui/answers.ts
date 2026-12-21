@@ -1,3 +1,4 @@
+import { membership } from "@slotform/api/lib/membership";
 import type { SCREEN_STATES } from "../node/screens.ts";
 
 /** A screen's state in the workbench: `data` always, and the states of its calls when a plugin answers them. */
@@ -9,14 +10,14 @@ export const isPlain = (value: unknown): value is Record<string, unknown> => {
 	return prototype === Object.prototype || prototype === null;
 };
 
-/** The empty state of an answer: lists emptied, a page's rows and total gone, every other value kept. */
+/** The empty state of an answer: lists emptied, a page's rows, total and membership gone, every other value kept. */
 export function emptyOf(value: unknown): unknown {
 	if (Array.isArray(value)) return [];
 	if (!isPlain(value)) return value;
 	if (Array.isArray(value.data) && "nextCursor" in value)
 		return { ...value, data: [], nextCursor: null };
 	if (Array.isArray(value.data) && "total" in value && "offset" in value)
-		return { ...value, data: [], total: 0 };
+		return { ...value, data: [], total: 0, membership: membership([]) };
 	const schema = value.type === "object" && isPlain(value.properties);
 	return Object.fromEntries(
 		Object.entries(value).map(([key, item]) => [

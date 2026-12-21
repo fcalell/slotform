@@ -13,6 +13,7 @@ import { Toolbar } from "@slotform/react-ui/components/toolbar";
 import { age } from "@slotform/react-ui/lib/age";
 import { navigate } from "@slotform/react-ui/lib/navigate";
 import { toast } from "@slotform/react-ui/lib/toast";
+import { reportSentence } from "@slotform/ui-core/action-bar";
 import type {
 	Act,
 	ChipMark,
@@ -20,6 +21,7 @@ import type {
 	Option,
 } from "@slotform/ui-core/descriptors";
 import { confirm } from "@slotform/ui-core/react/confirm";
+import { useWords } from "@slotform/ui-core/react/words";
 import type { Selection } from "@slotform/ui-core/read";
 import type { Tone } from "@slotform/ui-core/tokens";
 import { type ReactNode, useState } from "react";
@@ -328,7 +330,11 @@ export function DeployList() {
 	const [search, setSearch] = useState("");
 	const refresh = useRefresh();
 	const deploys = deploysPage();
+	const start = useMutation(api.deploys.start.mutation());
+	const previews = useQuery(api.deploys.previews.query()).data;
 	const removePreviews = useMutation(api.deploys.removePreviews.mutation());
+	const words = useWords();
+	const count = previews?.count ?? 0;
 	return (
 		<Pane
 			read={deploys}
@@ -339,10 +345,12 @@ export function DeployList() {
 					primary: true,
 					icon: "Plus",
 					label: "Deploy",
-					onAct: () =>
+					onAct: async () => {
+						const started = await start({ branch: "main" });
 						toast("Deploy started", {
-							act: { label: "View", onAct: act },
-						}),
+							act: { label: "View", href: `/deploys/${started.id}` },
+						});
+					},
 				},
 				{
 					key: "refresh",
@@ -357,19 +365,25 @@ export function DeployList() {
 				{
 					label: "Delete all previews",
 					destructive: true,
-					onAct: () =>
-						confirm({
-							title: "Delete all previews?",
-							sentence: "Their URLs go offline. Production deploys stay.",
-							act: {
-								label: "Delete previews",
-								destructive: true,
-								onAct: async () => {
-									await removePreviews();
-									toast("Previews deleted");
-								},
+					blocked:
+						previews && count === 0 ? "No preview deploy is up." : undefined,
+					subject: previews?.membership,
+					confirm: {
+						title:
+							count === 1 ? "Delete 1 preview?" : `Delete ${count} previews?`,
+						sentence: "Their URLs go offline. Production deploys stay.",
+					},
+					onAct: async () => {
+						if (!previews) return;
+						const report = await removePreviews({
+							previews: {
+								query: {},
+								except: [],
+								membership: previews.membership,
 							},
-						}),
+						});
+						toast(reportSentence(words, report) ?? "Previews deleted");
+					},
 				},
 			]}
 		>

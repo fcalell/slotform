@@ -311,6 +311,7 @@ export function useWindow(
 			state
 				? {
 						total: state.total,
+						membership: state.membership,
 						size: state.size,
 						rows: rowsOf(state),
 						kept,

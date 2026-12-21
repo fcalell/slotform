@@ -88,7 +88,7 @@ export interface TableChoice<T> extends ChoiceRegions<T> {
 
 /** The rows a table ticks over a paginated read, controlled. */
 export interface TablePick<T, Q = unknown> extends ChoiceRegions<T> {
-	/** The ids, or the query less the ids unticked, which a mutation takes whole. */
+	/** The ids, or a window read's query less the ids unticked, with the membership it was made over, which a mutation takes whole. When the read answers with another membership the table hands the pick back with it, so a confirmation bound to the pick is withdrawn; a pick over a read with no membership is cleared. */
 	picked: Picked<Q>;
 	/** Hears the pick the viewer's tick makes. */
 	onPick: (picked: Picked<Q>) => void;

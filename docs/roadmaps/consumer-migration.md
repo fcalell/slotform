@@ -185,7 +185,7 @@ name.
 | `@slotform/api/listen` | `listenQueries` | `@slotform/query/listen` | same |
 | `@slotform/api/preload` | `preload` | `@slotform/query/preload` | same |
 | `@slotform/api/types` | `ProcedureCall`, `InputOf`, `OutputOf` | `@slotform/ui-core/form` | same |
-| `@slotform/api/lib/selection` | `selectionWhere` | `@slotform/api/lib/chosen` | `chosenWhere` |
+| `@slotform/api/lib/selection` | `selectionWhere` | `@slotform/api/lib/chosen` | `chosen` with `sqlMembers`, then `eachMember` |
 
 `read` changed shape. ui-core's `Query` has a `key: string` (its query's hash) and `options`
 (`ReadOptions`, TanStack's query options), so code that reads `someRead.options.queryKey` keeps

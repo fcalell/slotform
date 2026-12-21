@@ -58,7 +58,7 @@ goes by its method: a GET follows the state, and a POST answers its fixture in e
 | data | The fixture's value |
 | loading | No answer, so the story stays waiting |
 | error | A server error |
-| empty | The fixture's value with no items: an array becomes `[]`, a `{ data, nextCursor }` page keeps its envelope with no rows, a `{ data, total, offset }` page has `data: []` and `total: 0`, and any other object (a record) is walked with every array in it emptied to `[]`, the rest kept; a JSON Schema object schema (`type: "object"` and an object `properties`) also has its `properties` emptied to `{}`, so a stored schema's fields list is empty |
+| empty | The fixture's value with no items: an array becomes `[]`, a `{ data, nextCursor }` page keeps its envelope with no rows, a `{ data, total, membership, offset }` page has `data: []`, `total: 0` and the membership of no rows, and any other object (a record) is walked with every array in it emptied to `[]`, the rest kept; a JSON Schema object schema (`type: "object"` and an object `properties`) also has its `properties` emptied to `{}`, so a stored schema's fields list is empty |
 | not found | A `NOT_FOUND` error, which `isNotFound(error)` from `@slotform/api/client` tests |
 
 ## Routes
