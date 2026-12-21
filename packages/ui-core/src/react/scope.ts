@@ -3,16 +3,11 @@ import {
 	createElement,
 	type ReactNode,
 	use,
-	useLayoutEffect,
-	useMemo,
 	useState,
 } from "react";
-import { registerScope, releaseScope, type ScopeIds } from "../scope.ts";
+import type { ScopeIds } from "../scope.ts";
 
-const ScopeContext = createContext<{ ids: ScopeIds; depth: number }>({
-	ids: {},
-	depth: 0,
-});
+const ScopeContext = createContext<ScopeIds>(Object.freeze({}));
 
 function sameIds(a: ScopeIds, b: ScopeIds): boolean {
 	const keys = Object.keys(a);
@@ -22,20 +17,16 @@ function sameIds(a: ScopeIds, b: ScopeIds): boolean {
 	);
 }
 
+/** Supplies its ids, joined to the outer boundary's, to the tree under it, where `useScopeIds` reads them: sibling boundaries never share a scope. */
 export function ScopeBoundary(props: { ids: ScopeIds; children?: ReactNode }) {
 	const outer = use(ScopeContext);
-	const merged = { ...outer.ids, ...props.ids };
-	const [ids, setIds] = useState(merged);
-	if (!sameIds(ids, merged)) setIds(merged);
-	const depth = outer.depth + 1;
-	const [shown, setShown] = useState<ScopeIds>();
-	useLayoutEffect(() => {
-		registerScope(ids, depth);
-		setShown(ids);
-		return () => releaseScope(ids, outer.ids, outer.depth);
-	}, [ids, depth, outer.ids, outer.depth]);
-	const value = useMemo(() => ({ ids, depth }), [ids, depth]);
-	return shown === ids
-		? createElement(ScopeContext, { value }, props.children)
-		: null;
+	const merged = { ...outer, ...props.ids };
+	const [ids, setIds] = useState<ScopeIds>(() => Object.freeze(merged));
+	if (!sameIds(ids, merged)) setIds(Object.freeze(merged));
+	return createElement(ScopeContext, { value: ids }, props.children);
+}
+
+/** The ids of the nearest `ScopeBoundary` joined to every boundary around it; none outside a boundary. */
+export function useScopeIds(): ScopeIds {
+	return use(ScopeContext);
 }

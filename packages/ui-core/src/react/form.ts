@@ -43,11 +43,11 @@ import {
 } from "../form.ts";
 import { groupsOf, isGrouped, type PickOptions } from "../pick.ts";
 import { type Datum, isSelection, type Selection } from "../read.ts";
-import { registeredScope } from "../scope.ts";
 import type { ActPlatform } from "./acts.ts";
 import { failedSentence } from "./failed.ts";
 import { usePort } from "./port.ts";
 import { useSelections } from "./read.ts";
+import { useScopeIds } from "./scope.ts";
 import { useWords } from "./words.ts";
 
 type Edits = Readonly<Record<string, Held>>;
@@ -251,7 +251,7 @@ export function useFormModel<P extends Mutation, A, E = never>(
 	};
 	const clear = () => startOver(new Set());
 	const can = props?.can;
-	const organizationId = registeredScope().organizationId;
+	const organizationId = useScopeIds().organizationId;
 	const may = can && port.may(organizationId, can);
 	const mayHere = may
 		? may.select((yes) => (yes ? (true as const) : words.denied))

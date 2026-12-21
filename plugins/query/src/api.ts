@@ -79,11 +79,12 @@ export interface Sent {
 	submission: string;
 }
 
-/** A mutation's options' `meta`: what it declares it writes, the input fields naming the records it changes, and its scope key, which the cache reads to refresh what it changed. */
+/** A mutation's options' `meta`: what it declares it writes, the input fields naming the records it changes, its scope key, which the cache reads to refresh what it changed, and the ids of the scope it was made in, which its send fills the key from. */
 export interface WritesMeta {
 	writes: readonly string[];
 	records: Readonly<Record<string, string>>;
 	scope: string | null;
+	ids: ScopeIds;
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -110,7 +111,7 @@ function queryOf(
 	name: string,
 	descriptor: OperationDescriptor,
 	call: Call,
-	ids: () => ScopeIds,
+	ids: ScopeIds,
 	lenient: boolean,
 	given: unknown,
 	onDone?: (chunks: unknown[]) => void,
@@ -118,7 +119,7 @@ function queryOf(
 	const waiting = given === skipToken;
 	const input = waiting
 		? undefined
-		: mergeScope(ids(), given, name, descriptor.scope, lenient);
+		: mergeScope(ids, given, name, descriptor.scope, lenient);
 	const scopeId =
 		descriptor.scope && isPlainObject(input)
 			? input[descriptor.scope]
@@ -207,6 +208,7 @@ function mutationOf(
 	name: string,
 	descriptor: OperationDescriptor,
 	call: Call,
+	ids: ScopeIds,
 ): Mutation<unknown, unknown> {
 	return {
 		kind: "mutation",
@@ -219,6 +221,7 @@ function mutationOf(
 				writes: descriptor.writes,
 				records: descriptor.records,
 				scope: descriptor.scope,
+				ids,
 			} satisfies WritesMeta,
 		},
 	};
@@ -227,7 +230,7 @@ function mutationOf(
 function nodeAt(
 	client: unknown,
 	schema: Readonly<Record<string, OperationDescriptor>>,
-	ids: () => ScopeIds,
+	ids: ScopeIds,
 	lenient: boolean,
 	path: readonly string[],
 ): object {
@@ -261,7 +264,7 @@ function nodeAt(
 						);
 				}
 				if (descriptor?.kind === "mutation" && key === "mutation") {
-					return () => mutationOf(name, descriptor, call);
+					return () => mutationOf(name, descriptor, call, ids);
 				}
 				return nodeAt(client, schema, ids, lenient, [...path, key]);
 			},
@@ -269,11 +272,11 @@ function nodeAt(
 	);
 }
 
-/** The client's operations bound to the scope `ids` answers when a query is made; `lenient` lets an operation whose scope `ids` lacks pass without it (a route loader's fixed scope). */
+/** The client's operations bound to the scope `ids`; `lenient` lets an operation whose scope `ids` lacks pass without it (a route loader's fixed scope). */
 export function apiOf<T>(
 	client: unknown,
 	schema: Readonly<Record<string, OperationDescriptor>>,
-	ids: () => ScopeIds,
+	ids: ScopeIds,
 	lenient = false,
 ): Api<T> {
 	return nodeAt(client, schema, ids, lenient, []) as Api<T>;

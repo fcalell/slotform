@@ -53,18 +53,20 @@ await create({ name });
 ## Scope
 
 An operation with a `scope` takes the scope's id in its input (`organizationId`, `projectId`), and
-the route's boundary supplies it: `ScopeBoundary` from `@slotform/ui-core/react/scope` registers
-the ids the layout resolved from the URL slug, and every query and send under it whose operation
-names that key gets the id (an explicit id wins). The query's identity carries the id, so two
-organizations' `projects.list` never share an answer, and a screen under the boundary writes no id.
+the route's boundary supplies it: `ScopeBoundary` from `@slotform/ui-core/react/scope` hands the
+ids the layout resolved from the URL slug to the tree under it, and a screen under it makes its calls
+on `const scopedApi = useScoped(api)` from `@slotform/query/tanstack-query`. Every query and send
+made there whose operation names that key gets the id (an explicit id wins). The query's identity
+carries the id, so two organizations' `projects.list` never share an answer, sibling boundaries
+never share a scope, and a send carries the scope it was made under even when the screen moved to
+another before it was submitted.
 
 A boundary under another extends the outer ids (a project's `{ projectId }` joins the
 organization's `{ organizationId }`). A call that names another scope passes its id.
 
 A route `loader` runs before the boundary renders, so it names the ids it resolved, in the input or
-once with `scoped(api, { organizationId })` from `@slotform/query/tanstack-query`. A query or a
-send of a scoped operation with no registered scope and no id throws before any request, naming the
-operation and the key.
+once with `scoped(api, { organizationId })`. A query or a send of a scoped operation made on the
+bare `api` with no id throws before any request, naming the operation and the key.
 
 ## Not found
 

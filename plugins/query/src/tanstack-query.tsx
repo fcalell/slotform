@@ -57,17 +57,14 @@ import {
 	type Sending,
 } from "@slotform/ui-core/react/port";
 import { useQuery as useQueryState } from "@slotform/ui-core/react/read";
+import { useScopeIds } from "@slotform/ui-core/react/scope";
 import type {
 	Observed,
 	Query,
 	ReadAnswer,
 	WindowState,
 } from "@slotform/ui-core/read";
-import {
-	mergeScope,
-	registeredScope,
-	type ScopeIds,
-} from "@slotform/ui-core/scope";
+import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
 import {
 	hashKey,
 	keepPreviousData,
@@ -172,12 +169,16 @@ export function createQueryClient(config?: QueryClientConfig): QueryClient {
 
 const clients = new WeakMap<object, unknown>();
 
-/** The app's operations, `api`: `api.x.y.query(input)` and `api.x.y.mutation()`, bound to the route's scope, over a client of the app's RPC endpoint that `config` describes. */
+const NO_SCOPE: ScopeIds = Object.freeze({});
+
+const bound = new WeakMap<ScopeIds, WeakMap<object, object>>();
+
+/** The app's operations, `api`: `api.x.y.query(input)` and `api.x.y.mutation()`, over a client of the app's RPC endpoint that `config` describes. A scoped operation takes its id in the input, or is called on `useScoped(api)` under a `ScopeBoundary`. */
 export function createApi<TRouter>(
 	config: Omit<ClientConfig, "schema"> = {},
 ): Api<TRouter> {
 	const client = createClient<TRouter>({ ...config, schema: SCHEMA });
-	const api = apiOf<TRouter>(client, SCHEMA, registeredScope);
+	const api = apiOf<TRouter>(client, SCHEMA, NO_SCOPE);
 	clients.set(api, client);
 	return api;
 }
@@ -188,7 +189,27 @@ export function scoped<A extends object>(api: A, scope: ScopeIds): A {
 	if (client === undefined) {
 		throw new Error("scoped: pass the `api` createApi made");
 	}
-	return apiOf(client, SCHEMA, () => scope, true) as A;
+	return apiOf(client, SCHEMA, scope, true) as A;
+}
+
+/** `api` bound to the ids of the nearest `ScopeBoundary`: its queries and sends carry the scope they were made in, so sibling boundaries never share one and a send never takes a scope it was not made under. A scoped operation called outside every boundary throws before any request. */
+export function useScoped<A extends object>(api: A): A {
+	const ids = useScopeIds();
+	const client = clients.get(api);
+	if (client === undefined) {
+		throw new Error("useScoped: pass the `api` createApi made");
+	}
+	let byApi = bound.get(ids);
+	if (byApi === undefined) {
+		byApi = new WeakMap();
+		bound.set(ids, byApi);
+	}
+	let made = byApi.get(api);
+	if (made === undefined) {
+		made = apiOf(client, SCHEMA, ids);
+		byApi.set(api, made);
+	}
+	return made as A;
 }
 
 const NO_MUTATION: Mutation = {
@@ -227,7 +248,10 @@ function sender(client: QueryClient): Sender {
 	const open = new Map<string, string>();
 	return async (mutation, given, mutate) => {
 		const scope = SCHEMA[mutation.path]?.scope ?? null;
-		const input = mergeScope(registeredScope(), given, mutation.path, scope);
+		const ids =
+			(mutation.options as { meta?: Partial<WritesMeta> }).meta?.ids ??
+			NO_SCOPE;
+		const input = mergeScope(ids, given, mutation.path, scope);
 		const hash = hashKey([mutation.path, input]);
 		const submission = open.get(hash) ?? crypto.randomUUID();
 		open.set(hash, submission);

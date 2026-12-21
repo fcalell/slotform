@@ -177,7 +177,7 @@ name.
 | `@slotform/api/acts` | `Issue`, `isThenable`, `drew`, `Unreached` | `@slotform/ui-core/acts` | same |
 | `@slotform/api/acts` | `RunState`, `startRun`, `holdSave` | `@slotform/ui-core/acts` | `AttemptState`, `startAttempt`, `keepSave` |
 | `@slotform/api/acts` | `issues`, `refusal`, `retries`, `heldAct`, `watchActs`, `Reach`, `guardReach` | `@slotform/query/acts` | same |
-| `@slotform/api/scope` | `ScopeIds`, `ScopeSchema`, `registerScope`, `releaseScope`, `registeredScope`, `mergeScope` | `@slotform/ui-core/scope` | same |
+| `@slotform/api/scope` | `ScopeIds`, `ScopeSchema`, `mergeScope` (the registration is gone: calls under a boundary go through `useScoped(api)`) | `@slotform/ui-core/scope` | same |
 | `@slotform/api/scope` | `withScope`, `scoped` | `@slotform/query/scope` | same |
 | `@slotform/api/ability-client` | `ability`, `composeAbility`, `orgRules`, `PackedRulesLike` | `@slotform/query/ability-client` | same |
 | `@slotform/api/ability-client` | `registerApiClient`, `getRegisteredApiClient` | `@slotform/api/client` | same |
@@ -367,9 +367,8 @@ Each bullet is what the consumer does.
 - Mount the binding: `query()` in `slotform.config.ts` provides the `QueryProvider` that carries the
   query client and the read port. A component tree that renders a read hook outside it (a portal drawn outside the
   providers) wraps its content in `PortProvider` from `@slotform/ui-core/react/port`.
-- `ScopeBoundary` registers its ids in a layout effect and renders its children once they are
-  committed, and a change in the ids' values remounts the subtree. Any state held under a boundary
-  resets when the scope changes; keep state that must survive above it.
+- `ScopeBoundary` supplies its ids through context, and a screen under it calls `useScoped(api)`:
+  sibling boundaries never share a scope, and a send keeps the scope it was made under.
 - `useDraft`'s `failed` is required. Pass it where it was omitted.
 - `scoped(...).x.window()` no longer throws, and a 4xx with a blank message toasts the generic
   sentence. Delete workarounds for either.
