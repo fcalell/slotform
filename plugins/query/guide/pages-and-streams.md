@@ -59,6 +59,13 @@ confirmation bound to the pick is withdrawn. See `selector()` in `@slotform/api`
 (`node_modules/@slotform/api/guide/utilities.md`).
 `useWindow(read)` (`@slotform/ui-core/react/read`) is what the `Table` builds on; reach for it only for a collection of your own.
 
+### Numbered pages
+
+`<Table items={api.x.list.query(input)} navigation="pages" />` walks a window read by numbered pages
+instead of scrolling: the URL's `page` and `size` choose the page (`size` defaults to the
+read's own page), the table loads the window pages that cover it, and a pager under the rows
+links each page, so a page is an address to share. A page past the last shows the last.
+
 ## Streams
 
 A read that stays fetching while it writes is `kind: "stream"`: fetching with data is writing,
