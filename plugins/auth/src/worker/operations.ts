@@ -142,8 +142,8 @@ async function callAuth<R>(
 	}
 }
 
-/** Invites `email` to `organizationId` as the operation's caller (a member's session or an agent's grant), then runs `write` with the invitation and cancels it when `write` throws; Better Auth's checks apply and a refusal is a `RefusalError`, as `auth.organization.invitations.create` answers it. */
-export function inviteMember(
+/** Invites `email` to `organizationId` as the operation's caller (a member's session or an agent's grant), then runs `write` with the invitation and cancels it when `write` throws; the invitation mail goes out only once `write` succeeded. Better Auth's checks apply and a refusal is a `RefusalError`, as `auth.organization.invitations.create` answers it. */
+export async function inviteMember(
 	context: CallContext & {
 		auth: { api: InvitationApi };
 		user: Caller["user"];
@@ -153,7 +153,8 @@ export function inviteMember(
 	write: (invitation: Invitation) => Promise<unknown>,
 ): Promise<Invitation> {
 	const { api } = context.auth;
-	return asCaller(
+	const deliveries: (() => unknown)[] = [];
+	const invitation = await asCaller(
 		{ user: context.user, session: context.session },
 		async () => {
 			const invitation = await callAuth<Invitation>(context, (options) =>
@@ -172,7 +173,10 @@ export function inviteMember(
 			}
 			return invitation;
 		},
+		deliveries,
 	);
+	for (const send of deliveries) await send();
+	return invitation;
 }
 
 async function limitEmail(
