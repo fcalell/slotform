@@ -244,7 +244,16 @@ export function link(
 		doc.setIn(["overrides", name], spec);
 	}
 	writeFileSync(yamlPath, String(doc));
-	pnpmInstall(root, [], env);
+	try {
+		pnpmInstall(root, [], env);
+	} catch (error) {
+		restoreOriginals(root, record);
+		rmSync(linkBackup(root), { recursive: true, force: true });
+		throw new SlotformError(
+			`Installing the linked packages failed (${error instanceof Error ? error.message : String(error)}). The manifests, workspace file and lockfile are back as they were before any link; run \`pnpm install\` to match node_modules to them, fix the cause and link again.`,
+			"LINK_FAILED",
+		);
+	}
 	for (const path of files) {
 		const entry = record.files[relative(root, path)];
 		const bytes = readBytes(path);
@@ -257,6 +266,14 @@ export function link(
 	);
 }
 
+function restoreOriginals(root: string, record: LinkRecord): void {
+	for (const [rel, entry] of Object.entries(record.files)) {
+		const path = join(root, rel);
+		if (entry.original === null) rmSync(path, { force: true });
+		else writeFileSync(path, Buffer.from(entry.original, "base64"));
+	}
+}
+
 export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	const root = installRoot(cwd, env);
 	const projects = projectsOf(root, env);
@@ -265,11 +282,7 @@ export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	}
 	const record = readRecord(root);
 	assertUntouched(root, record);
-	for (const [rel, entry] of Object.entries(record.files)) {
-		const path = join(root, rel);
-		if (entry.original === null) rmSync(path, { force: true });
-		else writeFileSync(path, Buffer.from(entry.original, "base64"));
-	}
+	restoreOriginals(root, record);
 	try {
 		pnpmInstall(root, ["--frozen-lockfile"], env);
 	} catch (error) {

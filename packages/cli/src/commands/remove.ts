@@ -193,7 +193,13 @@ export async function remove(
 		].join("\n"),
 		"Plan",
 	);
-	if (!options.yes && process.stdin.isTTY === true) {
+	if (!options.yes) {
+		if (process.stdin.isTTY !== true) {
+			throw new SlotformError(
+				`Removing ${removed.map((p) => p.name).join(", ")} deletes its generated files and uninstalls packages; pass --yes to remove without a terminal.`,
+				"CONFIRMATION_REQUIRED",
+			);
+		}
 		if (!(await confirm("Apply this change?"))) throw new CancelledError();
 	}
 
