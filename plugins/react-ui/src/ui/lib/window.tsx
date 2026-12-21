@@ -79,7 +79,7 @@ function gapOf(box: HTMLElement, horizontal: boolean): number {
 	return Number.parseFloat(horizontal ? style.columnGap : style.rowGap) || 0;
 }
 
-/** The rows of a long collection, drawn only near the scroller's view: TanStack Virtual places and ranges them, the mounted rows stand in the host's box between spacers that hold the room of the rest. */
+/** The rows of a long collection, drawn only near the scroller's view: TanStack Virtual places and ranges them, the mounted rows stand in the host's box between spacers that hold the room of the rest. An `opening` row is held at its offset while rows around it settle, until a scroll lands where the window did not put it. */
 export function Window({
 	count,
 	keyOf,
@@ -103,6 +103,7 @@ export function Window({
 	const [shape, setShape] = useState<{ gap: number; size: number }>();
 	const { gap, size } = shape ?? { gap: 0, size: estimate() };
 	const applied = useRef(0);
+	const landed = useRef<number>(undefined);
 	const sync = useRef<() => void>(undefined);
 	const heard = useRef(false);
 	const extentOf = (node: Element | undefined) => {
@@ -182,6 +183,7 @@ export function Window({
 			element.scrollTo(
 				horizontal ? { left: to, behavior } : { top: to, behavior },
 			);
+			landed.current = horizontal ? element.scrollLeft : element.scrollTop;
 		},
 	});
 	const placed = on
@@ -214,27 +216,58 @@ export function Window({
 	}, [shape, virtualizer]);
 
 	const [opens] = useState(opening);
-	const started = useRef(false);
+	const anchor = useRef(opens);
+	const hold = useRef<() => void>(undefined);
 	useLayoutEffect(() => {
-		if (!opens || !scroller || (on && !shape) || started.current) return;
-		started.current = true;
-		const element = scroll?.holder.current;
-		if (!element) return;
-		const side = horizontal ? "left" : "top";
-		let moved: number;
-		if (on) {
-			const at = virtualizer.getOffsetForIndex(opens.index, "start");
-			if (!at) return;
-			moved = at[0] - into(element, box.current, horizontal) + opens.offset;
-		} else {
-			const at = box.current?.children[opens.index];
-			if (!at) return;
-			moved =
-				at.getBoundingClientRect()[side] -
-				element.getBoundingClientRect()[side] +
-				opens.offset;
-		}
-		element.scrollBy({ [side]: moved });
+		hold.current = () => {
+			const target = anchor.current;
+			const element = scroll?.holder.current;
+			if (!target || !element || (on && !shape)) return;
+			const side = horizontal ? "left" : "top";
+			const slot = on
+				? drawn.current.findIndex(
+						(entry) => "row" in entry && entry.row === target.index,
+					)
+				: target.index;
+			const node = slot < 0 ? undefined : box.current?.children[slot];
+			let moved: number;
+			if (node) {
+				moved =
+					node.getBoundingClientRect()[side] -
+					element.getBoundingClientRect()[side] +
+					target.offset;
+			} else {
+				const at = on && virtualizer.getOffsetForIndex(target.index, "start");
+				if (!at) return;
+				moved = at[0] - into(element, box.current, horizontal) + target.offset;
+			}
+			if (Math.abs(moved) >= 0.5) {
+				element.scrollBy({ [side]: moved, behavior: "instant" });
+			}
+			landed.current = horizontal ? element.scrollLeft : element.scrollTop;
+		};
+		hold.current();
+	});
+	useEffect(() => {
+		const element = scroller;
+		const content = box.current;
+		if (!element || !content || !anchor.current) return;
+		const release = () => {
+			const now = horizontal ? element.scrollLeft : element.scrollTop;
+			if (Math.abs(now - (landed.current ?? now)) > 1) {
+				anchor.current = undefined;
+				rows.disconnect();
+				element.removeEventListener("scroll", release);
+			}
+		};
+		const rows = new ResizeObserver(() => hold.current?.());
+		rows.observe(content);
+		for (const child of content.children) rows.observe(child);
+		element.addEventListener("scroll", release, { passive: true });
+		return () => {
+			rows.disconnect();
+			element.removeEventListener("scroll", release);
+		};
 	});
 
 	const watch = useRef<ResizeObserver | null>(null);
@@ -271,6 +304,7 @@ export function Window({
 					virtualizer.resizeItem(index, extentOf(entry.target));
 				}
 			}
+			hold.current?.();
 		});
 		watch.current.disconnect();
 		for (const node of rowsAt.keys()) watch.current.observe(node);

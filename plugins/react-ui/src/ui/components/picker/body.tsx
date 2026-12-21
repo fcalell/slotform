@@ -183,7 +183,7 @@ interface BodyProps<V extends string | null> {
 	};
 }
 
-/** The pick of one option or several over the options its host reads: the host's trigger opens them in a popover where the viewport is wide and in a sheet where it is narrow (`useRaised`), a search leading a long list. Crossing the floor while open keeps the list open, its query, its highlighted option and the focus. */
+/** The pick of one option or several over the options its host reads: the host's trigger opens them in a popover where the viewport is wide and in a sheet where it is narrow (`useRaised`), a search leading a long list. Crossing the floor while open keeps the list open, its query and the focus. */
 export function PickBody<V extends string | null>(props: BodyProps<V>) {
 	const { label, act, draft, listed, line } = props;
 	const { drawn: waiting, retry } = listed;
@@ -659,6 +659,7 @@ function PickCombobox<V extends string | null>(
 		index: number;
 		reveal: boolean;
 	}>();
+	const [query, setQuery] = useState("");
 	const input = useRef<HTMLInputElement>(null);
 	const typing = useRef(false);
 	const setOpen = (next: boolean) => {
@@ -764,9 +765,10 @@ function PickCombobox<V extends string | null>(
 					props.several.onChange((next as Option<V>[]).map((one) => one.value));
 				else if (next) props.pick((next as Option<V>).value);
 			}}
-			onInputValueChange={(_, details) => {
+			inputValue={query}
+			onInputValueChange={(next, details) => {
 				if (props.several && details.isItemPress) details.cancel();
-				if (details.reason === "input-clear" && props.open) details.cancel();
+				else setQuery(next);
 			}}
 			open={props.open}
 			onOpenChange={setOpen}
