@@ -25,7 +25,7 @@ export const KNOB_DEFAULTS: {
 	hue: { accent: 264 },
 	radius: 6,
 	size: 13,
-	fonts: { sans: "IBM Plex Sans", mono: "IBM Plex Mono" },
+	fonts: { sans: "Plus Jakarta Sans", mono: "IBM Plex Mono" },
 };
 
 export const SIZE_MIN = 12;
