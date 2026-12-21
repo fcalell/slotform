@@ -35,6 +35,7 @@ export interface WorkerPayload {
 	queue: { identifier: string } | null;
 	scheduled: { identifier: string } | null;
 	policy: { identifier: string } | null;
+	provided: { identifier: string } | null;
 	callbacks: Record<string, CallbackSpec>;
 }
 

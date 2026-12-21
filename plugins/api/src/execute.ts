@@ -8,6 +8,7 @@ import {
 	type OperationInfo,
 	type OperationPolicy,
 	type Outcome,
+	type ProvidedOperations,
 	type Refusal,
 	RefusalError,
 	type Via,
@@ -209,6 +210,8 @@ export interface CallRequest {
 
 export interface Executor {
 	readonly catalog: Catalog;
+	/** The definition `name` names now: a route's, or one the app provides at run time; null when neither serves it. */
+	definition(name: string): OperationDefinition | null;
 	/** The description of `name` this executor serves, with the policy's decision; null when it has none. */
 	describe(name: string): OperationDescriptor | null;
 	/** The revision a submission to `name` must carry. */
@@ -233,37 +236,94 @@ export interface Executor {
 export function createExecutor(
 	catalog: Catalog,
 	policy: OperationPolicy | null,
+	provided: ProvidedOperations | null = null,
 ): Executor {
 	const policyDecision = policy?.decision ?? null;
-	const descriptors = new Map<string, OperationDescriptor | null>();
+	const descriptors = new WeakMap<
+		OperationDefinition,
+		OperationDescriptor | null
+	>();
 	const names = new Map<OperationDefinition, string>();
 	for (const [name, definition] of catalog) names.set(definition, name);
 
-	const describe = (name: string): OperationDescriptor | null => {
-		if (!descriptors.has(name)) {
-			const definition = catalog.get(name);
+	const described = (
+		definition: OperationDefinition,
+	): OperationDescriptor | null => {
+		if (!descriptors.has(definition)) {
 			let descriptor: OperationDescriptor | null = null;
-			if (definition) {
-				try {
-					descriptor = descriptorOf(definition, policyDecision);
-				} catch {
-					descriptor = null;
-				}
+			try {
+				descriptor = descriptorOf(definition, policyDecision);
+			} catch {
+				descriptor = null;
 			}
-			descriptors.set(name, descriptor);
+			descriptors.set(definition, descriptor);
 		}
-		return descriptors.get(name) ?? null;
+		return descriptors.get(definition) ?? null;
 	};
 
 	for (const [name, definition] of catalog) {
 		if (Object.keys(definition.expose).length === 0) continue;
 		try {
-			descriptors.set(name, descriptorOf(definition, policyDecision));
+			descriptors.set(definition, descriptorOf(definition, policyDecision));
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			throw new Error(`${name}: an exposed operation ${reason}`);
 		}
 	}
+
+	const reported = new Set<string>();
+	const servable = (
+		name: string,
+		node: unknown,
+	): OperationDefinition | undefined => {
+		const definition = definitionOf(node);
+		const problems = catalog.has(name)
+			? ["a route's operation holds this name"]
+			: !definition
+				? ["not an operation; define it with query(...) or mutation(...)"]
+				: [
+						...definition.problems,
+						...(definition.expose.client === true
+							? [
+									"the client's wire is generated, so it cannot be exposed there",
+								]
+							: []),
+						...(described(definition) === null
+							? ["its input, result or decision has no JSON Schema form"]
+							: []),
+					];
+		if (problems.length === 0) return definition ?? undefined;
+		const report = `${name}: ${problems.join("; ")}`;
+		if (!reported.has(report)) {
+			reported.add(report);
+			console.error(`[api] the provided operation ${report}`);
+		}
+		return undefined;
+	};
+
+	const definitionNamed = (name: string): OperationDefinition | undefined => {
+		const own = catalog.get(name);
+		if (own || !provided) return own;
+		const operations = provided.operations();
+		return Object.hasOwn(operations, name)
+			? servable(name, operations[name])
+			: undefined;
+	};
+
+	const everyDefinition = (): Array<[string, OperationDefinition]> => {
+		const all = [...catalog];
+		if (!provided) return all;
+		for (const [name, node] of Object.entries(provided.operations())) {
+			const definition = servable(name, node);
+			if (definition) all.push([name, definition]);
+		}
+		return all;
+	};
+
+	const describe = (name: string): OperationDescriptor | null => {
+		const definition = definitionNamed(name);
+		return definition ? described(definition) : null;
+	};
 
 	const discoverable = async (
 		name: string,
@@ -304,7 +364,7 @@ export function createExecutor(
 		if (!(await discoverable(name, definition, context, via))) {
 			return { outcome: refusal("unknown", UNKNOWN_OPERATION) };
 		}
-		const expected = describe(name)?.revision ?? null;
+		const expected = described(definition)?.revision ?? null;
 		const given = request.revision ?? null;
 		const mustMatch = definition.kind === "mutation" && via === "client";
 		if ((given !== null || mustMatch) && given !== expected) {
@@ -521,6 +581,7 @@ export function createExecutor(
 
 	return {
 		catalog,
+		definition: (name) => definitionNamed(name) ?? null,
 		describe,
 		revision: (name) => describe(name)?.revision ?? null,
 		async discover(context, via) {
@@ -535,7 +596,7 @@ export function createExecutor(
 				}
 				return known;
 			};
-			for (const [name, definition] of catalog) {
+			for (const [name, definition] of everyDefinition()) {
 				if (!exposedTo(definition, via)) continue;
 				let caller = context;
 				try {
@@ -547,13 +608,13 @@ export function createExecutor(
 				} catch {
 					continue;
 				}
-				const descriptor = describe(name);
+				const descriptor = described(definition);
 				if (descriptor) found.push({ name, descriptor });
 			}
 			return found;
 		},
 		async execute(name, input, request) {
-			const definition = catalog.get(name);
+			const definition = definitionNamed(name);
 			if (!definition || !exposedTo(definition, request.via)) {
 				return refusal("unknown", UNKNOWN_OPERATION);
 			}
@@ -567,7 +628,7 @@ export function createExecutor(
 			}
 		},
 		async *open(name, input, request) {
-			const definition = catalog.get(name);
+			const definition = definitionNamed(name);
 			if (!definition?.stream || !exposedTo(definition, request.via)) {
 				yield refusal("unknown", UNKNOWN_OPERATION);
 				return;

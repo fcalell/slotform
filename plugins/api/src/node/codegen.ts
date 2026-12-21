@@ -91,6 +91,12 @@ export function aggregateWorker(payload: WorkerPayload): string {
 			value: { kind: "identifier", name: payload.policy.identifier },
 		});
 	}
+	if (payload.provided) {
+		mount.push({
+			key: "provided",
+			value: { kind: "identifier", name: payload.provided.identifier },
+		});
+	}
 	if (payload.scheduled) {
 		mount.push({
 			key: "scheduled",

@@ -214,3 +214,14 @@ export interface OperationSchemas {
 	readonly output: z.ZodType | null;
 	readonly decision: z.ZodType | null;
 }
+
+/** What `src/worker/provided.ts` default-exports: the operations an app defines while it runs, such as the verbs an installed extension adds. `operations()` answers those defined now, by dotted name, each made with `query(...)` or `mutation(...)` as a route's is, and each runs through the same pipeline: discovery, input validation, steps, authorization, the handler, projection and result validation, on MCP and direct calls. A name the routes hold stays the routes', and one exposed to the client, whose wire is generated, is not served. */
+export interface ProvidedOperations {
+	operations(): Readonly<Record<string, unknown>>;
+}
+
+export function defineProvided(
+	provided: ProvidedOperations,
+): ProvidedOperations {
+	return provided;
+}

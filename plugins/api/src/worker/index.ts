@@ -19,7 +19,11 @@ import {
 import { isLocalOrigin } from "../lib/local-origin.ts";
 import type { McpDefinition } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
-import type { OperationPolicy, Outcome } from "../operation.ts";
+import type {
+	OperationPolicy,
+	Outcome,
+	ProvidedOperations,
+} from "../operation.ts";
 import {
 	createOperations,
 	type JobBatch,
@@ -189,6 +193,7 @@ export type HandlerMount = {
 	queue?: JobQueueHandler;
 	scheduled?: JobScheduledHandler;
 	policy?: OperationPolicy<never>;
+	provided?: ProvidedOperations;
 } & (
 	| { mcp: McpDefinition; name: string; oauth?: true }
 	| { mcp?: never; name?: never; oauth?: never }
@@ -390,6 +395,7 @@ function createAppBuilder<
 			const executor: Executor = createExecutor(
 				catalogOf(fullRouter),
 				(mount?.policy as OperationPolicy | undefined) ?? null,
+				mount?.provided ?? null,
 			);
 
 			const mcp = mount?.mcp
@@ -399,7 +405,6 @@ function createAppBuilder<
 							executor,
 							instructions: mount.mcp.instructions,
 							name: mount.name,
-							...(mount.mcp.tools ? { provider: mount.mcp.tools } : {}),
 						}),
 					}
 				: null;
