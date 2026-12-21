@@ -116,7 +116,9 @@ interface Pending {
 	timer: NodeJS.Timeout;
 }
 
-const CALL_TIMEOUT = 30_000;
+const SILENCE = 30_000;
+
+export const TURN_TIMEOUT = 120_000;
 
 export class Cdp {
 	private id = 0;
@@ -126,9 +128,11 @@ export class Cdp {
 	closed = false;
 
 	private socket: WebSocket;
+	private port: number;
 
-	private constructor(socket: WebSocket) {
+	private constructor(socket: WebSocket, port: number) {
 		this.socket = socket;
+		this.port = port;
 		socket.addEventListener("message", (event) => {
 			const message = JSON.parse(String(event.data));
 			if (message.id !== undefined) {
@@ -170,7 +174,7 @@ export class Cdp {
 			}, CONNECT_TIMEOUT);
 			socket.addEventListener("open", () => {
 				clearTimeout(timer);
-				resolve(new Cdp(socket));
+				resolve(new Cdp(socket, Number(new URL(url).port)));
 			});
 			socket.addEventListener("error", () => {
 				clearTimeout(timer);
@@ -215,18 +219,33 @@ export class Cdp {
 		const ended = options.sessionId && this.ends.get(options.sessionId);
 		if (ended) return Promise.reject(new Error(`CDP ${method}: ${ended}`));
 		const id = ++this.id;
-		const timeout = options.timeout ?? CALL_TIMEOUT;
+		const started = Date.now();
 		return new Promise<T>((resolve, reject) => {
-			const timer = setTimeout(() => {
+			const give = (reason: string) => {
 				this.pending.delete(id);
-				reject(new Error(`CDP ${method} timed out after ${timeout} ms`));
-			}, timeout);
+				reject(new Error(`CDP ${method} ${reason}`));
+			};
+			const expire = async () => {
+				const call = this.pending.get(id);
+				if (!call) return;
+				if (options.timeout !== undefined)
+					return give(`timed out after ${options.timeout} ms`);
+				const answers = (await browserUrl(this.port)) !== undefined;
+				if (!this.pending.has(id)) return;
+				if (!answers)
+					return give("got no reply, and the browser stopped answering");
+				if (Date.now() - started >= TURN_TIMEOUT)
+					return give(
+						`got no reply within ${TURN_TIMEOUT} ms, though the browser answers`,
+					);
+				call.timer = setTimeout(expire, SILENCE);
+			};
 			this.pending.set(id, {
 				method,
 				sessionId: options.sessionId,
 				resolve,
 				reject,
-				timer,
+				timer: setTimeout(expire, options.timeout ?? SILENCE),
 			});
 			this.socket.send(
 				JSON.stringify({ id, method, params, sessionId: options.sessionId }),
