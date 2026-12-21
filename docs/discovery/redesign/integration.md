@@ -23,13 +23,13 @@ The counts partition the working tree before these chapters, including local and
 | [Developer experience](developer.md) | 255 | 121 | All guide directories and README files take precedence over other groups. Also screens, showcase app and roster examples. |
 | [Distribution](distribution.md) | 74 | 16 | Remaining root files, shared lint and compiler presets, remaining showcase tooling, configuration, screen fixtures and assets. |
 | [Visual coverage](visual-coverage.md) | 189 | 189 | Previously audited web components, atoms and core roster directory. Treat internal parts in context. A state label is not an exercise. |
-| [Review context](../../roadmaps/redesign.md) | 23 | 0 | Existing pages under `docs/`. Keep [active migration](../../roadmaps/consumer-migration.md) separate from the proposed changes. |
+| [Review context](../../roadmaps/redesign.md) | 23 | 0 | Existing pages under `docs/`. |
 | **Total** | **974** | **686** | |
 
 ## Which promises to preserve
 
 - The [product](../../product.md) and [vocabulary](../../glossary.md) allow an application to compose just what it needs. Keep shared identity independent of organization membership. Keep the web roster separate from an Expo app's own controls. A target that generates an entry is not necessarily ready to run.
-- Read the [architecture](../../architecture.md) as the current implementation. In particular, query observation in UI core and route-controlled scope today are not the proposed [consumer contract](../../design/operations.md). The [current migration](../../roadmaps/consumer-migration.md) cannot substitute for proving the new one. Check the provider instruction against the [packaging review](distribution.md).
+- Read the [architecture](../../architecture.md) as the current implementation. In particular, query observation in UI core and route-controlled scope today are not the proposed [consumer contract](../../design/operations.md). Check the provider instruction against the [packaging review](distribution.md).
 - Treat [engineering candidates](engineering.md) as problems to solve, not required new exports. Reconcile them through [framework ownership](framework.md), [operation contracts](api.md) and the [target review](targets.md). Keep [agreed interaction rules](../../design/actions.md) separate from the [visual proposals](visual-direction.md) and from the [open exercises](components.md).
 - Preserve the [roadmap](../../roadmap.md) goals of native quality and on-demand design critique without requiring web components on a phone or a second authoring tool. Follow the [agent-to-reviewer path](developer.md) with an independent project. Unavailable platforms and unexecuted cases must stay visible.
 
