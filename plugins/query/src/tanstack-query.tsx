@@ -48,6 +48,7 @@ import {
 	watchUnheld,
 } from "@slotform/query/read";
 import {
+	createCarries,
 	createLanes,
 	latestSend,
 	resend,
@@ -263,9 +264,26 @@ function targetsOf(
 	);
 }
 
+function recordOf(
+	meta: Partial<WritesMeta> | undefined,
+	scope: string | null,
+	input: unknown,
+): string | null {
+	const [target] = Object.entries(meta?.records ?? {});
+	if (!target) return null;
+	const fields = input as Record<string, unknown> | undefined;
+	return hashKey([
+		scope,
+		scope ? (fields?.[scope] ?? null) : null,
+		target[0],
+		fields?.[target[1]] ?? null,
+	]);
+}
+
 function sender(client: QueryClient): Sender {
 	const open = new Map<string, string>();
 	const after = createLanes();
+	const carry = createCarries();
 	return async (mutation, given, mutate) => {
 		const scope = SCHEMA[mutation.path]?.scope ?? null;
 		const meta = (mutation.options as { meta?: Partial<WritesMeta> }).meta;
@@ -275,6 +293,8 @@ function sender(client: QueryClient): Sender {
 			mutation.path,
 			scope,
 		);
+		const field = SCHEMA[mutation.path]?.revisionField ?? null;
+		const record = field === null ? null : recordOf(meta, scope, input);
 		return after(targetsOf(meta, scope, input), async () => {
 			const hash = hashKey([mutation.path, input]);
 			const submission = open.get(hash) ?? crypto.randomUUID();
@@ -282,8 +302,9 @@ function sender(client: QueryClient): Sender {
 			const { run, done } = mutate
 				? { run: mutate, done: ignore }
 				: passing(client, mutation);
+			const { input: sent, revised } = carry(record, field, input);
 			try {
-				const output = await run({ input, submission });
+				const output = await run({ input: sent, submission, revised });
 				open.delete(hash);
 				return output;
 			} catch (error) {

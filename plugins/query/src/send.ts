@@ -123,3 +123,27 @@ export function createLanes(): <T>(
 		return mine;
 	};
 }
+
+/** The revisions a client's own writes moved each target to: `carry` sends a write made from an answer an earlier write of this client already moved past at the revision that write left, since that change is known, and hands back `revised`, which records the revision this write leaves. A write from any other revision goes as it was made, for the server to refuse as `conflict` when the target moved. */
+export function createCarries(): (
+	record: string | null,
+	field: string | null,
+	input: unknown,
+) => { input: unknown; revised?: (revision: string) => void } {
+	const carried = new Map<string, { from: ReadonlySet<unknown>; to: string }>();
+	return (record, field, input) => {
+		if (record === null || field === null) return { input };
+		const fields = input as Record<string, unknown> | undefined;
+		const read = fields?.[field];
+		const carry = carried.get(record);
+		const sent = carry?.from.has(read) ? carry.to : read;
+		return {
+			input: sent === read ? input : { ...fields, [field]: sent },
+			revised: (revision) =>
+				carried.set(record, {
+					from: new Set([...(carry?.from ?? []), read, sent]),
+					to: revision,
+				}),
+		};
+	};
+}

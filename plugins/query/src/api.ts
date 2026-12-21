@@ -73,10 +73,11 @@ type Call = (
 	options: { signal?: AbortSignal; context?: CallContext },
 ) => Promise<unknown>;
 
-/** What a sent mutation carries to its options' `mutationFn`: the input with its scope filled, and the id of the logical submission. */
+/** What a sent mutation carries to its options' `mutationFn`: the input with its scope filled, the id of the logical submission, and `revised`, which hears the revision its target was left at. */
 export interface Sent {
 	input: unknown;
 	submission: string;
+	revised?: (revision: string) => void;
 }
 
 /** A mutation's options' `meta`: what it declares it writes, the input fields naming the records it changes, its scope key, which the cache reads to refresh what it changed, and the ids of the scope it was made in, which its send fills the key from. */
@@ -215,8 +216,8 @@ function mutationOf(
 		path: name,
 		options: {
 			mutationKey: ["slotform", name],
-			mutationFn: ({ input, submission }: Sent) =>
-				call(input, { context: { submission } }),
+			mutationFn: ({ input, submission, revised }: Sent) =>
+				call(input, { context: { submission, revised } }),
 			meta: {
 				writes: descriptor.writes,
 				records: descriptor.records,

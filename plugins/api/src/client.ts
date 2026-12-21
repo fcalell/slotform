@@ -131,7 +131,7 @@ export function createClient<TRouter>(
 			};
 		},
 		interceptors: [
-			async ({ next, path }) => {
+			async ({ next, path, context }) => {
 				const answer = await next();
 				if (describe(path)?.stream) {
 					return opened(answer as AsyncIteratorObject<unknown, unknown, void>);
@@ -139,7 +139,10 @@ export function createClient<TRouter>(
 				if (!isOutcome(answer)) {
 					throw new OutcomeError({ status: "unknown" });
 				}
-				if (answer.status === "done") return answer.result;
+				if (answer.status === "done") {
+					if (answer.revision !== undefined) context.revised?.(answer.revision);
+					return answer.result;
+				}
 				throw new OutcomeError(answer);
 			},
 		],

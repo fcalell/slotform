@@ -47,9 +47,10 @@ export type Router = {
 	[key: string]: Operation | Router;
 };
 
-/** What one client call carries beside its input: the id of the logical submission a mutation's call belongs to, the same on every retry of it. */
+/** What one client call carries beside its input: the id of the logical submission a mutation's call belongs to, the same on every retry of it, and `revised`, which hears the target's revision a mutation declaring `revisionField` left. */
 export interface CallContext {
 	submission?: string;
+	revised?: (revision: string) => void;
 }
 
 type ClientCall<TInput, TOutput> = Client<CallContext, TInput, TOutput, Error>;

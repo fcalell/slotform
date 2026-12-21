@@ -84,6 +84,7 @@ const CODES: Record<RefusalReason, string> = {
 	limited: "TOO_MANY_REQUESTS",
 	unknown: "NOT_FOUND",
 	stale: "CONFLICT",
+	conflict: "CONFLICT",
 	refused: "BAD_REQUEST",
 };
 

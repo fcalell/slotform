@@ -162,6 +162,7 @@ export function descriptorOf(
 		lifetime: definition.lifetime,
 		maxAge: definition.maxAge,
 		expose: definition.expose,
+		revisionField: definition.revisionField,
 		revision: fnv1a64(
 			canonical({ kind: definition.kind, scope: definition.scope, input }),
 		),
@@ -413,7 +414,43 @@ export function createExecutor(
 			return { outcome: { status: "decision", decision: next.data } };
 		}
 		if (denied) return { outcome: { status: "refused", refusal: denied } };
+		const field = definition.revisionField;
+		if (field !== null) {
+			const current = await revisionOf(definition, context, input);
+			if (current === undefined) return { outcome: { status: "failed" } };
+			if (current === null) {
+				return { outcome: refusal("missing", "This no longer exists.") };
+			}
+			if ((input as Record<string, unknown>)[field] !== current) {
+				return {
+					outcome: refusal(
+						"conflict",
+						"This changed since you read it. Review the latest and try again.",
+					),
+				};
+			}
+		}
 		return { operation, context, input };
+	}
+
+	async function revisionOf(
+		definition: OperationDefinition,
+		context: Record<string, unknown>,
+		input: unknown,
+	): Promise<string | null | undefined> {
+		const [target] = Object.entries(definition.records);
+		if (!target || !policy?.revision) {
+			console.error(
+				"[api] an operation declares `revisionField` and the policy has no `revision` reader for its target",
+			);
+			return undefined;
+		}
+		const [entity, idField] = target;
+		return policy.revision({
+			entity,
+			id: (input as Record<string, unknown>)[idField],
+			context,
+		});
 	}
 
 	async function disclose(
@@ -501,7 +538,27 @@ export function createExecutor(
 			return { status: "decision", decision: decision.data };
 		}
 
-		return disclose(definition, operation, context, request.via, value);
+		const disclosed = await disclose(
+			definition,
+			operation,
+			context,
+			request.via,
+			value,
+		);
+		if (disclosed.status !== "done" || definition.revisionField === null)
+			return disclosed;
+		try {
+			const revision = await revisionOf(definition, context, input);
+			return typeof revision === "string"
+				? { ...disclosed, revision }
+				: disclosed;
+		} catch (error) {
+			console.error(
+				`[api] ${name}: reading the revision it left failed:`,
+				error,
+			);
+			return disclosed;
+		}
 	}
 
 	async function* stream(
