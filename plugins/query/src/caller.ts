@@ -1,5 +1,6 @@
 import type { Refusal } from "@slotform/api/operation";
 import type { ScopeOfCall } from "@slotform/api/query-invalidation";
+import { withdrawConfirmations } from "@slotform/ui-core/react/confirm";
 import type {
 	Query as CachedQuery,
 	QueryClient,
@@ -50,7 +51,7 @@ export function onCallerChange(listener: () => void): () => void {
 	return () => changeListeners.delete(listener);
 }
 
-/** Retires the previous caller's answers from `client`: when the session's id changes from one it answered, or a signed-in caller's call refuses `unauthenticated`, every query but the session is cancelled and reset and every mutation is dropped; when a scoped query refuses its scope as missing (the membership ended), every answer of that scope is reset. A protected query that refuses keeps no answer. */
+/** Retires the previous caller's answers from `client`: when the session's id changes from one it answered, or a signed-in caller's call refuses `unauthenticated`, every open confirmation is withdrawn, every query but the session is cancelled and reset and every mutation is dropped; when a scoped query refuses its scope as missing (the membership ended), every answer of that scope is reset. A protected query that refuses keeps no answer. */
 export function retireOnCallerChange(client: QueryClient): () => void {
 	const queries = client.getQueryCache();
 	const mutations = client.getMutationCache();
@@ -59,6 +60,7 @@ export function retireOnCallerChange(client: QueryClient): () => void {
 
 	const retire = () => {
 		retired++;
+		withdrawConfirmations();
 		for (const listener of changeListeners) listener();
 		void client.cancelQueries(notSession);
 		mutations.clear();
