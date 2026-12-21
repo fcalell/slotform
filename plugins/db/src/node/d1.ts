@@ -4,47 +4,72 @@ import { D1_PLACEHOLDER_ID } from "../types.ts";
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 type D1CreateResult =
-	| { ok: true; id: string; name: string }
+	| { ok: true; id: string; name: string; existed: boolean }
 	| { ok: false; error: string };
+
+function wrangler(args: string[], env: NodeJS.ProcessEnv) {
+	const result = spawnSync("npx", ["wrangler", ...args], {
+		stdio: "pipe",
+		env,
+	});
+	return {
+		ok: result.status === 0,
+		stdout: result.stdout?.toString().trim() ?? "",
+		stderr: result.stderr?.toString().trim() ?? "",
+	};
+}
+
+function listed(
+	name: string,
+	env: NodeJS.ProcessEnv,
+): { id: string } | null | { error: string } {
+	const list = wrangler(["d1", "list", "--json"], env);
+	if (!list.ok) return { error: list.stderr || "wrangler d1 list failed." };
+	let rows: unknown;
+	try {
+		rows = JSON.parse(list.stdout);
+	} catch {
+		return { error: "wrangler d1 list --json printed no JSON." };
+	}
+	if (!Array.isArray(rows))
+		return { error: "wrangler d1 list --json printed no list." };
+	const row = rows.find(
+		(entry): entry is { uuid: string; name: string } =>
+			typeof entry === "object" &&
+			entry !== null &&
+			entry.name === name &&
+			typeof entry.uuid === "string",
+	);
+	return row ? { id: row.uuid } : null;
+}
 
 export function createD1Database(
 	name: string,
 	env: NodeJS.ProcessEnv,
 ): D1CreateResult {
-	if (
-		spawnSync("npx", ["wrangler", "whoami"], { stdio: "pipe", env }).status !==
-		0
-	) {
+	if (!wrangler(["whoami"], env).ok) {
 		return {
 			ok: false,
 			error: "Not authenticated with Cloudflare. Run `wrangler login` first.",
 		};
 	}
-	const result = spawnSync(
-		"npx",
-		["wrangler", "d1", "create", name, "--json"],
-		{ stdio: "pipe", env },
-	);
-
-	const stdout = result.stdout?.toString().trim() ?? "";
-	const stderr = result.stderr?.toString().trim() ?? "";
-
-	if (result.status !== 0) {
-		return { ok: false, error: stderr || "Failed to create D1 database." };
+	const before = listed(name, env);
+	if (before && "error" in before) return { ok: false, error: before.error };
+	if (before) return { ok: true, id: before.id, name, existed: true };
+	const created = wrangler(["d1", "create", name], env);
+	const after = listed(name, env);
+	if (after && "error" in after) {
+		return {
+			ok: false,
+			error: `${created.ok ? "Created" : "Creating"} ${name}, then could not read it back: ${after.error} Run \`slotform db create\` again; it finds the database by name before creating one.`,
+		};
 	}
-
-	try {
-		const parsed = JSON.parse(stdout);
-		const id = parsed.uuid ?? parsed.database_id ?? parsed.id;
-		if (id) return { ok: true, id, name };
-	} catch {}
-
-	const match = stdout.match(UUID);
-	if (match) return { ok: true, id: match[0], name };
-
+	if (after) return { ok: true, id: after.id, name, existed: false };
 	return {
 		ok: false,
-		error: "Could not extract database ID from wrangler output.",
+		error:
+			created.stderr ||
+			`wrangler d1 create ${name} left no database named ${name}.`,
 	};
 }
 
