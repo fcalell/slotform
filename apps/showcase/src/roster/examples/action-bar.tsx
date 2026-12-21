@@ -2,6 +2,7 @@ import { OutcomeError } from "@slotform/api/client";
 import { ActionBar } from "@slotform/react-ui/components/action-bar";
 import { Gate } from "@slotform/react-ui/components/gate";
 import { sent } from "@slotform/ui-core/form";
+import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import type { StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
@@ -251,7 +252,10 @@ export const examples = {
 				await expect(screen.queryByText("Redeployed.")).toBeNull();
 				await userEvent.click(canvas.getByRole("button", { name: "More" }));
 				await userEvent.click(
-					await screen.findByRole("menuitem", { name: "Archive" }),
+					await screen.findByRole(
+						innerWidth < BREAKPOINT_PX.tablet ? "button" : "menuitem",
+						{ name: "Archive" },
+					),
 				);
 				await expect(await canvas.findByText(PARTLY_LINE)).toBeVisible();
 				await expect(
