@@ -142,6 +142,7 @@ export function FieldTrigger<V extends string | null>(props: {
 		const button = (
 			<button
 				{...pressOf(face, name)}
+				aria-invalid={invalid || undefined}
 				disabled={disabled}
 				className={box(fit.face, fit.glyph, FIELD_TRIGGER)}
 			>
@@ -188,6 +189,7 @@ export function FieldTrigger<V extends string | null>(props: {
 			) : null}
 			<button
 				{...pressOf(face, nameOf(named))}
+				aria-invalid={invalid || undefined}
 				className={cn(CHIPS_TRIGGER, SEVERAL_TRIGGER)}
 			>
 				{folded ? (

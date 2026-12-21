@@ -39,7 +39,7 @@ const UNIT_DISABLED = "text-ink-disabled";
 
 const KINDS: Record<InputKind, { type: string; surface: FieldKind }> = {
 	text: { type: "text", surface: "text" },
-	search: { type: "text", surface: "search" },
+	search: { type: "search", surface: "search" },
 	secret: { type: "password", surface: "text" },
 	source: { type: "text", surface: "code" },
 	number: { type: "text", surface: "text" },

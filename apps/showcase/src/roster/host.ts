@@ -1,6 +1,7 @@
 import type { AxNode, StoryHost } from "@slotform/screens/host";
 import type { StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
+import { LATER_MS } from "./example.ts";
 
 export type PlayContext = Parameters<NonNullable<StoryObj["play"]>>[0];
 
@@ -127,6 +128,10 @@ export function listen(): Listening {
 
 const SETTLE_MS = 800;
 
+export const OUTLASTS = { timeout: LATER_MS * 2 };
+
+export const ANSWERED = { timeout: 5_000 };
+
 export async function heardOnce(
 	listening: Listening,
 	said: string | RegExp,
@@ -137,7 +142,7 @@ export async function heardOnce(
 			.filter((one) =>
 				typeof said === "string" ? one.includes(said) : said.test(one),
 			);
-	await waitFor(() => expect(saying().length).toBeGreaterThan(0));
+	await waitFor(() => expect(saying().length).toBeGreaterThan(0), OUTLASTS);
 	await new Promise((settled) => setTimeout(settled, SETTLE_MS));
 	await expect(saying(), listening.heard().join(" | ")).toHaveLength(1);
 }

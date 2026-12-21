@@ -199,38 +199,43 @@ export function Window({
 		drawn.current = entries;
 	});
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		onRange?.(
 			on
-				? placed.map((one) => one.index)
+				? entries.flatMap((entry) => ("row" in entry ? [entry.row] : []))
 				: Array.from({ length: count }, (_, i) => i),
 		);
 	});
 
 	useLayoutEffect(() => sync.current?.());
 
-	const started = useRef(false);
-	useLayoutEffect(() => {
-		if (!opening || started.current) return;
-		started.current = true;
-		if (on) {
-			virtualizer.scrollToIndex(opening.index, { align: "start" });
-			virtualizer.scrollBy(opening.offset);
-			return;
-		}
-		const element = scroll?.holder.current;
-		const at = box.current?.children[opening.index];
-		if (!element || !at) return;
-		const moved =
-			at.getBoundingClientRect()[horizontal ? "left" : "top"] -
-			element.getBoundingClientRect()[horizontal ? "left" : "top"] +
-			opening.offset;
-		element.scrollBy(horizontal ? { left: moved } : { top: moved });
-	});
-
 	useLayoutEffect(() => {
 		if (shape) virtualizer.measure();
 	}, [shape, virtualizer]);
+
+	const [opens] = useState(opening);
+	const started = useRef(false);
+	useLayoutEffect(() => {
+		if (!opens || !scroller || (on && !shape) || started.current) return;
+		started.current = true;
+		const element = scroll?.holder.current;
+		if (!element) return;
+		const side = horizontal ? "left" : "top";
+		let moved: number;
+		if (on) {
+			const at = virtualizer.getOffsetForIndex(opens.index, "start");
+			if (!at) return;
+			moved = at[0] - into(element, box.current, horizontal) + opens.offset;
+		} else {
+			const at = box.current?.children[opens.index];
+			if (!at) return;
+			moved =
+				at.getBoundingClientRect()[side] -
+				element.getBoundingClientRect()[side] +
+				opens.offset;
+		}
+		element.scrollBy({ [side]: moved });
+	});
 
 	const watch = useRef<ResizeObserver | null>(null);
 	const indexed = useRef(new Map<Element, number>());
