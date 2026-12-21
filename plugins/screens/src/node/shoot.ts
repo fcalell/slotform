@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { GENERATED_DIR } from "@slotform/cli";
-import { openedPart, slug } from "../slug.ts";
+import { slug } from "../slug.ts";
 import type { ControlPoint } from "../ui/aim.ts";
 import { press } from "../ui/press.ts";
 import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
@@ -25,12 +25,8 @@ export const messageOf = (error: unknown): string =>
 
 const routeSlug = (route: string): string => slug(route) || "index";
 
-const shotName = (
-	name: string,
-	width: number,
-	mode: string,
-	opened?: string,
-): string => `${name}-${width}-${mode}${openedPart(opened)}.png`;
+const shotName = (name: string, width: number, mode: string): string =>
+	`${name}-${width}-${mode}.png`;
 
 export const DEFAULT_MODE = "dark";
 
@@ -230,12 +226,14 @@ export class Page {
 	review(remaining: number): boolean {
 		for (const dialog of this.tab.dialogs)
 			this.report(`${dialog}: dismissed, never accepted`);
-		for (const [socket, count] of this.tab.socketSends)
-			this.notes.push(
-				`${this.label}: sent ${count} message${count === 1 ? "" : "s"} on ${socket} (content not recorded; a message may write)`,
-			);
+		const writes = [
+			...this.tab.writes,
+			...[...this.tab.socketSends].map(
+				([socket, count]) =>
+					`${count} message${count === 1 ? "" : "s"} on ${socket} (content not recorded)`,
+			),
+		];
 		this.tab.socketSends.clear();
-		const { writes } = this.tab;
 		if (writes.length === 0) return false;
 		const wrote = `wrote ${writes.join(", ")}`;
 		if (remaining === 0) this.notes.push(`${this.label}: ${wrote}`);
@@ -267,7 +265,7 @@ export class Page {
 		await this.quiet();
 	}
 
-	async shoot(name: string, opened?: string): Promise<void> {
+	async shoot(name: string): Promise<void> {
 		let height = HEIGHT;
 		if (this.target.full) {
 			for (
@@ -280,12 +278,16 @@ export class Page {
 				await this.quiet();
 			}
 		}
-		const file = join(
-			this.target.dir,
-			shotName(name, this.width, this.mode, opened),
-		);
+		const file = join(this.target.dir, shotName(name, this.width, this.mode));
 		await mkdir(dirname(file), { recursive: true });
-		await writeFile(file, await this.tab.screenshot());
+		await writeFile(file, await this.tab.screenshot(), { flag: "wx" }).catch(
+			(error: NodeJS.ErrnoException) => {
+				if (error.code !== "EEXIST") throw error;
+				throw new Error(
+					`${file} is already there; a run never writes over earlier output, so point --shots at an empty directory`,
+				);
+			},
+		);
 		this.shots.push(file);
 		if (height !== HEIGHT) await this.tab.device(this.width, HEIGHT);
 	}
@@ -315,7 +317,6 @@ export async function shoot(
 		throw new Error("--route: give the routes to shoot, like /,/deploys");
 	const widths = parseWidthList(flags.width);
 	const modes = parseModes(flags.mode);
-	const open = typeof flags.open === "string" ? flags.open : undefined;
 	const pages: Page[] = [];
 	await withLease(env, async (lease) => {
 		const scope = await lease.context();
@@ -331,10 +332,6 @@ export async function shoot(
 					try {
 						await page.goto(route);
 						await page.shoot(routeSlug(route));
-						if (open) {
-							await page.open(open);
-							await page.shoot(routeSlug(route), open);
-						}
 					} catch (error) {
 						page.report(`${route}: ${messageOf(error)}`);
 					}

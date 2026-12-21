@@ -60,7 +60,7 @@ These proposals need review in each affected package and its consumers.
 
 ## UI gaps
 
-**Proposed resolutions, not package changes.** Compare these paths against the [component treatments](components.md) and [submission model](data-review.md#one-submission-and-one-recovery-path). Keep the [packaged consumer check](../../roadmaps/consumer-migration.md) separate.
+**Proposed resolutions, not package changes.** Compare these paths against the [component treatments](components.md) and [submission model](data-review.md#one-submission-and-one-recovery-path).
 
 | Earlier question | Source disposition and condition for closing |
 | --- | --- |

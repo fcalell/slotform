@@ -403,11 +403,6 @@ export const screens = plugin("screens", {
 					description: `Grow the page to all it holds, up to ${SHOT_MAX_HEIGHT}px`,
 					default: false,
 				},
-				open: {
-					type: "string" as const,
-					description:
-						"After each route, press the control with this text, then shoot it open",
-				},
 				settle: {
 					type: "number" as const,
 					description:

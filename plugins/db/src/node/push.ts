@@ -10,6 +10,7 @@ import {
 import type { MigrationRun } from "../sqlite/migrate.ts";
 import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
 import type { DbSettings } from "../types.ts";
+import { applyRemote } from "./d1-history.ts";
 import { assertSqliteDriver, introspectSqlite } from "./drizzle-kit.ts";
 import {
 	applyFtsLocal,
@@ -617,19 +618,23 @@ export async function schemaDrifted(
 	);
 }
 
-/** Applies the committed migrations to the deployed D1 that the binding names in a wrangler `environment` (`null`: the top-level one). An inherited `CLOUDFLARE_ENV` never picks it. */
+/** Applies the committed migrations to the deployed D1 that the binding names in a wrangler `environment` (`null`: the top-level one), under a lock held in that database, checking its history before and after. An inherited `CLOUDFLARE_ENV` never picks it. */
 export async function applyMigrationsRemote(
 	cwd: string,
 	options: DbSettings,
 	env: NodeJS.ProcessEnv,
 	environment: string | null,
-): Promise<void> {
+): Promise<{ before: string[]; ran: string[] }> {
 	if (options.dialect === "sqlite") {
 		throw new Error("Remote migrations not supported for sqlite dialect");
 	}
-	return withMigrationLock(migrationLockPath(cwd), async () => {
-		migrationsApply(cwd, options.binding, { kind: "remote", environment }, env);
-	});
+	return applyRemote(
+		cwd,
+		options,
+		migrationsDir(cwd, options),
+		environment,
+		env,
+	);
 }
 
 export async function applyMigrationsLocal(

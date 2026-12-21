@@ -16,6 +16,8 @@ import {
 
 const REACT_MS = 150;
 
+const REDACTED = "[redacted]";
+
 const KINDS = {
 	goto: "string",
 	open: "string",
@@ -59,7 +61,7 @@ function parsePlan(text: string): Plan {
 	if (!Array.isArray(items) || items.length === 0)
 		throw new Error('the plan has no steps: expected { "steps": [...] }');
 	const steps = items.map((raw: unknown, index): Step => {
-		const at = `step ${index + 1} ${JSON.stringify(raw)}`;
+		const at = `step ${index + 1} ${JSON.stringify(isRecord(raw) && "type" in raw ? { ...raw, type: REDACTED } : raw)}`;
 		if (!isRecord(raw)) throw new Error(`${at} is not an object`);
 		const keys = Object.keys(raw).filter(
 			(key) => !(key === "in" && "scroll" in raw),
@@ -108,10 +110,16 @@ function parsePlan(text: string): Plan {
 const fill = (text: string, fx: string): string =>
 	text.replaceAll("{{fx}}", () => fx);
 
+const shown = (step: Step): string =>
+	JSON.stringify("type" in step ? { type: REDACTED } : step);
+
+const redact = (text: string, fx: string): string =>
+	fx === "" ? text : text.replaceAll(fx, REDACTED);
+
 async function run(page: Page, steps: Step[]): Promise<void> {
 	let fx = "";
 	for (const [index, step] of steps.entries()) {
-		const at = `step ${index + 1} ${JSON.stringify(step)}`;
+		const at = `step ${index + 1} ${shown(step)}`;
 		try {
 			if ("goto" in step) await page.goto(fill(step.goto, fx));
 			else if ("open" in step) await page.open(fill(step.open, fx));
@@ -139,7 +147,7 @@ async function run(page: Page, steps: Step[]): Promise<void> {
 				await sleep(REACT_MS);
 			}
 		} catch (error) {
-			throw new Error(`${at}: ${messageOf(error)}`);
+			throw new Error(`${at}: ${redact(messageOf(error), fx)}`);
 		}
 	}
 }

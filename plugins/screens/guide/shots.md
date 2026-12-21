@@ -15,8 +15,8 @@ wrote.
 - A shot is the viewport, 800 px tall. `--full` grows it to the whole screen, until no scroller
   hides anything, up to 16384 px.
 - A loading story's shot is its waiting shape.
-- A run writes over the files it takes and leaves the others; empty the directory first for a set
-  from one run alone.
+- A run never writes over a file already there: a shot whose file exists fails, naming it. Point
+  `--shots` at an empty directory.
 - The shots are taken whether or not the story fails.
 
 ## Opening a popup, a search for a filter
@@ -37,27 +37,30 @@ wrote.
 [seeded server](seeded-server.md)) in the shared browser, with reduced motion and a device scale of
 1, at each width and mode, with touch input and a coarse pointer under 768 px, and shoot it. They
 print the shots they wrote and exit non-zero on a route that does not load, a control that is not
-found or a press that does not land.
+found or a press that does not land. `shoot` only looks: it loads each route and shoots it, pressing
+nothing. An interaction is a `drive` plan.
 
 A run never acts twice for the critic. A browser dialog (`alert`, `confirm`, `prompt`,
 `beforeunload`) is dismissed, never accepted, and fails the run with its message. A request
-that is not a `GET`, `HEAD` or `OPTIONS` is a write: the run notes each write. `shoot` presses
-at each size, so when sizes remain after a write it stops there and fails, naming how many did not
-run, so the write is not replayed at another size. `drive` runs its plan once, in one tab, and
-changes size between steps, so an open interaction is followed through contraction and expansion. A message the page sends on an open socket is noted per socket and size, counted without its content, since a socket message may write as well. A
-seeded server is still not isolation: point a run that writes only at a disposable app.
+that is not a `GET`, `HEAD` or `OPTIONS` is a write, and so is a message the page sends on an
+open socket (counted per socket, its content never recorded): the run notes each write by method,
+origin and path, never its query. When sizes remain after a write, `shoot` stops there and fails,
+naming how many did not run, so the write is not repeated at another size. `drive` runs its plan
+once, in one tab, and changes size between steps, so an open interaction is followed through
+contraction and expansion. A `type` step's text and a value an `fx` step fetched never appear in
+what the run prints: a failure names them `[redacted]`. A seeded server is still not isolation:
+point a run that writes only at a disposable app.
 
 ```bash
 slotform screens shoot --url http://localhost:3000 --route /,/deploys --width 320,1920 --mode dark \
-  --shots shots --open "Invite" --cookie session=abc
+  --shots shots --cookie session=abc
 ```
 
 `shoot` waits until a page is quiet (no request in flight, nothing `aria-busy`, at most `--settle`
 ms, 10000 by default; an open event stream does not count; a page still busy at the cap is shot with
 a note, which does not fail it), then writes `<dir>/<route-slug>-<width>-<mode>.png` (`/` is
-`index`; the default directory is `.slotform/shots`; `--full` and `--open` as above). Defaults: widths
-`320,1920`, mode `dark`; a width is 200 to 4000 px. A route that fails (it does not load, its
-`--open` control is not found) is reported with its path, and the run goes on to the next. A
+`index`; the default directory is `.slotform/shots`; `--full` as above). Defaults: widths
+`320,1920`, mode `dark`; a width is 200 to 4000 px. A route that fails (it does not load) is reported with its path, and the run goes on to the next. A
 guarded route needs a session: `--cookie name=value` sets one, and `--sign-in <url>` is opened once
 first in the same context, which sets it for every tab after.
 

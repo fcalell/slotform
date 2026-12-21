@@ -5,7 +5,7 @@ import { BUSY_TIMEOUT, FOREIGN_KEYS, WAL } from "./pragmas.ts";
 
 interface OpenClient {
 	sqlite: Database.Database;
-	db: unknown;
+	clients: WeakMap<object, unknown>;
 	optimizing: NodeJS.Timeout;
 }
 
@@ -24,26 +24,38 @@ const PRAGMAS = [
 	"journal_size_limit = 67108864",
 ] as const;
 
-/** The process's one Drizzle client of a SQLite file: opened on first use with the server pragmas, kept optimized, and shared by every later call for the same path until `closeClients`. */
+function connect(filePath: string): OpenClient {
+	const held = open.get(filePath);
+	if (held) return held;
+	const sqlite = new Database(filePath);
+	try {
+		for (const pragma of PRAGMAS) sqlite.pragma(pragma);
+		sqlite.pragma("analysis_limit = 400");
+		sqlite.pragma("optimize = 0x10002");
+	} catch (error) {
+		sqlite.close();
+		throw error;
+	}
+	if (open.size === 0) process.once("exit", closeClients);
+	const client: OpenClient = {
+		sqlite,
+		clients: new WeakMap(),
+		optimizing: setInterval(() => optimize(sqlite), OPTIMIZE_EVERY_MS).unref(),
+	};
+	open.set(filePath, client);
+	return client;
+}
+
+/** A Drizzle client of a SQLite file typed by `schema`: the file's one connection, opened on first use with the server pragmas (closed again when they fail), kept optimized and shared until `closeClients`; one client per schema over it. */
 export function createClient<TSchema extends Record<string, unknown>>(
 	filePath: string,
 	schema: TSchema,
 ): BetterSQLite3Database<TSchema> {
-	const held = open.get(filePath);
-	if (held) return held.db as BetterSQLite3Database<TSchema>;
-
-	const sqlite = new Database(filePath);
-	for (const pragma of PRAGMAS) sqlite.pragma(pragma);
-	sqlite.pragma("analysis_limit = 400");
-	sqlite.pragma("optimize = 0x10002");
-
+	const { sqlite, clients } = connect(filePath);
+	const held = clients.get(schema);
+	if (held) return held as BetterSQLite3Database<TSchema>;
 	const db = drizzle(sqlite, { schema });
-	if (open.size === 0) process.once("exit", closeClients);
-	open.set(filePath, {
-		sqlite,
-		db,
-		optimizing: setInterval(() => optimize(sqlite), OPTIMIZE_EVERY_MS).unref(),
-	});
+	clients.set(schema, db);
 	return db;
 }
 

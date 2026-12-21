@@ -20,6 +20,7 @@ import type { node } from "@slotform/node";
 import type { screens } from "@slotform/screens";
 import { coalesce } from "./node/coalesce.ts";
 import { assertDeployableDatabaseId, createD1Database } from "./node/d1.ts";
+import { remotePending } from "./node/d1-history.ts";
 import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./node/layout.ts";
 import { committedDrops, MIGRATION_CHECKS } from "./node/migration-safety.ts";
 import {
@@ -234,13 +235,17 @@ export const db = plugin("db", {
 			},
 			handler: async (ctx, flags) => {
 				if (flags.remote) {
-					await applyMigrationsRemote(
+					const { before, ran } = await applyMigrationsRemote(
 						ctx.cwd,
 						await settingsOf(ctx),
 						ctx.env,
 						remoteEnvironment(flags),
 					);
-					ctx.log.success("Migrations applied");
+					ctx.log.success(
+						ran.length === 0
+							? `The deployed database already ran all ${before.length} migration(s)`
+							: `Applied ${ran.join(", ")} after ${before.length} already run`,
+					);
 					return;
 				}
 				ctx.log.info(
@@ -324,7 +329,11 @@ export const db = plugin("db", {
 					ctx.log.error(result.error);
 					return;
 				}
-				ctx.log.success(`Created D1 database "${result.name}"`);
+				ctx.log.success(
+					result.existed
+						? `D1 database "${result.name}" already exists; using it`
+						: `Created D1 database "${result.name}"`,
+				);
 				ctx.log.info(
 					`Set it in slotform.config.ts: db({ databaseId: "${result.id}" })`,
 				);
@@ -719,17 +728,22 @@ export const db = plugin("db", {
 					ctx.has("cloudflare")
 						? {
 								plugin: "db",
-								review: async () => {
-									const files = migrationFiles(
+								review: async (target) => {
+									const current = await settings(ctx);
+									const { applied, pending } = remotePending(
+										ctx.cwd,
+										current,
 										migrationsDir(ctx.cwd, self.options),
+										target.environment,
+										ctx.env,
 									);
-									if (files.length === 0) return undefined;
-									const drops = committedDrops(ctx.cwd, await settings(ctx));
+									if (pending.length === 0) return undefined;
+									const drops = committedDrops(ctx.cwd, current);
 									return {
-										description: `${files.length} committed migration(s); pending ones apply before the worker deploys`,
-										items: files.map((name) => ({
+										description: `The deployed database has run ${applied.length} migration(s); these ${pending.length} apply before the worker deploys`,
+										items: pending.map((name) => ({
 											label: name,
-											detail: drops.get(name)?.join("; "),
+											detail: drops.get(`${name}.sql`)?.join("; "),
 										})),
 									};
 								},
@@ -742,13 +756,14 @@ export const db = plugin("db", {
 						? {
 								name: "Database migrations",
 								phase: "pre",
-								run: async (target) =>
-									applyMigrationsRemote(
+								run: async (target) => {
+									await applyMigrationsRemote(
 										ctx.cwd,
 										await settings(ctx),
 										ctx.env,
 										target.environment,
-									),
+									);
+								},
 							}
 						: undefined,
 				),

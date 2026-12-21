@@ -72,6 +72,11 @@ export function dismissConfirmation(id: number): void {
 	answers.delete(id);
 }
 
+/** Withdraws every open decision, each answering `declined`: the caller it was offered to changed, so no reviewed act is taken under another. */
+export function withdrawConfirmations(): void {
+	for (const entry of queue.entries.get()) dismissConfirmation(entry.id);
+}
+
 /** The queued decisions, for the one component that presents them: while it is mounted, `ask` can be answered. */
 export function useConfirmations(): ConfirmEntry[] {
 	useEffect(() => {

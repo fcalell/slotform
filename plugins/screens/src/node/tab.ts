@@ -174,8 +174,10 @@ export class Tab {
 				type?: string;
 				request: { method: string; url: string };
 			}) => {
-				if (!READS.has(p.request.method))
-					this.writes.push(`${p.request.method} ${p.request.url}`);
+				if (!READS.has(p.request.method)) {
+					const url = new URL(p.request.url);
+					this.writes.push(`${p.request.method} ${url.origin}${url.pathname}`);
+				}
 				this.open.set(p.requestId, {
 					type: p.type ?? "",
 					mime: "",

@@ -25,7 +25,7 @@ Drawing the api's reads lives in `guide/`, indexed into a consumer's `.slotform/
 | Subpath | Purpose |
 |---------|---------|
 | `@slotform/query` | `query()` |
-| `@slotform/query/tanstack-query` | `createApi()` (the app's `api`), `scoped()`, `useQuery()`, `useMutation()`, `useRefresh()`, `useOnline()`, `skipToken`, `QueryProvider` (the client and the port ui-core's hooks and the UI components run on), `createQueryClient()`, `useAbility()` (source, for the bundler) |
+| `@slotform/query/tanstack-query` | `createApi()` (the app's `api`), `scoped()`, `useScoped()`, `useQuery()`, `useMutation()`, `useRefresh()`, `useOnline()`, `skipToken`, `QueryProvider` (the client and the port ui-core's hooks and the UI components run on), `createQueryClient()`, `useAbility()` (source, for the bundler) |
 | `@slotform/query/read` | `read()`, `streamRead()`, `StreamRead`, `withRead()`, `ensurePages()`, `extendWindow()`, `retryOnce()`, `isStreamQuery()`, `watchUnheld()` |
 | `@slotform/query/acts` | `issues()`, `refusal()`, `retries()`, `heldAct()`, `watchActs()`, `whenReconciled()`, `guardReach()`, `Reach` |
 | `@slotform/query/api` | `apiOf()`, `Api`, `Sent`, `WritesMeta`: the operations bound as queries and mutations over a client and the generated schema |

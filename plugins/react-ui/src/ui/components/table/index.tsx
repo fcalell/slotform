@@ -33,7 +33,11 @@ import {
 	windowOf,
 } from "@slotform/ui-core/read";
 import { text } from "@slotform/ui-core/roster/shared";
-import { pagesCovering } from "@slotform/ui-core/window";
+import {
+	numberedPage,
+	pagerPages,
+	pagesCovering,
+} from "@slotform/ui-core/window";
 import {
 	use,
 	useCallback,
@@ -48,6 +52,7 @@ import { useColumns } from "../../lib/columns.ts";
 import { useDropActs } from "../../lib/drag.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { useFits } from "../../lib/fit.ts";
+import { follow, useRoute } from "../../lib/navigate.ts";
 import { FrameBody, FrameLine, StateLine, stillOf } from "../../lib/read.tsx";
 import { useMovable } from "../../lib/reorder.ts";
 import { useReadingKept } from "../../lib/subject.ts";
@@ -63,6 +68,8 @@ const TOTAL = formatterFor("number");
 interface TableBase<T, Q> extends Closed {
 	/** The items the rows draw: constants, a selection (painted until its read lands), or a window read (`api.x.list.query(input)` of a windowed query) that sizes the grid to its total and loads the pages in view. */
 	items: Datum<readonly T[]> | Query<readonly T[], Q>;
+	/** How a window read is walked: scrolled through (the default), or `"pages"`, numbered pages whose number and size are the URL's `page` and `size` (the size defaulting to the read's page), so a page is a link to share. */
+	navigation?: "scroll" | "pages";
 	/** The columns in order, the first the row's name, each reading its cell from the item. */
 	columns: readonly TableColumn<T>[];
 	/** The row's own regions, each read from the item: its id, link, warning, change mark, act, more menu and drop. */
@@ -158,11 +165,25 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	}, [visible, sorting, windowRead]);
 	const { drawn, frame } = useCollection(items$);
 	const view = useWindow(windowRead);
-	const virtual = windowRead !== undefined && scroll !== null && wide;
+	const route = useRoute();
+	const numbered =
+		props.navigation === "pages" && windowRead !== undefined && view
+			? numberedOf(route, view.size, view.total)
+			: undefined;
+	const virtual =
+		numbered === undefined &&
+		windowRead !== undefined &&
+		scroll !== null &&
+		wide;
 	const record = (item: T): Entry =>
 		tableRecord(item, columns, props.row, props.choose);
 	let made: readonly (Entry | undefined)[] | undefined;
-	if (virtual && view) {
+	if (numbered && view) {
+		const rows = numbered.indices.map((at) => view.rows[at] as T | undefined);
+		made = rows.every((row) => row !== undefined)
+			? rows.map((row) => record(row as T))
+			: undefined;
+	} else if (virtual && view) {
 		const placed = new Array<Entry | undefined>(view.total);
 		(view.rows as readonly T[]).forEach((item, at) => {
 			placed[at] = record(item);
@@ -221,6 +242,10 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 		},
 		[view],
 	);
+	const shown = numbered?.indices.join();
+	useEffect(() => {
+		if (shown) onRange(shown.split(",").map(Number));
+	}, [shown, onRange]);
 	const offered = useDropActs(props.drag?.kind, OFFER).length > 0;
 	const menu = props.row.more !== undefined || movable !== undefined || offered;
 	const count =
@@ -244,7 +269,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 				{columnsMenu}
 			</div>
 		) : null;
-	const gridMore = virtual ? undefined : more;
+	const gridMore = virtual || numbered ? undefined : more;
 	const gridRange = virtual ? onRange : undefined;
 	const form = wide ? (
 		<Grid
@@ -277,7 +302,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 			onOpen={props.onOpen}
 			chooser={chooser}
 			painted={painted}
-			more={more}
+			more={numbered ? undefined : more}
 			drag={props.drag}
 			movable={movable}
 			label={props.label}
@@ -296,7 +321,64 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 				{bar}
 				{form}
 				{failed}
+				{numbered && numbered.pages > 1 ? (
+					<Pager route={route} {...numbered} />
+				) : null}
 			</FrameBody>
 		</div>
+	);
+}
+
+function numberedOf(route: string, fallback: number, total: number) {
+	const search = new URL(route, "http://route").searchParams;
+	const size = Number(search.get("size")) || fallback;
+	return { ...numberedPage(Number(search.get("page")), size, total), size };
+}
+
+function pageHref(route: string, page: number, size: number): string {
+	const url = new URL(route, "http://route");
+	url.searchParams.set("page", String(page));
+	url.searchParams.set("size", String(size));
+	return url.pathname + url.search + url.hash;
+}
+
+const PAGER = "flex flex-wrap items-center gap-1 pt-3";
+const PAGE =
+	"min-w-8 rounded-sm px-2 py-1 text-center text-ink-meta hover:bg-wash-hover active:bg-wash-press focus-visible:outline-2 aria-[current=page]:bg-wash-selected aria-[current=page]:text-ink-body";
+
+function Pager(props: {
+	route: string;
+	page: number;
+	pages: number;
+	size: number;
+}) {
+	const words = useWords();
+	const { route, page, pages, size } = props;
+	const link = (to: number, label: string, content: string) => (
+		<a
+			key={label}
+			href={pageHref(route, to, size)}
+			onClick={follow}
+			aria-label={label}
+			aria-current={to === page ? "page" : undefined}
+			className={cn(text({ role: "meta" }), PAGE)}
+		>
+			{content}
+		</a>
+	);
+	return (
+		<nav aria-label={words.pager} className={PAGER}>
+			{page > 1 ? link(page - 1, words.previousPage, "‹") : null}
+			{pagerPages(page, pages).map((at, index) =>
+				at === null ? (
+					<span key={`gap${index}`} className={text({ role: "meta" })}>
+						…
+					</span>
+				) : (
+					link(at, String(at), String(at))
+				),
+			)}
+			{page < pages ? link(page + 1, words.nextPage, "›") : null}
+		</nav>
 	);
 }

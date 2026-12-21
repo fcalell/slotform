@@ -25,7 +25,7 @@ export const KNOB_DEFAULTS: {
 	hue: { accent: 264 },
 	radius: 6,
 	size: 13,
-	fonts: { sans: "IBM Plex Sans", mono: "IBM Plex Mono" },
+	fonts: { sans: "Plus Jakarta Sans", mono: "IBM Plex Mono" },
 };
 
 export const SIZE_MIN = 12;
@@ -1076,6 +1076,9 @@ export const WORD_KEYS = [
 	"readPaused",
 	"showMore",
 	"moreFailed",
+	"pager",
+	"previousPage",
+	"nextPage",
 	"replyStopped",
 	"actFailed",
 	"actUnknown",
@@ -1244,6 +1247,9 @@ export const ENGLISH: Words = {
 	readPaused: "Waiting for a connection.",
 	showMore: "Show more",
 	moreFailed: "Couldn't load more.",
+	pager: "Pages",
+	previousPage: "Previous page",
+	nextPage: "Next page",
 	replyStopped: "The reply stopped.",
 	actFailed: "That didn't go through.",
 	actUnknown: "This may have gone through. Check before trying again.",

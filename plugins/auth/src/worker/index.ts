@@ -43,7 +43,7 @@ import {
 	publishAuthorityLoss,
 	stillAuthorized,
 } from "./authority.ts";
-import { callerSession } from "./caller.ts";
+import { callerSession, deliver } from "./caller.ts";
 import { delivery, missingDeliveries } from "./deliveries.ts";
 import { devicePlugins } from "./devices.ts";
 import {
@@ -414,22 +414,24 @@ function buildAuth(
 					]),
 				),
 				async sendInvitationEmail(data) {
-					await sendInvitation({
-						invitationId: data.id,
-						email: data.email,
-						role: data.role,
-						organization: {
-							id: data.organization.id,
-							name: data.organization.name,
-							slug: data.organization.slug,
-						},
-						inviter: {
-							id: data.inviter.user.id,
-							name: data.inviter.user.name,
-							email: data.inviter.user.email,
-						},
-						env,
-					});
+					await deliver(() =>
+						sendInvitation({
+							invitationId: data.id,
+							email: data.email,
+							role: data.role,
+							organization: {
+								id: data.organization.id,
+								name: data.organization.name,
+								slug: data.organization.slug,
+							},
+							inviter: {
+								id: data.inviter.user.id,
+								name: data.inviter.user.name,
+								email: data.inviter.user.email,
+							},
+							env,
+						}),
+					);
 				},
 			}),
 		);
@@ -558,7 +560,14 @@ function buildAuth(
 			: undefined,
 		databaseHooks: {
 			user: {
-				...(policy ? { create: { before: policy.beforeCreate } } : {}),
+				...(policy
+					? {
+							create: {
+								before: policy.beforeCreate,
+								after: policy.afterCreate,
+							},
+						}
+					: {}),
 				delete: {
 					after: async (row) =>
 						publishAuthorityLoss({ kind: "account", userId: row.id }),

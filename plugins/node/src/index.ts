@@ -132,7 +132,12 @@ function serverPayload(
 ): CodegenServerPayload | null {
 	const hasWorker = inp.worker !== null;
 	const hasConsumerServices = inp.consumer !== null;
-	if (!hasWorker && !hasConsumerServices && inp.entries.length === 0) {
+	if (
+		!hasWorker &&
+		!hasConsumerServices &&
+		inp.entries.length === 0 &&
+		web.staticRoot === null
+	) {
 		return null;
 	}
 	return {

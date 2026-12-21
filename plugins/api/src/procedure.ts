@@ -70,6 +70,8 @@ interface BaseOptions<TEntity extends string = string> {
 	reads?: readonly TEntity[];
 	writes?: readonly TEntity[];
 	records?: Partial<Record<TEntity, string>>;
+	/** A mutation's input field carrying the revision of its one `records` target that the caller read: before the handler runs, the policy's `revision` reads the target's current one and a mismatch refuses as `conflict`. */
+	revisionField?: string;
 	repeatable?: true;
 	lifetime?: DeclaredLifetime;
 	stream?: true;
@@ -443,6 +445,7 @@ export interface OperationDefinition {
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
 	readonly records: Readonly<Record<string, string>>;
+	readonly revisionField: string | null;
 	readonly lifetime: Lifetime;
 	readonly maxAge: number | null;
 	readonly input: z.ZodType | null;
@@ -791,6 +794,31 @@ function recordProblems(
 	]);
 }
 
+function revisionProblems(
+	kind: OperationKind,
+	opts: BaseOptions,
+	input: z.ZodType | null,
+): string[] {
+	const field = opts.revisionField;
+	if (field === undefined) return [];
+	const fields = input instanceof z.ZodObject ? Object.keys(input.shape) : [];
+	return [
+		...(kind === "mutation"
+			? []
+			: ["`revisionField` checks a write: only a mutation declares it"]),
+		...(Object.keys(opts.records ?? {}).length === 1
+			? []
+			: [
+					"`revisionField` checks one target: name exactly one record in `records`",
+				]),
+		...(fields.includes(field)
+			? []
+			: [
+					`\`revisionField\` names "${field}", which is not a field of the input: add the field that carries the revision the caller read`,
+				]),
+	];
+}
+
 function kindProblems(
 	kind: OperationKind,
 	declared: Declared,
@@ -886,7 +914,10 @@ function createBuilder(
 			...kindProblems(kind, declared, state),
 		];
 		const input = mergeInput(declared.baseShape, state.input, problems);
-		problems.push(...recordProblems(kind, declared.opts, input));
+		problems.push(
+			...recordProblems(kind, declared.opts, input),
+			...revisionProblems(kind, declared.opts, input),
+		);
 		const definition: OperationDefinition = {
 			kind,
 			expose: declared.opts.expose ?? {},
@@ -902,6 +933,7 @@ function createBuilder(
 					(entry): entry is [string, string] => typeof entry[1] === "string",
 				),
 			),
+			revisionField: declared.opts.revisionField ?? null,
 			...lifetimeOf(declared.opts.lifetime),
 			input,
 			output: state.output ? envelope(declared.paging, state.output) : null,

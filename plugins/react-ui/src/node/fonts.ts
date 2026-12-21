@@ -8,30 +8,30 @@ import { cssString, cssTokenValue, cssUrl } from "./css-escape.ts";
 
 export type { FontEntry };
 
-const plexSansFallback: FontEntry["fallback"] = {
+const jakartaFallback: FontEntry["fallback"] = {
 	family: "Arial",
-	ascentOverride: "101.32%",
-	descentOverride: "27.18%",
+	ascentOverride: "98.88%",
+	descentOverride: "21.15%",
 	lineGapOverride: "0%",
-	sizeAdjust: "101.17%",
+	sizeAdjust: "104.98%",
 };
 
-const plexSans: FontEntry = {
-	family: "IBM Plex Sans",
+const jakarta: FontEntry = {
+	family: "Plus Jakarta Sans",
 	specifier:
-		"@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2",
-	weight: "100 700",
+		"@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
+	weight: "200 800",
 	style: "normal",
-	fallback: plexSansFallback,
+	fallback: jakartaFallback,
 };
 
-const plexSansItalic: FontEntry = {
-	family: "IBM Plex Sans",
+const jakartaItalic: FontEntry = {
+	family: "Plus Jakarta Sans",
 	specifier:
-		"@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-italic.woff2",
-	weight: "100 700",
+		"@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-italic.woff2",
+	weight: "200 800",
 	style: "italic",
-	fallback: plexSansFallback,
+	fallback: jakartaFallback,
 };
 
 function plexMono(weight: "400" | "500" | "600"): FontEntry {
@@ -51,8 +51,8 @@ function plexMono(weight: "400" | "500" | "600"): FontEntry {
 }
 
 export const defaultFonts: FontEntry[] = [
-	plexSans,
-	plexSansItalic,
+	jakarta,
+	jakartaItalic,
 	plexMono("400"),
 	plexMono("500"),
 	plexMono("600"),

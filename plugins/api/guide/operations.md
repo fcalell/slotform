@@ -99,6 +99,7 @@ operation with `reads: ["projects"]` needs the `projects` table or the entity de
 | `reads` | A query: the entities it reads, autocompleting from the Drizzle schema's exports, auth's tables and the names `api`'s `entities` option adds |
 | `writes` | A mutation: the entities it writes, from the same names |
 | `records` | The entities of `reads` or `writes` the call names one record of, each by the input field holding its id (`records: { project: "id" }`): a change then refreshes that record's reads and the entity's whole reads, not its other records'. A name outside `reads`/`writes` or a field outside the input is a generation diagnostic |
+| `revisionField` | A mutation's input field carrying the revision of its one `records` target the caller read (`revisionField: "version"`). Before the handler runs, the policy's `revision({ entity, id, context })` reads the target's current revision: a mismatch refuses as `conflict`, none as `missing`. A `done` answer carries the revision the write left, and the client sends a later write made from the same answer at that revision |
 | `repeatable: true` | A mutation safe to submit again unchanged. Nothing else is retried |
 | `lifetime` | A query: `"observed"` keeps its answer only while a view observes it, never preloaded or drawn stale; `"retained"` (the default) keeps it cached |
 | `stream: true` | A query whose handler is an `async function*`: it yields chunks, each validated against `.output()` (the chunk's schema) and projected as a result is, and reads `signal`, which aborts when the caller stops. Exposed to the client alone ([streams](#streams)) |
@@ -150,10 +151,10 @@ How the screen tells a missing subject from another failure is under [missing](.
 
 ## Policy
 
-`src/worker/policy.ts` default-exports `definePolicy({ discover, authorize, project })`. The
+`src/worker/policy.ts` default-exports `definePolicy({ discover, authorize, project, revision })`. The
 executor applies it on every adapter and on direct calls: `discover` hides an operation from a
 caller (calling it by name refuses as unknown), `authorize` refuses a validated call, and
-`project` narrows a result before its schema validates it. For a mutation, `authorize` may instead
+`project` narrows a result before its schema validates it, and `revision` reads the current revision of a `revisionField` mutation's target (`{ entity, id, context }`, null when it does not exist). For a mutation, `authorize` may instead
 return `decide(value)`: the call answers `decision` with that value and applies nothing, for a next
 step the policy owns (an approval to ask for). The policy declares its schema as `decision`, and every
 mutation's description (MCP's output schema among them) carries it beside the operation's own.

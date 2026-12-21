@@ -119,10 +119,7 @@ Slotform is pre-1.0. Only the latest published release of the `@slotform/*` pack
 How a consumer that pinned a Slotform commit (`github:fcalell/slotform#<sha>&path:/plugins/db`) or
 links a checkout (`link:../slotform/plugins/db`) moves to a published version once the registry
 holds it. The version rule it moves onto is in
-[publishing](#the-version-rule). A pin under the old names
-(`"@fcalell/plugin-db": "github:fcalell/stack#<sha>&path:/plugins/db"`) moves its names first
-([the app's names](docs/roadmaps/consumer-migration.md#the-apps-names)); the `overrides` and `allowBuilds` entries
-of step 2 then carry `@fcalell/` and `github.com/fcalell/stack` in place of the names shown.
+[publishing](#the-version-rule).
 
 ### Version move steps
 
@@ -134,8 +131,7 @@ of step 2 then carry `@fcalell/` and `github.com/fcalell/stack` in place of the 
    +"@slotform/db": "^0.1.0",
    ```
 
-   Each required peer of the Slotform packages goes into `dependencies` too
-   ([consumer migration](docs/roadmaps/consumer-migration.md#before-you-start), "Required peers").
+   Each required peer of the Slotform packages goes into `dependencies` too.
 
 2. In its `pnpm-workspace.yaml`, delete what only the git route needed and keep the third-party
    verdicts:

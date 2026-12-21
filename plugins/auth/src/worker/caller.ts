@@ -12,14 +12,28 @@ export interface Caller {
 
 const heldCaller = defineRequestState<Caller | null>(() => null);
 
+type Delivery = () => unknown;
+
+const heldDeliveries = defineRequestState<Delivery[] | null>(() => null);
+
 export async function asCaller<R>(
 	caller: Caller,
 	run: () => Promise<R>,
+	deliveries: Delivery[] | null = null,
 ): Promise<R> {
 	return await runWithRequestState(
-		new WeakMap([[heldCaller.ref, caller]]),
+		new WeakMap<object, unknown>([
+			[heldCaller.ref, caller],
+			[heldDeliveries.ref, deliveries],
+		]),
 		run,
 	);
+}
+
+export async function deliver(send: Delivery): Promise<void> {
+	const held = await heldDeliveries.get();
+	if (held) held.push(send);
+	else await send();
 }
 
 export const callerSession: BetterAuthPlugin = {

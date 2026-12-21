@@ -78,3 +78,35 @@ export function pagesCovering(
 	}
 	return [...pages].sort((a, b) => a - b);
 }
+
+/** One numbered page of a window of `total` rows: the page asked for, held between 1 and the last, how many pages there are, and the indices of its rows. */
+export function numberedPage(
+	asked: number,
+	size: number,
+	total: number,
+): { page: number; pages: number; indices: number[] } {
+	const pages = Math.max(1, Math.ceil(total / size));
+	const page = Math.min(Math.max(1, Math.trunc(asked) || 1), pages);
+	const start = (page - 1) * size;
+	const end = Math.min(start + size, total);
+	return {
+		page,
+		pages,
+		indices: Array.from({ length: end - start }, (_, at) => start + at),
+	};
+}
+
+/** The numbered pages a pager links: the first, the last, and those within `around` of the current one, with `null` where a run is left out. */
+export function pagerPages(
+	page: number,
+	pages: number,
+	around = 1,
+): (number | null)[] {
+	const shown: (number | null)[] = [];
+	for (let at = 1; at <= pages; at++) {
+		if (at === 1 || at === pages || Math.abs(at - page) <= around)
+			shown.push(at);
+		else if (shown.at(-1) !== null) shown.push(null);
+	}
+	return shown;
+}

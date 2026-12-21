@@ -84,7 +84,7 @@ Distinguish not sent, confirmed refusal, confirmed success and unknown outcome. 
 
 ## Migration and evidence still needed
 
-One breaking migration, no compatibility surface. Change producers and generated metadata first, then bindings and hosts, then showcase, Stead and native scaffolding before implementing the remaining component changes. Update local guides and examples with the exports. Keep this separate from the [existing package split](../../roadmaps/consumer-migration.md).
+One breaking migration, no compatibility surface. Change producers and generated metadata first, then bindings and hosts, then showcase, Stead and native scaffolding before implementing the remaining component changes. Update local guides and examples with the exports.
 
 - [ ] An agent follows the installed guide from a fresh project to a typed query, form and standalone action. Misusing a mutation as a query, requesting unsupported pagination or omitting scope explains the correction locally. Check public types, exports and consumer imports for raw clients, cache keys, transport errors and casts.
 - [ ] Compare the same edit through form, button, direct execution, CLI and MCP. Include validation, partial access, revocation after discovery, lost response and failed refresh. Exercise real state changes. The showcase unpair manually patches cache while its fixture never changes (`apps/showcase/src/app/routes/_app/settings.tsx:45`, `apps/showcase/src/app/fixtures.ts:474`).

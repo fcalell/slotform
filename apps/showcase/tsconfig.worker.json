@@ -15,6 +15,7 @@
 	},
 	"include": [
 		"src/worker",
+		"src/schema",
 		".slotform/worker.ts",
 		".slotform/operations.ts",
 		".slotform/worker-configuration.d.ts"
