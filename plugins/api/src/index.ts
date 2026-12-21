@@ -218,6 +218,7 @@ function handlerMount<TIdentifier extends string>(
 	name: string,
 	file: string,
 	identifier: TIdentifier,
+	serves: "itself" | "operations",
 ) {
 	return slot.derived({
 		source: SOURCE,
@@ -228,9 +229,13 @@ function handlerMount<TIdentifier extends string>(
 			ctx: ContributionCtx<ParsedOptions>,
 		): Promise<{ identifier: TIdentifier } | null> => {
 			if (!(await ctx.fileExists(file))) return null;
-			if (inp.handler === null && inp.runtimes.length === 0) {
+			if (
+				serves === "operations" &&
+				inp.handler === null &&
+				inp.runtimes.length === 0
+			) {
 				throw new Error(
-					`api: ${file} runs in the worker, which has no routable file in ${ROUTES_DIR} and no plugin runtime.`,
+					`api: ${file} applies to operations, and the worker has no routable file in ${ROUTES_DIR} and no plugin runtime.`,
 				);
 			}
 			return { identifier };
@@ -238,20 +243,32 @@ function handlerMount<TIdentifier extends string>(
 	});
 }
 
-const queueHandler = handlerMount("queueHandler", QUEUE_FILE, "queue");
+const queueHandler = handlerMount(
+	"queueHandler",
+	QUEUE_FILE,
+	"queue",
+	"itself",
+);
 
 const scheduledHandler = handlerMount(
 	"scheduledHandler",
 	SCHEDULED_FILE,
 	"scheduled",
+	"itself",
 );
 
-const policyHandler = handlerMount("policyHandler", POLICY_FILE, "policy");
+const policyHandler = handlerMount(
+	"policyHandler",
+	POLICY_FILE,
+	"policy",
+	"operations",
+);
 
 const providedHandler = handlerMount(
 	"providedHandler",
 	PROVIDED_FILE,
 	"provided",
+	"operations",
 );
 
 const corsOrigins = slot.list<string>({
