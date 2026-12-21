@@ -14,10 +14,14 @@ import { assertSqliteDriver, introspectSqlite } from "./drizzle-kit.ts";
 import {
 	applyFtsLocal,
 	ftsKeepOut,
+	ftsState,
+	holdsRegistry,
 	MASTER_SQL,
 	type MasterRow,
 	migratedFts,
 	pendingFtsMigrations,
+	REGISTERED_SQL,
+	refuseCollisions,
 } from "./fts.ts";
 import {
 	appendMigrations,
@@ -372,6 +376,44 @@ async function planPush(
 	};
 }
 
+function refuseResultCollisions(
+	cwd: string,
+	target: string,
+	rows: MasterRow[],
+	registered: { name: string; hash: string }[],
+	keepOut: string[],
+	plan: PushPlan,
+	fts: FtsDefinition[],
+): void {
+	const copy = schemaOnlyCopy(cwd, rows, keepOut);
+	try {
+		const db = openSqlite(copy.file);
+		let planned: MasterRow[];
+		try {
+			db.pragma("foreign_keys = OFF");
+			for (const statement of plan.statements) db.exec(statement);
+			planned = db.prepare<[], MasterRow>(MASTER_SQL).all();
+		} finally {
+			db.close();
+		}
+		const skip = new Set(keepOut);
+		const tables = new Set([
+			...planned.filter((r) => r.type === "table").map((r) => r.name),
+			...rows.filter((r) => skip.has(r.name)).map((r) => r.name),
+		]);
+		const result = [
+			...planned,
+			...rows.filter(
+				(r) =>
+					skip.has(r.name) || (r.type === "trigger" && tables.has(r.tbl_name)),
+			),
+		];
+		refuseCollisions(target, ftsState(result, registered, fts).collisions);
+	} finally {
+		copy.drop();
+	}
+}
+
 async function approvePush(
 	target: string,
 	count: Count,
@@ -404,6 +446,18 @@ async function pushSqlite(
 	try {
 		const rows = db.prepare<[], MasterRow>(MASTER_SQL).all();
 		plan = await planPush(cwd, env, file, rows, keepOut, cur);
+		if (plan)
+			refuseResultCollisions(
+				cwd,
+				file,
+				rows,
+				holdsRegistry(rows)
+					? db.prepare<[], { name: string; hash: string }>(REGISTERED_SQL).all()
+					: [],
+				keepOut,
+				plan,
+				fts,
+			);
 		const count: Count = async (sql) =>
 			db.prepare<[], { n: number }>(sql).get()?.n ?? 0;
 		approved = plan === null || (await approvePush(file, count, plan, review));
@@ -434,6 +488,17 @@ async function pushLocalD1(
 		copy.drop();
 	}
 	if (plan) {
+		refuseResultCollisions(
+			cwd,
+			LOCAL_D1,
+			rows,
+			holdsRegistry(rows)
+				? await d1All<{ name: string; hash: string }>(db, REGISTERED_SQL)
+				: [],
+			keepOut,
+			plan,
+			fts,
+		);
 		const count: Count = async (sql) =>
 			(await d1All<{ n: number }>(db, sql))[0]?.n ?? 0;
 		const removed: string[] = [];

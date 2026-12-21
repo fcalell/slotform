@@ -147,7 +147,12 @@ export function ftsState(
 	declared: FtsDefinition[],
 ): FtsState {
 	assertUnique(declared);
-	const byName = new Map(rows.map((r) => [r.name, r]));
+	const byName = new Map(
+		rows.filter((r) => r.type !== "trigger").map((r) => [r.name, r]),
+	);
+	const triggerRows = new Map(
+		rows.filter((r) => r.type === "trigger").map((r) => [r.name, r]),
+	);
 	const registered = new Map(registeredRows.map((r) => [r.name, r.hash]));
 	const owns = (name: string, def?: FtsDefinition): boolean => {
 		const table = byName.get(name);
@@ -177,15 +182,15 @@ export function ftsState(
 				);
 		}
 		for (const trigger of def.triggers) {
-			const existing = byName.get(trigger.name);
-			if (!existing) continue;
-			if (
-				existing.type !== "trigger" ||
-				!owned ||
-				existing.tbl_name !== def.content
-			)
+			const held = byName.get(trigger.name);
+			if (held)
 				found.push(
-					`"${trigger.name}" is an existing ${existing.type} on "${existing.tbl_name}" the index "${def.name}" does not own`,
+					`"${trigger.name}" is an existing ${held.type} on "${held.tbl_name}" the index "${def.name}" does not own`,
+				);
+			const existing = triggerRows.get(trigger.name);
+			if (existing && (!owned || existing.tbl_name !== def.content))
+				found.push(
+					`"${trigger.name}" is an existing trigger on "${existing.tbl_name}" the index "${def.name}" does not own`,
 				);
 		}
 		collisions.push(...found);
