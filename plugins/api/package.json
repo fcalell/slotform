@@ -107,7 +107,6 @@
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
 		"@modelcontextprotocol/server": "2.4.0",
-		"@noble/hashes": "^2.4.0",
 		"slugify": "^1.6.9",
 		"ws": "^8.23.0"
 	},

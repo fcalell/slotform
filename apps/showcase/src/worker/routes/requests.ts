@@ -23,7 +23,12 @@ export const requests = {
 	})
 		.input(filter)
 		.output(request)
-		.run(() => ({ data: [], total: 0, membership: membership([]), offset: 0 })),
+		.run(async () => ({
+			data: [],
+			total: 0,
+			membership: await membership([]),
+			offset: 0,
+		})),
 
 	remove: mutation({ expose: { client: true }, writes: ["requests"] })
 		.input(z.object({ requests: selector(filter) }))

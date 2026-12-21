@@ -38,7 +38,7 @@ export async function chosen<Q>(
 		};
 	}
 	const every = await source.matching(selection.query);
-	if (membership(every) !== selection.membership) {
+	if ((await membership(every)) !== selection.membership) {
 		throw refuse(SELECTION_CHANGED);
 	}
 	const except = new Set(selection.except);

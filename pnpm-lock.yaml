@@ -256,9 +256,6 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
-      '@noble/hashes':
-        specifier: ^2.4.0
-        version: 2.4.0
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli

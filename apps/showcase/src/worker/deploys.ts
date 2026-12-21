@@ -162,9 +162,12 @@ const previewIds = () =>
 		.map((each) => each.id)
 		.sort();
 
-export function previews(): { count: number; membership: string } {
+export async function previews(): Promise<{
+	count: number;
+	membership: string;
+}> {
 	const ids = previewIds();
-	return { count: ids.length, membership: membership(ids) };
+	return { count: ids.length, membership: await membership(ids) };
 }
 
 const source: MemberSource<PreviewQuery> = {

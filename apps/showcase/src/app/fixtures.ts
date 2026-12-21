@@ -242,9 +242,9 @@ export default defineFixtures<AppRouter>(
 			log: ({ id }) => found(CHANGES[id]).log,
 			start: ({ branch }) => ({ ...found(DEPLOYS[0]), id: "d9", branch }),
 			remove: () => null,
-			previews: () => {
+			previews: async () => {
 				const ids = previewIds();
-				return { count: ids.length, membership: membership(ids) };
+				return { count: ids.length, membership: await membership(ids) };
 			},
 			removePreviews: () => ({
 				applied: previewIds(),
@@ -253,13 +253,13 @@ export default defineFixtures<AppRouter>(
 			}),
 		},
 		requests: {
-			list: ({ q, offset = 0, limit = 20, sort }) => {
+			list: async ({ q, offset = 0, limit = 20, sort }) => {
 				const rows = requestsBy(sort);
 				const matching = q ? rows.filter((row) => row.path.includes(q)) : rows;
 				return {
 					data: matching.slice(offset, offset + limit),
 					total: matching.length,
-					membership: membership(matching.map((row) => row.id)),
+					membership: await membership(matching.map((row) => row.id)),
 					offset,
 				};
 			},

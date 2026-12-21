@@ -116,7 +116,7 @@ export async function paginateWindow<
 		const every = (await source()) as { id: string }[];
 		return {
 			total: every.length,
-			membership: membership(every.map((row) => row.id)),
+			membership: await membership(every.map((row) => row.id)),
 		};
 	};
 

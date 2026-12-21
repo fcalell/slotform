@@ -256,9 +256,9 @@ async function answer(
 		return replyError(new ORPCError("BAD_REQUEST", { message }));
 	}
 	try {
-		const output = found.fixture(input);
+		const output = await found.fixture(input);
 		if (state !== "empty") return reply(output);
-		return reply(streams ? [] : emptyOf(output));
+		return reply(streams ? [] : await emptyOf(output));
 	} catch (error) {
 		const thrown = asORPCError(error);
 		if (thrown) {

@@ -93,7 +93,7 @@ holding a key and an id, not every column of a wide row), then the rows are read
 thousands of rows stays a narrow sort and a row that left the filter between the two reads never
 returns. The count and the ids are distinct ids, so a join that repeats a row counts and pages it
 once. Each page reads every matching id to answer `total` and `membership`, a digest of those ids
-in any order (`membership(ids)` from `@slotform/api/lib/membership`, which a handler that is not
+in any order (`await membership(ids)` from `@slotform/api/lib/membership`, Web Crypto's SHA-256, which a handler that is not
 SQL answers with too): it names the set without listing it, so a page answered with another
 membership tells the client the list changed even at the same total. Keep the filter's columns
 indexed: the read scans the matches.

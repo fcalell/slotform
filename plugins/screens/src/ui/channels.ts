@@ -47,7 +47,7 @@ export async function channelAnswer(
 				t: "msg",
 				ch: channel,
 				type,
-				payload: state === "empty" ? emptyOf(payload) : payload,
+				payload: state === "empty" ? await emptyOf(payload) : payload,
 			},
 		};
 	} catch (error) {
