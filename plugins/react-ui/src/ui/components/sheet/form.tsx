@@ -9,7 +9,7 @@ import {
 } from "@slotform/ui-core/react/touched";
 import { FORM_FOOT, FORM_FOOT_STUCK } from "@slotform/ui-core/roster/form";
 import { ROWS } from "@slotform/ui-core/roster/shared";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useAct } from "../../lib/act.ts";
 import type { FieldKeeper } from "../../lib/kept-field.ts";
 import { useOpener } from "../../lib/opener.ts";
@@ -68,14 +68,22 @@ export function useSheetTask<P extends Mutation>(
 		title: string;
 		description?: string;
 		form?: FormProps<P>;
+		edited?: boolean;
 	},
 	outer: readonly unknown[],
 	opens: boolean,
 ): SheetTask {
-	const { open, form } = sheet;
+	const { open, form, edited } = sheet;
+	if (form && edited !== undefined)
+		throw new Error(
+			"A sheet takes `edited` or a `form`, not both: a form's fields decide whether it stands edited.",
+		);
 	const acting = useAct<string>("line");
 	const touched = useTouchState();
-	const [, setTouched] = touched;
+	const [{ leave }, setTouched] = touched;
+	useEffect(() => {
+		if (edited !== undefined) leave.edit(edited);
+	}, [leave, edited, open]);
 	usePageTurn(open, sheet.title, sheet.description, () => setTouched(false));
 	const [keeper] = useState<FieldKeeper>(() => ({ current: null }));
 	const opener = useOpener(open);
