@@ -32,12 +32,23 @@ export interface Change {
 export interface InvalidatableQuery {
 	queryKey: readonly unknown[];
 	meta?: Record<string, unknown> | undefined;
+	state: { fetchStatus: "fetching" | "paused" | "idle" };
+}
+
+interface QueryFilter {
+	predicate: (query: InvalidatableQuery) => boolean;
 }
 
 export interface InvalidatableQueryClient {
-	invalidateQueries(filters: {
-		predicate: (query: InvalidatableQuery) => boolean;
-	}): Promise<void>;
+	invalidateQueries(
+		filters: QueryFilter,
+		options?: { cancelRefetch?: boolean },
+	): Promise<void>;
+	refetchQueries(
+		filters: QueryFilter,
+		options?: { cancelRefetch?: boolean },
+	): Promise<void>;
+	getQueryCache(): { findAll(filters: QueryFilter): InvalidatableQuery[] };
 }
 
 function metaOf(query: InvalidatableQuery): ReadsMeta {
@@ -96,14 +107,41 @@ export function recordsOf(
 	);
 }
 
-/** Refreshes every cached query a change meets, for a change the client learned of outside a mutation (a live event), with the records it names when it changed only those; resolves once the active ones have refetched. */
+const KEEP = { cancelRefetch: false };
+
+const followUps = new WeakMap<InvalidatableQuery, Promise<void>>();
+
+function followUp(
+	queryClient: InvalidatableQueryClient,
+	query: InvalidatableQuery,
+): Promise<void> {
+	const pending = followUps.get(query);
+	if (pending) return pending;
+	const only = { predicate: (q: InvalidatableQuery) => q === query };
+	const next = queryClient.refetchQueries(only, KEEP).then(() => {
+		followUps.delete(query);
+		return queryClient.invalidateQueries(only, KEEP);
+	});
+	followUps.set(query, next);
+	return next;
+}
+
+/** Refreshes every cached query a change meets, for a change the client learned of outside a mutation (a live event), with the records it names when it changed only those; resolves once the active ones have refetched. A query already fetching keeps that fetch and refetches once after it, however many changes meet it meanwhile, so a burst of changes never starves a read nor holds a mutation's refresh open. */
 export function invalidateForWrites(
 	queryClient: InvalidatableQueryClient,
 	writes: readonly EntityName[],
 	scope?: ScopeOfCall | null,
 	records?: RecordsOfCall,
 ): Promise<void> {
-	return queryClient.invalidateQueries({
-		predicate: readsMeet({ writes, scope, records }),
-	});
+	const met = queryClient
+		.getQueryCache()
+		.findAll({ predicate: readsMeet({ writes, scope, records }) });
+	const fetching = met.filter(
+		(query) => query.state.fetchStatus === "fetching",
+	);
+	const idle = new Set(met.filter((query) => !fetching.includes(query)));
+	return Promise.all([
+		queryClient.invalidateQueries({ predicate: (query) => idle.has(query) }),
+		...fetching.map((query) => followUp(queryClient, query)),
+	]).then(() => undefined);
 }

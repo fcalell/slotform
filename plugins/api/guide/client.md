@@ -92,6 +92,8 @@ them alone:
 - A change the API never answered (a socket frame) calls
   `invalidateForWrites(queryClient, ["member"], scope, { member: id })` from
   `@slotform/api/query-invalidation`, the records left out when it changed the resource as a whole.
+  A query already fetching keeps that fetch and refetches once after it, so a burst of changes
+  never starves a read nor holds open a send whose refresh met it.
 - The names are the app's `Entity` (the union in `.slotform/operations.ts`, also exported from
   `.slotform/worker`), so a typo fails `tsc` on web and phone.
 
