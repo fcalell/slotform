@@ -1,5 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Drawer } from "@base-ui/react/drawer";
+import { Popover } from "@base-ui/react/popover";
 import { Select } from "@base-ui/react/select";
 import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
@@ -65,6 +66,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Icon, IconBase } from "../../atoms/icon/index.tsx";
 import { StatusDot } from "../../atoms/status/dot.tsx";
 import type { IconAct } from "../../lib/act.ts";
@@ -97,6 +99,8 @@ const SEARCH = "flex grow items-center";
 const SEARCH_VALUE =
 	"min-w-0 grow truncate outline-none placeholder:text-ink-meta";
 const SEARCH_REGION = "flex px-pad";
+const SEARCH_INLINE = "contents";
+const HELD = "flex flex-col min-h-0";
 const SHEET_ROWS = "flex flex-col gap-gap pt-gap pb-pad min-h-0";
 const ACT_REGION = "flex flex-col border-t pt-gap";
 const ACT_ROW = cn(
@@ -183,7 +187,7 @@ interface BodyProps<V extends string | null> {
 	};
 }
 
-/** The pick of one option or several over the options its host reads: the host's trigger opens them in a popover where the viewport is wide and in a sheet where it is narrow (`useRaised`), a search leading a long list. Crossing the floor while open keeps the list open, its query and the focus. */
+/** The pick of one option or several over the options its host reads: the host's trigger opens them in a popover where the viewport is wide and in a sheet where it is narrow (`useRaised`), a search leading a long list. Crossing the floor while open keeps the list open, its query, its highlighted option and the focus. */
 export function PickBody<V extends string | null>(props: BodyProps<V>) {
 	const { label, act, draft, listed, line } = props;
 	const { drawn: waiting, retry } = listed;
@@ -660,6 +664,12 @@ function PickCombobox<V extends string | null>(
 		reveal: boolean;
 	}>();
 	const [query, setQuery] = useState("");
+	const [held] = useState(() =>
+		typeof document === "undefined" ? null : document.createElement("div"),
+	);
+	useLayoutEffect(() => {
+		if (held) held.className = props.raised ? SHEET_ROWS : HELD;
+	}, [held, props.raised]);
 	const input = useRef<HTMLInputElement>(null);
 	const typing = useRef(false);
 	const setOpen = (next: boolean) => {
@@ -667,21 +677,23 @@ function PickCombobox<V extends string | null>(
 		props.setOpen(next);
 	};
 	const search = (
-		<div className={cn(field({}), FIELD_GLYPH, SEARCH)}>
-			<Icon name="Search" fit="control" />
-			<Combobox.Input
-				ref={input}
-				onFocus={() => {
-					typing.current = true;
-				}}
-				onBlur={(event) => {
-					if (event.relatedTarget) typing.current = false;
-				}}
-				placeholder={words.search}
-				aria-label={words.search}
-				aria-labelledby={undefined}
-				className={cn(fieldValue({ kind: "search" }), SEARCH_VALUE)}
-			/>
+		<div className={props.raised ? SEARCH_REGION : SEARCH_INLINE}>
+			<div className={cn(field({}), FIELD_GLYPH, SEARCH)}>
+				<Icon name="Search" fit="control" />
+				<Combobox.Input
+					ref={input}
+					onFocus={() => {
+						typing.current = true;
+					}}
+					onBlur={(event) => {
+						if (event.relatedTarget) typing.current = false;
+					}}
+					placeholder={words.search}
+					aria-label={words.search}
+					aria-labelledby={undefined}
+					className={cn(fieldValue({ kind: "search" }), SEARCH_VALUE)}
+				/>
+			</div>
 		</div>
 	);
 	const rows = virtual ? (
@@ -740,7 +752,7 @@ function PickCombobox<V extends string | null>(
 	);
 	return (
 		<Combobox.Root
-			inline={props.raised}
+			inline
 			modal={false}
 			items={virtual ? flat : grouped}
 			virtualized={virtual}
@@ -773,6 +785,15 @@ function PickCombobox<V extends string | null>(
 			open={props.open}
 			onOpenChange={setOpen}
 		>
+			{held
+				? createPortal(
+						<>
+							{props.searching ? search : null}
+							{options}
+						</>,
+						held,
+					)
+				: null}
 			{props.raised ? (
 				<>
 					<Drawer.Trigger
@@ -788,36 +809,48 @@ function PickCombobox<V extends string | null>(
 						focus={typing.current ? input : scroll.holder}
 					>
 						<SheetHead title={props.label} />
-						<div className={SHEET_ROWS}>
-							{props.searching ? (
-								<div className={SEARCH_REGION}>{search}</div>
-							) : null}
-							{options}
-						</div>
+						<Hold node={held} />
 					</SheetLayer>
 				</>
 			) : (
-				<>
-					<Combobox.Trigger render={props.trigger} />
-					<Combobox.Portal container={container}>
-						<Combobox.Positioner
+				<Popover.Root open={props.open} onOpenChange={setOpen} modal={false}>
+					<Popover.Trigger
+						render={(handed) => props.trigger({ ...handed, role: "combobox" })}
+					/>
+					<Popover.Portal container={container}>
+						<Popover.Positioner
 							className={POPOVER_POSITIONER}
 							anchor={props.anchor ?? props.from}
 							align="start"
 							sideOffset={() => spacing("gap")}
 						>
-							<Combobox.Popup
-								initialFocus={typing.current ? input : undefined}
+							<Popover.Popup
+								initialFocus={input}
 								aria-label={props.label}
 								className={cn(POPOVER, LAYER_POPOVER, PICKER_POPOVER, POPUP)}
 							>
-								{search}
-								{options}
-							</Combobox.Popup>
-						</Combobox.Positioner>
-					</Combobox.Portal>
-				</>
+								<Hold node={held} />
+							</Popover.Popup>
+						</Popover.Positioner>
+					</Popover.Portal>
+				</Popover.Root>
 			)}
 		</Combobox.Root>
+	);
+}
+
+function Hold(props: { node: HTMLElement | null }) {
+	const { node } = props;
+	return (
+		<div
+			className="contents"
+			ref={(slot) => {
+				if (!slot || !node) return;
+				slot.appendChild(node);
+				return () => {
+					if (node.parentNode === slot) slot.removeChild(node);
+				};
+			}}
+		/>
 	);
 }

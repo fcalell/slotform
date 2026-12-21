@@ -330,7 +330,35 @@ export const examples = {
 					await expect(now).toHaveValue(query);
 					await waitFor(() => expect(lit()).toBe(chosen));
 				}
+				const names = [
+					...document.querySelectorAll<HTMLElement>("[role=option]"),
+				].map((option) => option.textContent);
+				await userEvent.keyboard("{ArrowDown}");
+				await waitFor(() =>
+					expect(names.indexOf(lit() ?? "")).toBe(
+						names.indexOf(chosen ?? "") + 1,
+					),
+				);
 				await expect(canvas.getByLabelText("Changes")).toHaveTextContent("0");
+				const trigger = canvas.getByLabelText(/^Region/);
+				await userEvent.keyboard("{Escape}");
+				await waitFor(() => expect(trigger).toHaveFocus());
+				await waitFor(() =>
+					expect(screen.queryByRole("combobox", { name: "Search" })).toBeNull(),
+				);
+				await userEvent.keyboard("{Enter}");
+				const list = await screen.findByRole("listbox");
+				await waitFor(() =>
+					expect(
+						across === 1920
+							? list
+							: screen.getByRole("combobox", { name: "Search" }),
+					).toHaveFocus(),
+				);
+				await userEvent.keyboard("{ArrowDown}");
+				await userEvent.keyboard("{Enter}");
+				await waitFor(() => expect(trigger).toHaveFocus());
+				await expect(canvas.getByLabelText("Changes")).toHaveTextContent("1");
 			},
 		},
 	},
