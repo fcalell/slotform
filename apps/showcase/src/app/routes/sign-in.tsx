@@ -32,7 +32,7 @@ function SignIn() {
 				form={{
 					act: api.auth.signIn.verifyOtp.mutation(),
 					given: { email: sentTo },
-					fields: { code: { label: "Code", control: "code" } },
+					fields: { otp: { label: "Code", control: "code" } },
 					submit: { label: "Verify" },
 				}}
 				acts={[
@@ -59,7 +59,7 @@ function SignIn() {
 				values: invited ? { email: invited } : undefined,
 				fields: { email: { label: "Email" } },
 				submit: { label: "Continue" },
-				onDone: ({ email }) => setSentTo(email),
+				onDone: (_sent, { email }) => setSentTo(email),
 			}}
 			acts={[
 				{

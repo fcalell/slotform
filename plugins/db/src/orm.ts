@@ -1,3 +1,5 @@
+import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
+
 export {
 	and,
 	asc,
@@ -121,6 +123,10 @@ export type {
 	SQLiteTable,
 	SQLiteTableWithColumns,
 } from "drizzle-orm/sqlite-core";
+
+/** The `context.db` of an app over `TSchema` on either dialect, for code outside an operation's handler (a policy, a helper) that takes it. */
+export type Database<TSchema extends Record<string, unknown>> =
+	BaseSQLiteDatabase<"sync" | "async", unknown, TSchema>;
 
 export interface SeedEntry {
 	table: SQLiteTable;

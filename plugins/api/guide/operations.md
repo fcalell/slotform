@@ -151,10 +151,10 @@ How the screen tells a missing subject from another failure is under [missing](.
 
 ## Policy
 
-`src/worker/policy.ts` default-exports `definePolicy({ discover, authorize, project })`. The
+`src/worker/policy.ts` default-exports `definePolicy({ discover, authorize, project, revision })`. The
 executor applies it on every adapter and on direct calls: `discover` hides an operation from a
 caller (calling it by name refuses as unknown), `authorize` refuses a validated call, and
-`project` narrows a result before its schema validates it. For a mutation, `authorize` may instead
+`project` narrows a result before its schema validates it, and `revision` reads the current revision of a `revisionField` mutation's target (`{ entity, id, context }`, null when it does not exist). For a mutation, `authorize` may instead
 return `decide(value)`: the call answers `decision` with that value and applies nothing, for a next
 step the policy owns (an approval to ask for). The policy declares its schema as `decision`, and every
 mutation's description (MCP's output schema among them) carries it beside the operation's own.

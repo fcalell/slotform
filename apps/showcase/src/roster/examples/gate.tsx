@@ -128,7 +128,7 @@ export const examples = {
 				form={{
 					act: api.auth.signIn.verifyOtp.mutation(),
 					given: { email: "ana@acme.app" },
-					fields: { code: { label: "Code", control: "code" } },
+					fields: { otp: { label: "Code", control: "code" } },
 					submit: { label: "Verify" },
 				}}
 				acts={[

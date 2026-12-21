@@ -1,5 +1,9 @@
 import { preload } from "@slotform/query/preload";
-import { useMutation, useQuery } from "@slotform/query/tanstack-query";
+import {
+	useMutation,
+	useQuery,
+	useScoped,
+} from "@slotform/query/tanstack-query";
 import {
 	BarChart,
 	type BarRegions,
@@ -10,6 +14,7 @@ import { Stats } from "@slotform/react-ui/components/stats";
 import { Table } from "@slotform/react-ui/components/table";
 import { toast } from "@slotform/react-ui/lib/toast";
 import { confirm } from "@slotform/ui-core/react/confirm";
+import { ScopeBoundary } from "@slotform/ui-core/react/scope";
 import { createFileRoute } from "@tanstack/react-router";
 import type { AppRouter } from "../../../../.slotform/worker";
 import { api } from "../../lib/api.ts";
@@ -22,7 +27,7 @@ export const Route = createFileRoute("/_app/usage")({
 			api.usage.requests.query(),
 			api.usage.minutes.query(),
 			api.usage.cron.query(),
-			api.usage.plan.query(),
+			api.auth.organization.list.query(),
 		),
 	component: Usage,
 });
@@ -44,9 +49,8 @@ function Usage() {
 	const requests = api.usage.requests.query();
 	const minutes = api.usage.minutes.query();
 	const cron = api.usage.cron.query();
-	const plan = api.usage.plan.query();
-	const facts = plan.select((each) => [...each.facts, each.billed]);
-	const upgrade = useMutation(api.usage.upgrade.mutation());
+	const organizations = useQuery(api.auth.organization.list.query()).data;
+	const team = organizations?.[0];
 	const today = useQuery(minutes).data?.at(-1)?.day;
 	const projects = useQuery(requests).data?.[0]?.parts;
 	return (
@@ -100,45 +104,70 @@ function Usage() {
 					unit="runs"
 				/>
 			</Section>
-			<Section
-				title="Plan"
-				description="What moving to Business changes."
-				read={facts}
-				act={plan.select((each) => ({
-					icon: "ArrowUpRight",
-					label: "Move to Business",
-					onAct: () =>
-						confirm({
-							title: "Move to Business?",
-							sentence: `The new limits apply at once. You are billed ${each.billed.values[1]}.`,
-							act: {
-								label: "Move to Business",
-								onAct: async () => {
-									await upgrade();
-									toast("Acme is on Business");
-								},
-							},
-						}),
-				}))}
-			>
-				<Table
-					columns={[
-						{ key: "fact", label: "Fact", cell: (fact) => fact.label },
-						{
-							key: "now",
-							label: "Team, now",
-							cell: (fact) => fact.values[0] ?? null,
-						},
-						{
-							key: "business",
-							label: "Business",
-							cell: (fact) => fact.values[1] ?? null,
-						},
-					]}
-					items={facts}
-					row={{ id: (fact) => fact.label }}
+			{team ? (
+				<ScopeBoundary ids={{ organizationId: team.id }}>
+					<Plan team={team.name} />
+				</ScopeBoundary>
+			) : (
+				<Section
+					title="Plan"
+					description="Create an organization to choose its plan."
 				/>
-			</Section>
+			)}
 		</Pane>
+	);
+}
+
+function Plan(props: { team: string }) {
+	const scoped = useScoped(api);
+	const plan = scoped.usage.plan.query({});
+	const facts = plan.select((each) => [...each.facts, each.billed]);
+	const upgrade = useMutation(scoped.usage.upgrade.mutation());
+	return (
+		<Section
+			title="Plan"
+			description={plan.select((each) =>
+				each.name === "business"
+					? `${props.team} is on Business.`
+					: "What moving to Business changes.",
+			)}
+			read={facts}
+			act={plan.select((each) => ({
+				icon: "ArrowUpRight",
+				label: "Move to Business",
+				blocked:
+					each.name === "business" ? `${props.team} is on Business` : undefined,
+				onAct: () =>
+					confirm({
+						title: "Move to Business?",
+						sentence: `The new limits apply at once. You are billed ${each.billed.values[1]}.`,
+						act: {
+							label: "Move to Business",
+							onAct: async () => {
+								await upgrade({ version: each.version });
+								toast(`${props.team} is on Business`);
+							},
+						},
+					}),
+			}))}
+		>
+			<Table
+				columns={[
+					{ key: "fact", label: "Fact", cell: (fact) => fact.label },
+					{
+						key: "now",
+						label: "Team, now",
+						cell: (fact) => fact.values[0] ?? null,
+					},
+					{
+						key: "business",
+						label: "Business",
+						cell: (fact) => fact.values[1] ?? null,
+					},
+				]}
+				items={facts}
+				row={{ id: (fact) => fact.label }}
+			/>
+		</Section>
 	);
 }

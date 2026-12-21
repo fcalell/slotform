@@ -393,6 +393,8 @@ export default defineFixtures<AppRouter>(
 			minutes: () => DAYS,
 			cron: () => [],
 			plan: () => ({
+				name: "team",
+				version: "3",
 				billed: {
 					label: "Billed",
 					values: ["$120 a month", "$480 a month, from Oct 14"],
@@ -510,12 +512,6 @@ export default defineFixtures<AppRouter>(
 		},
 		account: {
 			request: () => ({ email: "ana@acme.dev" }),
-		},
-		auth: {
-			signIn: {
-				sendOtp: ({ email }) => ({ email }),
-				verifyOtp: () => null,
-			},
 		},
 		workspaces: {
 			list: () => [

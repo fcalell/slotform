@@ -2,7 +2,6 @@
 export * from "./account.ts";
 export * from "./activity.ts";
 export * from "./assistant.ts";
-export * from "./auth.ts";
 export * from "./deploys.ts";
 export * from "./domains.ts";
 export * from "./flow.ts";
