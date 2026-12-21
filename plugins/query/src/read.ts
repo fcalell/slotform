@@ -181,6 +181,7 @@ function ask(
 						if (!now || now.generation !== state.generation) return;
 						if (
 							answer.total !== now.total ||
+							answer.membership !== now.membership ||
 							answer.offset !== at * now.size ||
 							overlaps(now.pages, at, answer.data)
 						) {
@@ -447,6 +448,7 @@ export function windowRead(
 							const p = rest[at] as number;
 							if (
 								answer.total !== first.total ||
+								answer.membership !== first.membership ||
 								overlaps(pages, p, answer.data)
 							) {
 								throw new Error("The list changed while it loaded.");
@@ -455,6 +457,7 @@ export function windowRead(
 						});
 						return {
 							total: first.total,
+							membership: first.membership,
 							size,
 							pages,
 							reach: Math.max(reach, 1),

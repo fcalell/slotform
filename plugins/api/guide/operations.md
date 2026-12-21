@@ -93,7 +93,7 @@ operation with `reads: ["projects"]` needs the `projects` table or the entity de
 | `summary` | A sentence describing the operation; required with `expose: { mcp: true }`, where it is the tool description |
 | `rateLimit` | `"ip"`, `"email"` (keyed by `input.email`) or both |
 | `paginated: true` | A query. Adds `cursor` and `limit` to the input; `limit` defaults to 20 and a value outside 1 to `maxLimit` refuses as `invalid` |
-| `paginated: "window"` | A query. Adds `offset` and `limit` instead of `cursor`; the handler answers `{ data, total, offset }` (`paginateWindow`, [utilities](./utilities.md)) |
+| `paginated: "window"` | A query. Adds `offset` and `limit` instead of `cursor`; the handler answers `{ data, total, membership, offset }` (`paginateWindow`, [utilities](./utilities.md)) |
 | `maxLimit` | With `paginated`: the most rows one call may ask for, 100 unless named (at most 10000); the default `limit` is 20 or `maxLimit` if lower |
 | `sort` | A query with `paginated`: the columns a caller may order by (`sort: ["createdAt", "title"]`); the input gains `sort?: { column, direction }`, typed to them, and a `Table` over the read sends its header sort there |
 | `reads` | A query: the entities it reads, autocompleting from the Drizzle schema's exports, auth's tables and the names `api`'s `entities` option adds |

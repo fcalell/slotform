@@ -262,10 +262,12 @@ export type Picked<Q = unknown> =
 			ids: string[];
 	  }
 	| {
-			/** The read's query, whose every row is picked. */
+			/** The window read's query, whose every row is picked. */
 			query: Q;
 			/** The ids unticked. */
 			except: string[];
+			/** The read's membership the pick was made over, which the mutation checks before it acts: a list changed since refuses rather than act on a row never reviewed. */
+			membership: string;
 	  };
 
 export type ChangeKind =

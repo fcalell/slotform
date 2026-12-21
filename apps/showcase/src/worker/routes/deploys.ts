@@ -1,19 +1,17 @@
 import { mutation, query } from "virtual:slotform-operations";
 import { refuse } from "@slotform/api/operation";
-import { z } from "@slotform/api/schema";
+import { memberReport, selector, z } from "@slotform/api/schema";
+import {
+	deploy,
+	found,
+	page,
+	previewQuery,
+	previews,
+	remove,
+	removePreviews,
+	start,
+} from "../deploys.ts";
 import { region, status } from "../schemas.ts";
-
-const deploy = z.object({
-	id: z.string(),
-	author: z.string(),
-	message: z.string(),
-	branch: z.string(),
-	commit: z.string(),
-	age: z.string(),
-	state: status,
-	environment: z.enum(["production", "preview"]),
-	progress: z.number().min(0).max(1).optional(),
-});
 
 const step = z.object({
 	id: z.string(),
@@ -39,7 +37,7 @@ export const deploys = {
 		paginated: true,
 	})
 		.output(deploy)
-		.run(() => ({ data: [], nextCursor: null })),
+		.run(({ input }) => page(input.cursor, input.limit)),
 
 	get: query({ expose: { client: true }, reads: ["deploys"] })
 		.input(byId)
@@ -53,8 +51,10 @@ export const deploys = {
 				steps: z.array(step),
 			}),
 		)
-		.run(() => {
-			throw refuse("Not found", { reason: "missing" });
+		.run(({ input }) => {
+			const row = found(input.id);
+			if (!row) throw refuse("Not found", { reason: "missing" });
+			return { ...row, notes: "", steps: [] };
 		}),
 
 	files: query({ expose: { client: true }, reads: ["deploys"] })
@@ -67,12 +67,28 @@ export const deploys = {
 		.output(z.string())
 		.run(() => ""),
 
+	start: mutation({ expose: { client: true }, writes: ["deploys"] })
+		.input(z.object({ branch: z.string().min(1) }))
+		.output(deploy)
+		.run(({ input }) => start(input.branch)),
+
 	remove: mutation({ expose: { client: true }, writes: ["deploys"] })
 		.input(byId)
-		.run(() => undefined),
+		.run(({ input }) => {
+			if (!remove(input.id)) throw refuse("Not found", { reason: "missing" });
+		}),
+
+	previews: query({ expose: { client: true }, reads: ["deploys"] })
+		.output(
+			z.object({ count: z.number().int().min(0), membership: z.string() }),
+		)
+		.run(() => previews()),
 
 	removePreviews: mutation({
 		expose: { client: true },
 		writes: ["deploys"],
-	}).run(() => undefined),
+	})
+		.input(z.object({ previews: selector(previewQuery) }))
+		.output(memberReport)
+		.run(({ input }) => removePreviews(input.previews)),
 };

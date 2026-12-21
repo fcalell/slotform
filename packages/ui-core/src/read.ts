@@ -230,11 +230,14 @@ export interface QueryHow<T = unknown, Q = unknown> {
 export interface WindowPage {
 	data: readonly unknown[];
 	total: number;
+	membership: string;
 	offset: number;
 }
 
 export interface WindowState {
 	total: number;
+	/** The membership of every row the filter matches, from the answer's first page; a page answered with another is from a changed list. */
+	membership: string;
 	size: number;
 	pages: Readonly<Record<number, readonly unknown[]>>;
 	/** The pages a collection drawing from the start has shown ("Show more"): every page below it stays loaded, whatever a scroller asked for since. */
@@ -702,6 +705,8 @@ export function fetchesMore(more: More, wanted: boolean): boolean {
 export interface WindowView {
 	/** The rows the filter matches: the scroller's length. */
 	total: number;
+	/** The membership of those rows, which a query pick over the read carries to the mutation that acts on it. */
+	membership: string;
 	/** Rows per page. */
 	size: number;
 	/** `total` long, the rows loaded in their places and holes elsewhere (read them by index, or `forEach` to skip the holes). */

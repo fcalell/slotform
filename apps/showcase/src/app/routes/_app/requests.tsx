@@ -69,7 +69,8 @@ function Requests() {
 	const remove = useMutation(api.requests.remove.mutation());
 	const query: Filter = q ? { q } : {};
 	const requests = api.requests.list.query(query);
-	const total = useWindow(requests)?.total ?? 0;
+	const view = useWindow(requests);
+	const total = view?.total ?? 0;
 	const count =
 		"ids" in picked
 			? picked.ids.length
@@ -84,7 +85,11 @@ function Requests() {
 						members: picked,
 						noun: "requests",
 						onAll: (all) =>
-							setPicked(all ? { query, except: [] } : { ids: [] }),
+							setPicked(
+								all && view
+									? { query, except: [], membership: view.membership }
+									: { ids: [] },
+							),
 					}}
 					acts={[
 						{

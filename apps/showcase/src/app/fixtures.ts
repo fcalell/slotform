@@ -1,3 +1,4 @@
+import { membership } from "@slotform/api/lib/membership";
 import { refuse } from "@slotform/api/operation";
 import { defineFixtures } from "@slotform/screens/fixtures";
 import type { AppRouter } from "../../.slotform/worker";
@@ -12,6 +13,11 @@ import { ANSWER } from "./lib/assistant.ts";
 type Day = AppRouter["usage"]["requests"]["__output"][number];
 type Member = AppRouter["members"]["list"]["__output"][number];
 type Turn = AppRouter["assistant"]["history"]["__output"][number];
+
+const previewIds = () =>
+	DEPLOYS.filter((each) => each.environment === "preview").map(
+		(each) => each.id,
+	);
 
 function found<T>(record: T | undefined): T {
 	if (record === undefined) throw refuse("Not found", { reason: "missing" });
@@ -234,16 +240,26 @@ export default defineFixtures<AppRouter>(
 			},
 			files: ({ id }) => found(CHANGES[id]).files,
 			log: ({ id }) => found(CHANGES[id]).log,
+			start: ({ branch }) => ({ ...found(DEPLOYS[0]), id: "d9", branch }),
 			remove: () => null,
-			removePreviews: () => null,
+			previews: async () => {
+				const ids = previewIds();
+				return { count: ids.length, membership: await membership(ids) };
+			},
+			removePreviews: () => ({
+				applied: previewIds(),
+				untouched: [],
+				unknown: [],
+			}),
 		},
 		requests: {
-			list: ({ q, offset = 0, limit = 20, sort }) => {
+			list: async ({ q, offset = 0, limit = 20, sort }) => {
 				const rows = requestsBy(sort);
 				const matching = q ? rows.filter((row) => row.path.includes(q)) : rows;
 				return {
 					data: matching.slice(offset, offset + limit),
 					total: matching.length,
+					membership: await membership(matching.map((row) => row.id)),
 					offset,
 				};
 			},

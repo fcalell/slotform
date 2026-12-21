@@ -78,6 +78,10 @@
 			"types": "./dist/lib/chosen.d.ts",
 			"default": "./dist/lib/chosen.js"
 		},
+		"./lib/membership": {
+			"types": "./dist/lib/membership.d.ts",
+			"default": "./dist/lib/membership.js"
+		},
 		"./lib/slugify": {
 			"types": "./dist/lib/slugify.d.ts",
 			"default": "./dist/lib/slugify.js"

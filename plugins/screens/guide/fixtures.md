@@ -25,6 +25,7 @@ export default defineFixtures<AppRouter>(
 A fixture takes the procedure's input and returns its output; give it a value for every state the
 screen draws, not only the happy one.
 
+- A fixture answers its value, or a promise of it (a window page that awaits `membership(ids)`).
 - A procedure with no fixture answers `no fixture for projects.get`, drawn as a failed read, and
   the test run fails the story on it. A fixture that throws anything but the procedure's own
   error (an `ORPCError`) fails it the same way (`the fixture for projects.get threw: …`).

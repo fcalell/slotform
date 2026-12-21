@@ -399,20 +399,31 @@ function queryHead(
 	return except.every((id) => blocked.includes(id)) ? true : "mixed";
 }
 
-/** A `Picked`, as a `Chooser` over the loaded `rows`. */
+/** The rows a pick spans: a window read's query, its total and its membership; a read with no membership (it pages behind "Show more") is picked by the ids loaded. */
+export interface PickSpan<Q> {
+	query: Q | undefined;
+	total: number | undefined;
+	membership: string | undefined;
+}
+
+/** A `Picked`, as a `Chooser` over the loaded `rows`. Choosing the whole query picks it with the read's membership. */
 export function pickChooser<Q>(
 	rows: readonly TableRecord[],
 	picked: Picked<Q>,
 	pick: (picked: Picked<Q>) => void,
-	span: { query: Q | undefined; total: number | undefined },
+	span: PickSpan<Q>,
 ): Chooser {
-	const { query, total } = span;
+	const { query, total, membership } = span;
 	const reach = tickable(rows).length;
 	const of = total ?? reach;
 	if ("ids" in picked) {
 		const ids = idsChooser(rows, picked.ids, (next) => pick({ ids: next }));
-		if (query === undefined) return { ...ids, of };
-		const everyRow: Picked<Q> = { query, except: blockedIds(rows) };
+		if (query === undefined || membership === undefined) return { ...ids, of };
+		const everyRow: Picked<Q> = {
+			query,
+			except: blockedIds(rows),
+			membership,
+		};
 		return {
 			...ids,
 			toggleAll: () => pick(ids.head === true ? { ids: [] } : everyRow),
@@ -429,12 +440,12 @@ export function pickChooser<Q>(
 		head: queryHead(count, except, blocked),
 		tick: (id, on) =>
 			pick({
-				query: picked.query,
+				...picked,
 				except: on ? except.filter((each) => each !== id) : [...except, id],
 			}),
 		tickSet: (on, off) =>
 			pick({
-				query: picked.query,
+				...picked,
 				except: [
 					...except.filter((id) => !on.includes(id) && !off.includes(id)),
 					...off,
@@ -443,8 +454,7 @@ export function pickChooser<Q>(
 		toggleAll: () => pick({ ids: [] }),
 		count,
 		of,
-		onAll: (all) =>
-			pick(all ? { query: picked.query, except: blocked } : { ids: [] }),
+		onAll: (all) => pick(all ? { ...picked, except: blocked } : { ids: [] }),
 	};
 }
 

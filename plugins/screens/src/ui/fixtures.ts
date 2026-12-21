@@ -11,7 +11,7 @@ export type Fixtures<TRouter> = {
 			? (
 					input: I,
 				) => O | AsyncIterable<O extends readonly (infer C)[] ? C : never>
-			: (input: I) => O
+			: (input: I) => O | Promise<O>
 		: TRouter[K] extends (input: never) => unknown
 			? TRouter[K]
 			: TRouter[K] extends Record<string, unknown>

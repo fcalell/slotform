@@ -33,8 +33,8 @@ same envelope.
 ## Window procedures
 
 A list of tens of thousands of rows is `paginated: "window"`: the input gains `offset` and `limit`
-(no cursor), the handler answers `{ data, total, offset }`, and `total` is every row the filter
-matches. Its `query(input)` (the input without `offset`) is a query of `kind: "window"` whose value is the rows loaded so far; give it to a `Table`:
+(no cursor), the handler answers `{ data, total, membership, offset }`, `total` is every row the filter
+matches and `membership` their digest. Its `query(input)` (the input without `offset`) is a query of `kind: "window"` whose value is the rows loaded so far; give it to a `Table`:
 
 ```tsx
 const requests = api.requests.list.query({ q });
@@ -47,12 +47,15 @@ draws a row not loaded yet as its painted shape, and keeps the pages it scrolled
 cache. A collection that lists the window from its start ("Show more") keeps every page it has
 shown, whatever the scroller evicts. A refresh reloads the first page, then the pages shown from the start
 and the pages last in view, two at a time, each tied to that answer: a page that lands after its answer was
-replaced is dropped, and a page whose total, offset or rows disagree with the pages loaded restarts
-the read. A changed input is a new key: the previous rows stay drawn until the new query's first
+replaced is dropped, and a page whose total, membership, offset or rows disagree with the pages
+loaded restarts the read, so a row swapped for another at the same total is seen on the next page
+asked. A changed input is a new key: the previous rows stay drawn until the new query's first
 page lands, except for a query whose lifetime is `observed`, which draws its wait instead. A procedure that declares `sort: [...columns]` takes `sort?: { column, direction }` in its input and
 the `Table`'s header sort goes into the read's input, so the server orders the whole query; a
 column the procedure does not name does not sort. The head tick of a `Table` with `choose` over a
-window (or `pages`) read picks the query itself; see `selector()` in `@slotform/api`'s utilities
+window read picks the query itself with the read's membership (over a `pages` read it ticks the rows
+loaded); when the read answers with another membership the table hands the pick back with it, so a
+confirmation bound to the pick is withdrawn. See `selector()` in `@slotform/api`'s utilities
 (`node_modules/@slotform/api/guide/utilities.md`).
 `useWindow(read)` (`@slotform/ui-core/react/read`) is what the `Table` builds on; reach for it only for a collection of your own.
 

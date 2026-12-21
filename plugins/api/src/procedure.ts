@@ -200,7 +200,7 @@ type MergedInput<
 >;
 
 type Envelope<O, T> = O extends { paginated: "window" }
-	? { data: T[]; total: number; offset: number }
+	? { data: T[]; total: number; membership: string; offset: number }
 	: O extends { paginated: true }
 		? { data: T[]; nextCursor: string | null }
 		: T;
@@ -733,6 +733,7 @@ function envelope(paging: Paging | null, row: z.ZodType): z.ZodType {
 		return z.object({
 			data: z.array(row),
 			total: z.number().int().min(0),
+			membership: z.string(),
 			offset: z.number().int().min(0),
 		});
 	}
