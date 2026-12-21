@@ -6,6 +6,7 @@ import {
 	readdirSync,
 	readFileSync,
 	realpathSync,
+	renameSync,
 	rmSync,
 	statSync,
 } from "node:fs";
@@ -143,9 +144,30 @@ export function rewriteSource(
 }
 
 export async function bundleServer(options: BundleOptions): Promise<Bundled> {
-	const { cwd, entry, outDir } = options;
-	rmSync(outDir, { recursive: true, force: true });
-	mkdirSync(outDir, { recursive: true });
+	const { outDir } = options;
+	const staged = `${outDir}.next`;
+	const previous = `${outDir}.previous`;
+	rmSync(staged, { recursive: true, force: true });
+	mkdirSync(staged, { recursive: true });
+	let bundled: Bundled;
+	try {
+		bundled = await buildInto(options, staged);
+	} catch (error) {
+		rmSync(staged, { recursive: true, force: true });
+		throw error;
+	}
+	rmSync(previous, { recursive: true, force: true });
+	if (existsSync(outDir)) renameSync(outDir, previous);
+	renameSync(staged, outDir);
+	rmSync(previous, { recursive: true, force: true });
+	return bundled;
+}
+
+async function buildInto(
+	options: BundleOptions,
+	outDir: string,
+): Promise<Bundled> {
+	const { cwd, entry } = options;
 
 	const natives = new Map<string, string>();
 	const checked = new Map<string, boolean>();
