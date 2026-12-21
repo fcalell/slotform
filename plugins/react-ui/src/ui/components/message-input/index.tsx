@@ -97,7 +97,7 @@ export interface MessageInputProps extends Closed {
 	disabled?: boolean;
 	/** Where the text stood when this input last unmounted, given back as `onPlace` heard it: the input mounts again with that caret, selection and scroll, and takes focus when it held it and nothing else holds it now. */
 	place?: TextPlace;
-	/** Hears the caret, the selection, the scroll and focus as they move, to keep them past an unmount beside the draft. */
+	/** Hears the caret, the selection, the scroll and focus as the input unmounts, however they last moved (typing, an input method, a paste, a script), to keep them beside the draft. */
 	onPlace?: (place: TextPlace) => void;
 }
 
@@ -120,32 +120,35 @@ export function MessageInput({
 	useModality();
 	const field = useRef<HTMLTextAreaElement>(null);
 	const placed = useRef(place);
+	const scrolled = useRef(place?.scroll ?? 0);
+	const held = useRef(false);
+	const heard = useRef(onPlace);
+	useLayoutEffect(() => {
+		heard.current = onPlace;
+	});
 	useLayoutEffect(() => {
 		const at = placed.current;
 		const text = field.current;
-		if (!at || !text) return;
-		const length = text.value.length;
-		text.setSelectionRange(
-			Math.min(at.start, length),
-			Math.min(at.end, length),
-		);
-		text.scrollTop = at.scroll;
-		const active = document.activeElement;
-		if (at.focused && (active === null || active === document.body))
-			text.focus({ preventScroll: true });
+		if (!text) return;
+		if (at) {
+			const length = text.value.length;
+			text.setSelectionRange(
+				Math.min(at.start, length),
+				Math.min(at.end, length),
+			);
+			text.scrollTop = at.scroll;
+			const active = document.activeElement;
+			if (at.focused && (active === null || active === document.body))
+				text.focus({ preventScroll: true });
+		}
+		return () =>
+			heard.current?.({
+				start: text.selectionStart,
+				end: text.selectionEnd,
+				scroll: scrolled.current,
+				focused: held.current,
+			});
 	}, []);
-	const hear = onPlace
-		? (focused?: boolean) => {
-				const text = field.current;
-				if (!text) return;
-				onPlace({
-					start: text.selectionStart,
-					end: text.selectionEnd,
-					scroll: text.scrollTop,
-					focused: focused ?? document.activeElement === text,
-				});
-			}
-		: undefined;
 	const words = useWords();
 	const empty = value.trim() === "";
 	const sendable = !empty && !disabled;
@@ -234,15 +237,15 @@ export function MessageInput({
 					value={value}
 					onChange={(event) => onChange(event.target.value)}
 					onKeyDown={keyDown}
-					onSelect={hear && (() => hear())}
-					onScroll={hear && (() => hear())}
-					onFocus={hear && (() => hear(true))}
-					onBlur={
-						hear &&
-						((event) => {
-							if (event.relatedTarget !== null) hear(false);
-						})
-					}
+					onScroll={(event) => {
+						scrolled.current = event.currentTarget.scrollTop;
+					}}
+					onFocus={() => {
+						held.current = true;
+					}}
+					onBlur={(event) => {
+						if (event.relatedTarget !== null) held.current = false;
+					}}
 					onPaste={onAttach && paste}
 					aria-label={words.message}
 					placeholder={placeholder}
