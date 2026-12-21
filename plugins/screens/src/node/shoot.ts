@@ -81,17 +81,48 @@ function parseSettle(value: unknown): number {
 	return ms;
 }
 
-function parseApp(value: unknown): string {
-	if (typeof value !== "string" || value === "")
+const local = (host: string): boolean =>
+	host === "localhost" ||
+	host.endsWith(".localhost") ||
+	host === "[::1]" ||
+	/^127\.\d+\.\d+\.\d+$/.test(host);
+
+function parseReach(value: unknown): Set<string> {
+	if (value === undefined) return new Set();
+	return new Set(
+		parseList(value).map((origin) => {
+			const url = URL.parse(origin);
+			if (!url || url.origin === "null")
+				throw new Error(
+					`--reach: ${origin} is not an origin, like https://app.example`,
+				);
+			return url.origin;
+		}),
+	);
+}
+
+function reached(flag: string, url: URL, reach: Set<string>): string {
+	if (local(url.hostname) || reach.has(url.origin)) return url.href;
+	throw new Error(
+		`${flag}: ${url.origin} is not on this machine's loopback, so it is refused before any contact; when it is a destination you declared, name it with --reach ${url.origin}`,
+	);
+}
+
+function parseApp(value: unknown, reach: Set<string>): string {
+	const url = typeof value === "string" ? URL.parse(value) : null;
+	if (!url)
 		throw new Error(
 			"--url: give the app's address, like http://localhost:3000",
 		);
-	return new URL(value).href;
+	return reached("--url", url, reach);
 }
 
 export function target(flags: Record<string, unknown>, cwd: string): Target {
+	const reach = parseReach(flags.reach);
+	const url = parseApp(flags.url, reach);
+	const link = flags["sign-in"];
 	return {
-		url: parseApp(flags.url),
+		url,
 		cwd,
 		dir: resolve(
 			cwd,
@@ -102,7 +133,10 @@ export function target(flags: Record<string, unknown>, cwd: string): Target {
 		full: flags.full === true,
 		settle: parseSettle(flags.settle),
 		cookie: typeof flags.cookie === "string" ? flags.cookie : undefined,
-		signIn: typeof flags["sign-in"] === "string" ? flags["sign-in"] : undefined,
+		signIn:
+			typeof link === "string"
+				? reached("--sign-in", new URL(link, url), reach)
+				: undefined,
 	};
 }
 
