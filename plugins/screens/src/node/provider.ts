@@ -16,6 +16,7 @@ import type {
 } from "vitest/node";
 import { START_VIEWPORT } from "../widths.ts";
 import { type Lease, openLease, type Scope } from "./browser.ts";
+import { TURN_TIMEOUT } from "./chrome.ts";
 import type { Clip, StoryMedia, Tab } from "./tab.ts";
 
 declare module "vitest/node" {
@@ -152,7 +153,7 @@ export function browserProject(
 	env: NodeJS.ProcessEnv,
 ): Pick<InlineConfig, "testTimeout" | "maxWorkers" | "browser"> {
 	return {
-		testTimeout: 120_000,
+		testTimeout: TURN_TIMEOUT,
 		maxWorkers: 2,
 		browser: {
 			enabled: true,
