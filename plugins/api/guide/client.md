@@ -45,7 +45,8 @@ await create({ name });
   chunks with `.select()` (`answer.select((words) => words.join(""))`) and hand that to a
   `Thread`'s `reply`; see `node_modules/@slotform/query/guide/pages-and-streams.md#streams`.
 - `useMutation(mutation)` is its send: it resolves with the result once the reads it changed stand
-  refreshed, or rejects with the outcome. A `Form` takes the mutation itself,
+  refreshed, or rejects with the outcome. Sends that write the same entity in the same scope reach
+  the server one after another in the order they were made, each once the one before settled. A `Form` takes the mutation itself,
   `act={api.x.create.mutation()}`.
 - `useRefresh()` asks a query again, for an explicit Refresh act.
 - Drawing a query on a screen is `node_modules/@slotform/query/guide/reads.md`.

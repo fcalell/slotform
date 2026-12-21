@@ -47,7 +47,13 @@ import {
 	retryOnce,
 	watchUnheld,
 } from "@slotform/query/read";
-import { latestSend, resend, sendAnswer, sendRead } from "@slotform/query/send";
+import {
+	createLanes,
+	latestSend,
+	resend,
+	sendAnswer,
+	sendRead,
+} from "@slotform/query/send";
 import type { Mutation } from "@slotform/ui-core/form";
 import type { QueryListeners } from "@slotform/ui-core/listen";
 import {
@@ -244,30 +250,49 @@ function passing(
 	};
 }
 
+function targetsOf(
+	meta: Partial<WritesMeta> | undefined,
+	scope: string | null,
+	input: unknown,
+): string[] {
+	const id = scope
+		? (input as Record<string, unknown> | undefined)?.[scope]
+		: undefined;
+	return (meta?.writes ?? []).map((entity) =>
+		hashKey([scope, id ?? null, entity]),
+	);
+}
+
 function sender(client: QueryClient): Sender {
 	const open = new Map<string, string>();
+	const after = createLanes();
 	return async (mutation, given, mutate) => {
 		const scope = SCHEMA[mutation.path]?.scope ?? null;
-		const ids =
-			(mutation.options as { meta?: Partial<WritesMeta> }).meta?.ids ??
-			NO_SCOPE;
-		const input = mergeScope(ids, given, mutation.path, scope);
-		const hash = hashKey([mutation.path, input]);
-		const submission = open.get(hash) ?? crypto.randomUUID();
-		open.set(hash, submission);
-		const { run, done } = mutate
-			? { run: mutate, done: ignore }
-			: passing(client, mutation);
-		try {
-			const output = await run({ input, submission });
-			open.delete(hash);
-			return output;
-		} catch (error) {
-			if (!mayHaveApplied(error)) open.delete(hash);
-			throw error;
-		} finally {
-			done();
-		}
+		const meta = (mutation.options as { meta?: Partial<WritesMeta> }).meta;
+		const input = mergeScope(
+			meta?.ids ?? NO_SCOPE,
+			given,
+			mutation.path,
+			scope,
+		);
+		return after(targetsOf(meta, scope, input), async () => {
+			const hash = hashKey([mutation.path, input]);
+			const submission = open.get(hash) ?? crypto.randomUUID();
+			open.set(hash, submission);
+			const { run, done } = mutate
+				? { run: mutate, done: ignore }
+				: passing(client, mutation);
+			try {
+				const output = await run({ input, submission });
+				open.delete(hash);
+				return output;
+			} catch (error) {
+				if (!mayHaveApplied(error)) open.delete(hash);
+				throw error;
+			} finally {
+				done();
+			}
+		});
 	};
 }
 

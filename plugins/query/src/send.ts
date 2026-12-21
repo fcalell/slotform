@@ -100,3 +100,26 @@ export function sendAnswer(
 	if (sent) return answerOf(sent.state);
 	return optionsOf(read).once ? COMING : IDLE;
 }
+
+/** The writes a client has in flight by target: `after` runs `work` once every earlier write to any of `targets` settled, so conflicting writes reach the server in the order they were sent. */
+export function createLanes(): <T>(
+	targets: readonly string[],
+	work: () => Promise<T>,
+) => Promise<T> {
+	const lanes = new Map<string, Promise<unknown>>();
+	return (targets, work) => {
+		const ahead = targets.flatMap((target) => lanes.get(target) ?? []);
+		const mine = Promise.allSettled(ahead).then(work);
+		const settled = mine.then(
+			() => undefined,
+			() => undefined,
+		);
+		for (const target of targets) lanes.set(target, settled);
+		void settled.then(() => {
+			for (const target of targets) {
+				if (lanes.get(target) === settled) lanes.delete(target);
+			}
+		});
+		return mine;
+	};
+}
