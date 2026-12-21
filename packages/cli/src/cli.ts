@@ -78,14 +78,17 @@ const COMMANDS: Record<string, CoreCommand> = {
 		},
 	},
 	remove: {
-		usage: "slotform remove <plugin> [-y]",
-		summary: "Remove a plugin",
-		help: "Remove a plugin. Deletes only the files it generated and you left unedited;\n  scaffolded files stay yours. -y applies the plan without asking.",
+		usage: "slotform remove <plugin...> [-y]",
+		summary: "Remove plugins",
+		help: "Remove one or more plugins, checking requirements against what stays. Deletes only the files it generated and you left unedited;\n  scaffolded files stay yours. -y applies the plan without asking.",
 		options: yes,
-		positionals: { min: 1, max: 1 },
-		run: async ({ positionals: [name = ""], values }) => {
+		positionals: { min: 1, max: 64 },
+		run: async ({ positionals, values }) => {
 			const { remove } = await import("./commands/remove.ts");
-			await remove(name, configOf(values), { yes: values.yes === true, env });
+			await remove(positionals, configOf(values), {
+				yes: values.yes === true,
+				env,
+			});
 		},
 	},
 	generate: {

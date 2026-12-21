@@ -20,6 +20,7 @@ import {
 	loadProject,
 	type ProjectPlugin,
 	requirementDiagnostics,
+	requirementOptions,
 	resolveProject,
 } from "../lib/project.ts";
 import { confirm } from "../lib/prompt.ts";
@@ -93,8 +94,42 @@ export function droppedPackages(
 	return [...packages, ...candidates.filter((name) => !used.has(name))];
 }
 
+function requiresAny(
+	plugin: ProjectPlugin,
+	others: readonly ProjectPlugin[],
+): boolean {
+	const names = new Set(others.map((p) => p.name));
+	return plugin.requires.some((req) =>
+		requirementOptions(req).some((name) => names.has(name)),
+	);
+}
+
+function refusal(
+	removed: readonly ProjectPlugin[],
+	kept: readonly ProjectPlugin[],
+	dependents: ReturnType<typeof requirementDiagnostics>,
+): SlotformError {
+	const failing = new Set(dependents.map((d) => d.plugin));
+	const mutual = kept.filter(
+		(p) => failing.has(p.name) && removed.some((r) => requiresAny(r, [p])),
+	);
+	const group = [...removed, ...mutual];
+	const together =
+		mutual.length > 0 &&
+		requirementDiagnostics(kept.filter((p) => !mutual.includes(p))).length ===
+			0;
+	const reason = dependents.map((d) => `${d.plugin} ${d.message}`).join("; ");
+	const hint = together
+		? ` They require each other: run \`slotform remove ${group.map((p) => p.name).join(" ")}\` to remove them together.`
+		: " Remove those first.";
+	return new SlotformError(
+		`Cannot remove ${removed.map((p) => p.name).join(", ")}: ${reason}.${hint}`,
+		"PLUGIN_HAS_DEPENDENTS",
+	);
+}
+
 export async function remove(
-	name: string,
+	names: readonly string[],
 	configPath: string,
 	options: { yes: boolean; env: NodeJS.ProcessEnv },
 ): Promise<void> {
@@ -102,22 +137,20 @@ export async function remove(
 	const { env } = options;
 	assertUnlinked(cwd, env);
 	const project = await loadProject({ configPath, cwd, env });
-	const plugin =
-		project.plugin(name) ?? project.plugins.find((p) => p.package === name);
-	if (!plugin) {
-		throw new SlotformError(
-			`"${name}" is not configured. Configured: ${project.plugins.map((p) => p.name).join(", ")}.`,
-			"PLUGIN_NOT_CONFIGURED",
-		);
-	}
-	const kept = project.plugins.filter((p) => p !== plugin);
+	const removed = [...new Set(names)].map((name) => {
+		const plugin =
+			project.plugin(name) ?? project.plugins.find((p) => p.package === name);
+		if (!plugin) {
+			throw new SlotformError(
+				`"${name}" is not configured. Configured: ${project.plugins.map((p) => p.name).join(", ")}.`,
+				"PLUGIN_NOT_CONFIGURED",
+			);
+		}
+		return plugin;
+	});
+	const kept = project.plugins.filter((p) => !removed.includes(p));
 	const dependents = requirementDiagnostics(kept);
-	if (dependents.length > 0) {
-		throw new SlotformError(
-			`Cannot remove ${plugin.name}: ${dependents.map((d) => `${d.plugin} ${d.message}`).join("; ")}. Remove those first.`,
-			"PLUGIN_HAS_DEPENDENTS",
-		);
-	}
+	if (dependents.length > 0) throw refusal(removed, kept, dependents);
 	resolveProject({
 		config: project.config,
 		app: project.app,
@@ -125,27 +158,32 @@ export async function remove(
 		cwd,
 		env,
 	});
-	if (plugin.package.startsWith(".")) {
-		throw new SlotformError(
-			`${plugin.name} is defined in ${plugin.package}; delete its definition and its entry in plugins by hand, then run \`slotform generate\`.`,
-			"PLUGIN_LOCAL",
-		);
+	for (const plugin of removed) {
+		if (plugin.package.startsWith(".")) {
+			throw new SlotformError(
+				`${plugin.name} is defined in ${plugin.package}; delete its definition and its entry in plugins by hand, then run \`slotform generate\`.`,
+				"PLUGIN_LOCAL",
+			);
+		}
 	}
 	const source = formattedSource(
 		cwd,
 		project.config,
-		await planConfigEdit(project.config, (ast) =>
-			removePluginCall(ast, project.config, plugin.package),
-		),
+		await planConfigEdit(project.config, (ast) => {
+			for (const plugin of removed) {
+				removePluginCall(ast, project.config, plugin.package);
+			}
+		}),
 		env,
 	);
-	const drop = droppedPackages(cwd, [plugin], kept);
+	const drop = droppedPackages(cwd, removed, kept);
+	const removedNames = new Set(removed.map((p) => p.name));
 	const scaffolds = (await project.graph.entries(cliSlots.initScaffolds))
-		.filter((s) => s.plugin === plugin.name)
+		.filter((s) => removedNames.has(s.plugin))
 		.map((s) => s.value.target);
 	note(
 		[
-			`Remove: ${plugin.label} (${plugin.package})`,
+			`Remove: ${removed.map((p) => `${p.label} (${p.package})`).join(", ")}`,
 			`Edit: ${relative(cwd, project.config)}, package.json`,
 			...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
 			"Delete: the files it generated, where they are unedited",
@@ -159,7 +197,10 @@ export async function remove(
 		if (!(await confirm("Apply this change?"))) throw new CancelledError();
 	}
 
-	const change = Change.begin(cwd, `remove ${plugin.name}`);
+	const change = Change.begin(
+		cwd,
+		`remove ${removed.map((p) => p.name).join(" ")}`,
+	);
 	try {
 		change.write(project.config, source);
 		change.write(
@@ -174,5 +215,5 @@ export async function remove(
 	} catch (error) {
 		throw change.abandon(error, env);
 	}
-	outro(`Removed ${plugin.label}`);
+	outro(`Removed ${removed.map((p) => p.label).join(", ")}`);
 }
