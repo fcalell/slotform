@@ -421,6 +421,11 @@ export const screens = plugin("screens", {
 					type: "string" as const,
 					description: "A URL opened first, which sets the session",
 				},
+				reach: {
+					type: "string" as const,
+					description:
+						"A comma list of origins off this machine's loopback that --url and --sign-in may name; any other is refused before contact",
+				},
 			},
 			handler: (ctx, flags) => shoot(flags, ctx.cwd, ctx.env),
 		},
@@ -450,6 +455,11 @@ export const screens = plugin("screens", {
 				"sign-in": {
 					type: "string" as const,
 					description: "A URL opened first, which sets the session",
+				},
+				reach: {
+					type: "string" as const,
+					description:
+						"A comma list of origins off this machine's loopback that --url and --sign-in may name; any other is refused before contact",
 				},
 			},
 			handler: (ctx, flags) => {
