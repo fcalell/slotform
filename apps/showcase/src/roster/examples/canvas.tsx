@@ -32,6 +32,10 @@ const LINKS = [
 	{ id: "checks-release", from: "checks", to: "release" },
 ];
 
+const BRANCHES = LINKS.map((link) =>
+	link.id === "checks-release" ? { ...link, label: "Passed" } : link,
+);
+
 const RUN = {
 	nodes: ["push", "build", "checks"],
 	edges: ["push-build", "build-checks"],
@@ -69,12 +73,61 @@ function Editing() {
 	);
 }
 
+function Choosing() {
+	const [selected, setSelected] = useState<string>();
+	return (
+		<Canvas
+			label="Push to production"
+			nodes={STEPS}
+			edges={BRANCHES}
+			selected={selected}
+			onSelect={(id) => setSelected(id ?? undefined)}
+		/>
+	);
+}
+
 export const examples = {
 	pipeline: {
 		rest: () => <Pipeline state="rest" />,
 		loading: () => <Pipeline state="loading" />,
 		empty: () => <Pipeline state="empty" />,
 		error: () => <Pipeline state="error" />,
+	},
+	choosing: {
+		rest: () => <Choosing />,
+		selected: {
+			render: () => <Choosing />,
+			play: async ({ canvas }) => {
+				const out = await waitFor(() =>
+					canvas.getByRole("button", { name: "Zoom out" }),
+				);
+				for (
+					let step = 0;
+					step < 4 && getComputedStyle(out).pointerEvents !== "none";
+					step++
+				) {
+					await userEvent.click(out);
+					await new Promise((settle) => setTimeout(settle, 250));
+				}
+				const named = () => canvas.getByRole("button", { name: /Passed/ });
+				await waitFor(() => named());
+				canvas.getAllByRole("button", { name: "Fit" })[0]?.focus();
+				for (let tab = 0; tab < 12 && document.activeElement !== named(); tab++)
+					await userEvent.tab({ shift: true });
+				await expect(named()).toHaveFocus();
+				await userEvent.keyboard("{Enter}");
+				const edge = named();
+				await waitFor(() =>
+					expect(edge).toHaveAttribute("aria-current", "true"),
+				);
+				const style = getComputedStyle(edge);
+				const box = edge.getBoundingClientRect();
+				await expect(Number(style.opacity)).toBe(1);
+				await expect(style.visibility).toBe("visible");
+				await expect(box.width).toBeGreaterThan(0);
+				await expect(box.height).toBeGreaterThan(0);
+			},
+		},
 	},
 	editing: {
 		rest: () => <Editing />,
