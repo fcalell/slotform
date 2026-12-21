@@ -403,6 +403,36 @@ const SET_ACTIVE_INPUT = z.object({
 	organizationSlug: z.string().min(1).optional(),
 });
 
+interface MemberContext {
+	tenancy: Tenancy;
+	user: { id: string };
+	session: object;
+}
+
+async function asMember<R>(
+	context: MemberContext,
+	target: { organizationId?: string | null; organizationSlug?: string },
+	run: () => Promise<R>,
+): Promise<R> {
+	const active = (context.session as { activeOrganizationId?: string | null })
+		.activeOrganizationId;
+	const id =
+		target.organizationId === undefined ? active : target.organizationId;
+	const found =
+		target.organizationSlug !== undefined
+			? await context.tenancy.bySlug(
+					organizationScope,
+					target.organizationSlug,
+					undefined,
+					context.user.id,
+				)
+			: typeof id === "string"
+				? await context.tenancy.resolve(organizationScope, id, context.user.id)
+				: true;
+	if (!found) throw noSuch(organizationScope);
+	return run();
+}
+
 export function organizationOperations(ops: AuthOperations) {
 	return {
 		organization: {
@@ -450,11 +480,13 @@ export function organizationOperations(ops: AuthOperations) {
 					}),
 				)
 				.run(({ input: { organizationId, ...data }, context }) =>
-					callAuth(context, (options) =>
-						context.auth.api.updateOrganization({
-							...options,
-							body: { data, organizationId },
-						}),
+					asMember(context, { organizationId }, () =>
+						callAuth(context, (options) =>
+							context.auth.api.updateOrganization({
+								...options,
+								body: { data, organizationId },
+							}),
+						),
 					),
 				),
 			delete: ops
@@ -465,16 +497,23 @@ export function organizationOperations(ops: AuthOperations) {
 				})
 				.input(z.object({ organizationId: ORGANIZATION_ID }))
 				.run(({ input, context }) =>
-					callAuth(context, (options) =>
-						context.auth.api.deleteOrganization({ ...options, body: input }),
+					asMember(context, input, () =>
+						callAuth(context, (options) =>
+							context.auth.api.deleteOrganization({ ...options, body: input }),
+						),
 					),
 				),
 			setActive: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["session"] })
 				.input(SET_ACTIVE_INPUT)
 				.run(({ input, context }) =>
-					callAuth<ActiveOrganization | null>(context, (options) =>
-						context.auth.api.setActiveOrganization({ ...options, body: input }),
+					asMember(context, input, () =>
+						callAuth<ActiveOrganization | null>(context, (options) =>
+							context.auth.api.setActiveOrganization({
+								...options,
+								body: input,
+							}),
+						),
 					),
 				),
 			activeMember: ops
@@ -485,8 +524,10 @@ export function organizationOperations(ops: AuthOperations) {
 				})
 				.output(ACTIVE_MEMBER)
 				.run(({ context }) =>
-					callAuth(context, (options) =>
-						context.auth.api.getActiveMember(options),
+					asMember(context, {}, () =>
+						callAuth(context, (options) =>
+							context.auth.api.getActiveMember(options),
+						),
 					),
 				),
 			members: {
@@ -500,8 +541,10 @@ export function organizationOperations(ops: AuthOperations) {
 						}),
 					)
 					.run(({ input, context }) =>
-						callAuth(context, (options) =>
-							context.auth.api.updateMemberRole({ ...options, body: input }),
+						asMember(context, input, () =>
+							callAuth(context, (options) =>
+								context.auth.api.updateMemberRole({ ...options, body: input }),
+							),
 						),
 					),
 				remove: ops
@@ -513,8 +556,10 @@ export function organizationOperations(ops: AuthOperations) {
 						}),
 					)
 					.run(({ input, context }) =>
-						callAuth(context, (options) =>
-							context.auth.api.removeMember({ ...options, body: input }),
+						asMember(context, input, () =>
+							callAuth(context, (options) =>
+								context.auth.api.removeMember({ ...options, body: input }),
+							),
 						),
 					),
 			},
@@ -530,8 +575,10 @@ export function organizationOperations(ops: AuthOperations) {
 						}),
 					)
 					.run(({ input, context }) =>
-						callAuth<Invitation>(context, (options) =>
-							context.auth.api.createInvitation({ ...options, body: input }),
+						asMember(context, input, () =>
+							callAuth<Invitation>(context, (options) =>
+								context.auth.api.createInvitation({ ...options, body: input }),
+							),
 						),
 					),
 				cancel: ops
@@ -573,13 +620,15 @@ export function setActiveOauthOperation(ops: AuthOperations) {
 		.mutation({ expose: CLIENT, auth: true, writes: ["session"] })
 		.input(SET_ACTIVE_INPUT.extend({ oauthQuery: OAUTH_QUERY }))
 		.output(OAUTH_REDIRECT.nullable())
-		.run(async ({ input: { oauthQuery, ...input }, context }) =>
-			redirectOf(
-				await callAuth(context, (options) =>
-					context.auth.api.setActiveOrganization({
-						...options,
-						body: withOAuthQuery(input, oauthQuery),
-					}),
+		.run(({ input: { oauthQuery, ...input }, context }) =>
+			asMember(context, input, async () =>
+				redirectOf(
+					await callAuth(context, (options) =>
+						context.auth.api.setActiveOrganization({
+							...options,
+							body: withOAuthQuery(input, oauthQuery),
+						}),
+					),
 				),
 			),
 		);
