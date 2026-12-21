@@ -30,6 +30,26 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 
 The bar holds the record's name, so the head draws none. The body opens with `facts`, a `RecordFact` list (`node_modules/@slotform/ui-core/guide/facts.md#a-record-heads-facts`); the `description` stands as plain text under them, and the `image` (`{ src, alt }`: a person's photo, a product shot) is a square tile beside all of it at the top, painted while its `src` is a read, an `ImageOff` glyph where it failed or the address is empty. A record that says more than its name gives the head a `title` of its own, a heading whole and wrapping over the facts.
 
+`facts` is an array of selections, one `RecordFact` per element (`Datum<RecordFact>[]`), never a selection of the whole list:
+
+```tsx
+const project = api.projects.get.query({ id });
+
+<Pane
+  title={project.select((p) => p.name)}
+  noun="project"
+  record={{
+    facts: [
+      project.select((p) => p.stage),
+      project.select((p) => ({ count: p.members, label: "members" })),
+    ],
+    description: project.select((p) => p.summary),
+  }}
+>
+  …
+</Pane>
+```
+
 ## The body
 
 The body is a two-column grid: every `Section` and `Form` in it passes the columns down to its rows, so the labelled rows of one Pane share one label column, as wide as the widest label up to one short measure, past which a long label wraps at its words inside the column. The value column keeps a short measure at least, so a pick keeps its words; a labelled value with a description beside a pick or a switch keeps the description at the short measure, and stands the control under it at the line's end where both do not fit. A definition row and a form field stand label over value in a Pane narrower than `definitionsOneRow` (two short measures, the stack gap and the page inset: about 340 to 360 px at the default size), and label beside value from that width; the Pane's width decides, never the pointer. With `fill` the body is a flex column that gives the filler the free height, and its Sections keep their own label columns.

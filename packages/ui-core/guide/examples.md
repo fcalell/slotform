@@ -15,12 +15,20 @@ Every example is reviewed at 320 and 1920, in light and dark, by keyboard and by
 same open interaction carried across a width change (`slotform screens drive`,
 `node_modules/@slotform/screens/guide/shots.md`). It is never a fresh run per width.
 
+Two snippets below assume the auth plugin's organizations: the list's operation and the form's
+`given` carry an `organizationId`, the scope `organization` from `@slotform/auth/scope` adds to
+an operation's input. An app without auth organizations leaves the scope off the operation and
+drops `given`.
+
 ## List: rows in bands, with counts and pills
 
 **Roster:** `Pane`, `Section` with `items` and `groups`, a row's facts as badges, `empty`.
 **The roster owns:** the row's height, its badges and their cut, the band's count, the fold, the
 empty sentence's place, Tab order and the focus ring.
 **The app owns:** what each row carries, which band it stands in, the empty sentence and its act.
+
+`projects` is `api.projects.list.query()`, an operation without a scope, or
+`api.projects.list.query({ organizationId })` when the operation declares `scope: organization`.
 
 ```tsx
 <Section
@@ -45,6 +53,27 @@ read without sideways scrolling.
 **The roster owns:** the bar's trail, the head's sizes, which fact is an outlined control, the
 label column's width, and the label over the value on touch.
 **The app owns:** the name, the facts and their order, the description, and which sections follow.
+
+`facts` is an array of selections, one `RecordFact` each (a selection of the whole list does not
+type-check):
+
+```tsx
+const project = api.projects.get.query({ id });
+
+<Pane
+  title={project.select((p) => p.name)}
+  noun="project"
+  record={{
+    facts: [
+      project.select((p) => p.stage),
+      project.select((p) => ({ count: p.members, label: "members" })),
+    ],
+    description: project.select((p) => p.summary),
+  }}
+>
+  <Section title="Activity" items={activity} />
+</Pane>
+```
 
 **Review:** the trail and the name stay whole or are cut with their full text reachable. A fact
 that acts is the one outlined control, and an inert fact never looks pressable. A machine name is
@@ -72,7 +101,7 @@ the pending submit and the server's refusal.
 ```tsx
 <Form
   act={api.requests.submit.mutation()}
-  given={{ organizationId: organization.id }}
+  given={{ organizationId: organization.id }} // only where the operation has `scope: organization`
   fields={{ title: { label: "What should change?" }, why: { label: "Why?", control: "prose" } }}
   submit={{ label: "Submit" }}
   onDone={(request) => navigate(`${base}/requests/${request.id}`)}

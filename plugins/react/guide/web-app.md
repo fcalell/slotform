@@ -57,6 +57,7 @@ option to allow embedding. A `public/_headers` on Cloudflare: cloudflare's deplo
 
 ## Files the app owns
 
+- `src/app/lib/api.ts`: the typed client, `export const api = createApi<AppRouter>()` (`node_modules/@slotform/api/guide/client.md`). `slotform init` writes it when `query()` is configured; an app that adds `query()` later creates it from that page's snippet.
 - `src/app/`: the routes and every module the web app imports. `#/` in an import is `src/`,
   extension included (`import { api } from "#/app/lib/api.ts"`), through the `imports` field
   `slotform init` writes.

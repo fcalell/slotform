@@ -5,7 +5,7 @@ and the phone alike, from the generated worker's `AppRouter`, imported type-only
 none of the worker's source.
 
 ```ts
-// src/app/lib/api.ts
+// src/app/lib/api.ts, written by `slotform init` when query() is configured
 import { createApi } from "@slotform/query/tanstack-query";
 import type { AppRouter } from "../../../.slotform/worker";
 

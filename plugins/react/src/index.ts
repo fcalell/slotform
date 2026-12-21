@@ -496,6 +496,11 @@ export const react = plugin("react", {
 		cliSlots.initScaffolds.contribute(async (ctx) => {
 			return (await ctx.resolve(self.slots.homeScaffold)) ?? undefined;
 		}),
+		cliSlots.initScaffolds.contribute((ctx) =>
+			ctx.has("query")
+				? ctx.scaffold("lib-api.ts", "src/app/lib/api.ts")
+				: undefined,
+		),
 	],
 });
 

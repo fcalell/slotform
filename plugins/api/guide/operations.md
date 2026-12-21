@@ -45,6 +45,22 @@ export const projects = {
 };
 ```
 
+A query without `paginated` answers its whole result: its `.output()` is the array,
+`z.array(projectSchema)`, where a paginated query's is the row (`projectSchema`):
+
+```ts
+export const projects = {
+  all: query({ reads: ["projects"], expose: { client: true } })
+    .output(z.array(projectSchema))
+    .run(({ context }) => context.db.select().from(projectsTable)),
+};
+```
+
+`reads`, `writes` and `records` name entities, and a name must be one the app declares: an export of
+the Drizzle schema, a table of auth, or a name added in `api({ entities: ["plan"] })`
+([config](./config.md)). An operation naming any other entity fails the typecheck, so an app's first
+operation with `reads: ["projects"]` needs the `projects` table or the entity declared first.
+
 ## Rules
 
 - A route file exports operations and nothing else: every `export` of every file (`export *` in

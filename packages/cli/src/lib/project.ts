@@ -160,6 +160,27 @@ function versionDiagnostics(
 	return errors;
 }
 
+function refuseMismatchedInstall(
+	entries: readonly PluginConfig[],
+	cwd: string,
+): void {
+	const installed = findPackageInfo(cliManifest.name, cwd)?.version;
+	const stale = entries.filter((e) => typeof e.__cli !== "object");
+	if (installed === cliManifest.version && stale.length === 0) return;
+	const named = stale.map(
+		(e) =>
+			`${e.__package} ${findPackageInfo(e.__package, cwd)?.version ?? "unknown"}`,
+	);
+	throw new ProjectError([
+		{
+			plugin: "cli",
+			message: `This is @slotform/cli ${cliManifest.version}, but the app installs @slotform/cli ${installed ?? "unknown"}${named.length > 0 ? ` and plugins this CLI cannot read (${named.join(", ")})` : ""}`,
+			chain: [cliManifest.name],
+			fix: 'Run the app\'s own CLI (pnpm slotform), or move every Slotform package together: pnpm update "@slotform/*".',
+		},
+	]);
+}
+
 export interface ResolveProjectOptions {
 	config: string;
 	app: AppConfig;
@@ -253,6 +274,7 @@ export async function loadProject(opts: {
 	const config = await loadConfig(path, { reload: opts.reload });
 	const validation = config.validate();
 	if (!validation.valid) throw new ProjectError(validation.errors);
+	refuseMismatchedInstall(config.plugins, opts.cwd);
 	return resolveProject({
 		config: path,
 		app: config.app,

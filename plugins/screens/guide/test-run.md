@@ -25,7 +25,7 @@ fades in late is shot shown, never hidden.
 ## Narrowing a run
 
 With no flag the run covers the screens a file with uncommitted changes reaches, in every state, mode
-and width. Flags narrow it on each axis and combine freely; the run prints what it covers first.
+and width. It reads the changes from Git, so the app must be in a Git repository (`git init` on a fresh app); without one the run stops with a message saying so, and `--all` or `--screen` runs without Git. Flags narrow it on each axis and combine freely; the run prints what it covers first.
 
 | Flag | Narrows to |
 | --- | --- |

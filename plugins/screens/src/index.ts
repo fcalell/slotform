@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -599,6 +599,15 @@ export const screens = plugin("screens", {
 						`screens ${requested ? files.join(", ") : flags.all ? "all" : `changed${typeof flags.changed === "string" ? ` since ${flags.changed}` : ""}`}`,
 					].join(" "),
 				);
+				if (
+					!flags.all &&
+					(!requested || typeof flags.changed === "string") &&
+					!inGitRepository(ctx.cwd)
+				) {
+					throw new Error(
+						"slotform screens test without --all or --screen reads the changed files from Git (as does --changed), and this directory is not in a Git repository. Pass --all or --screen <list>, or run git init.",
+					);
+				}
 				findChrome(ctx.env);
 				await ctx.generate();
 				const started = Date.now();
@@ -644,6 +653,15 @@ export const screens = plugin("screens", {
 		},
 	},
 });
+
+function inGitRepository(cwd: string): boolean {
+	return (
+		spawnSync("git", ["rev-parse", "--show-toplevel"], {
+			cwd,
+			stdio: "ignore",
+		}).status === 0
+	);
+}
 
 const REVIEW_REPORT = "screens-review.json";
 
