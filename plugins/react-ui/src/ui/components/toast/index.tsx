@@ -41,7 +41,7 @@ export function Toast({ sentence, tone = "done", act, subject }: ToastProps) {
 		<Control.Root
 			toast={entry}
 			swipeDirection="right"
-			aria-hidden={alerted ? false : undefined}
+			role={alerted ? "alertdialog" : "dialog"}
 			aria-live={alerted ? "off" : undefined}
 			data-toast=""
 			className={cn(TOAST, BOX, STACKED, HUG, LAYER_TOAST)}

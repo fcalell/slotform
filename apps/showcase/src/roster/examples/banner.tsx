@@ -1,14 +1,14 @@
 import { Banner } from "@slotform/react-ui/components/banner";
 import { useEffect, useState } from "react";
 import { expect } from "storybook/test";
-import type { Examples } from "../example.ts";
+import { type Examples, LATER_MS } from "../example.ts";
 import { blockedLink, heardNothing, heardOnce, listen } from "../host.ts";
 
 function Settling() {
 	const [done, setDone] = useState(false);
 	const [until] = useState(() => new Date(Date.now() + 4 * 60_000));
 	useEffect(() => {
-		const timer = setTimeout(() => setDone(true), 1500);
+		const timer = setTimeout(() => setDone(true), LATER_MS);
 		return () => clearTimeout(timer);
 	}, []);
 	return done ? (

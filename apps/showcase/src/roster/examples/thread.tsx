@@ -5,7 +5,7 @@ import {
 } from "@slotform/react-ui/components/thread";
 import { useEffect, useState } from "react";
 import { expect, waitFor } from "storybook/test";
-import type { Examples } from "../example.ts";
+import { type Examples, LATER_MS } from "../example.ts";
 import { blockedLink, heardOnce, listen } from "../host.ts";
 
 interface Line {
@@ -67,7 +67,7 @@ const REPLY: Line = {
 function Replying() {
 	const [lines, setLines] = useState<readonly Line[]>(LINES);
 	useEffect(() => {
-		const timer = setTimeout(() => setLines([...LINES, REPLY]), 1500);
+		const timer = setTimeout(() => setLines([...LINES, REPLY]), LATER_MS);
 		return () => clearTimeout(timer);
 	}, []);
 	return <Thread items={lines} message={MESSAGE} />;

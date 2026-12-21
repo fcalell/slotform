@@ -5,7 +5,7 @@ import { sent } from "@slotform/ui-core/form";
 import { useEffect, useState } from "react";
 import { expect, screen, waitFor } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
-import type { Examples } from "../example.ts";
+import { type Examples, LATER_MS } from "../example.ts";
 
 const SUBMIT = api.forms.submit.mutation();
 
@@ -24,7 +24,7 @@ function Consent(props: { withdraws: boolean }) {
 	}));
 	useEffect(() => {
 		if (!props.withdraws) return;
-		const timer = setTimeout(() => setScope("every workspace"), 1500);
+		const timer = setTimeout(() => setScope("every workspace"), LATER_MS);
 		return () => clearTimeout(timer);
 	}, [props.withdraws]);
 	return (

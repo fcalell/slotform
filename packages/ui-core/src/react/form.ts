@@ -163,7 +163,7 @@ export interface FormModel<P extends Mutation, A, E = never> {
 	groups: readonly GroupModel<E>[] | undefined;
 	/** How the form commits. */
 	commit: "submit" | "field" | undefined;
-	/** The bar's acts, the submit keyed `submit` and primary, and `onBlocked`, which the platform's bar calls on a press of the blocked submit (a pointer, Enter, a tap): every field is left, so each typed field's own issue stands. */
+	/** The bar's acts, the submit keyed `submit` and primary, and `onBlocked`, which the platform's bar calls on a press of the blocked submit (a pointer, Enter, a tap): every field is left, so each typed field's own issue stands, and the first field the blocked reason names stands refused with it and takes focus. */
 	bar:
 		| { acts: (A | Keyed<Act>)[]; onBlocked: (() => void) | undefined }
 		| undefined;
@@ -378,7 +378,15 @@ export function useFormModel<P extends Mutation, A, E = never>(
 			: undefined;
 	};
 	const order = [...shown.keys()];
-	const press = () => setLeft((all) => leftWith(all, order));
+	const press = () => {
+		setLeft((all) => leftWith(all, order));
+		if (denied !== undefined) return;
+		const key = order.find((one) => reasons.has(one));
+		const message = key === undefined ? undefined : reasons.get(key);
+		if (key === undefined || message === undefined) return;
+		setRefused([{ path: [key], message }]);
+		setSeek({ key });
+	};
 	const clearRefused = (key: string) =>
 		setRefused((all) => all.filter((issue) => issue.path[0] !== key));
 

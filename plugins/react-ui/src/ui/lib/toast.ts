@@ -33,7 +33,6 @@ export function toast(sentence: string, options: ToastOptions = {}): void {
 		data: { sentence, ...options },
 		onRemove: options.onGone,
 		timeout: TOAST_MS,
-		priority: options.tone === "failed" ? "high" : "low",
 	});
 }
 

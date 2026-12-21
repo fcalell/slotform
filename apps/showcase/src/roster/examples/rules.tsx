@@ -313,7 +313,7 @@ export const examples = {
 						"A contractors team can't map to Admin.",
 					);
 					await expect(
-						within(group).getByRole("button", { name: /^Role/ }),
+						within(group).getByRole("combobox", { name: /^Role/ }),
 					).toHaveTextContent("Admin");
 					await axNode(host, "group", /^GitHub team, acme\/contractors/);
 				});
@@ -336,7 +336,7 @@ export const examples = {
 				await rowsHold(context, async () => {
 					await expect(
 						canvas.getByRole("slider", { name: "Severity" }),
-					).toHaveValue(4);
+					).toHaveValue("4");
 					await expect(
 						canvas.getByRole("switch", { name: "Page on call" }),
 					).not.toBeChecked();

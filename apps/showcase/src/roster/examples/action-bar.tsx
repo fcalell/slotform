@@ -6,8 +6,8 @@ import type { StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
-import type { Examples } from "../example.ts";
-import { heardOnce, hostOf, listen, tabTo } from "../host.ts";
+import { type Examples, LATER_MS } from "../example.ts";
+import { heardOnce, hostOf, listen, OUTLASTS, tabTo } from "../host.ts";
 import { never } from "../reads.ts";
 
 type Answer =
@@ -138,7 +138,7 @@ function RollingBack() {
 	const [checking, setChecking] = useState(false);
 	const [until] = useState(() => new Date(Date.now() + 90_000));
 	useEffect(() => {
-		const timer = setTimeout(() => setChecking(true), 1500);
+		const timer = setTimeout(() => setChecking(true), LATER_MS);
 		return () => clearTimeout(timer);
 	}, []);
 	return (
@@ -165,7 +165,7 @@ function Swapped(props: { to: string }) {
 	const [members, setMembers] = useState(THREE);
 	const [moved, setMoved] = useState<string[]>([]);
 	useEffect(() => {
-		const timer = setTimeout(() => setMembers(["d1", "d2", "d4"]), 1500);
+		const timer = setTimeout(() => setMembers(["d1", "d2", "d4"]), LATER_MS);
 		return () => clearTimeout(timer);
 	}, []);
 	return (
@@ -336,8 +336,9 @@ export const examples = {
 				await userEvent.click(move);
 				const first = await screen.findByRole("alertdialog");
 				await expect(first).toHaveAccessibleName("Move 3 deploys to staging?");
-				await waitFor(() =>
-					expect(screen.queryByRole("alertdialog")).toBeNull(),
+				await waitFor(
+					() => expect(screen.queryByRole("alertdialog")).toBeNull(),
+					OUTLASTS,
 				);
 				await expect(canvas.getByText("Moved: nothing.")).toBeVisible();
 				await expect(

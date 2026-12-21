@@ -1,7 +1,7 @@
 import { Input } from "@slotform/react-ui/components/input";
 import { useState } from "react";
 import { expect } from "storybook/test";
-import type { Examples } from "../example.ts";
+import { type Examples, LATER_MS } from "../example.ts";
 import { heardOnce, listen } from "../host.ts";
 import { readIn } from "../reads.ts";
 
@@ -14,7 +14,7 @@ function SignInCode() {
 			length={6}
 			value={value}
 			onChange={setValue}
-			onComplete={() => new Promise((checked) => setTimeout(checked, 1500))}
+			onComplete={() => new Promise((checked) => setTimeout(checked, LATER_MS))}
 		/>
 	);
 }

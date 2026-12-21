@@ -242,7 +242,7 @@ export const examples = {
 				const email = within(dialog).getByRole("textbox", { name: "Email" });
 				await userEvent.clear(email);
 				await userEvent.type(email, "mei.tanaka@acme.app");
-				const role = within(dialog).getByRole("button", { name: /^Role/ });
+				const role = within(dialog).getByRole("combobox", { name: /^Role/ });
 				await userEvent.click(role);
 				await screen.findByRole("option", { name: /^Viewer/ });
 				const turns: [number, number, Parameters<typeof host.media>[0]][] = [
@@ -263,10 +263,14 @@ export const examples = {
 								?.contains(document.activeElement),
 						).toBe(true),
 					);
+					const layer = option.closest("[role=dialog]");
+					const nested = layer !== null && layer !== dialog;
 					await expect(
-						screen.getByRole("dialog", { name }).querySelector("input"),
+						screen
+							.getByRole("dialog", { name, hidden: nested })
+							.querySelector("input"),
 					).toHaveValue("mei.tanaka@acme.app");
-					await axNode(host, "dialog", name);
+					await axNode(host, "dialog", nested ? "Role" : name);
 					await expect(
 						document.documentElement.scrollWidth,
 					).toBeLessThanOrEqual(innerWidth);
@@ -278,7 +282,7 @@ export const examples = {
 				const kept = screen.getByRole("dialog", { name });
 				await waitFor(() =>
 					expect(
-						within(kept).getByRole("button", { name: /^Role/ }),
+						within(kept).getByRole("combobox", { name: /^Role/ }),
 					).toHaveFocus(),
 				);
 				const send = within(kept).getByRole("button", { name: "Send invite" });

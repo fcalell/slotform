@@ -2,10 +2,10 @@ import { Form } from "@slotform/react-ui/components/form";
 import type { Option } from "@slotform/ui-core/descriptors";
 import type { FieldOption, FieldOptionGroup } from "@slotform/ui-core/form";
 import type { State } from "@slotform/ui-core/roster";
-import { expect, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 import { api } from "../../app/lib/api.ts";
 import type { Examples } from "../example.ts";
-import { hostOf } from "../host.ts";
+import { ANSWERED, hostOf } from "../host.ts";
 import { never, readIn } from "../reads.ts";
 
 interface Workspace {
@@ -262,24 +262,26 @@ export const examples = {
 				await userEvent.clear(name);
 				await userEvent.type(name, "Acme Labs");
 				await userEvent.click(
-					canvas.getByRole("button", { name: /^Repository/ }),
+					canvas.getByRole("combobox", { name: /^Repository/ }),
 				);
 				await userEvent.click(
-					await canvas.findByRole("option", { name: "acme/web" }),
+					await screen.findByRole("option", { name: "acme/web" }),
 				);
 				const token = canvas.getByLabelText("Access token");
 				await userEvent.type(token, TOKEN);
 				await userEvent.click(canvas.getByRole("radio", { name: /gitlab/i }));
-				const repo = canvas.getByRole("button", { name: /^Repository/ });
+				const repo = canvas.getByRole("combobox", { name: /^Repository/ });
 				await waitFor(() => expect(repo).not.toHaveTextContent("acme/web"));
 				await userEvent.click(canvas.getByRole("button", { name: "Connect" }));
-				await waitFor(() =>
-					expect(
-						canvas.getByRole("button", { name: /^Repository/ }),
-					).toHaveFocus(),
+				await waitFor(
+					() =>
+						expect(
+							canvas.getByRole("combobox", { name: /^Repository/ }),
+						).toHaveFocus(),
+					ANSWERED,
 				);
 				await expect(
-					canvas.getByRole("button", { name: /^Repository/ }),
+					canvas.getByRole("combobox", { name: /^Repository/ }),
 				).toHaveAttribute("aria-invalid", "true");
 				await expect(token).toHaveAttribute("type", "password");
 				await expect(token).toHaveValue(TOKEN);

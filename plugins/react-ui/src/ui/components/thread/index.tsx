@@ -434,7 +434,8 @@ function Log<T>(props: {
 				onScroll={(event) => {
 					const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
 					const [height, content] = laid.current;
-					if (clientHeight !== height || scrollHeight !== content) return;
+					const shifted = clientHeight !== height || scrollHeight !== content;
+					if (shifted && atEnd.current) return;
 					const end = scrollHeight - scrollTop - clientHeight <= AT_END;
 					atEnd.current = end;
 					setAway(!end);

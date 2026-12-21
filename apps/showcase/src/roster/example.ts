@@ -10,3 +10,5 @@ interface Played {
 }
 
 export type Examples = Record<string, Partial<Record<State, Draw | Played>>>;
+
+export const LATER_MS = 1500;

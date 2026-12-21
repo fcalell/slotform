@@ -82,7 +82,7 @@ export const examples = {
 			render: () => <Editing />,
 			play: async ({ canvas }) => {
 				const build = await waitFor(() =>
-					canvas.getByRole("button", { name: /^Build/ }),
+					canvas.getByRole("button", { name: /^Build(?! →)/ }),
 				);
 				build.focus();
 				const before = build.getBoundingClientRect();
@@ -96,7 +96,7 @@ export const examples = {
 				await userEvent.keyboard("{Enter}");
 				await waitFor(() =>
 					expect(
-						canvas.getByRole("button", { name: /^Build/ }),
+						canvas.getByRole("button", { name: /^Build(?! →)/ }),
 					).toHaveAttribute("aria-current", "true"),
 				);
 			},

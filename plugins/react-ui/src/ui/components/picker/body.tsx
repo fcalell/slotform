@@ -678,6 +678,7 @@ function PickCombobox<V extends string | null>(
 				}}
 				placeholder={words.search}
 				aria-label={words.search}
+				aria-labelledby={undefined}
 				className={cn(fieldValue({ kind: "search" }), SEARCH_VALUE)}
 			/>
 		</div>
@@ -765,6 +766,7 @@ function PickCombobox<V extends string | null>(
 			}}
 			onInputValueChange={(_, details) => {
 				if (props.several && details.isItemPress) details.cancel();
+				if (details.reason === "input-clear" && props.open) details.cancel();
 			}}
 			open={props.open}
 			onOpenChange={setOpen}
@@ -773,7 +775,7 @@ function PickCombobox<V extends string | null>(
 				<>
 					<Drawer.Trigger
 						handle={sheet}
-						render={(handed) => props.trigger(handed)}
+						render={(handed) => props.trigger({ ...handed, role: "combobox" })}
 					/>
 					<SheetLayer
 						tall={props.searching}

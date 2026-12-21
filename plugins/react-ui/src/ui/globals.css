@@ -59,6 +59,10 @@
 		text-wrap: balance;
 	}
 
+	input[type="search"]::-webkit-search-cancel-button {
+		appearance: none;
+	}
+
 	p {
 		text-wrap: pretty;
 	}

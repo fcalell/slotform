@@ -137,12 +137,12 @@ export const examples = {
 				for (const width of [wide, across, wide, across, wide]) {
 					await host.width(width);
 					const scope = await waitFor(() =>
-						canvas.getByRole("button", { name: /^Account/ }),
+						canvas.getByRole("combobox", { name: /^Account/ }),
 					);
 					await expect(scope).toHaveTextContent("Account: Acme");
 					await axNode(host, "group", "Scope");
 					await expect(
-						canvas.queryByRole("button", { name: /^Stage/ }),
+						canvas.queryByRole("combobox", { name: /^Stage/ }),
 					).toBeNull();
 					await expect(canvas.getByText("Stage: Preview")).toBeVisible();
 					await expect(canvas.getAllByText(/Account: Acme/)).toHaveLength(1);
