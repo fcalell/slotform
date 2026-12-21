@@ -9,9 +9,9 @@ import type { Context } from "hono";
 import type { z } from "zod";
 import { delegated, type Identity } from "../credential.ts";
 import type { Executor } from "../execute.ts";
-import type { McpProvidedTool, McpProvider } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type { OperationDescriptor, Outcome } from "../operation.ts";
+import type { OperationDefinition } from "../procedure.ts";
 import { inputJsonSchema, type JsonSchema } from "../schema.ts";
 import { listenerName } from "../wire.ts";
 import { ipLimited, isForbiddenOrigin } from "./guards.ts";
@@ -148,46 +148,53 @@ interface McpTool {
 	convert: Convert;
 }
 
-/** The tools an executor serves over MCP: each operation exposed to MCP, its arguments from its input, its structured result the outcome envelope over its result and decision schemas. Throws, naming the operation, when one cannot be served. */
+function mcpTool(
+	executor: Executor,
+	name: string,
+	definition: OperationDefinition,
+): McpTool {
+	const refuse = (reason: string) => new Error(`MCP tool "${name}" ${reason}.`);
+	if (!TOOL_NAME.test(name)) {
+		throw refuse(
+			"is not a valid name: MCP names hold 1 to 128 letters, digits, `_`, `-` and `.`",
+		);
+	}
+	try {
+		const descriptor = executor.describe(name);
+		if (!descriptor) throw new Error("has no JSON Schema form");
+		const inputSchema = inputJsonSchema(
+			descriptor.input,
+		) as Tool["inputSchema"];
+		const convert =
+			(definition.input && datePlan(definition.input)) ??
+			((args: unknown) => args);
+		return {
+			name,
+			convert,
+			tool: {
+				name,
+				description: descriptor.summary ?? name,
+				inputSchema,
+				outputSchema: outcomeSchema(descriptor) as Tool["outputSchema"],
+				...(descriptor.kind === "query"
+					? { annotations: { readOnlyHint: true } }
+					: descriptor.repeatable
+						? { annotations: { idempotentHint: true } }
+						: {}),
+			},
+		};
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw refuse(`cannot be served: ${reason}`);
+	}
+}
+
+/** The tools an executor's routes serve over MCP: each operation exposed to MCP, its arguments from its input, its structured result the outcome envelope over its result and decision schemas. Throws, naming the operation, when one cannot be served. */
 export function buildMcpTools(executor: Executor): Map<string, McpTool> {
 	const tools = new Map<string, McpTool>();
 	for (const [name, definition] of executor.catalog) {
 		if (definition.expose.mcp !== true) continue;
-		const refuse = (reason: string) =>
-			new Error(`MCP tool "${name}" ${reason}.`);
-		if (!TOOL_NAME.test(name)) {
-			throw refuse(
-				"is not a valid name: MCP names hold 1 to 128 letters, digits, `_`, `-` and `.`",
-			);
-		}
-		try {
-			const descriptor = executor.describe(name);
-			if (!descriptor) throw new Error("has no JSON Schema form");
-			const inputSchema = inputJsonSchema(
-				descriptor.input,
-			) as Tool["inputSchema"];
-			const convert =
-				(definition.input && datePlan(definition.input)) ??
-				((args: unknown) => args);
-			tools.set(name, {
-				name,
-				convert,
-				tool: {
-					name,
-					description: descriptor.summary ?? name,
-					inputSchema,
-					outputSchema: outcomeSchema(descriptor) as Tool["outputSchema"],
-					...(descriptor.kind === "query"
-						? { annotations: { readOnlyHint: true } }
-						: descriptor.repeatable
-							? { annotations: { idempotentHint: true } }
-							: {}),
-				},
-			});
-		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			throw refuse(`cannot be served: ${reason}`);
-		}
+		tools.set(name, mcpTool(executor, name, definition));
 	}
 	return tools;
 }
@@ -264,36 +271,25 @@ export interface McpEndpoint {
 	readBody(request: Request): Promise<string | null>;
 }
 
-function providedTool(
-	provided: McpProvidedTool,
-	tools: Map<string, McpTool>,
-): Tool {
-	if (!TOOL_NAME.test(provided.name)) {
-		throw new Error(
-			`MCP tool "${provided.name}" is not a valid name: MCP names hold 1 to 128 letters, digits, \`_\`, \`-\` and \`.\``,
-		);
-	}
-	if (tools.has(provided.name)) {
-		throw new Error(
-			`MCP tool "${provided.name}" is an operation's name, so the provider cannot serve it.`,
-		);
-	}
-	return {
-		name: provided.name,
-		description: provided.summary,
-		inputSchema: provided.input as Tool["inputSchema"],
-		...(provided.readOnly ? { annotations: { readOnlyHint: true } } : {}),
-	};
-}
-
 export function createMcpEndpoint(options: {
 	executor: Executor;
 	instructions: string;
 	name: string;
-	provider?: McpProvider;
 }): McpEndpoint {
-	const { executor, provider } = options;
+	const { executor } = options;
 	const tools = buildMcpTools(executor);
+	const toolOf = (name: string): McpTool | undefined => {
+		const own = tools.get(name);
+		if (own) return own;
+		const definition = executor.definition(name);
+		if (definition?.expose.mcp !== true) return undefined;
+		try {
+			return mcpTool(executor, name, definition);
+		} catch (error) {
+			console.error(`[mcp] ${String(error)}`);
+			return undefined;
+		}
+	};
 
 	let sdk: Promise<Sdk> | undefined;
 	const loadSdk = (): Promise<Sdk> => {
@@ -333,31 +329,20 @@ export function createMcpEndpoint(options: {
 			);
 			server.setRequestHandler("tools/list", async () => {
 				const found = await executor.discover(extra.context, "mcp");
-				const provided = provider ? await provider.list(extra.context) : [];
 				return {
-					tools: [
-						...found.flatMap(({ name }) => {
-							const tool = tools.get(name);
-							return tool ? [tool.tool] : [];
-						}),
-						...provided.map((tool) => providedTool(tool, tools)),
-					],
+					tools: found.flatMap(({ name }) => {
+						const tool = toolOf(name);
+						return tool ? [tool.tool] : [];
+					}),
 				};
 			});
 			server.setRequestHandler("tools/call", async ({ params }) => {
-				const tool = tools.get(params.name);
-				const outcome =
-					tool || !provider
-						? await executor.execute(
-								params.name,
-								tool ? tool.convert(params.arguments ?? {}) : params.arguments,
-								{ context: extra.context, via: "mcp" },
-							)
-						: await provider.call(
-								extra.context,
-								params.name,
-								params.arguments ?? {},
-							);
+				const tool = toolOf(params.name);
+				const outcome = await executor.execute(
+					params.name,
+					tool ? tool.convert(params.arguments ?? {}) : params.arguments,
+					{ context: extra.context, via: "mcp" },
+				);
 				if (
 					outcome.status === "refused" &&
 					outcome.refusal.reason === "unknown"

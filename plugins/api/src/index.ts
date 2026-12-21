@@ -93,13 +93,14 @@ const MCP_FILE = "src/worker/mcp.ts";
 const QUEUE_FILE = "src/worker/queue.ts";
 const SCHEDULED_FILE = "src/worker/scheduled.ts";
 const POLICY_FILE = "src/worker/policy.ts";
+const PROVIDED_FILE = "src/worker/provided.ts";
 
 const MIDDLEWARE_FILE = "src/worker/middleware.ts";
 const CONTEXT_MIDDLEWARE_FILE = "src/worker/middleware.context.ts";
 
 const WORKER_ONLY_IMPORTS = new Set([
 	ROUTES_BARREL_IMPORT_SOURCE,
-	...[MCP_FILE, QUEUE_FILE, SCHEDULED_FILE].map(importSource),
+	...[MCP_FILE, QUEUE_FILE, SCHEDULED_FILE, PROVIDED_FILE].map(importSource),
 ]);
 
 const workerImports = slot.list<TsImportSpec>({
@@ -246,6 +247,12 @@ const scheduledHandler = handlerMount(
 );
 
 const policyHandler = handlerMount("policyHandler", POLICY_FILE, "policy");
+
+const providedHandler = handlerMount(
+	"providedHandler",
+	PROVIDED_FILE,
+	"provided",
+);
 
 const corsOrigins = slot.list<string>({
 	source: SOURCE,
@@ -456,6 +463,7 @@ const workerSource = slot.derived({
 		queue: queueHandler,
 		scheduled: scheduledHandler,
 		policy: policyHandler,
+		provided: providedHandler,
 		callbacks,
 	},
 	compute: (inp, ctx: ContributionCtx<ParsedOptions>): string | null => {
@@ -471,6 +479,7 @@ const workerSource = slot.derived({
 			queue: inp.queue,
 			scheduled: inp.scheduled,
 			policy: inp.policy,
+			provided: inp.provided,
 			callbacks: inp.callbacks,
 		};
 		return aggregateWorker(payload);
@@ -619,6 +628,7 @@ export const api = plugin("api", {
 		queueHandler,
 		scheduledHandler,
 		policyHandler,
+		providedHandler,
 		corsOrigins,
 		devCorsOrigins,
 		devTargetOrigins,
@@ -714,6 +724,17 @@ export const api = plugin("api", {
 				const mount = await ctx.resolve(self.slots.policyHandler);
 				if (!mount) return undefined;
 				return { source: importSource(POLICY_FILE), default: mount.identifier };
+			},
+		),
+
+		self.slots.workerImports.contribute(
+			async (ctx): Promise<TsImportSpec | undefined> => {
+				const mount = await ctx.resolve(self.slots.providedHandler);
+				if (!mount) return undefined;
+				return {
+					source: importSource(PROVIDED_FILE),
+					default: mount.identifier,
+				};
 			},
 		),
 

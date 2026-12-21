@@ -54,23 +54,10 @@ A tool's name is the operation's dotted router path. Its structured result is th
 
 ## Tools defined at run time
 
-An app whose tools change while it runs, such as the verbs an installed extension adds, serves
-them beside its operations through `tools` in the same file: `list(context)` names the tools the
-caller in `context` may see, and `call(context, name, input)` runs one as that caller and answers
-with an [outcome](operations.md#outcomes), refusing a name it does not serve as `unknown`. The
-provider decides who sees and runs its tools; the app's policy does not run for them. An
-operation's name always reaches the operation, and the provider listing one, or a name outside
-the MCP alphabet, fails the listing.
-
-```ts
-export default defineMcp({
-  instructions: "Plan and describe a tracking setup.",
-  tools: {
-    list: (context) => extensionTools(context),
-    call: (context, name, input) => runExtensionTool(context, name, input),
-  },
-});
-```
+An app whose tools change while it runs serves them as
+[operations defined at run time](operations.md#operations-defined-at-run-time) exposed to MCP: they
+are listed, validated, authorized and projected as every other operation is, and a name outside
+the MCP alphabet is left out of the listing and logged.
 
 ## What generate checks
 

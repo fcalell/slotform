@@ -158,6 +158,21 @@ return `decide(value)`: the call answers `decision` with that value and applies 
 step the policy owns (an approval to ask for). The policy declares its schema as `decision`, and every
 mutation's description (MCP's output schema among them) carries it beside the operation's own.
 
+## Operations defined at run time
+
+An app whose operations change while it runs, such as the verbs an installed extension adds,
+default-exports `defineProvided({ operations })` from `src/worker/provided.ts`: `operations()`
+answers those defined now by dotted name, each made with `query(...)` or `mutation(...)` as a
+route's is. They run through the same pipeline, policy included, on MCP and direct calls
+(`worker.callByName`). A name the routes hold stays the routes'; one exposed to the client, whose
+wire is generated, or with a declaration problem is not served, and the worker logs it once.
+
+```ts
+export default defineProvided({
+  operations: () => extensionOperations(),
+});
+```
+
 ## Order of a call
 
 Exposure, the caller's identity, discovery, the submission's revision, input validation, scope
