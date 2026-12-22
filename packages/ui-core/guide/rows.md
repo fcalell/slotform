@@ -88,7 +88,7 @@ facts, and the leading is a kind every row has (a glyph) or none.
 
 A row that shows a running task gives its `progress`, `{ value, max }`: the meter's bar as the last line of
 the row's text column, starting at the text and never under the leading mark. It fills in the meta
-ink and turns the good tone once `value` reaches `max`, never amber. The
+ink and turns the `done` tone once `value` reaches `max`, never amber. The
 bar takes no press, so the row's hit stays whole. Give it from the item's selector, so each refetch
 moves the bar; a `max` of 0 or under draws none.
 

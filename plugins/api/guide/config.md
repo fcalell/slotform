@@ -78,7 +78,7 @@ plugins: [expo({ scheme: "acme" }), api({ server: "../server" }), query()], // n
 `slotform generate` writes, in the client app, `.slotform/schema.ts` (a copy of the server's, so a `Form`
 derives its fields from the server's operations and a write invalidates the entities the server
 names) and `.slotform/server.ts`, which exports the server's `AppRouter` type. The client is typed by it
-(`createClient<AppRouter>({ url })`, [the client page](./client.md)) and its `url` is the server's
+(`createClient<AppRouter>({ url, schema: SCHEMA })`, `SCHEMA` from `.slotform/schema.ts`, [the client page](./client.md)) and its `url` is the server's
 address, which the app owns. Generate fails, naming the fix, when the server app has not generated
 its `.slotform/schema.ts`, `.slotform/server.json` or router declaration (run `slotform generate` there
 first, and again after its operations change), and when this app has routable files under

@@ -37,7 +37,7 @@ The subpaths:
 - `@slotform/ui-core/rules`: what the Rules editor and the Picker decide before they draw, free of
   any framework: `pairSet`, `isTyped` and `marked`.
 - `@slotform/ui-core/streaming`: `closeOpenRuns`, a still-arriving reply's Markdown with the runs open at its end closed, free of any framework.
-- `@slotform/ui-core/read`: the read model, free of any framework and of TanStack: `readState`, a read's phase (idle, waiting, ready, failed, missing) and flags (busy, stale, more, streaming, paused) from the few fields of a query's result it names; `frameOf` and `turnOf`; `isEnded`, whether a frame's shape or a selection's phase says its read ended (failed or missing); the `Query` handle (`key`, `kind`, `missing`), `Selection`, `Datum`, `select`, `lift`, `Drawn` (a painted one carries no value) and `paints`, `shownText` (what a text region given as a `Datum` draws), the frame's holds and flags, and `planSelections`/`planFrame`, the pure core of the hooks. The binding that runs the reads builds a `Query` with `readOf`. `endedSentence` is the sentence a failed or missing row says.
+- `@slotform/ui-core/read`: the read model, free of any framework and of TanStack: `readState`, a read's phase (idle, waiting, ready, failed, missing) and flags (busy, stale, more, streaming, paused) from the few fields of a query's result it names; `frameOf` and `turnOf`; `isEnded`, whether a frame's shape or a selection's phase says its read ended (failed or missing); the `Query` handle (`key`, `kind`, `missing`), `Selection`, `Datum`, `select`, `lift`, `Drawn` (a painted one carries no value) and `paints`, `shownText` (what a text region given as a `Datum` draws), the frame's holds and flags, and `planSelections`/`planFrame`, the pure core of the hooks. The binding that runs the reads builds a `Query` with `queryOf`. `endedSentence` is the sentence a failed or missing row says.
 - `@slotform/ui-core/acts`: what an act is made of apart from what runs it: `isThenable`, `afterRun` (what follows a run once it ends, failed or not), `drew`/`wasDrawn`, `placed`/`isPlaced` (a rejection whose sentences its own host draws in place), `Offered` and `offered` (an act as a region takes it, and that made whole), `startAttempt`, `keepSave`, `Issue`, `Unreached`, a more menu's items (`moreMenu`), and an icon act given as its own datum as its host draws it (`offerOf`).
 - `@slotform/ui-core/sheets`: the queue of sheets acts open: `openSheet`, `closeSheet`, `closeSheets` (the sheets opened up to a given one, as the location they opened over is left), `openSheets` (its read), `closeOnResolve` (a sheet closed once its run resolves) and `SheetEntry`.
 - `@slotform/ui-core/scope`: `ScopeIds` and `mergeScope`.
@@ -53,7 +53,7 @@ The subpaths:
   which fade in on their own.
 - `@slotform/ui-core/list-state`: what a collection decides before it draws, free of any framework:
   a table's records,
-  sort and tick logic (`tableRecords`, `sorted`, `tickable`), a tree's visible rows (`treeRows`),
+  sort and tick logic (`tableRecord`, `sorted`, `tickable`), a tree's visible rows (`treeRows`),
   the states a meter, a step count and a rail draw (`levelOf`, `stepStateOf`, `stagesShown`) and
   the set a toggled value leaves (`toggled`), a title's cut (`valueCut`, its stem and
   the last four characters it keeps), and the one reading of a list of facts (`splitFacts` into `FactPart`s, with
@@ -125,7 +125,7 @@ The subpaths:
 - `@slotform/ui-core/line-diff`: the line diff of two texts and the numbers a `Diff` draws: `lineHunks`, `held`, `indented`, `hunkKey`, `hunkContext`, `elidedBefore`, `tokenParts`, `lineKey`, `numbersAt` and `numbersOf`.
 - `@slotform/ui-core/stages`: the rail below a stage (`railBelow`, `RailState`) and the painted rail's stages (`WAITING`).
 - `@slotform/ui-core/runs`: the words of a part and a line of parts, free of any view: `runsOf`, `partRuns`, `partText`, `factParts`, `flowRuns`, `filled`, `isRun` and `isCode`.
-- `@slotform/ui-core/overflow`: the one overflow rule for acts that stand side by side: `actsSplit`, `rowOneLine`, `rulesOneRow`, `definitionsOneRow`, `actsStackedMax` and `ROW_TITLE_LINES`.
+- `@slotform/ui-core/overflow`: the one overflow rule for acts that stand side by side: `trailSplit`, `actLabelWhole`, `rowOneLine`, `rulesOneRow`, `definitionsOneRow`, `actsStackedMax` and `ROW_TITLE_LINES`.
 - `@slotform/ui-core/follow`: the easing a scripted move takes frame by frame: `eased` (a named curve at a share of the move) and `mix`.
 - `@slotform/ui-core/roll`: how a figure that changes while shown moves: `rollOf` and `rollShift`.
 - `@slotform/ui-core/scramble`: the glyph region's scramble, pure over the tick it is given: `frame`, `decode`, `lockedAt`, `seedOf`, `busy` and `createTicker`, the one ticker every region of a page shares.

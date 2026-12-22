@@ -38,8 +38,8 @@ box, whatever stands above them.
 
 ## A record that is not there
 
-A record that is not there is the `Pane`'s own `read` answering not found (the procedure throws
-`NOT_FOUND`), never a Pane's or a Section's `empty`. Give the frame the read itself, not a selection
+A record that is not there is the `Pane`'s own `read` answering not found (the operation throws
+`refuse("No such project", { reason: "missing" })`), never a Pane's or a Section's `empty`. Give the frame the read itself, not a selection
 of it, so its error arrives. The `Pane` fills its page with the missing shape: the sentence, then the
 way back to the page above. The place's `Pane` has no way back and says the sentence alone, and a
 `Section`, `Table` or `Form` whose read answers not found says the sentence alone, since the way back

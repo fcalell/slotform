@@ -38,10 +38,11 @@ with the app's own client, its `/ws` channels with a header, and its service rou
 // the daemon
 import { createClient } from "@slotform/api/client";
 import { createWsClient } from "@slotform/node/client";
+import { SCHEMA } from "../.slotform/schema";
 import type { AppRouter } from "../.slotform/worker";
 
 const headers = { authorization: `Bearer ${key}` };
-const api = createClient<AppRouter>({ url: `${hub}/rpc`, headers });
+const api = createClient<AppRouter>({ url: `${hub}/rpc`, headers, schema: SCHEMA });
 const ws = createWsClient({ url: `${hub.replace("http", "ws")}/ws`, headers });
 await fetch(`${hub}/sync/push`, { method: "POST", headers, body });
 ```

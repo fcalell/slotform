@@ -10,7 +10,7 @@ One column of a place, of two kinds, one of each at most: the place's own, title
 | `expand` | on a record's Pane: its bar leads the acts with Expand, which folds the place's Pane away so the record takes the Panes, and Collapse, which brings it back; for a record that wants the width (a Canvas) |
 | `noun` | the record's kind ("project"), for "Couldn't find this project." and the failed bar's name |
 | `missing` | the sentence in place of the one `noun` words, when the read answers not found |
-| `acts` | icon acts (`IconAct`, `IconLinkAct`) in the bar, the one used most first; the first stands with its label where the bar has room ([pane-bar](./pane-bar.md)) |
+| `acts` | icon acts (`IconAct`, `IconLinkAct`) in the bar, the one used most first; a `primary` one stands with its label where the bar has room, the others at their icons ([pane-bar](./pane-bar.md)) |
 | `more` | the acts past them, in the bar's menu |
 | `context` | a `Picker`'s props but `fit`, for a page read in a context the viewer picks (Live, a change set, a version), drawn as a pill after the title |
 | `state` | the context's tone, a dot before the pick's label: `active` for Live, `attention` for a draft, `idle` for a version |

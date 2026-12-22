@@ -33,7 +33,7 @@ or starts it when none runs, so two commands at once share one Chrome. Each comm
 browser context and disposes it when it ends, on failure and on SIGINT or SIGTERM, so commands
 share the browser and nothing else. A browser a command started closes when the last context is
 gone. `slotform screens browser` starts one that stays, for a session of many short commands;
-`slotform screens browser stop` ends it.
+`slotform screens browser stop` ends it, and with it every run another command has going in it.
 
 ## The states
 
@@ -59,7 +59,7 @@ goes by its method: a GET follows the state, and a POST answers its fixture in e
 | loading | No answer, so the story stays waiting |
 | error | A server error |
 | empty | The fixture's value with no items: an array becomes `[]`, a `{ data, nextCursor }` page keeps its envelope with no rows, a `{ data, total, membership, offset }` page has `data: []`, `total: 0` and the membership of no rows, and any other object (a record) is walked with every array in it emptied to `[]`, the rest kept; a JSON Schema object schema (`type: "object"` and an object `properties`) also has its `properties` emptied to `{}`, so a stored schema's fields list is empty |
-| not found | A `NOT_FOUND` error, which `isNotFound(error)` from `@slotform/api/client` tests |
+| not found | A `missing` refusal, which `isMissing(error)` from `@slotform/api/client` tests |
 
 ## Routes
 

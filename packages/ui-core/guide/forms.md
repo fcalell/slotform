@@ -22,9 +22,12 @@ wrong. A press of the submit while such an issue waits unseen sends nothing and 
 A `lines` or `json` field's issue waits the same. A `.regex()` is the server's to judge: the schema
 drops its flags.
 
+A required field left empty has no issue of its own: the submit is blocked and names it ("Give the
+title."). A message the schema gives a check is the server's to say.
+
 ## The server's refusal
 
-The server's refusal of a value (a `BAD_REQUEST` from the input schema) stands under its field until
+The server's refusal of a value (an `invalid` refusal: the input schema's, or a handler's `refuse(message, { issues })`) stands under its field until
 the field changes, once, and the first refused field in the form's order takes focus, scrolled into
 view. Where every issue names a field the form shows, the bar draws none of them; an issue on a key
 the form does not show stands in the bar. The submit act is pending while the procedure runs, and any
@@ -35,7 +38,7 @@ sent.
 
 The server words a machine name in a refusal between backticks
 (``z.string().refine(known, "No project at `apps/billing`")``,
-``new ApiError("BAD_REQUEST", { message: "No project at `apps/billing`" })``) and the field draws the
+``refuse("No project at `apps/billing`", { reason: "invalid" })``) and the field draws the
 span as a `{ code }` run. An `error` a screen passes itself from a server message goes through
 `markedRuns` from `@slotform/ui-core/form`.
 
