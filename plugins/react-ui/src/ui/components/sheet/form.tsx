@@ -12,6 +12,7 @@ import { ROWS } from "@slotform/ui-core/roster/shared";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAct } from "../../lib/act.ts";
 import type { FieldKeeper } from "../../lib/kept-field.ts";
+import { useLeaveGuard } from "../../lib/leave.ts";
 import { useOpener } from "../../lib/opener.ts";
 import {
 	type FormFrameProps,
@@ -52,7 +53,7 @@ function SheetForm(props: {
 	);
 }
 
-/** What a sheet's task holds whichever presentation draws it: the run its foot's act and its form's bar share (one act pends at a time, and the dismissal is held while it runs), the touched state the dismissal asks about, the field the viewer was in, the control it was opened from, which takes focus back as it closes, and the form's rows. */
+/** What a sheet's task holds whichever presentation draws it: the run its foot's act and its form's bar share (one act pends at a time, and the dismissal is held while it runs), the touched state the dismissal and a leave of the page ask about, the field the viewer was in, the control it was opened from, which takes focus back as it closes, and the form's rows. */
 export interface SheetTask {
 	acting: Acting<string>;
 	touched: ReturnType<typeof useTouchState>;
@@ -84,6 +85,7 @@ export function useSheetTask<P extends Mutation>(
 	useEffect(() => {
 		if (edited !== undefined) leave.edit(edited);
 	}, [leave, edited, open]);
+	useLeaveGuard(leave, open && form?.commit !== "field");
 	usePageTurn(open, sheet.title, sheet.description, () => setTouched(false));
 	const [keeper] = useState<FieldKeeper>(() => ({ current: null }));
 	const opener = useOpener(open);

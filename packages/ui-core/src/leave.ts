@@ -45,12 +45,7 @@ export function createLeave(): Leave {
 			if (asking) return false;
 			asking = true;
 			try {
-				const discard = await ask();
-				if (discard) {
-					edited = false;
-					changed();
-				}
-				return discard;
+				return await ask();
 			} finally {
 				asking = false;
 			}

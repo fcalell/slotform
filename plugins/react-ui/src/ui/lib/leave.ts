@@ -11,7 +11,9 @@ export function useLeaving(leave: Leave): (onLeave: () => void) => void {
 		void leave
 			.attempt(() => askDiscard(words))
 			.then((discard) => {
-				if (discard) onLeave();
+				if (!discard) return;
+				leave.edit(false);
+				onLeave();
 			});
 	};
 }
