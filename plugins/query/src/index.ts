@@ -1,5 +1,6 @@
 import { plugin } from "@slotform/cli";
 import type { ProviderSpec } from "@slotform/cli/ast";
+import { cliSlots } from "@slotform/cli/cli-slots";
 import { react } from "@slotform/react";
 import { vite } from "@slotform/vite";
 
@@ -57,6 +58,10 @@ export const query = plugin("query", {
 				order: 2,
 			}),
 		),
+		cliSlots.lintPlugins.contribute(() => ({
+			path: "@slotform/query/lint/no-query-library.grit",
+			includes: ["src/**/*.{ts,tsx}"],
+		})),
 		react.slots.routerContext.contribute(() => ({
 			source: "@slotform/query/tanstack-query",
 			name: "useRouterContext",

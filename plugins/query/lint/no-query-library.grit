@@ -1,0 +1,10 @@
+language js(typescript, jsx)
+
+// An app reads and sends through Slotform; the query library under it is the framework's.
+
+or {
+	`import $_ from "@tanstack/react-query"`,
+	`import type $_ from "@tanstack/react-query"`
+} as $import where {
+	register_diagnostic(span=$import, message="Read and send through virtual:slotform-api; type a loader's client as ReturnType<typeof useRouterContext>")
+}
