@@ -68,8 +68,8 @@ export const SHELL_COLUMN = "bg-canvas";
 export const SHELL_COLUMN_BESIDE = "border-s border-edge";
 export const SHELL_BANNER = "p-page";
 export const SHELL_PAGE_FLOOR = "min-h-[calc(6*var(--spacing-row))]";
-export const SHELL_COLUMN_FOOT =
-	"bg-surface border-t border-edge px-page py-gap";
+export const SHELL_COLUMN_FOOT = "bg-surface border-t border-edge";
+export const SHELL_COLUMN_FOOT_INSET = "px-page py-gap";
 export const SWITCHER_REGION = `py-gap ${BAR_HEIGHT}`;
 export const SHELL_LOCKUP = "size-icon object-contain";
 export const SHELL_PLACES = "grow min-h-0 overflow-y-auto gap-stack";

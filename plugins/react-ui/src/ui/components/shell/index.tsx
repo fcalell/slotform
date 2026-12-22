@@ -24,6 +24,7 @@ import {
 	SHELL_COLUMN,
 	SHELL_COLUMN_BESIDE,
 	SHELL_COLUMN_FOOT,
+	SHELL_COLUMN_FOOT_INSET,
 	SHELL_DRAWER,
 	SHELL_FOOT,
 	SHELL_GROUP_LABEL,
@@ -350,7 +351,9 @@ export function Shell({
 						</ShellHome>
 					</ContainerMain>
 					{foot ? (
-						<div className={cn(SHELL_COLUMN_FOOT, FOOT)}>{foot}</div>
+						<div className={cn(SHELL_COLUMN_FOOT, FOOT)}>
+							<div className={SHELL_COLUMN_FOOT_INSET}>{foot}</div>
+						</div>
 					) : null}
 				</div>
 			</div>
