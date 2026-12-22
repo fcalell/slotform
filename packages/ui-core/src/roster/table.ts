@@ -12,7 +12,7 @@ import type {
 	StatusMark,
 } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, matrix, PRESS, ROW_WASH } from "./shared.ts";
+import { ANSWER, EDGE_SPACE, matrix, PRESS, ROW_WASH } from "./shared.ts";
 
 export const tableEntry: RosterEntry = {
 	states: [...PRESS, "loading", "empty", "error", "selected", "more"],
@@ -133,7 +133,7 @@ const TABLE_ROW = matrix({
 export const tableRow = cva(TABLE_ROW.base, TABLE_ROW);
 
 const TABLE_HEAD = matrix({
-	base: `gap-gap py-gap border-x border-transparent px-pad ${ANSWER}`,
+	base: `gap-gap py-gap border-x ${EDGE_SPACE} px-pad ${ANSWER}`,
 	variants: {
 		state: {
 			rest: ROW_WASH.rest,
@@ -158,9 +158,12 @@ const TABLE_HEAD_LABEL = matrix({
 export const tableHeadLabel = cva(TABLE_HEAD_LABEL.base, TABLE_HEAD_LABEL);
 
 const TABLE_FROZEN_CELL = matrix({
-	base: ANSWER,
+	base: "",
 	variants: {
-		state: ROW_WASH,
+		state: {
+			rest: "",
+			selected: "before:bg-wash-selected",
+		},
 		edge: {
 			none: "",
 			end: "border-e-edge",
@@ -189,7 +192,9 @@ export const tableChangeValue = cva(
 );
 
 export const TABLE = "text-body";
-export const TABLE_CELL = "py-gap border-x border-transparent px-pad";
+export const TABLE_CELL = `py-gap border-x ${EDGE_SPACE} px-pad`;
 export const TABLE_FROZEN = "bg-surface";
+export const TABLE_FROZEN_WASH =
+	"before:absolute before:inset-0 before:-z-1 before:transition-[background-color] before:duration-fast before:ease-out active:before:duration-instant";
 export const TABLE_CHANGE = "gap-gap text-ink-meta";
 export const TABLE_NAME = "gap-gap";

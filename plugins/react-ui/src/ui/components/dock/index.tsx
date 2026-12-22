@@ -24,7 +24,7 @@ import { PictureTile } from "../image/base.tsx";
 import { SliderBase } from "../slider/base.tsx";
 import { Waveform } from "../waveform/index.tsx";
 
-const COLUMN = "flex flex-col pb-safe";
+const COLUMN = "flex flex-col";
 const BAR = "flex items-center min-w-0";
 const ZONE = "flex items-center gap-gap grow basis-0 min-w-0";
 const TEXT = "flex flex-col grow basis-0 min-w-0";

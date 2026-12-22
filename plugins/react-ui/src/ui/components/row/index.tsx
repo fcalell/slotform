@@ -115,7 +115,7 @@ const TREE_ITEM = "focus-ring-inside";
 const TREE_WASH =
 	"isolate before:absolute before:inset-y-0 before:end-0 before:start-[calc(var(--spacing-pad)+var(--tree-depth)*var(--spacing-stack))] before:-z-1 before:rounded-[inherit] before:[transition:inherit]";
 const TREE_CURRENT =
-	"before:bg-wash-selected before:shadow-[inset_calc(3*var(--spacing-hairline))_0_0_var(--color-accent)] before:rounded-s-none";
+	"before:bg-wash-selected before:shadow-[inset_calc(3*var(--spacing-hairline))_0_0_var(--color-accent)] before:rounded-s-none forced-colors:before:outline-2 forced-colors:before:-outline-offset-2 forced-colors:before:outline-[CanvasText]";
 const TREE_PRESS = "hover:before:bg-wash-hover active:before:bg-wash-press";
 const TREE_CHOSEN_PRESS =
 	"hover:before:bg-wash-selected-hover active:before:bg-wash-press";

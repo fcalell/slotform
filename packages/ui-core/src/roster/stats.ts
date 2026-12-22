@@ -71,4 +71,5 @@ const METER_FILL = matrix({
 });
 export const meterFill = cva(METER_FILL.base, METER_FILL);
 
-export const METER_TRACK = "h-gap rounded-chip bg-fill-neutral";
+export const METER_TRACK =
+	"h-gap rounded-chip bg-fill-neutral forced-colors:bg-[GrayText]";

@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { RosterEntry } from "./shared.ts";
-import { CARD_PART, matrix, TRAVEL } from "./shared.ts";
+import { CARD_PART, EDGE_SPACE, matrix, TRAVEL } from "./shared.ts";
 
 export const barChartEntry: RosterEntry = {
 	states: ["rest", "loading", "empty", "error"],
@@ -16,7 +16,7 @@ const CHART_BAND = matrix({
 	variants: {
 		kind: {
 			grid: "border-edge",
-			axis: "border-transparent",
+			axis: EDGE_SPACE,
 		},
 		rule: {
 			top: "border-t",
@@ -28,7 +28,7 @@ const CHART_BAND = matrix({
 export const chartBand = cva(CHART_BAND.base, CHART_BAND);
 
 const CHART_FILL = matrix({
-	base: "",
+	base: "forced-color-adjust-none",
 	variants: {
 		series: {
 			teal: "bg-chart-teal",

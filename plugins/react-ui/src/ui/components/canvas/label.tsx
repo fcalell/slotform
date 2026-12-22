@@ -15,7 +15,8 @@ const PLACED = "absolute pointer-events-none";
 const HIDDEN = "invisible";
 const CONTROL =
 	"pointer-events-auto rounded-full hover:bg-wash-hover active:bg-wash-press";
-const CHOSEN = "ring-2 ring-ink-body";
+const CHOSEN =
+	"ring-2 ring-ink-body forced-colors:outline-2 forced-colors:outline-[Highlight]";
 const RAISED = "z-1";
 const RESTING =
 	"opacity-0 pointer-events-none focus:opacity-100 focus:pointer-events-auto focus:z-1";

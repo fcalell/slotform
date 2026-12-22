@@ -6,6 +6,7 @@ import {
 	ANSWER,
 	BAR_HEIGHT,
 	CAPTION_LABEL,
+	EDGE_SPACE,
 	matrix,
 	NAME_GROUND,
 	PRESS,
@@ -33,15 +34,15 @@ export interface PlaceSpec<Q = unknown> {
 }
 
 const CURRENT_BAR = "border-s-3 border-accent rounded-s-none";
-const CURRENT_SPACE = "border-s-3 border-transparent";
+const CURRENT_SPACE = `border-s-3 ${EDGE_SPACE}`;
 
 const PLACE_ROW = matrix({
-	base: `gap-gap min-h-control px-pad rounded-row ${CURRENT_SPACE} ${ANSWER}`,
+	base: `gap-gap min-h-control px-pad rounded-row ${ANSWER}`,
 	variants: {
 		state: {
-			rest: "",
-			hover: "bg-wash-hover",
-			active: "bg-wash-press",
+			rest: CURRENT_SPACE,
+			hover: `bg-wash-hover ${CURRENT_SPACE}`,
+			active: `bg-wash-press ${CURRENT_SPACE}`,
 			selected: `bg-ink-body/6 ${CURRENT_BAR}`,
 			"selected-hover": `bg-ink-body/10 ${CURRENT_BAR}`,
 		},
@@ -66,6 +67,9 @@ export const SHELL_INSET = "px-gap pb-gap";
 export const SHELL_COLUMN = "bg-canvas";
 export const SHELL_COLUMN_BESIDE = "border-s border-edge";
 export const SHELL_BANNER = "p-page";
+export const SHELL_PAGE_FLOOR = "min-h-[calc(6*var(--spacing-row))]";
+export const SHELL_COLUMN_FOOT =
+	"bg-surface border-t border-edge px-page py-gap";
 export const SWITCHER_REGION = `py-gap ${BAR_HEIGHT}`;
 export const SHELL_LOCKUP = "size-icon object-contain";
 export const SHELL_PLACES = "grow min-h-0 overflow-y-auto gap-stack";

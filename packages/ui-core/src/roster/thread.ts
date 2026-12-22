@@ -9,7 +9,7 @@ import type {
 	Runs,
 } from "./descriptors.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, matrix } from "./shared.ts";
+import { ANSWER, EDGE_SPACE, matrix } from "./shared.ts";
 
 export const threadEntry: RosterEntry = {
 	states: [
@@ -104,8 +104,7 @@ export const MESSAGE_INPUT_TEXT = "px-gap";
 export const MESSAGE_INPUT_VALUE =
 	"py-gap max-h-[calc(8*var(--spacing-line-body)+2*var(--spacing-gap))]";
 export const MESSAGE_INPUT_FOOT = "gap-gap";
-export const MESSAGE_NOTICE =
-	"gap-gap pl-pad pr-gap border-x border-transparent";
+export const MESSAGE_NOTICE = `gap-gap pl-pad pr-gap border-x ${EDGE_SPACE}`;
 
 export const THREAD = "gap-section";
 

@@ -66,3 +66,6 @@ export const PAGE_FLOAT_ACT = "rounded-control shadow-float";
 
 export const FOOT_DOCKED =
 	"border-t border-edge-raised bg-raised px-page py-gap max-h-full min-h-0";
+
+export const PAGE_INSPECTOR =
+	"border-s border-edge-raised bg-raised px-page py-gap";

@@ -23,6 +23,7 @@ import {
 	PAGE_BODY_UNDER_TOAST,
 	PAGE_FLOAT,
 	PAGE_FLOAT_ACT,
+	PAGE_INSPECTOR,
 	PAGE_INTRO,
 	ROWS_MEASURED,
 } from "@slotform/ui-core/roster/pane";
@@ -75,7 +76,7 @@ const STAGE_TWO = "[--docks:2]";
 const REGION =
 	"flex flex-col grow basis-0 min-h-0 min-w-0 [--body-measure:var(--container-reading)]";
 const INSPECTOR =
-	"flex flex-col shrink-0 min-h-0 w-sheet max-w-[calc((100%-var(--container-region-min))/var(--docks))] border-s border-edge";
+	"flex flex-col shrink-0 min-h-0 w-sheet max-w-[calc((100%-var(--container-region-min))/var(--docks))] [--sheet-column:none]";
 const NO_SHEET = { open: false, title: "" };
 const NO_REGION = { height: 0, chrome: 0, logFloor: 0 };
 const ALONE = "group-last-of-type/pane:[--body-measure:100%]";
@@ -351,7 +352,7 @@ export function Pane<
 										</div>
 									) : null}
 									{alongside ? (
-										<aside className={INSPECTOR}>
+										<aside className={cn(PAGE_INSPECTOR, INSPECTOR)}>
 											<FrameHolds holds={NO_HOLDS}>
 												<DockedSheet
 													{...alongside}
@@ -362,7 +363,7 @@ export function Pane<
 										</aside>
 									) : null}
 									{beside ? (
-										<aside className={INSPECTOR}>
+										<aside className={cn(PAGE_INSPECTOR, INSPECTOR)}>
 											<FrameHolds holds={NO_HOLDS}>
 												<DockedSheet
 													{...beside}

@@ -14,7 +14,7 @@ const STEP_COUNT_SEGMENT = matrix({
 		state: {
 			done: "bg-ink-meta",
 			current: "bg-ink-meta",
-			later: "bg-fill-neutral",
+			later: "bg-fill-neutral forced-colors:bg-[GrayText]",
 		},
 	},
 	defaultVariants: { state: "later" },

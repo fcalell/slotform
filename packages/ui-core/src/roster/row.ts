@@ -54,7 +54,7 @@ export const ROW_TRAILING =
 	"tabular-nums text-meta leading-meta font-normal text-ink-meta";
 
 export const ROW_CURRENT_BAR =
-	"shadow-[inset_calc(3*var(--spacing-hairline))_0_0_var(--color-accent)] rounded-s-none";
+	"shadow-[inset_calc(3*var(--spacing-hairline))_0_0_var(--color-accent)] rounded-s-none forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[CanvasText]";
 
 export const ROW_PROGRESS = "w-full pt-badge";
 

@@ -8,7 +8,7 @@ export interface ColumnsProps extends Closed {
 	children?: ReactNode;
 }
 
-/** The children two to a row filling the body from the Pane's desktop width, stacked in order below it. */
+/** The children two to a row from the Pane's desktop width, an odd last one across both, stacked in order below it. */
 export function Columns({ children }: ColumnsProps) {
 	return <div className={COLUMNS}>{children}</div>;
 }

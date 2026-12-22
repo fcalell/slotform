@@ -29,10 +29,14 @@ render at 320 and 1920 in dark.
   neutral state's ground, in both modes.
 - **Badge words.** 4.5:1 on the badge's fill on the canvas, the sheet and a group in both modes, the fill a step from its ground.
 - **Non-text.** 3:1 for a control's glyph, a mark ring and `ink-mark`. A control's edge at rest is the
-  hairline: its label and its fill tell it apart.
+  hairline: its label and its fill tell it apart. A box, a radio and a switch off have no fill of their
+  own on a group, so theirs is `edge-strong`.
 - **Disabled.** A disabled control's text (`ink-disabled`) stands under the text floor, at about 3:1,
   which WCAG exempts.
 - **Strong edge.** `edge-strong` holds 3:1 on every soft ground in both modes.
+- **Forced colors.** The browser drops every fill, gradient and shadow and draws every border. A state
+  told by a fill takes a system color, one told by a shadow an outline, and a border that only keeps
+  room (`EDGE_SPACE`) the page's own color.
 - **Body.** On touch the `body` (16 px on touch, at the default `size`) is the size
   below which iOS Safari zooms a field on focus, and no `size` knob lowers it.
 - **Row and control.** A row and a control are at least `row` and `control` (32 px, 44 px on touch, at the default `size`) tall; a

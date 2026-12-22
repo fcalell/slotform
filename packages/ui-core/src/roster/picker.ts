@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 import type { PxWidth } from "../tokens.ts";
 import type { RosterEntry } from "./shared.ts";
-import { ANSWER, GIVE, matrix, PRESS, text } from "./shared.ts";
+import { ANSWER, EDGE_SPACE, GIVE, matrix, PRESS, text } from "./shared.ts";
 
 export const pickerEntry: RosterEntry = {
 	states: [...PRESS, "loading", "selected"],
@@ -32,7 +32,7 @@ const OPTION_RADIO = matrix({
 	base: `size-icon-control rounded-full border ${ANSWER}`,
 	variants: {
 		state: {
-			unchecked: "border-edge",
+			unchecked: "border-edge-strong",
 			checked: "border-toggle-on",
 		},
 	},
@@ -97,8 +97,7 @@ export const SEGMENTED_CONTROL = "rounded-control bg-group";
 export const SEGMENT_TRACK = "gap-gap";
 export const SEGMENT_CHOSEN =
 	"rounded-b-none border-b-2 border-ink-body hover:bg-wash-hover active:bg-wash-press";
-export const SEGMENT_IDLE =
-	"rounded-b-none border-b-2 border-transparent hover:bg-wash-hover active:bg-wash-press";
+export const SEGMENT_IDLE = `rounded-b-none border-b-2 ${EDGE_SPACE} hover:bg-wash-hover active:bg-wash-press`;
 
 export const WORD_ACT = `rounded-control px-gap min-h-target ${ANSWER}`;
 

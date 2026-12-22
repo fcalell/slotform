@@ -23,6 +23,7 @@ import {
 	SHELL_BANNER,
 	SHELL_COLUMN,
 	SHELL_COLUMN_BESIDE,
+	SHELL_COLUMN_FOOT,
 	SHELL_DRAWER,
 	SHELL_FOOT,
 	SHELL_GROUP_LABEL,
@@ -31,6 +32,7 @@ import {
 	SHELL_INSET,
 	SHELL_LAYER,
 	SHELL_LOCKUP,
+	SHELL_PAGE_FLOOR,
 	SHELL_PEEK,
 	SHELL_PEEK_EDGE,
 	SHELL_PEEK_LAYER,
@@ -76,8 +78,9 @@ const REGION = "flex shrink-0 items-center gap-gap";
 const PLACES = "flex flex-col";
 const GROUP = "flex flex-col";
 const PAGE = "flex flex-col grow min-h-0 min-w-0";
-const FOOT = "shrink-0";
-const COLUMN = "relative flex flex-col min-w-0 grow pt-safe";
+const FOOT = "shrink-0 pb-safe";
+const COLUMN =
+	"relative flex flex-col min-w-0 grow pt-safe overflow-x-hidden overflow-y-auto";
 const BANNER_REGION = "flex flex-col";
 const NAME = "truncate";
 const CLOSE = "ms-auto";
@@ -123,7 +126,7 @@ export interface ShellProps extends Closed {
 	banner?: ReactNode;
 	/** What the app is looking at, and what it can switch to. */
 	switcher?: Switcher;
-	/** A part that stands under the place across the column (a `Dock`), whatever the route; without one the Shell draws nothing there. */
+	/** A part that stands under the place across the column (a `Dock`, a short Section), at the page inset, whatever the route; without one the Shell draws nothing there. */
 	foot?: ReactNode;
 	/** The route's Panes, in order: each deeper one a step into what the one before it lists. */
 	children?: ReactNode;
@@ -333,7 +336,7 @@ export function Shell({
 					{banner ? (
 						<div className={cn(SHELL_BANNER, BANNER_REGION)}>{banner}</div>
 					) : null}
-					<ContainerMain>
+					<ContainerMain className={SHELL_PAGE_FLOOR}>
 						<ShellHome value={home}>
 							<ShellMenu value={menu ?? shown}>
 								<PlaceTrail value={trail}>
@@ -346,7 +349,9 @@ export function Shell({
 							</ShellMenu>
 						</ShellHome>
 					</ContainerMain>
-					{foot ? <div className={FOOT}>{foot}</div> : null}
+					{foot ? (
+						<div className={cn(SHELL_COLUMN_FOOT, FOOT)}>{foot}</div>
+					) : null}
 				</div>
 			</div>
 		</ContainerHost>

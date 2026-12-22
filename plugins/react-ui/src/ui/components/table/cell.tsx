@@ -24,6 +24,7 @@ import {
 import {
 	TABLE_CELL,
 	TABLE_FROZEN,
+	TABLE_FROZEN_WASH,
 	TABLE_NAME,
 	tableFrozenCell,
 	tableRow,
@@ -115,16 +116,18 @@ export const WASH = {
 	rest: {
 		press: PRESS_WASH,
 		active: "keyboard:has-[:focus-visible]:bg-wash-hover",
-		frozenPress: "group-hover/row:bg-wash-hover group-active/row:bg-wash-press",
-		frozenActive: "keyboard:group-has-[:focus-visible]/row:bg-wash-hover",
+		frozenPress:
+			"group-hover/row:before:bg-wash-hover group-active/row:before:bg-wash-press",
+		frozenActive:
+			"keyboard:group-has-[:focus-visible]/row:before:bg-wash-hover",
 	},
 	chosen: {
 		press: CHOSEN_PRESS_WASH,
 		active: "keyboard:has-[:focus-visible]:bg-wash-selected-hover",
 		frozenPress:
-			"group-hover/row:bg-wash-selected-hover group-active/row:bg-wash-press",
+			"group-hover/row:before:bg-wash-selected-hover group-active/row:before:bg-wash-press",
 		frozenActive:
-			"keyboard:group-has-[:focus-visible]/row:bg-wash-selected-hover",
+			"keyboard:group-has-[:focus-visible]/row:before:bg-wash-selected-hover",
 	},
 };
 
@@ -143,6 +146,7 @@ const frozen = (side: Side, look: RowLook) => {
 	const wash = WASH[look.chosen ? "chosen" : "rest"];
 	return cn(
 		pinned(side),
+		TABLE_FROZEN_WASH,
 		tableFrozenCell({
 			state: look.chosen ? "selected" : "rest",
 			edge: EDGE[side],

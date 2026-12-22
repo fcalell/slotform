@@ -82,6 +82,41 @@
 	}
 }
 
+@media (forced-colors: active) {
+	:root,
+	.light,
+	.dark {
+		--color-accent: Highlight;
+		--color-toggle-on: Highlight;
+		--color-toggle-on-hover: Highlight;
+		--color-on-accent: HighlightText;
+		--color-selected-outline: Highlight;
+		--color-ring: Highlight;
+		--color-act-accent: Highlight;
+		--color-act-accent-hover: Highlight;
+		--color-act-accent-press: Highlight;
+		--color-act-accent-pending: Highlight;
+		--color-on-act-accent: HighlightText;
+		--color-act-danger: ButtonText;
+		--color-act-danger-hover: ButtonText;
+		--color-act-danger-press: ButtonText;
+		--color-act-danger-pending: ButtonText;
+		--color-on-act-danger: ButtonFace;
+		--color-switch-off: CanvasText;
+		--color-switch-off-hover: CanvasText;
+		--color-switch-thumb: Canvas;
+		--color-edge-strong: CanvasText;
+		--color-ink-body: CanvasText;
+		--color-ink-meta: CanvasText;
+		--color-accent-ink: CanvasText;
+		--color-ok: CanvasText;
+		--color-danger: CanvasText;
+		--color-chip-amber: CanvasText;
+		--color-ink-disabled: GrayText;
+		--color-skeleton: GrayText;
+	}
+}
+
 @keyframes content-show {
 	from {
 		opacity: 0;

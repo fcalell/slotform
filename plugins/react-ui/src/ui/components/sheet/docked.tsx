@@ -46,7 +46,8 @@ const CONTENT = "flex flex-col";
 const FOOT = "shrink-0";
 const FOOT_ROW =
 	"flex items-center justify-end page-max-tablet:flex-col page-max-tablet:items-stretch";
-const COLUMN = "max-w-measure page-max-tablet:max-w-none";
+const COLUMN =
+	"max-w-(--sheet-column,var(--spacing-measure)) page-max-tablet:max-w-none";
 
 interface SheetDockedProps<P extends Mutation = Mutation>
 	extends Pick<

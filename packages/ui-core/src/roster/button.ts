@@ -19,8 +19,8 @@ const BUTTON = matrix({
 	base: `gap-gap rounded-control px-pad ${ANSWER}`,
 	variants: {
 		act: {
-			primary: "bg-act-accent text-on-act-accent",
-			danger: "bg-act-danger text-on-act-danger",
+			primary: "forced-color-adjust-none bg-act-accent text-on-act-accent",
+			danger: "forced-color-adjust-none bg-act-danger text-on-act-danger",
 			secondary: "border border-edge text-ink-body",
 			destructive: "border border-edge text-danger",
 			quiet: "text-ink-meta",

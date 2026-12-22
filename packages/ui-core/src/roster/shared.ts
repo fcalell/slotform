@@ -135,6 +135,8 @@ export function toneOf(classSet: string): ContentTone {
 	return (tone ?? "ink-body") as ContentTone;
 }
 
+export const EDGE_SPACE = "border-transparent forced-colors:border-[Canvas]";
+
 export const CHEVRON = "transition-transform duration-fast ease-in-out";
 
 export const SWAP_IN =
@@ -144,7 +146,7 @@ export const SWAP_OUT =
 	"swap-gone animate-[swap-out_var(--transition-duration-fast)_var(--ease-out)_both]";
 
 const PAINT = matrix({
-	base: "bg-skeleton",
+	base: "forced-color-adjust-none bg-skeleton",
 	variants: {
 		kind: {
 			glyphs: "text-transparent rounded-chip",

@@ -16,8 +16,8 @@ export interface Track {
 	key?: string;
 }
 
-export const DOCK = "bg-surface border-t border-edge px-page";
-export const DOCK_BAR = "gap-gap py-gap";
+export const DOCK = "gap-gap";
+export const DOCK_BAR = "gap-gap";
 export const DOCK_TEXT = "gap-0";
 export const DOCK_TIME =
 	"min-w-figures tabular-nums text-code leading-code font-normal font-mono text-ink-meta";
