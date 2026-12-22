@@ -1,6 +1,8 @@
 import { Canvas } from "@slotform/react-ui/components/canvas";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Panes } from "@slotform/react-ui/components/shell";
 import type { CanvasNode, CanvasPoint } from "@slotform/ui-core/descriptors";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { expect, userEvent, waitFor } from "storybook/test";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
@@ -42,14 +44,26 @@ const RUN = {
 	at: "checks",
 };
 
+function Filled(props: { children: ReactNode }) {
+	return (
+		<div className="flex h-dvh">
+			<Panes title="Pipelines">
+				<Pane fill>{props.children}</Pane>
+			</Panes>
+		</div>
+	);
+}
+
 function Pipeline(props: { state: "rest" | "loading" | "empty" | "error" }) {
 	return (
-		<Canvas
-			label="Push to production"
-			nodes={readIn("canvas/pipeline", props.state, STEPS, [])}
-			edges={LINKS}
-			path={RUN}
-		/>
+		<Filled>
+			<Canvas
+				label="Push to production"
+				nodes={readIn("canvas/pipeline", props.state, STEPS, [])}
+				edges={LINKS}
+				path={RUN}
+			/>
+		</Filled>
 	);
 }
 
@@ -57,32 +71,36 @@ function Editing() {
 	const [selected, setSelected] = useState<string>();
 	const [moved, setMoved] = useState<Record<string, CanvasPoint>>({});
 	return (
-		<Canvas
-			label="Push to production"
-			nodes={STEPS.map((step) => {
-				const at = moved[step.id];
-				return at ? { ...step, position: at } : step;
-			})}
-			edges={LINKS}
-			selected={selected}
-			onSelect={(id) => setSelected(id ?? undefined)}
-			onMove={(id, position) =>
-				setMoved((last) => ({ ...last, [id]: position }))
-			}
-		/>
+		<Filled>
+			<Canvas
+				label="Push to production"
+				nodes={STEPS.map((step) => {
+					const at = moved[step.id];
+					return at ? { ...step, position: at } : step;
+				})}
+				edges={LINKS}
+				selected={selected}
+				onSelect={(id) => setSelected(id ?? undefined)}
+				onMove={(id, position) =>
+					setMoved((last) => ({ ...last, [id]: position }))
+				}
+			/>
+		</Filled>
 	);
 }
 
 function Choosing() {
 	const [selected, setSelected] = useState<string>();
 	return (
-		<Canvas
-			label="Push to production"
-			nodes={STEPS}
-			edges={BRANCHES}
-			selected={selected}
-			onSelect={(id) => setSelected(id ?? undefined)}
-		/>
+		<Filled>
+			<Canvas
+				label="Push to production"
+				nodes={STEPS}
+				edges={BRANCHES}
+				selected={selected}
+				onSelect={(id) => setSelected(id ?? undefined)}
+			/>
+		</Filled>
 	);
 }
 
@@ -134,9 +152,12 @@ export const examples = {
 		selected: {
 			render: () => <Editing />,
 			play: async ({ canvas }) => {
-				const build = await waitFor(() =>
-					canvas.getByRole("button", { name: /^Build(?! →)/ }),
+				await waitFor(() =>
+					expect(
+						canvas.getByRole("region", { name: "Push to production" }),
+					).not.toHaveAttribute("aria-busy"),
 				);
+				const build = canvas.getByRole("button", { name: /^Build(?! →)/ });
 				build.focus();
 				const before = build.getBoundingClientRect();
 				await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");

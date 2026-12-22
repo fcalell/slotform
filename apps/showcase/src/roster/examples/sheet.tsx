@@ -120,6 +120,7 @@ const removePreviews = (state: State, onAct: () => unknown = () => {}) => {
 						submit={{
 							label: "Remove 3 previews",
 							destructive: true,
+							blocked: state === "empty" ? "Nothing to remove." : undefined,
 							onAct,
 						}}
 					>
