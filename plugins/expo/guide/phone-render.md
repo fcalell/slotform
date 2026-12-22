@@ -82,7 +82,7 @@ Reanimated answers with a development warning and its toast, which a flow dismis
 ## Shut down
 
 ```sh
-adb reverse --remove-all
+adb reverse --remove tcp:8787
 kill -- -$DEV -$METRO
 kill $(worker_pid) 2>/dev/null
 adb shell wm density reset

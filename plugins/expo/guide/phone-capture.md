@@ -78,15 +78,21 @@ The worker the app calls holds them.
 
 | State | How |
 | --- | --- |
-| Empty | Stop the worker, delete the local database (`.wrangler/state`) with `slotform db reset`, start it again |
+| Empty | Stop the worker, set its local state (`.wrangler/state`) aside, start it again. Sign in again: the session was in that state. Put the state back when done, so nothing written before the capture is lost |
 | Pending | `kill -STOP $(worker_pid)`: the request is accepted, never answered. `kill -CONT` releases it |
 | Failed | Stop the worker: the query fails after the client's single retry. Start it, tap Retry to load |
 
 ```sh
 kill -- -$DEV; kill $(worker_pid) 2>/dev/null           # stop the worker
-slotform db reset                                           # empty
+mv .wrangler/state .wrangler/state.kept                     # empty; nothing is deleted
 setsid slotform dev > dev.log 2>&1 & DEV=$!                 # start it again
 until [ -n "$(worker_pid)" ]; do sleep 1; done
+```
+
+Put the state back, with the worker stopped:
+
+```sh
+[ -d .wrangler/state.kept ] && rm -r .wrangler/state && mv .wrangler/state.kept .wrangler/state
 ```
 
 ## Judge with motion on
