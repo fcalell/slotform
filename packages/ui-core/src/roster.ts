@@ -8,6 +8,7 @@ import { codeEntry } from "./roster/code.ts";
 import { columnsEntry } from "./roster/columns.ts";
 import { diffEntry } from "./roster/diff.ts";
 import { dockEntry } from "./roster/dock.ts";
+import { embedEntry } from "./roster/embed.ts";
 import { formEntry } from "./roster/form.ts";
 import { galleryEntry } from "./roster/gallery.ts";
 import { gateEntry } from "./roster/gate.ts";
@@ -89,6 +90,7 @@ const ROSTER: Record<Layer, Record<string, RosterEntry>> = {
 		Image: imageEntry,
 		Gallery: galleryEntry,
 		QrCode: qrCodeEntry,
+		Embed: embedEntry,
 		Canvas: canvasEntry,
 	},
 };

@@ -70,6 +70,7 @@ import { PlaceTree } from "./tree.tsx";
 export { Panes };
 
 const BOX = "flex h-dvh overflow-hidden";
+const KIOSK = "flex flex-col h-dvh overflow-hidden";
 const SIDEBAR = "relative flex flex-col shrink-0 min-h-0";
 const REGION = "flex shrink-0 items-center gap-gap";
 const PLACES = "flex flex-col";
@@ -106,6 +107,12 @@ export interface ShellSwitchedGroup extends Omit<Switcher, "onChange"> {
 /** A section of the sidebar, after the plain places, under its caption: a group, or a switched group whose switcher stands over its places. */
 export type ShellGroup = ShellPlainGroup | ShellSwitchedGroup;
 
+/** The frame of a display with no places. */
+export interface KioskProps extends Closed {
+	/** The route's Panes. */
+	children?: ReactNode;
+}
+
 /** The app's frame. */
 export interface ShellProps extends Closed {
 	/** The plain places, in order, over the groups, and the footer places (`end`); the one at the current route is selected. */
@@ -131,6 +138,11 @@ function placesOf(group: ShellGroup): Datum<readonly PlaceSpec[]> {
 	const of = (one: string | undefined) =>
 		one === undefined ? [] : places(one);
 	return isSelection(value) ? value.select(of) : of(value);
+}
+
+/** A display's frame (a wall screen, a TV): its children alone over the whole viewport, as the page's `main`, with no places and nothing to press. */
+export function Kiosk({ children }: KioskProps) {
+	return <main className={KIOSK}>{children}</main>;
 }
 
 /** The frame, with the route's Panes in a row (the place) on its canvas: the place's Pane, and a record's after it, the place's then at the list width giving way to its floor and the record's taking the rest, a hairline between them, and below `tablet` of the column only the last standing; where the frame is narrower than the split floor the places open as a modal drawer instead of standing beside the column, whatever the pointer. */

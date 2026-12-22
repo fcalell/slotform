@@ -174,7 +174,7 @@ export const reactUi = plugin("react-ui", {
 		{
 			page: "blocks",
 			trigger:
-				"Giving a `Text`, `Prose`, `Code`, `Diff`, `Stages`, `Image`, `Gallery` or `QrCode` a prop",
+				"Giving a `Text`, `Prose`, `Code`, `Diff`, `Stages`, `Image`, `Gallery`, `QrCode` or `Embed` a prop",
 		},
 		{ page: "figures", trigger: "Giving a `Stats` or `BarChart` a prop" },
 		{

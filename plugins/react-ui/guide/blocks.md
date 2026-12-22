@@ -80,3 +80,14 @@ A code a camera reads (`node_modules/@slotform/ui-core/guide/pictures.md#a-code-
 | `label` | what it is for, its accessible name ("Code that adds a device") |
 
 It draws its modules dark on a light tile in both modes, inside a four-module quiet zone, a square at its container's width down to the image cap and centred, so it is never cropped.
+
+## Embed
+
+A document of its own inside the page, sandboxed in an origin of its own: it can reach nothing of the page, open or submit nothing, and sends no referrer.
+
+| Prop | Is |
+| --- | --- |
+| `title` | what it shows, its accessible name |
+| `src` | its address |
+| `scripts` | lets its scripts run, still in an origin of its own |
+| `ref` | the frame's element: post to its `contentWindow`, and compare a message's `source` with it |

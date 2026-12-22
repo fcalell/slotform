@@ -13,6 +13,10 @@ The container of the app: a sidebar of places beside the column where the frame 
 - `foot`: a part under the place across the column, whatever the route (a `Dock`, [dock](./dock.md)); without one the Shell draws nothing there.
 - `children`: the route's `Pane`s: the place's own, then a record's.
 
+## Kiosk
+
+`Kiosk` (`components/shell`) is the frame of a display that offers no places (a TV, a wall screen): the route's `Panes` alone over the whole viewport, as the page's `main`. A route that a viewer signs in from stands in `Panes` with a `Gate`.
+
 ## Panes
 
 `Panes` (`components/shell`) holds a place's Panes. The `Shell` draws it and gives it the current place's name, so a route inside a `Shell` writes none.
