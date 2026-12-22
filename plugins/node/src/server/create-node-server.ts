@@ -113,6 +113,13 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		log = consoleLog,
 	} = options;
 	const services = (options.services ?? []).flat();
+	const twice = services.find(
+		({ name }, at) => services.findIndex((s) => s.name === name) !== at,
+	);
+	if (twice)
+		throw new Error(
+			`Two services are named "${twice.name}"; name each service once.`,
+		);
 	const { hub, connectionHandlers, startSweep } = createWsHub(log);
 	const wss = new WebSocketServer({
 		noServer: true,

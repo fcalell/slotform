@@ -72,7 +72,12 @@ export function createTenancy(
 		id: string,
 		userId: string,
 	): Promise<ScopeContext<S> | null> {
-		const tiers: { scope: Scope; id: string; row: unknown }[] = [];
+		const tiers: {
+			scope: Scope;
+			id: string;
+			row: unknown;
+			under: SQL;
+		}[] = [];
 		let tier: Scope = scope;
 		let tierId = id;
 		while (tier.parent !== null) {
@@ -83,7 +88,12 @@ export function createTenancy(
 				.where(eq(tier.table.id, tierId))
 				.get()) as { row: unknown; parentId: unknown } | undefined;
 			if (!found || typeof found.parentId !== "string") return null;
-			tiers.push({ scope: tier, id: tierId, row: found.row });
+			tiers.push({
+				scope: tier,
+				id: tierId,
+				row: found.row,
+				under: eq(parentColumn, found.parentId),
+			});
 			tier = parent;
 			tierId = found.parentId;
 		}
@@ -93,17 +103,19 @@ export function createTenancy(
 		);
 		if (!root) return null;
 		const entries: Record<string, unknown> = { ...root };
-		for (const { scope: below, id: rowId, row } of tiers.reverse()) {
-			if (below.where) {
-				const visible = await client
-					.select({ id: below.table.id })
-					.from(below.table)
-					.where(
-						and(eq(below.table.id, rowId), sql`(${below.where(root.member)})`),
-					)
-					.get();
-				if (!visible) return null;
-			}
+		for (const { scope: below, id: rowId, row, under } of tiers.reverse()) {
+			const visible = await client
+				.select({ id: below.table.id })
+				.from(below.table)
+				.where(
+					and(
+						eq(below.table.id, rowId),
+						under,
+						below.where ? sql`(${below.where(root.member)})` : undefined,
+					),
+				)
+				.get();
+			if (!visible) return null;
 			entries[below.name] = row;
 		}
 		return entries as ScopeContext<S>;

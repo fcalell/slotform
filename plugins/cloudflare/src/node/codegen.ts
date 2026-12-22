@@ -397,16 +397,15 @@ function assertNoConsumerQueueCollisions(
 			b.kind === "queue" && b.consumer ? [b.queue] : [],
 		),
 	);
-	const clash = queues.consumers
-		.map((c) => String(c.queue))
-		.filter((q) => own.has(q));
+	const named = queues.consumers.map((c) => String(c.queue));
+	const clash = named.filter((q, at) => own.has(q) || named.indexOf(q) !== at);
 	if (clash.length > 0) {
 		throw new Error(
 			`Duplicate wrangler queue consumer(s): ${clash
 				.map((q) => `"${q}"`)
 				.join(
 					", ",
-				)} (plugin contribution vs consumer wrangler.toml). A queue has one consumer: remove the [[queues.consumers]] entry.`,
+				)} (in wrangler.toml, or in it and a plugin). A queue has one consumer: remove the other [[queues.consumers]] entry.`,
 		);
 	}
 }

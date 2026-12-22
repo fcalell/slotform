@@ -13,7 +13,7 @@ function within(pathname: string, prefix: string): boolean {
 	return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** Answers `426 UPGRADE_REQUIRED` to a native build below its platform's floor on the RPC endpoint at `prefix`. A request without readable build headers passes, and every other path (auth, raw routes) stays reachable so a stranded client can still sign in and reach its update. */
+/** Answers `426 UPGRADE_REQUIRED` to a native build below its platform's floor on the RPC endpoint at `prefix`. A build that names its platform but no readable build number is refused too: it is no build the server knows to support. A request that names no platform (a browser, a script) passes, and every other path (auth, raw routes) stays reachable so a stranded client can still sign in and reach its update. */
 export function versionGate(
 	options: NativeBuildFloor & { prefix: string },
 ): MiddlewareHandler {
@@ -21,14 +21,15 @@ export function versionGate(
 		if (!within(c.req.path, options.prefix)) return next();
 		const build = c.req.header(CLIENT_BUILD_HEADER);
 		const platform = c.req.header(CLIENT_PLATFORM_HEADER);
-		if (!build || !BUILD_NUMBER_RE.test(build)) return next();
 		const floor =
 			platform === "ios"
 				? options.ios
 				: platform === "android"
 					? options.android
 					: null;
-		if (floor === null || Number(build) >= floor) return next();
+		if (floor === null) return next();
+		if (build && BUILD_NUMBER_RE.test(build) && Number(build) >= floor)
+			return next();
 		return c.json(
 			{
 				code: "UPGRADE_REQUIRED",

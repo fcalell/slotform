@@ -51,7 +51,7 @@ export function onCallerChange(listener: () => void): () => void {
 	return () => changeListeners.delete(listener);
 }
 
-/** Retires the previous caller's answers from `client`: when the session's id changes from one it answered, or a signed-in caller's call refuses `unauthenticated`, every open confirmation is withdrawn, every query but the session is cancelled and reset and every mutation is dropped; when a scoped query refuses its scope as missing (the membership ended), every answer of that scope is reset. A protected query that refuses keeps no answer. */
+/** Retires the previous caller's answers from `client`: when the session's id changes from one it answered, or a signed-in caller's call refuses `unauthenticated`, every open confirmation is withdrawn, every query but the session is cancelled and reset and every mutation is dropped; when a scoped query refuses its scope as missing (the membership ended), every answer of that scope is reset. A query refused as `unauthenticated` or `forbidden` keeps no answer. */
 export function retireOnCallerChange(client: QueryClient): () => void {
 	const queries = client.getQueryCache();
 	const mutations = client.getMutationCache();
@@ -114,7 +114,9 @@ export function retireOnCallerChange(client: QueryClient): () => void {
 		const scope = scopeOf(query);
 		const lost = scope !== null && losesScope(refusal, scope);
 		if (
-			(refusal.reason === "unauthenticated" || lost) &&
+			(refusal.reason === "unauthenticated" ||
+				refusal.reason === "forbidden" ||
+				lost) &&
 			query.state.data !== undefined
 		) {
 			query.setState({ data: undefined, dataUpdatedAt: 0 });
