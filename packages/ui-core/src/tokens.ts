@@ -9,9 +9,17 @@ export type Density = (typeof DENSITIES)[number];
 export const FONT_ROLES = ["sans", "mono"] as const;
 export type FontRole = (typeof FONT_ROLES)[number];
 
+export const EDGE_TREATMENTS = ["quiet", "strong"] as const;
+export type EdgeTreatment = (typeof EDGE_TREATMENTS)[number];
+
+export const ELEVATION_TREATMENTS = ["shadow", "flat"] as const;
+export type ElevationTreatment = (typeof ELEVATION_TREATMENTS)[number];
+
 export interface Knobs {
 	hue: { accent: number; cast: number };
 	radius: number;
+	edges: EdgeTreatment;
+	elevation: ElevationTreatment;
 	size: number;
 	fonts: Record<FontRole, string>;
 }
@@ -19,11 +27,15 @@ export interface Knobs {
 export const KNOB_DEFAULTS: {
 	hue: { accent: number };
 	radius: number;
+	edges: EdgeTreatment;
+	elevation: ElevationTreatment;
 	size: number;
 	fonts: Record<FontRole, string>;
 } = {
 	hue: { accent: 264 },
 	radius: 6,
+	edges: "quiet",
+	elevation: "shadow",
 	size: 13,
 	fonts: { sans: "Plus Jakarta Sans", mono: "IBM Plex Mono" },
 };
@@ -777,6 +789,8 @@ export const SHADOW_INK: Record<Mode, ColorValue> = {
 	light: neutral(0.2, 0.01),
 	dark: { l: 0, c: 0, hue: 0 },
 };
+
+export const FLAT_OUTLINE: Record<Mode, number> = { light: 0.16, dark: 0.6 };
 
 export const SHADOW_LAYERS: Record<
 	ShadowElevation,

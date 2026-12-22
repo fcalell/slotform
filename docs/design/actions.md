@@ -8,7 +8,7 @@ Slotform is an independent framework. Stead is a primary consumer, not the defin
 
 - Plus Jakarta Sans for human text. IBM Plex Mono for code, paths, identifiers and technical output, not ordinary numbers, dates or prices.
 - Balanced density throughout. Lucide at native stroke, normally 20 px, smaller inline and larger for prominent actions. Size interaction targets separately from glyphs.
-- Derive related scales, contrast, responsive behaviour and accessible states. Consumer choices are brand colour and assets, corner treatment, borders and elevation. Exact API undecided.
+- Derive related scales, contrast, responsive behaviour and accessible states. Consumer choices are brand colour and assets, corner treatment, borders and elevation: the theme's `hue`, `radius`, `edges` and `elevation`.
 
 Balanced is the default rhythm, not a reason to shrink a touch target. Avoid independent settings for font ramps, icon stroke, hit area and each interaction state. Aesthetic choices are distinct from mechanics the framework can infer. Graphite is a consumer preference, not the required look of every app.
 

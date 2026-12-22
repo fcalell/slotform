@@ -33,6 +33,7 @@ import {
 	type Duration,
 	EASING,
 	type Easing,
+	FLAT_OUTLINE,
 	FONT_FALLBACKS,
 	type FontRole,
 	fallbackFace,
@@ -220,12 +221,21 @@ function resolveMode(mode: Mode, knobs: Knobs): Record<ColorName, string> {
 		memo.set(name, color);
 		return color;
 	};
-	return record(COLOR_NAMES, (name) => format(resolve(name)));
+	const treated = (name: ColorName): ColorName =>
+		knobs.edges === "strong" && (name === "edge" || name === "edge-raised")
+			? "edge-strong"
+			: name;
+	return record(COLOR_NAMES, (name) => format(resolve(treated(name))));
 }
 
 function shadowsFor(mode: Mode, knobs: Knobs): Record<ShadowElevation, string> {
 	const ink = SHADOW_INK[mode];
 	const [r, g, b] = oklchToRgb(ink.l, ink.c, hueOf(ink.hue, knobs));
+	if (knobs.elevation === "flat")
+		return record(
+			SHADOW_ELEVATIONS,
+			() => `0 0 0 1px rgba(${r}, ${g}, ${b}, ${FLAT_OUTLINE[mode]})`,
+		);
 	return record(SHADOW_ELEVATIONS, (elevation) =>
 		SHADOW_LAYERS[elevation][mode]
 			.map(
@@ -241,6 +251,8 @@ function knobsOf(parsed: ParsedTheme): Knobs {
 	return {
 		hue: { accent, cast: parsed.hue?.cast ?? accent },
 		radius: parsed.radius ?? KNOB_DEFAULTS.radius,
+		edges: parsed.edges ?? KNOB_DEFAULTS.edges,
+		elevation: parsed.elevation ?? KNOB_DEFAULTS.elevation,
 		size: parsed.size ?? KNOB_DEFAULTS.size,
 		fonts: {
 			sans: parsed.fonts?.sans ?? KNOB_DEFAULTS.fonts.sans,

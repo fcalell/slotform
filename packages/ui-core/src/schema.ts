@@ -6,6 +6,8 @@ import {
 	COUNTED_WORD_KEYS,
 	type CountedWord,
 	type CountedWordKey,
+	EDGE_TREATMENTS,
+	ELEVATION_TREATMENTS,
 	LABEL,
 	LOADING_PAINTS,
 	MODES,
@@ -28,6 +30,8 @@ export const themeSchema = z.strictObject({
 		})
 		.optional(),
 	radius: z.number().int().min(0).max(RADIUS_MAX).optional(),
+	edges: z.enum(EDGE_TREATMENTS).optional(),
+	elevation: z.enum(ELEVATION_TREATMENTS).optional(),
 	size: z.number().int().min(SIZE_MIN).max(SIZE_MAX).optional(),
 	fonts: z
 		.strictObject({
