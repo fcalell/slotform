@@ -77,12 +77,13 @@ export function withdrawConfirmations(): void {
 	for (const entry of queue.entries.get()) dismissConfirmation(entry.id);
 }
 
-/** The queued decisions, for the one component that presents them: while it is mounted, `ask` can be answered. */
+/** The queued decisions, for the one component that presents them: while it is mounted, `ask` can be answered, and the last to leave withdraws what still stands. */
 export function useConfirmations(): ConfirmEntry[] {
 	useEffect(() => {
 		presenters += 1;
 		return () => {
 			presenters -= 1;
+			if (presenters === 0) withdrawConfirmations();
 		};
 	}, []);
 	return useSyncExternalStore(queue.entries.subscribe, queue.entries.get);
