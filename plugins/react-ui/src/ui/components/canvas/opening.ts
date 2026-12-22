@@ -48,6 +48,7 @@ export function useOpeningView(
 		placing,
 		measured,
 		placed,
+		arrived,
 		room,
 	} = run;
 	const { pair } = run.space;
@@ -99,13 +100,13 @@ export function useOpeningView(
 	);
 	const open = useCallback(() => fitTo(false), [fitTo]);
 	const fit = useCallback(() => fitTo(true), [fitTo]);
-	const latest = useRef(open);
+	const openArranged = useEffectEvent(open);
+	const framed = useRef<Laid | null>(null);
 	useLayoutEffect(() => {
-		latest.current = open;
-	}, [open]);
-	useEffect(() => {
-		if (laid?.arranged) requestAnimationFrame(() => latest.current());
-	}, [laid]);
+		if (!laid?.arranged || !arrived || framed.current === laid) return;
+		framed.current = laid;
+		openArranged();
+	}, [laid, arrived]);
 
 	const openOn = useEffectEvent(() => {
 		open();
@@ -127,7 +128,7 @@ export function useOpeningView(
 		if (!hasRoom(viewport.size())) return;
 		const box = standing(selected);
 		if (box) viewport.centreOn(box, [...drawn.values()], "go");
-		else latest.current();
+		else open();
 	});
 	const resized = useEffectEvent((was: Size) => {
 		if (!ready) return;

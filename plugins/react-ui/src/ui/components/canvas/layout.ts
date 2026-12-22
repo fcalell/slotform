@@ -36,7 +36,7 @@ import {
 	type Size,
 } from "./geometry.ts";
 import type { Opening } from "./open.ts";
-import { type Places, place } from "./view.ts";
+import { type Places, place, whole } from "./view.ts";
 import {
 	type About,
 	clearanceOf,
@@ -185,6 +185,7 @@ export interface GraphRun extends Pick<Opening, "tierAt" | "routeTier"> {
 	placing: boolean;
 	measured: boolean;
 	placed: boolean;
+	arrived: boolean;
 	room: string;
 	arrange: () => void;
 	clearLeft: number;
@@ -372,6 +373,18 @@ export function useGraphRun({
 		() => boxesOf(nodes, { live, landed, computed }, sizes),
 		[nodes, live, landed, computed, sizes],
 	);
+	const arrived = useMemo(
+		() =>
+			computed !== undefined &&
+			nodes.every((node) => {
+				const box = boxes.get(node.id);
+				const at = computed.get(node.id);
+				if (!box || !at) return false;
+				const [stands, given] = [whole(box), whole(at)];
+				return stands.x === given.x && stands.y === given.y;
+			}),
+		[nodes, boxes, computed],
+	);
 	const back = useMemo(() => backEdges(order, edges), [order, edges]);
 	const head = measures?.head ?? 0;
 	const holes = useMemo(() => {
@@ -458,6 +471,7 @@ export function useGraphRun({
 		placing,
 		measured,
 		placed: measured && measures !== null && (!placing || laid !== null),
+		arrived,
 		room: `${wrapSpace}|${across}|${down}`,
 		arrange,
 		clearLeft,
