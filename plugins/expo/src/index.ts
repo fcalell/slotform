@@ -19,7 +19,6 @@ import type {
 } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { SlotformError } from "@slotform/cli/errors";
-import { writeOutput } from "@slotform/cli/outputs";
 import type { GeneratedFile } from "@slotform/cli/specs";
 import { z } from "zod";
 import {
@@ -576,20 +575,7 @@ export const expo = plugin("expo", {
 		cliSlots.devWatchers.contribute(async (ctx) => {
 			const pagesDir = await ctx.resolve(self.slots.routesPagesDir);
 			if (pagesDir === null) return undefined;
-			return {
-				name: "phone-routes",
-				paths: `${pagesDir}/**`,
-				debounce: 300,
-				async handler(_path, type) {
-					if (type === "change") return;
-					await writeOutput(
-						ctx.cwd,
-						ROUTES_ARTIFACT,
-						buildRoutesDts(ctx.cwd, pagesDir),
-						SOURCE,
-					);
-				},
-			};
+			return { name: "phone-routes", path: pagesDir };
 		}),
 
 		self.slots.expoConfigPlugins.contribute(() =>

@@ -643,9 +643,8 @@ export const db = plugin("db", {
 				const refresh = localRefresh(ctx);
 				return {
 					name: "schema",
-					paths: "src/schema/**",
-					debounce: 300,
-					handler: async () => {
+					path: "src/schema",
+					onEdit: async () => {
 						ctx.log.info("Schema or seed changed, applying...");
 						await refresh();
 						ctx.log.success("Schema and seed applied");

@@ -12,7 +12,6 @@ import type { ContributionCtx, Slot } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot, slotsOf } from "@slotform/cli";
 import type { TsTypeRef } from "@slotform/cli/ast";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
-import { writeOutput } from "@slotform/cli/outputs";
 import type { screens } from "@slotform/screens";
 import type { vite } from "@slotform/vite";
 import { generateServiceBarrel, hasServiceFiles } from "./node/barrel.ts";
@@ -467,22 +466,9 @@ export const node = plugin("node", {
 
 		screensSlots.handlerModules.contribute(() => "@slotform/node/screens"),
 
-		cliSlots.devWatchers.contribute((ctx: ContributionCtx) => ({
+		cliSlots.devWatchers.contribute(() => ({
 			name: "services",
-			paths: "src/server/services/**",
-			ignore: ["**/index.ts"],
-			debounce: 300,
-			async handler(_path: string, type: "add" | "unlink" | "change") {
-				if (type === "add" || type === "unlink") {
-					await writeOutput(
-						ctx.cwd,
-						"src/server/services/index.ts",
-						generateServiceBarrel(ctx.cwd),
-						SOURCE,
-					);
-					ctx.log.info("Service barrel regenerated");
-				}
-			},
+			path: "src/server/services",
 		})),
 	],
 });

@@ -840,9 +840,8 @@ export const api = plugin("api", {
 			if (server === undefined) return undefined;
 			return {
 				name: "server-schema",
-				paths: posix.join(posix.normalize(server), SERVER_SCHEMA),
-				debounce: 300,
-				async handler() {
+				path: posix.join(posix.normalize(server), SERVER_SCHEMA),
+				async onEdit() {
 					await writeOutput(
 						ctx.cwd,
 						SERVER_SCHEMA,
@@ -856,21 +855,9 @@ export const api = plugin("api", {
 
 		emitArtifact(ROUTES_BARREL, self.slots.routeBarrelSource),
 
-		cliSlots.devWatchers.contribute((ctx) => ({
+		cliSlots.devWatchers.contribute(() => ({
 			name: "api-routes",
-			paths: `${ROUTES_DIR}/**`,
-			ignore: ["**/index.ts"],
-			debounce: 300,
-			async handler(_path, type) {
-				if (type !== "add" && type !== "unlink") return;
-				await writeOutput(
-					ctx.cwd,
-					ROUTES_BARREL,
-					generateRouteBarrel(ctx.cwd),
-					SOURCE,
-				);
-				ctx.log.info("Route barrel regenerated");
-			},
+			path: ROUTES_DIR,
 		})),
 	],
 });

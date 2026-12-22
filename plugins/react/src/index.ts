@@ -476,6 +476,11 @@ export const react = plugin("react", {
 		),
 		emitArtifact(`${GENERATED_DIR}/routes.d.ts`, self.slots.routesDtsSource),
 
+		cliSlots.devWatchers.contribute(async (ctx) => {
+			const dir = await ctx.resolve(self.slots.routesDir);
+			return dir === null ? undefined : { name: "routes", path: dir };
+		}),
+
 		cliSlots.postWrite.contribute(async (ctx) => {
 			const dir = await ctx.resolve(self.slots.routesDir);
 			if (dir === null) return undefined;

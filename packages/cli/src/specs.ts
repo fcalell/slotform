@@ -42,15 +42,11 @@ export interface ProcessExit {
 	stderrTail: string;
 }
 
+/** A file or folder `slotform dev` watches, by its path from the app's root; it may not exist yet. With `onEdit`, each burst of changes under it runs that. Without, a file added or removed under it generates the project again. */
 export interface WatcherSpec {
 	name: string;
-	paths: string;
-	ignore?: string[];
-	debounce?: number;
-	handler: (
-		path: string,
-		type: "add" | "unlink" | "change",
-	) => void | Promise<void>;
+	path: string;
+	onEdit?: () => void | Promise<void>;
 }
 
 export type Phase = "pre" | "main" | "post";

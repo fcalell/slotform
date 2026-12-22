@@ -1,5 +1,5 @@
-import { existsSync, type FSWatcher, statSync, watch } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { watch } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { intro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
@@ -12,6 +12,7 @@ import { SlotformError } from "../lib/errors.ts";
 import { type SupervisedProcess, supervise } from "../lib/proc.ts";
 import { loadProject } from "../lib/project.ts";
 import type { LogContext } from "../lib/slots.ts";
+import { filesUnder, watchPath } from "../lib/watch-path.ts";
 import type { ProcessSpec, WatcherSpec } from "../specs.ts";
 import { generateProject } from "./generate.ts";
 
@@ -20,42 +21,36 @@ interface DevOptions {
 	env: NodeJS.ProcessEnv;
 }
 
+const WATCH_DEBOUNCE_MS = 300;
+
+const messageOf = (err: unknown): string =>
+	err instanceof Error ? err.message : String(err);
+
 function attachWatcher(args: {
 	spec: WatcherSpec;
 	cwd: string;
 	log: LogContext;
-}): FSWatcher[] {
-	const { spec, cwd, log } = args;
-	const fullPath = join(cwd, spec.paths);
-	if (!existsSync(fullPath)) return [];
-	let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-	let pendingFilename: string | null = null;
-	const handle = watch(fullPath, { recursive: true }, (_event, filename) => {
-		if (!filename) return;
+	regenerate: () => Promise<void>;
+}): { close: () => void } {
+	const { spec, cwd, log, regenerate } = args;
+	const target = resolve(cwd, spec.path);
+	let files = filesUnder(target);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const run = async () => {
 		try {
-			if (statSync(join(fullPath, filename)).isDirectory()) return;
-		} catch {
-			if (filename === basename(fullPath)) return;
+			if (spec.onEdit) return await spec.onEdit();
+			const now = filesUnder(target);
+			if (now === files) return;
+			files = now;
+			await regenerate();
+		} catch (err) {
+			log.warn(`[${spec.name}] watcher failed: ${messageOf(err)}`);
 		}
-		if (spec.ignore?.some((pattern: string) => filename.includes(pattern)))
-			return;
-		pendingFilename = filename;
-		if (debounceTimer !== null) clearTimeout(debounceTimer);
-		debounceTimer = setTimeout(() => {
-			const fname = pendingFilename;
-			debounceTimer = null;
-			pendingFilename = null;
-			if (fname === null) return;
-			Promise.resolve(spec.handler(fname, "change")).catch((err) => {
-				log.warn(
-					`[${spec.name}] watcher handler failed: ${
-						err instanceof Error ? err.message : String(err)
-					}`,
-				);
-			});
-		}, spec.debounce ?? 300);
+	};
+	return watchPath(target, () => {
+		clearTimeout(timer);
+		timer = setTimeout(run, WATCH_DEBOUNCE_MS);
 	});
-	return [handle];
 }
 
 const SHUTDOWN_GRACE_MS = 3000;
@@ -84,7 +79,7 @@ export async function stopAll(
 export async function dev(options: DevOptions): Promise<void> {
 	const cwd = process.cwd();
 	const configFile = resolve(options.config);
-	const fsWatchers: FSWatcher[] = [];
+	const fsWatchers: { close: () => void }[] = [];
 	const supervised: SupervisedProcess[] = [];
 	let stopping: Promise<void> | undefined;
 	const stop = () => {
@@ -163,6 +158,41 @@ export async function dev(options: DevOptions): Promise<void> {
 			await task.run();
 		}
 		if (stopping) return;
+
+		let generating: Promise<void> = Promise.resolve();
+		const again = (why: string) => {
+			generating = generating.then(async () => {
+				log.step(`${why}, regenerating...`);
+				try {
+					await regenerate();
+				} catch (err) {
+					log.warn(`Regeneration failed: ${messageOf(err)}`);
+				}
+			});
+			return generating;
+		};
+		for (const spec of watchers) {
+			fsWatchers.push(
+				attachWatcher({
+					spec,
+					cwd,
+					log,
+					regenerate: () => again(`Files changed in ${spec.path}`),
+				}),
+			);
+		}
+
+		let configDebounce: ReturnType<typeof setTimeout>;
+		fsWatchers.push(
+			watch(dirname(configFile), (_event, filename) => {
+				if (filename !== basename(configFile)) return;
+				clearTimeout(configDebounce);
+				configDebounce = setTimeout(
+					() => void again("Config changed"),
+					WATCH_DEBOUNCE_MS,
+				);
+			}),
+		);
 
 		const settles = new Map<string, (ready: boolean) => void>();
 		const readiness = new Map<string, Promise<boolean>>(
@@ -268,29 +298,7 @@ export async function dev(options: DevOptions): Promise<void> {
 		await Promise.all(readiness.values());
 		if (stopping) return;
 
-		for (const w of watchers) {
-			fsWatchers.push(...attachWatcher({ spec: w, cwd, log }));
-		}
-
 		log.info("Watching for changes...");
-
-		let configDebounce: ReturnType<typeof setTimeout>;
-		fsWatchers.push(
-			watch(dirname(configFile), (_event, filename) => {
-				if (filename !== basename(configFile)) return;
-				clearTimeout(configDebounce);
-				configDebounce = setTimeout(async () => {
-					log.step("Config changed, regenerating...");
-					try {
-						await regenerate();
-					} catch (err) {
-						log.warn(
-							`Regeneration failed: ${err instanceof Error ? err.message : String(err)}`,
-						);
-					}
-				}, 500);
-			}),
-		);
 	} catch (error) {
 		await stop();
 		view.close();
