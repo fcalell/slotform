@@ -127,6 +127,10 @@ export async function runNodeServer(
 	const log = options.log ?? console;
 	let server: NodeServer;
 	try {
+		if (options.staticDir !== undefined && isDev(options.env))
+			throw new Error(
+				"SLOTFORM_DEV is set: it marks local dev, which a built server never is. Unset it.",
+			);
 		server = await prepareNodeServer(options);
 	} catch (error) {
 		log.error(`slotform node: failed to start: ${messageOf(error)}`);
