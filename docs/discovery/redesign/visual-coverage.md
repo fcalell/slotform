@@ -1,13 +1,30 @@
 # What the component review covers
 
-**Every current web component has a disposition below. A design is not an observed render.** Read the [shared visual direction](visual-direction.md) before the individual treatments. This reconciles the [earlier checklist](components.md) with the checkout, including parts that Stead never imports.
+**Every current web component has a disposition below, and what was drawn of it.** Read the [shared visual direction](visual-direction.md) before the individual treatments. This reconciles the [earlier checklist](components.md) with the checkout, including parts that Stead never imports.
 
-## What was missing
+## What was observed
 
-- The roster and example filenames cover different sets. See the [source path key](visual-direction.md). There are **35 web entries**, **34 component import paths** plus Toast via its library, **12 additional internal component directories** and **20 atom files**. Internal pieces must work in their hosts, not become more public choices. See `packages/ui-core/src/roster.ts:50`, `plugins/react-ui/package.json:44` and [inventory notes](layout-review.md#coverage-and-limits).
-- Count the state names on each entry returned by the web roster, then union the keys of all examples **of that component**. The 31 example modules contain 183 example/state pairs, 24 with a play step. They label **98 of 158 distinct component/state pairs**. The generator rejects a file with an unknown component but does not check the reverse or compare states (`apps/showcase/.storybook/generate.ts:122`, `apps/showcase/.storybook/generate.ts:144`). Gallery inherits Image's states (`C/roster/gallery.ts:3`). A label is not a successful exercise. A missing label does not mean a state was never reached.
-- The roster itself is a lower bound. Toast's failure and ordinary message both use rest (`A/roster/examples/toast.tsx:37`). Toolbar's tabs and active filters also live under rest (`A/roster/examples/toolbar.tsx:6`). Route-only, hosted, overlapping and transitional states need the same scrutiny as named examples. No extra public controls just to make the counts agree.
-- The last column records direct import paths under each app's `src/app`, excluding isolated examples. It does not show transitive usage or prove that a person exercised the control. For the internal rows the last column names where to assess it instead. Dock, Waveform and Stages need purpose-built journeys before acceptance. Use a playlist with a failed seek and a bounded setup flow. Canvas and Thread also need isolated state coverage in addition to the existing Flow and Assistant routes.
+The final build was drawn in Chromium from the showcase's examples and screens, from the Stead fixture and from an unrelated app made from the installed packages.
+
+| Look | What was drawn | Result |
+| --- | --- | --- |
+| Every example | Each example in each state it labels, light and dark, at 390 and 1920 px, with its play | All passed. Read as contact sheets at both widths. |
+| Every showcase screen | Each route in data, loading, error, empty and not found, light and dark, at 320 and 1920 px | 270 cases passed, none left out |
+| Real input | A pointer over it, a pointer pressed on it and the keyboard's focus, for Button, Input, Slider, Switch, Picker, PickerList, PickerSegments, Section rows, Table, Code, Gallery, Image, Toolbar, Waveform, Thread's field and Canvas | Each state reads apart from rest. An image under the pointer changes only its edge. |
+| Without color | The same set in greyscale and in forced colors, and six Stead pages in both | A selected row, the current place, an unticked box, a chart's fill, a gate's steps and a meter's track lost their mark in forced colors. Each now keeps one. |
+| Short and zoomed | Six Stead pages at 1400x900, 720x450, 844x390, 480x270, 390x844 and 320x568 | No sideways scroll and no cut control. The Shell's foot covered the page in a short window, and now the column scrolls. |
+| A list and its record | On Stead: open a record from a filtered list, narrow to 390 px and back, then Back | Filter, address and the row's focus kept |
+| Unrelated app | A sheet open over a list, typed in, at 1920, 390, 320 and 1920 px again | The sheet's text and focus kept, no sideways scroll, no sizing code in the app. A narrowed run names the widths, modes, states and screens it left out. |
+
+A screen reader, a real coarse pointer, an input method, an on-screen keyboard and the native app were not used. They need a device.
+
+## How to read the tables
+
+- There are **36 web entries**. Their 137 examples label **118 of 159** component and state pairs. The generator rejects a file with an unknown component but does not check the reverse or compare states.
+- Hover, focus and active are never labelled where only real input reaches them. They were drawn with real input as above. Shell's places in the sidebar were seen at rest and as the current place, not pointed at or pressed.
+- Disabled on Input, Slider and Switch is a Form's, not theirs: a form that is disabled draws it. More on Section and Table is a paged read's: an app's paged list draws it, not an example.
+- The roster is a lower bound. Toast's failure and ordinary message both use rest, and Toolbar's tabs and active filters also live under rest.
+- The last column records direct import paths under each app's `src/app`, excluding isolated examples. It does not show transitive usage. For the internal rows it names where to assess the piece instead.
 
 ### Decisions and editing
 
@@ -22,7 +39,7 @@
 | [input](visual-controls.md#input) | 7 | 4 | hover, focus, disabled | Stead |
 | [slider](visual-controls.md#slider) | 5 | 1 | hover, focus, active, disabled | Stead |
 | [switch](visual-controls.md#switch) | 6 | 2 | hover, focus, active, disabled | Stead |
-| [picker](visual-controls.md#picker) | 6 | 3 | hover, focus, active | Stead |
+| [picker](visual-controls.md#picker) | 6 | 4 | hover, active | Stead |
 | [picker-list](visual-controls.md#picker-list) | 3 | 3 | None | Stead |
 | [picker-segments](visual-controls.md#picker-segments) | 5 | 2 | hover, focus, active | Stead |
 | [rules](visual-controls.md#rules) | 1 | 1 | None | Stead |
@@ -37,7 +54,7 @@
 | [item-header](visual-collections.md#item-header) | Internal | None | Through host | Record inside Pane |
 | [table](visual-collections.md#table) | 9 | 6 | hover, active, more | Showcase, Stead |
 | [card](visual-collections.md#card) | 1 | 1 | None | Stead |
-| [columns](visual-collections.md#columns) | 1 | 1 | None | Showcase |
+| [columns](visual-collections.md#columns) | 1 | 1 | None | Showcase, Stead |
 | [stages](visual-collections.md#stages) | 2 | 2 | None | Neither |
 | [step-count](visual-collections.md#step-count) | Internal | None | Through host | Gate during a bounded sequence |
 | [stats](visual-collections.md#stats) | 3 | 3 | None | Showcase, Stead |
@@ -53,18 +70,19 @@
 | [image](visual-content.md#image) | 6 | 3 | hover, focus, active | Stead |
 | [gallery](visual-content.md#gallery) | 6 | 3 | hover, focus, active | Stead |
 | [qr-code](visual-content.md#qr-code) | 2 | 2 | None | Stead |
-| [dock](visual-content.md#dock) | 2 | None | rest, error | Neither |
-| [waveform](visual-content.md#waveform) | 4 | None | rest, hover, focus, active | Neither |
+| [dock](visual-content.md#dock) | 2 | 2 | None | Neither |
+| [waveform](visual-content.md#waveform) | 4 | 2 | hover, active | Neither |
 | [message](visual-content.md#message) | Internal | None | Through host | Thread with content and attachments |
 | [message-input](visual-content.md#message-input) | Internal | None | Through host | Thread with draft and failed submission |
-| [thread](visual-content.md#thread) | 9 | None | rest, loading, empty, error, streaming, hover, focus, active, disabled | Showcase, Stead |
-| [canvas](visual-content.md#canvas) | 5 | None | rest, selected, loading, empty, error | Showcase, Stead |
+| [thread](visual-content.md#thread) | 9 | 8 | hover | Showcase, Stead |
+| [canvas](visual-content.md#canvas) | 5 | 5 | None | Showcase, Stead |
+| embed | 1 | 1 | None | Stead |
 
 ### Places and layers
 
 | Component | Roster | Tagged | Missing example labels | Direct app imports or internal host |
 | --- | --- | --- | --- | --- |
-| [shell](visual-navigation.md#shell) | 5 | 1 | hover, focus, active, selected | Showcase, Stead |
+| [shell](visual-navigation.md#shell) | 5 | 2 | hover, focus, active | Showcase, Stead |
 | [pane](visual-navigation.md#pane) | 7 | 7 | None | Showcase, Stead |
 | [gate](visual-navigation.md#gate) | 1 | 1 | None | Showcase, Stead |
 | [sheet](visual-navigation.md#sheet) | 9 | 9 | None | Showcase, Stead |
@@ -78,7 +96,7 @@
 | [chip](visual-feedback.md#chip) | Internal | None | Through host | Active toolbar filter, file or message attachment |
 | [count](visual-feedback.md#count) | Internal | None | Through host | Section heading, Canvas and record header |
 | [banner](visual-feedback.md#banner) | 3 | 3 | None | Showcase, Stead |
-| [toast](visual-feedback.md#toast) | 1 | 1 | None | Showcase, Stead |
+| [toast](visual-feedback.md#toast) | 1 | 1 | None | Neither |
 | [missing](visual-feedback.md#missing) | Internal | None | Through host | Missing route inside or outside Pane |
 
 ## Include the pieces without entries

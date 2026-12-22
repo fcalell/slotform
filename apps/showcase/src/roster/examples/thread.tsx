@@ -3,10 +3,12 @@ import {
 	Thread,
 	type ThreadReading,
 } from "@slotform/react-ui/components/thread";
+import type { State } from "@slotform/ui-core/roster";
 import { useEffect, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 import { type Examples, LATER_MS } from "../example.ts";
 import { blockedLink, heardOnce, listen } from "../host.ts";
+import { readIn } from "../reads.ts";
 
 interface Line {
 	id: string;
@@ -99,6 +101,38 @@ function Returning() {
 	);
 }
 
+const ARRIVING: Line = {
+	id: "l3",
+	author: "other",
+	body: "It rolled back to **a1f9c3e** at 02:16, and the",
+};
+
+const conversation = (state: State) => {
+	const streaming = state === "streaming";
+	return (
+		<Thread
+			items={
+				streaming
+					? [...LINES, ARRIVING]
+					: readIn("thread/conversation", state, LINES, [])
+			}
+			message={{
+				...MESSAGE,
+				streaming: (line) => streaming && line.id === ARRIVING.id,
+			}}
+			empty={{ sentence: "Ask about a deploy to begin." }}
+			composer={{
+				value: "",
+				onChange: () => {},
+				placeholder: "Ask about your deploys",
+				onSend: () => {},
+				...(state === "disabled" && { disabled: true }),
+				...(streaming && { working: true, onStop: () => {} }),
+			}}
+		/>
+	);
+};
+
 const frames = async (n: number) => {
 	for (let i = 0; i < n; i++)
 		await new Promise((done) => requestAnimationFrame(done));
@@ -126,6 +160,14 @@ const composing = (field: HTMLElement, key: string) =>
 	);
 
 export const examples = {
+	conversation: {
+		rest: () => conversation("rest"),
+		loading: () => conversation("loading"),
+		empty: () => conversation("empty"),
+		error: () => conversation("error"),
+		streaming: () => conversation("streaming"),
+		disabled: () => conversation("disabled"),
+	},
 	returning: {
 		active: {
 			render: () => <Returning />,
