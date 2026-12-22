@@ -12,6 +12,7 @@ import {
 	installRoot,
 	installSlotform,
 } from "../lib/install.ts";
+import { type LedgerOutput, planOutputs } from "../lib/outputs.ts";
 import {
 	appClosureManifests,
 	droppedPeers,
@@ -30,6 +31,7 @@ import {
 	readPackageJson,
 } from "../lib/scaffold.ts";
 import { regenerateFresh } from "./add.ts";
+import { artifactOutputs, reservedOutputs } from "./generate.ts";
 
 const SKIPPED = new Set(["node_modules", ".git", "dist", GENERATED_DIR]);
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
@@ -151,7 +153,7 @@ export async function remove(
 	const kept = project.plugins.filter((p) => !removed.includes(p));
 	const dependents = requirementDiagnostics(kept);
 	if (dependents.length > 0) throw refusal(removed, kept, dependents);
-	resolveProject({
+	const after = resolveProject({
 		config: project.config,
 		app: project.app,
 		plugins: kept,
@@ -181,12 +183,24 @@ export async function remove(
 	const scaffolds = (await project.graph.entries(cliSlots.initScaffolds))
 		.filter((s) => removedNames.has(s.plugin))
 		.map((s) => s.value.target);
+	const { unplanned } = await planOutputs(
+		project.root,
+		await artifactOutputs(after),
+		await reservedOutputs(after),
+	);
+	const inState = (state: LedgerOutput["state"]) =>
+		unplanned.filter((o) => o.state === state).map((o) => o.path);
+	const deleted = inState("owned");
+	const edited = inState("edited");
 	note(
 		[
 			`Remove: ${removed.map((p) => `${p.label} (${p.package})`).join(", ")}`,
 			`Edit: ${relative(cwd, project.config)}, package.json`,
 			...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
-			"Delete: the files it generated, where they are unedited",
+			...(deleted.length > 0 ? [`Delete: ${deleted.join(", ")}`] : []),
+			...(edited.length > 0
+				? [`Keep, since you edited them: ${edited.join(", ")}`]
+				: []),
 			...(scaffolds.length > 0
 				? [`Keep, as yours: ${scaffolds.join(", ")}`]
 				: []),

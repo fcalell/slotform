@@ -41,7 +41,7 @@ latest release together. Never edit a spec or the lockfile by hand.
   every configured plugin declares (React's types with `react`, the `#/*` imports with `vite`,
   `@types/node` when a project runs under Node).
 - `biome.json`, `.editorconfig`, `.gitignore` and `slotform.config.ts`, each only when
-  missing, and the lines in `CLAUDE.md` that import `.slotform/guide.md` and say how to regenerate it when missing. A plugin a picked plugin requires is picked with it. When a plugin needs exactly one
+  missing, and the lines in `AGENTS.md` that name `.slotform/guide.md` and say how to regenerate it when missing, with a `CLAUDE.md` that imports `AGENTS.md`. Neither is touched where one already names the guide. A plugin a picked plugin requires is picked with it. When a plugin needs exactly one
   of several (the API needs a server target, cloudflare or node), init asks which; without a
   terminal, pick it in `--plugins`.
 - `tsconfig.json`, a starter file of the CLI. For an app (`vite` or `expo`) with a worker (`api`

@@ -1,6 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { satisfies, validRange } from "semver";
 import type { AppConfig, PluginConfig, ValidationError } from "../config.ts";
 import { loadConfig } from "./config.ts";
 import { corePlugin } from "./core-plugin.ts";
@@ -141,14 +142,39 @@ export function canonicalOrder(
 	return ordered;
 }
 
+function peerDiagnostics(
+	plugin: ProjectPlugin,
+	peers: Record<string, string>,
+	cwd: string,
+): ValidationError[] {
+	return Object.entries(peers).flatMap(([name, range]) => {
+		const installed = findPackageInfo(name, cwd)?.version;
+		return installed === undefined ||
+			validRange(range) === null ||
+			satisfies(installed, range, { includePrerelease: true })
+			? []
+			: [
+					{
+						plugin: plugin.name,
+						message: `${plugin.package} works with ${name} ${range}, but ${installed} is installed`,
+						chain: [plugin.package, name],
+						fix: `Install a ${plugin.package} made for ${name} ${installed}.`,
+					},
+				];
+	});
+}
+
 function versionDiagnostics(
 	plugins: readonly ProjectPlugin[],
 	cwd: string,
 ): ValidationError[] {
 	const errors: ValidationError[] = [];
 	for (const plugin of plugins) {
-		if (!plugin.package.startsWith("@slotform/")) continue;
 		const info = findPackageInfo(plugin.package, cwd);
+		if (!plugin.package.startsWith("@slotform/")) {
+			errors.push(...peerDiagnostics(plugin, info?.peers ?? {}, cwd));
+			continue;
+		}
 		if (!info || info.version === cliManifest.version) continue;
 		errors.push({
 			plugin: plugin.name,

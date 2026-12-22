@@ -101,6 +101,7 @@
 		"magicast": "^0.5.5",
 		"node-html-parser": "^9.0.7",
 		"picocolors": "^1.1.0",
+		"semver": "^7.8.6",
 		"slice-ansi": "^10.0.1",
 		"smol-toml": "^1.9.1",
 		"string-width": "^9.0.0",
@@ -111,6 +112,7 @@
 		"@biomejs/biome": "^2.6.8",
 		"@slotform/typescript-config": "workspace:^",
 		"@types/node": "^26.6.6",
+		"@types/semver": "^7.8.0",
 		"ts-morph": "^28.0.0",
 		"typescript": "^7.0.2",
 		"zod": "^4.6.7"

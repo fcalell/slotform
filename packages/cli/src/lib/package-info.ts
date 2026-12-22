@@ -7,6 +7,7 @@ interface PackageInfo {
 	root: string;
 	version: string | undefined;
 	exports: object | undefined;
+	peers: Record<string, string>;
 }
 
 export function resolveFromApp(pkg: string, dir: string): string {
@@ -63,7 +64,12 @@ function walkUpToPackageJson(
 				"version" in parsed && typeof parsed.version === "string"
 					? parsed.version
 					: undefined;
-			return { root: dir, version, exports };
+			const peers = Object.fromEntries(
+				Object.entries(
+					"peerDependencies" in parsed ? (parsed.peerDependencies ?? {}) : {},
+				).filter((e): e is [string, string] => typeof e[1] === "string"),
+			);
+			return { root: dir, version, exports, peers };
 		}
 		const parent = dirname(dir);
 		if (parent === dir) return null;

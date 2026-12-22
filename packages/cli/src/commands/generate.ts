@@ -1,6 +1,7 @@
 import { relative } from "node:path";
 import { log } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
+import { holdGenerate } from "../lib/generate-lock.ts";
 import {
 	type Output,
 	type PublishReport,
@@ -27,6 +28,7 @@ export async function generateProject(
 	{ adopt = false }: { adopt?: boolean } = {},
 ): Promise<PublishReport> {
 	const { graph } = project;
+	const release = await holdGenerate(project.root);
 	const report = await publishOutputs(
 		project.root,
 		[
@@ -43,7 +45,7 @@ export async function generateProject(
 				).flat(),
 		],
 		{ adopt, reserved: await reservedOutputs(project) },
-	);
+	).finally(release);
 	if (report.replaced.length > 0) {
 		log.warn(`Replaced with generated content: ${report.replaced.join(", ")}`);
 	}

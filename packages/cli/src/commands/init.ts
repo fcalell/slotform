@@ -23,8 +23,8 @@ import {
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
 import { ask, multi } from "../lib/prompt.ts";
+import { agentGuidance } from "../templates/agent-guidance.ts";
 import { biomeTemplate } from "../templates/biome.ts";
-import { claudeMdTemplate } from "../templates/claude-md.ts";
 import { editorconfigTemplate } from "../templates/editorconfig.ts";
 import { gitignoreTemplate } from "../templates/gitignore.ts";
 import { packageJsonTemplate } from "../templates/package-json.ts";
@@ -177,12 +177,13 @@ export async function scaffold(
 		const written = base
 			.filter(([path, content]) => change.create(join(dir, path), content))
 			.map(([path]) => path);
-		const claude = claudeMdTemplate(
-			existsSync(join(dir, "CLAUDE.md"))
-				? readFileSync(join(dir, "CLAUDE.md"), "utf8")
-				: null,
-		);
-		if (claude !== null) change.write(join(dir, "CLAUDE.md"), claude);
+		const read = (name: string) =>
+			existsSync(join(dir, name))
+				? readFileSync(join(dir, name), "utf8")
+				: null;
+		const guidance = agentGuidance(read("AGENTS.md"), read("CLAUDE.md"));
+		for (const [name, content] of Object.entries(guidance))
+			change.write(join(dir, name), content);
 		written.push(...applyScaffold(change, await planScaffold(project, names)));
 		if (written.length > 0) log.success(`Created: ${written.join(", ")}`);
 		change.install(installRoot(dir, env), [join(dir, "package.json")], () =>
