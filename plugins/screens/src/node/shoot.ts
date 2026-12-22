@@ -176,6 +176,7 @@ export class Page {
 	notes: string[] = [];
 	shots: string[] = [];
 	private expected: string | undefined;
+	private readonly held: { zoom?: number; pointer?: "touch" | "mouse" } = {};
 
 	readonly tab: Tab;
 	readonly target: Target;
@@ -208,9 +209,32 @@ export class Page {
 		await this.quiet();
 	}
 
+	private size(height = HEIGHT): Promise<void> {
+		return this.tab.device(this.width, height, this.held);
+	}
+
 	async resize(width: number): Promise<void> {
 		this.width = width;
-		await this.tab.device(width, HEIGHT);
+		await this.size();
+		await this.quiet();
+	}
+
+	async zoom(percent: number): Promise<void> {
+		this.held.zoom = percent / 100;
+		await this.size();
+		await this.quiet();
+	}
+
+	async pointer(kind: "touch" | "mouse"): Promise<void> {
+		this.held.pointer = kind;
+		await this.size();
+		await this.quiet();
+	}
+
+	async text(percent: number): Promise<void> {
+		await this.tab.evaluate(
+			`document.documentElement.style.fontSize = "${percent}%"`,
+		);
 		await this.quiet();
 	}
 
@@ -279,7 +303,7 @@ export class Page {
 				hidden = await call<number>(this.tab, "hiddenHeight()")
 			) {
 				height = Math.min(height + hidden, SHOT_MAX_HEIGHT);
-				await this.tab.device(this.width, height);
+				await this.size(height);
 				await this.quiet();
 			}
 		}
@@ -299,7 +323,7 @@ export class Page {
 				: `${file} (expected: ${this.expected})`,
 		);
 		this.expected = undefined;
-		if (height !== HEIGHT) await this.tab.device(this.width, HEIGHT);
+		if (height !== HEIGHT) await this.size();
 	}
 }
 

@@ -87,6 +87,9 @@ draft, a focus or an open sheet is shot as it reflows, never reached again by a 
 | `offline` | `true` or `false`: the network off or on |
 | `scroll` | sets `scrollTop` of the page, or of the element `in` names (a CSS selector) |
 | `resize` | sets the width of the same page (touch input under 768 px) and waits until quiet |
+| `zoom` | page zoom, 100 to 400 percent: the layout gets that much narrower, as in a browser |
+| `text` | the root text size, 100 to 400 percent |
+| `pointer` | `touch` or `mouse` input at any width, until the next `pointer` |
 
 A step of any other kind, with two kinds in one object, or with a value of the wrong type fails the
 plan before it runs, as does a shot whose name is already taken at the same width (it would

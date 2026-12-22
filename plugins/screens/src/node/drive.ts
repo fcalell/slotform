@@ -29,6 +29,9 @@ const KINDS = {
 	offline: "boolean",
 	scroll: "number",
 	resize: "number",
+	zoom: "number",
+	text: "number",
+	pointer: "string",
 } as const;
 
 type Kind = keyof typeof KINDS;
@@ -107,6 +110,16 @@ function parsePlan(text: string): Plan {
 	}
 	for (const [index, step] of steps.entries()) {
 		const next = steps[index + 1];
+		if ("pointer" in step && !["touch", "mouse"].includes(step.pointer))
+			throw new Error(`step ${index + 1}: pointer is touch or mouse`);
+		for (const percent of [
+			"zoom" in step ? step.zoom : 100,
+			"text" in step ? step.text : 100,
+		])
+			if (percent < 100 || percent > 400)
+				throw new Error(
+					`step ${index + 1}: zoom and text are percents from 100 to 400`,
+				);
 		if ("expect" in step && !(next && "shot" in next))
 			throw new Error(
 				`step ${index + 1}: expect says what the next shot should show, so a shot follows it`,
@@ -147,6 +160,10 @@ async function run(page: Page, steps: Step[]): Promise<void> {
 			} else if ("shot" in step) await page.shoot(step.shot);
 			else if ("expect" in step) page.expects(step.expect);
 			else if ("resize" in step) await page.resize(step.resize);
+			else if ("zoom" in step) await page.zoom(step.zoom);
+			else if ("text" in step) await page.text(step.text);
+			else if ("pointer" in step)
+				await page.pointer(step.pointer === "touch" ? "touch" : "mouse");
 			else if ("offline" in step) await page.tab.offline(step.offline);
 			else {
 				const scroller = step.in

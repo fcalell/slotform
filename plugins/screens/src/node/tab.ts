@@ -264,18 +264,23 @@ export class Tab {
 		});
 	}
 
-	async viewport(width: number, height: number): Promise<void> {
+	async viewport(width: number, height: number, zoom = 1): Promise<void> {
 		await this.send("Emulation.setDeviceMetricsOverride", {
-			width,
-			height,
-			deviceScaleFactor: 1,
+			width: Math.round(width / zoom),
+			height: Math.round(height / zoom),
+			deviceScaleFactor: zoom,
 			mobile: false,
 		});
 	}
 
-	async device(width: number, height: number): Promise<void> {
-		await this.viewport(width, height);
-		const touch = width < TOUCH_BELOW;
+	async device(
+		width: number,
+		height: number,
+		{ zoom, pointer }: { zoom?: number; pointer?: "touch" | "mouse" } = {},
+	): Promise<void> {
+		await this.viewport(width, height, zoom);
+		const touch =
+			pointer === undefined ? width < TOUCH_BELOW : pointer === "touch";
 		if (touch === this.touch) return;
 		this.touch = touch;
 		await this.send("Emulation.setTouchEmulationEnabled", {
