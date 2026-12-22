@@ -1,10 +1,10 @@
 import {
-	emptyOf,
 	isPlain,
 	loadingHold,
 	noteUnanswered,
 	type ScreenState,
 } from "./answers.ts";
+import { emptyOf } from "./empty.ts";
 
 type ChannelFixture = (params: Record<string, string>) => unknown;
 

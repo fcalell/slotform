@@ -17,12 +17,8 @@ import {
 import { ORG_RULES_PATH, SCOPE_ROUTES_PATH } from "@slotform/api/wire";
 import { http } from "msw/http";
 import type { OperationAnswers } from "../types.ts";
-import {
-	emptyOf,
-	holdRead,
-	recordUnanswered,
-	type ScreenState,
-} from "./answers.ts";
+import { holdRead, recordUnanswered, type ScreenState } from "./answers.ts";
+import { emptyOf } from "./empty.ts";
 import type { PreviewPartFactory, PreviewStory } from "./part.ts";
 
 type Fixture = (input: unknown) => unknown;

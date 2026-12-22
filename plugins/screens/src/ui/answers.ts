@@ -1,4 +1,3 @@
-import { membership } from "@slotform/api/lib/membership";
 import type { SCREEN_STATES } from "../node/screens.ts";
 
 /** A screen's state in the workbench: `data` always, and the states of its calls when a plugin answers them. */
@@ -9,27 +8,6 @@ export const isPlain = (value: unknown): value is Record<string, unknown> => {
 	const prototype = Object.getPrototypeOf(value);
 	return prototype === Object.prototype || prototype === null;
 };
-
-function emptied(value: unknown, none: string): unknown {
-	if (Array.isArray(value)) return [];
-	if (!isPlain(value)) return value;
-	if (Array.isArray(value.data) && "nextCursor" in value)
-		return { ...value, data: [], nextCursor: null };
-	if (Array.isArray(value.data) && "total" in value && "offset" in value)
-		return { ...value, data: [], total: 0, membership: none };
-	const schema = value.type === "object" && isPlain(value.properties);
-	return Object.fromEntries(
-		Object.entries(value).map(([key, item]) => [
-			key,
-			schema && key === "properties" ? {} : emptied(item, none),
-		]),
-	);
-}
-
-/** The empty state of an answer: lists emptied, a page's rows, total and membership gone, every other value kept. */
-export async function emptyOf(value: unknown): Promise<unknown> {
-	return emptied(value, await membership([]));
-}
 
 /** What a call of a loading story waits on: it never answers. */
 export const loadingHold = new Promise<never>(() => {});
