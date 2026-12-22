@@ -25,6 +25,7 @@ const KINDS = {
 	type: "string",
 	fx: "string",
 	shot: "string",
+	expect: "string",
 	offline: "boolean",
 	scroll: "number",
 	resize: "number",
@@ -104,6 +105,13 @@ function parsePlan(text: string): Plan {
 			shots.add(key);
 		}
 	}
+	for (const [index, step] of steps.entries()) {
+		const next = steps[index + 1];
+		if ("expect" in step && !(next && "shot" in next))
+			throw new Error(
+				`step ${index + 1}: expect says what the next shot should show, so a shot follows it`,
+			);
+	}
 	return { width, mode, steps };
 }
 
@@ -137,6 +145,7 @@ async function run(page: Page, steps: Step[]): Promise<void> {
 					`fetch(${path}, { credentials: "include" }).then((r) => r.text())`,
 				);
 			} else if ("shot" in step) await page.shoot(step.shot);
+			else if ("expect" in step) page.expects(step.expect);
 			else if ("resize" in step) await page.resize(step.resize);
 			else if ("offline" in step) await page.tab.offline(step.offline);
 			else {

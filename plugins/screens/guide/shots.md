@@ -83,6 +83,7 @@ draft, a focus or an open sheet is shot as it reflows, never reached again by a 
 | `type` | types text into the focused element |
 | `fx` | GETs a path of the app from the page; its text answer is `{{fx}}` in later steps |
 | `shot` | writes `<name>-<width>-<mode>.png` |
+| `expect` | says what the next `shot` should show; the report prints it beside that shot, for whoever judges it |
 | `offline` | `true` or `false`: the network off or on |
 | `scroll` | sets `scrollTop` of the page, or of the element `in` names (a CSS selector) |
 | `resize` | sets the width of the same page (touch input under 768 px) and waits until quiet |

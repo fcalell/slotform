@@ -175,6 +175,7 @@ export class Page {
 	failures: string[] = [];
 	notes: string[] = [];
 	shots: string[] = [];
+	private expected: string | undefined;
 
 	readonly tab: Tab;
 	readonly target: Target;
@@ -217,6 +218,10 @@ export class Page {
 		const busy = await settle(this.tab, this.target.settle);
 		if (busy)
 			this.notes.push(`${this.label}: settle: ${busy}, shot as it stood`);
+	}
+
+	expects(effect: string): void {
+		this.expected = effect;
 	}
 
 	report(line: string): void {
@@ -288,7 +293,12 @@ export class Page {
 				);
 			},
 		);
-		this.shots.push(file);
+		this.shots.push(
+			this.expected === undefined
+				? file
+				: `${file} (expected: ${this.expected})`,
+		);
+		this.expected = undefined;
 		if (height !== HEIGHT) await this.tab.device(this.width, HEIGHT);
 	}
 }
