@@ -10,6 +10,7 @@ import type { SheetSubmit } from "./base.tsx";
 import type { SheetTabs } from "./tabs.tsx";
 import { TaskSheet } from "./task.tsx";
 
+export { useDiscard } from "../../lib/leave.ts";
 export type { Acknowledge, SheetSubmit } from "./base.tsx";
 export type { SheetTab, SheetTabs } from "./tabs.tsx";
 

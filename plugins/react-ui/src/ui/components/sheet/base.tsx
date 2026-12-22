@@ -164,8 +164,8 @@ export function SheetBase({
 		() => (keeper ? keepField(keeper, scroll.node) : undefined),
 		[keeper, scroll.node],
 	);
-	const leaving = useLeaving(leave, onClose);
-	const dismiss = decision ? onClose : leaving;
+	const leaving = useLeaving(leave);
+	const dismiss = decision ? onClose : () => leaving(onClose);
 	const centred = decision === true && !raised;
 	usePageTurn(open, title, description, () => setTouched(false));
 	const head = (

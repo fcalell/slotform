@@ -93,7 +93,7 @@ export function DockedSheet<P extends Mutation>({
 	useScrolls(body);
 	const [touchedValue, setTouched] = task.touched;
 	const page = usePageTurn(open, title, description, () => setTouched(false));
-	const leaving = useLeaving(touchedValue.leave, onClose);
+	const leaving = useLeaving(touchedValue.leave);
 	useLayoutEffect(() => resumeField(keeper, root.current), [keeper]);
 	useEffect(() => keepField(keeper, body), [keeper, body]);
 	useLayoutEffect(() => {
@@ -133,7 +133,7 @@ export function DockedSheet<P extends Mutation>({
 		<ActionBarBase acts={[submitAct(submit, onClose)]} acting={acting} kept />
 	) : null;
 	const close = () => {
-		if (!acting.holds) leaving();
+		if (!acting.holds) leaving(onClose);
 	};
 	return (
 		<TouchedContext value={touchedValue}>
