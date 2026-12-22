@@ -14,10 +14,11 @@ import type {
 	InlineConfig,
 	TestProject,
 } from "vitest/node";
+import type { StoryMedia } from "../ui/host.ts";
 import { START_VIEWPORT } from "../widths.ts";
 import { type Lease, openLease, type Scope } from "./browser.ts";
 import { TURN_TIMEOUT } from "./chrome.ts";
-import type { Clip, StoryMedia, Tab } from "./tab.ts";
+import type { Clip, Tab } from "./tab.ts";
 
 declare module "vitest/node" {
 	interface BrowserCommandContext {

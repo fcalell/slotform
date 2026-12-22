@@ -1,5 +1,4 @@
 import { commands, page } from "@vitest/browser/context";
-import type { AxNode, StoryMedia } from "../node/tab.ts";
 
 declare module "vitest/internal/browser" {
 	interface BrowserCommands {
@@ -11,7 +10,23 @@ declare module "vitest/internal/browser" {
 	}
 }
 
-export type { AxNode, StoryMedia };
+/** One node of Chromium's accessibility tree as assistive technology reads it: its role, name, description, value and states (`disabled`, `focused`, `busy`, `invalid`, `expanded`, `checked`, `required`, …), and its depth among the nodes it exposes. */
+export interface AxNode {
+	role: string;
+	name: string;
+	description: string;
+	value: string;
+	states: Record<string, string | number | boolean>;
+	depth: number;
+}
+
+/** The user preferences a story can turn on in the runner, beside the color scheme its mode sets: forced colors (a high contrast theme) and motion at full. A story asks for them through `host.media`. */
+export interface StoryMedia {
+	/** The system forces its own palette, as Windows high contrast does. */
+	forcedColors?: boolean;
+	/** Motion is left at full; the runner otherwise asks for reduced motion. */
+	fullMotion?: boolean;
+}
 
 /** What a story's play drives in the story runner's Chromium, handed to it as `loaded.host`: the accessibility tree as assistive technology reads it, a real key press that moves focus as a person's would, the viewport's size, changed in the middle of an interaction, and the user preferences the page is emulated with. */
 export interface StoryHost {

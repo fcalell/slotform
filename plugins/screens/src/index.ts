@@ -24,7 +24,7 @@ import {
 	VITE_CONFIG,
 	VITEST_CONFIG,
 } from "./node/files.ts";
-import { SCREEN_STATES } from "./node/screens.ts";
+import { globalTag, SCREEN_STATES, stateTag } from "./node/screens.ts";
 import {
 	globalExcludes,
 	parseShots,
@@ -581,21 +581,25 @@ export const screens = plugin("screens", {
 					search: typeof flags.search === "string" ? flags.search : null,
 				};
 				const requested = typeof flags.screen === "string";
-				const files =
-					requested && routesDir !== null
-						? selectScreens(
-								await listScreens(join(ctx.cwd, routesDir)),
-								flags.screen,
-							).map((id) => `${STORIES_DIR}/${storyPath(id)}`)
-						: [];
+				const screens =
+					routesDir === null ? [] : await listScreens(join(ctx.cwd, routesDir));
+				const files = requested
+					? selectScreens(screens, flags.screen).map(storyFile)
+					: [];
 				const modes = globals.find((g) => g.name === "mode");
 				const checked = modes?.checked ?? [];
+				const drawnModes = checked.filter(
+					(m) => !selection.exclude.includes(globalTag("mode", m)),
+				);
+				const drawnStates = drawn.filter(
+					(state) => !selection.exclude.includes(stateTag(state)),
+				);
 				console.log(
 					[
 						"slotform screens test:",
 						`widths ${selection.widths.join(", ")};`,
-						`modes ${checked.filter((m) => !selection.exclude.includes(`mode:${m}`)).join(", ") || "default"};`,
-						`states ${drawn.filter((state) => !selection.exclude.includes(`state:${state}`)).join(", ")};`,
+						`modes ${drawnModes.join(", ") || "default"};`,
+						`states ${drawnStates.join(", ")};`,
 						...(selection.shots ? [`shots in ${selection.shots};`] : []),
 						...(selection.open ? [`open "${selection.open}";`] : []),
 						...(selection.search !== null
@@ -643,7 +647,18 @@ export const screens = plugin("screens", {
 						],
 						{ ...ctx.env, ...selectionEnv(selection) },
 					);
-					reviewed(report, files);
+					const ran = reviewed(report, files);
+					const left = leftOut({
+						widths: without(WIDTHS, selection.widths),
+						modes: without(checked, drawnModes),
+						states: without(drawn, drawnStates),
+						screens: screens.filter(
+							(id) => !ran.some((file) => file.endsWith(storyFile(id))),
+						),
+					});
+					console.log(
+						`slotform screens test: ${left ? `not covered: ${left}` : "every screen, state, mode and width covered"}`,
+					);
 				} finally {
 					if (selection.shots) {
 						const taken = shotsSince(selection.shots, started);
@@ -681,7 +696,18 @@ interface ReviewReport {
 	}[];
 }
 
-function reviewed(path: string, requested: readonly string[]): void {
+const storyFile = (id: string) => `${STORIES_DIR}/${storyPath(id)}`;
+
+const without = <T>(all: readonly T[], kept: readonly T[]) =>
+	all.filter((item) => !kept.includes(item));
+
+const leftOut = (axes: Record<string, readonly (string | number)[]>) =>
+	Object.entries(axes)
+		.filter(([, items]) => items.length > 0)
+		.map(([axis, items]) => `${axis} ${items.join(", ")}`)
+		.join("; ");
+
+function reviewed(path: string, requested: readonly string[]): string[] {
 	if (!existsSync(path))
 		throw new Error(
 			"slotform screens test: the run wrote no report, so no case can be counted as reviewed",
@@ -694,7 +720,7 @@ function reviewed(path: string, requested: readonly string[]): void {
 			.map((a) => a.fullName),
 	);
 	console.log(
-		`slotform screens test: ${report.testResults.length} story files, ${executed} cases executed (${report.numPassedTests} passed, ${report.numFailedTests} failed), ${skipped.length} not run`,
+		`slotform screens test: ${report.testResults.length} story files, ${executed} cases executed (${report.numPassedTests} passed, ${report.numFailedTests} failed), ${skipped.length} skipped`,
 	);
 	if (executed === 0)
 		throw new Error(
@@ -718,6 +744,7 @@ function reviewed(path: string, requested: readonly string[]): void {
 		throw new Error(
 			`slotform screens test: ${skipped.length} selected case(s) did not run: ${skipped.join(", ")}`,
 		);
+	return report.testResults.map((result) => result.name);
 }
 
 export type { PreviewGlobal } from "./types.ts";

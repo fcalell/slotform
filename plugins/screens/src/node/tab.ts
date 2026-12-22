@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
+import type { AxNode, StoryMedia } from "../ui/host.ts";
 import type { Cdp } from "./chrome.ts";
 
 const TOUCH_BELOW = BREAKPOINT_PX.tablet;
@@ -77,16 +78,6 @@ interface CdpAxNode {
 	childIds?: string[];
 }
 
-/** One node of Chromium's accessibility tree as assistive technology reads it: its role, name, description, value and states (`disabled`, `focused`, `busy`, `invalid`, `expanded`, `checked`, `required`, …), and its depth among the nodes it exposes. */
-export interface AxNode {
-	role: string;
-	name: string;
-	description: string;
-	value: string;
-	states: Record<string, string | number | boolean>;
-	depth: number;
-}
-
 function axNode(node: CdpAxNode, depth: number): AxNode {
 	const said = (value?: CdpAxValue) =>
 		value?.value === undefined ? "" : String(value.value);
@@ -108,14 +99,6 @@ function axNode(node: CdpAxNode, depth: number): AxNode {
 		states,
 		depth,
 	};
-}
-
-/** The user preferences a story can turn on in the runner, beside the color scheme its mode sets: forced colors (a high contrast theme) and motion at full. A story asks for them through `host.media`. */
-export interface StoryMedia {
-	/** The system forces its own palette, as Windows high contrast does. */
-	forcedColors?: boolean;
-	/** Motion is left at full; the runner otherwise asks for reduced motion. */
-	fullMotion?: boolean;
 }
 
 export class Tab {

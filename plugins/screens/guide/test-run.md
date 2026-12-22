@@ -39,7 +39,7 @@ and width. It reads the changes from Git, so the app must be in a Git repository
 A change under the `src/` of a workspace package the app links, outside the directories its source
 exports serve, reruns every screen: it reaches no screen's module graph.
 
-**A run counts what ran.** It ends by printing the story files, the cases executed (passed and failed) and the cases not run, from the runner's report in `.slotform/screens-review.json`. It fails when no case ran (a `--changed` run that reaches no screen proves nothing: name the screens or pass `--all`), when a screen named with `--screen` ran no case, and when a selected case was skipped.
+**A run counts what ran.** It ends by printing the story files, the cases executed (passed and failed) and the cases skipped, from the runner's report in `.slotform/screens-review.json`. A run that passes then names what it did not cover: the default widths, the modes, the states and the screens the flags or the changed files left out. It fails when no case ran (a `--changed` run that reaches no screen proves nothing: name the screens or pass `--all`), when a screen named with `--screen` ran no case, and when a selected case was skipped.
 
 **The narrowed run is the check.** Choose the narrowest run the diff allows:
 
