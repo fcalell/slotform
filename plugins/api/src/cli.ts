@@ -77,11 +77,6 @@ export async function callOperation(
 		}
 		return { status: "done", result: chunks };
 	} catch (error) {
-		return (
-			outcomeOf(error) ??
-			(found.descriptor.kind === "query"
-				? { status: "failed" }
-				: { status: "unknown" })
-		);
+		return outcomeOf(error) ?? { status: "failed" };
 	}
 }

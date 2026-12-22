@@ -197,7 +197,7 @@ Every adapter answers one outcome: `done` with the result, `decision` (nothing a
 `refused` with a reason (`unauthenticated`, `unknown`, `missing`, `forbidden`, `invalid` with
 field issues, `stale`, `limited`, `refused`), `failed` (nothing applied), `applied` (the
 mutation committed but its result cannot be disclosed) and `unknown` (a mutation may have
-applied). A handler refuses with `throw refuse(message, { reason, issues })`. A client call
+applied; the client answers it itself when a mutation's request gets no reply). A handler refuses with `throw refuse(message, { reason, issues })`. A client call
 resolves `done` and throws an `OutcomeError` carrying the rest; `outcomeOf(error)` reads it.
 
 ## Streams

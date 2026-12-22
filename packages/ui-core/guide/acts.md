@@ -39,6 +39,9 @@ proves:
 | `unknown`, or a reply that was lost | "This may have gone through. Check before trying again." (`words.actUnknown`) | only a mutation that declares `repeatable` |
 | `failed` | "That didn't go through." | yes, unless it never left (`Unreached`) |
 
+An `onAct` callback that sends an operation's mutation, a switch, a picker or an edit reads its
+outcome in the same words, with no Retry.
+
 Retry ends the line (or the failed toast) and attempts the same act again, asking its
 `confirm` again, and only while the act stands as it failed: the same label, mutation, input,
 confirmation and route, and not blocked. Any change withdraws it. An `onAct` callback's rejection is

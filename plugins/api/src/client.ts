@@ -12,18 +12,22 @@ export type { CallContext, RouterClient } from "./types.ts";
 /** What a client call throws when an operation did not answer `done`: the outcome itself, so a caller tells a refusal (nothing applied) from an applied change whose result is unavailable, a failure and an unknown outcome. */
 export class OutcomeError extends Error {
 	readonly outcome: Exclude<Outcome, { status: "done" }>;
-	constructor(outcome: Exclude<Outcome, { status: "done" }>) {
+	constructor(
+		outcome: Exclude<Outcome, { status: "done" }>,
+		options?: ErrorOptions,
+	) {
 		super(
 			outcome.status === "refused"
 				? outcome.refusal.message
 				: `The operation answered ${outcome.status}`,
+			options,
 		);
 		this.name = "OutcomeError";
 		this.outcome = outcome;
 	}
 }
 
-/** The outcome a call threw, or null when it threw before reaching the server (no connection, an aborted request), which leaves a mutation unknown. */
+/** The outcome a call threw, or null when a query's request got no answer (no connection, an aborted request). A mutation's always has one: with no answer it is `unknown`. */
 export function outcomeOf(
 	error: unknown,
 ): Exclude<Outcome, { status: "done" }> | null {
@@ -97,7 +101,7 @@ async function opened(
 	throw new OutcomeError(outcome);
 }
 
-/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome. A stream's call resolves once the server opened it, with an iterator of its chunks that throws an `OutcomeError` when the stream ends on any outcome but `done`; aborting the call's signal or calling `return()` stops it. A mutation is sent under the submission id its call's `context.submission` names, so every retry of one logical submission carries the same id; a call that names none is its own submission. */
+/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome; a mutation whose request got no answer throws `unknown`, since it may have applied. A stream's call resolves once the server opened it, with an iterator of its chunks that throws an `OutcomeError` when the stream ends on any outcome but `done`; aborting the call's signal or calling `return()` stops it. A mutation is sent under the submission id its call's `context.submission` names, so every retry of one logical submission carries the same id; a call that names none is its own submission. */
 export function createClient<TRouter>(
 	config: ClientConfig,
 ): RouterClient<TRouter> {
@@ -132,7 +136,10 @@ export function createClient<TRouter>(
 		},
 		interceptors: [
 			async ({ next, path, context }) => {
-				const answer = await next();
+				const answer = await next().catch((cause: unknown) => {
+					if (describe(path)?.kind !== "mutation") throw cause;
+					throw new OutcomeError({ status: "unknown" }, { cause });
+				});
 				if (describe(path)?.stream) {
 					return opened(answer as AsyncIteratorObject<unknown, unknown, void>);
 				}
