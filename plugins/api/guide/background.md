@@ -64,7 +64,7 @@ The second argument is `JobContext`, the context an operation gets without its r
 `env`, `executionCtx` (`waitUntil`), `_devMode` and whatever the plugins provide: `db`, the
 `auth` runtime, `tenancy`. It has no `httpRequest`, `reqHeaders` or `resHeaders`, and no user or
 session, because nothing called the job as someone. Check what the job may do in the job, not in
-a scope: a job reads and writes the whole database. No plugin `fetch` and no middleware run for
+a scope: a job reads and writes the whole database. No plugin `serve` and no middleware run for
 it, and the env checks run first, so a worker missing a var fails the batch the way it fails a
 request. A node service gets the same context from `jobContext()`, built afresh on each call.
 

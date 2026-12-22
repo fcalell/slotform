@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { defineService } from "@slotform/node/server";
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import { readOnly } from "../read-only.ts";
 import { closeClients, createClient } from "../sqlite/client.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
 
@@ -27,6 +28,7 @@ export default function dbRuntime<
 		context(env) {
 			return { db: createClient(file(env), schema) };
 		},
+		reading: ({ db }) => ({ db: readOnly(db) }),
 	};
 }
 

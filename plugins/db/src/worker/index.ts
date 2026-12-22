@@ -1,6 +1,7 @@
 import type { RuntimePlugin } from "@slotform/cli/runtime";
 import type { AnyD1Database, DrizzleD1Database } from "drizzle-orm/d1";
 import { createClient } from "../d1/client.ts";
+import { readOnly } from "../read-only.ts";
 
 export default function dbRuntime<
 	TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -24,5 +25,6 @@ export default function dbRuntime<
 		context(env) {
 			return { db: createClient(binding(env) as AnyD1Database, schema) };
 		},
+		reading: ({ db }) => ({ db: readOnly(db) }),
 	};
 }

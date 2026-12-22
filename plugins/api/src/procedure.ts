@@ -73,6 +73,8 @@ interface BaseOptions<TEntity extends string = string> {
 	/** A mutation's input field carrying the revision of its one `records` target that the caller read: before the handler runs, the policy's `revision` reads the target's current one and a mismatch refuses as `conflict`. */
 	revisionField?: string;
 	repeatable?: true;
+	/** A mutation that finishes or withdraws work already begun: a client from before a release still reaches it, and its input is validated as it is now. */
+	settles?: true;
 	lifetime?: DeclaredLifetime;
 	stream?: true;
 }
@@ -442,6 +444,7 @@ export interface OperationDefinition {
 	readonly paging: Paging | null;
 	readonly stream: boolean;
 	readonly repeatable: boolean;
+	readonly settles: boolean;
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
 	readonly records: Readonly<Record<string, string>>;
@@ -842,6 +845,11 @@ function kindProblems(
 				"a query declares `repeatable`, which only a mutation carries: drop it",
 			);
 		}
+		if (opts.settles) {
+			problems.push(
+				"a query declares `settles`, which only a mutation carries: drop it",
+			);
+		}
 		const lifetime = opts.lifetime;
 		if (
 			typeof lifetime === "object" &&
@@ -926,6 +934,7 @@ function createBuilder(
 			paging: declared.paging,
 			stream: declared.opts.stream === true,
 			repeatable: declared.opts.repeatable === true,
+			settles: declared.opts.settles === true,
 			reads: declared.opts.reads ?? [],
 			writes: declared.opts.writes ?? [],
 			records: Object.fromEntries(

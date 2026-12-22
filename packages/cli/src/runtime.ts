@@ -9,10 +9,16 @@ export interface RuntimePlugin<
 	validateEnv?(env: unknown): void;
 	readiness?(): readonly string[];
 	context(env: unknown, upstream: TDeps): TProvides | Promise<TProvides>;
+	/** What a query's handler gets in place of this plugin's part of the context, so that it cannot write. */
+	reading?(provided: TProvides): Partial<TProvides>;
 	routes?(operations: unknown): TRoutes;
-	fetch?(
-		request: Request,
-		env: unknown,
-		upstream: TDeps & TProvides,
-	): Response | null | undefined | Promise<Response | null | undefined>;
+	/** The requests this plugin answers itself: each path under `paths`, after the app's middleware. Two plugins never serve one path. */
+	serve?: {
+		readonly paths: readonly string[];
+		fetch(
+			request: Request,
+			env: unknown,
+			upstream: TDeps & TProvides,
+		): Response | Promise<Response>;
+	};
 }

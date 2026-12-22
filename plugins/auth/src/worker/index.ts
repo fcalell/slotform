@@ -873,27 +873,21 @@ export default function authRuntime<TOptions extends AuthRuntimeInput>(
 			} & TenancyContext<TOptions> &
 				OAuthContext<TOptions>;
 		},
-		async fetch(request, _env, upstream) {
-			const url = new URL(request.url);
-			const served =
-				url.pathname === AUTH_PREFIX ||
-				url.pathname.startsWith(`${AUTH_PREFIX}/`) ||
-				(options.mcp &&
-					OAUTH_DISCOVERY_PREFIXES.some(
-						(prefix) =>
-							url.pathname === prefix || url.pathname.startsWith(`${prefix}/`),
-					));
-			if (!served) return null;
-			const u = upstream as {
-				auth: AuthInstance<TOptions>;
-				_rateLimiter?: AuthRateLimiter;
-				_devMode?: boolean;
-			};
-			if (!u._devMode) {
-				const denied = await checkRateLimit(request, url, u._rateLimiter);
-				if (denied) return denied;
-			}
-			return u.auth.handler(request);
+		serve: {
+			paths: [AUTH_PREFIX, ...(options.mcp ? OAUTH_DISCOVERY_PREFIXES : [])],
+			async fetch(request, _env, upstream) {
+				const url = new URL(request.url);
+				const u = upstream as {
+					auth: AuthInstance<TOptions>;
+					_rateLimiter?: AuthRateLimiter;
+					_devMode?: boolean;
+				};
+				if (!u._devMode) {
+					const denied = await checkRateLimit(request, url, u._rateLimiter);
+					if (denied) return denied;
+				}
+				return u.auth.handler(request);
+			},
 		},
 	};
 }

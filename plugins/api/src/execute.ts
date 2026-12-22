@@ -238,6 +238,9 @@ export function createExecutor(
 	catalog: Catalog,
 	policy: OperationPolicy | null,
 	provided: ProvidedOperations | null = null,
+	reading: (context: Record<string, unknown>) => Record<string, unknown> = (
+		context,
+	) => context,
 ): Executor {
 	const policyDecision = policy?.decision ?? null;
 	const descriptors = new WeakMap<
@@ -368,7 +371,11 @@ export function createExecutor(
 		const expected = described(definition)?.revision ?? null;
 		const given = request.revision ?? null;
 		const mustMatch = definition.kind === "mutation" && via === "client";
-		if ((given !== null || mustMatch) && given !== expected) {
+		if (
+			(given !== null || mustMatch) &&
+			given !== expected &&
+			!definition.settles
+		) {
 			return {
 				outcome: refusal(
 					"stale",
@@ -509,7 +516,7 @@ export function createExecutor(
 		try {
 			value = await definition.handler({
 				input,
-				context,
+				context: definition.kind === "query" ? reading(context) : context,
 				submission: request.submission ?? null,
 				decide,
 			});
@@ -587,7 +594,7 @@ export function createExecutor(
 			try {
 				chunks = definition.handler({
 					input,
-					context,
+					context: definition.kind === "query" ? reading(context) : context,
 					submission: null,
 					decide,
 					signal: controller.signal,

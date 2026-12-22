@@ -242,6 +242,30 @@ function isDevMode(env: unknown): boolean {
 	);
 }
 
+function servedPaths(
+	entries: readonly PluginEntry[],
+	rpcPrefix: string,
+): Array<{ path: string; serve: NonNullable<RuntimePlugin["serve"]> }> {
+	const owners = new Map([[rpcPrefix, "the app's operations"]]);
+	return entries.flatMap(({ plugin }) => {
+		const { serve } = plugin;
+		if (!serve) return [];
+		return serve.paths.map((path) => {
+			for (const [taken, owner] of owners)
+				if (
+					path === taken ||
+					path.startsWith(`${taken}/`) ||
+					taken.startsWith(`${path}/`)
+				)
+					throw new Error(
+						`createWorker: the "${plugin.name}" plugin serves ${path}, which overlaps ${taken}, served by ${owner}.`,
+					);
+			owners.set(path, `the "${plugin.name}" plugin`);
+			return { path, serve };
+		});
+	});
+}
+
 function assertEnvChecks(checks: EnvCheckSpec[], env: unknown): void {
 	const e = env as Record<string, unknown> | null | undefined;
 	const devMode = isDevMode(env);
@@ -392,10 +416,18 @@ function createAppBuilder<
 				{ owner: "the app's routes", routes: consumerRoutes ?? {} },
 			]);
 
+			const served = servedPaths(pluginEntries, rpcPrefix);
+
 			const executor: Executor = createExecutor(
 				catalogOf(fullRouter),
 				(mount?.policy as OperationPolicy | undefined) ?? null,
 				mount?.provided ?? null,
+				(context) => {
+					const ctx = { ...context };
+					for (const { plugin } of pluginEntries)
+						Object.assign(ctx, plugin.reading?.(ctx));
+					return ctx;
+				},
 			);
 
 			const mcp = mount?.mcp
@@ -538,13 +570,6 @@ function createAppBuilder<
 					credential: credentialOf(request.headers, env, isDevMode(env)),
 				});
 
-				for (const entry of pluginEntries) {
-					const fetchFn = entry.plugin.fetch;
-					if (typeof fetchFn !== "function") continue;
-					const claimed = await fetchFn(request, env, ctx);
-					if (claimed) return claimed;
-				}
-
 				c.set(ORIGINS_VAR, effectiveOrigins(env));
 				c.set("__slotformCtx", ctx);
 				await next();
@@ -554,6 +579,13 @@ function createAppBuilder<
 				if (isMiddlewareEntry(entry) && entry.afterContext) {
 					app.use("*", entry.middleware);
 				}
+			}
+
+			for (const { path, serve } of served) {
+				const answer = (c: Context) =>
+					serve.fetch(c.req.raw, c.env, c.get("__slotformCtx"));
+				app.all(path, answer);
+				app.all(`${path}/*`, answer);
 			}
 
 			app.on(["GET", "POST"], `${rpcPrefix}/*`, async (c) => {
