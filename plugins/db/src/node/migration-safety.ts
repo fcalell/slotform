@@ -34,6 +34,32 @@ export function committedDrops(
 	return drops;
 }
 
+/** Why the pending migrations may not run under the release now live: together they add a shape and drop one, so no release between them moved the live code off what is dropped. Null on a database that has run none, and for a change that only adds or only drops. */
+export function formatUnsafeRollout(
+	cwd: string,
+	options: DbSettings,
+	applied: number,
+): string | null {
+	const dir = migrationsDir(cwd, options);
+	const entries = readJournal(dir) ?? [];
+	const live = entries[applied - 1];
+	const last = entries.at(-1);
+	if (!live || !last) return null;
+	const before = readSnapshot(dir, live);
+	const after = readSnapshot(dir, last);
+	const dropped = dropLines(schemaDrops(before, after));
+	const added = dropLines(schemaDrops(after, before)).map((line) =>
+		line.replace(/^drops/, "adds"),
+	);
+	if (dropped.length === 0 || added.length === 0) return null;
+	return [
+		"The pending migrations add a shape and drop another in one deploy, while the worker now live still serves and may use what they drop:",
+		...[...added, ...dropped].map((line) => `  - ${line}`),
+		"",
+		"Deploy what they add first, with the code that writes both; drop the old shape in a later deploy, once no live code uses it (the guide's `destructive-change` page).",
+	].join("\n");
+}
+
 export function formatIncompleteSet(
 	cwd: string,
 	options: DbSettings,

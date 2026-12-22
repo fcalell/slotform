@@ -22,7 +22,11 @@ import { coalesce } from "./node/coalesce.ts";
 import { assertDeployableDatabaseId, createD1Database } from "./node/d1.ts";
 import { remotePending } from "./node/d1-history.ts";
 import { DB_KIT_DIR, migrationFiles, migrationsDir } from "./node/layout.ts";
-import { committedDrops, MIGRATION_CHECKS } from "./node/migration-safety.ts";
+import {
+	committedDrops,
+	formatUnsafeRollout,
+	MIGRATION_CHECKS,
+} from "./node/migration-safety.ts";
 import {
 	applyMigrationsLocal,
 	applyMigrationsRemote,
@@ -738,6 +742,13 @@ export const db = plugin("db", {
 										ctx.env,
 									);
 									if (pending.length === 0) return undefined;
+									const unsafe = formatUnsafeRollout(
+										ctx.cwd,
+										current,
+										applied.length,
+									);
+									if (unsafe)
+										throw new SlotformError(unsafe, "DB_UNSAFE_ROLLOUT");
 									const drops = committedDrops(ctx.cwd, current);
 									return {
 										description: `The deployed database has run ${applied.length} migration(s); these ${pending.length} apply before the worker deploys`,

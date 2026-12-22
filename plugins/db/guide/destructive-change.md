@@ -48,6 +48,9 @@ drops and asks before writing it; approve it only now.
 
 **Check:** `slotform db check` passes; commit and deploy.
 
+A `slotform deploy` on d1 refuses pending migrations that add one shape and drop another together: the worker
+now live serves until the new one is up, and no release between them moved it off the old shape.
+
 ## Offline on one server
 
 A node app whose only server stops for the change (the boot runner applies migrations before the
