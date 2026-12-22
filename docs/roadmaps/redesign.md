@@ -2,7 +2,7 @@
 
 **Scope.** Make the supported path the easiest one for an agent to discover, implement and verify. Keep the product decisions visible to a human. The review covers the framework, generated clients, showcase and integration with real consumers. It does not specify Stead's authorization model or ship a new API.
 
-**Integrated review. Implementation paused.** Judge the framework independently of any one application. The [component checklist](../discovery/redesign/components.md), [integration inventory](../discovery/redesign/integration.md) and [engineering investigation](../discovery/redesign/engineering.md) distinguish source evidence from open verification. Partial local action changes are neither migration nor release.
+**Built, not published.** Stead's `docs/roadmaps/redesign/remaining.md` lists the open evidence. Judge the framework independently of any one application. The [component checklist](../discovery/redesign/components.md), [integration inventory](../discovery/redesign/integration.md) and [engineering investigation](../discovery/redesign/engineering.md) distinguish source evidence from open verification.
 
 ## Intended experience
 
