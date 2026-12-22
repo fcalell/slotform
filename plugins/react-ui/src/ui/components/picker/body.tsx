@@ -56,6 +56,7 @@ import { textStrong } from "@slotform/ui-core/roster/text";
 import { VIRTUAL_FROM } from "@slotform/ui-core/window";
 import {
 	type ComponentProps,
+	type KeyboardEvent,
 	memo,
 	type ReactElement,
 	type ReactNode,
@@ -676,6 +677,12 @@ function PickCombobox<V extends string | null>(
 		if (!next) typing.current = false;
 		props.setOpen(next);
 	};
+	const closeOnEscape = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+		event.preventDefault();
+		event.stopPropagation();
+		setOpen(false);
+	};
 	const search = (
 		<div className={props.raised ? SEARCH_REGION : SEARCH_INLINE}>
 			<div className={cn(field({}), FIELD_GLYPH, SEARCH)}>
@@ -787,10 +794,14 @@ function PickCombobox<V extends string | null>(
 		>
 			{held
 				? createPortal(
-						<>
+						<fieldset
+							aria-label={props.label}
+							className="contents"
+							onKeyDown={closeOnEscape}
+						>
 							{props.searching ? search : null}
 							{options}
-						</>,
+						</fieldset>,
 						held,
 					)
 				: null}
