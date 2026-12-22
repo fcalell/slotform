@@ -14,9 +14,12 @@ export default function dbRuntime<
 	return {
 		name: "db",
 		validateEnv(env: unknown) {
-			if (!binding(env)) {
-				throw new Error(`Missing binding: ${options.binding}`);
-			}
+			const bound = binding(env);
+			if (!bound) throw new Error(`Missing binding: ${options.binding}`);
+			if (typeof (bound as Partial<AnyD1Database>).prepare !== "function")
+				throw new Error(
+					`The binding ${options.binding} is not a D1 database; name the d1_databases entry of wrangler.toml as db's \`binding\`.`,
+				);
 		},
 		context(env) {
 			return { db: createClient(binding(env) as AnyD1Database, schema) };

@@ -296,7 +296,10 @@ export const node = plugin("node", {
 
 		cliSlots.buildSteps.contribute(async (ctx) => {
 			const source = await ctx.resolve(self.slots.serverBundleSource);
-			if (source === null) return undefined;
+			if (source === null)
+				throw new Error(
+					"Node has nothing to run: configure api() with a server, vite() for a client, or add a service under src/server/services.",
+				);
 			const { staticRoot } = await webOf(ctx);
 			const copies = (await ctx.resolve(self.slots.bootEntries)).flatMap(
 				(entry) => entry.copy ?? [],

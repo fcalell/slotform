@@ -23,6 +23,7 @@ import {
 	customMain,
 	escapeDevVarValue,
 	sanitizeWranglerName,
+	unboundIn,
 	wranglerEnvironments,
 } from "./node/codegen.ts";
 import { assertEnvName, declaresDevVar } from "./node/dev-vars.ts";
@@ -401,17 +402,20 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		cliSlots.deployChecks.contribute(async (ctx) => {
-			const declared = wranglerEnvironments(
-				await ctx.resolve(self.slots.wranglerToml),
-			);
+			const wrangler = await ctx.resolve(self.slots.wranglerToml);
+			const declared = wranglerEnvironments(wrangler);
 			return {
 				plugin: "cloudflare",
 				review: async (target) => {
-					if (
-						target.environment === null ||
-						declared.includes(target.environment)
-					)
-						return undefined;
+					if (target.environment === null) return undefined;
+					if (declared.includes(target.environment)) {
+						const unbound = unboundIn(wrangler, target.environment);
+						if (unbound.length === 0) return undefined;
+						throw new SlotformError(
+							`[env.${target.environment}] binds no ${unbound.join(", ")}, so nothing deploys: an environment inherits no store from the top level, and its Worker would run without them. Bind each under [[env.${target.environment}.*]] with that environment's own id.`,
+							"CLOUDFLARE_UNBOUND_ENVIRONMENT",
+						);
+					}
 					throw new SlotformError(
 						`wrangler.toml declares no [env.${target.environment}], so nothing deploys: wrangler would fall back to the production worker and its resources. Declare the environment${declared.length > 0 ? ` or deploy one of: ${declared.join(", ")}` : ""}.`,
 						"CLOUDFLARE_UNKNOWN_ENVIRONMENT",

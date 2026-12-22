@@ -790,6 +790,34 @@ export function wranglerEnvironments(wrangler: string): string[] {
 	return Object.keys(environments);
 }
 
+const STORES = ["d1_databases", "kv_namespaces", "r2_buckets"] as const;
+
+function bindingsOf(table: unknown): string[] {
+	if (typeof table !== "object" || table === null) return [];
+	return STORES.flatMap((store) => {
+		const entries: unknown = Reflect.get(table, store);
+		return (Array.isArray(entries) ? entries : []).flatMap((entry: unknown) =>
+			typeof entry === "object" &&
+			entry !== null &&
+			"binding" in entry &&
+			typeof entry.binding === "string"
+				? [entry.binding]
+				: [],
+		);
+	});
+}
+
+export function unboundIn(wrangler: string, environment: string): string[] {
+	const root = parseToml(wrangler);
+	const environments: unknown = root.env;
+	const own = bindingsOf(
+		typeof environments === "object" && environments !== null
+			? Reflect.get(environments, environment)
+			: undefined,
+	);
+	return bindingsOf(root).filter((name) => !own.includes(name));
+}
+
 function requiredSecrets(
 	existing: TomlValue | undefined,
 	declared: readonly string[],
