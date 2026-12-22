@@ -75,7 +75,7 @@ function canonical(root: string, path: string): string {
 	return rel.split(sep).join(posix.sep);
 }
 
-function readLedger(root: string): Ledger {
+export function readLedger(root: string): Ledger {
 	let raw: string;
 	try {
 		raw = readFileSync(join(root, OUTPUTS_FILE), "utf8");

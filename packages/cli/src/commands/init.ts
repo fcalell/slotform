@@ -189,7 +189,7 @@ export async function scaffold(
 		change.install(installRoot(dir, env), [join(dir, "package.json")], () =>
 			installSlotform(dir, env),
 		);
-		regenerateFresh(DEFAULT_CONFIG, dir, env);
+		change.generate(() => regenerateFresh(DEFAULT_CONFIG, dir, env));
 		formatWritten(dir, written, env);
 		change.commit();
 	} catch (error) {

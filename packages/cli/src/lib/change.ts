@@ -17,6 +17,7 @@ import { isErrno } from "./errno.ts";
 import { SlotformError } from "./errors.ts";
 import { GENERATED_DIR } from "./generated-dir.ts";
 import { LOCKFILE, pnpmInstall, WORKSPACE_YAML } from "./install.ts";
+import { OUTPUTS_FILE, readLedger } from "./outputs.ts";
 
 const journalSchema = z.object({
 	label: z.string(),
@@ -168,6 +169,12 @@ export class Change {
 		}
 	}
 
+	generate(run: () => void): void {
+		for (const path of [OUTPUTS_FILE, ...Object.keys(readLedger(this.root))])
+			this.track(join(this.root, path));
+		run();
+	}
+
 	settled = false;
 
 	commit(): void {
@@ -213,6 +220,14 @@ function restore(
 	env: NodeJS.ProcessEnv,
 ): string[] {
 	const left: string[] = [];
+	if (Object.hasOwn(journal.files, join(root, OUTPUTS_FILE)))
+		for (const [path, owned] of Object.entries(readLedger(root))) {
+			const file = join(root, path);
+			if (Object.hasOwn(journal.files, file)) continue;
+			const now = readBytes(file);
+			if (now !== null && sha256(now) === owned.sha256)
+				rmSync(file, { force: true });
+		}
 	for (const [path, entry] of Object.entries(journal.files)) {
 		const now = readBytes(path);
 		const ours =

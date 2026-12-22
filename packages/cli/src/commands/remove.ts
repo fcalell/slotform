@@ -230,7 +230,7 @@ export async function remove(
 		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 			installSlotform(cwd, env),
 		);
-		regenerateFresh(configPath, cwd, env);
+		change.generate(() => regenerateFresh(configPath, cwd, env));
 		change.commit();
 	} catch (error) {
 		throw change.abandon(error, env);

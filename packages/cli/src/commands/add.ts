@@ -147,7 +147,7 @@ export async function add(
 		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
 			installSlotform(cwd, env),
 		);
-		regenerateFresh(configPath, cwd, env);
+		change.generate(() => regenerateFresh(configPath, cwd, env));
 		change.commit();
 		outro(`Added ${selection.added.map((c) => c.plugin.label).join(", ")}`);
 	} catch (error) {
