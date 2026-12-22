@@ -51,7 +51,7 @@ const preview: Preview = {
 			}
 			if (shots)
 				await page.screenshot({
-					...(parameters.page ? {} : { element: canvasElement }),
+					...(parameters.page || drawn === 0 ? {} : { element: canvasElement }),
 					path: `${shots}/${String(parameters.shot)}-${inject("storyWidth")}.png`,
 				});
 		} finally {

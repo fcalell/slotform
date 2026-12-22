@@ -329,16 +329,18 @@ export const examples = {
 				const ticked =
 					firstTicked()?.closest("[data-key],tr,[role=row]")?.textContent ?? "";
 				const reading =
-					canvasElement.querySelectorAll("tr[aria-rowindex]")[30] ?? null;
+					canvasElement.querySelectorAll("tr[aria-rowindex]")[12] ?? null;
 				const subject =
 					reading?.querySelector("[data-row]")?.getAttribute("data-row") ?? "";
 				reading?.scrollIntoView({ block: "start" });
 				await nextFrame();
 				const offset = rowTop(subject);
 				expect(scrollY).toBeGreaterThan(0);
-				await userEvent.click(
-					canvas.getByRole("button", { name: "Narrow the region" }),
-				);
+				const narrow = canvas.getByRole("button", {
+					name: "Narrow the region",
+				});
+				narrow.focus({ preventScroll: true });
+				await userEvent.click(narrow);
 				await waitFor(() => expect(canvas.queryByRole("grid")).toBeNull());
 				await nextFrame();
 				expect(Math.abs(rowTop(subject) - offset)).toBeLessThan(2);

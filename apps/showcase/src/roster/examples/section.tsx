@@ -1,5 +1,6 @@
 import { type Row, Section } from "@slotform/react-ui/components/section";
 import type { State } from "@slotform/ui-core/roster";
+import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import { screen } from "storybook/test";
 import type { Examples } from "../example.ts";
 import { readIn } from "../reads.ts";
@@ -163,7 +164,9 @@ export const examples = {
 				await userEvent.click(
 					await canvas.findByRole("button", { name: "More Mei Tanaka" }),
 				);
-				await screen.findByRole("menu", { name: "More Mei Tanaka" });
+				await (innerWidth < BREAKPOINT_PX.tablet
+					? screen.findByRole("dialog", { name: "Mei Tanaka" })
+					: screen.findByRole("menu", { name: "More Mei Tanaka" }));
 			},
 		},
 	},
