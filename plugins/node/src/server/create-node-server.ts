@@ -281,6 +281,17 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 				c.header(name, value);
 			}
 		});
+		app.use("/assets/*", async (c, next) => {
+			await next();
+			if (c.res.ok)
+				c.header("Cache-Control", "public, max-age=31536000, immutable");
+		});
+		app.use("/assets/*", serveStatic({ root: staticRoot }));
+		app.all("/assets/*", (c) => c.notFound());
+		app.use("*", async (c, next) => {
+			await next();
+			c.header("Cache-Control", "no-cache");
+		});
 		app.use("*", serveStatic({ root: staticRoot }));
 		app.get("*", serveStatic({ path: `${staticRoot}/index.html` }));
 	}

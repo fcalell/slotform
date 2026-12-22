@@ -79,6 +79,13 @@ What a production process needs, by the plugin that declares it (a renamed var, 
 - Cloudflare bindings do not exist here: a feature backed by one (auth's rate limiters) skips
   itself.
 
+## Caching
+
+A file under `/assets/` carries its content's hash in its name, so it is kept for a year and never
+asked for again; one that is gone answers 404. Every other file, the page itself included, is
+checked with the server each time (`no-cache`), so a deploy shows at the next load. Keep a file of
+your own in `public/` outside `public/assets/`: its name does not change with its content.
+
 ## Framing
 
 The web client's files carry `frame-ancestors 'none'` and `X-Frame-Options: DENY`: a Slotform app is

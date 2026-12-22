@@ -21,6 +21,9 @@ PORT=8788 DB_FILE=/var/lib/my-app/app.sqlite AUTH_SECRET=… APP_URL=https://exa
   node dist/server/server.mjs
 ```
 
+- It answers only the app's origins and its bound address, 421 to any other Host
+  ([hosts](server.md#hosts-and-listeners)): to try it on this machine add `HOST=127.0.0.1` and open
+  `http://127.0.0.1:8788`.
 - It runs from any working directory and finds the client beside itself; a relative `DB_FILE` is
   relative to where it is started.
 - On the sqlite dialect it applies the committed migrations to `DB_FILE` before it listens (the
