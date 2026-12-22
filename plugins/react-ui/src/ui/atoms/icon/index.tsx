@@ -1,10 +1,11 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { IconName } from "@slotform/ui-core/descriptors";
 import { type IconFit, icon } from "@slotform/ui-core/roster/icon";
+import { createStore } from "@slotform/ui-core/store";
 import { ICON_STROKE, type IconStroke } from "@slotform/ui-core/tokens";
 import { Icon as Glyph, type LucideIconData } from "lucide-react";
 import files from "lucide-react/dynamicIconImports";
-import { useEffect, useReducer } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { Closed } from "../../lib/closed.ts";
 import { PAINT_BOX } from "../../lib/paint.tsx";
 
@@ -19,7 +20,7 @@ const FILES = new Map(
 	(Object.keys(files) as File[]).map((file) => [pascal(file), file]),
 );
 
-const drawn = new Map<IconName, LucideIconData>();
+const glyphs = createStore<ReadonlyMap<IconName, LucideIconData>>(new Map());
 const loading = new Map<IconName, Promise<void>>();
 
 function load(name: IconName): Promise<void> {
@@ -27,26 +28,26 @@ function load(name: IconName): Promise<void> {
 	if (!file) return Promise.reject(new Error(`no Lucide glyph ${name}`));
 	let pending = loading.get(name);
 	if (!pending) {
-		pending = files[file]().then((module) => {
-			drawn.set(name, (module as { __iconData: LucideIconData }).__iconData);
-		});
+		pending = files[file]().then(
+			(module) => {
+				const { __iconData } = module as { __iconData: LucideIconData };
+				glyphs.set(new Map(glyphs.get()).set(name, __iconData));
+			},
+			() => {
+				loading.delete(name);
+			},
+		);
 		loading.set(name, pending);
 	}
 	return pending;
 }
 
 function useGlyph(name: IconName): LucideIconData | undefined {
-	const [, loaded] = useReducer((count: number) => count + 1, 0);
-	const data = drawn.get(name);
+	const data = useSyncExternalStore(glyphs.subscribe, () =>
+		glyphs.get().get(name),
+	);
 	useEffect(() => {
-		if (drawn.has(name)) return;
-		let live = true;
-		load(name).then(() => {
-			if (live) loaded();
-		});
-		return () => {
-			live = false;
-		};
+		void load(name);
 	}, [name]);
 	return data;
 }
@@ -68,6 +69,7 @@ export function IconBase({
 		return (
 			<span
 				aria-hidden
+				data-fetching={painted ? undefined : ""}
 				className={cn(icon({ fit: fit ?? "body" }), GLYPH, PAINT_BOX)}
 			/>
 		);

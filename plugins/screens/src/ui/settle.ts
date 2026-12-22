@@ -18,6 +18,7 @@ async function settled(): Promise<void> {
 
 export const STABLE_FRAMES = 3;
 const MAX_FRAMES = 90;
+const FETCHING = "[data-fetching]";
 
 export const frame = () =>
 	new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -45,7 +46,7 @@ export async function settle(animations: boolean): Promise<void> {
 	for (let frames = 0; frames < MAX_FRAMES && held < STABLE_FRAMES; frames++) {
 		await frame();
 		const now = shape();
-		held = now === last ? held + 1 : 0;
+		held = now === last && !document.querySelector(FETCHING) ? held + 1 : 0;
 		last = now;
 	}
 	finishPaused();
