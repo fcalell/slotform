@@ -11,7 +11,7 @@ Every `Input` takes these, and `Picker` at its field fit, `PickerList`, `PickerS
 | `label` | the field's name, over the control (a switch at the end of its label's line); in a `Form` or a `Toolbar`, and on a `search` or a `Picker` at `bar`, the accessible name alone |
 | `description` | a sentence under the control |
 | `optional` | draws the word `optional` under the label |
-| `error` | the line in the description's place, a sentence, words or runs (`["No project at ", { code: "apps/billing" }, "."]`), so a machine name in it stands boxed in the mono; a refused save's reason stands there too until the next change |
+| `error` | the line under the control, the description staying under the label, a sentence, words or runs (`["No project at ", { code: "apps/billing" }, "."]`), so a machine name in it stands boxed in the mono; a refused save's reason stands there too until the next change |
 
 ## Button
 

@@ -16,6 +16,7 @@ import { useWords } from "@slotform/ui-core/react/words";
 import { endedSentence, paints } from "@slotform/ui-core/read";
 import { CODE_NAME } from "@slotform/ui-core/roster/code";
 import {
+	DEFINITION_ABSENT,
 	DEFINITION_ASIDE,
 	DEFINITION_ASIDE_LABEL,
 	DEFINITION_ASIDE_LINE,
@@ -23,9 +24,6 @@ import {
 	DEFINITION_LABEL,
 	DEFINITION_LINE,
 	DEFINITION_NAME,
-} from "@slotform/ui-core/roster/form-field";
-import {
-	DEFINITION_ABSENT,
 	ROW_ACTS,
 	ROW_BOX,
 	ROW_CURRENT_BAR,

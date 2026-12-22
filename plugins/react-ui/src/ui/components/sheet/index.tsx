@@ -34,7 +34,7 @@ interface SheetBody extends Closed {
 }
 
 interface FormSheet<P extends Mutation> extends SheetBody {
-	/** A form the body ends with, a `Form`'s props (its procedure, its fields): its rows flush on the sheet after the body's parts, its bar stuck to the body's foot; the sheet asks "Discard your edit?" when it closes while the form stands edited (Escape, a press outside, the close act, Cancel) and when the page is left under it, and the viewer's edits are dropped as it opens again. */
+	/** A form the body ends with, a `Form`'s props (its procedure, its fields): its rows flush on the sheet after the body's parts, its bar stuck to the body's foot; the sheet asks "Discard your edit?" when it closes while the form stands edited (Escape, a press outside, the close act, Cancel) and when the page is left under it, and the viewer's edits are dropped as it closes. */
 	form?: FormProps<P>;
 	/** The acknowledgement that closes the sheet (`{ label }` alone), in its foot. */
 	submit?: Acknowledge;

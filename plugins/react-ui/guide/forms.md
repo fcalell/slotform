@@ -27,9 +27,10 @@ A `Form` (`components/form`) takes the procedure it submits and the labels of th
 | `groups` | `{ title, description?, fields, values?, empty? }[]` in place of `fields`: the fields under bands. A group's `values` are its fields' first values in place of the form's, and a selection of them is the group's own read: its fields paint while it waits, its failure or a missing record stands in their place, and `empty` is the sentence when it is empty, while the other groups and the bar stand |
 | `values` | the fields' first values, for a form about a record: a selection paints the controls until its read lands and is the form's `read` unless one is given |
 | `read`, `empty` | the form's frame read and its empty sentence |
-| `onDone` | hears the output and the input it sent once the procedure resolves; a promise it returns keeps the submit pending, and the fields as sent, until it settles. Then, where the form stays (on a page, its submit going nowhere), the fields go back to `values`, and a sheet drops its edits as it opens again |
+| `onDone` | hears the output and the input it sent once the procedure resolves; a promise it returns keeps the submit pending, and the fields as sent, until it settles. Then, where the form stays (on a page, its submit going nowhere), the fields go back to `values`, and a sheet drops its edits as it closes. An `onDone` that fails never reads as a failed send: the fields go back to `values`, so the same answers are not sent twice, and a toast says the result couldn't be shown |
 | `after` | a function of the input the fields make now (`given` and each field that holds a value, as the procedure would take it): the node it returns stands after the fields at the card inset, so a live preview of what the form would send (a bulk edit's before and after) is right with the first values, follows every change and starts over when a sheet reopens, and no screen holds the input in state |
 | `can` | the ability the caller needs, `[action, subject]` (`can={["create", "request"]}`), asked in the organization of the route's scope: a caller who may not has the fields disabled and the submit blocked with the word `denied`, and the form paints, inert, until the ability's read lands |
+| `locked` | the form cannot be changed and this is the reason ("Only owners change workspace settings."), said once over its fields: every field reads as its value in words and the form has no submit |
 | `submit` | `{ label, done, to, destructive }`: the bar's filled act's words (default "Save"), its toast, its route, and `destructive` for a form that rejects, abandons or closes something |
 | `acts` | the other acts standing in the bar before the submit (a Cancel, a destructive Decline with `confirm`), each an act of any bar ([acts](./acts.md#actionbar)); a `Gate`'s form passes them through |
 | `commit` | `"submit"` (the default) or `"field"`: each field sends `given` and its own key as the viewer commits it, and the form draws no bar (`node_modules/@slotform/ui-core/guide/forms.md#a-settings-page-commits-by-field`); with `acts` they stand in a bar of their own under the fields, the last of them filled |
@@ -38,13 +39,14 @@ A `Form` (`components/form`) takes the procedure it submits and the labels of th
 
 | Prop | Is |
 | --- | --- |
-| `label` | the field's name over its control, a short phrase; a label that is a question ("By when?") is its own blocked reason |
-| `description` | a sentence under the control, a constant or a selection |
+| `label` | the field's name over its control, a short phrase; a label that is a question ("By when?") is its own line when it is unanswered |
+| `description` | a sentence under the label, which stays when an error shows under the control, a constant or a selection |
 | `control` | what the schema cannot say: `mono`, `prose`, `source`, `code`, `secret`, `date`, `list`, `segments`, `lines`, `json`, `file` ([the schema decides](#the-schema-decides-the-control)); the other props a field takes follow it, as the type says: `list` and `segments` take `options` only as a list at hand, `file` alone takes `accept` (required) and `name`, and a file field takes no `options` |
 | `options` | the choices of a field the schema does not list (a read of records), or the labels of an enum's members: a list, a selection, or a function of the draft, `(draft) => options`, which narrows them by the fields before it as the draft changes and may answer a read, so the pick paints while it waits (a `list` or `segments` field takes only the list); each form is flat or `{ label, options }[]` groups, each under its label; an option's `value` is the value the field sends (a string, a number, an object), and a chosen value no longer among them is cleared |
 | `when` | `(draft) => boolean`, over the input the fields before it make: while it is false the field is not drawn, blocks nothing and is not sent; what it held stands again once it is back on |
 | `empty` | what a pick reads while it holds nothing: an optional pick's empty choice (default "None"), a required pick's placeholder (default "Choose"); say what empty means where "None" would mislead ("Any status") |
-| `locked` | the field stands inert with this reason under it, as a row's `lock` does |
+| `locked` | the field reads as its value in words, with this reason under its label |
+| `budget` | on a `prose` or `source` field: the words it should keep within, counted in its box; the server refuses past it |
 | `accept` | on a `file` field, required: the MIME types, families and extensions it takes |
 | `name` | on a `file` field: the input's string key that receives the picked file's name, for an input of `{ file, fileName }`; a key the input lacks throws naming the field |
 
@@ -62,11 +64,11 @@ A `Form` (`components/form`) takes the procedure it submits and the labels of th
 | an object, a list of objects, or any value with `control: "json"` | a mono text area (`Input kind="prose" source`) holding the JSON text, parsed when the form commits (the submit, or the field's commit); a parse error stands as the field's issue, the parser's message and position; the parsed value is sent; `values` pretty-prints with two-space indent; empty sends `null` where nullable, else the key absent where optional (a required field has nothing to send) |
 | a date (`date-time`) | a date line (`Input kind="date"`), sent as a `Date` |
 | a string with `control: "file"` | a file pick (`Input kind="file"`) over the `accept` the field gives (JSON Schema has no form for it); the picked file is read into the string, as text, or as base64 where the schema entry is `contentEncoding: "base64"` (a `z.base64()`); `name: "fileName"` names the input's string key that receives the picked file's name |
-| optional | the pick offers an empty choice; the field left empty is not sent (`null` where nullable), a pick committed empty by field included; in a submit form the word `optional` stands under its label, on a second line of the label column, in the meta ink; a form that commits by field marks no field, optional or required |
+| optional | the pick offers an empty choice; the field left empty is not sent (`null` where nullable), a pick committed empty by field included; in a submit form the word `optional` stands after its label, in the meta ink; a form that commits by field marks no field, optional or required |
 | a pick or a switch with a schema `default` (zod `.default()`) | always holds a value, so it is required: it starts on the default, offers no empty choice and carries no `optional` word; only a truly optional or nullable field says `optional` |
 | a pick | its trigger is named "label, shown", what it shows being its value, or an empty box's hint (WCAG 2.5.3: the name holds the words the trigger shows, so axe's label-content-name-mismatch passes); one that shows its label alone, or nothing but its chips, is named by its label |
 | a pick whose options read failed or is missing | the sentence and Retry stand on one control-high line in the value column, in the trigger's place and level with the label, never a blank trigger with the line under it |
-| required | the submit stays blocked while the field is empty, its reason naming the field by its label ("Give the project directory.", "Pick the region."), the words `giveField` and `pickField`; a value of the wrong type (a number that is not one, a date no calendar has) blocks it the same way, "Check the retry limit." (`checkField`) |
+| required | a press of the submit while the field is empty shows "Give the project directory." or "Pick the region." under it (the words `giveField` and `pickField`), naming the field by its label; a value of the wrong type (a number that is not one, a date no calendar has) shows "Check the retry limit." (`checkField`) |
 
 A shape no control draws (an object or a list of objects without `json` or `options`, a list of anything but an enum without `lines`, a union of anything but objects or values) throws naming the key, as does a `lines` or `json` hint the schema does not fit.
 
@@ -79,7 +81,7 @@ A procedure whose input is a union of objects told apart by one key (`z.discrimi
 - a key only some members have stands only while the pick holds one of theirs: off, it is not drawn, blocks nothing and is not sent, as a false `when`, and its own `when` holds besides;
 - the picking key stands before the keys it switches, else the form throws naming the key that stands before it; given in `given` instead, it switches them from the start.
 
-`fields` takes every member's keys, and a `when` or an `options` function reads a draft of every member's keys; `values` and `given` are partial inputs of the union, and `onDone` hears the procedure's own input and output.
+`fields` takes every member's keys, and a `when` or an `options` function reads a draft of every member's keys; `values` and `given` are partial inputs of the union, and `onDone` hears the procedure's own input and output. With the telling key in `given`, only that member's required keys need a field or a given value.
 
 ```tsx
 <Form
@@ -96,7 +98,7 @@ A procedure whose input is a union of objects told apart by one key (`z.discrimi
 A union with no such key throws "Form: <path> is a union with no key that tells its members apart".
 ## Change marks
 
-A field whose value differs from its first draws its change mark at its value line's start: `added` where it was empty and holds a value, `removed` where it held one and is empty (a switch's off is its empty), `changed` otherwise. The mark follows the same by-value edit the leave asks about, so a value put back drops it; the app passes nothing.
+A field of a form about a record (one given `values`) whose value differs from its first draws its change mark after its label: `added` where it was empty and holds a value, `removed` where it held one and is empty (a switch's off is its empty), `changed` otherwise. A form that makes something new marks nothing. The mark follows the same by-value edit the leave asks about, so a value put back drops it; the app passes nothing.
 
 ## Fields outside a `Form`
 
@@ -104,4 +106,4 @@ Fields no procedure's input can draw (a step read before the next, a value the s
 
 ## The bar
 
-A `Form`'s submit is always the bar's filled act, and a `Form` has no quiet form of it. The bar is an `ActionBar` the form draws itself ([acts](./acts.md#actionbar)). A submit that waits for a change is the blocked submit (`blocked`, a reason the viewer can act on). Pressing it puts that reason under the field it names and moves focus there.
+A `Form`'s submit is always the bar's filled act, and a `Form` has no quiet form of it. The bar is an `ActionBar` the form draws itself ([acts](./acts.md#actionbar)). The submit stays pressable whatever the fields hold, and is blocked only for a caller who may not send it (`can`). A press with an answer missing or wrong sends nothing, marks every such field and moves focus to the first; the line under the acts counts the fields that stand with an error ("2 answers need attention.").

@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { ChipFamily } from "../tokens.ts";
-import { ANSWER, matrix, ROW_WASH } from "./shared.ts";
+import { ANSWER, matrix, ROW_WASH, SUBGRID } from "./shared.ts";
 
 const ROW = matrix({
 	base: `gap-gap px-pad py-gap rounded-row in-[.card-clips]:rounded-none ${ANSWER}`,
@@ -87,6 +87,22 @@ export const BADGE_RING =
 	"size-[calc(2*var(--spacing-badge))] shrink-0 items-center justify-center rounded-full border border-ink-meta";
 
 export const BADGE_RING_CENTRE = "size-badge rounded-full bg-ink-meta";
+
+export const DEFINITION_ASIDE =
+	"definitions-stacked:flex-row definitions-stacked:items-center";
+
+export const DEFINITION_ASIDE_LABEL = "min-w-min shrink-3";
+
+export const DEFINITION_ASIDE_LINE = "definitions-stacked:grow";
+
+export const DEFINITION_BOX = `min-h-control ${SUBGRID} gap-x-stack items-center definitions-stacked:flex definitions-stacked:flex-col definitions-stacked:items-stretch`;
+
+export const DEFINITION_LINE = "gap-gap";
+
+export const DEFINITION_LABEL = "flex";
+
+export const DEFINITION_NAME =
+	"text-ink-meta flex items-center min-h-line-body tabular-nums";
 
 export const DEFINITION_ABSENT = "text-ink-meta";
 

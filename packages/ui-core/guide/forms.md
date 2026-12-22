@@ -15,20 +15,31 @@ hand-drawn fields.
 
 A typed value the schema's own checks refuse (a string shorter or longer than its `.min` or `.max`,
 one not in its format (`z.email()`, `z.url()`, `z.uuid()` and the other formats), a number under its
-`.min`, over its `.max`, past its `.gt()`/`.lt()` or not whole for `.int()`) stands under its field
-as the field's issue ("Use at least 3 characters.", "This isn't in the form this field takes.") once
-the viewer leaves the field, and only then blocks the submit, so a value half typed is not called
-wrong. A press of the submit while such an issue waits unseen sends nothing and shows every field's.
-A `lines` or `json` field's issue waits the same. A `.regex()` is the server's to judge: the schema
-drops its flags.
+`.min`, over its `.max`, past its `.gt()`/`.lt()` or not whole for `.int()`) is the field's issue
+("Use at least 3 characters.", "This isn't in the form this field takes."), and so is a `lines` or
+`json` field's text that does not parse. A `.regex()` is the server's to judge: the schema drops its
+flags. A message the schema gives a check is the server's to say.
 
-A required field left empty has no issue of its own: the submit is blocked and names it ("Give the
-title."). A message the schema gives a check is the server's to say.
+## When an error shows and clears
+
+| Event | What the fields say |
+| --- | --- |
+| the viewer goes on to another field | the issue of the value just typed; a field left empty says nothing, and going on to an act shows nothing, so nothing moves under the press |
+| a press of the submit with a field missing or wrong | nothing is sent, every such field shows its line ("Give the title."), and the first takes focus |
+| the value becomes right, or wrong in another way | its line goes at once, and waits for the next of the two above |
+| a field changes | the server's refusal of it goes, and of any field its change gives another value |
+| the form is sent again | every refusal and the bar's failure go |
+| the send is done and the form stays | the values, the errors and the bar's line start over |
+| the send is done and what follows it (`onDone`, the reads it refreshes) fails | the same, so the same answers are not sent twice, and the viewer is told the result couldn't be shown |
+| the send is refused, fails or loses its reply | what the viewer typed stays |
+| the sheet closes | everything goes, a typed secret included |
+
+A form that commits by field keeps the same rules one field at a time: a refused value goes back to
+the saved one, its line standing until that field changes again.
 
 ## The server's refusal
 
-The server's refusal of a value (an `invalid` refusal: the input schema's, or a handler's `refuse(message, { issues })`) stands under its field until
-the field changes, once, and the first refused field in the form's order takes focus, scrolled into
+The server's refusal of a value (an `invalid` refusal: the input schema's, or a handler's `refuse(message, { issues })`) stands under its field, and the first refused field in the form's order takes focus, scrolled into
 view. Where every issue names a field the form shows, the bar draws none of them; an issue on a key
 the form does not show stands in the bar. The submit act is pending while the procedure runs, and any
 other rejection stands in the bar.
@@ -58,7 +69,7 @@ left.
 
 A form in a `Sheet` is the sheet's `form`, the same props, and a pane's `sheet` and an act's
 `ActSheet` take it too: its bar submits, `onDone` closes the sheet (an `ActSheet` closes itself), the sheet gives no
-`submit` of its own, and the viewer's edits are dropped as it opens again.
+`submit` of its own, and the viewer's edits are dropped as it closes.
 
 A `Gate`'s `form` takes the same props too, drawn after the step's body with its bar across the
 column. A `Gate` step that holds local state and submits nothing draws its controls as its

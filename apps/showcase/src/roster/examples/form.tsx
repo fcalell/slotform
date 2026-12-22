@@ -1,3 +1,4 @@
+import { OutcomeError } from "@slotform/api/client";
 import { Form } from "@slotform/react-ui/components/form";
 import type { Option } from "@slotform/ui-core/descriptors";
 import type { FieldOption, FieldOptionGroup } from "@slotform/ui-core/form";
@@ -110,6 +111,47 @@ const request = (act: typeof submit = submit) => (
 	/>
 );
 
+const answering = (
+	first: () => Promise<{ id: string }>,
+	then: () => Promise<{ id: string }>,
+): typeof submit => {
+	let answer = first;
+	const mutationFn = () => {
+		const answered = answer();
+		answer = then;
+		return answered;
+	};
+	return { ...submit, options: { ...submit.options, mutationFn } };
+};
+
+const taken = () =>
+	Promise.reject(
+		new OutcomeError({
+			status: "refused",
+			refusal: {
+				message: "That title is taken.",
+				reason: "conflict",
+				issues: [{ path: ["title"], message: "That title is taken." }],
+			},
+		}),
+	);
+
+const accepted = () => Promise.resolve({ id: "request-1" });
+
+const blank = (act: typeof submit, onDone?: () => unknown) => (
+	<Form
+		act={act}
+		given={{ workspaceId: "acme", kind: "change", urgent: false }}
+		fields={{
+			title: { label: "Title" },
+			seats: { label: "Seats", description: "Whole seats only." },
+			channels: { label: "Channels", control: "list" },
+		}}
+		submit={{ label: "Send request" }}
+		onDone={onDone}
+	/>
+);
+
 const OWNERS_ONLY = "Only owners change workspace settings.";
 
 const workspace = (state: State, locked?: string) => (
@@ -118,16 +160,16 @@ const workspace = (state: State, locked?: string) => (
 		commit="field"
 		values={readIn("form/workspace", state, WORKSPACE, WORKSPACE)}
 		submit={{ done: "Settings saved" }}
+		locked={locked}
 		fields={{
-			name: { label: "Workspace name", locked },
+			name: { label: "Workspace name" },
 			slug: {
 				label: "Workspace URL",
 				locked:
-					locked ??
 					"Only owners change the address: links already shared stop resolving.",
 			},
-			about: { label: "Description", control: "prose", locked },
-			region: { label: "Default region", options: REGIONS, locked },
+			about: { label: "Description", control: "prose" },
+			region: { label: "Default region", options: REGIONS },
 		}}
 	/>
 );
@@ -294,6 +336,95 @@ export const examples = {
 				await expect(
 					canvas.getByRole("button", { name: "Rename" }),
 				).toBeEnabled();
+			},
+		},
+	},
+	checks: {
+		error: {
+			render: () => blank(submit),
+			play: async ({ canvas, userEvent }) => {
+				const send = await canvas.findByRole("button", {
+					name: "Send request",
+				});
+				await userEvent.click(send);
+				const title = canvas.getByRole("textbox", { name: "Title" });
+				const seats = canvas.getByRole("textbox", { name: "Seats" });
+				await expect(title).toHaveFocus();
+				await canvas.findByText("2 answers need attention.");
+				await userEvent.type(title, "Raise the timeout");
+				await expect(canvas.queryByText("Give the title.")).toBeNull();
+				await canvas.findByText("1 answer needs attention.");
+				await userEvent.type(seats, "4.5");
+				await expect(canvas.queryByText("Use a whole number.")).toBeNull();
+				await userEvent.tab({ shift: true });
+				await canvas.findByText("Use a whole number.");
+				await userEvent.clear(seats);
+				await userEvent.type(seats, "4");
+				await expect(canvas.queryByText("Use a whole number.")).toBeNull();
+				await userEvent.type(seats, ".5");
+				await expect(canvas.queryByText("Use a whole number.")).toBeNull();
+				await userEvent.click(send);
+				await canvas.findByText("Use a whole number.");
+				await expect(seats).toHaveAccessibleDescription(/Whole seats only/);
+			},
+		},
+	},
+	refusals: {
+		error: {
+			render: () =>
+				blank(answering(taken, () => Promise.reject(new Error("down")))),
+			play: async ({ canvas, userEvent }) => {
+				const send = await canvas.findByRole("button", {
+					name: "Send request",
+				});
+				const title = canvas.getByRole("textbox", { name: "Title" });
+				await userEvent.type(title, "Raise the timeout");
+				await userEvent.type(
+					canvas.getByRole("textbox", { name: "Seats" }),
+					"4",
+				);
+				await userEvent.click(send);
+				await canvas.findByText("That title is taken.");
+				await waitFor(() => expect(title).toHaveFocus());
+				await userEvent.click(send);
+				await waitFor(() =>
+					expect(canvas.queryByText("That title is taken.")).toBeNull(),
+				);
+				await expect(title).toHaveValue("Raise the timeout");
+			},
+		},
+	},
+	savedOnce: {
+		rest: {
+			render: () =>
+				blank(answering(accepted, accepted), () =>
+					Promise.reject(new Error("later")),
+				),
+			play: async ({ canvas, userEvent }) => {
+				const title = await canvas.findByRole("textbox", { name: "Title" });
+				await userEvent.type(title, "Raise the timeout");
+				await userEvent.type(
+					canvas.getByRole("textbox", { name: "Seats" }),
+					"4",
+				);
+				await userEvent.click(
+					canvas.getByRole("button", { name: "Send request" }),
+				);
+				await waitFor(() => expect(title).toHaveValue(""), ANSWERED);
+				await expect(canvas.queryByText("Give the title.")).toBeNull();
+			},
+		},
+	},
+	several: {
+		rest: {
+			render: () => blank(submit),
+			play: async ({ canvas, userEvent }) => {
+				const email = await canvas.findByRole("checkbox", { name: "email" });
+				const slack = canvas.getByRole("checkbox", { name: "slack" });
+				await userEvent.click(email);
+				await userEvent.click(slack);
+				await expect(email).toBeChecked();
+				await expect(slack).toBeChecked();
 			},
 		},
 	},

@@ -103,31 +103,31 @@ function Bare({ props, label }: { props: InputProps; label: string }) {
 	}
 }
 
-/** A line of typing in its field, the label beside it, the field hosting its draft. Outside the package's exports. */
+/** A line of typing in its field, the label over it, the field hosting its draft. Outside the package's exports. */
 export function InputField({
 	field,
 	...input
 }: TextInputProps & { field: FieldFacts }) {
 	return (
-		<Field {...field} saved={input.value} layout="beside">
+		<Field {...field} saved={input.value} layout="line">
 			{({ draft }) => <InputBase {...input} draft={draft} />}
 		</Field>
 	);
 }
 
-/** Prose in its field, the label at the top of its box, the field hosting its draft. Outside the package's exports. */
+/** Prose in its field, the label over its box, the field hosting its draft. Outside the package's exports. */
 export function ProseField({
 	field,
 	...prose
 }: ProseProps & { field: FieldFacts }) {
 	return (
-		<Field {...field} saved={prose.value} layout="top">
+		<Field {...field} saved={prose.value} layout="block">
 			{({ draft }) => <ProseBase {...prose} draft={draft} />}
 		</Field>
 	);
 }
 
-/** A field, named by its `label`: placed alone it draws its label over the box and its `description`, or its `error` (a refused save's reason too, until the next change), under it; in a `Form`'s field or a `Toolbar` the owner names it and nothing is drawn around it, and a `search` names itself. */
+/** A field, named by its `label`: placed alone it draws its label and `description` over the box and its `error` (a refused save's reason too, until the next change) under it; in a `Form`'s field or a `Toolbar` the owner names it and nothing is drawn around it, and a `search` names itself. */
 export function Input(allProps: InputProps) {
 	const { label, description, optional, error, ...props } = allProps;
 	const owned = use(FieldOwned);

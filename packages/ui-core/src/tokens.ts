@@ -1097,6 +1097,7 @@ export const WORD_KEYS = [
 	"actFailed",
 	"actUnknown",
 	"actApplied",
+	"attendAnswer",
 	"actDecision",
 	"confirmUnshown",
 	"chooseFile",
@@ -1128,6 +1129,7 @@ export const WORD_KEYS = [
 	"fit",
 	"arrange",
 	"off",
+	"on",
 	"notFound",
 	"nowhere",
 	"updateRequired",
@@ -1200,6 +1202,7 @@ export const BLANK_WORDS = {
 	giveField: ["label"],
 	pickField: ["label"],
 	checkField: ["label"],
+	attendAnswers: ["count"],
 	savedEndsIn: ["tail"],
 } as const satisfies Record<string, readonly string[]>;
 export type BlankWordKey = keyof typeof BLANK_WORDS;
@@ -1300,6 +1303,7 @@ export const ENGLISH: Words = {
 	fit: "Fit",
 	arrange: "Arrange",
 	off: "Off",
+	on: "On",
 	notFound: "Not found",
 	nowhere: "Nothing is at this address.",
 	updateRequired: "Update required",
@@ -1366,6 +1370,8 @@ export const ENGLISH: Words = {
 	giveField: "Give the {label}.",
 	pickField: "Pick the {label}.",
 	checkField: "Check the {label}.",
+	attendAnswer: "1 answer needs attention.",
+	attendAnswers: "{count} answers need attention.",
 	savedEndsIn: "Saved, ends in {tail}",
 };
 

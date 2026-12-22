@@ -6,7 +6,7 @@ import type {
 	Run,
 	Runs,
 } from "./descriptors.ts";
-import { isGrouped, type PickOptions } from "./pick.ts";
+import { groupsOf, isGrouped, type PickOptions } from "./pick.ts";
 import { stable } from "./plain.ts";
 import type { Datum } from "./read.ts";
 import { filled, type Words } from "./tokens.ts";
@@ -173,9 +173,9 @@ export type FieldOptions<T> =
 interface FieldBase<I, D> {
 	/** The field's name, over its control (a short phrase; wraps). */
 	label: string;
-	/** Under the control (a sentence; wraps). The platform widens it to a `Datum`, so a field can say what a read says ("Saved, ends in 1234" for a secret it holds). */
+	/** Under the label (a sentence; wraps). The platform widens it to a `Datum`, so a field can say what a read says ("Saved, ends in 1234" for a secret it holds). */
 	description?: D;
-	/** The field stands inert and this is the reason, in the description's place (a sentence; wraps), as a row's `locked`. */
+	/** The field cannot be changed and this is the reason, under its label in the description's place (a sentence; wraps): it reads as its value in words. */
 	locked?: string;
 	/** The field stands only while this holds of the draft (the input the fields before it make): off, it is not drawn, blocks nothing and is not sent, and what it held stands again once it is back on. */
 	when?: (draft: Partial<I>) => boolean;
@@ -193,6 +193,7 @@ export type FieldSpec<V = unknown, I = unknown, D = string> = FieldBase<I, D> &
 				options?: FieldOptions<Item<V>>;
 				accept?: never;
 				name?: never;
+				budget?: never;
 		  }
 		| {
 				/** The file pick: the picked file is read into the string, as text, or as base64 where the schema entry has `contentEncoding: "base64"`. */
@@ -202,6 +203,7 @@ export type FieldSpec<V = unknown, I = unknown, D = string> = FieldBase<I, D> &
 				/** The input's string key that receives the picked file's name when the file is read (the field's own key holds the content), so an input of `{ file, fileName }` loses neither. */
 				name?: StringKey<I>;
 				options?: never;
+				budget?: never;
 		  }
 		| {
 				/** What the schema cannot say about a string, named as the `Input` that draws it: `mono` (one line in the mono, `Input kind="source"`: a machine name a person types, a path, a host, a flag, an identifier, so it reads as the error under it quotes it), `prose` (many lines), `source` (many lines, mono: `Input kind="prose" source`), `code` (a one-time code's digit boxes, `Input kind="code"`: the schema's `minLength` and `maxLength` are its `length`, so they must be equal or the field throws, and the submit stays blocked until every box is filled), `secret` (a line masked as typed, `Input kind="secret"`: an API key, a token; the field shows no value it was not typed, and the form's value for it is not read into it: a secret the server holds is told by its masked form, the last characters and never the secret, which the box draws as its hint beside a Remove act that sends the field alone, `null` where the schema takes it, else the empty string, so an optional or nullable field), `date` (a day), `lines` (a line per item) or `json` (mono JSON source). */
@@ -212,6 +214,8 @@ export type FieldSpec<V = unknown, I = unknown, D = string> = FieldBase<I, D> &
 					| ((draft: Partial<I>) => Datum<FieldOptions<Item<V>>>);
 				accept?: never;
 				name?: never;
+				/** The words a `prose` or `source` field should keep within: its box counts them against it, in the error ink once over. The server refuses past it. */
+				budget?: number;
 		  }
 	);
 
@@ -612,6 +616,26 @@ const keyed = <T>(option: FieldOption<T>): Option => ({
 	value: stable(option.value),
 });
 
+/** A field's value in words, as a locked form reads it: a pick by its options' labels, a switch on or off, a file by its name, and `undefined` where it holds nothing. */
+export function heldWords(
+	held: Held | undefined,
+	options: PickOptions<string | null>,
+	words: Pick<Words, "on" | "off">,
+): string | undefined {
+	if (held === undefined || held === null || held === "") return undefined;
+	if (typeof held === "boolean") return held ? words.on : words.off;
+	const labels = new Map(
+		groupsOf(options).flatMap((group) =>
+			group.options.map((option) => [option.value, option.label] as const),
+		),
+	);
+	if (typeof held === "string") return labels.get(held) ?? held;
+	if ("name" in held) return held.name;
+	return held.length === 0
+		? undefined
+		: held.map((one) => labels.get(one) ?? one).join(", ");
+}
+
 /** A field's choices as its pick draws them: each option's value its key, as `Held` says. */
 export function keyedOptions<T>(options: FieldOptions<T>): PickOptions<string> {
 	return isGrouped<FieldOption<T>, FieldOptionGroup<T>>(options)
@@ -832,7 +856,7 @@ function inSentence(label: string): string {
 		: `${first.toLowerCase()}${label.slice(first.length)}`;
 }
 
-/** Why a form's submit is blocked while a required field is empty, naming the field: "Give the package directory." (`words.giveField`), or for a pick or a file "Pick the region." (`words.pickField`); a label that is a question ("By when?") is its own reason. */
+/** What a required field left empty says once the submit is pressed, naming the field: "Give the package directory." (`words.giveField`), or for a pick or a file "Pick the region." (`words.pickField`); a label that is a question ("By when?") is its own reason. */
 export function requiredReason(
 	words: Words,
 	label: string,
@@ -844,7 +868,7 @@ export function requiredReason(
 	});
 }
 
-/** Why a form's submit is blocked while a field holds a value of the wrong type (a number that is not one, a date no calendar has, a code with a box unfilled), naming the field by its label: "Check the retry limit." */
+/** What a field that holds a value of the wrong type says (a number that is not one, a date no calendar has, a code with a box unfilled), naming the field by its label: "Check the retry limit." */
 export function invalidReason(words: Words, label: string): string {
 	return filled(words.checkField, { label: inSentence(label) });
 }
@@ -936,14 +960,4 @@ export function firstRefused(
 ): string | undefined {
 	const named = new Set(issues.map((issue) => String(issue.path[0])));
 	return fields.find((field) => !field.disabled && named.has(field.key))?.key;
-}
-
-/** The fields left, with `more` left too: the one the viewer leaves, or every field on a press of the submit while a typed field has an issue. */
-export function leftWith(
-	left: ReadonlySet<string>,
-	more: readonly string[],
-): ReadonlySet<string> {
-	return more.every((key) => left.has(key))
-		? left
-		: new Set([...left, ...more]);
 }

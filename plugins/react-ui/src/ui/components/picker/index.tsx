@@ -18,7 +18,7 @@ import { FieldTrigger } from "./field.tsx";
 interface Shared<V extends string | null> extends Closed {
 	/** What it picks, the control's name (a short phrase; wraps). */
 	label: string;
-	/** Under the control at `field` (a sentence; wraps). */
+	/** Under the label at `field` (a sentence; wraps). */
 	description?: string;
 	/** What the trigger shows while nothing is picked; the label stands in where it is absent. */
 	placeholder?: string;
@@ -56,7 +56,7 @@ export type PickerProps<V extends string | null = string> =
 	| PickOneProps<V>
 	| PickSeveralProps<V>;
 
-/** A pick in its field, the label beside its trigger, the field hosting its draft. Outside the package's exports. */
+/** A pick in its field, the label over its trigger, the field hosting its draft. Outside the package's exports. */
 export function PickerField<V extends string | null = string>({
 	field,
 	options,
@@ -71,7 +71,7 @@ export function PickerField<V extends string | null = string>({
 		<Field<V | readonly V[] | undefined>
 			{...field}
 			saved={value}
-			layout="beside"
+			layout="line"
 			nativeLabel={false}
 		>
 			{({ draft, label, disabled, error }) => (

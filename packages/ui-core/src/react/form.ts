@@ -29,7 +29,6 @@ import {
 	invalidReason,
 	isEmpty,
 	keyedOptions,
-	leftWith,
 	type Mutation,
 	markedRuns,
 	type OutputOf,
@@ -43,8 +42,10 @@ import {
 } from "../form.ts";
 import { groupsOf, isGrouped, type PickOptions } from "../pick.ts";
 import { type Datum, isSelection, type Selection } from "../read.ts";
+import { sameDeep } from "../same-by.ts";
+import { filled, type Words } from "../tokens.ts";
 import type { ActPlatform } from "./acts.ts";
-import { failedSentence } from "./failed.ts";
+import { failedSentence, outcomeOf } from "./failed.ts";
 import { usePort } from "./port.ts";
 import { useSelections } from "./read.ts";
 import { useScopeIds } from "./scope.ts";
@@ -72,6 +73,8 @@ interface FormModelBase<P extends Mutation, A> {
 	acts?: readonly A[];
 	/** What the caller must be allowed to do to submit, as an ability's `[action, subject]`: a caller who may not stands the fields disabled and the submit blocked. */
 	can?: Can;
+	/** The form cannot be changed and this is the reason, said once over its fields (a sentence; wraps): each field reads as its value in words and the form has no submit. One field's own reason is its `locked`. */
+	locked?: string;
 	/** What the form's fields hold, read once for the form's frame. */
 	read?: Selection<unknown>;
 }
@@ -105,13 +108,13 @@ export interface FieldModel {
 	spec: Spec;
 	/** What the procedure's input schema says of the key. */
 	derived: Derived;
-	/** Under the control: the `locked` reason, else the field's description once it lands. */
+	/** Under the label: the `locked` reason, else the field's description once it lands. */
 	description: string | undefined;
-	/** The server's refusal of the value, else the typed text's own issue once the viewer has typed it and left the field. */
+	/** The server's refusal of the value, else what is wrong with it once that is shown: a typed value's issue as the viewer goes on to another field, any problem on a press of the submit. It stands until the value is right, and waits to be shown again after that. */
 	error: Run | Runs | undefined;
 	/** Set afresh when a refusal names this field first in the fields' order: the platform hands its control focus, once per refusal. */
 	seek: object | undefined;
-	/** The viewer left the field: its typed text's own issue stands from then on. */
+	/** The viewer went on to another field: a typed value's issue shows. */
 	leave: () => void;
 	/** The field may be left empty and says so (never in a form that commits by field). */
 	optional: boolean;
@@ -126,7 +129,7 @@ export interface FieldModel {
 		| { as: "one"; options: Datum<PickOptions<string | null>> };
 	/** What a pick reads while it holds nothing. */
 	said: PickWords;
-	/** Where the field stands against its first value, `undefined` where it holds it: its change mark. */
+	/** Where the field stands against the value the form was given, `undefined` where it holds it or was given none: its change mark. */
 	change: ChangeKind | undefined;
 	/** The viewer's change. */
 	set: (next: Held) => unknown;
@@ -163,10 +166,8 @@ export interface FormModel<P extends Mutation, A, E = never> {
 	groups: readonly GroupModel<E>[] | undefined;
 	/** How the form commits. */
 	commit: "submit" | "field" | undefined;
-	/** The bar's acts, the submit keyed `submit` and primary, and `onBlocked`, which the platform's bar calls on a press of the blocked submit (a pointer, Enter, a tap): every field is left, so each typed field's own issue stands, and the first field the blocked reason names stands refused with it and takes focus. */
-	bar:
-		| { acts: (A | Keyed<Act>)[]; onBlocked: (() => void) | undefined }
-		| undefined;
+	/** The bar's acts, the submit keyed `submit` and primary, and `note`, how many fields stand with an error. A press of the submit while a field has a problem sends nothing: every problem shows and the first takes focus. */
+	bar: { acts: (A | Keyed<Act>)[]; note: string | undefined } | undefined;
 	/** The form's frame: its `read`, else a selection of its `values`. */
 	read: Selection<unknown> | undefined;
 	/** The input the fields make now: `given` and every field that holds a value, as the procedure would take them, a file as the picked file. */
@@ -175,6 +176,8 @@ export interface FormModel<P extends Mutation, A, E = never> {
 	outer: readonly unknown[];
 	/** A field holds a value other than its first: what a leave asks about. A value put back is no edit. */
 	edited: boolean;
+	/** Why the form cannot be changed: its fields read as words and it has no submit. */
+	locked: string | undefined;
 	/** Drops the viewer's edits and the refusals they drew. */
 	clear: () => void;
 }
@@ -222,6 +225,34 @@ function naming<T>(where: string, run: () => T): T {
 	}
 }
 
+interface Problem {
+	missing: boolean;
+	message: string;
+}
+
+const standing = (
+	shown: ReadonlySet<string>,
+	before: ReadonlyMap<string, Problem>,
+	after: ReadonlyMap<string, Problem>,
+): ReadonlySet<string> =>
+	new Set(
+		[...shown].filter((key) => {
+			const now = after.get(key)?.message;
+			return now !== undefined && now === before.get(key)?.message;
+		}),
+	);
+
+function noted(
+	words: Words,
+	fields: readonly FieldModel[],
+): string | undefined {
+	const count = fields.filter((field) => field.error !== undefined).length;
+	if (count === 0) return undefined;
+	return count === 1
+		? words.attendAnswer
+		: filled(words.attendAnswers, { count: String(count) });
+}
+
 /** The model of a form over its procedure. */
 export function useFormModel<P extends Mutation, A, E = never>(
 	props: FormModelProps<P, A, E> | undefined,
@@ -238,7 +269,9 @@ export function useFormModel<P extends Mutation, A, E = never>(
 	});
 	const [refused, setRefused] = useState<readonly Issue[]>([]);
 	const [seek, setSeek] = useState<{ key: string }>();
-	const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+	const [shownProblems, showProblems] = useState<ReadonlySet<string>>(
+		new Set(),
+	);
 	const [replacing, setReplacing] = useState<readonly string[]>([]);
 	const startOver = (kept: ReadonlySet<string>) => {
 		setDraft((all) =>
@@ -246,7 +279,7 @@ export function useFormModel<P extends Mutation, A, E = never>(
 		);
 		setRefused([]);
 		setReplacing([]);
-		setLeft(new Set());
+		showProblems(new Set());
 		setSeek(undefined);
 	};
 	const clear = () => startOver(new Set());
@@ -330,8 +363,13 @@ export function useFormModel<P extends Mutation, A, E = never>(
 			);
 		});
 	}
+	const ruledOut = (key: string) => {
+		const by = form.only.get(key)?.by;
+		return by !== undefined && by in given_ && !standsUnder(form, key, given_);
+	};
 	for (const key of input.required ?? []) {
 		if (
+			ruledOut(key) ||
 			key === entry.scope ||
 			key in given_ ||
 			named.has(key) ||
@@ -378,22 +416,12 @@ export function useFormModel<P extends Mutation, A, E = never>(
 			: undefined;
 	};
 	const order = [...shown.keys()];
-	const press = () => {
-		setLeft((all) => leftWith(all, order));
-		if (denied !== undefined) return;
-		const key = order.find((one) => reasons.has(one));
-		const message = key === undefined ? undefined : reasons.get(key);
-		if (key === undefined || message === undefined) return;
-		setRefused([{ path: [key], message }]);
-		setSeek({ key });
-	};
 	const clearRefused = (key: string) =>
 		setRefused((all) => all.filter((issue) => issue.path[0] !== key));
 
 	const make = (held: Edits) => {
-		const reasons = new Map<string, string>();
+		const problems = new Map<string, Problem>();
 		const sent: Record<string, unknown> = { ...given_ };
-		const wrong = new Map<string, string>();
 		const choices = new Map<string, Choices>();
 		const off = new Set<string>();
 		for (const [key, derived] of shown) {
@@ -429,36 +457,45 @@ export function useFormModel<P extends Mutation, A, E = never>(
 			if (value === undefined || isEmpty(derived, value)) {
 				if (derived.nullable) sent[key] = null;
 				else if (derived.required) {
-					reasons.set(
-						key,
-						requiredReason(
+					problems.set(key, {
+						missing: true,
+						message: requiredReason(
 							words,
 							specOf.get(key)?.label ?? key,
 							derived.control === "pick" || derived.control === "file",
 						),
-					);
+					});
 				}
 				continue;
 			}
 			const made = toInput(derived, value, words);
 			if (made === "invalid") {
-				reasons.set(key, invalidReason(words, specOf.get(key)?.label ?? key));
+				problems.set(key, {
+					missing: false,
+					message: invalidReason(words, specOf.get(key)?.label ?? key),
+				});
 				continue;
 			}
 			if ("issue" in made) {
-				wrong.set(key, made.issue);
-				if (left.has(key)) reasons.set(key, made.issue);
+				problems.set(key, { missing: false, message: made.issue });
 				continue;
 			}
 			sent[key] = made.value;
 		}
-		return { reasons, sent, wrong, choices, off };
+		return { problems, sent, choices, off };
 	};
-	const { reasons, sent, wrong, choices, off } = make(draft);
+	const { problems, sent, choices, off } = make(draft);
 	const change = (key: string, next: Held) => {
 		const held = { ...draft, [key]: next };
+		const after = make(held);
 		setDraft(held);
-		clearRefused(key);
+		showProblems((all) => standing(all, problems, after.problems));
+		setRefused((all) =>
+			all.filter(({ path: [at] }) => {
+				const one = String(at);
+				return one !== key && sameDeep(sent[one], after.sent[one]);
+			}),
+		);
 	};
 
 	const wire = async (made: Record<string, unknown>): Promise<InputOf<P>> => {
@@ -472,6 +509,17 @@ export function useFormModel<P extends Mutation, A, E = never>(
 			}
 		}
 		return out as InputOf<P>;
+	};
+
+	const followed = async (follow: () => unknown): Promise<boolean> => {
+		try {
+			await follow();
+			return true;
+		} catch (error) {
+			drew(error);
+			platform.toast(words.actApplied, { tone: "failed" });
+			return false;
+		}
 	};
 
 	const commitField = async (key: string, derived: Derived, next: Held) => {
@@ -502,7 +550,7 @@ export function useFormModel<P extends Mutation, A, E = never>(
 			setDraft((all) => ({ ...all, [key]: next }));
 		}
 		if (submit?.done) platform.toast(submit.done);
-		onDone?.(output, input);
+		await followed(() => onDone?.(output, input));
 		return output;
 	};
 	const commitCaught = async (key: string, derived: Derived, next: Held) => {
@@ -527,7 +575,7 @@ export function useFormModel<P extends Mutation, A, E = never>(
 			Object.fromEntries(Object.entries(all).filter(([each]) => each !== key)),
 		);
 		clearRefused(key);
-		onDone?.(output, input);
+		await followed(() => onDone?.(output, input));
 		return output;
 	};
 
@@ -550,6 +598,12 @@ export function useFormModel<P extends Mutation, A, E = never>(
 				: toShown(derived, firstOf(key));
 	};
 
+	const changedFrom = (key: string): ChangeKind | undefined => {
+		const derived = shown.get(key);
+		return derived && key in draft
+			? changeOf(derived, holds(key, {}), draft[key])
+			: undefined;
+	};
 	const field = (key: string, spec: Spec): FieldModel[] => {
 		const derived = shown.get(key);
 		if (!derived || off.has(key)) return [];
@@ -562,8 +616,8 @@ export function useFormModel<P extends Mutation, A, E = never>(
 		const error =
 			said !== undefined
 				? markedRuns(said)
-				: key in draft && left.has(key)
-					? wrong.get(key)
+				: shownProblems.has(key)
+					? problems.get(key)?.message
 					: undefined;
 		const file = derived.control === "file";
 		const caught =
@@ -593,11 +647,11 @@ export function useFormModel<P extends Mutation, A, E = never>(
 				description: spec.locked ?? saying(key),
 				error,
 				seek: seek?.key === key ? seek : undefined,
-				change:
-					key in draft
-						? changeOf(derived, holds(key, {}), draft[key])
-						: undefined,
-				leave: () => setLeft((all) => leftWith(all, [key])),
+				change: valuesOf(key) === undefined ? undefined : changedFrom(key),
+				leave: () => {
+					if (key in draft && problems.get(key)?.missing === false)
+						showProblems((all) => new Set([...all, key]));
+				},
 				optional: !derived.required && !byField,
 				disabled: denied !== undefined || spec.locked !== undefined,
 				value,
@@ -619,25 +673,32 @@ export function useFormModel<P extends Mutation, A, E = never>(
 		];
 	};
 	const fields = specs.flatMap(([key, spec]) => field(key, spec));
+	const { locked } = props;
 
 	const onAct = async () => {
 		const snapshot = draft;
-		const unseen = order.find((one) => wrong.has(one) && !left.has(one));
-		if (unseen !== undefined) {
-			press();
-			const error = new Error(wrong.get(unseen));
+		const first = order.find((one) => problems.has(one));
+		if (first !== undefined) {
+			showProblems(new Set(problems.keys()));
+			setSeek({ key: first });
+			const error = new Error(problems.get(first)?.message);
 			placed(error);
 			throw error;
 		}
+		setRefused([]);
 		try {
 			const input = await wire(sent);
 			const output = await send(input);
-			await onDone?.(output, input);
-			if (stays && submit?.to === undefined)
+			const shownOn = await followed(() => onDone?.(output, input));
+			if (!shownOn || (stays && submit?.to === undefined))
 				startOver(changedSince(shown, snapshot, now.current));
 			return output;
 		} catch (error) {
 			const changed = changedSince(shown, snapshot, now.current);
+			if (outcomeOf(port, error) === "applied") {
+				startOver(changed);
+				throw error;
+			}
 			const standing = port
 				.issues(error)
 				.filter((issue) => !changed.has(String(issue.path[0])));
@@ -662,15 +723,18 @@ export function useFormModel<P extends Mutation, A, E = never>(
 		key: "submit",
 		primary: true as const,
 		label: submit?.label ?? words.save,
-		blocked: denied ?? order.map((key) => reasons.get(key)).find(Boolean),
+		blocked: denied,
 		onAct,
 	};
 	const bar =
-		byField && others.length === 0
+		(byField || locked !== undefined) && others.length === 0
 			? undefined
 			: {
-					acts: byField ? [...others] : [...others, submitAct],
-					onBlocked: byField ? undefined : press,
+					acts:
+						byField || locked !== undefined
+							? [...others]
+							: [...others, submitAct],
+					note: byField ? undefined : noted(words, fields),
 				};
 	return {
 		fields,
@@ -686,7 +750,8 @@ export function useFormModel<P extends Mutation, A, E = never>(
 		read: read ?? (isSelection(values) ? values : undefined),
 		sent: sent as Partial<InputOf<P>>,
 		outer: [mayHere],
-		edited: fields.some((one) => one.change !== undefined),
+		edited: fields.some((one) => changedFrom(one.key) !== undefined),
+		locked,
 		clear,
 	};
 }

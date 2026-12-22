@@ -78,6 +78,7 @@ export function useReveal(chosen: string) {
 /** The segments over choices on the `draft` their host holds: a field hosts the draft and draws a rejection in its own line. Outside the package's exports. */
 export function SegmentsBase<V extends string = string>(props: {
 	label: string;
+	disabled?: boolean;
 	options: readonly ChoiceSegment<V>[];
 	draft: Draft<V>;
 	onChange: (value: V) => unknown;
@@ -93,6 +94,9 @@ export function SegmentsBase<V extends string = string>(props: {
 			ref={track}
 			aria-label={named ? undefined : props.label}
 			aria-labelledby={named?.labelledBy}
+			aria-describedby={named?.describedBy}
+			aria-invalid={named?.invalid || undefined}
+			disabled={props.disabled}
 			value={chosenValue}
 			onValueChange={(next) => {
 				if (next !== "") draft.change(next, () => props.onChange(next));
@@ -123,7 +127,7 @@ export function SegmentsBase<V extends string = string>(props: {
 export interface PickerSegmentsProps<V extends string = string> extends Closed {
 	/** What it switches, the control's name (a short phrase; wraps). */
 	label: string;
-	/** Under the control placed alone (a sentence; wraps). */
+	/** Under the label placed alone (a sentence; wraps). */
 	description?: string;
 	/** The options in order, each a word up to the short measure; the track scrolls sideways where the segments do not fit, so no label is cut for room. */
 	options: readonly ChoiceSegment<V>[];
@@ -144,9 +148,10 @@ export function SegmentsField<V extends string = string>({
 }) {
 	return (
 		<Field {...field} saved={value} layout="group">
-			{({ draft, label }) => (
+			{({ draft, label, disabled }) => (
 				<SegmentsBase<V>
 					label={label}
+					disabled={disabled}
 					options={options}
 					draft={draft}
 					onChange={onChange}

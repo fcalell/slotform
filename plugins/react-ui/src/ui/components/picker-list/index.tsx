@@ -142,6 +142,7 @@ interface RowProps<V extends string> {
 	one: boolean;
 	rowsPaint: boolean;
 	painted: boolean;
+	disabled: boolean;
 	toggle: (value: V) => void;
 	children?: ReactNode;
 }
@@ -162,6 +163,7 @@ function OptionRow<V extends string>(props: RowProps<V>) {
 	const drawn = useDrawn();
 	const labelledBy = useId();
 	const blocked = optionBlocked(option, chosen);
+	const inert = props.disabled || blocked !== undefined;
 	const meta = optionMeta(option, chosen);
 	const recommended = !rowsPaint && option.recommended === true;
 	const marked = rowsPaint
@@ -196,10 +198,7 @@ function OptionRow<V extends string>(props: RowProps<V>) {
 		<span className={TEXT}>
 			<span
 				id={labelledBy}
-				className={cn(
-					text({ role: "body" }),
-					blocked !== undefined && OPTION_BLOCKED,
-				)}
+				className={cn(text({ role: "body" }), inert && OPTION_BLOCKED)}
 			>
 				{name}
 			</span>
@@ -220,7 +219,7 @@ function OptionRow<V extends string>(props: RowProps<V>) {
 					row(),
 					OPTION_ROW,
 					OPTION_LAYOUT,
-					blocked === undefined && !painted && PRESS_WASH,
+					!inert && !painted && PRESS_WASH,
 					!marked && OPTION_WHOLE,
 				)}
 			>
@@ -229,7 +228,7 @@ function OptionRow<V extends string>(props: RowProps<V>) {
 						{one ? (
 							<Radio.Root
 								value={option.value}
-								disabled={blocked !== undefined}
+								disabled={inert}
 								aria-labelledby={labelledBy}
 								aria-setsize={size}
 								aria-posinset={place + 1}
@@ -242,7 +241,7 @@ function OptionRow<V extends string>(props: RowProps<V>) {
 								<Radio.Indicator className={OPTION_RADIO_DOT} />
 							</Radio.Root>
 						) : (
-							<Base.Root disabled={blocked !== undefined}>
+							<Base.Root disabled={inert}>
 								<HeldCheckbox
 									target={{ labelledBy }}
 									checked={chosen}
@@ -277,6 +276,7 @@ function OptionGroupBox<V extends string>(props: {
 	one: boolean;
 	rowsPaint: boolean;
 	painted: boolean;
+	disabled: boolean;
 	chosen: readonly V[];
 	toggle: (value: V) => void;
 	children?: ReactNode;
@@ -311,6 +311,7 @@ function OptionGroupBox<V extends string>(props: {
 								one={props.one}
 								rowsPaint={props.rowsPaint}
 								painted={props.painted}
+								disabled={props.disabled}
 								toggle={props.toggle}
 							>
 								{option.value === first && held ? props.children : undefined}
@@ -329,6 +330,7 @@ function OptionGroupBox<V extends string>(props: {
 export function PickerListBase<V extends string = string, T = unknown>(
 	props: PickerListBody<V, T> & {
 		label: string;
+		disabled?: boolean;
 		draft: Draft<V | null | readonly V[]>;
 		onChange: Picked<V>["onChange"];
 	},
@@ -336,7 +338,10 @@ export function PickerListBase<V extends string = string, T = unknown>(
 	const { children, draft, option } = props;
 	const named = use(GroupName);
 	const name = named
-		? { "aria-labelledby": named.labelledBy }
+		? {
+				"aria-labelledby": named.labelledBy,
+				"aria-describedby": named.describedBy,
+			}
 		: { "aria-label": props.label };
 	const { drawn: given, retry } = useOptions(props.items);
 	const rowsPaint = given.painted;
@@ -364,6 +369,7 @@ export function PickerListBase<V extends string = string, T = unknown>(
 			one={one}
 			rowsPaint={rowsPaint}
 			painted={painted}
+			disabled={props.disabled === true}
 			chosen={painted ? [] : chosen}
 			toggle={toggle}
 		>
@@ -372,6 +378,7 @@ export function PickerListBase<V extends string = string, T = unknown>(
 	));
 	const list = one ? (
 		<RadioGroup<V | null>
+			aria-invalid={named?.invalid || undefined}
 			value={chosen[0] ?? null}
 			onValueChange={(next) => {
 				if (next !== null) toggle(next);
@@ -408,8 +415,13 @@ export function ListField<V extends string = string, T = unknown>({
 }: Listing<V, T> & { field: FieldFacts }) {
 	return (
 		<Field<V | null | readonly V[]> {...field} saved={value} layout="group">
-			{({ draft, label }) => (
-				<PickerListBase<V, T> {...body} label={label} draft={draft} />
+			{({ draft, label, disabled }) => (
+				<PickerListBase<V, T>
+					{...body}
+					label={label}
+					disabled={disabled}
+					draft={draft}
+				/>
 			)}
 		</Field>
 	);

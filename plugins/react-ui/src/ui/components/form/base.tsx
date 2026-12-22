@@ -16,7 +16,7 @@ import {
 } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import type { Selection } from "@slotform/ui-core/read";
-import { FORM_GROUP } from "@slotform/ui-core/roster/form";
+import { FORM_FIELDS, FORM_GROUP } from "@slotform/ui-core/roster/form";
 import { LIST_BAND } from "@slotform/ui-core/roster/section";
 import { BLOCK_IN, text } from "@slotform/ui-core/roster/shared";
 import { SHEET_PARTS } from "@slotform/ui-core/roster/sheet";
@@ -40,6 +40,7 @@ import { Text } from "../text/index.tsx";
 
 const STACK = "flex flex-col";
 const LEGEND = "flex items-center gap-gap";
+const LOCKED = "px-pad py-gap";
 
 interface FormGroup {
 	/** The group's name, on its band (a short phrase; wraps); without it the group is a run with no band. */
@@ -55,7 +56,7 @@ interface FormGroup {
 }
 
 type FormBar = ActionBarProps &
-	Pick<NonNullable<FormModel<Mutation, Act>["bar"]>, "onBlocked">;
+	Pick<NonNullable<FormModel<Mutation, Act>["bar"]>, "note">;
 
 interface FormBase extends Closed {
 	/** The acts that close the form, its last row under a hairline; the bar's filled act submits the form. */
@@ -68,6 +69,8 @@ interface FormBase extends Closed {
 	empty?: Empty;
 	/** What follows the fields at the card inset, the bar after it. */
 	after?: ReactNode;
+	/** Why the form cannot be changed, over its fields. */
+	locked?: string;
 	/** A field holds a value other than its first: the form's leave stands edited. */
 	edited: boolean;
 }
@@ -89,7 +92,11 @@ export type FormFrameProps = FormBase &
 		  }
 	);
 
-function GroupBox(props: { group: FormGroup; arrived: boolean }) {
+function GroupBox(props: {
+	group: FormGroup;
+	fields: string;
+	arrived: boolean;
+}) {
 	const { group } = props;
 	const frame = useFrame(group.read);
 	const [fades] = useState(props.arrived);
@@ -101,7 +108,7 @@ function GroupBox(props: { group: FormGroup; arrived: boolean }) {
 			aria-labelledby={group.title ? id : undefined}
 			aria-busy={busyOf(frame)}
 			data-still={stillOf(frame)}
-			className={cn(FORM_GROUP, DIVIDER, fades && BLOCK_IN)}
+			className={cn(FORM_GROUP, props.fields, fades && BLOCK_IN)}
 		>
 			{group.title || group.description ? (
 				<div className={cn(LIST_BAND, STACK)}>
@@ -130,8 +137,10 @@ export function FormRows({
 	groups,
 	empty,
 	after,
+	locked,
+	commit,
 	frame,
-}: Pick<FormBase, "empty" | "after"> & {
+}: Pick<FormBase, "empty" | "after" | "locked" | "commit"> & {
 	children?: ReactNode;
 	groups?: readonly FormGroup[];
 	/** The frame of the form's own `read`. */
@@ -141,10 +150,17 @@ export function FormRows({
 		groups?.map(groupKey) ?? [],
 		frame.shape === "ready",
 	);
+	const listed = commit === "field" || locked !== undefined;
+	const fields = listed ? DIVIDER : FORM_FIELDS;
 	return (
 		<>
-			<div className={cn(FORM_GROUP, DIVIDER)}>
+			<div className={cn(FORM_GROUP, groups ? DIVIDER : fields)}>
 				<FrameLine frame={frame} flow />
+				{locked === undefined ? null : (
+					<div className={LOCKED}>
+						<Text kind="meta">{locked}</Text>
+					</div>
+				)}
 				<FrameBody frame={frame} fit="part" empty={empty}>
 					{groups
 						? groups.map((group, index) => {
@@ -153,6 +169,7 @@ export function FormRows({
 									<GroupBox
 										key={key}
 										group={group}
+										fields={fields}
 										arrived={arrived.has(key)}
 									/>
 								);

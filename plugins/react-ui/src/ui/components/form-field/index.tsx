@@ -7,36 +7,19 @@ import { FieldOwned } from "@slotform/ui-core/react/field";
 import { useWords } from "@slotform/ui-core/react/words";
 import type { Datum } from "@slotform/ui-core/read";
 import {
-	DEFINITION_ASIDE,
-	DEFINITION_ASIDE_LABEL,
-	DEFINITION_ASIDE_LINE,
-	DEFINITION_BOX,
-	DEFINITION_BOX_AREA,
-	DEFINITION_LABEL,
-	DEFINITION_LINE,
-	DEFINITION_NAME,
-	DEFINITION_NAME_AREA,
-	DEFINITION_UNDER,
-	DEFINITION_VALUE,
-	FIELD_ALONE,
-	FIELD_ALONE_LINE,
-	FIELD_ALONE_LINE_AREA,
-	FIELD_ALONE_ROW,
-	FIELD_ALONE_ROW_AREA,
-	FIELD_ALONE_UNDER,
+	FIELD,
+	FIELD_AT_END,
 	FIELD_ERROR_LINE,
+	FIELD_HEAD,
+	FIELD_LINE,
+	FIELD_NAME,
 	FIELD_OPTIONAL,
-	FIELD_OPTIONAL_BOX,
-	FIELD_OPTIONAL_LABEL,
-	FIELD_OPTIONAL_LINE,
-	FIELD_OPTIONAL_NAME,
 	FIELD_SPLIT,
 	FIELD_SPLIT_FREE,
-	FIELD_SPLIT_TEXT,
 	FIELD_SPLIT_VALUE,
 } from "@slotform/ui-core/roster/form-field";
 import { ROW_END, row } from "@slotform/ui-core/roster/row";
-import { CENTRED, FLOW_IN, text } from "@slotform/ui-core/roster/shared";
+import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
 import { partRuns, partText } from "@slotform/ui-core/runs";
 import {
 	type FocusEvent,
@@ -52,16 +35,13 @@ import { RunText } from "../../lib/code.tsx";
 import { type Fielded, GroupName } from "../../lib/field.ts";
 import { firstTabbable } from "../../lib/focus.ts";
 
-const END_GROUP = "flex shrink-0 items-center ms-auto h-line-body";
+const END = "flex shrink-0 items-center h-line-body";
 const DISABLED = "text-ink-disabled";
-const LABEL = "wrap-normal";
-const NAME_GROWS = "grow";
-const TOGGLE_GRID =
-	"definitions-stacked:grid definitions-stacked:grid-cols-subgrid";
-const TOGGLE_UNDER =
-	"definitions-stacked:col-start-1 definitions-stacked:col-span-2";
+const GROWS = "grow";
 
-type FieldLayout = "beside" | "top" | "end" | "own" | "group";
+const FIELD_ROOT = "[data-field]";
+
+type FieldLayout = "line" | "block" | "end" | "own" | "group";
 
 /** What a field draws around its control, and where it stands. */
 export interface FieldFacts extends Closed, Fielded {
@@ -88,7 +68,7 @@ interface FieldProps<T> extends FieldFacts {
 	children: (held: Held<T>) => ReactNode;
 }
 
-/** One row of its form: the label (the body role) in the label column, as wide as the form's widest, the control filling the value line (a switch at its end) and the description (meta) or the error under the control: in a page (a Pane or a sheet) too narrow for a label and a value side by side (`definitionsOneRow`), the label stands over the control, but for a toggle, which keeps its label's line. */
+/** One field: its label over its control (the body role) with `optional` and its change mark on the label's line, the description under the label (meta), and the error under the control, so nothing above the error moves as it shows. A switch stands at the end of its label's line, and a field that saves itself (`split`) holds a one-line control at the end of its label's line where the page is wide enough for both. */
 export function Field<T>(props: FieldProps<T>) {
 	const {
 		label,
@@ -118,43 +98,45 @@ export function Field<T>(props: FieldProps<T>) {
 	const onBlur =
 		onLeave &&
 		((event: FocusEvent<HTMLDivElement>) => {
-			const { relatedTarget } = event;
+			const { currentTarget, relatedTarget } = event;
 			if (
-				!(
-					relatedTarget instanceof Node &&
-					event.currentTarget.contains(relatedTarget)
-				)
+				relatedTarget instanceof Element &&
+				!currentTarget.contains(relatedTarget) &&
+				relatedTarget.closest(FIELD_ROOT)
 			)
 				onLeave();
 		});
-	const labelId = useId();
-	const groupName = useMemo(() => ({ labelledBy: labelId }), [labelId]);
-	const atEnd = layout === "end";
-	const area = layout === "top";
-	const own = layout === "own";
+	const id = useId();
+	const labelId = `${id}-label`;
+	const hintId = `${id}-hint`;
+	const errorId = `${id}-error`;
+	const invalid = error !== undefined;
+	const hinted = Boolean(description);
+	const groupName = useMemo(() => {
+		const said = [hinted ? hintId : "", invalid ? errorId : ""].filter(Boolean);
+		return {
+			labelledBy: labelId,
+			describedBy: said.length > 0 ? said.join(" ") : undefined,
+			invalid,
+		};
+	}, [labelId, hintId, errorId, hinted, invalid]);
 	const group = layout === "group";
-	const splits = split === true && !alone && (atEnd || layout === "beside");
-	const stacked = optional === true && !area && !alone && !splits;
+	const name = cn(text({ role: "body" }), FIELD_NAME, disabled && DISABLED);
 	const labelled = optional ? (
-		<span>
-			{label}
+		<>
+			{label}{" "}
 			<span className={cn(text({ role: "meta" }), FIELD_OPTIONAL)}>
 				{words.optional}
 			</span>
-		</span>
+		</>
 	) : (
 		label
 	);
-	const name = cn(
-		text({ role: "body" }),
-		DEFINITION_NAME,
-		area && !alone && DEFINITION_NAME_AREA,
-		alone && atEnd && NAME_GROWS,
-		LABEL,
-		stacked && FIELD_OPTIONAL_NAME,
-		disabled && DISABLED,
-	);
-	const named = (
+	const named = group ? (
+		<p id={labelId} className={name}>
+			{labelled}
+		</p>
+	) : (
 		<Base.Label
 			nativeLabel={nativeLabel}
 			render={nativeLabel ? undefined : <div />}
@@ -163,164 +145,90 @@ export function Field<T>(props: FieldProps<T>) {
 			{labelled}
 		</Base.Label>
 	);
-	let under: string | undefined;
-	if (alone) under = FIELD_ALONE_UNDER;
-	else if (!splits) under = cn(DEFINITION_UNDER, atEnd && TOGGLE_UNDER);
-	const line = error ? cn(FIELD_ERROR_LINE, FLOW_IN) : text({ role: "meta" });
-	let said: ReactNode = null;
-	if (error)
-		said = (
-			<Base.Error key={error} match className={cn(line, under)}>
-				{errorLine}
-			</Base.Error>
-		);
-	else if (description)
-		said = (
-			<Base.Description className={cn(line, under)}>
-				{description}
-			</Base.Description>
-		);
-	const mark = change ? <ChangeMark kind={change} /> : null;
-	const groupLine = (place?: string) =>
-		error || description ? (
-			<p key={error} className={cn(line, place)}>
-				{error ? errorLine : description}
-			</p>
-		) : null;
-	const groupTitle = (
-		<p id={labelId} className={name}>
-			{labelled}
+	const hintLook = text({ role: "meta" });
+	const groupHint = hinted ? (
+		<p id={hintId} className={hintLook}>
+			{description}
 		</p>
-	);
-	const rooted = {
-		onBlur,
-		ref: root,
-		invalid: Boolean(error),
-		disabled,
-	};
-	if (alone) {
-		const lined = !atEnd && !group && !own;
-		const head = own ? (
-			mark
-		) : (
-			<div
-				className={cn(FIELD_ALONE_LINE, lined && area && FIELD_ALONE_LINE_AREA)}
-			>
-				{mark}
-				{group ? groupTitle : named}
-				{atEnd ? (
-					<span className={cn(ROW_END, END_GROUP)}>{control}</span>
-				) : null}
+	) : null;
+	const fieldHint = hinted ? (
+		<Base.Description className={hintLook}>{description}</Base.Description>
+	) : null;
+	const hint = group ? groupHint : fieldHint;
+	const errorLook = cn(FIELD_ERROR_LINE, FLOW_IN);
+	const groupError = invalid ? (
+		<p id={errorId} key={error} className={errorLook}>
+			{errorLine}
+		</p>
+	) : null;
+	const fieldError = invalid ? (
+		<Base.Error key={error} match className={errorLook}>
+			{errorLine}
+		</Base.Error>
+	) : null;
+	const refusal = group ? groupError : fieldError;
+	const head = (
+		<div className={cn(FIELD_HEAD, GROWS)}>
+			<div className={FIELD_LINE}>
+				{named}
+				{change ? <ChangeMark kind={change} /> : null}
 			</div>
-		);
-		let body: ReactNode = control;
-		if (group) body = <GroupName value={groupName}>{control}</GroupName>;
-		else if (atEnd) body = null;
-		if (group)
+			{hint}
+		</div>
+	);
+	const boxed = group ? (
+		<GroupName value={groupName}>{control}</GroupName>
+	) : (
+		control
+	);
+	const body = () => {
+		if (layout === "own")
 			return (
-				<div ref={root} className={FIELD_ALONE}>
+				<>
+					{control}
+					{hint}
+				</>
+			);
+		if (layout === "end")
+			return (
+				<div className={FIELD_AT_END}>
 					{head}
-					{body}
-					{groupLine()}
+					<span className={cn(ROW_END, END)}>{control}</span>
+				</div>
+			);
+		if (split && layout === "line")
+			return (
+				<div className={FIELD_SPLIT}>
+					{head}
+					<div className={free ? FIELD_SPLIT_FREE : FIELD_SPLIT_VALUE}>
+						{control}
+					</div>
 				</div>
 			);
 		return (
-			<Base.Root
-				{...rooted}
-				className={cn(
-					FIELD_ALONE,
-					lined && FIELD_ALONE_ROW,
-					lined && area && FIELD_ALONE_ROW_AREA,
-				)}
-			>
+			<>
 				{head}
-				{body}
-				{said}
-			</Base.Root>
+				{boxed}
+			</>
 		);
-	}
-	if (group) {
+	};
+	const rooted = {
+		onBlur,
+		ref: root,
+		"data-field": "",
+		className: cn(alone ? undefined : row({ state: "rest" }), FIELD),
+	};
+	if (group)
 		return (
-			<div
-				ref={root}
-				className={cn(
-					row({ state: "rest" }),
-					DEFINITION_BOX,
-					stacked && FIELD_OPTIONAL_BOX,
-				)}
-			>
-				<span className={DEFINITION_LABEL}>{groupTitle}</span>
-				<div
-					className={cn(
-						DEFINITION_LINE,
-						CENTRED,
-						stacked && FIELD_OPTIONAL_LINE,
-					)}
-				>
-					{mark}
-					<div className={DEFINITION_VALUE}>
-						<GroupName value={groupName}>{control}</GroupName>
-					</div>
-				</div>
-				{groupLine(DEFINITION_UNDER)}
+			<div {...rooted}>
+				{body()}
+				{refusal}
 			</div>
-		);
-	}
-	let valueBox = FIELD_SPLIT_VALUE;
-	if (atEnd) valueBox = cn(ROW_END, END_GROUP);
-	else if (free) valueBox = FIELD_SPLIT_FREE;
-	if (splits)
-		return (
-			<Base.Root
-				{...rooted}
-				className={cn(row({ state: "rest" }), FIELD_SPLIT)}
-			>
-				<div className={FIELD_SPLIT_TEXT}>
-					<div className={FIELD_ALONE_LINE}>
-						{mark}
-						{named}
-					</div>
-					{said}
-				</div>
-				<div className={valueBox}>{control}</div>
-			</Base.Root>
 		);
 	return (
-		<Base.Root
-			{...rooted}
-			className={cn(
-				row({ state: "rest" }),
-				DEFINITION_BOX,
-				area && DEFINITION_BOX_AREA,
-				stacked && FIELD_OPTIONAL_BOX,
-				atEnd && cn(DEFINITION_ASIDE, TOGGLE_GRID),
-			)}
-		>
-			<span
-				className={cn(
-					DEFINITION_LABEL,
-					atEnd && DEFINITION_ASIDE_LABEL,
-					stacked && said && FIELD_OPTIONAL_LABEL,
-				)}
-			>
-				{named}
-			</span>
-			<div
-				className={cn(
-					DEFINITION_LINE,
-					CENTRED,
-					stacked && FIELD_OPTIONAL_LINE,
-					atEnd && DEFINITION_ASIDE_LINE,
-				)}
-			>
-				{mark}
-				{atEnd ? (
-					<span className={cn(ROW_END, END_GROUP)}>{control}</span>
-				) : (
-					<div className={DEFINITION_VALUE}>{control}</div>
-				)}
-			</div>
-			{said}
+		<Base.Root {...rooted} invalid={invalid} disabled={disabled}>
+			{body()}
+			{refusal}
 		</Base.Root>
 	);
 }
@@ -328,7 +236,7 @@ export function Field<T>(props: FieldProps<T>) {
 /** A field around a control that holds no draft of its own: the control draws bare in it, and splits at its own width. */
 export function FieldAround(props: { field: FieldFacts; children: ReactNode }) {
 	return (
-		<Field {...props.field} saved={undefined} layout="beside" free>
+		<Field {...props.field} saved={undefined} layout="line" free>
 			{() => <FieldOwned value>{props.children}</FieldOwned>}
 		</Field>
 	);

@@ -2,7 +2,7 @@ import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { InputOf, Mutation } from "@slotform/ui-core/form";
 import type { FormModelProps } from "@slotform/ui-core/react/form";
-import { FORM_FOOT } from "@slotform/ui-core/roster/form";
+import { FORM_CARD, FORM_FOOT } from "@slotform/ui-core/roster/form";
 import { CARD_ROWS } from "@slotform/ui-core/roster/shared";
 import type { ReactNode } from "react";
 import type { BarAct } from "../../lib/act.ts";
@@ -37,13 +37,15 @@ export function Form<P extends Mutation>(props: FormProps<P>) {
 			touch={touch}
 			guards={guards}
 			edited={form.edited}
-			className={CARD_ROWS}
+			className={cn(CARD_ROWS, FORM_CARD)}
 		>
 			<FormRows
 				frame={frame}
 				groups={form.groups}
 				empty={form.empty}
 				after={form.after}
+				locked={form.locked}
+				commit={form.commit}
 			>
 				{form.children}
 			</FormRows>

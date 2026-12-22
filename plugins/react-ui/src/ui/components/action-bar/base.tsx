@@ -67,7 +67,7 @@ interface ActionBarInternal {
 	painted?: boolean;
 	ended?: string;
 	submits?: boolean;
-	onBlocked?: () => void;
+	note?: string;
 }
 
 function boundTo<A extends BarAct | IconAct>(
@@ -160,7 +160,7 @@ export function ActionBarBase({
 	painted = false,
 	ended,
 	submits = false,
-	onBlocked,
+	note,
 }: ActionBarProps & ActionBarInternal) {
 	const words = useWords();
 	const own = useAct<string>("line");
@@ -198,7 +198,7 @@ export function ActionBarBase({
 		? pressedUnder
 		: undefined;
 	const standing = pressedReason ?? (touched ? reason : undefined);
-	const said = acting.line ?? standing ?? (pressed ? ended : undefined);
+	const said = acting.line ?? note ?? standing ?? (pressed ? ended : undefined);
 	const failed =
 		acting.line !== undefined && acting.pending === undefined && !pressed;
 	const press = (key: string, act: Act) => {
@@ -227,13 +227,7 @@ export function ActionBarBase({
 				/>
 			);
 		return (
-			<ReasonHostContext
-				key={key}
-				value={() => {
-					setPressedUnder(blocked);
-					if (principal) onBlocked?.();
-				}}
-			>
+			<ReasonHostContext key={key} value={() => setPressedUnder(blocked)}>
 				<SubmitContext value={!ghost && principal && submits}>
 					<ActInert value={ghost || (acting.holds && !running)}>
 						<ButtonBase

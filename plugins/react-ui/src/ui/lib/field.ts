@@ -10,17 +10,18 @@ export interface LabelFit {
 export interface Fielded {
 	/** What it holds, the control's name (a short phrase; wraps). */
 	label: string;
-	/** Under the control placed alone (a sentence; wraps). */
+	/** Under the label (a sentence; wraps). */
 	description?: string;
-	/** The value may be left empty: the word `optional` stands under the label. */
+	/** The value may be left empty: the word `optional` stands after the label. */
 	optional?: boolean;
-	/** The message that takes the description's place, the control drawn in error (a sentence; wraps): words, or runs of one sentence, so a machine name in it is a `{ code }` run boxed in the mono (`["No project at ", { code: "apps/billing" }, "."]`). */
+	/** The message under the control, drawn in error (a sentence; wraps): words, or runs of one sentence, so a machine name in it is a `{ code }` run boxed in the mono (`["No project at ", { code: "apps/billing" }, "."]`). */
 	error?: Run | Runs;
 }
 
-export const GroupName = createContext<{ labelledBy: string } | undefined>(
-	undefined,
-);
+export const GroupName = createContext<
+	| { labelledBy: string; describedBy: string | undefined; invalid: boolean }
+	| undefined
+>(undefined);
 
 export interface InlineFit {
 	/** The control's accessible name (a short phrase). */

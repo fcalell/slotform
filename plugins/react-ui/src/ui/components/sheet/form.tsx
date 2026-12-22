@@ -45,6 +45,8 @@ function SheetForm(props: {
 				groups={form.groups}
 				empty={form.empty}
 				after={form.after}
+				locked={form.locked}
+				commit={form.commit}
 			>
 				{form.children}
 			</FormRows>
@@ -62,7 +64,7 @@ export interface SheetTask {
 	fields: ReactNode;
 }
 
-/** A sheet's task, held above its presentation so a docked sheet and a modal one draw the same edits, run and field: the form's edits and the touched state are dropped as the sheet opens again or turns its page, on the render that sees it open. */
+/** A sheet's task, held above its presentation so a docked sheet and a modal one draw the same edits, run and field: the form's edits and the touched state are dropped as the sheet closes or turns its page. */
 export function useSheetTask<P extends Mutation>(
 	sheet: {
 		open: boolean;
@@ -93,7 +95,7 @@ export function useSheetTask<P extends Mutation>(
 	const [wasOpen, setWasOpen] = useState(open);
 	if (open !== wasOpen) {
 		setWasOpen(open);
-		if (open) derived.clear();
+		derived.clear();
 	}
 	return {
 		acting,
