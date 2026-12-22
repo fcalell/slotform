@@ -16,7 +16,10 @@ export interface NodeServerBootOptions
 	workerModule?: URL | null;
 	operationsModule?: URL | null;
 	servicesModule?: URL | null;
-	modules?: { worker: NodeWorker | null; services: ServiceSpec[] };
+	modules?: {
+		worker: (() => Promise<{ default: NodeWorker }>) | null;
+		services: (() => Promise<{ services: ServiceSpec[] }>) | null;
+	};
 	services?: NodeServerOptions["services"];
 	staticRoot?: string | null;
 	staticDir?: URL | null;
@@ -48,7 +51,11 @@ async function loadModules(
 	>,
 ): Promise<{ worker: NodeWorker | null; services: ServiceSpec[] }> {
 	const { workerModule, operationsModule, servicesModule, modules } = options;
-	if (modules) return modules;
+	if (modules)
+		return {
+			worker: (await modules.worker?.())?.default ?? null,
+			services: (await modules.services?.())?.services ?? [],
+		};
 	if (operationsModule) {
 		const href = operationsModule.href;
 		registerHooks({

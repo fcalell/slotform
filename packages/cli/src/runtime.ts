@@ -12,7 +12,7 @@ export interface RuntimePlugin<
 	/** What a query's handler gets in place of this plugin's part of the context, so that it cannot write. */
 	reading?(provided: TProvides): Partial<TProvides>;
 	routes?(operations: unknown): TRoutes;
-	/** The requests this plugin answers itself: each path under `paths`, after the app's middleware. Two plugins never serve one path. */
+	/** The requests this plugin answers itself: each path under `paths`, after the app's middleware. Contribute each path to `api.slots.routePrefixes` too, or the server and the web client's fallback keep it from the worker. Two plugins never serve one path. */
 	serve?: {
 		readonly paths: readonly string[];
 		fetch(

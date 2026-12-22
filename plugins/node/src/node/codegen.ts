@@ -37,6 +37,18 @@ function moduleUrl(relativePath: string): TsExpression {
 	};
 }
 
+function loads(source: string): TsExpression {
+	return {
+		kind: "arrow",
+		params: [],
+		body: {
+			kind: "call",
+			callee: { kind: "identifier", name: "import" },
+			args: [{ kind: "string", value: source }],
+		},
+	};
+}
+
 function copiedUrl(
 	entry: BootEntry,
 	bundle: boolean,
@@ -58,15 +70,6 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 		{ source: "@slotform/node/server", named: ["runNodeServer"] },
 	];
 	for (const entry of boot) imports.push(...(entry.imports ?? []));
-	if (bundle && payload.hasWorker) {
-		imports.push({ source: "./worker.ts", default: "worker" });
-	}
-	if (bundle && payload.hasConsumerServices) {
-		imports.push({
-			source: fromEntry(SERVICES_BARREL),
-			namespace: "consumerServices",
-		});
-	}
 	for (const entry of payload.services) {
 		imports.push(...entry.imports);
 	}
@@ -148,19 +151,13 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 				properties: [
 					{
 						key: "worker",
-						value: payload.hasWorker
-							? { kind: "identifier", name: "worker" }
-							: { kind: "null" },
+						value: payload.hasWorker ? loads("./worker.ts") : { kind: "null" },
 					},
 					{
 						key: "services",
 						value: payload.hasConsumerServices
-							? {
-									kind: "member",
-									object: { kind: "identifier", name: "consumerServices" },
-									property: "services",
-								}
-							: { kind: "array", items: [] },
+							? loads(fromEntry(SERVICES_BARREL))
+							: { kind: "null" },
 					},
 				],
 			},
