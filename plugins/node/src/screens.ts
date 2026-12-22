@@ -1,5 +1,6 @@
-import { channelAnswer, currentStory } from "@slotform/screens/channels";
+import { channelAnswer } from "@slotform/screens/channels";
 import { ws } from "@slotform/screens/msw";
+import { currentStory } from "@slotform/screens/story";
 import type { ServerFrame } from "./ws/index.ts";
 
 const socket = ws.link("*/ws");

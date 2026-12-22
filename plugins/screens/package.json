@@ -55,7 +55,8 @@
 		"./preview": "./src/ui/preview.tsx",
 		"./reads": "./src/ui/reads.tsx",
 		"./settle": "./src/ui/settle.ts",
-		"./stories": "./src/ui/stories.tsx"
+		"./stories": "./src/ui/stories.tsx",
+		"./story": "./src/ui/story.ts"
 	},
 	"files": [
 		"dist",

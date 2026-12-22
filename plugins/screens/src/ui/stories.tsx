@@ -16,9 +16,9 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ScreenState } from "./answers.ts";
-import { setStory } from "./channels.ts";
 import type { StoryHost } from "./host.ts";
 import { paramsFor, routeUrl, withSearch } from "./route.ts";
+import { setStory } from "./story.ts";
 
 type Story = { state: ScreenState; params: Record<string, string> };
 
