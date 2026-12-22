@@ -42,7 +42,10 @@ export function readJournalEntries(folder: string): JournalEntry[] | null {
 
 export function migrationSetProblems(folder: string): string[] {
 	const entries = readJournalEntries(folder);
-	if (entries === null) return ["meta/_journal.json is missing"];
+	if (entries === null)
+		return [
+			"meta/_journal.json is missing: run `slotform db generate`, commit what it writes and build again, or restore the folder from version control",
+		];
 	const problems: string[] = [];
 	const tags = new Set<string>();
 	entries.forEach((entry, at) => {

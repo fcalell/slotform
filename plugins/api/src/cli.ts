@@ -34,7 +34,11 @@ export async function discoverOperations(
 		{ headers: transport.headers },
 	);
 	if (!response.ok) {
-		throw new Error(`discovery answered ${response.status}`);
+		throw new Error(
+			response.status === 421
+				? `the server at ${transport.url} answers only the app's own origins and its bound address: call one of those, or start it with HOST=127.0.0.1 to call it at 127.0.0.1`
+				: `${transport.url} answered ${response.status} when asked for its operations`,
+		);
 	}
 	return (await response.json()) as Discovered[];
 }
