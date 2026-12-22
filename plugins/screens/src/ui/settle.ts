@@ -18,7 +18,14 @@ async function settled(): Promise<void> {
 
 export const STABLE_FRAMES = 3;
 const MAX_FRAMES = 90;
+const ARRIVAL_MS = 5000;
 const FETCHING = "[data-fetching]";
+
+const arriving = () =>
+	document.querySelector(FETCHING) !== null ||
+	[...document.images].some(
+		(image) => !image.complete && image.loading !== "lazy",
+	);
 
 export const frame = () =>
 	new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -43,10 +50,12 @@ export function finishPaused(): void {
 export async function settle(animations: boolean): Promise<void> {
 	let last = "";
 	let held = 0;
+	const end = performance.now() + ARRIVAL_MS;
+	while (arriving() && performance.now() < end) await frame();
 	for (let frames = 0; frames < MAX_FRAMES && held < STABLE_FRAMES; frames++) {
 		await frame();
 		const now = shape();
-		held = now === last && !document.querySelector(FETCHING) ? held + 1 : 0;
+		held = now === last ? held + 1 : 0;
 		last = now;
 	}
 	finishPaused();

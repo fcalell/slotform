@@ -364,6 +364,7 @@ function CanvasGraph({
 			onFocus={track}
 			onClick={onSelect ? ground : undefined}
 			aria-busy={ready ? undefined : true}
+			data-fetching={ready ? undefined : ""}
 			className={cn(GROUND, !ready && MEASURING)}
 		>
 			<Grid />
