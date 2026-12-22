@@ -98,6 +98,10 @@ A union with no such key throws "Form: <path> is a union with no key that tells 
 
 A field whose value differs from its first draws its change mark at its value line's start: `added` where it was empty and holds a value, `removed` where it held one and is empty (a switch's off is its empty), `changed` otherwise. The mark follows the same by-value edit the leave asks about, so a value put back drops it; the app passes nothing.
 
+## Fields outside a `Form`
+
+Fields no procedure's input can draw (a step read before the next, a value the screen derives) are held by `useDraft` and stand in a `Draft`, both from `components/form`. While its `edited` is true, leaving the page asks "Discard your edit?"; the filled act of an `ActionBar` inside it, and any act there with a `to`, leaves without asking once it succeeds. An act that shows its refusal beside a field marks the error `placed` and throws it on, so the edit still stands. Which fields are worth the question is [when a sheet asks](./containers.md#when-a-sheet-asks). A setting that saves as it changes, a filter and a pick that only chooses what is shown stand alone, with no `Draft`.
+
 ## The bar
 
 A `Form`'s submit is always the bar's filled act, and a `Form` has no quiet form of it. The bar is an `ActionBar` the form draws itself ([acts](./acts.md#actionbar)). A submit that waits for a change is the blocked submit (`blocked`, a reason the viewer can act on). Pressing it puts that reason under the field it names and moves focus there.

@@ -29,6 +29,7 @@ A task over the page: a create, an edit, a decision, an acknowledgement. A recor
 | `description` | the sentence under it |
 | `back` | a function, a second page's way back, first in the head (in the close act's place where the sheet is raised from the bottom edge) |
 | `submit` | the act that completes the task, an `Act` with its `blocked` (a string or a selection, [acts](./acts.md#a-blocked-act-from-a-read)), `confirm`, `done` and `to`, or `{ label }` alone, which acknowledges |
+| `edited` | required beside a `submit` that acts: whether closing now would lose something the viewer would mind redoing ([when a sheet asks](#when-a-sheet-asks)) |
 | `read` | the body's read: while it waits the body and the submit paint, inert; its failure stands in the body's place, the submit blocked |
 | `empty` | the body's sentence when the `read` is empty |
 | `children` | the body's parts, ahead of the `form`, at the card inset |
@@ -37,6 +38,27 @@ A task over the page: a create, an edit, a decision, an acknowledgement. A recor
 The submit stands in the foot after the body, so it follows the fields it submits: after Cancel on a card, alone where the sheet is raised from the bottom edge (a viewport narrower than the split floor, whatever the pointer), where the close act leads the head. Crossing the floor while the sheet is open keeps its fields, edits, focus and pending submit: one drawer draws both. A `submit` with no `onAct` (`{ label: "I saved them" }`) acknowledges what the sheet shows: its press closes the sheet, and no Cancel stands beside it.
 
 A `submit` that cannot run says why with `blocked: "the reason"`, a sentence the viewer can act on ("Write the trigger's words."): the submit stands blocked, and its reason stands in the foot's line under the acts, at the submit's edge, once the viewer presses it or the sheet has taken input, never before. A sheet with no foot (no `submit`) ends on its last part, which keeps a sections gap under it, so a banner that closes a sheet stands off its bottom edge.
+
+### When a sheet asks
+
+A sheet whose fields are a procedure's takes a `form`, which asks "Discard your edit?" by itself. A sheet that draws its own fields says when: `edited` is required beside a `submit` that acts, and while it is true closing the sheet, or leaving the page under it, asks first.
+
+Ask only where the loss would be minded: text the viewer wrote, a set of choices they would have to make again. One or two picks, a switch, a short name and a sheet with nothing to edit give `edited={false}`: a question with little at stake teaches the viewer to answer it unread. A draft the app keeps itself (on the device, on the server) is `false` too, since closing loses nothing.
+
+`useDraft`, from `@slotform/react-ui/components/form`, holds such fields and compares them with their first values:
+
+```tsx
+const { value, change, edited } = useDraft({ text: "", repo: NONE });
+<ActSheet
+  title="New request"
+  edited={edited}
+  submit={{ label: "Open the request", onAct: () => open(value) }}
+>
+  <Input label="What you want" kind="prose" value={value.text} onChange={(text) => change({ text })} />
+</ActSheet>
+```
+
+Such fields on a page stand in a `Draft` ([forms](./forms.md#fields-outside-a-form)).
 
 ## Banner
 

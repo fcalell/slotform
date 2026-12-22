@@ -202,10 +202,9 @@ export function ActionBarBase({
 	const failed =
 		acting.line !== undefined && acting.pending === undefined && !pressed;
 	const press = (key: string, act: Act) => {
-		const { onAct } = act;
 		return acting.attempt(key, {
 			...act,
-			onAct: act.primary && onAct ? () => leave.run(onAct) : onAct,
+			within: act.primary || act.to !== undefined ? leave.run : undefined,
 		});
 	};
 	const button = (

@@ -260,6 +260,8 @@ export type Attemptable = Partial<
 	sheet?: unknown;
 	/** Reads what the act resolved with: a sentence when it applied only in part, drawn as the act's line with no Retry, in place of its `done`, `to` and `close`. */
 	report?: (value: unknown) => string | undefined;
+	/** Runs the command its own way, once confirmed: what it answers is the command's result. */
+	within?: (command: () => unknown) => unknown;
 };
 
 export interface Acting<K> {
@@ -361,9 +363,11 @@ export function createActs(platform: ActPlatform): {
 			return act.blocked === undefined && termsOf(act) === termsOf(failure.act);
 		};
 		const work = (act: Attemptable): unknown => {
-			const result = act.send
-				? port.send(act.send.mutation, act.send.input)
-				: port.act(act.onAct ?? noop);
+			const command = () =>
+				act.send
+					? port.send(act.send.mutation, act.send.input)
+					: port.act(act.onAct ?? noop);
+			const result = act.within ? act.within(command) : command();
 			const finish = () => {
 				if (act.done) platform.toast(act.done);
 				if (act.close && sheet) closeSheet(sheet.id);

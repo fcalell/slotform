@@ -12,7 +12,8 @@ function walked(value: unknown): value is Walked {
 	);
 }
 
-function sameDeep(was: unknown, now: unknown, depth: number): boolean {
+/** Whether two values are one by what they hold: plain objects and lists compare by their entries, anything else by identity. */
+export function sameDeep(was: unknown, now: unknown, depth = 0): boolean {
 	if (was === now) return true;
 	if (depth > 500 || !walked(was) || !walked(now)) return false;
 	if (Array.isArray(was) !== Array.isArray(now)) return false;
@@ -32,7 +33,7 @@ export function sameBy<K extends string>(by: K, ...ignored: string[]) {
 		for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) {
 			if (ignored.includes(key)) continue;
 			const [a, b] = both.map((props) => props[key]);
-			if (key === by ? !sameDeep(a, b, 0) : !Object.is(a, b)) return false;
+			if (key === by ? !sameDeep(a, b) : !Object.is(a, b)) return false;
 		}
 		return true;
 	};

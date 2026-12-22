@@ -6,7 +6,10 @@ import { SheetBase } from "./base.tsx";
 import { type SheetTask, useSheetTask } from "./form.tsx";
 import type { SheetProps } from "./index.tsx";
 
-type TaskSheetProps<P extends Mutation> = SheetProps<P> & {
+type TaskSheetProps<P extends Mutation> = Pick<
+	SheetProps<P>,
+	keyof SheetProps<P>
+> & {
 	nested?: ReactNode;
 };
 

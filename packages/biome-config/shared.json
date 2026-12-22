@@ -32,6 +32,19 @@
 			"suspicious": {
 				"noThenProperty": "off"
 			},
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"react-dom": {
+								"importNames": ["flushSync"],
+								"message": "Shape the state so the next step does not wait on a render: work a value out while rendering, or run the step in the event that causes it."
+							}
+						}
+					}
+				}
+			},
 			"a11y": {
 				"useValidAriaRole": {
 					"level": "error",

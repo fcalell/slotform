@@ -35,6 +35,7 @@ function backTo(was: Opened | null): HTMLElement | null {
 	}
 	return null;
 }
+
 function lost(): boolean {
 	const active = document.activeElement;
 	return active === null || active === document.body || !active.isConnected;
@@ -50,10 +51,7 @@ export function useOpener(open: boolean): () => HTMLElement | null {
 	}
 	useEffect(() => {
 		if (open || !opener) return;
-		const frame = requestAnimationFrame(() => {
-			if (lost()) backTo(opener)?.focus({ preventScroll: true });
-		});
-		return () => cancelAnimationFrame(frame);
+		if (lost()) backTo(opener)?.focus({ preventScroll: true });
 	}, [open, opener]);
 	return () => backTo(opener);
 }

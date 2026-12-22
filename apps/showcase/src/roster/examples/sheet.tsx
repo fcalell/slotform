@@ -116,6 +116,7 @@ const removePreviews = (state: State, onAct: () => unknown = () => {}) => {
 						description="Previews older than three days stop serving at once."
 						read={read}
 						empty={{ sentence: "No preview is older than three days." }}
+						edited={false}
 						submit={{
 							label: "Remove 3 previews",
 							destructive: true,
@@ -135,6 +136,7 @@ function PruneSheet() {
 		<ActSheet
 			title="Remove old previews"
 			description="Previews older than three days stop serving at once."
+			edited={false}
 			submit={{
 				label: "Remove 3 previews",
 				destructive: true,

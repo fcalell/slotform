@@ -11,6 +11,8 @@ import type { Empty } from "../../lib/empty.tsx";
 import { FormRows, FormShell } from "./base.tsx";
 import { useStandingForm } from "./derive.tsx";
 
+export { Draft, type DraftState, useDraft } from "./draft.tsx";
+
 interface FormBase<P extends Mutation> extends Closed {
 	/** What follows the fields at the card inset, drawn from the input the fields make now: a live preview of what the form would send. */
 	after?: (input: Partial<InputOf<P>>) => ReactNode;

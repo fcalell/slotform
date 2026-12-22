@@ -72,7 +72,7 @@ The subpaths:
   still shows its reason: a press is kept as the reason it came under and stands while the act
   is blocked by that reason, so unblocking or a different reason forgets it in render.
 - `@slotform/ui-core/leave`: `createLeave()`, whether leaving a form asks: the form's edit by value writes it (a
-  value put back un-edits it), the filled act's press clears the edit while the act runs (`run`; a rejection puts it back), and a leave
+  value put back un-edits it), the filled act, and any act that goes elsewhere (`to`), clears the edit while it runs (`run`; a rejection puts it back), and a leave
   attempt asks once while the form stands edited.
 - `@slotform/ui-core/form`: what a `Form` is made of: the `FieldSpec`, `FormFields`,
   `MergedInput`, `FormGroupOf`, `Can` and `FormSubmit` types, `pathOf` (a procedure's dotted path, from its mutation key), `formInput` (a
