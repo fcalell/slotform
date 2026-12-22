@@ -826,6 +826,20 @@ function deviceOf(row: KeyRow): Device {
 
 const SECONDS_PER_DAY = 86_400;
 
+const creating = new Map<string, Promise<unknown>>();
+
+async function oneAtATime<T>(user: string, act: () => Promise<T>): Promise<T> {
+	const mine = (creating.get(user) ?? Promise.resolve())
+		.catch(() => {})
+		.then(act);
+	creating.set(user, mine);
+	try {
+		return await mine;
+	} finally {
+		if (creating.get(user) === mine) creating.delete(user);
+	}
+}
+
 export function deviceOperations(ops: AuthOperations) {
 	return {
 		devices: {
@@ -856,32 +870,34 @@ export function deviceOperations(ops: AuthOperations) {
 					}),
 				)
 				.output(CREATED_DEVICE)
-				.run(async ({ input, context }) => {
-					const { apiKeys } = await callAuth(context, (options) =>
-						context.auth.api.listApiKeys(options),
-					);
-					const now = Date.now();
-					const live = apiKeys.filter(
-						(row) => !row.expiresAt || row.expiresAt.getTime() > now,
-					);
-					if (live.length >= DEVICES_MAX) {
-						throw refuse(
-							`At most ${DEVICES_MAX} devices at once. Revoke one first.`,
+				.run(({ input, context }) =>
+					oneAtATime(context.user.id, async () => {
+						const { apiKeys } = await callAuth(context, (options) =>
+							context.auth.api.listApiKeys(options),
 						);
-					}
-					const created = await callAuth(context, (options) =>
-						context.auth.api.createApiKey({
-							...options,
-							body: {
-								name: input.name,
-								...(input.expiresInDays
-									? { expiresIn: input.expiresInDays * SECONDS_PER_DAY }
-									: {}),
-							},
-						}),
-					);
-					return { device: deviceOf(created), key: created.key };
-				}),
+						const now = Date.now();
+						const live = apiKeys.filter(
+							(row) => !row.expiresAt || row.expiresAt.getTime() > now,
+						);
+						if (live.length >= DEVICES_MAX) {
+							throw refuse(
+								`At most ${DEVICES_MAX} devices at once. Revoke one first.`,
+							);
+						}
+						const created = await callAuth(context, (options) =>
+							context.auth.api.createApiKey({
+								...options,
+								body: {
+									name: input.name,
+									...(input.expiresInDays
+										? { expiresIn: input.expiresInDays * SECONDS_PER_DAY }
+										: {}),
+								},
+							}),
+						);
+						return { device: deviceOf(created), key: created.key };
+					}),
+				),
 			revoke: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["apikey"] })
 				.use(interactive)
