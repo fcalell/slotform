@@ -1,6 +1,6 @@
 # Operations and data access
 
-Intended authoring experience. See [current bindings](../architecture.md#scope-and-reads) and [migration](../roadmaps/redesign.md).
+Intended authoring experience. See [current bindings](../architecture.md#scope-and-reads).
 
 ## Data access
 

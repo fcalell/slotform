@@ -1,6 +1,6 @@
 # Glossary
 
-Package guides describe the installed API. [Framework review](roadmaps/redesign.md) names the proposed migration. A target name here does not make it an available import.
+Package guides describe the installed API.
 
 ## Framework
 

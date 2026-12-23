@@ -19,5 +19,3 @@ An agent adding a screen should be able to find the supported path locally, expr
 ## What people using the app should notice
 
 A working keyboard path, legible states, meaningful control names, predictable recovery and a layout that fits are part of the component. Each consumer should not have to rebuild them. The current [visual floors](../packages/ui-core/guide/voice.md#floors) and package guides describe the available system. Current text layout is left to right. Dedicated screen-reader verification is not established by those floors.
-
-The [framework review](roadmaps/redesign.md) covers the intended authoring and interaction changes. It is not a usage guide for the installed release.

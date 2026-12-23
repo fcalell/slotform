@@ -70,7 +70,7 @@ The Expo plugin generates native app infrastructure, not a component library. Se
 ## Documentation
 
 - [`docs/product.md`](docs/product.md): what the framework is for.
-- [Roadmap](docs/roadmap.md): planned changes. The [framework review](docs/roadmaps/redesign.md) is not the installed API.
+- [Roadmap](docs/roadmap.md): planned changes.
 - Each package's `README.md`: its install, guide pages and exports.
 - The guide pages, how to build on Slotform, in `packages/*/guide/` and `plugins/*/guide/`.
 

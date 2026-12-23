@@ -14,5 +14,4 @@
 
 - [Product](docs/product.md), [glossary](docs/glossary.md), [current architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
 - Intended [operations](docs/design/operations.md) and [interaction design](docs/design/actions.md). The installed API is in package guides.
-- [Delivery scope](docs/roadmaps/redesign.md), [component review](docs/discovery/redesign/components.md), [integration](docs/discovery/redesign/integration.md) and [engineering investigation](docs/discovery/redesign/engineering.md).
 - [Publishing](README.md#publishing) and [consumer version move](README.md#consumer-version-move).
