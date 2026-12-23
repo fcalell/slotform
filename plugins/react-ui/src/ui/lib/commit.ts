@@ -13,6 +13,7 @@ export function useCommit(
 		onFocus: () => moment.focus(value),
 		onBlur: () => moment.leave(value, commit),
 		onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+			if (event.nativeEvent.isComposing) return;
 			if (enter && event.key === "Enter") moment.commit(value, commit);
 			if (onCommit && event.key === "Escape") {
 				event.preventDefault();

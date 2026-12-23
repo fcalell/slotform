@@ -5,6 +5,7 @@ import {
 	deploy,
 	found,
 	page,
+	previewMembers,
 	previewQuery,
 	previews,
 	remove,
@@ -78,11 +79,11 @@ export const deploys = {
 			if (!remove(input.id)) throw refuse("Not found", { reason: "missing" });
 		}),
 
-	previews: query({ expose: { client: true }, reads: ["deploys"] })
-		.output(
-			z.object({ count: z.number().int().min(0), membership: z.string() }),
-		)
-		.run(() => previews()),
+	previews: query({
+		expose: { client: true },
+		reads: ["deploys"],
+		selects: "deploys.removePreviews",
+	}).run(() => previews()),
 
 	removePreviews: mutation({
 		expose: { client: true },
@@ -90,5 +91,7 @@ export const deploys = {
 	})
 		.input(z.object({ previews: selector(previewQuery) }))
 		.output(memberReport)
-		.run(({ input }) => removePreviews(input.previews)),
+		.run(async ({ input, chosen }) =>
+			removePreviews(await chosen(input.previews, previewMembers)),
+		),
 };

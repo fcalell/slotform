@@ -57,14 +57,18 @@ const channel = ws.channel(notifications, {
 
 `broadcast` reaches every subscribed connection, so a channel whose data is per user or per
 organization sends it with `conn.send` to the connections that may read it. The session is read
-at the upgrade and read again, past the cookie cache, before each subscription joins; nothing is
+at the upgrade and read again, past the cookie cache, before each subscription joins, and every
+30 seconds while the connection is held, so a session, key, grant or membership ended by another
+server on the same database closes its connections here without a notification; nothing is
 sent or queued for a connection whose session has expired. A connection is bound to the
 organization its session had active when it last joined: a member who is no longer one is refused.
 When auth reports lost authority (a session or device key deleted, a grant revoked or replaced, a
 membership removed, left or deleted with its organization, an account deleted), every connection
 it matches loses its subscriptions and its unsent frames together and closes with code 1008
 (`authority lost`), or is cut off when frames were still buffered; connections it does not match
-stay. Authority your code ends another way (a row deleted directly) is reported with
+stay. A connection whose credentials cannot be read (the database is away) is cut off after two
+further sweeps, and the client reconnects through the upgrade's own check. Authority your code
+ends another way (a row deleted directly) closes at the next read, or at once when reported with
 `ws.retire({ kind: "session", sessionId, userId })` (or `grant`, `membership`, `account`) on
 the hub `start` received. A membership condition of your own (`defineMembership`) is not read here:
 a handler that honours one checks it on each message.

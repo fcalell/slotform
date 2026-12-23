@@ -8,6 +8,7 @@ import { SlotformError } from "@slotform/cli/errors";
 import { z } from "zod";
 import { renderViteConfig } from "./node/codegen.ts";
 import { headerKey, mergeClientHeader } from "./node/csp.ts";
+import { assertPublicClient } from "./node/privacy.ts";
 import {
 	type AppPlugin,
 	type ServerProxyEntry,
@@ -161,7 +162,7 @@ const viteConfig = slot.derived({
 
 export const vite = plugin("vite", {
 	devDependencies: {
-		vite: "^8.3.8",
+		vite: "^8.4.5",
 	},
 	label: "Vite",
 
@@ -198,7 +199,19 @@ export const vite = plugin("vite", {
 		self.slots.configImports.contribute(
 			(): TsImportSpec => ({
 				source: "@slotform/vite/preset",
-				named: ["excludedImportsPlugin", "providersPlugin", "schemaPlugin"],
+				named: [
+					"excludedImportsPlugin",
+					"generationPlugin",
+					"providersPlugin",
+					"schemaPlugin",
+				],
+			}),
+		),
+		self.slots.pluginCalls.contribute(
+			(): TsExpression => ({
+				kind: "call",
+				callee: { kind: "identifier", name: "generationPlugin" },
+				args: [],
 			}),
 		),
 		self.slots.pluginCalls.contribute(
@@ -277,6 +290,20 @@ export const vite = plugin("vite", {
 				],
 			},
 		})),
+
+		cliSlots.buildSteps.contribute(async (ctx) => {
+			const dir = await ctx.resolve(self.slots.outDir);
+			if (dir === null) return undefined;
+			const declared = ctx.has("api")
+				? await ctx.resolve(slotsOf<typeof api>("api").env)
+				: [];
+			return {
+				name: "client-privacy",
+				phase: "post",
+				run: async () =>
+					assertPublicClient(join(ctx.cwd, dir), declared, ctx.env),
+			};
+		}),
 	],
 });
 

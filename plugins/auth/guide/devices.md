@@ -25,7 +25,7 @@ keys and connected apps. A device key or an MCP grant cannot: those calls answer
 | `auth.devices.list` | Each device's `id`, `name`, `start` (the key's first characters), `createdAt`, `expiresAt` and `lastUsedAt` |
 | `auth.devices.revoke({ id })` | Ends the key; its next request is refused |
 
-A name is 1 to 40 characters and a member holds 25 live keys at most (`DEVICE_LIMIT`). Make one key
+A name is 1 to 40 characters and a member holds 25 live keys at most (`DEVICE_LIMIT`), however many servers add one at once. Make one key
 per machine, so revoking a lost one ends only it.
 
 ## The machine's calls

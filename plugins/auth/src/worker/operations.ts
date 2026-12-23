@@ -53,8 +53,6 @@ import { resolveGrants, type Tenancy } from "./tenancy.ts";
 
 const CLIENT = { client: true } as const;
 
-const DEVICES_MAX = 25;
-
 type FullApi = ReturnType<
 	typeof betterAuth<{
 		plugins: [
@@ -643,7 +641,7 @@ const SCOPE_LOOKUP = z.object({
 function scopeReads(scope: Scope): string[] {
 	const reads = ["member"];
 	for (let level: Scope | undefined = scope; level; level = level.parent?.[0]) {
-		reads.push(getTableName(level.table));
+		reads.push(level.table === null ? level.name : getTableName(level.table));
 	}
 	return reads.sort();
 }
@@ -826,20 +824,6 @@ function deviceOf(row: KeyRow): Device {
 
 const SECONDS_PER_DAY = 86_400;
 
-const creating = new Map<string, Promise<unknown>>();
-
-async function oneAtATime<T>(user: string, act: () => Promise<T>): Promise<T> {
-	const mine = (creating.get(user) ?? Promise.resolve())
-		.catch(() => {})
-		.then(act);
-	creating.set(user, mine);
-	try {
-		return await mine;
-	} finally {
-		if (creating.get(user) === mine) creating.delete(user);
-	}
-}
-
 export function deviceOperations(ops: AuthOperations) {
 	return {
 		devices: {
@@ -870,34 +854,20 @@ export function deviceOperations(ops: AuthOperations) {
 					}),
 				)
 				.output(CREATED_DEVICE)
-				.run(({ input, context }) =>
-					oneAtATime(context.user.id, async () => {
-						const { apiKeys } = await callAuth(context, (options) =>
-							context.auth.api.listApiKeys(options),
-						);
-						const now = Date.now();
-						const live = apiKeys.filter(
-							(row) => !row.expiresAt || row.expiresAt.getTime() > now,
-						);
-						if (live.length >= DEVICES_MAX) {
-							throw refuse(
-								`At most ${DEVICES_MAX} devices at once. Revoke one first.`,
-							);
-						}
-						const created = await callAuth(context, (options) =>
-							context.auth.api.createApiKey({
-								...options,
-								body: {
-									name: input.name,
-									...(input.expiresInDays
-										? { expiresIn: input.expiresInDays * SECONDS_PER_DAY }
-										: {}),
-								},
-							}),
-						);
-						return { device: deviceOf(created), key: created.key };
-					}),
-				),
+				.run(async ({ input, context }) => {
+					const created = await callAuth(context, (options) =>
+						context.auth.api.createApiKey({
+							...options,
+							body: {
+								name: input.name,
+								...(input.expiresInDays
+									? { expiresIn: input.expiresInDays * SECONDS_PER_DAY }
+									: {}),
+							},
+						}),
+					);
+					return { device: deviceOf(created), key: created.key };
+				}),
 			revoke: ops
 				.mutation({ expose: CLIENT, auth: true, writes: ["apikey"] })
 				.use(interactive)

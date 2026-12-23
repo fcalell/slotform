@@ -127,6 +127,14 @@ export async function startNodeServer(
 	return server;
 }
 
+async function requireGeneration(root: string): Promise<void> {
+	const { completedGeneration, generationSettled } = await import(
+		"@slotform/cli/outputs"
+	);
+	await generationSettled(root);
+	completedGeneration(root);
+}
+
 /** Runs a Node server as the process: starts it, stops it once on SIGINT or SIGTERM (also during start), and exits with the outcome. */
 export async function runNodeServer(
 	options: NodeServerBootOptions,
@@ -138,6 +146,7 @@ export async function runNodeServer(
 			throw new Error(
 				"SLOTFORM_DEV is set: it marks local dev, which a built server never is. Unset it.",
 			);
+		if (isDev(options.env)) await requireGeneration(process.cwd());
 		server = await prepareNodeServer(options);
 	} catch (error) {
 		log.error(`slotform node: failed to start: ${messageOf(error)}`);

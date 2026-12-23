@@ -1,7 +1,7 @@
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { clientSchema } from "../execute.ts";
+import type { WorkerExport } from "../worker/index.ts";
 import { OPERATIONS_FILE, WORKER_FILE } from "./types.ts";
 
 const [cwd] = process.argv.slice(2);
@@ -19,8 +19,8 @@ registerHooks({
 try {
 	const { default: worker } = (await import(
 		pathToFileURL(join(cwd, WORKER_FILE)).href
-	)) as { default: { _router: unknown } };
-	process.stdout.write(JSON.stringify(clientSchema(worker._router)));
+	)) as { default: Pick<WorkerExport, "_schema"> };
+	process.stdout.write(JSON.stringify(worker._schema()));
 } catch (error) {
 	process.stderr.write(
 		error instanceof Error ? (error.stack ?? error.message) : String(error),

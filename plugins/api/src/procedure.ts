@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { type Credential, presented } from "./credential.ts";
+import type { Choose, Member } from "./lib/chosen.ts";
 import { DEFAULT_LIMIT, LIMIT_CEILING, MAX_LIMIT } from "./lib/limits.ts";
 import {
+	type Committed,
+	type committed,
 	type Decision,
 	type DeclaredLifetime,
 	type decide,
@@ -12,6 +15,7 @@ import {
 	type RefusalError,
 	refuse,
 } from "./operation.ts";
+import { describeSchema, type Eligible, eligible } from "./schema.ts";
 import type { Operation } from "./types.ts";
 import { ENTITY_NAME_RE } from "./wire.ts";
 
@@ -70,13 +74,14 @@ interface BaseOptions<TEntity extends string = string> {
 	reads?: readonly TEntity[];
 	writes?: readonly TEntity[];
 	records?: Partial<Record<TEntity, string>>;
-	/** A mutation's input field carrying the revision of its one `records` target that the caller read: before the handler runs, the policy's `revision` reads the target's current one and a mismatch refuses as `conflict`. */
+	/** A mutation's required input field carrying the revision of its one `records` target that the caller read, an opaque string: the handler writes only while the target still has it, and answers `committed(result, revision)` with the one that write returned. */
 	revisionField?: string;
 	repeatable?: true;
-	/** A mutation that finishes or withdraws work already begun: a client from before a release still reaches it, and its input is validated as it is now. */
-	settles?: true;
+	/** A query that reviews a selection: the dotted name of the mutation of the same scope that acts on it. Its input is the filter, its handler answers every member that mutation may act on, and the caller reads their count and the snapshot a `QuerySelection` carries. */
+	selects?: string;
 	lifetime?: DeclaredLifetime;
-	stream?: true;
+	/** A query whose handler yields its chunks: `true`, or `"resumable"` for one that can continue a run after the position a reader holds. */
+	stream?: true | "resumable";
 }
 
 export interface ScopeLike<TName extends string = string, TContext = unknown> {
@@ -204,7 +209,7 @@ type MergedInput<
 >;
 
 type Envelope<O, T> = O extends { paginated: "window" }
-	? { data: T[]; total: number; membership: string; offset: number }
+	? { data: T[]; total: number; offset: number }
 	: O extends { paginated: true }
 		? { data: T[]; nextCursor: string | null }
 		: T;
@@ -235,10 +240,22 @@ interface StreamHandlerOptions<TContext, TInput>
 	signal: AbortSignal;
 }
 
+interface ResumableHandlerOptions<TContext, TInput>
+	extends StreamHandlerOptions<TContext, TInput> {
+	run: string;
+	after: number;
+}
+
 interface MutationHandlerOptions<TContext, TInput, TDecision>
 	extends HandlerOptions<TContext, TInput> {
 	submission: string | null;
 	decide: (decision: TDecision) => Decision<TDecision>;
+	chosen: Choose;
+}
+
+interface VersionedHandlerOptions<TContext, TInput, TDecision>
+	extends MutationHandlerOptions<TContext, TInput, TDecision> {
+	committed: typeof committed;
 }
 
 type QueryTerminal<
@@ -251,22 +268,52 @@ type QueryTerminal<
 	? (
 			correction: "A query reads and changes nothing: drop `writes` and `repeatable`, or define it with mutation()",
 		) => never
-	: O extends { stream: true }
-		? StreamTerminal<O, TContext, TInput, TOutput, TOutputHandler>
-		: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
+	: O extends { selects: string }
+		? SelectionTerminal<O, TContext, TInput, TOutput>
+		: O extends { stream: true | "resumable" }
+			? StreamTerminal<O, TContext, TInput, TOutput, TOutputHandler>
+			: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
+					fn: (
+						opts: HandlerOptions<TContext, TInput["handler"]>,
+					) => Promisable<TResult>,
+				) => Operation<
+					TInput["client"],
+					[TOutput] extends [Unset] ? TResult : TOutput,
+					TInput["scope"],
+					"query",
+					never,
+					ExposeOf<O>,
+					PagingOf<O>,
+					false
+				>;
+
+type SelectionTerminal<
+	O,
+	TContext,
+	TInput extends AnySides,
+	TOutput,
+> = O extends { paginated: true | "window" } | { stream: true | "resumable" }
+	? (
+			correction: "A selection read answers a count and a snapshot: drop `paginated` and `stream`",
+		) => never
+	: [TOutput] extends [Unset]
+		? (
 				fn: (
 					opts: HandlerOptions<TContext, TInput["handler"]>,
-				) => Promisable<TResult>,
+				) => Promisable<readonly Member[]>,
 			) => Operation<
 				TInput["client"],
-				[TOutput] extends [Unset] ? TResult : TOutput,
+				Eligible,
 				TInput["scope"],
 				"query",
 				never,
 				ExposeOf<O>,
-				PagingOf<O>,
+				null,
 				false
-			>;
+			>
+		: (
+				correction: "A selection read answers a count and a snapshot: drop .output()",
+			) => never;
 
 type StreamTerminal<
 	O,
@@ -283,7 +330,9 @@ type StreamTerminal<
 		) => never
 	: <TChunk extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
 			fn: (
-				opts: StreamHandlerOptions<TContext, TInput["handler"]>,
+				opts: O extends { stream: "resumable" }
+					? ResumableHandlerOptions<TContext, TInput["handler"]>
+					: StreamHandlerOptions<TContext, TInput["handler"]>,
 			) => AsyncIterable<TChunk>,
 		) => Operation<
 			TInput["client"],
@@ -308,14 +357,27 @@ type MutationTerminal<
 	| { sort: readonly unknown[] }
 	| { reads: readonly unknown[] }
 	| { lifetime: DeclaredLifetime }
-	| { stream: true }
+	| { stream: true | "resumable" }
+	| { selects: string }
 	? (
-			correction: "A mutation neither pages, streams nor reads into the cache: drop `paginated`, `sort`, `reads`, `lifetime` and `stream`, or define it with query()",
+			correction: "A mutation neither pages, streams, reviews a selection nor reads into the cache: drop `paginated`, `sort`, `reads`, `lifetime`, `selects` and `stream`, or define it with query()",
 		) => never
 	: <TResult extends [TOutput] extends [Unset] ? unknown : TOutputHandler>(
-			fn: (
-				opts: MutationHandlerOptions<TContext, TInput["handler"], TDecision>,
-			) => Promisable<TResult | Decision<TDecision>>,
+			fn: O extends { revisionField: string }
+				? (
+						opts: VersionedHandlerOptions<
+							TContext,
+							TInput["handler"],
+							TDecision
+						>,
+					) => Promisable<Committed<TResult> | Decision<TDecision>>
+				: (
+						opts: MutationHandlerOptions<
+							TContext,
+							TInput["handler"],
+							TDecision
+						>,
+					) => Promisable<TResult | Decision<TDecision>>,
 		) => Operation<
 			TInput["client"],
 			[TOutput] extends [Unset] ? null : TOutput,
@@ -432,7 +494,11 @@ export type Handler = (opts: {
 	context: Record<string, unknown>;
 	submission: string | null;
 	decide: typeof decide;
+	committed?: typeof committed;
+	chosen?: Choose;
 	signal?: AbortSignal;
+	run?: string;
+	after?: number;
 }) => unknown;
 
 /** What the builder records about an operation: everything the executor, the adapters and generation read. */
@@ -443,8 +509,9 @@ export interface OperationDefinition {
 	readonly scope: string | null;
 	readonly paging: Paging | null;
 	readonly stream: boolean;
+	readonly resumable: boolean;
 	readonly repeatable: boolean;
-	readonly settles: boolean;
+	readonly selects: string | null;
 	readonly reads: readonly string[];
 	readonly writes: readonly string[];
 	readonly records: Readonly<Record<string, string>>;
@@ -739,7 +806,6 @@ function envelope(paging: Paging | null, row: z.ZodType): z.ZodType {
 		return z.object({
 			data: z.array(row),
 			total: z.number().int().min(0),
-			membership: z.string(),
 			offset: z.number().int().min(0),
 		});
 	}
@@ -797,6 +863,15 @@ function recordProblems(
 	]);
 }
 
+function isOpaque(field: z.ZodType): boolean {
+	if (field.safeParse(undefined).success) return false;
+	try {
+		return describeSchema(field, "input")?.type === "string";
+	} catch {
+		return false;
+	}
+}
+
 function revisionProblems(
 	kind: OperationKind,
 	opts: BaseOptions,
@@ -804,7 +879,10 @@ function revisionProblems(
 ): string[] {
 	const field = opts.revisionField;
 	if (field === undefined) return [];
-	const fields = input instanceof z.ZodObject ? Object.keys(input.shape) : [];
+	const own =
+		input instanceof z.ZodObject && Object.hasOwn(input.shape, field)
+			? (input.shape[field] as z.ZodType)
+			: null;
 	return [
 		...(kind === "mutation"
 			? []
@@ -814,11 +892,15 @@ function revisionProblems(
 			: [
 					"`revisionField` checks one target: name exactly one record in `records`",
 				]),
-		...(fields.includes(field)
-			? []
-			: [
+		...(own === null
+			? [
 					`\`revisionField\` names "${field}", which is not a field of the input: add the field that carries the revision the caller read`,
-				]),
+				]
+			: isOpaque(own)
+				? []
+				: [
+						`the revision field "${field}" is an opaque string the caller read, always sent: make it a required string`,
+					]),
 	];
 }
 
@@ -845,9 +927,14 @@ function kindProblems(
 				"a query declares `repeatable`, which only a mutation carries: drop it",
 			);
 		}
-		if (opts.settles) {
+		if (opts.selects !== undefined && (declared.paging || opts.stream)) {
 			problems.push(
-				"a query declares `settles`, which only a mutation carries: drop it",
+				"a selection read declares `paginated` or `stream`: it answers a count and a snapshot; drop it",
+			);
+		}
+		if (opts.selects !== undefined && state.output) {
+			problems.push(
+				"a selection read declares .output(): it answers a count and a snapshot; drop it",
 			);
 		}
 		const lifetime = opts.lifetime;
@@ -864,7 +951,11 @@ function kindProblems(
 				"a query declares .decision(): only a mutation returns a next step",
 			);
 		}
-		if (Object.keys(opts.expose ?? {}).length > 0 && !state.output) {
+		if (
+			Object.keys(opts.expose ?? {}).length > 0 &&
+			!state.output &&
+			opts.selects === undefined
+		) {
 			problems.push(
 				"an exposed query declares its result: add .output(schema)",
 			);
@@ -902,6 +993,11 @@ function kindProblems(
 				"a mutation declares `lifetime`: only a query's answer is kept; drop it",
 			);
 		}
+		if (opts.selects !== undefined) {
+			problems.push(
+				"a mutation declares `selects`: the query that reviews its selection names it",
+			);
+		}
 		if (opts.stream) {
 			problems.push(
 				"a mutation declares `stream`: only a query streams; define it with query()",
@@ -932,9 +1028,10 @@ function createBuilder(
 			summary: declared.opts.summary ?? null,
 			scope: declared.scope,
 			paging: declared.paging,
-			stream: declared.opts.stream === true,
+			stream: declared.opts.stream !== undefined,
+			resumable: declared.opts.stream === "resumable",
 			repeatable: declared.opts.repeatable === true,
-			settles: declared.opts.settles === true,
+			selects: declared.opts.selects ?? null,
 			reads: declared.opts.reads ?? [],
 			writes: declared.opts.writes ?? [],
 			records: Object.fromEntries(
@@ -943,9 +1040,17 @@ function createBuilder(
 				),
 			),
 			revisionField: declared.opts.revisionField ?? null,
-			...lifetimeOf(declared.opts.lifetime),
+			...lifetimeOf(
+				declared.opts.lifetime ??
+					(declared.opts.selects === undefined ? undefined : "observed"),
+			),
 			input,
-			output: state.output ? envelope(declared.paging, state.output) : null,
+			output:
+				declared.opts.selects !== undefined
+					? eligible
+					: state.output
+						? envelope(declared.paging, state.output)
+						: null,
 			decision: state.decision,
 			steps: [...declared.steps, ...state.steps],
 			handler,

@@ -93,11 +93,7 @@ export type TsSourceFile = {
 };
 
 export type TomlValue =
-	| string
-	| number
-	| boolean
-	| TomlValue[]
-	| { [key: string]: TomlValue };
+	string | number | boolean | TomlValue[] | { [key: string]: TomlValue };
 
 export type TomlDocument = {
 	root: Record<string, TomlValue>;

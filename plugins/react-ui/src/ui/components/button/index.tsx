@@ -2,7 +2,7 @@ import { cn } from "@slotform/ui-core/cn";
 import type { ActText, IconName, Sent } from "@slotform/ui-core/descriptors";
 import { useOffer } from "@slotform/ui-core/react/acts";
 import { ReasonHostContext, usePressed } from "@slotform/ui-core/react/reason";
-import type { Datum } from "@slotform/ui-core/read";
+import type { Datum, Query } from "@slotform/ui-core/read";
 import {
 	type ButtonAct,
 	type ButtonFit,
@@ -17,9 +17,10 @@ import {
 import { ButtonLink, TEXT_PRESS } from "../../atoms/button/link.tsx";
 import { InlineAction } from "../../atoms/button/look.ts";
 import { CountBase } from "../../atoms/count/base.tsx";
-import { useAct } from "../../lib/act.ts";
+import { useOneAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { ActInert } from "../../lib/form.ts";
+import { toast } from "../../lib/toast.ts";
 import { ButtonBase } from "./base.tsx";
 
 interface Named extends Closed {
@@ -30,10 +31,15 @@ interface Named extends Closed {
 type ButtonPressing =
 	| { onAct?: () => unknown; send?: undefined; sheet?: undefined }
 	| { send: Sent; onAct?: undefined; sheet?: undefined }
-	| { sheet: ReactElement; onAct?: undefined; send?: undefined };
+	| { sheet: ReactElement; onAct?: undefined; send?: undefined }
+	| {
+			send: Sent;
+			sheet: (sent: Query<never>) => ReactElement;
+			onAct?: undefined;
+	  };
 
 type Wired = Named &
-	Pick<ActText, "confirm" | "done" | "to" | "close"> &
+	Pick<ActText, "confirm" | "done" | "to" | "close" | "urgent" | "subject"> &
 	ButtonPressing;
 
 /** A labelled act that runs. */
@@ -62,7 +68,7 @@ export type ButtonGlyphProps = Wired & {
 	icon: IconName;
 	/** Draws the glyph alone, the label its tooltip and accessible name. */
 	glyph: true;
-	/** Why the act cannot run: it stands inert (its holder draws the reason). A selection paints the glyph while its read waits and stands it as the alert glyph, blocked and named by the failed sentence, once it ended. */
+	/** Why the act cannot run (a sentence): it takes focus and says so to a screen reader, and a press or a touch shows it, in its holder's line or a toast. A selection paints the glyph while its read waits and stands it as the alert glyph, blocked and named by the failed sentence, once it ended. */
 	blocked?: Datum<string | undefined>;
 	href?: undefined;
 };
@@ -192,6 +198,8 @@ function AttemptLabelled(props: ButtonAttemptProps) {
 			done={props.done}
 			to={props.to}
 			close={props.close}
+			urgent={props.urgent}
+			subject={props.subject}
 			sheet={props.sheet}
 			blocked={given?.blocked}
 			painted={!given}
@@ -221,21 +229,16 @@ const INLINE_INERT =
 	"aria-disabled:text-ink-meta aria-disabled:decoration-transparent";
 
 function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
-	const { onAct, send, confirm, done, to, close, sheet } = props;
+	const { onAct, send, confirm, done, to, close, sheet, urgent, subject } =
+		props;
 	const { given } = useOffer<Shown>({
 		label: props.label,
 		blocked: props.blocked,
 	});
-	const acting = useAct("line");
-	const [pressed, press] = usePressed(given?.blocked);
-	const reason = pressed ? given?.blocked : acting.line;
 	const label = given?.label ?? props.label;
-	const pending = acting.pending !== undefined;
-	const inert = !given || given.blocked !== undefined || pending;
-	const run = () => {
-		if (!given || pending) return;
-		if (given.blocked !== undefined) return press();
-		acting.attempt(true, {
+	const acting = useOneAct(
+		"line",
+		given && {
 			onAct,
 			send,
 			label,
@@ -244,8 +247,21 @@ function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
 			to,
 			close,
 			sheet,
+			urgent,
+			subject,
+			blocked: given.blocked,
 			destructive: props.act === "destructive" || props.act === "danger",
-		});
+		},
+	);
+	const [pressed, press] = usePressed(given?.blocked);
+	const reason = pressed ? given?.blocked : acting.line;
+	const recover = pressed ? undefined : acting.recover;
+	const pending = acting.pending !== undefined;
+	const inert = !given || given.blocked !== undefined || pending;
+	const run = () => {
+		if (!given || pending) return;
+		if (given.blocked !== undefined) return press();
+		acting.press(true);
 	};
 	return (
 		<>
@@ -253,6 +269,7 @@ function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
 				type="button"
 				aria-busy={pending || undefined}
 				aria-disabled={inert || undefined}
+				aria-description={given?.blocked}
 				onClick={run}
 				className={cn(link({ fit: "inline" }), TEXT_PRESS.inline, INLINE_INERT)}
 			>
@@ -264,7 +281,24 @@ function AttemptInline(props: ButtonAttemptProps | ButtonGlyphProps) {
 					</>
 				) : null}
 			</button>
-			{reason ? <span role="alert"> {reason}</span> : null}
+			{reason ? (
+				<span role="alert">
+					{" "}
+					{reason}
+					{recover ? (
+						<>
+							{" "}
+							<button
+								type="button"
+								onClick={recover.run}
+								className={cn(link({ fit: "inline" }), TEXT_PRESS.inline)}
+							>
+								{recover.label}
+							</button>
+						</>
+					) : null}
+				</span>
+			) : null}
 		</>
 	);
 }
@@ -285,15 +319,22 @@ export function AttemptGlyph({
 	tabIndex?: -1;
 	pending?: boolean;
 }) {
-	const acting = useAct("toast");
+	const destructive = act === "destructive";
+	const acting = useOneAct("toast", {
+		onAct,
+		label,
+		destructive,
+		blocked,
+		...wiring,
+	});
 	const host = use(ReasonHostContext);
 	const inert = use(ActInert) && given !== true;
-	const held = blocked !== undefined && host !== undefined;
-	const destructive = act === "destructive";
+	const waits = acting.pending === undefined ? undefined : acting.line;
 	const press = () => {
-		if (held) host();
-		else if (given === undefined)
-			acting.attempt(true, { onAct, label, destructive, ...wiring });
+		if (blocked !== undefined) {
+			if (host) host();
+			else toast(blocked, { tone: "failed", subject: label });
+		} else if (given === undefined) acting.press(true);
 		else onAct?.();
 	};
 	return (
@@ -303,9 +344,10 @@ export function AttemptGlyph({
 			label={label}
 			destructive={destructive}
 			primary={act === "primary"}
-			disabled={(blocked !== undefined && !held) || inert}
-			blocked={held || undefined}
-			pending={given ?? acting.pending !== undefined}
+			disabled={inert}
+			blocked={(blocked ?? waits) !== undefined || undefined}
+			aria-description={blocked ?? waits}
+			pending={given ?? (acting.pending !== undefined && waits === undefined)}
 			tabIndex={tabIndex}
 			onClick={press}
 		/>

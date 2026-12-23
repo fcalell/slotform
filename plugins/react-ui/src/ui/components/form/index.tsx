@@ -14,7 +14,7 @@ import { useStandingForm } from "./derive.tsx";
 export { Draft, type DraftState, useDraft } from "./draft.tsx";
 
 interface FormBase<P extends Mutation> extends Closed {
-	/** What follows the fields at the card inset, drawn from the input the fields make now: a live preview of what the form would send. */
+	/** What follows the fields at the card inset, drawn from the input the fields make now, without its secrets: a live preview of what the form would send. */
 	after?: (input: Partial<InputOf<P>>) => ReactNode;
 	/** The fields' sentence when the `read`'s selection is empty. */
 	empty?: Empty;
@@ -46,6 +46,7 @@ export function Form<P extends Mutation>(props: FormProps<P>) {
 				after={form.after}
 				locked={form.locked}
 				commit={form.commit}
+				conflict={form.conflict}
 			>
 				{form.children}
 			</FormRows>

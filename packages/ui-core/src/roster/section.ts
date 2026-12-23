@@ -46,8 +46,7 @@ export interface Lock {
 
 /** A row of a Section's sheet: a row item or a file; `"path" in row` tells the last. */
 export type Row<V extends string | null = string, Q = unknown> =
-	| RowItem<V, Q>
-	| FileItem;
+	RowItem<V, Q> | FileItem;
 
 /** One row of a Section's sheet, a fact or a thing alike: it draws whichever regions it fills, on one box. */
 export interface RowItem<V extends string | null = string, Q = unknown> {

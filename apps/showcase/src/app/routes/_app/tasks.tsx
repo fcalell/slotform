@@ -54,7 +54,12 @@ const ROW = {
 	id: (task: Task) => task.id,
 	act: complete,
 	more: (task: Task) => [
-		{ icon: "Copy" as const, label: `Copy ${task.title}`, onAct: act },
+		{
+			key: "copy",
+			icon: "Copy" as const,
+			label: `Copy ${task.title}`,
+			onAct: act,
+		},
 	],
 };
 

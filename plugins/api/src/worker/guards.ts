@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import type { Outcome, RefusalReason } from "../operation.ts";
 import { extractIp, type RateLimitBinding } from "../procedure.ts";
 
 export const RATE_LIMITER_RPC = "RATE_LIMITER_RPC";
@@ -15,6 +16,19 @@ export async function ipLimited(
 	if (!limiter || ctx._devMode) return false;
 	const result = await limiter.limit({ key: extractIp(c.req.raw.headers) });
 	return !result.success;
+}
+
+/** The answer to a call the endpoint turned away before any operation ran: an outcome in the wire's own envelope, so the client reads it as nothing applied. */
+export function refused(
+	reason: RefusalReason,
+	message: string,
+	status: number,
+): Response {
+	const outcome: Outcome = {
+		status: "refused",
+		refusal: { reason, message, issues: [] },
+	};
+	return Response.json({ json: outcome }, { status });
 }
 
 export function isForbiddenOrigin(c: Context): boolean {

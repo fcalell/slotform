@@ -30,6 +30,10 @@
 			"types": "./dist/worker/index.d.ts",
 			"default": "./dist/worker/index.js"
 		},
+		"./runtime/postgres": {
+			"types": "./dist/worker/postgres.d.ts",
+			"default": "./dist/worker/postgres.js"
+		},
 		"./schema": {
 			"types": "./dist/schema/index.d.ts",
 			"default": "./dist/schema/index.js"
@@ -49,6 +53,26 @@
 		"./schema/devices": {
 			"types": "./dist/schema/devices.d.ts",
 			"default": "./dist/schema/devices.js"
+		},
+		"./schema/postgres": {
+			"types": "./dist/schema/postgres/index.d.ts",
+			"default": "./dist/schema/postgres/index.js"
+		},
+		"./schema/postgres/organization": {
+			"types": "./dist/schema/postgres/organization.d.ts",
+			"default": "./dist/schema/postgres/organization.js"
+		},
+		"./schema/postgres/oauth": {
+			"types": "./dist/schema/postgres/oauth.d.ts",
+			"default": "./dist/schema/postgres/oauth.js"
+		},
+		"./schema/postgres/passkey": {
+			"types": "./dist/schema/postgres/passkey.d.ts",
+			"default": "./dist/schema/postgres/passkey.js"
+		},
+		"./schema/postgres/devices": {
+			"types": "./dist/schema/postgres/devices.d.ts",
+			"default": "./dist/schema/postgres/devices.js"
 		},
 		"./expo": "./src/expo.tsx",
 		"./expo/apple": "./src/expo-apple.tsx",
@@ -96,31 +120,31 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"dependencies": {
-		"@better-auth/cimd": "1.7.25",
-		"@better-auth/core": "1.7.25",
-		"@better-auth/expo": "1.7.25",
-		"@better-auth/mcp": "1.7.25",
+		"@better-auth/cimd": "1.7.31",
+		"@better-auth/core": "1.7.31",
+		"@better-auth/expo": "1.7.31",
+		"@better-auth/mcp": "1.7.31",
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
 		"@slotform/db": "workspace:^",
-		"ws": "^8.23.0"
+		"ws": "^8.23.4"
 	},
 	"peerDependencies": {
-		"@better-auth/api-key": "1.7.25",
-		"@better-auth/oauth-provider": "1.7.25",
-		"@better-auth/passkey": "1.7.25",
-		"@casl/ability": "^7.1.3",
-		"@orpc/server": "^1.16.2",
+		"@better-auth/api-key": "1.7.31",
+		"@better-auth/oauth-provider": "1.7.31",
+		"@better-auth/passkey": "1.7.31",
+		"@casl/ability": "^7.1.4",
+		"@orpc/server": "^1.17.4",
 		"@react-native-google-signin/google-signin": "^17.0.0",
 		"@slotform/cloudflare": "workspace:^",
 		"@slotform/expo": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/screens": "workspace:^",
-		"better-auth": "1.7.25",
+		"better-auth": "1.7.31",
 		"drizzle-orm": "^0.45.4",
 		"expo-apple-authentication": ">=58.0.0",
-		"msw": "^3.0.6",
-		"react": "^19.3.0",
+		"msw": "^3.0.13",
+		"react": "^19.3.1",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
@@ -150,25 +174,25 @@
 		}
 	},
 	"devDependencies": {
-		"@better-auth/api-key": "1.7.25",
-		"@better-auth/oauth-provider": "1.7.25",
-		"@better-auth/passkey": "1.7.25",
-		"@casl/ability": "^7.1.3",
-		"@orpc/server": "^1.16.2",
+		"@better-auth/api-key": "1.7.31",
+		"@better-auth/oauth-provider": "1.7.31",
+		"@better-auth/passkey": "1.7.31",
+		"@casl/ability": "^7.1.4",
+		"@orpc/server": "^1.17.4",
 		"@react-native-google-signin/google-signin": "^17.0.0",
 		"@slotform/cloudflare": "workspace:^",
 		"@slotform/expo": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
-		"@types/node": "^26.6.6",
-		"@types/react": "^19.3.0",
-		"better-auth": "1.7.25",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"better-auth": "1.7.31",
 		"drizzle-orm": "^0.45.4",
 		"expo-apple-authentication": "~58.0.3",
-		"msw": "^3.0.6",
-		"react": "19.3.0",
-		"typescript": "^7.0.2",
+		"msw": "^3.0.13",
+		"react": "19.3.1",
+		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	}
 }

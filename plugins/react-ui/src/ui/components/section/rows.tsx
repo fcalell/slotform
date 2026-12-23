@@ -104,7 +104,8 @@ function paintRow(row: Row): Row {
 					: { age: "" },
 		lock: row.lock === undefined ? undefined : "",
 		act: row.act === undefined ? undefined : PAINT_ACT,
-		more: row.more === undefined ? undefined : [PAINT_ACT],
+		more:
+			row.more === undefined ? undefined : [{ key: "painted", ...PAINT_ACT }],
 		switch: row.switch && { checked: false, onChange: NOOP },
 		pick: row.pick && { label: "", options: [], onChange: NOOP },
 		wrap: row.wrap,

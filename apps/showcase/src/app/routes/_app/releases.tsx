@@ -41,6 +41,7 @@ function Releases() {
 			]}
 			more={[
 				{
+					key: "promote-all",
 					label: "Promote everything in review",
 					blocked: quota.select((q) =>
 						q.left < 3 ? `Needs 3 promotions, ${q.left} left.` : undefined,

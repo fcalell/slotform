@@ -34,11 +34,12 @@ export const assistant = {
 		.output(z.array(turn))
 		.run(() => []),
 
-	answer: query({ expose: { client: true }, stream: true })
+	answer: query({ expose: { client: true }, stream: "resumable" })
 		.input(z.object({ id: z.string() }))
 		.output(z.string())
-		.run(async function* ({ signal }) {
+		.run(async function* ({ signal, after }) {
 			for (const [at, word] of WORDS.entries()) {
+				if (at < after) continue;
 				await pause(at === 0 ? FIRST : PACE, signal);
 				if (signal.aborted) return;
 				yield word;

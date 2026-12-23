@@ -77,9 +77,7 @@ export function treeRows<T>(
 }
 
 export type TreeMove =
-	| { focus: number }
-	| { fold: string; open: boolean }
-	| undefined;
+	{ focus: number } | { fold: string; open: boolean } | undefined;
 
 export function treeStop(
 	rows: readonly Pick<TreeRow<unknown>, "key">[],
@@ -350,12 +348,10 @@ export interface Chooser {
 	tickSet: (on: readonly string[], off: readonly string[]) => void;
 	toggleAll: () => void;
 	count: number;
-	of: number;
+	/** How many can be ticked, undefined until the server counted them. */
+	of: number | undefined;
 	onAll: (all: boolean) => void;
 }
-
-const blockedIds = (rows: readonly TableRecord[]) =>
-	rows.filter((row) => row.blocked !== undefined).map((row) => row.id);
 
 /** The ids ticked, as a `Chooser`: the head tick and choose-all reach the loaded rows that can be ticked. */
 export function idsChooser(
@@ -390,72 +386,87 @@ export function idsChooser(
 	};
 }
 
-function queryHead(
-	count: number,
-	except: readonly string[],
-	blocked: readonly string[],
-): boolean | "mixed" {
-	if (count === 0) return false;
-	return except.every((id) => blocked.includes(id)) ? true : "mixed";
+/** What a pick may span past the rows loaded: `all` asks the server for every row the query matches (none on a read that is picked by its loaded rows), and `revisionOf` a ticked row's revision, for a mutation that writes only what the caller read. */
+export interface PickSpan {
+	all: (() => void) | undefined;
+	revisionOf: ((id: string) => string | undefined) | undefined;
 }
 
-/** The rows a pick spans: a window read's query, its total and its membership; a read with no membership (it pages behind "Show more") is picked by the ids loaded. */
-export interface PickSpan<Q> {
-	query: Q | undefined;
-	total: number | undefined;
-	membership: string | undefined;
+function idsPicked(
+	ids: string[],
+	was: Readonly<Record<string, string>> | undefined,
+	revisionOf: PickSpan["revisionOf"],
+): { ids: string[]; revisions?: Record<string, string> } {
+	if (!revisionOf) return { ids };
+	return {
+		ids,
+		revisions: Object.fromEntries(
+			ids.flatMap((id) => {
+				const revision = was?.[id] ?? revisionOf(id);
+				return revision === undefined ? [] : [[id, revision]];
+			}),
+		),
+	};
 }
 
-/** A `Picked`, as a `Chooser` over the loaded `rows`. Choosing the whole query picks it with the read's membership. */
+/** A `Picked`, as a `Chooser` over the loaded `rows`. A pick of the whole query counts what the server found eligible, less the ids unticked. */
 export function pickChooser<Q>(
 	rows: readonly TableRecord[],
 	picked: Picked<Q>,
 	pick: (picked: Picked<Q>) => void,
-	span: PickSpan<Q>,
+	{ all, revisionOf }: PickSpan,
 ): Chooser {
-	const { query, total, membership } = span;
-	const reach = tickable(rows).length;
-	const of = total ?? reach;
+	const none = () => pick(idsPicked([], undefined, revisionOf));
 	if ("ids" in picked) {
-		const ids = idsChooser(rows, picked.ids, (next) => pick({ ids: next }));
-		if (query === undefined || membership === undefined) return { ...ids, of };
-		const everyRow: Picked<Q> = {
-			query,
-			except: blockedIds(rows),
-			membership,
-		};
+		const ids = idsChooser(rows, picked.ids, (next) =>
+			pick(idsPicked(next, picked.revisions, revisionOf)),
+		);
+		if (!all) return { ...ids, pick: picked };
 		return {
 			...ids,
-			toggleAll: () => pick(ids.head === true ? { ids: [] } : everyRow),
-			of,
-			onAll: (all) => pick(all ? everyRow : { ids: [] }),
+			pick: picked,
+			of: undefined,
+			toggleAll: () => (ids.head === true ? none() : all()),
+			onAll: (every) => (every ? all() : none()),
 		};
 	}
 	const { except } = picked;
-	const blocked = blockedIds(rows);
-	const count = Math.max(0, of - except.length);
+	const count = pickedCount(picked);
+	const eligible = new Set(tickable(rows).map((row) => row.id));
+	const unticked = (ids: readonly string[]) => [
+		...new Set(ids.filter((id) => except.includes(id) || eligible.has(id))),
+	];
+	const without = (on: readonly string[], off: readonly string[]) =>
+		pick({
+			...picked,
+			except: unticked([...except.filter((id) => !on.includes(id)), ...off]),
+		});
 	return {
 		ticked: (id) => !except.includes(id),
 		pick: picked,
-		head: queryHead(count, except, blocked),
-		tick: (id, on) =>
-			pick({
-				...picked,
-				except: on ? except.filter((each) => each !== id) : [...except, id],
-			}),
-		tickSet: (on, off) =>
-			pick({
-				...picked,
-				except: [
-					...except.filter((id) => !on.includes(id) && !off.includes(id)),
-					...off,
-				],
-			}),
-		toggleAll: () => pick({ ids: [] }),
+		head: count === 0 ? false : except.length === 0 ? true : "mixed",
+		tick: (id, on) => (on ? without([id], []) : without([], [id])),
+		tickSet: without,
+		toggleAll: none,
 		count,
-		of,
-		onAll: (all) => pick(all ? { ...picked, except: blocked } : { ids: [] }),
+		of: picked.count,
+		onAll: (every) => (every ? pick({ ...picked, except: [] }) : none()),
 	};
+}
+
+/** How many rows the pick holds. */
+export const pickedCount = (picked: Picked): number =>
+	"ids" in picked ? picked.ids.length : picked.count - picked.except.length;
+
+/** The pick as a mutation takes it: the ids ticked, or the query, the ids unticked and the snapshot reviewed. */
+export function selectionOf<Q>(
+	picked: Picked<Q>,
+):
+	| { ids: string[]; revisions?: Record<string, string> }
+	| { query: Q; except: string[]; snapshot: string } {
+	if ("ids" in picked) return picked;
+	const { query, except, snapshot } = picked;
+	return { query, except, snapshot };
 }
 
 /** Whether `choose` is a pick over a query rather than the ids ticked. */

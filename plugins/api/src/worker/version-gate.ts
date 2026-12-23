@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import { CLIENT_BUILD_HEADER, CLIENT_PLATFORM_HEADER } from "../wire.ts";
+import { refused } from "./guards.ts";
 
 const BUILD_NUMBER_RE = /^\d+$/;
 
@@ -13,7 +14,7 @@ function within(pathname: string, prefix: string): boolean {
 	return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** Answers `426 UPGRADE_REQUIRED` to a native build below its platform's floor on the RPC endpoint at `prefix`. A build that names its platform but no readable build number is refused too: it is no build the server knows to support. A request that names no platform (a browser, a script) passes, and every other path (auth, raw routes) stays reachable so a stranded client can still sign in and reach its update. */
+/** Answers `426`, refused as `stale`, to a native build below its platform's floor on the RPC endpoint at `prefix`. A build that names its platform but no readable build number is refused too: it is no build the server knows to support. A request that names no platform (a browser, a script) passes, and every other path (auth, raw routes) stays reachable so a stranded client can still sign in and reach its update. */
 export function versionGate(
 	options: NativeBuildFloor & { prefix: string },
 ): MiddlewareHandler {
@@ -30,12 +31,6 @@ export function versionGate(
 		if (floor === null) return next();
 		if (build && BUILD_NUMBER_RE.test(build) && Number(build) >= floor)
 			return next();
-		return c.json(
-			{
-				code: "UPGRADE_REQUIRED",
-				message: "A newer version of the app is required.",
-			},
-			426,
-		);
+		return refused("stale", "A newer version of the app is required.", 426);
 	};
 }

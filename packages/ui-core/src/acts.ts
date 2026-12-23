@@ -1,4 +1,4 @@
-import type { Act, IconAct } from "./descriptors.ts";
+import type { Act, IconAct, Keyed } from "./descriptors.ts";
 import {
 	type Datum,
 	type Drawn,
@@ -83,46 +83,45 @@ export function offered<T>(
 	return lift<T, ActText>(given, ACT_TEXT);
 }
 
-export interface AttemptState<K> {
-	pending?: K;
-	failure?: { key: K; error: unknown };
-}
-
-export function startAttempt<K>(
-	key: K,
-	onAct: () => unknown,
-	latest: () => boolean,
-	set: (state: AttemptState<K>) => void,
-): void {
-	let result: unknown;
-	try {
-		result = onAct();
-	} catch (error) {
-		set({});
-		throw error;
-	}
-	if (!isThenable(result)) {
-		set({});
-		return;
-	}
-	set({ pending: key });
-	result.then(
-		() => {
-			if (latest()) set({});
-		},
-		(error) => {
-			drew(error);
-			if (latest()) set({ failure: { key, error } });
-		},
-	);
-}
-
 export function keepSave(
 	save: PromiseLike<unknown>,
 	reconciled: () => Promise<void>,
 	to: { release: () => void; rollback: (error: unknown) => void },
 ): void {
 	save.then(() => reconciled().then(to.release), to.rollback);
+}
+
+/** The acts of a collection by their keys. An act with no key, or two under one, throws: pending work, a confirmation and a failure belong to a key. */
+export function identified<A extends { label?: string }>(
+	where: string,
+	acts: readonly A[],
+): ReadonlyMap<string, A> {
+	const byKey = new Map<string, A>();
+	for (const act of acts) {
+		const { key } = act as { key?: unknown };
+		if (typeof key !== "string" || key === "")
+			throw new Error(`${where}: "${act.label}" has no \`key\`.`);
+		if (byKey.has(key))
+			throw new Error(`${where}: two acts share the key "${key}".`);
+		byKey.set(key, act);
+	}
+	return byKey;
+}
+
+/** Nothing was sent: the act was blocked, removed or changed terms between its press and its turn. */
+export class Withdrawn extends Error {
+	constructor() {
+		super("The act changed before it ran.");
+		this.name = "Withdrawn";
+	}
+}
+
+/** The caller that acted is gone, so what became of its act is told to no one: nothing was sent, or its answer was dropped. */
+export class CallerGone extends Error {
+	constructor() {
+		super("The caller changed.");
+		this.name = "CallerGone";
+	}
 }
 
 export class Unreached extends Error {
@@ -136,7 +135,7 @@ export class Unreached extends Error {
 export function moreMenu<E>(
 	words: Words,
 	offer: Drawn<readonly E[] | undefined>,
-): { painted: boolean; items: readonly (E | Act)[] } {
+): { painted: boolean; items: readonly (E | Keyed<Act>)[] } {
 	if (!offer.painted) return { painted: false, items: offer.value ?? [] };
 	const ended = endedReason(words, offer.phase);
 	if (ended === undefined) return { painted: true, items: [] };
@@ -145,8 +144,10 @@ export function moreMenu<E>(
 
 const NEVER_PRESSED = (): void => undefined;
 
-function endedItems(words: Words, reason: string): readonly Act[] {
-	return [{ label: words.more, blocked: reason, onAct: NEVER_PRESSED }];
+function endedItems(words: Words, reason: string): readonly Keyed<Act>[] {
+	return [
+		{ key: "ended", label: words.more, blocked: reason, onAct: NEVER_PRESSED },
+	];
 }
 
 /** An icon act given as its own datum as its host draws it: waiting while the read lands, the act once it did, and once the read ended the alert glyph named and blocked by the sentence, never a false yes; `drawn` while it waits or is given, so its host keeps its place. */

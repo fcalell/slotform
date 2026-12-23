@@ -1,5 +1,7 @@
 import type { CallContext } from "@slotform/api/client";
-import type { OperationDescriptor } from "@slotform/api/operation";
+import type { PaginatedResult } from "@slotform/api/lib/cursor";
+import type { WindowResult } from "@slotform/api/lib/window";
+import type { OperationDescriptor, StreamChunk } from "@slotform/api/operation";
 import { recordsOf } from "@slotform/api/query-invalidation";
 import type {
 	ClientExposed,
@@ -7,16 +9,18 @@ import type {
 	ScopeOptional,
 } from "@slotform/api/types";
 import type { Mutation } from "@slotform/ui-core/form";
-import type {
-	FilterOf,
-	Page,
-	Query,
-	QueryHow,
-	WindowPage,
-} from "@slotform/ui-core/read";
+import type { FilterOf, Query, QueryHow } from "@slotform/ui-core/read";
 import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
 import { type SkipToken, skipToken } from "@tanstack/react-query";
-import { read, type StreamRead, streamRead, windowRead } from "./read.ts";
+import {
+	latestChunks,
+	read,
+	type StreamRead,
+	streamRead,
+	windowRead,
+} from "./read.ts";
+import type { CommandOptions } from "./send.ts";
+import { wholeRun } from "./stream.ts";
 
 type Rows<O> = O extends { data: (infer R)[] } ? R[] : never;
 
@@ -36,11 +40,8 @@ type QueryNode<I, O, P> = {
 };
 
 type StreamNode<I, O> = {
-	/** The stream as a `StreamRead` of its chunks so far, in order: it opens when observed, a selection over it draws as writing until it ends, and `stop()` ends it. `onDone` gets every chunk when the stream ends on its own. `skipToken` leaves it idle until its input exists. */
-	query(
-		input: I | SkipToken,
-		options?: { onDone?: (chunks: O) => void },
-	): StreamRead<O>;
+	/** The stream as a `StreamRead` of its latest chunks, in order, the oldest dropped past a bound: it opens when observed, a selection over it draws as writing until it ends, a run that breaks off is taken up where it stopped or read again from its start, and `stop()` ends it. `onDone` is called when the stream ends on its own; what it said in full is read from where the app keeps it. `skipToken` leaves it idle until its input exists. */
+	query(input: I | SkipToken, options?: { onDone?: () => void }): StreamRead<O>;
 };
 
 type MutationNode<I, O> = {
@@ -73,23 +74,19 @@ type Call = (
 	options: { signal?: AbortSignal; context?: CallContext },
 ) => Promise<unknown>;
 
-/** What a sent mutation carries to its options' `mutationFn`: the input with its scope filled, the id of the logical submission, and `revised`, which hears the revision its target was left at. */
-export interface Sent {
-	input: unknown;
-	submission: string;
-	revised?: (revision: string) => void;
-}
-
-/** A mutation's options' `meta`: what it declares it writes, the input fields naming the records it changes, its scope key, which the cache reads to refresh what it changed, and the ids of the scope it was made in, which its send fills the key from. */
-export interface WritesMeta {
-	writes: readonly string[];
-	records: Readonly<Record<string, string>>;
-	scope: string | null;
-	ids: ScopeIds;
-}
-
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
+
+function guardKey(name: string, descriptor: OperationDescriptor): void {
+	const properties = (descriptor.input as { properties?: unknown } | null)
+		?.properties as Record<string, { writeOnly?: unknown }> | undefined;
+	for (const [key, one] of Object.entries(properties ?? {})) {
+		if (one.writeOnly === true)
+			throw new Error(
+				`${name}: a query's input is its cache key, so "${key}", which is write-only, cannot be one. Make it a mutation.`,
+			);
+	}
+}
 
 function sortColumns(
 	descriptor: OperationDescriptor,
@@ -115,8 +112,9 @@ function queryOf(
 	ids: ScopeIds,
 	lenient: boolean,
 	given: unknown,
-	onDone?: (chunks: unknown[]) => void,
+	onDone?: () => void,
 ): Query<unknown> {
+	guardKey(name, descriptor);
 	const waiting = given === skipToken;
 	const input = waiting
 		? undefined
@@ -161,14 +159,20 @@ function queryOf(
 			}
 		: {};
 	if (descriptor.stream) {
-		return streamRead<unknown, unknown[]>({
+		return streamRead<unknown, readonly unknown[]>({
 			queryKey,
 			meta: extra.meta,
 			stream: waiting
 				? skipToken
-				: (signal) =>
-						call(input, { signal }) as Promise<AsyncIterable<unknown>>,
-			reducer: (chunks, chunk) => [...chunks, chunk],
+				: wholeRun(
+						(signal, resume) =>
+							call(input, {
+								signal,
+								...(resume && { context: { resume } }),
+							}) as Promise<AsyncIterable<StreamChunk>>,
+						descriptor.resumable,
+					),
+			reducer: latestChunks,
 			initialValue: [],
 			...(onDone && { onDone }),
 		});
@@ -178,7 +182,7 @@ function queryOf(
 			queryKey,
 			waiting,
 			(offset, signal) =>
-				call(at({ offset }), { signal }) as Promise<WindowPage>,
+				call(at({ offset }), { signal }) as Promise<WindowResult<unknown>>,
 			how,
 			extra,
 		);
@@ -191,9 +195,11 @@ function queryOf(
 				queryFn: waiting
 					? skipToken
 					: ({ pageParam, signal }) =>
-							call(at({ cursor: pageParam }), { signal }) as Promise<Page>,
+							call(at({ cursor: pageParam }), { signal }) as Promise<
+								PaginatedResult<unknown>
+							>,
 				initialPageParam: undefined as string | undefined,
-				getNextPageParam: (last: Page) => last.nextCursor ?? undefined,
+				getNextPageParam: (last) => last.nextCursor ?? undefined,
 			},
 			{ ...how, kind: "pages" },
 		);
@@ -207,7 +213,6 @@ function queryOf(
 
 function mutationOf(
 	name: string,
-	descriptor: OperationDescriptor,
 	call: Call,
 	ids: ScopeIds,
 ): Mutation<unknown, unknown> {
@@ -215,16 +220,9 @@ function mutationOf(
 		kind: "mutation",
 		path: name,
 		options: {
-			mutationKey: ["slotform", name],
-			mutationFn: ({ input, submission, revised }: Sent) =>
-				call(input, { context: { submission, revised } }),
-			meta: {
-				writes: descriptor.writes,
-				records: descriptor.records,
-				scope: descriptor.scope,
-				ids,
-			} satisfies WritesMeta,
-		},
+			ids,
+			call: (input, context) => call(input, { context }),
+		} satisfies CommandOptions,
 	};
 }
 
@@ -250,10 +248,7 @@ function nodeAt(
 				if (typeof key !== "string") return undefined;
 				const descriptor = schema[name];
 				if (descriptor?.kind === "query" && key === "query") {
-					return (
-						given?: unknown,
-						options?: { onDone?: (chunks: unknown[]) => void },
-					) =>
+					return (given?: unknown, options?: { onDone?: () => void }) =>
 						queryOf(
 							name,
 							descriptor,
@@ -265,7 +260,7 @@ function nodeAt(
 						);
 				}
 				if (descriptor?.kind === "mutation" && key === "mutation") {
-					return () => mutationOf(name, descriptor, call, ids);
+					return () => mutationOf(name, call, ids);
 				}
 				return nodeAt(client, schema, ids, lenient, [...path, key]);
 			},

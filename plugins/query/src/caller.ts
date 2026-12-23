@@ -1,10 +1,15 @@
 import type { Refusal } from "@slotform/api/operation";
 import type { ScopeOfCall } from "@slotform/api/query-invalidation";
+import { CallerGone } from "@slotform/ui-core/acts";
 import { withdrawConfirmations } from "@slotform/ui-core/react/confirm";
-import type {
-	Query as CachedQuery,
-	QueryClient,
-	QueryFilters,
+import type { Destination } from "@slotform/ui-core/react/task";
+import { dropSecrets } from "@slotform/ui-core/secret";
+import type { Caller } from "@slotform/ui-core/task";
+import {
+	type Query as CachedQuery,
+	hashKey,
+	type QueryClient,
+	type QueryFilters,
 } from "@tanstack/react-query";
 import { refusalOf } from "./acts.ts";
 
@@ -19,9 +24,9 @@ const isSession = (query: { queryKey: readonly unknown[] }) =>
 
 const notSession: QueryFilters = { predicate: (query) => !isSession(query) };
 
-function sessionIdOf(data: unknown): string | null {
-	const session = (data as { session?: { id?: unknown } } | null)?.session;
-	return typeof session?.id === "string" ? session.id : null;
+function idIn(data: unknown, part: "session" | "user"): string | null {
+	const held = (data as Record<string, { id?: unknown } | null> | null)?.[part];
+	return typeof held?.id === "string" ? held.id : null;
 }
 
 function scopeOf(query: CachedQuery): ScopeOfCall | null {
@@ -40,7 +45,7 @@ export function callerLost(): void {
 	for (const listener of lostListeners) listener();
 }
 
-/** Reports that the caller stayed the same but what it may read changed (the app's authority moved: another context, a revoked grant, a disconnected capability): the client retires every answer but the session and asks again, as when the caller changes. */
+/** Reports that the caller stayed the same but what it may read changed (the app's authority moved: another context, a revoked grant, a disconnected capability): the client retires the caller's generation and every answer but the session and asks again, as when the caller changes. */
 export function authorityMoved(): void {
 	for (const listener of movedListeners) listener();
 }
@@ -51,25 +56,80 @@ export function onCallerChange(listener: () => void): () => void {
 	return () => changeListeners.delete(listener);
 }
 
-/** Retires the previous caller's answers from `client`: when the session's id changes from one it answered, or a signed-in caller's call refuses `unauthenticated`, every open confirmation is withdrawn, every query but the session is cancelled and reset and every mutation is dropped; when a scoped query refuses its scope as missing (the membership ended), every answer of that scope is reset. A query refused as `unauthenticated` or `forbidden` keeps no answer. */
-export function retireOnCallerChange(client: QueryClient): () => void {
+type Scope = { key: string; id: unknown } | null;
+
+/** The one record of who a client acts as. */
+export interface Callers {
+	of(scope: Scope): Caller;
+	subscribe(listener: () => void): () => void;
+	/** Rejects with `CallerGone` once `generation` is no longer the scope's, before any cache is reset. */
+	gone(
+		scope: Scope,
+		generation: string,
+	): { left: Promise<never>; stop: () => void };
+	/** The scope a refused write proved missing. */
+	left(scope: ScopeOfCall): void;
+	/** Follows the client's session, refusals and destination until the returned call. */
+	watch(): () => void;
+}
+
+const scopeHash = (scope: NonNullable<Scope>) => hashKey([scope.key, scope.id]);
+
+const destinations = new WeakMap<QueryClient, string>();
+
+/** Follows who `client` acts as, and retires the generation, then its answers, when that ends: when the session's id changes from one it answered, a signed-in caller's call refuses `unauthenticated`, its authority moved or its destination changed. Every open confirmation is withdrawn, every secret dropped, every query but the session cancelled and reset, and every write waiting or in flight answers `CallerGone`. A scoped call that refuses its scope as missing (the membership ended) retires that scope the same way. A query refused as `unauthenticated` or `forbidden` keeps no answer. */
+export function createCallers(client: QueryClient, to: Destination): Callers {
 	const queries = client.getQueryCache();
 	const mutations = client.getMutationCache();
-	let known: string | null | undefined;
+	const listeners = new Set<() => void>();
+	const lostScopes = new Map<string, number>();
+	const refusing = new Set<string>();
+	const made = new Map<string, Caller>();
+	let base: string = crypto.randomUUID();
+	let session: string | null | undefined;
+	let principal: string | null | undefined;
 	let retired = 0;
+
+	const of = (scope: Scope): Caller => {
+		const hash = scope === null ? "" : scopeHash(scope);
+		const known = made.get(hash);
+		if (known) return known;
+		const lost = lostScopes.get(hash);
+		const caller: Caller = Object.freeze({
+			...to,
+			principal,
+			generation: lost === undefined ? base : `${base}/${lost}`,
+		});
+		made.set(hash, caller);
+		return caller;
+	};
+	const changed = () => {
+		made.clear();
+		for (const listener of [...listeners]) listener();
+	};
+	const drop = () => {
+		for (const mutation of mutations.getAll())
+			if (mutation.state.status !== "pending") mutations.remove(mutation);
+	};
 
 	const retire = () => {
 		retired++;
+		base = crypto.randomUUID();
+		lostScopes.clear();
+		refusing.clear();
+		dropSecrets();
+		changed();
 		withdrawConfirmations();
 		for (const listener of changeListeners) listener();
 		void client.cancelQueries(notSession);
-		mutations.clear();
+		drop();
 		void client.resetQueries(notSession);
 	};
 
 	const refused = () => {
-		if (typeof known !== "string") return;
-		known = undefined;
+		if (typeof session !== "string") return;
+		session = undefined;
+		principal = undefined;
 		retire();
 		void client.invalidateQueries({
 			predicate: isSession,
@@ -77,19 +137,21 @@ export function retireOnCallerChange(client: QueryClient): () => void {
 		});
 	};
 
-	const leaveScope = (failed: CachedQuery, scope: ScopeOfCall) => {
+	const leave = (scope: ScopeOfCall, failed?: CachedQuery) => {
 		const held = queries.findAll({
 			predicate: (query) => {
 				const other = scopeOf(query);
 				return (
-					query !== failed &&
-					query.state.data !== undefined &&
-					other?.key === scope.key &&
-					other.id === scope.id
+					query !== failed && other?.key === scope.key && other.id === scope.id
 				);
 			},
 		});
-		if (held.length === 0) return;
+		const hash = scopeHash(scope);
+		const answered = held.some((query) => query.state.data !== undefined);
+		if (refusing.has(hash) && !answered) return;
+		refusing.add(hash);
+		lostScopes.set(hash, (lostScopes.get(hash) ?? 0) + 1);
+		changed();
 		const filters: QueryFilters = {
 			predicate: (query) => held.includes(query),
 		};
@@ -97,56 +159,98 @@ export function retireOnCallerChange(client: QueryClient): () => void {
 		void client.resetQueries(filters);
 	};
 
-	const stopQueries = queries.subscribe((event) => {
-		if (event.type !== "updated") return;
-		const { query, action } = event;
-		if (isSession(query)) {
-			if (action.type !== "success") return;
-			const id = sessionIdOf(query.state.data);
-			const changed = known !== undefined && id !== known;
-			known = id;
-			if (changed) retire();
-			return;
-		}
-		if (action.type !== "error") return;
-		const refusal = refusalOf(action.error);
-		if (!refusal) return;
-		const scope = scopeOf(query);
-		const lost = scope !== null && losesScope(refusal, scope);
-		if (
-			(refusal.reason === "unauthenticated" ||
-				refusal.reason === "forbidden" ||
-				lost) &&
-			query.state.data !== undefined
-		) {
-			query.setState({ data: undefined, dataUpdatedAt: 0 });
-		}
-		if (refusal.reason === "unauthenticated") refused();
-		else if (scope && lost) leaveScope(query, scope);
-	});
+	const watch = () => {
+		const at = hashKey([to.installation, to.origin]);
+		const was = destinations.get(client);
+		destinations.set(client, at);
+		if (was !== undefined && was !== at) retire();
 
-	const stopMutations = mutations.subscribe((event) => {
-		if (event.type !== "updated" || event.action.type !== "error") return;
-		if (refusalOf(event.action.error)?.reason === "unauthenticated") {
-			refused();
-		}
-	});
+		const answered = (data: unknown) => {
+			const id = idIn(data, "session");
+			const moved = session !== undefined && id !== session;
+			const person = idIn(data, "user");
+			const learned = person !== principal;
+			session = id;
+			principal = person;
+			if (moved) retire();
+			else if (learned) changed();
+		};
+		const known = queries.findAll({ predicate: isSession })[0]?.state.data;
+		if (known !== undefined) answered(known);
 
-	const recheck = async () => {
-		const before = retired;
-		await client.invalidateQueries({
-			predicate: isSession,
-			refetchType: "all",
+		const stopQueries = queries.subscribe((event) => {
+			if (event.type !== "updated") return;
+			const { query, action } = event;
+			if (isSession(query)) {
+				if (action.type === "success") answered(query.state.data);
+				return;
+			}
+			const scope = scopeOf(query);
+			if (action.type === "success" && scope) refusing.delete(scopeHash(scope));
+			if (action.type !== "error") return;
+			const refusal = refusalOf(action.error);
+			if (!refusal) return;
+			const lost = scope !== null && losesScope(refusal, scope);
+			if (
+				(refusal.reason === "unauthenticated" ||
+					refusal.reason === "forbidden" ||
+					lost) &&
+				query.state.data !== undefined
+			) {
+				query.setState({ data: undefined, dataUpdatedAt: 0 });
+			}
+			if (refusal.reason === "unauthenticated") refused();
+			else if (scope && lost) leave(scope, query);
 		});
-		if (retired === before) await client.invalidateQueries(notSession);
+		const stopMutations = mutations.subscribe((event) => {
+			if (event.type !== "updated" || event.action.type !== "error") return;
+			if (refusalOf(event.action.error)?.reason === "unauthenticated")
+				refused();
+		});
+		const recheck = async () => {
+			const before = retired;
+			await client.invalidateQueries({
+				predicate: isSession,
+				refetchType: "all",
+			});
+			if (retired === before) await client.invalidateQueries(notSession);
+		};
+		lostListeners.add(recheck);
+		movedListeners.add(retire);
+		return () => {
+			stopQueries();
+			stopMutations();
+			lostListeners.delete(recheck);
+			movedListeners.delete(retire);
+		};
 	};
-	lostListeners.add(recheck);
-	movedListeners.add(retire);
 
-	return () => {
-		stopQueries();
-		stopMutations();
-		lostListeners.delete(recheck);
-		movedListeners.delete(retire);
+	return {
+		of,
+		subscribe(listener) {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+		gone(scope, generation) {
+			let stop = () => {};
+			const left = new Promise<never>((_, reject) => {
+				const check = () => {
+					if (of(scope).generation !== generation) reject(new CallerGone());
+				};
+				listeners.add(check);
+				stop = () => listeners.delete(check);
+				check();
+			});
+			left.catch(() => {});
+			return { left, stop: () => stop() };
+		},
+		left: (scope) => leave(scope),
+		watch,
 	};
+}
+
+/** Whether a refused write proves its scope is gone. */
+export function provesLeft(error: unknown, scope: ScopeOfCall): boolean {
+	const refusal = refusalOf(error);
+	return refusal !== null && losesScope(refusal, scope);
 }

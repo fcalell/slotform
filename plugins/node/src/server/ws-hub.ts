@@ -28,7 +28,10 @@ function rawOf(socket: HubSocket): RawSocket {
 	return socket.raw as RawSocket;
 }
 
-export const IDLE_SWEEP_MS = 30_000;
+/** How often every held connection is pinged and its credentials are read again. */
+export const SWEEP_MS = 30_000;
+
+const UNREAD_SWEEPS = 2;
 
 export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 
@@ -153,6 +156,11 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		if (socket.readyState !== OPEN) return;
 		if (rawOf(socket).bufferedAmount > 0) rawOf(socket).terminate();
 		else socket.close(AUTHORITY_LOST.code, AUTHORITY_LOST.reason);
+	}
+
+	function cut(socket: HubSocket): void {
+		dropSocket(socket);
+		rawOf(socket).terminate();
 	}
 
 	async function stillAuthorized(socket: HubSocket): Promise<boolean> {
@@ -316,7 +324,12 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 			return;
 		}
 		if (frame.t === "sub") {
-			if (!(await stillAuthorized(socket))) return;
+			try {
+				if (!(await stillAuthorized(socket))) return;
+			} catch (error) {
+				cut(socket);
+				throw error;
+			}
 			const conn = connectionFor(registered, socket, caller);
 			if (registered.handlers.admit && !(await registered.handlers.admit(conn)))
 				return;
@@ -353,6 +366,31 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		await handler(payload.data, connectionFor(registered, socket, caller));
 	}
 
+	const unread = new WeakMap<HubSocket, number>();
+	let reading = false;
+
+	async function readAgain(): Promise<void> {
+		const held = [...open].filter(([, { recheck }]) => recheck !== null);
+		for (const [socket] of held) {
+			const sweeps = unread.get(socket) ?? 0;
+			if (sweeps >= UNREAD_SWEEPS) cut(socket);
+			else unread.set(socket, sweeps + 1);
+		}
+		if (reading) return;
+		reading = true;
+		for (const [socket] of held) {
+			try {
+				await stillAuthorized(socket);
+				unread.delete(socket);
+			} catch (error) {
+				log.error(
+					`ws: a connection's credentials could not be read again: ${String(error)}`,
+				);
+			}
+		}
+		reading = false;
+	}
+
 	return {
 		hub,
 		startSweep() {
@@ -361,7 +399,8 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 					if (alive.delete(socket)) rawOf(socket).ping();
 					else rawOf(socket).terminate();
 				}
-			}, IDLE_SWEEP_MS);
+				void readAgain();
+			}, SWEEP_MS);
 			timer.unref();
 			return () => clearInterval(timer);
 		},

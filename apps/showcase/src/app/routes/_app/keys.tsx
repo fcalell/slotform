@@ -25,14 +25,12 @@ const SCOPES = [
 type Draft = {
 	name?: string;
 	scope?: "read" | "write" | "admin";
-	token?: string;
 };
 
 function Preview({ draft }: { draft: Draft }) {
 	const preview = api.keys.preview.query({
 		name: draft.name,
 		scope: draft.scope,
-		tokenLength: draft.token?.length,
 	});
 	const [drawn] = useSelections([preview]);
 	useDrawsFailure([preview]);

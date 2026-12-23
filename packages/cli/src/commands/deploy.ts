@@ -1,5 +1,6 @@
 import { intro, log, outro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
+import { completedGeneration } from "../lib/outputs.ts";
 import { confirm } from "../lib/prompt.ts";
 import type { DeployPlan, DeployTarget } from "../specs.ts";
 import { buildApp } from "./build.ts";
@@ -18,7 +19,7 @@ export async function deploy(options: DeployOptions): Promise<void> {
 	const named = target.environment ?? "production";
 	intro(`slotform deploy (${named})`);
 
-	const graph = await buildApp(options.config, options.env);
+	const { graph, generation } = await buildApp(options.config, options.env);
 	const [checks, steps] = await Promise.all([
 		graph.resolve(cliSlots.deployChecks),
 		graph.resolve(cliSlots.deploySteps),
@@ -60,6 +61,7 @@ export async function deploy(options: DeployOptions): Promise<void> {
 
 	for (const step of ordered) {
 		log.step(`Deploying: ${step.name}`);
+		completedGeneration(process.cwd(), generation);
 		await step.run(target);
 		log.success(`${step.name} deployed`);
 	}

@@ -1,14 +1,21 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
-import { pendingChange } from "../lib/change.ts";
+import { pendingChanges } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import type { Integration } from "../lib/graph.ts";
-import { installRoot, linkBackup } from "../lib/install.ts";
-import { type LedgerOutput, planOutputs } from "../lib/outputs.ts";
+import { installRoot } from "../lib/install.ts";
+import {
+	completedGeneration,
+	generationSettled,
+	type LedgerOutput,
+	planOutputs,
+	readLedger,
+} from "../lib/outputs.ts";
 import { findPackageInfo } from "../lib/package-info.ts";
 import { loadProject, requirementOptions } from "../lib/project.ts";
 import { readPackageJson } from "../lib/scaffold.ts";
 import { artifactOutputs, reservedOutputs } from "./generate.ts";
+import { linkState } from "./link.ts";
 
 const PLANNED = {
 	current: "current",
@@ -26,16 +33,17 @@ export async function inspect(
 	const project = await loadProject({ configPath, cwd: root, env });
 	const { graph } = project;
 	const install = installRoot(root, env);
-	const change = pendingChange(root);
-	const [scaffolds, late, deps, devDeps, plan] = await Promise.all([
+	await generationSettled(root);
+	const pending = pendingChanges(root);
+	const { generation } = readLedger(root);
+	const [scaffolds, late, deps, devDeps, outputs] = await Promise.all([
 		graph.resolve(cliSlots.initScaffolds),
 		graph.entries(cliSlots.postWrite),
 		graph.resolve(cliSlots.initDeps),
 		graph.resolve(cliSlots.initDevDeps),
-		reservedOutputs(project).then(async (reserved) =>
-			planOutputs(root, await artifactOutputs(project), reserved),
-		),
+		Promise.all([artifactOutputs(project), reservedOutputs(project)]),
 	]);
+	const plan = planOutputs(root, ...outputs);
 	const manifest = readPackageJson(root);
 	const declared = new Set(
 		["dependencies", "devDependencies"].flatMap((field) => {
@@ -53,8 +61,14 @@ export async function inspect(
 		`${project.app.name} (${project.app.domain})`,
 		`  config        ${relative(root, project.config)}`,
 		`  install root  ${relative(root, install) || "."}`,
-		`  link          ${existsSync(linkBackup(install)) ? `linked; \`slotform unlink\` restores ${relative(root, linkBackup(install))}` : "not linked"}`,
-		`  change        ${change ? `interrupted \`slotform ${change.label}\` over ${change.files.map((f) => relative(root, f)).join(", ")}; \`slotform recover\` puts them back` : "none pending"}`,
+		`  link          ${linkState(install, project.packages, env)}`,
+		...(pending.length === 0
+			? ["  change        none pending"]
+			: pending.map(
+					({ root: at, label, files, runningAs }) =>
+						`  change        ${runningAs === null ? "interrupted" : `process ${runningAs} runs`} \`slotform ${label}\` over ${files.map((f) => relative(at, f)).join(", ")}${runningAs === null ? "; `slotform recover` puts them back" : ""}`,
+				)),
+		`  generation    ${generation ?? "none completed; `slotform generate` writes one"}`,
 		"",
 		"Plugins, in resolution order",
 		...project.plugins.map((p) => {
@@ -69,6 +83,14 @@ export async function inspect(
 				.join(", ");
 			return `  ${pad(p.name)}  ${p.package}@${version}${requires ? `  requires ${requires}` : ""}`;
 		}),
+		"",
+		"Slotform packages, one copy of each",
+		...[...project.packages]
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.map(
+				({ name, manifest: { version }, root: at }) =>
+					`  ${name}@${version ?? "?"}  ${relative(root, at)}`,
+			),
 		"",
 		"Integrations (a plugin's contributions to another plugin's slots)",
 		...groupIntegrations(graph.integrations()),
@@ -96,6 +118,8 @@ export async function inspect(
 		),
 	];
 	process.stdout.write(`${lines.join("\n")}\n`);
+	const { files } = readLedger(root);
+	if (Object.keys(files).length > 0) completedGeneration(root, generation);
 }
 
 function unplanned(output: LedgerOutput, late: boolean): string {

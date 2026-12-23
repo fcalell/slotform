@@ -3,6 +3,8 @@ import type { PromptContext } from "./lib/create-plugin.ts";
 export interface GeneratedFile {
 	path: string;
 	content: string;
+	/** Another tool also writes this file from the same sources, as the router's dev plugin does its route tree, so its bytes are never someone's edit. */
+	rewritten?: boolean;
 }
 
 export interface LintPlugin {

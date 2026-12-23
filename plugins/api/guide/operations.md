@@ -93,22 +93,22 @@ operation with `reads: ["projects"]` needs the `projects` table or the entity de
 | `summary` | A sentence describing the operation; required with `expose: { mcp: true }`, where it is the tool description |
 | `rateLimit` | `"ip"`, `"email"` (keyed by `input.email`) or both |
 | `paginated: true` | A query. Adds `cursor` and `limit` to the input; `limit` defaults to 20 and a value outside 1 to `maxLimit` refuses as `invalid` |
-| `paginated: "window"` | A query. Adds `offset` and `limit` instead of `cursor`; the handler answers `{ data, total, membership, offset }` (`paginateWindow`, [utilities](./utilities.md)) |
+| `paginated: "window"` | A query. Adds `offset` and `limit` instead of `cursor`; the handler answers `{ data, total, offset }` (`paginateWindow`, [utilities](./utilities.md)) |
 | `maxLimit` | With `paginated`: the most rows one call may ask for, 100 unless named (at most 10000); the default `limit` is 20 or `maxLimit` if lower |
 | `sort` | A query with `paginated`: the columns a caller may order by (`sort: ["createdAt", "title"]`); the input gains `sort?: { column, direction }`, typed to them, and a `Table` over the read sends its header sort there |
 | `reads` | A query: the entities it reads, autocompleting from the Drizzle schema's exports, auth's tables and the names `api`'s `entities` option adds |
 | `writes` | A mutation: the entities it writes, from the same names |
 | `records` | The entities of `reads` or `writes` the call names one record of, each by the input field holding its id (`records: { project: "id" }`): a change then refreshes that record's reads and the entity's whole reads, not its other records'. A name outside `reads`/`writes` or a field outside the input is a generation diagnostic |
-| `revisionField` | A mutation's input field carrying the revision of its one `records` target the caller read (`revisionField: "version"`). Before the handler runs, the policy's `revision({ entity, id, context })` reads the target's current revision: a mismatch refuses as `conflict`, none as `missing`. A `done` answer carries the revision the write left, and the client sends a later write made from the same answer at that revision |
+| `revisionField` | A mutation's required string input field carrying the revision of its one `records` target the caller read (`revisionField: "version"`). The handler writes only at that revision and answers `committed(result, revision)` ([versioned records](#versioned-records)) |
 | `repeatable: true` | A mutation safe to submit again unchanged. Nothing else is retried |
-| `settles: true` | A mutation that finishes or withdraws work already begun (a cancel, a sign-out). A client from before a release still reaches it, where any other mutation answers `stale`; its input is validated as it is now |
+| `selects` | A query: the dotted name of the mutation, of the same scope, whose selection it reviews. Its input is the filter, its handler answers the members that mutation may act on, and the caller reads `{ count, snapshot }` ([a selection over a query](./utilities.md#selection-over-a-query)) |
 | `lifetime` | A query: `"observed"` keeps its answer only while a view observes it, never preloaded or drawn stale; `"retained"` (the default) keeps it cached |
-| `stream: true` | A query whose handler is an `async function*`: it yields chunks, each validated against `.output()` (the chunk's schema) and projected as a result is, and reads `signal`, which aborts when the caller stops. Exposed to the client alone ([streams](#streams)) |
+| `stream` | `true`, or `"resumable"` for a handler that can continue a run ([streams](#streams)). A query whose handler is an `async function*`: it yields chunks, each validated against `.output()` (the chunk's schema) and projected as a result is, and reads `signal`, which aborts when the caller stops. Exposed to the client alone ([streams](#streams)) |
 
-The generated schema carries `reads`, `writes`, `records`, `lifetime` and `stream`; a mutation that may have applied
+The generated schema carries `reads`, `writes`, `records`, `selects`, `lifetime`, `stream` and `resumable`; a mutation that may have applied
 refreshes every query whose `reads` meet its `writes` ([client](./client.md)), and an operation
 that declares nothing refreshes nothing. A query with `writes` or `repeatable`, and a mutation
-with `paginated`, `sort`, `reads`, `lifetime` or `stream`, is a type error
+with `paginated`, `sort`, `reads`, `lifetime`, `selects` or `stream`, is a type error
 and a generation diagnostic naming the operation; so is `.decision()` on a query, and a stream
 that pages, declares `lifetime` or is exposed to MCP.
 
@@ -128,7 +128,8 @@ route loads. A union's refinements on the union itself are dropped; put them on 
 - **Exposure.** `expose: { client: true }` serves it to the client and the CLI,
   `{ mcp: true }` (with `summary`) to MCP. None is internal: only direct calls reach it, and its
   name is in no client metadata.
-- **Results.** An exposed query declares `.output()`. A paged query declares its row; the
+- **Results.** An exposed query declares `.output()`, a selection read aside, whose answer follows from
+  `selects`. A paged query declares its row; the
   envelope follows from `paginated`. One schema types two sides: the caller sends `z.input` and
   the handler reads `z.output` of `.input()`, and the handler returns the input of `.output()`
   while the caller receives its output (a `.default()` field is optional for the caller and
@@ -152,10 +153,10 @@ How the screen tells a missing subject from another failure is under [missing](.
 
 ## Policy
 
-`src/worker/policy.ts` default-exports `definePolicy({ discover, authorize, project, revision })`. The
+`src/worker/policy.ts` default-exports `definePolicy({ discover, authorize, project })`. The
 executor applies it on every adapter and on direct calls: `discover` hides an operation from a
 caller (calling it by name refuses as unknown), `authorize` refuses a validated call, and
-`project` narrows a result before its schema validates it, and `revision` reads the current revision of a `revisionField` mutation's target (`{ entity, id, context }`, null when it does not exist). For a mutation, `authorize` may instead
+`project` narrows a result before its schema validates it. For a mutation, `authorize` may instead
 return `decide(value)`: the call answers `decision` with that value and applies nothing, for a next
 step the policy owns (an approval to ask for). The policy declares its schema as `decision`, and every
 mutation's description (MCP's output schema among them) carries it beside the operation's own.
@@ -195,9 +196,9 @@ own) are `unauthenticated`. Narrow an operation to one kind with `.use()`:
 
 Every adapter answers one outcome: `done` with the result, `decision` (nothing applied),
 `refused` with a reason (`unauthenticated`, `unknown`, `missing`, `forbidden`, `invalid` with
-field issues, `stale`, `limited`, `refused`), `failed` (nothing applied), `applied` (the
+field issues, `stale`, `conflict`, `limited`, `refused`), `failed` (nothing applied), `applied` (the
 mutation committed but its result cannot be disclosed) and `unknown` (a mutation may have
-applied; the client answers it itself when a mutation's request gets no reply). A handler refuses with `throw refuse(message, { reason, issues })`. A client call
+applied: its handler threw anything but a refusal, or its reply was lost, which the client answers itself). A handler refuses with `throw refuse(message, { reason, issues })`. A client call
 resolves `done` and throws an `OutcomeError` carrying the rest; `outcomeOf(error)` reads it.
 
 ## Streams
@@ -222,17 +223,95 @@ the handler's `signal`. A stream is client-only: MCP answers a call whole, so ex
 is a generation diagnostic. A direct `worker.call` and `slotform api call` collect the chunks, in
 order, into one `done` result.
 
+The chunks of one opening are a run: the executor names it and numbers its chunks from 1, so neither is
+in the handler's result. The client gives each chunk once, in order, as `{ run, at, chunk }`. Where one
+is missing, or the connection ends before the stream did, its iterator throws a `StreamBrokenError`
+(`cut` or `gap`) with the `position` last read. A call with that position in `context.resume` continues
+the run when the operation is declared `stream: "resumable"`, whose handler also reads `run` and
+`after` (0 for a new run) and yields only the chunks past `after`, in the order it first gave them:
+
+```ts
+log: query({ auth: true, expose: { client: true }, stream: "resumable" })
+  .input(z.object({ job: z.string() }))
+  .output(z.string())
+  .run(async function* ({ input, context, after, signal }) {
+    const log = context.logs.read(input.job, context.user.id);
+    if (after > 0 && !log.holds(after)) throw unresumable();
+    yield* log.from(after, signal);
+  }),
+```
+
+`run` and `after` come from the caller: they say where to continue, never what the caller may read. A
+resume runs every check again. Any other stream, and a handler that throws `unresumable()` (from
+`@slotform/api/operation`), answers a resume as `unresumable`: drop the chunks held and open the
+stream again.
+
 ## Revisions
 
-Each exposed operation has a revision over its kind, scope and input schema, defaults included.
-A mutation from the client carries the revision it was built against and is refused as `stale`
-when it differs, before anything runs; an unchanged status query keeps working for an old
-client.
+Each exposed operation has a revision over all a call depends on: its kind, scope, input, result
+and decision (the policy's too), paging, and what it writes. A mutation from the client carries the
+revision it was built against and is refused as `stale` when it differs, before anything runs; a
+query of an old client is refused the same way. An MCP tool lists its revision in
+`_meta["slotform/revision"]`, and a call that carries it back is held to it.
+
+A call runs at the revision it entered at: an operation defined at run time that changes while the
+call is being admitted refuses it as `stale`. A policy that stores a call to run later (an approval)
+keeps `operation.revision` beside its input, and passes it to
+`worker.callByName(name, input, { context, submission, revision })`.
+
+Everything exposed has one JSON form, which the client schema, MCP and the CLI read: a `z.date()` is
+a `date-time` string, and one sent as that string is read as a `Date` on every adapter. A `bigint`,
+a `Map`, a result that ends in a `.transform()` or any other part with no JSON Schema form fails
+generation, naming the operation and the path: end a transform with `.pipe(schema)`. A `.refine()`
+has no JSON form either; the server still runs it.
+
+## Versioned records
+
+A record two people may edit keeps a revision, any opaque string that changes with every write. The
+read answers it, the mutation takes it back in its `revisionField`, and the handler writes only
+while the record still has it, in one statement that returns the revision it produced:
+
+```ts
+rename: mutation({
+  auth: true,
+  scope: organization,
+  writes: ["projects"],
+  records: { projects: "id" },
+  revisionField: "version",
+  expose: { client: true },
+})
+  .input(z.object({ id: z.string(), version: z.string(), name: z.string().min(1) }))
+  .run(async ({ input, context, committed }) => {
+    const [row] = await context.db
+      .update(projects)
+      .set({ name: input.name, version: crypto.randomUUID() })
+      .where(
+        and(
+          eq(projects.id, input.id),
+          eq(projects.organizationId, input.organizationId),
+          eq(projects.version, input.version),
+        ),
+      )
+      .returning({ version: projects.version });
+    if (!row) {
+      throw refuse("This changed since you read it. Review it again.", { reason: "conflict" });
+    }
+    return committed(null, row.version);
+  }),
+```
+
+A versioned mutation returns `committed(result, revision)` or its declared decision; a bare result is
+a type error. The `done` outcome carries that revision, whoever wrote after it, and the client sends a
+later write made from the same answer at it. Never read the revision back after the write: another
+writer may have moved it. For a record that may not exist yet, the read answers a version of its own
+for the absent row, and a write at that version is an `insert ... on conflict do nothing`, never an
+upsert.
 
 ## Direct calls and the CLI
 
 `worker.call(operation, input, { context })` runs the same pipeline without a request; a
 stream's chunks come back as one array.
+`options` also takes the `submission` the call belongs to and the `revision` it was made against.
 `slotform api call --url <rpc> [--operation <name> --input <json>] [--token <t>]` lists what the
 caller may discover or calls one operation (a stream's chunks printed as one array); its exit status is the outcome (done 0, failed 1,
 refused 2, decision 3, applied 4, unknown 5).

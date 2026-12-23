@@ -263,11 +263,13 @@ function Members() {
 							trailing: { value: "Member" },
 							more: [
 								{
+									key: "resend",
 									label: "Resend",
 									icon: "Send",
 									onAct: () => toast("Invitation sent again"),
 								},
 								{
+									key: "revoke",
 									label: "Revoke",
 									icon: "UserMinus",
 									destructive: true,

@@ -1,8 +1,9 @@
-import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { log, note, outro } from "@clack/prompts";
 import { Change } from "../lib/change.ts";
+import { runChild } from "../lib/child.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import {
 	appendPluginCall,
@@ -34,14 +35,14 @@ export function regenerateFresh(
 ): void {
 	const here = import.meta.url;
 	const entry = fileURLToPath(new URL(`../cli${extname(here)}`, here));
-	const result = spawnSync(
+	const run = runChild(
 		process.execPath,
 		[entry, "generate", "--config", configPath],
 		{ cwd, env, stdio: "inherit" },
 	);
-	if (result.status !== 0) {
+	if (!run.ok) {
 		throw new SlotformError(
-			"Generation of the changed project failed; the change is undone.",
+			`Generation of the changed project failed (${run.ending}).`,
 			"GENERATE_FAILED",
 		);
 	}
@@ -82,6 +83,7 @@ export async function add(
 		});
 		const addedNames = selection.added.map((c) => c.plugin.name);
 		const kept = selection.project.plugins;
+		const before = readFileSync(current.config, "utf8");
 		const edited = await planConfigEdit(
 			current.config,
 			(ast) => {
@@ -143,9 +145,11 @@ export async function add(
 		}
 
 		applyScaffold(change, plan);
-		change.write(current.config, source);
-		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
-			installSlotform(cwd, env),
+		change.write(current.config, source, before);
+		change.install(
+			installRoot(cwd, env),
+			[join(cwd, "package.json")],
+			(write) => installSlotform(cwd, env, write),
 		);
 		change.generate(() => regenerateFresh(configPath, cwd, env));
 		change.commit();

@@ -1,46 +1,6 @@
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 
 export {
-	and,
-	asc,
-	avg,
-	between,
-	count,
-	countDistinct,
-	desc,
-	eq,
-	exists,
-	getTableColumns,
-	getTableName,
-	getViewName,
-	getViewSelectedFields,
-	gt,
-	gte,
-	ilike,
-	inArray,
-	isNotNull,
-	isNull,
-	isTable,
-	isView,
-	like,
-	lt,
-	lte,
-	max,
-	min,
-	ne,
-	not,
-	notBetween,
-	notExists,
-	notIlike,
-	notInArray,
-	notLike,
-	or,
-	relations,
-	sql,
-	sum,
-} from "drizzle-orm";
-
-export {
 	alias,
 	blob,
 	check,
@@ -58,15 +18,17 @@ export {
 	unique,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+export * from "./operators.ts";
+export type { SeedEntry } from "./seed.ts";
+export { defineSeed, seedTable } from "./seed.ts";
 
-import type { InferInsertModel, SQL } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { TypedQueryBuilder } from "drizzle-orm/query-builders/query-builder";
 import {
 	sqliteView as drizzleView,
 	type ManualViewBuilder,
 	QueryBuilder,
 	type SQLiteColumnBuilderBase,
-	type SQLiteTable,
 	type ViewBuilder,
 } from "drizzle-orm/sqlite-core";
 
@@ -111,14 +73,6 @@ export function sqliteView(
 }
 
 export type {
-	InferInsertModel,
-	InferSelectModel,
-	Many,
-	One,
-	Relations,
-	SQL,
-} from "drizzle-orm";
-export type {
 	SQLiteColumn,
 	SQLiteTable,
 	SQLiteTableWithColumns,
@@ -128,21 +82,5 @@ export type {
 export type Database<TSchema extends Record<string, unknown>> =
 	BaseSQLiteDatabase<"sync" | "async", unknown, TSchema>;
 
-export interface SeedEntry {
-	table: SQLiteTable;
-	rows: Array<Record<string, unknown>>;
-}
-
-export function seedTable<T extends SQLiteTable>(
-	table: T,
-	rows: Array<InferInsertModel<T>>,
-): SeedEntry {
-	return { table, rows: rows as Array<Record<string, unknown>> };
-}
-
-export function defineSeed(entries: SeedEntry[]): SeedEntry[] {
-	return entries;
-}
-
-export type { FtsTable } from "./fts.ts";
-export { bm25, ftsQuery, ftsTable, highlight, match } from "./fts.ts";
+export type { FtsTable } from "../fts.ts";
+export { bm25, ftsQuery, ftsTable, highlight, match } from "../fts.ts";

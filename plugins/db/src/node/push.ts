@@ -4,12 +4,12 @@ import { dirname, resolve } from "node:path";
 import { type FtsDefinition, ftsResyncStatements } from "../fts.ts";
 import {
 	HISTORY_TABLE,
+	type MigrationRun,
 	migrationSetProblems,
 	splitStatements,
-} from "../sqlite/history.ts";
-import type { MigrationRun } from "../sqlite/migrate.ts";
+} from "../migrations/history.ts";
 import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
-import type { DbSettings } from "../types.ts";
+import type { D1Settings, SqliteFamily, SqliteSettings } from "../types.ts";
 import { applyRemote } from "./d1-history.ts";
 import { assertSqliteDriver, introspectSqlite } from "./drizzle-kit.ts";
 import {
@@ -49,18 +49,20 @@ import {
 	readSchemaSnapshot,
 	refuseNamespaceCollisions,
 	type SchemaDrops,
+	SQLITE,
 	type SqliteSnapshot,
 	schemaDrops,
 	stagedChange,
 } from "./schema.ts";
 import { openSqlite } from "./sqlite.ts";
+import type { ReviewDrops } from "./tooling.ts";
 import { MIGRATIONS_TABLE, migrationsApply } from "./wrangler.ts";
 
 const CUSTOM_SQL = "-- Custom migration: write its SQL below.\n";
 
 export function sqliteFile(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteSettings,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
 ): string {
@@ -69,7 +71,7 @@ export function sqliteFile(
 
 export function localTarget(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 ): string {
 	return options.dialect === "sqlite"
@@ -79,7 +81,7 @@ export function localTarget(
 
 function sqliteLocalUrl(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteSettings,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
 ): string {
@@ -307,9 +309,6 @@ function applyStatements(file: string, statements: string[]): void {
 	}
 }
 
-/** The review of a change that drops: the lines that describe it, and whether to go ahead. */
-export type ReviewDrops = (plan: string[]) => Promise<boolean>;
-
 /**
  * Brings the local database to `src/schema` directly, without a migration: reads what the database
  * holds, derives the change in stages (never asking about a rename), and applies it in one
@@ -319,13 +318,13 @@ export type ReviewDrops = (plan: string[]) => Promise<boolean>;
  */
 export async function pushSchemaLocal(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 	review: ReviewDrops,
 ): Promise<boolean> {
 	assertSqliteDriver();
 	return withMigrationLock(migrationLockPath(cwd), async () => {
-		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
+		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env, "sqlite");
 		refuseNamespaceCollisions(cur, fts);
 		if (options.dialect === "d1")
 			return withLocalD1(cwd, options.persist, options.binding, (db) =>
@@ -527,14 +526,14 @@ async function pushLocalD1(
 
 export async function generateMigrations(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 	review: ReviewDrops,
 	{ custom = false, name }: { custom?: boolean; name?: string } = {},
 ): Promise<Array<{ name: string; sql: string }> | null> {
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const dir = migrationsDir(cwd, options);
-		const broken = existsSync(dir) ? migrationSetProblems(dir) : [];
+		const broken = existsSync(dir) ? migrationSetProblems(dir, "sqlite") : [];
 		if (broken.length > 0)
 			throw new Error(
 				[
@@ -542,8 +541,8 @@ export async function generateMigrations(
 					...broken.map((p) => `  - ${p}`),
 				].join("\n"),
 			);
-		const prev = newestSnapshot(dir);
-		const adds: NewMigration[] = [];
+		const prev = newestSnapshot(dir, SQLITE);
+		const adds: NewMigration<SqliteSnapshot>[] = [];
 		if (custom) {
 			adds.push({
 				name: name ?? "custom",
@@ -551,7 +550,7 @@ export async function generateMigrations(
 				snapshot: { ...prev, id: randomUUID() },
 			});
 		} else {
-			const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
+			const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env, "sqlite");
 			refuseNamespaceCollisions(cur, fts);
 			const migrated = migratedFts(dir);
 			const change = await changeSql(
@@ -597,7 +596,7 @@ export async function generateMigrations(
 				});
 		}
 		if (adds.length === 0) return [];
-		return appendMigrations(dir, adds).map((entry, at) => ({
+		return appendMigrations(dir, adds, SQLITE).map((entry, at) => ({
 			name: entry,
 			sql: adds[at]?.sql ?? "",
 		}));
@@ -607,27 +606,24 @@ export async function generateMigrations(
 /** Whether `src/schema` differs from the newest migration's schema, or a full-text index from what the migrations create. */
 export async function schemaDrifted(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 ): Promise<boolean> {
 	const dir = migrationsDir(cwd, options);
-	const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env);
+	const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env, "sqlite");
 	return (
-		(await stagedChange(newestSnapshot(dir), cur)).statements.length > 0 ||
-		pendingFtsMigrations(fts, migratedFts(dir)).length > 0
+		(await stagedChange(newestSnapshot(dir, SQLITE), cur)).statements.length >
+			0 || pendingFtsMigrations(fts, migratedFts(dir)).length > 0
 	);
 }
 
 /** Applies the committed migrations to the deployed D1 that the binding names in a wrangler `environment` (`null`: the top-level one), under a lock held in that database, checking its history before and after. An inherited `CLOUDFLARE_ENV` never picks it. */
 export async function applyMigrationsRemote(
 	cwd: string,
-	options: DbSettings,
+	options: D1Settings,
 	env: NodeJS.ProcessEnv,
 	environment: string | null,
 ): Promise<{ before: string[]; ran: string[] }> {
-	if (options.dialect === "sqlite") {
-		throw new Error("Remote migrations not supported for sqlite dialect");
-	}
 	return applyRemote(
 		cwd,
 		options,
@@ -639,7 +635,7 @@ export async function applyMigrationsRemote(
 
 export async function applyMigrationsLocal(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 	scratch?: string,
 ): Promise<MigrationRun | null> {

@@ -18,6 +18,7 @@ import type {
 	Act,
 	ChipMark,
 	IconAct,
+	Keyed,
 	Option,
 } from "@slotform/ui-core/descriptors";
 import { confirm } from "@slotform/ui-core/react/confirm";
@@ -63,13 +64,15 @@ const STATES: Option<Tone>[] = (
 	leading: { tone: state },
 }));
 
-function moreOf(deploy: Deploy): Act[] {
+function moreOf(deploy: Deploy): Keyed<Act>[] {
 	const redeploy = {
+		key: "redeploy",
 		label: "Redeploy",
 		icon: "RotateCw",
 		onAct: () => toast(`Redeploying ${deploy.commit}`),
 	} as const;
 	const copy = {
+		key: "copy",
 		label: "Copy URL",
 		icon: "Copy",
 		onAct: () => toast("URL copied"),
@@ -77,6 +80,7 @@ function moreOf(deploy: Deploy): Act[] {
 	return deploy.state === "waiting"
 		? [
 				{
+					key: "retry",
 					label: "Retry",
 					icon: "RefreshCw",
 					onAct: () => toast(`Retrying ${deploy.commit}`),
@@ -360,14 +364,19 @@ export function DeployList() {
 				},
 			]}
 			more={[
-				{ label: "Copy deploy hook", onAct: () => toast("Deploy hook copied") },
-				{ label: "Export as CSV", onAct: act },
 				{
+					key: "hook",
+					label: "Copy deploy hook",
+					onAct: () => toast("Deploy hook copied"),
+				},
+				{ key: "export", label: "Export as CSV", onAct: act },
+				{
+					key: "previews",
 					label: "Delete all previews",
 					destructive: true,
 					blocked:
 						previews && count === 0 ? "No preview deploy is up." : undefined,
-					subject: previews?.membership,
+					subject: previews?.snapshot,
 					confirm: {
 						title:
 							count === 1 ? "Delete 1 preview?" : `Delete ${count} previews?`,
@@ -379,7 +388,7 @@ export function DeployList() {
 							previews: {
 								query: {},
 								except: [],
-								membership: previews.membership,
+								snapshot: previews.snapshot,
 							},
 						});
 						toast(reportSentence(words, report) ?? "Previews deleted");

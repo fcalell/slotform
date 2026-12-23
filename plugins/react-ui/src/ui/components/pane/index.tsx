@@ -77,7 +77,7 @@ const REGION =
 	"flex flex-col grow basis-0 min-h-0 min-w-0 [--body-measure:var(--container-reading)]";
 const INSPECTOR =
 	"flex flex-col shrink-0 min-h-0 w-sheet max-w-[calc((100%-var(--container-region-min))/var(--docks))] [--sheet-column:none]";
-const NO_SHEET = { open: false, title: "" };
+const NO_SHEET = { open: false, title: "", onClose: () => undefined };
 const NO_REGION = { height: 0, chrome: 0, logFloor: 0 };
 const ALONE = "group-last-of-type/pane:[--body-measure:100%]";
 const DOCKED =
@@ -210,16 +210,27 @@ export function Pane<
 		setPage(node);
 	}, []);
 	const columns = useColumns(page);
-	const inspected = useSheetTask(sheet ?? NO_SHEET, [], true);
+	const inspected = useSheetTask<P, SheetProps<P>>(
+		sheet ?? NO_SHEET,
+		[sheet?.read],
+		true,
+	);
 	const inspects = fill === true && sheet !== undefined;
-	const task = sheet?.open && !inspects ? sheet : undefined;
-	const companion = useSheetTask(aside ?? NO_SHEET, [], true);
+	const inspector = sheet && { ...sheet, ...inspected.shown, open: sheet.open };
+	const task = inspector?.open && !inspects ? inspector : undefined;
+	const companion = useSheetTask<Mutation, SheetProps>(
+		aside ?? NO_SHEET,
+		[aside?.read],
+		true,
+	);
 	const accompanies = fill === true && aside !== undefined;
+	const besides = aside && { ...aside, ...companion.shown, open: aside.open };
 	const companionDocks = columns >= 2;
 	const alongside =
-		accompanies && companionDocks && aside.open ? aside : undefined;
+		accompanies && companionDocks && besides?.open ? besides : undefined;
 	const inspectorDocks = columns >= (alongside ? 3 : 2);
-	const beside = inspects && inspectorDocks && sheet.open ? sheet : undefined;
+	const beside =
+		inspects && inspectorDocks && inspector?.open ? inspector : undefined;
 	const region = useFootRegion(task !== undefined, dock, body);
 	const docked = task ? (
 		<DockedSheet {...task} task={inspected} region={region.value} />
@@ -375,11 +386,11 @@ export function Pane<
 									) : null}
 								</div>
 							) : null}
-							{inspects && !inspectorDocks ? (
-								<HeldSheet {...sheet} task={inspected} />
+							{inspects && inspector && !inspectorDocks ? (
+								<HeldSheet {...inspector} task={inspected} />
 							) : null}
-							{accompanies && !companionDocks ? (
-								<HeldSheet {...aside} task={companion} />
+							{accompanies && besides && !companionDocks ? (
+								<HeldSheet {...besides} task={companion} />
 							) : null}
 						</section>
 					</HeadingContext>

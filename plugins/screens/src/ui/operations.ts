@@ -10,9 +10,12 @@ import {
 	toStandardLazyRequest,
 } from "@orpc/standard-server-fetch";
 import {
+	type Failed,
 	type Outcome,
 	RefusalError,
 	type RefusalReason,
+	type Refused,
+	type StreamFrame,
 } from "@slotform/api/operation";
 import { ORG_RULES_PATH, SCOPE_ROUTES_PATH } from "@slotform/api/wire";
 import { http } from "msw/http";
@@ -25,9 +28,9 @@ type Fixture = (input: unknown) => unknown;
 
 interface Wire {
 	decode(request: Request): Promise<unknown>;
-	reply(output: unknown): Response;
+	reply(output: unknown, versioned: boolean): Response;
 	replyError(error: ORPCError<string, unknown>): Response;
-	replyFrames(frames: AsyncIterable<Outcome>): Response;
+	replyFrames(frames: AsyncIterable<StreamFrame>): Response;
 }
 
 const serializer = new StandardRPCSerializer(new StandardRPCJsonSerializer());
@@ -36,10 +39,14 @@ const codec = new StandardRPCCodec(serializer);
 const rpcWire: Wire = {
 	decode: (request) =>
 		codec.decode(toStandardLazyRequest(request), undefined, undefined as never),
-	reply: (output) =>
+	reply: (output, versioned) =>
 		toFetchResponse(
 			codec.encode(
-				{ status: "done", result: output } satisfies Outcome,
+				{
+					status: "done",
+					result: output,
+					...(versioned ? { revision: crypto.randomUUID() } : {}),
+				} satisfies Outcome,
 				undefined as never,
 			),
 		),
@@ -53,15 +60,19 @@ const rpcWire: Wire = {
 
 async function* framesOf(
 	chunks: AsyncIterable<unknown> | Iterable<unknown>,
-): AsyncGenerator<Outcome> {
-	yield { status: "done", result: null };
+): AsyncGenerator<StreamFrame> {
+	const run = crypto.randomUUID();
+	let at = 0;
+	yield { status: "opened", run, at };
 	for await (const chunk of chunks) {
-		yield { status: "done", result: chunk };
+		at += 1;
+		yield { status: "chunk", run, at, chunk };
 	}
+	yield { status: "ended", run, at };
 }
 
-async function* single(outcome: Outcome): AsyncGenerator<Outcome> {
-	yield outcome;
+async function* single(frame: StreamFrame): AsyncGenerator<StreamFrame> {
+	yield frame;
 }
 
 const REASONS: Partial<Record<string, RefusalReason>> = {
@@ -84,7 +95,7 @@ const CODES: Record<RefusalReason, string> = {
 	refused: "BAD_REQUEST",
 };
 
-function outcomeOfError(error: ORPCError<string, unknown>): Outcome {
+function outcomeOfError(error: ORPCError<string, unknown>): Refused | Failed {
 	const reason = REASONS[error.code];
 	return reason
 		? {
@@ -110,7 +121,7 @@ const jsonWire: Wire = {
 		new Response(
 			new ReadableStream({
 				async start(controller) {
-					const all: Outcome[] = [];
+					const all: StreamFrame[] = [];
 					for await (const frame of frames) all.push(frame);
 					controller.enqueue(new TextEncoder().encode(JSON.stringify(all)));
 					controller.close();
@@ -219,15 +230,16 @@ async function answer(
 	story: PreviewStory,
 ): Promise<Response> {
 	const path = procedurePath(request.url, prefix);
-	const kind = SCHEMA[path.join(".")]?.kind;
+	const operation = SCHEMA[path.join(".")];
+	const kind = operation?.kind;
 	const query = kind ? kind === "query" : request.method === "GET";
-	const streams = SCHEMA[path.join(".")]?.stream === true;
+	const streams = operation?.stream === true;
 	const reply = (output: unknown) =>
 		streams
 			? wire.replyFrames(
 					framesOf(output as AsyncIterable<unknown> | Iterable<unknown>),
 				)
-			: wire.reply(output);
+			: wire.reply(output, typeof operation?.revisionField === "string");
 	const replyError = (error: ORPCError<string, unknown>) =>
 		streams
 			? wire.replyFrames(single(outcomeOfError(error)))
@@ -255,7 +267,7 @@ async function answer(
 	try {
 		const output = await found.fixture(input);
 		if (state !== "empty") return reply(output);
-		return reply(streams ? [] : await emptyOf(output));
+		return reply(streams ? [] : emptyOf(output));
 	} catch (error) {
 		const thrown = asORPCError(error);
 		if (thrown) {

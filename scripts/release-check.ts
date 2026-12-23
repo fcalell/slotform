@@ -13,11 +13,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { parse } from "yaml";
 import {
 	PLUGIN_NAMES,
 	pluginPackage,
 } from "../packages/cli/src/lib/first-party.ts";
 import { linkBackup } from "../packages/cli/src/lib/install.ts";
+import { isRecord } from "../packages/cli/src/lib/is-record.ts";
 import type { Manifest as PackageManifest } from "../packages/cli/src/lib/manifest.ts";
 import {
 	isSlotformPackage,
@@ -26,6 +28,7 @@ import {
 	slotformEdges,
 } from "../packages/cli/src/lib/slotform-packages.ts";
 import { packageJsonTemplate } from "../packages/cli/src/templates/package-json.ts";
+import { connection, onDatabase } from "../plugins/db/src/postgres/url.ts";
 import { publicPackages, ROOT } from "./public-packages.ts";
 
 type Boot =
@@ -39,7 +42,8 @@ interface Consumer {
 	plugins: string;
 	build: readonly string[];
 	external?: boolean;
-	options?: Record<string, string>;
+	edits?: Record<string, Record<string, string>>;
+	database?: "postgres";
 	files?: Record<string, string>;
 	before?: readonly (readonly string[])[];
 	boot?: Boot;
@@ -50,6 +54,9 @@ const EXTERNAL = { name: "probe", package: "slotform-plugin-probe" };
 const BOOT_PORT = 8821;
 const DEV_PORT = 8824;
 
+const CONFIG = "slotform.config.ts";
+const POSTGRES_VAR = "SLOTFORM_RELEASE_POSTGRES";
+const postgres = process.env[POSTGRES_VAR];
 const AUTH_CALLBACKS = "src/worker/plugins/auth.ts";
 
 function callbacks(organization: boolean): string {
@@ -105,9 +112,37 @@ const CONSUMERS: Consumer[] = [
 		name: "node",
 		plugins: "node,db,auth,api,query,vite,react,react-ui,screens",
 		build: ["slotform", "build"],
-		options: { "organization: false": "organization: true" },
+		edits: { [CONFIG]: { "organization: false": "organization: true" } },
 		before: [["slotform", "db", "generate"]],
 		files: { [AUTH_CALLBACKS]: callbacks(true) },
+		boot: { kind: "node", paths: ["/", "/api/auth/get-session"] },
+	},
+	{
+		name: "node-postgres",
+		plugins: "node,db,auth,api,query,vite,react,react-ui",
+		build: ["slotform", "build"],
+		edits: {
+			[CONFIG]: {
+				"organization: false": "organization: true",
+				'dialect: "sqlite"': 'dialect: "postgres"',
+				'path: "./data/app.sqlite"': 'urlVar: "DATABASE_URL"',
+			},
+		},
+		before: [["slotform", "db", "generate"]],
+		files: {
+			[AUTH_CALLBACKS]: callbacks(true),
+			"src/schema/index.ts": [
+				...["", "/organization"].map(
+					(set) => `export * from "@slotform/auth/schema/postgres${set}";`,
+				),
+				"",
+				readFileSync(
+					join(ROOT, "plugins/db/templates/schema-postgres.ts"),
+					"utf8",
+				),
+			].join("\n"),
+		},
+		database: "postgres",
 		boot: { kind: "node", paths: ["/", "/api/auth/get-session"] },
 	},
 	{
@@ -163,9 +198,14 @@ function run(
 	command: string,
 	args: string[],
 	cwd: string = ROOT,
+	env: NodeJS.ProcessEnv = {},
 ): boolean {
 	console.log(`$ ${command} ${args.join(" ")}   (${log}.log)`);
-	const result = spawnSync(command, args, { cwd, encoding: "utf8" });
+	const result = spawnSync(command, args, {
+		cwd,
+		encoding: "utf8",
+		env: { ...process.env, ...env },
+	});
 	writeFileSync(
 		join(logs, `${log}.log`),
 		`${result.stdout ?? ""}${result.stderr ?? ""}`,
@@ -399,15 +439,13 @@ function overrides(
 }
 
 function lockedSlotform(lockfile: string): Map<string, string[]> {
-	const text = readFileSync(lockfile, "utf8");
-	const snapshots = text.split("\nsnapshots:\n")[1] ?? "";
+	const lock: unknown = parse(readFileSync(lockfile, "utf8"));
+	const snapshots = isRecord(lock) ? lock.snapshots : undefined;
 	const specs = new Map<string, string[]>();
-	for (const line of snapshots.split("\n")) {
-		const match = /^ {2}'?(@slotform\/[a-z-]+)@([^'(]+)/.exec(line);
+	for (const key of Object.keys(isRecord(snapshots) ? snapshots : {})) {
+		const match = /^(@slotform\/[a-z-]+)@([^(]+)/.exec(key);
 		if (!match?.[1] || !match[2]) continue;
-		const name = match[1];
-		const spec = match[2].replace(/:$/, "");
-		specs.set(name, [...(specs.get(name) ?? []), spec]);
+		specs.set(match[1], [...(specs.get(match[1]) ?? []), match[2]]);
 	}
 	return specs;
 }
@@ -589,11 +627,44 @@ async function expoStart(
 	return null;
 }
 
+async function onServer(
+	action: "create" | "drop",
+	database: string,
+): Promise<boolean> {
+	const client = connection(postgres ?? "");
+	try {
+		await client.connect();
+		await client.query(`${action} database ${database}`);
+		return true;
+	} catch (error) {
+		fail(
+			`could not ${action} the database ${database}: ${error instanceof Error ? error.message : String(error)}`,
+		);
+		return false;
+	} finally {
+		await client.end();
+	}
+}
+
+const databaseEnv = (database: string): NodeJS.ProcessEnv => ({
+	DATABASE_URL: onDatabase(postgres ?? "", database),
+});
+
+function usePostgresDriver(name: string, dir: string): boolean {
+	const drivers = seen.get("@slotform/db")?.peerDependencies ?? {};
+	return (
+		run(`${name}-drop-sqlite`, "pnpm", ["remove", "better-sqlite3"], dir) &&
+		run(`${name}-add-pg`, "pnpm", ["add", `pg@${drivers.pg}`], dir) &&
+		run(`${name}-add-pg-types`, "pnpm", ["add", "-D", "@types/pg"], dir)
+	);
+}
+
 async function boot(
 	consumer: Consumer,
 	dir: string,
 	label: string,
 	answers: Answers,
+	database: NodeJS.ProcessEnv,
 ): Promise<boolean> {
 	const plan = consumer.boot;
 	if (plan === undefined) return true;
@@ -622,6 +693,7 @@ async function boot(
 				DB_FILE: join(place, "app.sqlite"),
 				AUTH_SECRET: SECRET,
 				APP_URL: ORIGIN,
+				...database,
 			},
 			() => paths(ORIGIN, plan.paths, 30_000, answers),
 		);
@@ -691,6 +763,7 @@ async function devStart(
 	consumer: Consumer,
 	twin: string,
 	packedAnswers: Answers,
+	database: NodeJS.ProcessEnv,
 ): Promise<boolean> {
 	const plan = consumer.boot;
 	if (plan === undefined || plan.kind === "static") return true;
@@ -723,6 +796,7 @@ async function devStart(
 				AUTH_SECRET: SECRET,
 				APP_URL: DEV_ORIGIN,
 				DB_FILE: join(twin, "data", "dev.sqlite"),
+				...database,
 			},
 			() => paths(DEV_ORIGIN, plan.paths, 180_000, answers),
 		);
@@ -897,10 +971,18 @@ function external(): typeof externalPlugin {
 	return externalPlugin;
 }
 
+const skipped: string[] = [];
 const consumersDir = join(out, "consumers");
 for (const consumer of CONSUMERS) {
 	if (!packed || cli === undefined || (only && !only.includes(consumer.name)))
 		continue;
+	if (consumer.database && postgres === undefined) {
+		skipped.push(consumer.name);
+		console.log(
+			`\nSKIPPED consumer ${consumer.name}: ${POSTGRES_VAR} names no PostgreSQL server (a URL whose role has CREATEDB)`,
+		);
+		continue;
+	}
 	console.log(`\nConsumer ${consumer.name}: ${consumer.plugins}`);
 	const dir = join(consumersDir, consumer.name);
 	mkdirSync(dir, { recursive: true });
@@ -924,20 +1006,19 @@ for (const consumer of CONSUMERS) {
 		["init", ".", "--plugins", consumer.plugins],
 		dir,
 	);
-	if (ok && consumer.options) {
-		const config = join(dir, "slotform.config.ts");
-		let text = readFileSync(config, "utf8");
-		for (const [call, configured] of Object.entries(consumer.options)) {
-			if (!text.includes(call)) {
-				fail(
-					`${consumer.name}: slotform.config.ts has no ${call} to configure`,
-				);
+	for (const [path, edits] of ok ? Object.entries(consumer.edits ?? {}) : []) {
+		const file = join(dir, path);
+		let text = readFileSync(file, "utf8");
+		for (const [from, to] of Object.entries(edits)) {
+			if (!text.includes(from)) {
+				fail(`${consumer.name}: ${path} has no ${from} to change`);
 				ok = false;
 			}
-			text = text.replace(call, configured);
+			text = text.replaceAll(from, to);
 		}
-		writeFileSync(config, text);
+		writeFileSync(file, text);
 	}
+	if (ok && consumer.database) ok = usePostgresDriver(name, dir);
 	for (const [path, content] of Object.entries(consumer.files ?? {})) {
 		mkdirSync(dirname(join(dir, path)), { recursive: true });
 		writeFileSync(join(dir, path), content);
@@ -977,7 +1058,28 @@ for (const consumer of CONSUMERS) {
 	}
 	if (ok) checkInstall(consumer, dir, expected);
 	const packedAnswers: Answers = new Map();
-	if (ok) ok = await boot(consumer, dir, consumer.name, packedAnswers);
+	const databases = consumer.database
+		? {
+				packed: `slotform_release_${process.pid}`,
+				linked: `slotform_release_${process.pid}_dev`,
+			}
+		: null;
+	const created: string[] = [];
+	for (const database of ok && databases ? Object.values(databases) : [])
+		if (await onServer("create", database)) created.push(database);
+	const packedEnv = databases ? databaseEnv(databases.packed) : {};
+	if (databases && ok)
+		ok =
+			created.length === 2 &&
+			run(
+				`${name}-apply`,
+				"pnpm",
+				["exec", "slotform", "db", "apply"],
+				dir,
+				packedEnv,
+			);
+	if (ok)
+		ok = await boot(consumer, dir, consumer.name, packedAnswers, packedEnv);
 	if (ok && consumer.review) ok = review(consumer, dir);
 	if (ok && generated !== null) {
 		const linked = steps(
@@ -989,8 +1091,16 @@ for (const consumer of CONSUMERS) {
 		);
 		ok = linked !== null;
 		if (linked !== null) compare(consumer, generated, linked);
-		if (ok) ok = await devStart(consumer, twin, packedAnswers);
+		if (ok)
+			ok = await devStart(
+				consumer,
+				twin,
+				packedAnswers,
+				databases ? databaseEnv(databases.linked) : {},
+			);
 	}
+	for (const database of created)
+		if (!(await onServer("drop", database))) ok = false;
 	if (ok) ran.push(consumer.name);
 	if (!values.keep)
 		for (const path of [dir, twin])
@@ -1022,6 +1132,7 @@ if (!only) {
 }
 
 console.log(`\nConsumers that passed: ${ran.join(", ") || "none"}`);
+if (skipped.length > 0) console.log(`Consumers skipped: ${skipped.join(", ")}`);
 console.log(`Logs and tarballs: ${out}`);
 if (failures.length > 0) {
 	console.error(`\n${failures.length} failure(s)`);

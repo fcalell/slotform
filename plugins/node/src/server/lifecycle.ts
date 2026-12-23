@@ -1,9 +1,5 @@
 export type StartPhase =
-	| "environment"
-	| "load"
-	| "bind"
-	| "prerequisite"
-	| "service";
+	"environment" | "load" | "bind" | "prerequisite" | "service";
 
 /** A Node server that did not start: the phase and the subject that failed it (a listener, a prerequisite, a service), with everything it had acquired already released. */
 export class NodeStartError extends Error {

@@ -18,14 +18,14 @@ export function TaskSheet<P extends Mutation>(given: TaskSheetProps<P>) {
 	const [shown, setShown] = useState(given);
 	if (given.open && shown !== given) setShown(given);
 	const drawn = given.open ? given : shown;
-	const task = useSheetTask(
+	const task = useSheetTask<P, TaskSheetProps<P>>(
 		{ ...drawn, open: given.open },
 		[drawn.read],
 		false,
 	);
 	return (
 		<HeldSheet
-			{...drawn}
+			{...task.shown}
 			open={given.open}
 			onClose={given.onClose}
 			nested={given.nested}
@@ -42,6 +42,7 @@ export function HeldSheet<P extends Mutation>({
 	return (
 		<FrameHolds holds={NO_HOLDS}>
 			<SheetBase
+				task={task.key}
 				acting={task.acting}
 				touched={task.touched}
 				keeper={task.keeper}

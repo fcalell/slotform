@@ -2,8 +2,8 @@
 
 `ftsTable` declares an FTS5 index over a table's text columns, in `src/schema/index.ts` beside
 the table. The index is external-content: it holds tokens only, the text stays in the table, and
-three triggers keep the two in step on every insert, delete and update. It works on both
-dialects.
+three triggers keep the two in step on every insert, delete and update. It works on D1
+and on a SQLite file, not on PostgreSQL.
 
 ```ts
 // src/schema/index.ts

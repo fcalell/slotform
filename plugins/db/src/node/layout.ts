@@ -7,14 +7,29 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { ResolvedDbOptions } from "../types.ts";
-import { EMPTY_SNAPSHOT, type SqliteSnapshot } from "./schema.ts";
+import type { MigrationDialect } from "../migrations/history.ts";
+import type { SqliteSnapshot } from "./schema.ts";
+
+interface Chained {
+	id: string;
+	prevId: string;
+}
+
+/** How a dialect's migrations folder is written: its journal's dialect, its entries' version and the empty schema its first migration starts from. */
+export interface FolderFormat<S extends Chained> {
+	dialect: MigrationDialect;
+	version: string;
+	empty: S;
+}
 
 export const DB_KIT_DIR = ".db-kit";
 
 const BREAKPOINT = "\n--> statement-breakpoint\n";
 
-export function migrationsDir(cwd: string, options: ResolvedDbOptions): string {
+export function migrationsDir(
+	cwd: string,
+	options: { migrations: string },
+): string {
 	return join(cwd, options.migrations);
 }
 
@@ -58,16 +73,16 @@ export function readJournal(dir: string): JournalEntry[] | null {
 const snapshotPath = (dir: string, tag: string): string =>
 	join(dir, "meta", `${tag.split("_")[0]}_snapshot.json`);
 
-export function readSnapshot(
+export function readSnapshot<S extends Chained = SqliteSnapshot>(
 	dir: string,
 	entry: Pick<JournalEntry, "tag">,
-): SqliteSnapshot {
+): S {
 	const path = snapshotPath(dir, entry.tag);
 	if (!existsSync(path))
 		throw new Error(
 			`${entry.tag} has no snapshot (meta/${entry.tag.split("_")[0]}_snapshot.json): the migration set is incomplete`,
 		);
-	return JSON.parse(readFileSync(path, "utf-8")) as SqliteSnapshot;
+	return JSON.parse(readFileSync(path, "utf-8")) as S;
 }
 
 export function missingSnapshots(dir: string): string[] {
@@ -79,16 +94,19 @@ export function missingSnapshots(dir: string): string[] {
 }
 
 /** The newest journal entry's snapshot; the empty schema where there is none. */
-export function newestSnapshot(dir: string): SqliteSnapshot {
+export function newestSnapshot<S extends Chained>(
+	dir: string,
+	{ empty }: FolderFormat<S>,
+): S {
 	const newest = readJournal(dir)?.at(-1);
-	return newest ? readSnapshot(dir, newest) : EMPTY_SNAPSHOT;
+	return newest ? readSnapshot<S>(dir, newest) : empty;
 }
 
 /** A migration to append: its name, its SQL, and the schema it leaves. */
-export interface NewMigration {
+export interface NewMigration<S> {
 	name: string;
 	sql: string;
-	snapshot: SqliteSnapshot;
+	snapshot: S;
 }
 
 export const migrationSql = (statements: string[]): string =>
@@ -101,18 +119,22 @@ function writeStaged(path: string, content: string): () => void {
 }
 
 /** Appends migrations to the journal of `dir`: each one's SQL, snapshot and journal entry are written beside their places first and moved in together, the journal last, so an interruption leaves at most files the journal does not list, which the set check names. Returns each migration's file name. */
-export function appendMigrations(dir: string, adds: NewMigration[]): string[] {
+export function appendMigrations<S extends Chained>(
+	dir: string,
+	adds: NewMigration<S>[],
+	format: FolderFormat<S>,
+): string[] {
 	mkdirSync(join(dir, "meta"), { recursive: true });
 	const journal = readJournalFile(dir) ?? {
 		version: "7",
-		dialect: "sqlite",
+		dialect: format.dialect,
 		entries: [],
 	};
 	const entries = [...journal.entries];
 	const moves: Array<() => void> = [];
 	const names: string[] = [];
 	let previous = entries.at(-1);
-	let prevId = previous ? readSnapshot(dir, previous).id : EMPTY_SNAPSHOT.id;
+	let prevId = previous ? readSnapshot(dir, previous).id : format.empty.id;
 	for (const add of adds) {
 		const idx = entries.length;
 		const tag = `${String(idx).padStart(4, "0")}_${add.name}`;
@@ -125,7 +147,7 @@ export function appendMigrations(dir: string, adds: NewMigration[]): string[] {
 				`${JSON.stringify(snapshot, null, 2)}\n`,
 			),
 		);
-		previous = { idx, version: "6", when, tag, breakpoints: true };
+		previous = { idx, version: format.version, when, tag, breakpoints: true };
 		entries.push(previous);
 		prevId = snapshot.id;
 		names.push(`${tag}.sql`);

@@ -4,7 +4,6 @@ import type { AppConfig } from "../config.ts";
 import type { Change } from "./change.ts";
 import { cliSlots } from "./cli-slots.ts";
 import type { AnyCliPlugin } from "./create-plugin.ts";
-import { isErrno } from "./errno.ts";
 import { SlotformError } from "./errors.ts";
 import { PLUGIN_NAMES, pluginPackage } from "./first-party.ts";
 import { installRoot, installSlotform } from "./install.ts";
@@ -22,6 +21,7 @@ import {
 	resolveProject,
 } from "./project.ts";
 import { createPromptContext } from "./prompt.ts";
+import { readBytes } from "./replace-file.ts";
 import {
 	gitignoreWith,
 	packageJsonText,
@@ -93,8 +93,8 @@ export function installPackages(
 			),
 		);
 	}
-	change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
-		installSlotform(cwd, env),
+	change.install(installRoot(cwd, env), [join(cwd, "package.json")], (write) =>
+		installSlotform(cwd, env, write),
 	);
 }
 
@@ -239,9 +239,9 @@ async function askPrompts(
 export interface ScaffoldPlan {
 	root: string;
 	files: ScaffoldFile[];
-	manifest: Record<string, unknown>;
+	manifest: { before: string; content: string };
 	installs: string[];
-	gitignore: string | null;
+	gitignore: { before: string | null; content: string } | null;
 }
 
 export async function planScaffold(
@@ -270,26 +270,24 @@ export async function planScaffold(
 		scaffolds.filter((s) => !previous.has(s.target) || s.amend !== undefined),
 		root,
 	);
+	const before = readFileSync(join(root, "package.json"), "utf8");
 	const current = readPackageJson(root);
 	const manifest = patchedPackageJson(current, {
 		...dependencies,
 		fields,
 		drop,
 	});
-	let existing: string | null = null;
-	try {
-		existing = readFileSync(join(root, ".gitignore"), "utf8");
-	} catch (error) {
-		if (!isErrno(error, "ENOENT")) throw error;
-	}
+	const existing = readBytes(join(root, ".gitignore"))?.toString() ?? null;
+	const ignored =
+		gitignore.length > 0 ? gitignoreWith(existing, gitignore) : null;
 	return {
 		root,
 		files,
-		manifest,
+		manifest: { before, content: packageJsonText(manifest) },
 		installs: declaredDependencies(manifest).filter(
 			(name) => !declaredDependencies(current).includes(name),
 		),
-		gitignore: gitignore.length > 0 ? gitignoreWith(existing, gitignore) : null,
+		gitignore: ignored === null ? null : { before: existing, content: ignored },
 	};
 }
 
@@ -301,8 +299,12 @@ function declaredDependencies(pkg: Record<string, unknown>): string[] {
 }
 
 export function planLines(plan: ScaffoldPlan): string[] {
-	const created = plan.files.filter((f) => !f.edit).map((f) => f.target);
-	const edited = plan.files.filter((f) => f.edit).map((f) => f.target);
+	const created = plan.files
+		.filter((f) => f.before === null)
+		.map((f) => f.target);
+	const edited = plan.files
+		.filter((f) => f.before !== null)
+		.map((f) => f.target);
 	return [
 		...(created.length > 0 ? [`Create: ${created.join(", ")}`] : []),
 		...(edited.length > 0 ? [`Edit: ${edited.join(", ")}`] : []),
@@ -316,12 +318,22 @@ export function planLines(plan: ScaffoldPlan): string[] {
 export function applyScaffold(change: Change, plan: ScaffoldPlan): string[] {
 	const created: string[] = [];
 	for (const file of plan.files) {
-		if (file.edit) change.write(file.path, file.content);
+		if (file.before !== null)
+			change.write(file.path, file.content, file.before);
 		else if (change.create(file.path, file.content)) created.push(file.target);
 	}
-	change.write(join(plan.root, "package.json"), packageJsonText(plan.manifest));
-	if (plan.gitignore !== null) {
-		change.write(join(plan.root, ".gitignore"), plan.gitignore);
+	const { manifest, gitignore } = plan;
+	change.write(
+		join(plan.root, "package.json"),
+		manifest.content,
+		manifest.before,
+	);
+	if (gitignore !== null) {
+		change.write(
+			join(plan.root, ".gitignore"),
+			gitignore.content,
+			gitignore.before,
+		);
 	}
 	return created;
 }

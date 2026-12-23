@@ -1,7 +1,7 @@
+import { realpathSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { satisfies, validRange } from "semver";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AppConfig, PluginConfig, ValidationError } from "../config.ts";
 import { loadConfig } from "./config.ts";
 import { corePlugin } from "./core-plugin.ts";
@@ -12,12 +12,21 @@ import type {
 } from "./create-plugin.ts";
 import { ProjectError, SlotformError } from "./errors.ts";
 import { buildGraph, type Graph } from "./graph.ts";
+import { namedSlotformPackages } from "./install.ts";
 import { isRecord } from "./is-record.ts";
-import { cliManifest } from "./manifest.ts";
+import { cliManifest, readManifest } from "./manifest.ts";
 import { toCamelCase } from "./naming.ts";
+import {
+	type PackageGraph,
+	type PackageNode,
+	resolvePackages,
+} from "./package-graph.ts";
 import { findPackageInfo, resolveFromApp } from "./package-info.ts";
 import { createLogContext } from "./prompt.ts";
+import { isSlotformPackage } from "./slotform-packages.ts";
 import type { LogContext } from "./slots.ts";
+
+const CLI_ROOT = realpathSync(fileURLToPath(new URL("../..", import.meta.url)));
 
 /** A plugin the project runs: its name, the package its code came from, its resolved options and its definition. */
 export interface ProjectPlugin {
@@ -35,6 +44,7 @@ export interface Project {
 	readonly config: string;
 	readonly app: AppConfig;
 	readonly plugins: readonly ProjectPlugin[];
+	readonly packages: readonly PackageNode[];
 	readonly graph: Graph;
 	readonly env: NodeJS.ProcessEnv;
 	has(name: string): boolean;
@@ -142,57 +152,48 @@ export function canonicalOrder(
 	return ordered;
 }
 
-function peerDiagnostics(
-	plugin: ProjectPlugin,
-	peers: Record<string, string>,
-	cwd: string,
-): ValidationError[] {
-	return Object.entries(peers).flatMap(([name, range]) => {
-		const installed = findPackageInfo(name, cwd)?.version;
-		return installed === undefined ||
-			validRange(range) === null ||
-			satisfies(installed, range, { includePrerelease: true })
-			? []
-			: [
-					{
-						plugin: plugin.name,
-						message: `${plugin.package} works with ${name} ${range}, but ${installed} is installed`,
-						chain: [plugin.package, name],
-						fix: `Install a ${plugin.package} made for ${name} ${installed}.`,
-					},
-				];
-	});
-}
-
-function versionDiagnostics(
+function appPackages(
 	plugins: readonly ProjectPlugin[],
 	cwd: string,
-): ValidationError[] {
-	const errors: ValidationError[] = [];
-	for (const plugin of plugins) {
-		const info = findPackageInfo(plugin.package, cwd);
-		if (!plugin.package.startsWith("@slotform/")) {
-			errors.push(...peerDiagnostics(plugin, info?.peers ?? {}, cwd));
-			continue;
-		}
-		if (!info || info.version === cliManifest.version) continue;
-		errors.push({
-			plugin: plugin.name,
-			message: `${plugin.package} is ${info.version}, but @slotform/cli is ${cliManifest.version}`,
-			chain: [plugin.package, cliManifest.name],
+): PackageGraph {
+	return resolvePackages(cwd, [
+		...namedSlotformPackages(readManifest(join(cwd, "package.json"))),
+		...plugins.map((p) => p.package).filter((pkg) => !pkg.startsWith(".")),
+	]);
+}
+
+function versionDiagnostics({ nodes }: PackageGraph): ValidationError[] {
+	return nodes
+		.filter(
+			({ name, manifest }) =>
+				isSlotformPackage(name) && manifest.version !== cliManifest.version,
+		)
+		.map(({ name, manifest, chain }) => ({
+			plugin: name,
+			message: `${name} is ${manifest.version}, but @slotform/cli is ${cliManifest.version}`,
+			chain,
 			fix: 'Move every Slotform package together: pnpm update "@slotform/*".',
-		});
-	}
-	return errors;
+		}));
 }
 
 function refuseMismatchedInstall(
 	entries: readonly PluginConfig[],
 	cwd: string,
 ): void {
-	const installed = findPackageInfo(cliManifest.name, cwd)?.version;
+	const installed = findPackageInfo(cliManifest.name, cwd);
 	const stale = entries.filter((e) => typeof e.__cli !== "object");
-	if (installed === cliManifest.version && stale.length === 0) return;
+	if (installed?.version === cliManifest.version && stale.length === 0) {
+		const root = realpathSync(installed.root);
+		if (root === CLI_ROOT) return;
+		throw new ProjectError([
+			{
+				plugin: "cli",
+				message: `This @slotform/cli runs from ${CLI_ROOT}, but the app installs another copy of the same version at ${root}, and each keeps its own plugin slots`,
+				chain: [cliManifest.name],
+				fix: "Run the app's own CLI (pnpm slotform).",
+			},
+		]);
+	}
 	const named = stale.map(
 		(e) =>
 			`${e.__package} ${findPackageInfo(e.__package, cwd)?.version ?? "unknown"}`,
@@ -200,7 +201,7 @@ function refuseMismatchedInstall(
 	throw new ProjectError([
 		{
 			plugin: "cli",
-			message: `This is @slotform/cli ${cliManifest.version}, but the app installs @slotform/cli ${installed ?? "unknown"}${named.length > 0 ? ` and plugins this CLI cannot read (${named.join(", ")})` : ""}`,
+			message: `This is @slotform/cli ${cliManifest.version}, but the app installs @slotform/cli ${installed?.version ?? "unknown"}${named.length > 0 ? ` and plugins this CLI cannot read (${named.join(", ")})` : ""}`,
 			chain: [cliManifest.name],
 			fix: 'Run the app\'s own CLI (pnpm slotform), or move every Slotform package together: pnpm update "@slotform/*".',
 		},
@@ -217,6 +218,7 @@ export interface ResolveProjectOptions {
 }
 
 export function resolveProject(opts: ResolveProjectOptions): Project {
+	const packages = appPackages(opts.plugins, opts.cwd);
 	const duplicates = opts.plugins.filter(
 		(p, i) => opts.plugins.findIndex((q) => q.name === p.name) !== i,
 	);
@@ -228,7 +230,8 @@ export function resolveProject(opts: ResolveProjectOptions): Project {
 			fix: `Keep one ${call(p.name)}.`,
 		})),
 		...requirementDiagnostics(ordered),
-		...versionDiagnostics(ordered, opts.cwd),
+		...packages.problems,
+		...versionDiagnostics(packages),
 	];
 	if (diagnostics.length > 0) throw new ProjectError(diagnostics);
 
@@ -282,6 +285,7 @@ export function resolveProject(opts: ResolveProjectOptions): Project {
 		config: resolve(cwd, opts.config),
 		app: opts.app,
 		plugins: ordered,
+		packages: packages.nodes,
 		graph,
 		env: opts.env,
 		has: (name) => byName.has(name),

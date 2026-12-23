@@ -44,8 +44,13 @@ const MEMBERS: Row[] = [
 		line: "mei@acme.app",
 		facts: [{ tone: "waiting", label: "Pending" }, "Invited 2 d ago"],
 		more: [
-			{ label: "Resend invitation", onAct: () => {} },
-			{ label: "Revoke invitation", destructive: true, onAct: () => {} },
+			{ key: "resend", label: "Resend invitation", onAct: () => {} },
+			{
+				key: "revoke",
+				label: "Revoke invitation",
+				destructive: true,
+				onAct: () => {},
+			},
 		],
 	},
 ];

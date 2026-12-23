@@ -26,7 +26,7 @@ Importance and recommendation are independent of each other and of destructive i
 
 Use a primary flag, not an importance scale. Inline actions belong to text composition, provided it supports the full action lifecycle. The underlying operation owns retry safety. Unknown operations do not get direct retry.
 
-Standalone commands and forms use typed mutations. Carry explicit mutation repeatability through the mutation contract and generated schema. Never infer permission to replay a callback from a failure inside it. Invalidate retry when the input, scope or originating action changes.
+Standalone commands and forms use typed mutations. A deliberate press is one submission under an opaque id: equal requests are distinct, and nothing is sent again from a cache. Resolve every term before the review, and withdraw the review when the caller, scope, subject, input, permission or availability changes. Writes of one caller leave in the order they were pressed; stopping work does not wait behind them. A write that depends on one whose outcome is not known is held, says why and can be discarded, until evidence settles the first; unrelated writes leave. Never infer permission to replay a callback from a failure inside it.
 
 ## Action labels and icons
 
@@ -41,6 +41,8 @@ Applications describe the purpose, subject, available actions and content once. 
 Adapt the presentation to the purpose. A destination keeps its navigation and return path. A contextual task can change its container. Controls can regroup and collections can show the same facts in a different arrangement. A canvas adapts its viewport without changing the chosen view. Do not turn every constrained interaction into a drawer.
 
 Crossing a fit boundary in either direction must preserve the authorized subject, selection, reading position, focus, draft, validation and pending work. Keep one active interaction. Resizing cannot navigate, dismiss, submit, retry, grant access or change the reviewed terms. A real change in identity, membership or permission still takes effect.
+
+A task is one identity in every presentation: its caller, scope, operation, subject and purpose. Another subject never inherits edits, a confirmation, pending work or a failure; edits that would be lost are asked about first, except where the caller itself is gone.
 
 ## Adaptive inspectors
 
@@ -70,6 +72,7 @@ Consumers supply the reason an action cannot run. Slotform makes it accessible b
 
 Slotform owns recovery. Consumers supply only operation-specific facts the framework cannot derive. If required confirmation cannot be shown, explain why and do not run the action.
 
-- Unknown outcome: check status before repeating consequential work. If the outcome cannot be established, do not offer a blind retry.
+- Unknown outcome: offer a check of the same submission where the app records them, and otherwise say that it may have gone through. Never offer a blind retry.
 - Confirmed refusal: return to the current action and apply its confirmation requirements again.
-- Safe to repeat: offer immediate Retry. A transient error alone does not establish safety.
+- Proven not to have run: offer immediate Retry. A transient error alone does not prove it.
+- A read that failed after a write: ask that read again, never the write.

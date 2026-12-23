@@ -26,6 +26,8 @@ PORT=8788 DB_FILE=/var/lib/my-app/app.sqlite AUTH_SECRET=… APP_URL=https://exa
   `http://127.0.0.1:8788`.
 - It runs from any working directory and finds the client beside itself; a relative `DB_FILE` is
   relative to where it is started.
+- On PostgreSQL it only checks that the committed migrations are applied, and refuses to start
+  otherwise (`node_modules/@slotform/db/guide/postgres.md`).
 - On the sqlite dialect it applies the committed migrations to `DB_FILE` before it listens (the
   ones `slotform db apply` applies, in the same journal; run twice it changes nothing), so there is
   no `slotform db apply` step. It runs no seed.

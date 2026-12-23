@@ -61,7 +61,7 @@ A table draws `act` and `more` in an acts column at the grid's end, frozen there
 row={{
   id: (t) => t.id,
   act: (t) => ({ icon: "Check", label: `Complete ${t.title}`, onAct: () => complete(t.id) }),
-  more: (t) => [{ label: "Copy title", onAct: () => copy(t.title) }],
+  more: (t) => [{ key: "copy", label: "Copy title", onAct: () => copy(t.title) }],
 }}
 ```
 
@@ -88,7 +88,9 @@ function TeamSheet(props: { id: string }) {
 | --- | --- |
 | `chosen` | the ticked ids |
 | `onChange` | hears the set a tick makes: apply your rule to it and return the ruled set through `chosen` |
-| `picked`, `onPick` | in place of `chosen` and `onChange` over a paginated read: a `Picked`, the ids, or a window read's query less the ids unticked with the read's membership, which the head tick sets to the whole query and a mutation takes whole (`selector()` of `@slotform/api`). Over a `pages` read the head tick picks the rows loaded. When the window answers with another membership the table hands the pick back with it; a pick whose query is no longer the read's is cleared |
+| `picked`, `onPick` | in place of `chosen` and `onChange` over a paginated read: a `Picked`, the ids ticked, or a query less the ids unticked with the count and snapshot the server reviewed; a mutation takes `selectionOf(picked)` (`selector()` of `@slotform/api`). A pick whose query is no longer the read's is cleared |
+| `all` | the selection read of the mutation the acts send (`(query) => api.tasks.archivable.query(query)`, a query that `selects` it): the head tick asks it and picks every row it counts, loaded or not. Without it the head tick picks the rows loaded |
+| `revision` | reads a row's revision from its item, kept with its id where the mutation takes `versionedSelector()` |
 | `blocked` | reads why a row cannot be ticked from its item, a short phrase under its leading cell |
 | `moved` | reads why a rule moved a row's tick, the same way |
 

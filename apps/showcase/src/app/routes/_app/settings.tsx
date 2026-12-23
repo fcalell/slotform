@@ -138,6 +138,7 @@ function Settings() {
 						facts: ["Paired Sep 12"],
 						more: [
 							{
+								key: "unpair",
 								label: "Unpair",
 								icon: "Unlink" as const,
 								destructive: true,

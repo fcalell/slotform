@@ -106,6 +106,7 @@ export function stillAuthorized(
 				async (ctx) => {
 					const caller = await getSessionFromCtx(ctx, {
 						disableCookieCache: true,
+						disableRefresh: true,
 					});
 					if (!caller) throw new APIError("UNAUTHORIZED");
 					const active = (caller.session as { activeOrganizationId?: unknown })

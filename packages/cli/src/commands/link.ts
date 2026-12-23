@@ -1,18 +1,12 @@
-import { createHash } from "node:crypto";
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	rmdirSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 import { log } from "@clack/prompts";
 import { parseDocument } from "yaml";
 import { z } from "zod";
+import { Change } from "../lib/change.ts";
+import { sha256 } from "../lib/digest.ts";
 import { isErrno } from "../lib/errno.ts";
-import { SlotformError } from "../lib/errors.ts";
+import { ProjectError, SlotformError } from "../lib/errors.ts";
 import { GENERATED_DIR, VITE_CACHE_DIR } from "../lib/generated-dir.ts";
 import {
 	installRoot,
@@ -28,6 +22,8 @@ import {
 } from "../lib/install.ts";
 import { isRecord } from "../lib/is-record.ts";
 import { type Manifest, readManifest } from "../lib/manifest.ts";
+import { type PackageNode, resolvePackages } from "../lib/package-graph.ts";
+import { readBytes } from "../lib/replace-file.ts";
 import {
 	isSlotformPackage,
 	type SlotformPackage,
@@ -56,19 +52,6 @@ function dropEmptyGenerated(dirs: readonly string[]): void {
 			if (!isErrno(error, "ENOENT", "ENOTEMPTY", "EEXIST")) throw error;
 		}
 	}
-}
-
-function projectsOf(root: string, env: NodeJS.ProcessEnv): string[] {
-	const projects = workspaceProjects(root, env);
-	for (const dir of projects) {
-		if (dir !== root && existsSync(linkBackup(dir))) {
-			throw new SlotformError(
-				`${linkBackup(dir)} holds install files an earlier \`slotform link\` kept, which this one does not restore: copy its package.json back to ${dir} and its ${WORKSPACE_YAML} and ${LOCKFILE} to ${root}, then delete it.`,
-				"LINK_FAILED",
-			);
-		}
-	}
-	return projects;
 }
 
 interface Member {
@@ -150,7 +133,7 @@ function staleBuild(member: Member): string | null {
 	if (!existsSync(recorded)) return `no ${SOURCE_DIGEST}`;
 	return readFileSync(recorded, "utf8").trim() === sourceDigest(member.dir)
 		? null
-		: "src/ changed after its last build";
+		: "its sources or manifest changed after its last build";
 }
 
 function assertBuilt(
@@ -169,6 +152,7 @@ function assertBuilt(
 		);
 	}
 }
+
 export function link(
 	cwd: string,
 	checkout: string,
@@ -181,10 +165,15 @@ export function link(
 		);
 	}
 	const root = installRoot(cwd, env);
-	const apps = projectsOf(root, env)
+	const apps = workspaceProjects(root, env)
 		.map((dir) => {
 			const manifestPath = join(dir, "package.json");
-			return { dir, manifestPath, pkg: readManifest(manifestPath) };
+			return {
+				dir,
+				manifestPath,
+				text: readFileSync(manifestPath, "utf8"),
+				pkg: readManifest(manifestPath),
+			};
 		})
 		.filter(({ pkg }) => namedSlotformPackages(pkg).length > 0);
 	if (apps.length === 0) {
@@ -204,102 +193,132 @@ export function link(
 	);
 
 	const record = readRecord(root);
+	assertUntouched(root, record);
+	const yamlPath = join(root, WORKSPACE_YAML);
 	const files = [
-		join(root, WORKSPACE_YAML),
+		yamlPath,
 		join(root, LOCKFILE),
 		...apps.map(({ manifestPath }) => manifestPath),
 	];
-	assertUntouched(root, record);
-	for (const path of files) {
-		const rel = relative(root, path);
-		if (Object.hasOwn(record.files, rel)) continue;
-		const bytes = readBytes(path);
-		record.files[rel] = {
-			original: bytes === null ? null : bytes.toString("base64"),
-			linked: null,
-		};
-	}
-	saveRecord(root, record);
-
-	const fromRoot = toPosix(relative(root, checkout));
-	const overrides: Partial<Record<SlotformPackage, string>> = {};
-	for (const { dir, manifestPath, pkg } of apps) {
-		const linked = linkedInstall(pkg, {
-			root: checkout,
-			members,
-			fromApp: toPosix(relative(dir, checkout)),
-			fromRoot,
-		});
-		writeFileSync(
-			manifestPath,
-			`${JSON.stringify(linked.manifest, null, "\t")}\n`,
-		);
-		Object.assign(overrides, linked.overrides);
-	}
-	const yamlPath = join(root, WORKSPACE_YAML);
-	const doc = parseDocument(
-		existsSync(yamlPath) ? readFileSync(yamlPath, "utf8") : "",
+	const originals = Object.fromEntries(
+		files.map((path) => {
+			const rel = relative(root, path);
+			const held = record?.files[rel];
+			return [
+				rel,
+				held ? held.original : (readBytes(path)?.toString("base64") ?? null),
+			];
+		}),
 	);
-	for (const [name, spec] of Object.entries(overrides)) {
-		doc.setIn(["overrides", name], spec);
-	}
-	writeFileSync(yamlPath, String(doc));
+
+	const change = Change.begin(root, "link");
 	try {
-		pnpmInstall(root, [], env);
+		const fromRoot = toPosix(relative(root, checkout));
+		const overrides: Partial<Record<SlotformPackage, string>> = {};
+		for (const { dir, manifestPath, text, pkg } of apps) {
+			const linked = linkedInstall(pkg, {
+				root: checkout,
+				members,
+				fromApp: toPosix(relative(dir, checkout)),
+				fromRoot,
+			});
+			change.write(
+				manifestPath,
+				`${JSON.stringify(linked.manifest, null, "\t")}\n`,
+				text,
+			);
+			Object.assign(overrides, linked.overrides);
+		}
+		const yaml = readBytes(yamlPath)?.toString() ?? null;
+		const doc = parseDocument(yaml ?? "");
+		for (const [name, spec] of Object.entries(overrides)) {
+			doc.setIn(["overrides", name], spec);
+		}
+		change.write(yamlPath, String(doc), yaml);
+		change.install(root, [], () => pnpmInstall(root, [], env));
+		for (const { dir, pkg } of apps) {
+			const { problems } = resolvePackages(dir, namedSlotformPackages(pkg));
+			if (problems.length > 0) throw new ProjectError(problems);
+		}
+		const written: LinkRecord = {
+			checkout,
+			files: Object.fromEntries(
+				Object.entries(originals).map(([rel, original]) => [
+					rel,
+					{ original, linked: change.installed(join(root, rel)) },
+				]),
+			),
+		};
+		change.write(recordPath(root), JSON.stringify(written));
+		clearOptimizerCaches(apps.map(({ dir }) => dir));
+		change.commit();
 	} catch (error) {
-		restoreOriginals(root, record);
-		rmSync(linkBackup(root), { recursive: true, force: true });
-		throw new SlotformError(
-			`Installing the linked packages failed (${error instanceof Error ? error.message : String(error)}). The manifests, workspace file and lockfile are back as they were before any link; run \`pnpm install\` to match node_modules to them, fix the cause and link again.`,
-			"LINK_FAILED",
-		);
+		throw change.abandon(error, env);
 	}
-	for (const path of files) {
-		const entry = record.files[relative(root, path)];
-		const bytes = readBytes(path);
-		if (entry) entry.linked = bytes === null ? null : sha256(bytes);
-	}
-	saveRecord(root, record);
-	clearOptimizerCaches(apps.map(({ dir }) => dir));
 	log.success(
 		`Linked ${apps.map(({ dir }) => relative(root, dir) || ".").join(", ")} to ${checkout}.`,
 	);
 }
 
-function restoreOriginals(root: string, record: LinkRecord): void {
-	for (const [rel, entry] of Object.entries(record.files)) {
-		const path = join(root, rel);
-		if (entry.original === null) rmSync(path, { force: true });
-		else writeFileSync(path, Buffer.from(entry.original, "base64"));
-	}
-}
-
 export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	const root = installRoot(cwd, env);
-	const projects = projectsOf(root, env);
-	if (!existsSync(recordPath(root))) {
+	const projects = workspaceProjects(root, env);
+	const record = readRecord(root);
+	if (record === null) {
 		throw new SlotformError("The app is not linked.", "NOT_LINKED");
 	}
-	const record = readRecord(root);
 	assertUntouched(root, record);
-	restoreOriginals(root, record);
+	const change = Change.begin(root, "unlink");
 	try {
-		pnpmInstall(root, ["--frozen-lockfile"], env);
-	} catch (error) {
-		throw new SlotformError(
-			`The pre-link files are back, but installing from them failed (${error instanceof Error ? error.message : String(error)}). The link record stays in ${relative(root, linkBackup(root))}; fix the install and run \`slotform unlink\` again.`,
-			"UNLINK_INCOMPLETE",
+		for (const [rel, { original }] of Object.entries(record.files)) {
+			const path = join(root, rel);
+			if (original === null) change.remove(path);
+			else change.write(path, Buffer.from(original, "base64"));
+		}
+		const locked = existsSync(join(root, LOCKFILE));
+		change.install(root, [], () =>
+			pnpmInstall(root, locked ? ["--frozen-lockfile"] : [], env),
 		);
+		change.remove(recordPath(root));
+		clearOptimizerCaches(projects);
+		change.commit();
+	} catch (error) {
+		throw change.abandon(error, env);
 	}
 	rmSync(linkBackup(root), { recursive: true, force: true });
-	clearOptimizerCaches(projects);
 	dropEmptyGenerated([...new Set([root, ...projects])]);
 	log.success(
 		"Unlinked; every app of the install root installs from its lockfile.",
 	);
 }
 
+export function linkState(
+	root: string,
+	installed: readonly PackageNode[],
+	env: NodeJS.ProcessEnv,
+): string {
+	const record = readRecord(root);
+	if (record === null) return "not linked";
+	const { checkout } = record;
+	const linked = `linked to ${checkout}; \`slotform unlink\` undoes it`;
+	if (!existsSync(checkout)) return `${linked}. The checkout is gone`;
+	const members = checkoutMembers(checkout, env);
+	const behind = installed.filter(({ name, root: at }) => {
+		const member = isSlotformPackage(name) ? members.get(name) : undefined;
+		const built = member && builtFrom(member.dir);
+		return built !== undefined && built !== builtFrom(at);
+	});
+	return behind.length === 0
+		? linked
+		: `${linked}. Built again since: ${behind.map(({ name }) => name).join(", ")}; run \`slotform link\` again`;
+}
+
+function builtFrom(dir: string): string | undefined {
+	return readBytes(join(dir, SOURCE_DIGEST))?.toString();
+}
+
 const recordSchema = z.object({
+	checkout: z.string(),
 	files: z.record(
 		z.string(),
 		z.object({
@@ -311,51 +330,25 @@ const recordSchema = z.object({
 
 type LinkRecord = z.infer<typeof recordSchema>;
 
-const sha256 = (content: Buffer) =>
-	createHash("sha256").update(content).digest("hex");
-
 function recordPath(root: string): string {
 	return join(linkBackup(root), "record.json");
 }
 
-function readBytes(path: string): Buffer | null {
-	return existsSync(path) ? readFileSync(path) : null;
-}
-
-function readRecord(root: string): LinkRecord {
+function readRecord(root: string): LinkRecord | null {
 	const raw = readBytes(recordPath(root));
-	if (raw !== null) return recordSchema.parse(JSON.parse(raw.toString()));
-	if (existsSync(linkBackup(root))) {
-		throw new SlotformError(
-			`${linkBackup(root)} holds copies from an older \`slotform link\` without a record: copy its files back over the install root by hand, run pnpm install, then delete it.`,
-			"LINK_FAILED",
-		);
-	}
-	return { files: {} };
+	return raw === null ? null : recordSchema.parse(JSON.parse(raw.toString()));
 }
 
-function saveRecord(root: string, record: LinkRecord): void {
-	mkdirSync(linkBackup(root), { recursive: true });
-	writeFileSync(recordPath(root), JSON.stringify(record));
-}
-
-function assertUntouched(root: string, record: LinkRecord): void {
-	const edited = Object.entries(record.files).filter(([rel, entry]) => {
-		const bytes = readBytes(join(root, rel));
-		const now = bytes === null ? null : bytes;
-		const original =
-			entry.original === null
-				? now === null
-				: now?.toString("base64") === entry.original;
-		const linked =
-			entry.linked === null
-				? now === null
-				: now !== null && sha256(now) === entry.linked;
-		return !original && !linked;
-	});
+function assertUntouched(root: string, record: LinkRecord | null): void {
+	const edited = Object.entries(record?.files ?? {})
+		.filter(([rel, { linked }]) => {
+			const bytes = readBytes(join(root, rel));
+			return (bytes === null ? null : sha256(bytes)) !== linked;
+		})
+		.map(([rel]) => rel);
 	if (edited.length > 0) {
 		throw new SlotformError(
-			`${edited.map(([rel]) => rel).join(", ")} changed since \`slotform link\` wrote ${edited.length === 1 ? "it" : "them"}; nothing was touched. The pre-link copies are in ${relative(root, recordPath(root))}: put your edits back on top of them by hand, then delete that directory.`,
+			`${edited.join(", ")} changed since \`slotform link\` wrote ${edited.length === 1 ? "it" : "them"}; nothing was touched. The pre-link copies are in ${relative(root, recordPath(root))}: put your edits back on top of them by hand, then delete that directory.`,
 			"LINK_EDITED",
 		);
 	}

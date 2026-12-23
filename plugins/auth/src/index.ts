@@ -16,7 +16,7 @@ import type { react } from "@slotform/react";
 import type { screens } from "@slotform/screens";
 import { defaultOrgStatements } from "./access.ts";
 import type { AuthClientOptions, OrganizationAccess } from "./client.ts";
-import { tableSetsOf } from "./schema/sets.ts";
+import { schemaModulesOf, tableNamesOf } from "./schema/sets.ts";
 import {
 	AUTH_PREFIX,
 	type AuthCallbackPayloads,
@@ -242,6 +242,11 @@ const clientFlags = slot.value<AuthClientFlags | null>({
 	name: "clientFlags",
 	seed: () => null,
 });
+
+const RUNTIME = {
+	sqlite: "@slotform/auth/runtime",
+	postgres: "@slotform/auth/runtime/postgres",
+} as const;
 
 export const auth = plugin("auth", {
 	label: "Auth",
@@ -474,7 +479,7 @@ export const auth = plugin("auth", {
 				return {
 					plugin: "auth",
 					import: {
-						source: "@slotform/auth/runtime",
+						source: RUNTIME[await ctx.resolve(db.slots.dialect)],
 						default: "authRuntime",
 					},
 					identifier: "authRuntime",
@@ -512,12 +517,10 @@ export const auth = plugin("auth", {
 			return statementsOf(org) ?? defaultOrgStatements;
 		}),
 
-		api.slots.entities.contribute(() =>
-			tableSetsOf(self.options).flatMap((set) => Object.keys(set.tables)),
-		),
+		api.slots.entities.contribute(() => tableNamesOf(self.options)),
 
-		db.slots.schemaModules.contribute(() =>
-			tableSetsOf(self.options).map((set) => set.module),
+		db.slots.schemaModules.contribute(async (ctx) =>
+			schemaModulesOf(self.options, await ctx.resolve(db.slots.dialect)),
 		),
 	],
 });

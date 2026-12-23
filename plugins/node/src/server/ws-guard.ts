@@ -65,6 +65,8 @@ function forwarded(request: Request, credentials: readonly string[]): Headers {
 	return headers;
 }
 
+const REFUSED = new Set([401, 403]);
+
 async function readJson(
 	worker: NodeWorker,
 	env: unknown,
@@ -76,7 +78,9 @@ async function readJson(
 		env,
 		undefined,
 	);
-	if (!response.ok) return null;
+	if (REFUSED.has(response.status)) return null;
+	if (!response.ok)
+		throw new Error(`${url.pathname} answered ${response.status}`);
 	const body: unknown = await response.json();
 	return isRecord(body) ? body : null;
 }
@@ -88,18 +92,14 @@ async function currentSession(
 	headers: Headers,
 ): Promise<ConnectionSession | null> {
 	if (!worker) return null;
-	try {
-		const body = await readJson(
-			worker,
-			env,
-			new URL(`${AUTH_PREFIX}${STILL_AUTHORIZED_PATH}`, base),
-			headers,
-		);
-		if (!body || !isRecord(body.user) || !isRecord(body.session)) return null;
-		return { user: body.user, session: body.session };
-	} catch {
-		return null;
-	}
+	const body = await readJson(
+		worker,
+		env,
+		new URL(`${AUTH_PREFIX}${STILL_AUTHORIZED_PATH}`, base),
+		headers,
+	);
+	if (!body || !isRecord(body.user) || !isRecord(body.session)) return null;
+	return { user: body.user, session: body.session };
 }
 
 async function workerSession(
@@ -113,7 +113,7 @@ async function workerSession(
 		env,
 		request.url,
 		forwarded(request, credentials),
-	);
+	).catch(() => null);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -162,7 +162,7 @@ export async function authorizeUpgrade(options: {
 		originAllowed,
 		bearer,
 		authConfigured,
-		session: named && authConfigured ? await recheck() : null,
+		session: named && authConfigured ? await recheck().catch(() => null) : null,
 	});
 	if (!decision.allow) return decision;
 	return {

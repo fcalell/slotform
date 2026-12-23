@@ -1,10 +1,10 @@
 import { kindOf } from "@slotform/ui-core/action-bar";
 import type { Offered } from "@slotform/ui-core/acts";
+import { identified } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type {
 	IconLinkAct,
 	Keyed,
-	LinkAct,
 	Route,
 	Run,
 } from "@slotform/ui-core/descriptors";
@@ -12,12 +12,13 @@ import { BACK_GLYPH } from "@slotform/ui-core/list-state";
 import { trailSplit } from "@slotform/ui-core/overflow";
 import {
 	type Attemptable,
+	useActs,
 	useMoreMenu,
 	useOffers,
 } from "@slotform/ui-core/react/acts";
 import { type Frame, useSelections } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
-import { type Datum, isEnded, paints } from "@slotform/ui-core/read";
+import { type Datum, isEnded, paints, readKey } from "@slotform/ui-core/read";
 import {
 	PAGE_ACT,
 	PAGE_HEAD,
@@ -30,7 +31,7 @@ import { text } from "@slotform/ui-core/roster/shared";
 import type { TrailPart } from "@slotform/ui-core/route";
 import { isCode, partRuns, partText } from "@slotform/ui-core/runs";
 import type { Tone } from "@slotform/ui-core/tokens";
-import { Fragment, use, useEffect } from "react";
+import { Fragment, use } from "react";
 import {
 	IconButtonBase,
 	IconButtonLink,
@@ -151,7 +152,8 @@ export function PaneHead(
 		) : null;
 	const keyed = offers.map((one, at) => {
 		const key =
-			one.given !== undefined && "key" in one.given ? one.given.key : `#${at}`;
+			(one.given as Partial<PaneAct> | undefined)?.key ??
+			`waiting:${readKey(acts?.[at]) ?? at}`;
 		return {
 			key,
 			given: one.given && { ...one.given, key },
@@ -166,10 +168,7 @@ export function PaneHead(
 		: others.flatMap((one): readonly Keyed<MenuEntry>[] =>
 				one.given ? [one.given] : [],
 			);
-	const items: readonly Keyed<MenuEntry>[] = [
-		...folded,
-		...moreOf.items.map((item, at) => ({ ...item, key: `more:${at}` })),
-	];
+	const items: readonly Keyed<MenuEntry>[] = [...folded, ...moreOf.items];
 	const named = name.painted ? "" : partText(name.value);
 	const sheetTitle = named === "" ? words.more : named;
 	const glyph = (one: (typeof keyed)[number]) => {
@@ -185,7 +184,7 @@ export function PaneHead(
 					act={act.destructive ? "destructive" : undefined}
 					blocked={act.blocked}
 					pending={running}
-					onAct={() => acting.attempt(one.key, act)}
+					onAct={() => acting.press(one.key)}
 				/>
 			</ActInert>
 		);
@@ -203,7 +202,7 @@ export function PaneHead(
 					label={act.label}
 					blocked={act.blocked}
 					pending={running}
-					onAct={() => acting.attempt(one.key, act)}
+					onAct={() => acting.press(one.key)}
 				/>
 			</ActInert>
 		);
@@ -221,12 +220,21 @@ export function PaneHead(
 					? others.map((one) => <Fragment key={one.key}>{glyph(one)}</Fragment>)
 					: []),
 			];
-	const tracked = new Map<string, Attemptable>(
-		[...keyed.flatMap((one) => (one.given ? [one.given] : [])), ...items]
-			.filter((one): one is Keyed<IconAct> => !("href" in one))
-			.map((one) => [one.key, one]),
+	useActs(
+		acting,
+		new Map(
+			[
+				...identified("A Pane's bar", [
+					...keyed.flatMap((one) =>
+						one.given ? [{ ...one.given, key: one.key }] : [],
+					),
+					...moreOf.items,
+				]),
+			].flatMap(([key, one]): [string, Attemptable][] =>
+				"href" in one ? [] : [[key, one]],
+			),
+		),
 	);
-	useEffect(() => acting.track((key) => tracked.get(key)));
 	const widen =
 		expand === undefined || gone ? null : (
 			<span className={EXPAND}>
@@ -287,8 +295,10 @@ export function PaneHead(
 	};
 	const Title = !nameless || kind !== undefined ? ("h2" as const) : "p";
 	const { folds, near } = trailSplit(within ? [...trail, within] : trail);
-	const pages = folds.flatMap((one): readonly LinkAct[] =>
-		isPage(one.route) ? [{ label: one.label, href: one.route }] : [],
+	const pages = folds.flatMap((one): readonly MenuEntry[] =>
+		isPage(one.route)
+			? [{ key: one.route, label: one.label, href: one.route }]
+			: [],
 	);
 	const sep = <span aria-hidden className={cn(PAGE_WITHIN_SEP, WITHIN_SEP)} />;
 	const crumb = (part: TrailPart, at: number, cut: string) => (

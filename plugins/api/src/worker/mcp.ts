@@ -6,153 +6,23 @@ import type {
 	Tool,
 } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
-import type { z } from "zod";
 import { delegated, type Identity } from "../credential.ts";
 import type { Executor } from "../execute.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type { OperationDescriptor, Outcome } from "../operation.ts";
-import type { OperationDefinition } from "../procedure.ts";
-import { inputJsonSchema, type JsonSchema } from "../schema.ts";
-import { listenerName } from "../wire.ts";
+import { embedded, inputJsonSchema, type JsonSchema } from "../schema.ts";
+import {
+	listenerName,
+	MCP_REVISION_META,
+	MCP_SUBMISSION_META,
+} from "../wire.ts";
 import { ipLimited, isForbiddenOrigin } from "./guards.ts";
 
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const SERVER_VERSION = "1.0.0";
 
-type Convert = (value: unknown) => unknown;
-
-function children(schema: z.ZodType): z.ZodType[] {
-	const def = schema._zod.def as unknown as Record<string, unknown>;
-	const found: unknown[] = [];
-	switch (def.type) {
-		case "object":
-			found.push(...Object.values(def.shape as Record<string, unknown>));
-			break;
-		case "array":
-			found.push(def.element);
-			break;
-		case "optional":
-		case "nullable":
-		case "default":
-		case "prefault":
-		case "nonoptional":
-		case "readonly":
-		case "catch":
-			found.push(def.innerType);
-			break;
-		case "union":
-			found.push(...(def.options as unknown[]));
-			break;
-		case "pipe":
-			found.push(def.in);
-			break;
-		case "record":
-			found.push(def.keyType, def.valueType);
-			break;
-		case "tuple":
-			found.push(...(def.items as unknown[]), def.rest);
-			break;
-		case "intersection":
-			found.push(def.left, def.right);
-			break;
-		case "lazy":
-			found.push((def.getter as () => unknown)());
-			break;
-	}
-	return found.filter((child): child is z.ZodType => child !== undefined);
-}
-
-function containsDate(schema: z.ZodType, seen: Set<z.ZodType>): boolean {
-	if (seen.has(schema)) return false;
-	seen.add(schema);
-	if (schema._zod.def.type === "date") return true;
-	return children(schema).some((child) => containsDate(child, seen));
-}
-
-const RFC_3339 =
-	/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/;
-
-function parseDate(text: string): Date | undefined {
-	if (!RFC_3339.test(text)) return undefined;
-	const date = new Date(text.toUpperCase());
-	return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== "object" || value === null) return false;
-	const prototype = Object.getPrototypeOf(value);
-	return prototype === Object.prototype || prototype === null;
-}
-
-function datePlan(schema: z.ZodType): Convert | undefined {
-	const type = schema._zod.def.type;
-	switch (type) {
-		case "date":
-			return (value) =>
-				typeof value === "string" ? (parseDate(value) ?? value) : value;
-		case "object": {
-			const plans: Array<[string, Convert]> = [];
-			for (const [key, child] of Object.entries(
-				(schema as z.ZodObject).shape as Record<string, z.ZodType>,
-			)) {
-				const plan = datePlan(child);
-				if (plan) plans.push([key, plan]);
-			}
-			if (plans.length === 0) return undefined;
-			return (value) => {
-				if (!isPlainObject(value)) return value;
-				const out = { ...value };
-				for (const [key, plan] of plans) {
-					if (key in out) out[key] = plan(out[key]);
-				}
-				return out;
-			};
-		}
-		case "array": {
-			const plan = datePlan((schema as z.ZodArray).element as z.ZodType);
-			if (!plan) return undefined;
-			return (value) => (Array.isArray(value) ? value.map(plan) : value);
-		}
-		case "optional":
-		case "nullable":
-		case "default":
-		case "prefault":
-		case "nonoptional":
-		case "readonly":
-		case "catch":
-		case "pipe": {
-			const [inner] = children(schema);
-			return inner ? datePlan(inner) : undefined;
-		}
-		case "union": {
-			const plans = children(schema)
-				.map(datePlan)
-				.filter((plan): plan is Convert => plan !== undefined);
-			if (plans.length === 0) return undefined;
-			return (value) => plans.reduce((acc, plan) => plan(acc), value);
-		}
-		default:
-			if (containsDate(schema, new Set())) {
-				throw new Error(
-					`a date inside a ${type} cannot be converted from its string`,
-				);
-			}
-			return undefined;
-	}
-}
-
-interface McpTool {
-	name: string;
-	tool: Tool;
-	convert: Convert;
-}
-
-function mcpTool(
-	executor: Executor,
-	name: string,
-	definition: OperationDefinition,
-): McpTool {
+function mcpTool(executor: Executor, name: string): Tool {
 	const refuse = (reason: string) => new Error(`MCP tool "${name}" ${reason}.`);
 	if (!TOOL_NAME.test(name)) {
 		throw refuse(
@@ -162,26 +32,17 @@ function mcpTool(
 	try {
 		const descriptor = executor.describe(name);
 		if (!descriptor) throw new Error("has no JSON Schema form");
-		const inputSchema = inputJsonSchema(
-			descriptor.input,
-		) as Tool["inputSchema"];
-		const convert =
-			(definition.input && datePlan(definition.input)) ??
-			((args: unknown) => args);
 		return {
 			name,
-			convert,
-			tool: {
-				name,
-				description: descriptor.summary ?? name,
-				inputSchema,
-				outputSchema: outcomeSchema(descriptor) as Tool["outputSchema"],
-				...(descriptor.kind === "query"
-					? { annotations: { readOnlyHint: true } }
-					: descriptor.repeatable
-						? { annotations: { idempotentHint: true } }
-						: {}),
-			},
+			description: descriptor.summary ?? name,
+			inputSchema: inputJsonSchema(descriptor.input) as Tool["inputSchema"],
+			outputSchema: outcomeSchema(descriptor) as Tool["outputSchema"],
+			_meta: { [MCP_REVISION_META]: descriptor.revision },
+			...(descriptor.kind === "query"
+				? { annotations: { readOnlyHint: true } }
+				: descriptor.repeatable
+					? { annotations: { idempotentHint: true } }
+					: {}),
 		};
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
@@ -190,11 +51,11 @@ function mcpTool(
 }
 
 /** The tools an executor's routes serve over MCP: each operation exposed to MCP, its arguments from its input, its structured result the outcome envelope over its result and decision schemas. Throws, naming the operation, when one cannot be served. */
-export function buildMcpTools(executor: Executor): Map<string, McpTool> {
-	const tools = new Map<string, McpTool>();
+export function buildMcpTools(executor: Executor): Map<string, Tool> {
+	const tools = new Map<string, Tool>();
 	for (const [name, definition] of executor.catalog) {
 		if (definition.expose.mcp !== true) continue;
-		tools.set(name, mcpTool(executor, name, definition));
+		tools.set(name, mcpTool(executor, name));
 	}
 	return tools;
 }
@@ -207,8 +68,17 @@ function outcomeSchema(descriptor: OperationDescriptor): JsonSchema {
 				type: "string",
 				enum: ["done", "decision", "refused", "applied", "failed", "unknown"],
 			},
-			result: descriptor.output ?? {},
-			decision: descriptor.decision ?? {},
+			result: descriptor.output
+				? embedded(descriptor.output, "/properties/result")
+				: { type: "null" },
+			...(descriptor.decision
+				? {
+						decision: embedded(descriptor.decision, "/properties/decision"),
+					}
+				: {}),
+			...(descriptor.revisionField === null
+				? {}
+				: { revision: { type: "string" } }),
 			refusal: {
 				type: "object",
 				properties: {
@@ -278,13 +148,13 @@ export function createMcpEndpoint(options: {
 }): McpEndpoint {
 	const { executor } = options;
 	const tools = buildMcpTools(executor);
-	const toolOf = (name: string): McpTool | undefined => {
+	const toolOf = (name: string): Tool | undefined => {
 		const own = tools.get(name);
 		if (own) return own;
 		const definition = executor.definition(name);
 		if (definition?.expose.mcp !== true) return undefined;
 		try {
-			return mcpTool(executor, name, definition);
+			return mcpTool(executor, name);
 		} catch (error) {
 			console.error(`[mcp] ${String(error)}`);
 			return undefined;
@@ -332,16 +202,20 @@ export function createMcpEndpoint(options: {
 				return {
 					tools: found.flatMap(({ name }) => {
 						const tool = toolOf(name);
-						return tool ? [tool.tool] : [];
+						return tool ? [tool] : [];
 					}),
 				};
 			});
 			server.setRequestHandler("tools/call", async ({ params }) => {
-				const tool = toolOf(params.name);
 				const outcome = await executor.execute(
 					params.name,
-					tool ? tool.convert(params.arguments ?? {}) : params.arguments,
-					{ context: extra.context, via: "mcp" },
+					params.arguments ?? {},
+					{
+						context: extra.context,
+						via: "mcp",
+						revision: stringOf(params._meta?.[MCP_REVISION_META]),
+						submission: stringOf(params._meta?.[MCP_SUBMISSION_META]),
+					},
 				);
 				if (
 					outcome.status === "refused" &&

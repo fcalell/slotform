@@ -8,7 +8,7 @@ export type ScopeSchema = Readonly<
 	Record<string, { readonly scope: string | null } | undefined>
 >;
 
-/** The input with the scope `key` of `procedure` set from `ids`: only that key, and an id the input names wins (an input key set to `undefined` does not). */
+/** The input with the scope `key` of `procedure` set from `ids`: only that key. An input that names another id than the boundary throws. */
 export function mergeScope(
 	ids: ScopeIds,
 	input: unknown,
@@ -22,10 +22,15 @@ export function mergeScope(
 			mergeScope(ids, input(...args), procedure, key, lenient);
 	}
 	if (input !== undefined && !isPlain(input)) return input;
-	if ((input as Record<string, unknown> | undefined)?.[key] !== undefined) {
+	const id = ids[key];
+	const named = (input as Record<string, unknown> | undefined)?.[key];
+	if (named !== undefined) {
+		if (id !== undefined && named !== id)
+			throw new Error(
+				`${procedure} names a ${key} other than its ScopeBoundary's. Call it outside the boundary, or leave ${key} to it.`,
+			);
 		return input;
 	}
-	const id = ids[key];
 	if (id === undefined) {
 		if (lenient) return input;
 		throw new Error(

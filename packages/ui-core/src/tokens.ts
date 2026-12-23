@@ -234,9 +234,7 @@ const CHIP_INK_DARK: Record<ChipHue, number> = {
 };
 
 type ChipColor =
-	| `chip-${ChipHue}`
-	| `chip-${ChipFamily}-soft`
-	| `chip-${ChipFamily}-ink`;
+	`chip-${ChipHue}` | `chip-${ChipFamily}-soft` | `chip-${ChipFamily}-ink`;
 
 function chipColors(): Record<ChipColor, ColorDeclaration> {
 	const out = {
@@ -1096,6 +1094,17 @@ export const WORD_KEYS = [
 	"replyStopped",
 	"actFailed",
 	"actUnknown",
+	"actChanged",
+	"actHeld",
+	"check",
+	"editConflict",
+	"takeLatest",
+	"keepEdit",
+	"choicesWaiting",
+	"choicesFailed",
+	"noChoices",
+	"savedSecret",
+	"retypeSecret",
 	"actApplied",
 	"attendAnswer",
 	"actDecision",
@@ -1185,6 +1194,8 @@ export interface CountedWord {
 export const BLANK_WORDS = {
 	wrongType: ["name", "types"],
 	stepOf: ["at", "of"],
+	chosen: ["count"],
+	chosenNoun: ["count", "noun"],
 	chosenOf: ["count", "of"],
 	chosenNounOf: ["count", "of", "noun"],
 	chosenApplied: ["members"],
@@ -1203,7 +1214,6 @@ export const BLANK_WORDS = {
 	pickField: ["label"],
 	checkField: ["label"],
 	attendAnswers: ["count"],
-	savedEndsIn: ["tail"],
 } as const satisfies Record<string, readonly string[]>;
 export type BlankWordKey = keyof typeof BLANK_WORDS;
 export const BLANK_WORD_KEYS = Object.keys(BLANK_WORDS) as BlankWordKey[];
@@ -1270,6 +1280,18 @@ export const ENGLISH: Words = {
 	replyStopped: "The reply stopped.",
 	actFailed: "That didn't go through.",
 	actUnknown: "This may have gone through. Check before trying again.",
+	actHeld:
+		"An earlier change may have gone through. This waits until that is known.",
+	actChanged: "This changed before it ran, so nothing was done.",
+	check: "Check",
+	editConflict: "This changed while you were editing it.",
+	takeLatest: "Use the latest",
+	keepEdit: "Keep my edits",
+	choicesWaiting: "Wait for the choices to load.",
+	choicesFailed: "The choices didn't load.",
+	noChoices: "There is nothing to choose.",
+	savedSecret: "Saved",
+	retypeSecret: "Type it again to send it.",
 	actApplied: "Done, but the result couldn't be shown. Refresh to see it.",
 	actDecision: "This needs a decision before it can go ahead.",
 	confirmUnshown:
@@ -1352,6 +1374,8 @@ export const ENGLISH: Words = {
 	},
 	wrongType: "{name} isn't one of {types}",
 	stepOf: "Step {at} of {of}",
+	chosen: "{count} chosen",
+	chosenNoun: "{count} {noun} chosen",
 	chosenOf: "{count} of {of} chosen",
 	chosenNounOf: "{count} of {of} {noun} chosen",
 	chosenApplied: "Done for {members}.",
@@ -1372,7 +1396,6 @@ export const ENGLISH: Words = {
 	checkField: "Check the {label}.",
 	attendAnswer: "1 answer needs attention.",
 	attendAnswers: "{count} answers need attention.",
-	savedEndsIn: "Saved, ends in {tail}",
 };
 
 export function filled(word: string, values: Record<string, string>): string {

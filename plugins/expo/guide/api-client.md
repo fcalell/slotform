@@ -37,7 +37,7 @@ A destination (`@slotform/expo/client`) is one server and everything the app kee
 
 | Part | What it does |
 | --- | --- |
-| `origin`, `key` | The server, and its storage-safe name for per-server keys. |
+| `origin`, `key` | The server (`https` in a production build; `http` is for development), and a storage-safe name of its whole origin for per-server keys. |
 | `fetch` | Stamps the version headers, refuses to send once the app has left the server, and rejects an answer that lands after it left (`DestinationLeft`), so a pending mutation's confirmation never shows against the next server. |
 | `updateRequired` | Set by the server's `426` and kept for that server, mounted or not ([the update wall](./version-gate.md#the-update-wall)). |
 | `signal` | Aborted when the app leaves the server. |

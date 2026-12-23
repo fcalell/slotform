@@ -1,20 +1,21 @@
 # Database config
 
-The server picks the dialect: where the database lives in production and in dev. Both dialects are SQLite underneath, so the schema, the queries and the migrations are the
-same; only the commands that reach a remote database differ.
+`db()` names the one database the app runs on. The choice is made when files are generated: the app
+loads that database's driver alone, and its schema is written in that database's own column types.
 
 ```ts
 // slotform.config.ts, a Cloudflare app
 db({ databaseId: "9a619a0b-…" })
 
 // slotform.config.ts, an app on the node target
-db({ path: "./data/app.sqlite" })
+db({ dialect: "sqlite", path: "./data/app.sqlite" })
+db({ dialect: "postgres", urlVar: "DATABASE_URL" })
 ```
 
 ## Dialects
 
-The dialect follows the server: `cloudflare()` runs `d1`, `node()` runs `sqlite`. `db()` requires one
-of them.
+`cloudflare()` runs D1 and takes no `dialect`. `node()` needs one, `"sqlite"` or `"postgres"`. `db()`
+requires one of the two servers, and refuses an option that belongs to another database.
 
 - **`d1`**: Cloudflare D1. The worker reads it through the `DB_MAIN` binding, which the plugin
   declares in the generated wrangler config. In dev, the schema is pushed into the local D1 that
@@ -31,22 +32,28 @@ of them.
   process and closes it when it stops, after the app's own services have released, which folds the
   `-wal` back into the file. D1 manages its own.
 
+- **`postgres`**: a PostgreSQL 16 or later server, at the URL `urlVar` names ([postgres](./postgres.md)).
+
 ## Options
 
 | Option | Default | Effect |
 | --- | --- | --- |
 | `databaseId` | `"YOUR_D1_DATABASE_ID"` | d1: the D1 database's UUID; a deploy refuses the placeholder |
+| `dialect` | none | Under `node()`: `"sqlite"` or `"postgres"` |
 | `path` | `"./data/app.sqlite"` | sqlite: the dev database file; its directory is created on push |
 | `migrations` | `"./src/migrations"` | Where `slotform db generate` writes migrations, and where deploy and tests read them |
 | `binding` | `"DB_MAIN"` | d1: the binding name in the worker's env |
 | `fileVar` | `"DB_FILE"` | sqlite: the env var holding the database file's path |
+| `urlVar` | `"DATABASE_URL"` | postgres: the env var holding the database's URL |
+| `pool` | `{ max: 10, connectionTimeout: 5000, statementTimeout: 30000 }` | postgres: the connections one process holds, and in ms how long a call waits for one and how long a statement may run |
 
 ## Rules
 
 - Never declare the D1 binding in a wrangler file by hand: the plugin declares it from these
   options.
-- Never add `better-sqlite3` to `package.json`: the plugin depends on it and loads its own.
-  `drizzle-kit` is the app's devDependency (`slotform init` and `slotform add db` write it): leave its
+- The driver is the app's own dependency, written by `slotform init` and `slotform add db`:
+  `better-sqlite3` for a SQLite file (a devDependency on D1, where the local commands use it),
+  `pg` for PostgreSQL. `slotform remove db` leaves it. `drizzle-kit` is the app's devDependency (`slotform init` and `slotform add db` write it): leave its
   range as written, since the `slotform db` commands run that copy.
 - Never bump `drizzle-orm` in `package.json` by hand: it must be the plugin's copy, or the
   schema's types split into two.

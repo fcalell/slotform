@@ -79,10 +79,10 @@
 		"@slotform/ui-core": "workspace:^"
 	},
 	"peerDependencies": {
-		"@casl/ability": "^7.1.3",
-		"@tanstack/react-query": "^5.107.1",
-		"expo-network": "~58.0.5",
-		"react": "^19.3.0",
+		"@casl/ability": "^7.1.4",
+		"@tanstack/react-query": "^5.108.9",
+		"expo-network": "~58.0.6",
+		"react": "^19.3.1",
 		"react-native": "^0.88.0"
 	},
 	"peerDependenciesMeta": {
@@ -100,14 +100,14 @@
 		}
 	},
 	"devDependencies": {
-		"@casl/ability": "^7.1.3",
+		"@casl/ability": "^7.1.4",
 		"@slotform/typescript-config": "workspace:^",
-		"@tanstack/react-query": "^5.107.1",
-		"@types/node": "^26.6.6",
-		"@types/react": "^19.3.0",
-		"expo-network": "~58.0.5",
-		"react": "19.3.0",
+		"@tanstack/react-query": "^5.108.9",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"expo-network": "~58.0.6",
+		"react": "19.3.1",
 		"react-native": "0.88.1",
-		"typescript": "^7.0.2"
+		"typescript": "^7.1.2"
 	}
 }

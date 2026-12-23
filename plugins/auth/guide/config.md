@@ -70,6 +70,10 @@ export * from "@slotform/auth/schema/oauth"; // the OAuth grant tables and jwks:
 export * from "@slotform/auth/schema/devices"; // apikey: with `devices`
 ```
 
+On PostgreSQL the same tables come from `@slotform/auth/schema/postgres` and, under it,
+`/organization`, `/passkey`, `/oauth` and `/devices`, with native booleans, `timestamptz` and arrays;
+`@slotform/auth/runtime/postgres` exports what `/runtime` does.
+
 ## Rules
 
 - Migrate the auth tables with the db plugin's commands, never `@better-auth/cli migrate`.

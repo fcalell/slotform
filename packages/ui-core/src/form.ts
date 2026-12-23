@@ -1,5 +1,6 @@
 import type {
 	ChangeKind,
+	Decision,
 	Option,
 	OptionGroup,
 	PickedFile,
@@ -17,6 +18,8 @@ export interface JsonSchema {
 	format?: string;
 	/** `base64` marks a string that carries bytes. */
 	contentEncoding?: string;
+	/** A credential: taken and never read back. */
+	writeOnly?: boolean;
 	/** A string's length bounds; equal, they are a fixed length (a one-time code's digits). */
 	minLength?: number;
 	maxLength?: number;
@@ -45,8 +48,10 @@ export interface ProcedureSchema {
 	readonly kind: "query" | "mutation";
 	/** The input key the procedure's scope adds, or null. */
 	readonly scope: string | null;
-	/** The mutation declared that sending it again with the same input repeats no effect. */
-	readonly repeatable: boolean;
+	/** The records the call names, each entity by the input field that holds its id. */
+	readonly records: Readonly<Record<string, string>>;
+	/** The input field that carries the revision of the record the caller read, or null. */
+	readonly revisionField: string | null;
 }
 
 declare const io: unique symbol;
@@ -167,17 +172,20 @@ export type FieldOptionGroup<T> = Omit<OptionGroup, "options"> & {
 
 /** A form field's choices, flat or under group labels. */
 export type FieldOptions<T> =
-	| readonly FieldOption<T>[]
-	| readonly FieldOptionGroup<T>[];
+	readonly FieldOption<T>[] | readonly FieldOptionGroup<T>[];
 
 interface FieldBase<I, D> {
 	/** The field's name, over its control (a short phrase; wraps). */
 	label: string;
-	/** Under the label (a sentence; wraps). The platform widens it to a `Datum`, so a field can say what a read says ("Saved, ends in 1234" for a secret it holds). */
+	/** Under the label (a sentence; wraps). The platform widens it to a `Datum`, so a field can say what a read says ("Used by 3 agents"). */
 	description?: D;
 	/** The field cannot be changed and this is the reason, under its label in the description's place (a sentence; wraps): it reads as its value in words. */
 	locked?: string;
-	/** The field stands only while this holds of the draft (the input the fields before it make): off, it is not drawn, blocks nothing and is not sent, and what it held stands again once it is back on. */
+	/** The input keys this field's `when` and `options` read, each given or a field before it. They are handed those alone, and a change of one drops this field's value unless the choices at hand still have it. A secret is never one. */
+	from?: readonly (keyof I)[];
+	/** The server holds a value for this secret, which it never sends back: the box says so beside Replace, and Remove where the field may be empty. */
+	saved?: boolean;
+	/** The field stands only while this holds of the draft (the input its `from` keys make): off, it is not drawn, blocks nothing and is not sent, and what it held stands again once it is back on. */
 	when?: (draft: Partial<I>) => boolean;
 	/** What a pick reads while it holds nothing (a short phrase; truncates). */
 	empty?: string;
@@ -206,7 +214,7 @@ export type FieldSpec<V = unknown, I = unknown, D = string> = FieldBase<I, D> &
 				budget?: never;
 		  }
 		| {
-				/** What the schema cannot say about a string, named as the `Input` that draws it: `mono` (one line in the mono, `Input kind="source"`: a machine name a person types, a path, a host, a flag, an identifier, so it reads as the error under it quotes it), `prose` (many lines), `source` (many lines, mono: `Input kind="prose" source`), `code` (a one-time code's digit boxes, `Input kind="code"`: the schema's `minLength` and `maxLength` are its `length`, so they must be equal or the field throws, and the submit stays blocked until every box is filled), `secret` (a line masked as typed, `Input kind="secret"`: an API key, a token; the field shows no value it was not typed, and the form's value for it is not read into it: a secret the server holds is told by its masked form, the last characters and never the secret, which the box draws as its hint beside a Remove act that sends the field alone, `null` where the schema takes it, else the empty string, so an optional or nullable field), `date` (a day), `lines` (a line per item) or `json` (mono JSON source). */
+				/** What the schema cannot say about a string, named as the `Input` that draws it: `mono` (one line in the mono, `Input kind="source"`: a machine name a person types, a path, a host, a flag, an identifier, so it reads as the error under it quotes it), `prose` (many lines), `source` (many lines, mono: `Input kind="prose" source`), `code` (a one-time code's digit boxes, `Input kind="code"`: the schema's `minLength` and `maxLength` are its `length`, so they must be equal or the field throws, and the submit stays blocked until every box is filled), `secret` (a line masked as typed, `Input kind="secret"`: an API key, a token; the field shows no value it was not typed, and a `writeOnly` string is one without saying so: a value the server holds is told by the field's `saved`, and Remove sends the field alone, `null` where the schema takes it, else the empty string), `date` (a day), `lines` (a line per item) or `json` (mono JSON source). */
 				control?: Exclude<Hint, "list" | "segments" | "file">;
 				/** The choices of a field the schema does not enumerate (a read of records), flat or under group labels, or the labels of an enum's members, at hand, a read, or a function of the draft: a string, a number, an object or a union of objects draws a pick of one, a list of strings or objects a pick of several, each option's `value` the value sent. */
 				options?:
@@ -260,6 +268,8 @@ export interface FormSubmit {
 	done?: string;
 	/** The route the form goes to once the procedure resolves. */
 	to?: string;
+	/** The question the submit asks first, over the input as it stands. */
+	confirm?: Decision;
 	/** The bar's filled act draws destructive (a form that rejects, abandons or closes something). */
 	destructive?: boolean;
 }
@@ -545,6 +555,9 @@ function deriveField(
 		schema.type === "number" ||
 		schema.type === "integer" ||
 		isObjects(schema);
+	if ((entry.writeOnly || schema.writeOnly) && !typed) {
+		throw new Error("is write-only and not a string, which no control hides");
+	}
 	if (listed && choosable) return { ...base, control: "pick" };
 	switch (schema.type) {
 		case "string":
@@ -568,7 +581,9 @@ function deriveField(
 				}
 				return { ...base, control: "code" };
 			}
-			if (hint === "secret") return { ...base, control: "secret" };
+			if (hint === "secret" || entry.writeOnly || schema.writeOnly) {
+				return { ...base, control: "secret" };
+			}
 			if (hint === "file") {
 				return {
 					...base,
@@ -908,49 +923,35 @@ export function pickWords(
 	};
 }
 
-/** Whether two values a field's control holds are one value, each read against the control's own empty: a switch's is off, a typing control's the empty box, a pick's nothing; a pick of several compares as a set. */
-export function sameHeld(
-	derived: Derived,
-	a: Held | undefined,
-	b: Held | undefined,
-): boolean {
-	if (derived.control === "several") {
-		const set = (held: Held | undefined) =>
-			new Set<unknown>(Array.isArray(held) ? held : []);
-		const [x, y] = [set(a), set(b)];
+const nothing = (held: Held | undefined): boolean =>
+	held === undefined ||
+	held === null ||
+	held === "" ||
+	held === false ||
+	(Array.isArray(held) && held.length === 0);
+
+/** Whether two values a field's control holds are one value: every control's empty is one (a switch's off, a typing control's empty box, no pick), and a pick of several reads as a set. */
+export function sameHeld(a: Held | undefined, b: Held | undefined): boolean {
+	if (Array.isArray(a) && Array.isArray(b)) {
+		const [x, y] = [new Set<unknown>(a), new Set<unknown>(b)];
 		return x.size === y.size && [...x].every((item) => y.has(item));
 	}
-	const empty = derived.control === "switch" ? false : "";
-	return (a ?? empty) === (b ?? empty);
+	return a === b || (nothing(a) && nothing(b));
 }
 
-/** Where a field stands against its first value, `undefined` where it holds that value: `added` where it held nothing and holds a value, `removed` where it held one and holds nothing, `changed` otherwise. */
+/** Where a field stands against its first value: `undefined` where it holds it. */
 export function changeOf(
-	derived: Derived,
 	first: Held | undefined,
 	now: Held | undefined,
 ): ChangeKind | undefined {
-	if (sameHeld(derived, first, now)) return undefined;
-	if (sameHeld(derived, first, undefined)) return "added";
-	if (sameHeld(derived, now, undefined)) return "removed";
-	return "changed";
+	if (sameHeld(first, now)) return undefined;
+	if (nothing(first)) return "added";
+	return nothing(now) ? "removed" : "changed";
 }
 
 /** A group's identity among a form's groups: its title, else its place. */
 export function groupKey(group: { title?: string }, index: number): string {
 	return group.title ?? String(index);
-}
-
-/** The fields whose held value differs between two drafts: what the viewer changed since `before` (a submit's send). A field one draft lacks holds nothing there. */
-export function changedSince(
-	fields: ReadonlyMap<string, Derived>,
-	before: Readonly<Record<string, Held>>,
-	after: Readonly<Record<string, Held>>,
-): Set<string> {
-	const changed = new Set<string>();
-	for (const [key, derived] of fields)
-		if (!sameHeld(derived, before[key], after[key])) changed.add(key);
-	return changed;
 }
 
 /** The first of `fields` (in the order they stand) an issue names that can take focus (not disabled): the field a refusal hands focus to. */

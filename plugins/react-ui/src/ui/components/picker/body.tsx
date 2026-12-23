@@ -27,6 +27,7 @@ import {
 import {
 	type Acting,
 	type Draft,
+	useActs,
 	useOffer,
 } from "@slotform/ui-core/react/acts";
 import { useOptions } from "@slotform/ui-core/react/read";
@@ -375,6 +376,10 @@ function PickAct(props: {
 }) {
 	const { acting } = props;
 	const { given: act } = useOffer<IconAct | IconLinkAct>(props.act);
+	useActs(
+		acting,
+		new Map(act && !("href" in act) ? [[true, act] as const] : []),
+	);
 	const look = cn(row(), OPTION_ROW, ACT_ROW);
 	if (!act)
 		return (
@@ -417,7 +422,7 @@ function PickAct(props: {
 					onClick={() => {
 						if (act.blocked !== undefined) return;
 						props.done();
-						acting.attempt(true, act);
+						acting.press(true);
 					}}
 					className={look}
 				>

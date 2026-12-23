@@ -219,10 +219,7 @@ export interface AuthUser {
 }
 
 export type OtpType =
-	| "sign-in"
-	| "email-verification"
-	| "forget-password"
-	| "change-email";
+	"sign-in" | "email-verification" | "forget-password" | "change-email";
 
 export interface AuthCallbackPayloads<TEnv = unknown> {
 	sendOTP: { email: string; code: string; type: OtpType; env: TEnv };

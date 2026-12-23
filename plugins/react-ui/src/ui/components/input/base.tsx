@@ -13,7 +13,7 @@ import {
 import type { KeyboardEvent } from "react";
 import { IconButtonBase, PaintedAct } from "../../atoms/button/glyph.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
-import { type IconAct, useAct, useHeldDraft } from "../../lib/act.ts";
+import { type IconAct, useHeldDraft, useOneAct } from "../../lib/act.ts";
 import { caretAtEnd } from "../../lib/caret.ts";
 import { useCommit } from "../../lib/commit.ts";
 import type { InlineFit } from "../../lib/field.ts";
@@ -67,8 +67,8 @@ export function InputBase({
 	painted?: boolean;
 }) {
 	useModality();
-	const acting = useAct("toast");
 	const { given: offer } = useOffer<IconAct>(act);
+	const acting = useOneAct("toast", offer);
 	const ended = draft.ended;
 	const painted = given || (draft.painted && !ended);
 	const shown = painted || ended ? "" : (draft.value ?? "");
@@ -86,6 +86,7 @@ export function InputBase({
 	const search = which === "search";
 	const commit = useCommit(shown, edit, save, true);
 	const keys = (event: KeyboardEvent<HTMLElement>) => {
+		if (event.nativeEvent.isComposing) return;
 		commit.onKeyDown(event);
 		if (event.key !== "Enter") return;
 		if (wraps && !act) {
@@ -95,8 +96,7 @@ export function InputBase({
 		}
 		if (!act || which === "secret") return;
 		event.preventDefault();
-		if (offer && offer.blocked === undefined && !acting.holds)
-			acting.attempt(true, offer);
+		acting.press(true);
 	};
 	return (
 		<Control
@@ -162,7 +162,7 @@ export function InputBase({
 								destructive={offer.destructive}
 								disabled={offer.blocked !== undefined}
 								pending={acting.pending !== undefined}
-								onClick={() => acting.attempt(true, offer)}
+								onClick={() => acting.press(true)}
 							/>
 						</FieldDisabled>
 					) : act ? (

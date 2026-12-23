@@ -12,8 +12,7 @@ export interface Several<V extends string | null> {
 
 /** A picker's options, flat or in groups. */
 export type PickOptions<V extends string | null> =
-	| readonly Option<V>[]
-	| readonly OptionGroup<V>[];
+	readonly Option<V>[] | readonly OptionGroup<V>[];
 
 /** The options as runs under their group labels; a flat list is one unlabelled run. */
 export function groupsOf<V extends string | null>(
@@ -76,8 +75,7 @@ export function linkAt(
 
 /** One row of a picker's long list: a group's label, or an option at its place among the options (`index`, from 0). */
 export type OptionRow<V extends string | null> =
-	| { label: string }
-	| { option: Option<V>; index: number };
+	{ label: string } | { option: Option<V>; index: number };
 
 /** The rows of a picker's long list, in order: each group's options, its label ahead of the first; a group with no options draws nothing, its label included. */
 export function optionRows<V extends string | null>(

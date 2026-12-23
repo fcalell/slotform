@@ -3,11 +3,7 @@
 import { SCHEMA } from "virtual:slotform-schema";
 import type { AbilityTuple, MongoAbility } from "@casl/ability";
 import { type ClientConfig, createClient } from "@slotform/api/client";
-import {
-	type ReadsMeta,
-	readsMeet,
-	recordsOf,
-} from "@slotform/api/query-invalidation";
+import type { ReadsMeta } from "@slotform/api/query-invalidation";
 import {
 	ability,
 	composeAbility,
@@ -16,10 +12,9 @@ import {
 	type RecordRules,
 } from "@slotform/query/ability-client";
 import {
-	guardReach,
+	guardDecision,
 	heldAct,
 	issues,
-	mayHaveApplied,
 	outcome,
 	type Reach,
 	refusal,
@@ -28,19 +23,14 @@ import {
 	watchActs,
 	whenReconciled,
 } from "@slotform/query/acts";
-import {
-	type Api,
-	apiOf,
-	type Sent,
-	type WritesMeta,
-} from "@slotform/query/api";
-import { retireOnCallerChange } from "@slotform/query/caller";
+import { type Api, apiOf } from "@slotform/query/api";
+import { type Callers, createCallers } from "@slotform/query/caller";
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
 	extendWindow,
 	forgetObserved,
-	isStreamQuery,
+	noteAffected,
 	observedOptions,
 	pagesOptionsOf,
 	queryOptionsOf,
@@ -48,10 +38,10 @@ import {
 	watchUnheld,
 } from "@slotform/query/read";
 import {
-	createCarries,
-	createLanes,
-	latestSend,
-	resend,
+	type Commands,
+	createCommands,
+	type Slot,
+	type SubmissionStatus,
 	sendAnswer,
 	sendRead,
 } from "@slotform/query/send";
@@ -65,37 +55,43 @@ import {
 } from "@slotform/ui-core/react/port";
 import { useQuery as useQueryState } from "@slotform/ui-core/react/read";
 import { useScopeIds } from "@slotform/ui-core/react/scope";
+import {
+	type Destination,
+	DestinationContext,
+} from "@slotform/ui-core/react/task";
 import type {
 	Observed,
 	Query,
 	ReadAnswer,
 	WindowState,
 } from "@slotform/ui-core/read";
-import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
+import type { ScopeIds } from "@slotform/ui-core/scope";
+import type { Caller } from "@slotform/ui-core/task";
 import {
 	hashKey,
+	type InvalidateOptions,
+	type InvalidateQueryFilters,
 	keepPreviousData,
-	MutationCache,
-	MutationObserver,
-	type MutationObserverOptions,
+	type MutationCache,
 	onlineManager,
 	QueryClient,
 	type QueryClientConfig,
 	QueryClientProvider,
+	type QueryKey,
 	skipToken,
-	type UseMutationOptions,
 	type UseQueryOptions,
 	useInfiniteQuery,
-	useMutation,
 	useQueries,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import {
 	type ReactNode,
+	use,
 	useCallback,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -113,7 +109,6 @@ export { skipToken } from "@tanstack/react-query";
 declare module "@tanstack/react-query" {
 	interface Register {
 		queryMeta: ReadsMeta & { reach?: Reach } & Record<string, unknown>;
-		mutationMeta: Partial<WritesMeta> & Record<string, unknown>;
 	}
 }
 
@@ -126,37 +121,19 @@ const DEFAULTS: QueryClientConfig = {
 	},
 };
 
-function refreshingMutationCache(
-	getQueryClient: () => QueryClient,
-): MutationCache {
-	return new MutationCache({
-		onMutate: () => guardReach(getQueryClient()),
-		onSettled: (_data, error, variables, _onMutateResult, mutation) => {
-			const writes = mutation.meta?.writes ?? [];
-			if (writes.length === 0) return;
-			if (error && !mayHaveApplied(error)) return;
-			const key = mutation.meta?.scope ?? null;
-			const input = (variables as Sent | undefined)?.input;
-			const meets = readsMeet({
-				writes,
-				records: recordsOf(mutation.meta?.records ?? {}, input),
-				scope: key
-					? { key, id: (input as Record<string, unknown> | undefined)?.[key] }
-					: null,
-			});
-			const client = getQueryClient();
-			void client.invalidateQueries({
-				predicate: (query) => meets(query) && isStreamQuery(query),
-			});
-			return client.invalidateQueries({
-				predicate: (query) => meets(query) && !isStreamQuery(query),
-			});
-		},
-	});
+class RefreshingClient extends QueryClient {
+	override invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
+		filters?: InvalidateQueryFilters<TTaggedQueryKey>,
+		options?: InvalidateOptions,
+	): Promise<void> {
+		noteAffected(this.getQueryCache().findAll(filters));
+		return super.invalidateQueries(filters, options);
+	}
 }
 
+/** The query client `QueryProvider` runs on: a first answer asked before a write or a live change reached what it reads is asked again, never taken. */
 export function createQueryClient(config?: QueryClientConfig): QueryClient {
-	const queryClient: QueryClient = new QueryClient({
+	return new RefreshingClient({
 		...DEFAULTS,
 		...config,
 		defaultOptions: {
@@ -167,11 +144,7 @@ export function createQueryClient(config?: QueryClientConfig): QueryClient {
 				...config?.defaultOptions?.queries,
 			},
 		},
-		mutationCache:
-			config?.mutationCache ?? refreshingMutationCache(() => queryClient),
 	});
-
-	return queryClient;
 }
 
 const clients = new WeakMap<object, unknown>();
@@ -222,147 +195,59 @@ export function useScoped<A extends object>(api: A): A {
 const NO_MUTATION: Mutation = {
 	kind: "mutation",
 	path: "",
-	options: {
-		mutationFn: () => Promise.reject(new Error("No mutation to send")),
-	},
+	options: {},
 };
 
-const ignore = () => undefined;
-
-type Mutate = (sent: Sent) => Promise<unknown>;
-
-type Sender = (
-	mutation: Mutation,
-	given: unknown,
-	mutate?: Mutate,
-) => Promise<unknown>;
-
-function passing(
-	client: QueryClient,
-	mutation: Mutation,
-): { run: Mutate; done: () => void } {
-	const observer = new MutationObserver(
-		client,
-		mutation.options as MutationObserverOptions<unknown, Error, Sent>,
-	);
-	return {
-		run: (sent) => observer.mutate(sent),
-		done: () => observer.reset(),
-	};
-}
-
-function targetsOf(
-	meta: Partial<WritesMeta> | undefined,
-	scope: string | null,
-	input: unknown,
-): string[] {
-	const id = scope
-		? (input as Record<string, unknown> | undefined)?.[scope]
-		: undefined;
-	return (meta?.writes ?? []).map((entity) =>
-		hashKey([scope, id ?? null, entity]),
-	);
-}
-
-function recordOf(
-	meta: Partial<WritesMeta> | undefined,
-	scope: string | null,
-	input: unknown,
-): string | null {
-	const [target] = Object.entries(meta?.records ?? {});
-	if (!target) return null;
-	const fields = input as Record<string, unknown> | undefined;
-	return hashKey([
-		scope,
-		scope ? (fields?.[scope] ?? null) : null,
-		target[0],
-		fields?.[target[1]] ?? null,
-	]);
-}
-
-function sender(client: QueryClient): Sender {
-	const open = new Map<string, string>();
-	const after = createLanes();
-	const carry = createCarries();
-	return async (mutation, given, mutate) => {
-		const scope = SCHEMA[mutation.path]?.scope ?? null;
-		const meta = (mutation.options as { meta?: Partial<WritesMeta> }).meta;
-		const input = mergeScope(
-			meta?.ids ?? NO_SCOPE,
-			given,
-			mutation.path,
-			scope,
-		);
-		const field = SCHEMA[mutation.path]?.revisionField ?? null;
-		const record = field === null ? null : recordOf(meta, scope, input);
-		return after(targetsOf(meta, scope, input), async () => {
-			const hash = hashKey([mutation.path, input]);
-			const submission = open.get(hash) ?? crypto.randomUUID();
-			open.set(hash, submission);
-			const { run, done } = mutate
-				? { run: mutate, done: ignore }
-				: passing(client, mutation);
-			const { input: sent, revised } = carry(record, field, input);
-			try {
-				const output = await run({ input: sent, submission, revised });
-				open.delete(hash);
-				return output;
-			} catch (error) {
-				if (!mayHaveApplied(error)) open.delete(hash);
-				throw error;
-			} finally {
-				done();
-			}
-		});
-	};
+function useCaller(
+	callers: Callers,
+	scope: { key: string; id: unknown } | null,
+): Caller {
+	const now = () => callers.of(scope);
+	return useSyncExternalStore(callers.subscribe, now, now);
 }
 
 function useSend<I, O>(
-	send: Sender,
+	callers: Callers,
+	commands: Commands,
 	given: Mutation | undefined,
 	how: SendHow = {},
 ): Sending<I, O> {
-	const cache = useQueryClient().getMutationCache();
+	const { generation } = useCaller(callers, null);
 	const hook = useId();
 	const mutation = given ?? NO_MUTATION;
-	const key = how.key ?? null;
-	const mutationKey = useMemo(
-		() => ["slotform", "send", mutation.path, hook, key],
-		[mutation.path, hook, key],
+	const { path } = mutation;
+	const { key = null, urgent } = how;
+	const [slots] = useState(
+		() => new Map<string, { sent: Query<O>; slot: Slot }>(),
 	);
-	const { mutateAsync } = useMutation({
-		...(mutation.options as UseMutationOptions<O, Error, Sent>),
-		mutationKey,
-	});
-	const submit = useCallback(
-		(input: I) => send(mutation, input, mutateAsync) as Promise<O>,
-		[send, mutation, mutateAsync],
-	);
-	const latest = useRef(submit);
-	useEffect(() => {
-		latest.current = submit;
-	});
-	const once = how.once === true && key !== null;
-	const sent = useMemo(() => {
-		const read: Query<O> = sendRead<O>({
-			queryKey: mutationKey,
-			once,
-			resend: () =>
-				latest.current(
-					(latestSend(cache, read)?.state.variables as Sent | undefined)
-						?.input as I,
-				),
-		});
-		return read;
-	}, [cache, mutationKey, once]);
-	useEffect(() => {
-		if (once && !latestSend(cache, sent)) {
-			latest.current(undefined as I).catch(ignore);
-		}
+	const queryKey = ["slotform", "send", generation, path, hook, key];
+	const hash = hashKey(queryKey);
+	let held = slots.get(hash);
+	if (held === undefined) {
+		const slot: Slot = { current: undefined };
+		held = { slot, sent: sendRead<O>(queryKey, slot) };
+		slots.set(hash, held);
+	}
+	const { sent, slot } = held;
+	const latest = useRef(mutation);
+	useLayoutEffect(() => {
+		latest.current = mutation;
 	});
 	return useMemo(
-		() => Object.assign((input: I) => submit(input), { sent }),
-		[submit, sent],
+		() =>
+			Object.assign(
+				async (input: I): Promise<O> => {
+					guardDecision(path);
+					return commands.send(
+						latest.current,
+						input,
+						{ urgent },
+						slot,
+					) as Promise<O>;
+				},
+				{ sent },
+			),
+		[commands, path, slot, sent, urgent],
 	);
 }
 
@@ -388,7 +273,7 @@ function useSends(
 	const snapshot = () => {
 		if (!observed.some((o) => o.read.kind === "send")) return NO_SENDS;
 		const next = observed.map((o) =>
-			o.read.kind === "send" ? sendAnswer(cache, o.read) : undefined,
+			o.read.kind === "send" ? sendAnswer(o.read) : undefined,
 		);
 		const was = last.current;
 		if (was?.length === next.length && was.every((a, at) => a === next[at])) {
@@ -426,11 +311,33 @@ function useAnswers<R>(
 	});
 }
 
-function readPort(client: QueryClient): ReadPort {
-	const send = sender(client);
+function readPort(
+	client: QueryClient,
+	callers: Callers,
+	commands: Commands,
+): ReadPort {
 	return {
-		send,
+		useCaller: (scope) => useCaller(callers, scope),
+		generation: (scope) => callers.of(scope).generation,
+		review: commands.review,
+		send: commands.send,
+		start(mutation, input, how) {
+			const slot: Slot = { current: undefined };
+			const sent = sendRead<unknown>(
+				["slotform", "send", mutation.path, crypto.randomUUID()],
+				slot,
+			);
+			commands.send(mutation, input, how, slot).catch(() => undefined);
+			return sent;
+		},
+		submissionOf: commands.submissionOf,
+		check: commands.check,
 		outcome,
+		ask: <T,>(read: Query<T>) =>
+			client.fetchQuery({
+				...queryOptionsOf(read),
+				staleTime: 0,
+			}) as Promise<T>,
 		useReads(observed, combine) {
 			return useAnswers(client, observed, combine);
 		},
@@ -467,7 +374,7 @@ function readPort(client: QueryClient): ReadPort {
 			};
 		},
 		useSend(mutation, how) {
-			return useSend(send, mutation, how);
+			return useSend(callers, commands, mutation, how);
 		},
 		useOnline() {
 			return useSyncExternalStore(subscribeOnline, isOnline, isOnline);
@@ -479,14 +386,14 @@ function readPort(client: QueryClient): ReadPort {
 			);
 		},
 		retry(read) {
-			if (read.kind === "send") return resend(read);
+			if (read.kind === "send") return Promise.resolve();
 			return client.refetchQueries({
 				queryKey: read.options.queryKey,
 				exact: true,
 			});
 		},
-		ensurePages(read, pages) {
-			return ensurePages(client, read, pages);
+		ensurePages(read, pages, again) {
+			return ensurePages(client, read, pages, again);
 		},
 		extend(read) {
 			return extendWindow(client, read);
@@ -494,8 +401,8 @@ function readPort(client: QueryClient): ReadPort {
 		reconciled(reads, since) {
 			return whenReconciled(client.getQueryCache(), reads, since);
 		},
-		act(onAct) {
-			return heldAct(client.getMutationCache(), onAct);
+		act(onAct, how) {
+			return heldAct(client.getMutationCache(), onAct, how);
 		},
 		carry(children) {
 			return (
@@ -524,18 +431,53 @@ function readPort(client: QueryClient): ReadPort {
 export interface QueryProviderProps {
 	client?: QueryClient;
 	listen?: QueryListeners;
+	/** Answers what became of a submission from the app's own record of it: an act whose outcome is unknown then offers Check. */
+	status?: SubmissionStatus;
 	children: ReactNode;
 }
 
+const HERE: Destination = Object.freeze({
+	installation: globalThis.location?.origin ?? "",
+	origin: globalThis.location?.origin ?? "",
+});
+
 export function QueryProvider(props: QueryProviderProps) {
+	const destination = use(DestinationContext) ?? HERE;
+	const { installation, origin } = destination;
+	return (
+		<Bound
+			key={hashKey([installation, origin])}
+			{...props}
+			destination={destination}
+		>
+			{props.children}
+		</Bound>
+	);
+}
+
+function Bound(props: QueryProviderProps & { destination: Destination }) {
 	const [client] = useState(() => props.client ?? createQueryClient());
-	const [port] = useState(() => readPort(client));
+	const status = useRef(props.status);
+	useLayoutEffect(() => {
+		status.current = props.status;
+	});
+	const [{ callers, commands, port }] = useState(() => {
+		const callers = createCallers(client, props.destination);
+		const commands = createCommands(
+			client,
+			callers,
+			SCHEMA,
+			() => status.current,
+		);
+		return { callers, commands, port: readPort(client, callers, commands) };
+	});
 	const { listen } = props;
+	useLayoutEffect(() => callers.watch(), [callers]);
+	useLayoutEffect(() => commands.watch(), [commands]);
 	useEffect(() => (listen ? listenQueries(listen) : undefined), [listen]);
 	useEffect(() => watchUnheld(client.getQueryCache()), [client]);
 	useEffect(() => watchActs(client.getMutationCache()), [client]);
 	useEffect(() => forgetObserved(client), [client]);
-	useEffect(() => retireOnCallerChange(client), [client]);
 	return (
 		<QueryClientProvider client={client}>
 			<PortProvider port={port}>{props.children}</PortProvider>

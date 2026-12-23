@@ -79,6 +79,22 @@ function gapOf(box: HTMLElement, horizontal: boolean): number {
 	return Number.parseFloat(horizontal ? style.columnGap : style.rowGap) || 0;
 }
 
+function placeOf(
+	at: { index: number; key: Key } | undefined,
+	keyOf: (index: number) => Key,
+	count: number,
+): number | undefined {
+	if (!at) return undefined;
+	for (let away = 0; away < count; away++) {
+		for (const index of [at.index - away, at.index + away])
+			if (index >= 0 && index < count && keyOf(index) === at.key) {
+				at.index = index;
+				return index;
+			}
+	}
+	return undefined;
+}
+
 /** The rows of a long collection, drawn only near the scroller's view: TanStack Virtual places and ranges them, the mounted rows stand in the host's box between spacers that hold the room of the rest. An `opening` row is held at its offset while rows around it settle, until a scroll lands where the window did not put it. */
 export function Window({
 	count,
@@ -99,7 +115,9 @@ export function Window({
 		width: scroller?.clientWidth ?? window.innerWidth,
 		height: scroller?.clientHeight ?? window.innerHeight,
 	};
-	const focused = useRef<number>(undefined);
+	const focused = useRef<{ index: number; key: Key }>(undefined);
+	const keys = useRef(keyOf);
+	keys.current = keyOf;
 	const [shape, setShape] = useState<{ gap: number; size: number }>();
 	const { gap, size } = shape ?? { gap: 0, size: estimate() };
 	const applied = useRef(0);
@@ -112,7 +130,10 @@ export function Window({
 	};
 	const extract = useCallback(
 		(range: Parameters<typeof ranged>[0]) =>
-			ranged(range, [focused.current, keep]),
+			ranged(range, [
+				placeOf(focused.current, keys.current, range.count),
+				keep,
+			]),
 		[keep],
 	);
 	const virtualizer = useVirtualizer<HTMLElement, Element>({
@@ -201,13 +222,14 @@ export function Window({
 		drawn.current = entries;
 	});
 
+	const range = on
+		? entries.flatMap((entry) => ("row" in entry ? [entry.row] : [])).join()
+		: undefined;
 	useLayoutEffect(() => {
-		onRange?.(
-			on
-				? entries.flatMap((entry) => ("row" in entry ? [entry.row] : []))
-				: Array.from({ length: count }, (_, i) => i),
-		);
-	});
+		if (range === undefined)
+			onRange?.(Array.from({ length: count }, (_, i) => i));
+		else onRange?.(range === "" ? [] : range.split(",").map(Number));
+	}, [range, count, onRange]);
 
 	useLayoutEffect(() => sync.current?.());
 
@@ -320,7 +342,10 @@ export function Window({
 				node.contains(target),
 			);
 			const entry = drawn.current[at];
-			focused.current = entry && "row" in entry ? entry.row : undefined;
+			focused.current =
+				entry && "row" in entry
+					? { index: entry.row, key: keys.current(entry.row) }
+					: undefined;
 		};
 		const blur = (event: FocusEvent) => {
 			const to =

@@ -31,6 +31,10 @@ opens from an act holds no `useState(false)` flag in the screen. It takes nothin
 stands (a heading level, a Pane, a disabled field), and the act's host closing or leaving (a menu, a
 row) leaves it open; while it leaves it stays mounted, its state kept.
 
+A sheet is one task whether it is docked or modal: crossing from one to the other keeps its edits,
+its confirmation, its pending work and its failure. A held sheet given another record under edits asks
+as a form does ([forms](./forms.md#the-record-a-form-edits)); one with no `form` names its `subject`.
+
 ## A sheet closes
 
 A sheet closes when:

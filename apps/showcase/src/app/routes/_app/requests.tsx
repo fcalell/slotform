@@ -1,10 +1,10 @@
-import { useMutation } from "@slotform/query/tanstack-query";
+import { useMutation, useQuery } from "@slotform/query/tanstack-query";
 import { ActionBar } from "@slotform/react-ui/components/action-bar";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Table } from "@slotform/react-ui/components/table";
 import { Toolbar } from "@slotform/react-ui/components/toolbar";
 import type { Picked, TableColumn } from "@slotform/ui-core/descriptors";
-import { useWindow } from "@slotform/ui-core/react/read";
+import { pickedCount, selectionOf } from "@slotform/ui-core/list-state";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import type { AppRouter } from "../../../../.slotform/worker";
@@ -69,25 +69,21 @@ function Requests() {
 	const remove = useMutation(api.requests.remove.mutation());
 	const query: Filter = q ? { q } : {};
 	const requests = api.requests.list.query(query);
-	const view = useWindow(requests);
-	const total = view?.total ?? 0;
-	const count =
-		"ids" in picked
-			? picked.ids.length
-			: Math.max(0, total - picked.except.length);
+	const { data: removable } = useQuery(api.requests.removable.query(query));
+	const count = pickedCount(picked);
 	return (
 		<Pane
 			foot={
 				<ActionBar
 					chosen={{
 						count,
-						of: total,
+						of: removable?.count,
 						members: picked,
 						noun: "requests",
 						onAll: (all) =>
 							setPicked(
-								all && view
-									? { query, except: [], membership: view.membership }
+								all && removable
+									? { query, except: [], ...removable }
 									: { ids: [] },
 							),
 					}}
@@ -102,7 +98,7 @@ function Requests() {
 								sentence: "Their logs go with them.",
 							},
 							onAct: async () => {
-								await remove({ requests: picked });
+								await remove({ requests: selectionOf(picked) });
 								setPicked({ ids: [] });
 							},
 							done: "Requests deleted",
@@ -116,7 +112,11 @@ function Requests() {
 				columns={COLUMNS}
 				items={requests}
 				row={ROW}
-				choose={{ picked, onPick: setPicked }}
+				choose={{
+					picked,
+					onPick: setPicked,
+					all: api.requests.removable.query,
+				}}
 				empty={
 					q
 						? {

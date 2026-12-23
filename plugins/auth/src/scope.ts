@@ -1,25 +1,23 @@
 import type { BaseContext } from "@slotform/api/runtime";
+import type { Column, InferSelectModel, SQL, Table } from "@slotform/db/orm";
 import type {
-	InferSelectModel,
-	SQL,
-	SQLiteColumn,
-	SQLiteTable,
-} from "@slotform/db/orm";
-import {
-	type member,
+	member,
 	organization as organizationTable,
 } from "./schema/organization.ts";
 
-type ScopeTable = SQLiteTable & { id: SQLiteColumn };
+type ScopeTable = Table & { id: Column };
+
+type Slug = Column | "slug";
 
 export interface Scope<
 	TName extends string = string,
 	TContext = unknown,
-	TSlug extends SQLiteColumn | null = SQLiteColumn | null,
+	TSlug extends Slug | null = Slug | null,
 > {
 	readonly name: TName;
-	readonly table: ScopeTable;
-	readonly parent: readonly [Scope, SQLiteColumn] | null;
+	/** The scope's table; null for the organization, whose table is auth's own in the database the app runs on. */
+	readonly table: ScopeTable | null;
+	readonly parent: readonly [Scope, Column] | null;
 	readonly slug: TSlug;
 	readonly where: ((member: MemberRow) => SQL) | null;
 	readonly __context?: TContext;
@@ -33,12 +31,12 @@ export type MemberRow = InferSelectModel<typeof member>;
 export const organization: Scope<
 	"organization",
 	{ organization: OrganizationRow; member: MemberRow },
-	SQLiteColumn
+	"slug"
 > = {
 	name: "organization",
-	table: organizationTable,
+	table: null,
 	parent: null,
-	slug: organizationTable.slug,
+	slug: "slug",
 	where: null,
 };
 
@@ -81,17 +79,17 @@ export function defineScope<
 	const TName extends string,
 	TTable extends ScopeTable,
 	TParent extends Scope,
-	const TSlug extends SQLiteColumn | undefined = undefined,
+	const TSlug extends Column | undefined = undefined,
 >(def: {
 	name: TName;
 	table: TTable;
-	parent: readonly [TParent, SQLiteColumn];
+	parent: readonly [TParent, Column];
 	slug?: TSlug;
 	where?: (member: MemberRow) => SQL;
 }): Scope<
 	TName,
 	ScopeContext<TParent> & { [K in TName]: InferSelectModel<TTable> },
-	TSlug extends SQLiteColumn ? TSlug : null
+	TSlug extends Column ? TSlug : null
 > {
 	if (RESERVED.has(def.name)) {
 		throw new Error(
@@ -112,7 +110,7 @@ export function defineScope<
 		name: def.name,
 		table: def.table,
 		parent: def.parent,
-		slug: (def.slug ?? null) as TSlug extends SQLiteColumn ? TSlug : null,
+		slug: (def.slug ?? null) as TSlug extends Column ? TSlug : null,
 		where: def.where ?? null,
 	};
 }

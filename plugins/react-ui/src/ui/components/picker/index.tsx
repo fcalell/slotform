@@ -53,8 +53,7 @@ export interface PickSeveralProps<V extends string | null = string>
 
 /** A Picker of one option or of several, `V` the option value type. */
 export type PickerProps<V extends string | null = string> =
-	| PickOneProps<V>
-	| PickSeveralProps<V>;
+	PickOneProps<V> | PickSeveralProps<V>;
 
 /** A pick in its field, the label over its trigger, the field hosting its draft. Outside the package's exports. */
 export function PickerField<V extends string | null = string>({

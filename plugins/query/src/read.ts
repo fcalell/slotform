@@ -22,17 +22,15 @@ import type {
 	UseInfiniteQueryOptions,
 	UseQueryOptions,
 } from "@tanstack/react-query";
-import {
-	hashKey,
-	onlineManager,
-	skipToken,
-	experimental_streamedQuery as streamedQuery,
-} from "@tanstack/react-query";
+import { hashKey, onlineManager, skipToken } from "@tanstack/react-query";
 import { retries } from "./acts.ts";
 
 const WINDOW_PAGES = 24;
 const PAGE_REQUESTS = 2;
-const RETRY_AFTER = 2000;
+const STREAM_CHUNKS = 10_000;
+const STREAM_BYTES = 4 * 1024 * 1024;
+const STREAM_EVERY = 50;
+const STREAM_WAITING = 64 * 1024;
 
 const idOf = (row: unknown): unknown =>
 	typeof row === "object" && row !== null ? Reflect.get(row, "id") : undefined;
@@ -76,7 +74,7 @@ interface Loads {
 	generation: number;
 	controller: AbortController;
 	running: Map<number, Promise<void>>;
-	failedAt: Map<number, number>;
+	failed: Set<number>;
 	active: number;
 	queue: (() => void)[];
 	wanted: ReadonlySet<number>;
@@ -108,7 +106,7 @@ function loadsOf(client: QueryClient, hash: string, generation: number): Loads {
 		generation,
 		controller: new AbortController(),
 		running: new Map(),
-		failedAt: new Map(),
+		failed: new Set(),
 		active: 0,
 		queue: [],
 		wanted: new Set(),
@@ -123,7 +121,9 @@ function retire(client: QueryClient, hash: string): void {
 	all?.delete(hash);
 }
 
-type Want = { pages: readonly number[]; extend: false } | { extend: true };
+type Want =
+	| { pages: readonly number[]; again: boolean; extend: false }
+	| { extend: true };
 
 function ask(
 	client: QueryClient,
@@ -137,7 +137,12 @@ function ask(
 	const pages = want.extend ? [state.reach] : want.pages;
 	const shown = want.extend ? state.visible : want.pages;
 	const loads = loadsOf(client, read.key, state.generation);
-	if (!want.extend) loads.wanted = new Set(want.pages);
+	if (want.extend) loads.failed.delete(state.reach);
+	else {
+		loads.wanted = new Set(want.pages);
+		for (const at of loads.failed)
+			if (want.again || !loads.wanted.has(at)) loads.failed.delete(at);
+	}
 	const still = (at: number) => want.extend || loads.wanted.has(at);
 	const land = (at: number, rows: readonly unknown[]) => {
 		const now = client.getQueryData<WindowState>(queryKey);
@@ -160,7 +165,7 @@ function ask(
 				}
 				const running = loads.running.get(at);
 				if (running) return running;
-				if (Date.now() - (loads.failedAt.get(at) ?? 0) < RETRY_AFTER) {
+				if (loads.failed.has(at)) {
 					return Promise.reject(new Error(`Page ${at} failed`));
 				}
 				const { signal } = loads.controller;
@@ -175,13 +180,11 @@ function ask(
 					})
 					.then((answer) => {
 						if (!answer) return;
-						loads.failedAt.delete(at);
 						if (signal.aborted) return;
 						const now = client.getQueryData<WindowState>(queryKey);
 						if (!now || now.generation !== state.generation) return;
 						if (
 							answer.total !== now.total ||
-							answer.membership !== now.membership ||
 							answer.offset !== at * now.size ||
 							overlaps(now.pages, at, answer.data)
 						) {
@@ -192,7 +195,7 @@ function ask(
 					})
 					.catch((error: unknown) => {
 						if (signal.aborted) return;
-						loads.failedAt.set(at, Date.now());
+						loads.failed.add(at);
 						throw error;
 					})
 					.finally(() => loads.running.delete(at));
@@ -202,13 +205,14 @@ function ask(
 	).then(() => undefined);
 }
 
-/** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer, at most two at a time per read: a page still waiting for its turn when the scroller has moved past it is never asked, and a page that lands after the answer was replaced is dropped. */
+/** Loads the pages of a window read a scroller shows that are not loaded, each once whoever asks, into the read's current answer, at most two at a time per read: a page still waiting for its turn when the scroller has moved past it is never asked, and a page that lands after the answer was replaced is dropped. A page that failed is asked again once the scroller leaves it and comes back, or `again` (its Retry). */
 export function ensurePages(
 	client: QueryClient,
 	read: Query<unknown>,
 	pages: readonly number[],
+	again = false,
 ): Promise<void> {
-	return ask(client, read, { pages, extend: false });
+	return ask(client, read, { pages, again, extend: false });
 }
 
 /** Loads the page past a window read's reach and moves the reach over it, keeping every page below. */
@@ -320,7 +324,11 @@ export function read<T, E = unknown, Q = unknown>(
 			kind,
 			missing: how.missing ?? isMissing,
 		});
-	if (kind === "pages") return bound(options);
+	if (kind === "pages")
+		return bound({
+			...options,
+			queryFn: currentAnswer(options.queryFn as QueryFunction),
+		});
 	const queryFn = options.queryFn;
 	if (kind === "stream") {
 		const runs = stoppable(queryFn);
@@ -333,10 +341,120 @@ export function read<T, E = unknown, Q = unknown>(
 			{ stop: runs.stop },
 		);
 	}
-	return bound(options);
+	return bound({ ...options, queryFn: currentAnswer(queryFn) });
 }
 
-/** A stream read whose value folds the chunks of `stream` from `initialValue` through `reducer`, written to its query as each arrives; `skipToken` leaves it idle. `onDone` gets the whole value when the stream ends on its own, never after `stop` or a cancel. An operation that streams is read through `api` instead, which builds this read. */
+const affected = new WeakMap<CachedQuery, number>();
+
+/** Notes that a write or a live change reached what the queries read: a first answer asked before it is not taken. */
+export function noteAffected(queries: readonly CachedQuery[]): void {
+	for (const query of queries)
+		affected.set(query, (affected.get(query) ?? 0) + 1);
+}
+
+function currentAnswer<T>(
+	queryFn: QueryFunction<T, QueryKey> | SkipToken | undefined,
+): QueryFunction<T, QueryKey> | SkipToken | undefined {
+	if (typeof queryFn !== "function") return queryFn;
+	return async (context) => {
+		const query = context.client
+			.getQueryCache()
+			.find({ queryKey: context.queryKey, exact: true });
+		for (;;) {
+			const at = query && affected.get(query);
+			const answer = await queryFn(context);
+			if (
+				query === undefined ||
+				query.state.data !== undefined ||
+				affected.get(query) === at
+			)
+				return answer;
+		}
+	};
+}
+
+const sizes = new WeakMap<object, number>();
+
+function sizeOf(chunk: unknown): number {
+	if (typeof chunk === "string") return chunk.length;
+	if (typeof chunk !== "object" || chunk === null) return 8;
+	const known = sizes.get(chunk);
+	if (known !== undefined) return known;
+	const size = JSON.stringify(chunk)?.length ?? 0;
+	sizes.set(chunk, size);
+	return size;
+}
+
+/** The chunks a stream answered with, the latest `STREAM_CHUNKS` of them within `STREAM_BYTES`: the oldest go first. */
+export function latestChunks(
+	held: readonly unknown[],
+	arrived: readonly unknown[],
+): readonly unknown[] {
+	const all = [...held, ...arrived].slice(-STREAM_CHUNKS);
+	let bytes = 0;
+	let from = all.length;
+	while (from > 0) {
+		bytes += sizeOf(all[from - 1]);
+		if (bytes > STREAM_BYTES && from < all.length) break;
+		from--;
+	}
+	return from === 0 ? all : all.slice(from);
+}
+
+type StreamSource<C> = (
+	signal: AbortSignal,
+	again: () => void,
+) => AsyncIterable<C> | Promise<AsyncIterable<C>>;
+
+async function streamed<C, T>(
+	context: QueryFunctionContext<QueryKey>,
+	open: StreamSource<C>,
+	reducer: (value: T, chunks: readonly C[]) => T,
+	initialValue: T,
+): Promise<T> {
+	const { client, queryKey, signal } = context;
+	const query = client.getQueryCache().find({ queryKey, exact: true });
+	if (query && query.state.data !== undefined)
+		query.setState({ status: "pending", data: undefined, error: null });
+	let value = initialValue;
+	let waiting: C[] = [];
+	let bytes = 0;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const land = () => {
+		clearTimeout(timer);
+		timer = undefined;
+		if (waiting.length === 0) return;
+		value = reducer(value, waiting);
+		waiting = [];
+		bytes = 0;
+		if (!signal.aborted) client.setQueryData(queryKey, value);
+	};
+	const again = () => {
+		value = initialValue;
+		waiting = [];
+		bytes = 0;
+	};
+	try {
+		for await (const chunk of await open(signal, again)) {
+			if (signal.aborted) break;
+			waiting.push(chunk);
+			bytes += sizeOf(chunk);
+			if (bytes >= STREAM_WAITING) land();
+			else timer ??= setTimeout(land, STREAM_EVERY);
+		}
+	} catch (error) {
+		if (!signal.aborted) {
+			land();
+			throw error;
+		}
+	} finally {
+		clearTimeout(timer);
+	}
+	land();
+	return value;
+}
+
+/** A stream read whose value folds the chunks of `stream` from `initialValue` through `reducer`, which takes the chunks that arrived since it last ran and bounds what it keeps; `skipToken` leaves it idle. A `stream` that starts over calls `again` first, which drops what was folded. `onDone` is called when the stream ends on its own, never after `stop` or a cancel. An operation that streams is read through `api` instead, which builds this read. */
 export function streamRead<C, T>({
 	queryKey,
 	stream,
@@ -346,32 +464,27 @@ export function streamRead<C, T>({
 	meta,
 }: {
 	queryKey: QueryKey;
-	stream:
-		| ((signal: AbortSignal) => AsyncIterable<C> | Promise<AsyncIterable<C>>)
-		| SkipToken;
-	reducer: (value: T, chunk: C) => T;
+	stream: StreamSource<C> | SkipToken;
+	reducer: (value: T, chunks: readonly C[]) => T;
 	initialValue: T;
-	onDone?: (value: T) => void;
+	onDone?: () => void;
 	meta?: UseQueryOptions<T>["meta"];
 }): StreamRead<T> {
-	const streamed =
-		stream === skipToken
-			? skipToken
-			: streamedQuery<C, T>({
-					streamFn: ({ signal }) => stream(signal),
-					reducer,
-					initialValue,
-				});
 	return read<T>(
 		{
 			queryKey,
 			...(meta && { meta }),
 			queryFn:
-				streamed === skipToken
+				typeof stream !== "function"
 					? skipToken
 					: async (context) => {
-							const value = await streamed(context);
-							if (!context.signal.aborted) onDone?.(value);
+							const value = await streamed(
+								context,
+								stream,
+								reducer,
+								initialValue,
+							);
+							if (!context.signal.aborted) onDone?.();
 							return value;
 						},
 			staleTime: Number.POSITIVE_INFINITY,
@@ -448,7 +561,6 @@ export function windowRead(
 							const p = rest[at] as number;
 							if (
 								answer.total !== first.total ||
-								answer.membership !== first.membership ||
 								overlaps(pages, p, answer.data)
 							) {
 								throw new Error("The list changed while it loaded.");
@@ -457,7 +569,6 @@ export function windowRead(
 						});
 						return {
 							total: first.total,
-							membership: first.membership,
 							size,
 							pages,
 							reach: Math.max(reach, 1),

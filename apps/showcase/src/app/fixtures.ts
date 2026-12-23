@@ -1,4 +1,3 @@
-import { membership } from "@slotform/api/lib/membership";
 import { refuse } from "@slotform/api/operation";
 import { defineFixtures } from "@slotform/screens/fixtures";
 import type { AppRouter } from "../../.slotform/worker";
@@ -222,6 +221,11 @@ Node 18 leaves the build images on Oct 12, so the first keeps working longer.`,
 	},
 ];
 
+const snapshotOf = (ids: readonly string[]) => ids.join();
+
+const served = (q: string | undefined) => (row: { path: string }) =>
+	q === undefined || row.path.includes(q);
+
 export default defineFixtures<AppRouter>(
 	{
 		deploys: {
@@ -242,9 +246,9 @@ export default defineFixtures<AppRouter>(
 			log: ({ id }) => found(CHANGES[id]).log,
 			start: ({ branch }) => ({ ...found(DEPLOYS[0]), id: "d9", branch }),
 			remove: () => null,
-			previews: async () => {
+			previews: () => {
 				const ids = previewIds();
-				return { count: ids.length, membership: await membership(ids) };
+				return { count: ids.length, snapshot: snapshotOf(ids) };
 			},
 			removePreviews: () => ({
 				applied: previewIds(),
@@ -253,15 +257,19 @@ export default defineFixtures<AppRouter>(
 			}),
 		},
 		requests: {
-			list: async ({ q, offset = 0, limit = 20, sort }) => {
-				const rows = requestsBy(sort);
-				const matching = q ? rows.filter((row) => row.path.includes(q)) : rows;
+			list: ({ q, offset = 0, limit = 20, sort }) => {
+				const matching = requestsBy(sort).filter(served(q));
 				return {
 					data: matching.slice(offset, offset + limit),
 					total: matching.length,
-					membership: await membership(matching.map((row) => row.id)),
 					offset,
 				};
+			},
+			removable: ({ q }) => {
+				const ids = requestsBy(undefined)
+					.filter(served(q))
+					.map((row) => row.id);
+				return { count: ids.length, snapshot: snapshotOf(ids) };
 			},
 			remove: () => null,
 		},
@@ -332,14 +340,10 @@ export default defineFixtures<AppRouter>(
 		},
 		projects: { list: ({ stage }) => STAGES[stage] },
 		keys: {
-			preview: ({ name, scope, tokenLength }) => [
+			preview: ({ name, scope }) => [
 				{ label: "Endpoint", value: "POST /v1/keys" },
 				{ label: "Name", value: name || "Not set" },
 				{ label: "Scope", value: scope ?? "read" },
-				{
-					label: "Token",
-					value: tokenLength ? `${tokenLength} characters, masked` : "Not set",
-				},
 			],
 			create: () => null,
 		},

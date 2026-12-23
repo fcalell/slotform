@@ -1,8 +1,8 @@
 import { mutation, query } from "virtual:slotform-operations";
+import { refuse } from "@slotform/api/operation";
 import { z } from "@slotform/api/schema";
 import { organization } from "@slotform/auth/scope";
-import { plan } from "../../schema/index.ts";
-import { planOf } from "../plan.ts";
+import { changePlan, planOf, planVersion } from "../plan.ts";
 
 const day = z.object({
 	day: z.string(),
@@ -88,19 +88,19 @@ export const usage = {
 		records: { plan: "organizationId" },
 		revisionField: "version",
 	})
-		.input(z.object({ version: z.string() }))
-		.run(async ({ input, context }) => {
-			const version = String(Number(input.version) + 1);
-			await context.db
-				.insert(plan)
-				.values({
-					organizationId: input.organizationId,
-					name: "business",
-					version,
-				})
-				.onConflictDoUpdate({
-					target: plan.organizationId,
-					set: { name: "business", version },
+		.input(z.object({ version: planVersion }))
+		.run(async ({ input, context, committed }) => {
+			const version = await changePlan(
+				context.db,
+				input.organizationId,
+				input.version,
+				{ name: "business" },
+			);
+			if (version === null) {
+				throw refuse("The plan changed since you read it. Review it again.", {
+					reason: "conflict",
 				});
+			}
+			return committed(null, version);
 		}),
 };

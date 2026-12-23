@@ -25,9 +25,8 @@ How to build an app on Slotform lives in `guide/`, and each plugin ships its own
 | `@slotform/cli/css` | CSS escape and validation primitives: `cssString`, `cssUrl`, `cssIdent`, `isCssIdent`, `cssVarName`, `cssTokenValue`, `cssSupportsExpression`, `isCssSupportsExpression`. The shared render boundary both UI plugins wrap with their own label |
 | `@slotform/cli/specs` | Spec types: `GeneratedFile`, `ProcessSpec`, `WatcherSpec`, `BuildStep`, `DeployStep`, `DeployTarget`, `DeployCheck`, `DeployPlan`, `PromptSpec`, `DevSetupTask` |
 | `@slotform/cli/ast` | TS, TOML and HTML spec types, their printers, `literalToProps` and `dedupeImports` |
-| `@slotform/cli/write-artifact` | `writeArtifact`, the atomic, skip-unchanged write `generate` uses |
 | `@slotform/cli/project` | `resolveProject()`: the configured plugins in order, their requirements and versions checked, and the graph built with the CLI's own contributions |
-| `@slotform/cli/outputs` | The ledger of generated files: `planOutputs()`, `publishOutputs()`, `writeOutput()`, `readLedger()` |
+| `@slotform/cli/outputs` | The generated files as one completed generation: `completedGeneration()` and `generationSettled()` for whatever reads them, `writeOutput()` and `writeOutputGroup()` for a watcher that replaces some of them |
 | `@slotform/cli/runtime` | `RuntimePlugin<TName, TDeps, TProvides, TRoutes>` |
 | `@slotform/cli/errors` | `SlotformError` and its subclasses: `ConfigLoadError`, `ProjectError`, `CancelledError`, `StepFailedError`, `MissingPluginError` |
 | `@slotform/cli/compiled-source` | Internal: the React Compiler source filter the `react` and `expo` plugins share |

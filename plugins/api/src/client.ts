@@ -1,8 +1,15 @@
-import { createORPCClient } from "@orpc/client";
+import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { OperationDescriptor, Outcome } from "./operation.ts";
+import type {
+	OperationDescriptor,
+	Outcome,
+	StreamChunk,
+	StreamFrame,
+	StreamPosition,
+} from "./operation.ts";
 import type { CallContext, RouterClient } from "./types.ts";
 import {
+	SLOTFORM_RESUME_HEADER,
 	SLOTFORM_REVISION_HEADER,
 	SLOTFORM_SUBMISSION_HEADER,
 } from "./wire.ts";
@@ -24,6 +31,25 @@ export class OutcomeError extends Error {
 		);
 		this.name = "OutcomeError";
 		this.outcome = outcome;
+	}
+}
+
+/** Why a stream stopped short of its end: `cut`, the connection ended first; `gap`, chunks after `position` never arrived; `unresumable`, the server cannot continue the run asked for. */
+export type StreamBreak = "cut" | "gap" | "unresumable";
+
+/** What a stream's iterator, or the call that opens it, throws when the chunks read are not the whole run. A `cut` or a `gap` may continue with `context.resume: error.position` where the operation's descriptor is `resumable`; otherwise, and always when `unresumable`, drop the chunks held and open the stream again. */
+export class StreamBrokenError extends Error {
+	readonly reason: StreamBreak;
+	readonly position: StreamPosition;
+	constructor(
+		reason: StreamBreak,
+		position: StreamPosition,
+		options?: ErrorOptions,
+	) {
+		super(`The stream broke after chunk ${position.at}: ${reason}`, options);
+		this.name = "StreamBrokenError";
+		this.reason = reason;
+		this.position = position;
 	}
 }
 
@@ -77,31 +103,92 @@ function isOutcome(value: unknown): value is Outcome {
 	);
 }
 
+function toldBy(cause: unknown): Exclude<Outcome, { status: "done" }> | null {
+	if (!(cause instanceof ORPCError)) return null;
+	const body = (cause.data as { body?: unknown } | undefined)?.body;
+	return isOutcome(body) && body.status === "refused" ? body : null;
+}
+
+type Frames = AsyncIteratorObject<StreamFrame, unknown, void>;
+
+function stopped(frame: StreamFrame | undefined, position: StreamPosition) {
+	if (frame?.status === "refused" || frame?.status === "failed") {
+		return new OutcomeError(frame);
+	}
+	return frame?.status === "unresumable"
+		? new StreamBrokenError("unresumable", position)
+		: new OutcomeError({ status: "failed" });
+}
+
 async function* chunksOf(
-	frames: AsyncIteratorObject<unknown, unknown, void>,
-): AsyncGenerator<unknown, void, undefined> {
-	for await (const frame of frames) {
-		if (!isOutcome(frame)) throw new OutcomeError({ status: "failed" });
-		if (frame.status !== "done") throw new OutcomeError(frame);
-		yield frame.result;
+	frames: Frames,
+	from: StreamPosition,
+	signal: AbortSignal | undefined,
+): AsyncGenerator<StreamChunk, void, undefined> {
+	let position = from;
+	try {
+		while (true) {
+			let next: IteratorResult<StreamFrame, unknown>;
+			try {
+				next = await frames.next();
+			} catch (cause) {
+				if (signal?.aborted) throw cause;
+				throw new StreamBrokenError("cut", position, { cause });
+			}
+			if (next.done) {
+				if (signal?.aborted) return;
+				throw new StreamBrokenError("cut", position);
+			}
+			const frame = next.value;
+			if (frame.status !== "chunk" && frame.status !== "ended") {
+				throw stopped(frame, position);
+			}
+			const { run, at } = frame;
+			const due = position.at + (frame.status === "chunk" ? 1 : 0);
+			if (run !== position.run || at > due) {
+				throw new StreamBrokenError("gap", position);
+			}
+			if (frame.status === "ended") {
+				if (at === due) return;
+				throw new StreamBrokenError("gap", position);
+			}
+			if (at < due) continue;
+			position = { run, at };
+			yield frame;
+		}
+	} finally {
+		await frames.return?.();
 	}
 }
 
 async function opened(
-	frames: AsyncIteratorObject<unknown, unknown, void>,
-): Promise<AsyncGenerator<unknown, void, undefined>> {
-	const first = await frames.next();
-	const outcome: unknown = first.done ? undefined : first.value;
-	if (!isOutcome(outcome)) {
+	frames: Frames,
+	resume: StreamPosition | undefined,
+	signal: AbortSignal | undefined,
+): Promise<AsyncGenerator<StreamChunk, void, undefined>> {
+	const from = resume ?? { run: "", at: 0 };
+	try {
+		const first = await frames.next();
+		const frame = first.done ? undefined : first.value;
+		if (frame?.status !== "opened") throw stopped(frame, from);
+		const { run, at } = frame;
+		if (resume ? run !== resume.run || at !== resume.at : at !== 0) {
+			throw new StreamBrokenError("unresumable", from);
+		}
+		const chunks = chunksOf(frames, { run, at }, signal);
+		const finish = chunks.return.bind(chunks);
+		chunks.return = async (value) => {
+			await frames.return?.();
+			return finish(value);
+		};
+		return chunks;
+	} catch (error) {
 		await frames.return?.();
-		throw new OutcomeError({ status: "failed" });
+		throw error;
 	}
-	if (outcome.status === "done") return chunksOf(frames);
-	await frames.return?.();
-	throw new OutcomeError(outcome);
 }
 
-/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome; a mutation whose request got no answer throws `unknown`, since it may have applied. A stream's call resolves once the server opened it, with an iterator of its chunks that throws an `OutcomeError` when the stream ends on any outcome but `done`; aborting the call's signal or calling `return()` stops it. A mutation is sent under the submission id its call's `context.submission` names, so every retry of one logical submission carries the same id; a call that names none is its own submission. */
+/** A typed client over the app's RPC endpoint. A call resolves with the operation's result when it answers `done`, and throws an `OutcomeError` carrying any other outcome; a mutation whose request got no answer throws `unknown`, since it may have applied. A stream's call resolves once the server opened it, with an iterator of its chunks at their positions, each once and in order, that throws an `OutcomeError` when the stream ends in a refusal or a failure and a `StreamBrokenError` when it stops short; aborting the call's signal or calling `return()` stops it. A mutation is sent under the submission id its call's `context.submission` names, so every retry of one logical submission carries the same id; a call that names none is its own submission. */
 export function createClient<TRouter>(
 	config: ClientConfig,
 ): RouterClient<TRouter> {
@@ -132,19 +219,28 @@ export function createClient<TRouter>(
 								options.context.submission ?? crypto.randomUUID(),
 						}
 					: {}),
+				...(descriptor?.stream && options.context.resume
+					? {
+							[SLOTFORM_RESUME_HEADER]: `${options.context.resume.run}:${options.context.resume.at}`,
+						}
+					: {}),
 			};
 		},
 		interceptors: [
-			async ({ next, path, context }) => {
+			async ({ next, path, context, signal }) => {
 				const answer = await next().catch((cause: unknown) => {
+					const told = toldBy(cause);
+					if (told) throw new OutcomeError(told, { cause });
 					if (describe(path)?.kind !== "mutation") throw cause;
 					throw new OutcomeError({ status: "unknown" }, { cause });
 				});
 				if (describe(path)?.stream) {
-					return opened(answer as AsyncIteratorObject<unknown, unknown, void>);
+					return opened(answer as Frames, context.resume, signal);
 				}
 				if (!isOutcome(answer)) {
-					throw new OutcomeError({ status: "unknown" });
+					throw new OutcomeError({
+						status: describe(path)?.kind === "query" ? "failed" : "unknown",
+					});
 				}
 				if (answer.status === "done") {
 					if (answer.revision !== undefined) context.revised?.(answer.revision);

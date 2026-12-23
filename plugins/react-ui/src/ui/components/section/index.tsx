@@ -151,8 +151,7 @@ type Sheet<V extends string | null, Q> = SectionHeadProps & {
 
 /** A titled stretch of a page over its rows, or its parts. */
 export type SectionProps<V extends string | null = string, Q = unknown> =
-	| Parts
-	| Sheet<V, Q>;
+	Parts | Sheet<V, Q>;
 
 /** A heading (the heading size at 500) with its count in the meta ink, description, act and more act over its body; the title folds the body when `folded` is set, at the heading size folded or not. */
 export function Section<V extends string | null = string, Q = unknown>(

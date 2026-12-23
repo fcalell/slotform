@@ -81,11 +81,14 @@ export function droppedPackages(
 		...Object.keys(p.cli.dependencies),
 		...Object.keys(p.cli.devDependencies),
 	]);
+	const used = importedByApp(cwd);
+	const leaving = declared.filter(
+		(name) => !keptDeps.has(name) && !used.has(name),
+	);
 	const peers = droppedPeers(
 		appClosureManifests(cwd),
-		appClosureManifests(cwd, packages),
+		appClosureManifests(cwd, [...packages, ...leaving]),
 	);
-	const used = importedByApp(cwd);
 	const candidates = [...new Set([...declared, ...peers])].filter(
 		(name) => !keptDeps.has(name) && !keptPackages.has(name),
 	);
@@ -168,6 +171,7 @@ export async function remove(
 			);
 		}
 	}
+	const before = readFileSync(project.config, "utf8");
 	const source = formattedSource(
 		cwd,
 		project.config,
@@ -183,13 +187,18 @@ export async function remove(
 	const scaffolds = (await project.graph.entries(cliSlots.initScaffolds))
 		.filter((s) => removedNames.has(s.plugin))
 		.map((s) => s.value.target);
-	const { unplanned } = await planOutputs(
+	const { unplanned } = planOutputs(
 		project.root,
 		await artifactOutputs(after),
 		await reservedOutputs(after),
 	);
+	const late = new Set(
+		(await after.graph.entries(cliSlots.postWrite)).map((e) => e.plugin),
+	);
 	const inState = (state: LedgerOutput["state"]) =>
-		unplanned.filter((o) => o.state === state).map((o) => o.path);
+		unplanned
+			.filter((o) => o.state === state && !late.has(o.plugin))
+			.map((o) => o.path);
 	const deleted = inState("owned");
 	const edited = inState("edited");
 	note(
@@ -222,13 +231,15 @@ export async function remove(
 		`remove ${removed.map((p) => p.name).join(" ")}`,
 	);
 	try {
-		change.write(project.config, source);
+		change.write(project.config, source, before);
 		change.write(
 			join(cwd, "package.json"),
 			packageJsonText(patchedPackageJson(readPackageJson(cwd), { drop })),
 		);
-		change.install(installRoot(cwd, env), [join(cwd, "package.json")], () =>
-			installSlotform(cwd, env),
+		change.install(
+			installRoot(cwd, env),
+			[join(cwd, "package.json")],
+			(write) => installSlotform(cwd, env, write),
 		);
 		change.generate(() => regenerateFresh(configPath, cwd, env));
 		change.commit();

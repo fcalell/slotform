@@ -93,6 +93,7 @@ function GateForm<P extends Mutation>(props: { form: FormProps<P> }) {
 						after={form.after}
 						locked={form.locked}
 						commit={form.commit}
+						conflict={form.conflict}
 					>
 						{form.children}
 					</FormRows>

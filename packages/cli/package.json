@@ -58,10 +58,6 @@
 			"types": "./dist/lib/compiled-source.d.ts",
 			"default": "./dist/lib/compiled-source.js"
 		},
-		"./write-artifact": {
-			"types": "./dist/lib/write-artifact.d.ts",
-			"default": "./dist/lib/write-artifact.js"
-		},
 		"./outputs": {
 			"types": "./dist/lib/outputs.d.ts",
 			"default": "./dist/lib/outputs.js"
@@ -88,7 +84,7 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
-		"ts-morph": "^28.0.0",
+		"ts-morph": "^29.0.1",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
@@ -98,23 +94,23 @@
 	},
 	"dependencies": {
 		"@clack/prompts": "^1.9.0",
-		"magicast": "^0.5.5",
-		"node-html-parser": "^9.0.7",
+		"magicast": "^0.6.0",
+		"node-html-parser": "^9.0.22",
 		"picocolors": "^1.1.0",
 		"semver": "^7.8.6",
 		"slice-ansi": "^10.0.1",
 		"smol-toml": "^1.9.1",
 		"string-width": "^9.0.0",
-		"wrap-ansi": "^10.0.2",
+		"wrap-ansi": "^11.0.0",
 		"yaml": "^2.9.1"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.8",
+		"@biomejs/biome": "^2.6.11",
 		"@slotform/typescript-config": "workspace:^",
-		"@types/node": "^26.6.6",
+		"@types/node": "^26.6.12",
 		"@types/semver": "^7.8.0",
-		"ts-morph": "^28.0.0",
-		"typescript": "^7.0.2",
+		"ts-morph": "^29.0.1",
+		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	},
 	"slotform": {

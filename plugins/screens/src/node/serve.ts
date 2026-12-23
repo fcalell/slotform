@@ -12,8 +12,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GENERATED_DIR } from "@slotform/cli";
+import { completedGeneration } from "@slotform/cli/outputs";
 import { FIXTURE_PREFIX } from "../serve/controls.ts";
-import type { ServeEnv, ServeRun, ServeStep, ServeTarget } from "../types.ts";
+import type {
+	ServeEnv,
+	ServeLeftover,
+	ServeRun,
+	ServeStep,
+	ServeTarget,
+} from "../types.ts";
 import { nodeWatchArgs, startServer } from "./serve-process.ts";
 
 const SEED_FILE = "src/app/seed.ts";
@@ -115,11 +122,16 @@ async function startSeeded(
 	run: ServeRun,
 	inputs: ServeInputs,
 	build: string | null,
+	leftovers: ServeLeftover[],
 ): Promise<() => Promise<void>> {
+	completedGeneration(run.cwd);
 	const { flags, steps, envs, targets } = inputs;
 	if (build) buildClient(run, build, inputs.env);
 	for (const env of envs) Object.assign(run.env, env({ url: run.url }));
-	for (const step of steps) await step.run(run);
+	for (const step of steps) {
+		const left = await step.run(run);
+		if (left) leftovers.push(left);
+	}
 	if (typeof flags.entry === "string")
 		return startServer(
 			run,
@@ -192,13 +204,18 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 	const state = join(dir, "state");
 	mkdirSync(state);
 	const stops: Array<() => Promise<void>> = [];
+	const leftovers: ServeLeftover[] = [];
 	let cleaning: Promise<void> | undefined;
 	const cleanup = () =>
 		(cleaning ??= (async () => {
 			await Promise.all(stops.map((stop) => stop()));
-			if (flags.keep === true)
-				console.log(`slotform screens serve: kept ${dir}`);
-			else rmSync(dir, { recursive: true, force: true });
+			if (flags.keep === true) {
+				const kept = [dir, ...leftovers.map((left) => left.label)];
+				console.log(`slotform screens serve: kept ${kept.join(" and ")}`);
+				return;
+			}
+			for (const left of leftovers.reverse()) await left.remove();
+			rmSync(dir, { recursive: true, force: true });
 		})());
 
 	const ending = new AbortController();
@@ -226,7 +243,7 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 			watch,
 			ending,
 		};
-		if (!server) stops.push(await startSeeded(run, inputs, build));
+		if (!server) stops.push(await startSeeded(run, inputs, build, leftovers));
 		if (dev)
 			stops.push(
 				await watchClient(

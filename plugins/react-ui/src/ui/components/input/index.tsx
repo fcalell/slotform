@@ -13,13 +13,7 @@ import { FileField } from "./file.tsx";
 import { HeldProse, ProseBase } from "./prose.tsx";
 
 export type InputKind =
-	| "text"
-	| "search"
-	| "secret"
-	| "source"
-	| "number"
-	| "email"
-	| "date";
+	"text" | "search" | "secret" | "source" | "number" | "email" | "date";
 
 /** One line of typing. */
 export interface TextInputProps extends Closed {

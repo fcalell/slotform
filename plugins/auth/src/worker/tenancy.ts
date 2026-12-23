@@ -1,10 +1,7 @@
 import { and, eq, type SQL, sql } from "@slotform/db/orm";
-import {
-	member,
-	organization as organizationTable,
-} from "../schema/organization.ts";
 import type { MemberRow, Membership, Scope, ScopeContext } from "../scope.ts";
 import type { MemberOrganization } from "./outputs.ts";
+import { firstOf, type Store, type StoreTables } from "./store.ts";
 
 export interface Tenancy {
 	resolve<S extends Scope>(
@@ -22,48 +19,49 @@ export interface Tenancy {
 	organizations(userId: string): Promise<MemberOrganization[]>;
 }
 
-interface SelectQuery {
-	innerJoin(table: unknown, on: unknown): SelectQuery;
-	where(condition: unknown): SelectQuery;
-	orderBy(order: unknown): SelectQuery;
-	get(): unknown;
-	all(): unknown;
+/** The database a tenancy reads: the app's own, with auth's tables as it keeps them. */
+export interface TenancyStore {
+	readonly db: unknown;
+	readonly tables: StoreTables;
 }
 
-export interface DbClient {
-	select(fields: Record<string, unknown>): {
-		from(table: unknown): SelectQuery;
-	};
+function tableOf(scope: Scope): NonNullable<Scope["table"]> {
+	if (scope.table === null)
+		throw new Error(`auth: the scope "${scope.name}" has no table of its own`);
+	return scope.table;
 }
 
 export function createTenancy(
-	db: unknown,
+	store: TenancyStore,
 	roles: Record<string, unknown>,
 	membership: Membership | null = null,
 	pin?: string,
 ): Tenancy {
-	const client = db as DbClient;
+	const client = store.db as Store;
+	const { organization: organizationTable, member } = store.tables;
 
 	async function resolveOrganization(
 		where: SQL,
 		userId: string,
 	): Promise<{ organization: unknown; member: MemberRow } | null> {
-		const row = (await client
-			.select({ organization: organizationTable, member })
-			.from(member)
-			.innerJoin(
-				organizationTable,
-				eq(member.organizationId, organizationTable.id),
-			)
-			.where(
-				and(
-					where,
-					eq(member.userId, userId),
-					membership ? sql`(${membership.where})` : undefined,
-					pin === undefined ? undefined : eq(organizationTable.id, pin),
-				),
-			)
-			.get()) as { organization: unknown; member: MemberRow } | undefined;
+		const row = await firstOf<{ organization: unknown; member: MemberRow }>(
+			client
+				.select({ organization: organizationTable, member })
+				.from(member)
+				.innerJoin(
+					organizationTable,
+					eq(member.organizationId, organizationTable.id),
+				)
+				.where(
+					and(
+						where,
+						eq(member.userId, userId),
+						membership ? sql`(${membership.where})` : undefined,
+						pin === undefined ? undefined : eq(organizationTable.id, pin),
+					),
+				)
+				.limit(1),
+		);
 		return row ? { organization: row.organization, member: row.member } : null;
 	}
 
@@ -82,11 +80,14 @@ export function createTenancy(
 		let tierId = id;
 		while (tier.parent !== null) {
 			const [parent, parentColumn] = tier.parent;
-			const found = (await client
-				.select({ row: tier.table, parentId: parentColumn })
-				.from(tier.table)
-				.where(eq(tier.table.id, tierId))
-				.get()) as { row: unknown; parentId: unknown } | undefined;
+			const table = tableOf(tier);
+			const found = await firstOf<{ row: unknown; parentId: unknown }>(
+				client
+					.select({ row: table, parentId: parentColumn })
+					.from(table)
+					.where(eq(table.id, tierId))
+					.limit(1),
+			);
 			if (!found || typeof found.parentId !== "string") return null;
 			tiers.push({
 				scope: tier,
@@ -104,17 +105,20 @@ export function createTenancy(
 		if (!root) return null;
 		const entries: Record<string, unknown> = { ...root };
 		for (const { scope: below, id: rowId, row, under } of tiers.reverse()) {
-			const visible = await client
-				.select({ id: below.table.id })
-				.from(below.table)
-				.where(
-					and(
-						eq(below.table.id, rowId),
-						under,
-						below.where ? sql`(${below.where(root.member)})` : undefined,
-					),
-				)
-				.get();
+			const table = tableOf(below);
+			const visible = await firstOf(
+				client
+					.select({ id: table.id })
+					.from(table)
+					.where(
+						and(
+							eq(table.id, rowId),
+							under,
+							below.where ? sql`(${below.where(root.member)})` : undefined,
+						),
+					)
+					.limit(1),
+			);
 			if (!visible) return null;
 			entries[below.name] = row;
 		}
@@ -130,22 +134,25 @@ export function createTenancy(
 			userId: string,
 		): Promise<ScopeContext<S> | null> {
 			if (scope.slug === null) return null;
-			if (scope.parent === null) {
+			if (scope.parent === null || scope.slug === "slug") {
 				return resolveOrganization(
-					eq(scope.slug, slug),
+					eq(organizationTable.slug, slug),
 					userId,
 				) as Promise<ScopeContext<S> | null>;
 			}
 			if (parentId === undefined) return null;
-			const found = (await client
-				.select({ id: scope.table.id })
-				.from(scope.table)
-				.where(and(eq(scope.slug, slug), eq(scope.parent[1], parentId)))
-				.get()) as { id: string } | undefined;
+			const table = tableOf(scope);
+			const found = await firstOf<{ id: string }>(
+				client
+					.select({ id: table.id })
+					.from(table)
+					.where(and(eq(scope.slug, slug), eq(scope.parent[1], parentId)))
+					.limit(1),
+			);
 			return found ? resolve(scope, found.id, userId) : null;
 		},
 		organizations: (userId) =>
-			memberOrganizations(db, membership, userId).then((rows) =>
+			memberOrganizations(store, membership, userId).then((rows) =>
 				pin === undefined ? rows : rows.filter((row) => row.id === pin),
 			),
 		can(role, permissions) {
@@ -164,11 +171,12 @@ export function createTenancy(
 }
 
 export async function memberOrganizations(
-	db: unknown,
+	store: TenancyStore,
 	membership: Membership | null,
 	userId: string,
 ): Promise<MemberOrganization[]> {
-	return (await (db as DbClient)
+	const { organization: organizationTable, member } = store.tables;
+	return (await (store.db as Store)
 		.select({
 			id: organizationTable.id,
 			name: organizationTable.name,
@@ -187,16 +195,15 @@ export async function memberOrganizations(
 				membership ? sql`(${membership.where})` : undefined,
 			),
 		)
-		.orderBy(organizationTable.name)
-		.all()) as MemberOrganization[];
+		.orderBy(organizationTable.name)) as MemberOrganization[];
 }
 
 export async function listOrganizations(
-	db: unknown,
+	store: TenancyStore,
 	membership: Membership | null,
 	userId: string,
 ): Promise<string[]> {
-	return (await memberOrganizations(db, membership, userId)).map(
+	return (await memberOrganizations(store, membership, userId)).map(
 		(row) => row.id,
 	);
 }

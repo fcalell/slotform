@@ -1,10 +1,10 @@
 import {
-	chosen,
+	type Chosen,
 	eachMember,
+	type Member,
 	type MemberSource,
 } from "@slotform/api/lib/chosen";
-import { membership } from "@slotform/api/lib/membership";
-import type { MemberReport, Selector } from "@slotform/api/schema";
+import type { MemberReport } from "@slotform/api/schema";
 import { z } from "@slotform/api/schema";
 import { type region, status } from "./schemas.ts";
 
@@ -156,23 +156,14 @@ export function remove(id: string): boolean {
 	return rows.delete(id);
 }
 
-const previewIds = () =>
+export const previews = (): Member[] =>
 	[...rows.values()]
 		.filter((each) => each.environment === "preview")
-		.map((each) => each.id)
-		.sort();
+		.map(({ id }) => ({ id, revision: null }));
 
-export async function previews(): Promise<{
-	count: number;
-	membership: string;
-}> {
-	const ids = previewIds();
-	return { count: ids.length, membership: await membership(ids) };
-}
-
-const source: MemberSource<PreviewQuery> = {
-	matching: previewIds,
-	reached: (ids) => ids.filter((id) => rows.get(id)?.environment === "preview"),
+export const previewMembers: MemberSource<PreviewQuery> = {
+	matching: previews,
+	reached: (ids) => previews().filter(({ id }) => ids.includes(id)),
 };
 
 async function contact(edge: Region): Promise<void> {
@@ -182,7 +173,7 @@ async function contact(edge: Region): Promise<void> {
 	}
 }
 
-async function takeDown(id: string): Promise<boolean> {
+async function takeDown({ id }: Member): Promise<boolean> {
 	const row = rows.get(id);
 	if (!row) return false;
 	await contact(row.region);
@@ -190,7 +181,7 @@ async function takeDown(id: string): Promise<boolean> {
 }
 
 export async function removePreviews(
-	selection: Selector<PreviewQuery>,
+	chosen: Chosen<PreviewQuery>,
 ): Promise<MemberReport> {
-	return eachMember(await chosen(selection, source), takeDown);
+	return eachMember(chosen, takeDown);
 }

@@ -2,7 +2,7 @@ import { cn } from "@slotform/ui-core/cn";
 import { groupKey, type Mutation } from "@slotform/ui-core/form";
 import type { Acting } from "@slotform/ui-core/react/acts";
 import { useArrivals } from "@slotform/ui-core/react/arrive";
-import type { FormModel } from "@slotform/ui-core/react/form";
+import type { FormConflict, FormModel } from "@slotform/ui-core/react/form";
 import {
 	type Frame,
 	submitOf,
@@ -36,11 +36,13 @@ import {
 } from "../../lib/read.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
 import type { ActionBarProps } from "../action-bar/index.tsx";
+import { Button } from "../button/index.tsx";
 import { Text } from "../text/index.tsx";
 
 const STACK = "flex flex-col";
 const LEGEND = "flex items-center gap-gap";
 const LOCKED = "px-pad py-gap";
+const CONFLICT = "flex-wrap";
 
 interface FormGroup {
 	/** The group's name, on its band (a short phrase; wraps); without it the group is a run with no band. */
@@ -71,6 +73,8 @@ interface FormBase extends Closed {
 	after?: ReactNode;
 	/** Why the form cannot be changed, over its fields. */
 	locked?: string;
+	/** The record changed under the viewer's edits, over its fields. */
+	conflict?: FormConflict;
 	/** A field holds a value other than its first: the form's leave stands edited. */
 	edited: boolean;
 }
@@ -131,6 +135,21 @@ function GroupBox(props: {
 	);
 }
 
+function ConflictLine(props: { conflict: FormConflict }) {
+	const words = useWords();
+	return (
+		<div role="alert" className={cn(LOCKED, LEGEND, CONFLICT)}>
+			<Text kind="meta">{words.editConflict}</Text>
+			<Button
+				act="quiet"
+				label={words.takeLatest}
+				onAct={props.conflict.take}
+			/>
+			<Button act="quiet" label={words.keepEdit} onAct={props.conflict.keep} />
+		</div>
+	);
+}
+
 /** A form's rows: its fields (`children`, or `groups` each under its band) in the frame of the form's own `read`, then what follows them (`after`) at the card inset. */
 export function FormRows({
 	children,
@@ -139,8 +158,9 @@ export function FormRows({
 	after,
 	locked,
 	commit,
+	conflict,
 	frame,
-}: Pick<FormBase, "empty" | "after" | "locked" | "commit"> & {
+}: Pick<FormBase, "empty" | "after" | "locked" | "commit" | "conflict"> & {
 	children?: ReactNode;
 	groups?: readonly FormGroup[];
 	/** The frame of the form's own `read`. */
@@ -161,6 +181,7 @@ export function FormRows({
 						<Text kind="meta">{locked}</Text>
 					</div>
 				)}
+				{conflict ? <ConflictLine conflict={conflict} /> : null}
 				<FrameBody frame={frame} fit="part" empty={empty}>
 					{groups
 						? groups.map((group, index) => {

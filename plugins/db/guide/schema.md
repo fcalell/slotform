@@ -1,7 +1,7 @@
 # Schema
 
-The app's tables are Drizzle SQLite tables exported from `src/schema/index.ts`, on both
-dialects. The worker imports that file as its schema, every procedure gets a typed client over it
+The app's tables are Drizzle tables exported from `src/schema/index.ts`: SQLite tables on D1 and a
+SQLite file, as below, and PostgreSQL's own on PostgreSQL ([postgres](./postgres.md)). The worker imports that file as its schema, every procedure gets a typed client over it
 as `context.db`, and migrations are generated from it.
 
 ```ts

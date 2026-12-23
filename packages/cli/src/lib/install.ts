@@ -1,13 +1,14 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { pnpmWorkspaceTemplate } from "../templates/pnpm-workspace.ts";
+import { ChildLaunchError, runChild } from "./child.ts";
 import { isErrno } from "./errno.ts";
 import { SlotformError } from "./errors.ts";
 import { GENERATED_DIR } from "./generated-dir.ts";
 import { type Manifest, readManifest } from "./manifest.ts";
+import { readBytes } from "./replace-file.ts";
 import {
 	isSlotformPackage,
 	type SlotformPackage,
@@ -31,27 +32,28 @@ export function assertUnlinked(cwd: string, env: NodeJS.ProcessEnv): void {
 	}
 }
 
-export function installSlotform(cwd: string, env: NodeJS.ProcessEnv): void {
+export function installSlotform(
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+	write: (path: string, content: string, before: string | null) => void,
+): void {
 	assertUnlinked(cwd, env);
-	const pkgPath = join(cwd, "package.json");
-	const pkg = readManifest(pkgPath);
 	const workspace = slotformWorkspaceRoot(cwd, env);
 	if (workspace) {
+		const path = join(cwd, "package.json");
+		const before = readFileSync(path, "utf8");
+		const pkg = readManifest(path);
 		const next = JSON.stringify(toWorkspaceSpecs(pkg), null, "\t");
 		if (next !== JSON.stringify(pkg, null, "\t")) {
-			writeFileSync(pkgPath, `${next}\n`);
+			write(path, `${next}\n`, before);
 		}
 		pnpmInstall(workspace, [], env);
 		return;
 	}
 	const root = installRoot(cwd, env);
-	const workspacePath = join(root, WORKSPACE_YAML);
-	writeFileSync(
-		workspacePath,
-		pnpmWorkspaceTemplate(
-			existsSync(workspacePath) ? readFileSync(workspacePath, "utf8") : null,
-		),
-	);
+	const path = join(root, WORKSPACE_YAML);
+	const before = readBytes(path)?.toString() ?? null;
+	write(path, pnpmWorkspaceTemplate(before), before);
 	pnpmInstall(root, [], env);
 }
 
@@ -90,25 +92,25 @@ function runPnpm(
 	env: NodeJS.ProcessEnv,
 	stdout: "inherit" | "pipe",
 ): string {
-	const result = spawnSync("pnpm", args, {
-		cwd,
-		stdio: ["inherit", stdout, "inherit"],
-		env,
-		encoding: "utf8",
-	});
-	if (isErrno(result.error, "ENOENT")) {
+	try {
+		const run = runChild("pnpm", args, {
+			cwd,
+			stdio: ["inherit", stdout, "inherit"],
+			env,
+		});
+		if (run.ok) return run.stdout;
 		throw new SlotformError(
-			"pnpm is not installed; install it with `corepack enable` or `npm i -g pnpm`.",
+			`pnpm ${args[0]} failed (${run.ending}).`,
 			"INSTALL_FAILED",
 		);
-	}
-	if (result.status !== 0) {
-		throw new SlotformError(
-			`pnpm ${args[0]} failed (exit ${result.status ?? "signal"}).`,
-			"INSTALL_FAILED",
+	} catch (error) {
+		if (!(error instanceof ChildLaunchError)) throw error;
+		if (!isErrno(error.cause, "ENOENT")) throw error;
+		throw new ChildLaunchError(
+			`${error.message} Install pnpm with \`corepack enable\` or \`npm i -g pnpm\`.`,
+			error.cause,
 		);
 	}
-	return result.stdout ?? "";
 }
 
 export function withSlotformSpecs(

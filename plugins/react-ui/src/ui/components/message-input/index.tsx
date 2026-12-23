@@ -26,7 +26,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { useAct } from "../../lib/act.ts";
+import { useOneAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { ActInert } from "../../lib/form.ts";
 import { BOX_FOCUS, useModality } from "../../lib/modality.ts";
@@ -154,15 +154,16 @@ export function MessageInput({
 	const sendable = !empty && !disabled;
 	const chooser = useRef<HTMLInputElement>(null);
 	const [over, setOver] = useState(false);
-	const acting = useAct<"send" | "stop">("toast");
-	const sending = acting.pending === "send";
-	const stopping = acting.pending === "stop";
+	const sender = useOneAct("toast", { onAct: onSend });
+	const stopper = useOneAct("toast", { onAct: () => onStop?.() });
+	const sending = sender.pending !== undefined;
+	const stopping = stopper.pending !== undefined;
 	const send = () => {
 		if (!sendable || sending) return;
-		acting.attempt("send", { onAct: onSend });
+		sender.press(true);
 	};
 	const stop = () => {
-		acting.attempt("stop", { onAct: () => onStop?.() });
+		stopper.press(true);
 	};
 	const take = (files: ArrayLike<File>) => {
 		if (files.length > 0) onAttach?.(Array.from(files, attachedFrom));

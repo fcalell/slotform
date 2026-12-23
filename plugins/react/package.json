@@ -46,7 +46,7 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
-		"@tanstack/router-generator": "^1.168.0",
+		"@tanstack/router-generator": "^1.169.1",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
@@ -60,10 +60,10 @@
 	},
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
-		"@tanstack/router-generator": "^1.168.0",
-		"@types/node": "^26.6.6",
-		"typescript": "^7.0.2",
-		"vite": "^8.3.8",
+		"@tanstack/router-generator": "^1.169.1",
+		"@types/node": "^26.6.12",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.5",
 		"zod": "^4.6.7"
 	}
 }

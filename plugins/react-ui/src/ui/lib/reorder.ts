@@ -10,7 +10,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { type Act, useAct } from "./act.ts";
+import { type MenuEntry, useOneAct } from "./act.ts";
 import { Scroller } from "./window.tsx";
 
 /** A collection's order, as its rows read and move it: handed to each row, one object for the collection's life. */
@@ -41,7 +41,6 @@ export function useMovable<T>(args: {
 }): { rows: readonly T[]; movable: Movable | undefined } {
 	const { reorder, source, idOf } = args;
 	const scroll = use(Scroller);
-	const acting = useAct<true>("toast");
 	const [held, hold] = useState<Held>();
 	const moves = held && held.source === source ? held.moves : NONE;
 	const on = args.on && reorder !== undefined;
@@ -52,12 +51,29 @@ export function useMovable<T>(args: {
 			return from < 0 ? order : moveEntry(order, from, move.index);
 		}, args.rows);
 	}, [on, moves, args.rows, idOf]);
+	const acting = useOneAct(
+		"toast",
+		reorder &&
+			((given) => {
+				const { id, to } = given as { id: string; to: Moved };
+				return {
+					done: reorder.done,
+					subject: [id, to],
+					onAct: () =>
+						afterRun(
+							() => reorder.onMove(id, to),
+							(failed) => {
+								if (failed) hold(undefined);
+							},
+						),
+				};
+			}),
+	);
 	const latest = useRef({ reorder, acting, rows, source, idOf, scroll });
 	latest.current = { reorder, acting, rows, source, idOf, scroll };
 	const move = useCallback((id: string, to: Moved) => {
 		const now = latest.current;
-		const spec = now.reorder;
-		if (!spec) return;
+		if (!now.reorder) return;
 		hold((was) => ({
 			source: now.source,
 			moves: [
@@ -65,16 +81,7 @@ export function useMovable<T>(args: {
 				{ id, index: to.index },
 			],
 		}));
-		now.acting.attempt(true, {
-			done: spec.done,
-			onAct: () =>
-				afterRun(
-					() => spec.onMove(id, to),
-					(failed) => {
-						if (failed) hold(undefined);
-					},
-				),
-		});
+		now.acting.press(true, { id, to });
 	}, []);
 	const movable = useMemo<Movable>(
 		() => ({
@@ -115,9 +122,10 @@ export function movesOf(
 	movable: Movable,
 	id: string,
 	edge: Edge | undefined,
-): Act[] {
+): MenuEntry[] {
 	return STEPS.filter((one) => edge !== "only" && edge !== one.from).map(
 		(one) => ({
+			key: `move:${one.step}`,
 			label: words[one.word],
 			icon: one.icon,
 			onAct: () => {

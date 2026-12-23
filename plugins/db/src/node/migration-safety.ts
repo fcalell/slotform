@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
-import { migrationSetProblems } from "../sqlite/history.ts";
-import { applySqliteMigrations } from "../sqlite/migrate.ts";
-import type { DbSettings } from "../types.ts";
+import { migrationSetProblems } from "../migrations/history.ts";
+import type { SqliteFamily } from "../types.ts";
 import { deadFtsTriggers } from "./fts.ts";
 import {
 	migrationFiles,
@@ -15,12 +14,14 @@ import {
 	dropLines,
 	EMPTY_SNAPSHOT,
 	readSchema,
+	type SqliteSnapshot,
 	schemaDrops,
 } from "./schema.ts";
+import type { MigrationCheck } from "./tooling.ts";
 
 export function committedDrops(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 ): Map<string, string[]> {
 	const dir = migrationsDir(cwd, options);
 	const entries = readJournal(dir) ?? [];
@@ -28,7 +29,9 @@ export function committedDrops(
 	for (const [at, entry] of entries.entries()) {
 		const prevEntry = entries[at - 1];
 		const prev = prevEntry ? readSnapshot(dir, prevEntry) : EMPTY_SNAPSHOT;
-		const lines = dropLines(schemaDrops(prev, readSnapshot(dir, entry)));
+		const lines = dropLines(
+			schemaDrops(prev, readSnapshot<SqliteSnapshot>(dir, entry)),
+		);
 		if (lines.length > 0) drops.set(`${entry.tag}.sql`, lines);
 	}
 	return drops;
@@ -37,7 +40,7 @@ export function committedDrops(
 /** Why the pending migrations may not run under the release now live: together they add a shape and drop one, so no release between them moved the live code off what is dropped. Null on a database that has run none, and for a change that only adds or only drops. */
 export function formatUnsafeRollout(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	applied: number,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
@@ -62,11 +65,14 @@ export function formatUnsafeRollout(
 
 export function formatIncompleteSet(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 ): string | null {
 	const dir = migrationsDir(cwd, options);
 	if (!existsSync(dir)) return null;
-	const problems = [...migrationSetProblems(dir), ...missingSnapshots(dir)];
+	const problems = [
+		...migrationSetProblems(dir, "sqlite"),
+		...missingSnapshots(dir),
+	];
 	if (problems.length === 0) return null;
 	return [
 		`The migrations in ${options.migrations} are not a complete ordered set:`,
@@ -78,7 +84,7 @@ export function formatIncompleteSet(
 /** The drift problem, formatted: the schema, or a full-text index, changed with no committed migration; null when the migrations match. */
 export async function formatDrift(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 ): Promise<string | null> {
 	return (await schemaDrifted(cwd, options, env))
@@ -89,12 +95,12 @@ export async function formatDrift(
 /** What a full-text index's content table lost to a rebuild: each index a committed migration rebuilt the table of without creating its triggers again. Its writes no longer reach the index. */
 export function formatDeadTriggers(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 ): string | null {
 	const dead = deadFtsTriggers(
 		migrationsDir(cwd, options),
-		readSchema(cwd, env, { snapshot: false })?.fts ?? [],
+		readSchema(cwd, env, { dialect: "sqlite", snapshot: false })?.fts ?? [],
 	);
 	if (dead.length === 0) return null;
 	return [
@@ -109,12 +115,13 @@ export function formatDeadTriggers(
 	].join("\n");
 }
 
-export function formatFailedMigration(
+export async function formatFailedMigration(
 	cwd: string,
-	options: DbSettings,
-): string | null {
+	options: SqliteFamily,
+): Promise<string | null> {
 	const dir = migrationsDir(cwd, options);
 	if (migrationFiles(dir).length === 0) return null;
+	const { applySqliteMigrations } = await import("../sqlite/migrate.ts");
 	try {
 		applySqliteMigrations(":memory:", dir);
 		return null;
@@ -128,30 +135,34 @@ export function formatFailedMigration(
 	}
 }
 
-/** The checks `slotform db check` runs and a d1 deploy refuses on, in that order: each formats its problem, or returns null. */
-export const MIGRATION_CHECKS = [
+/** The checks `slotform db check` runs and a D1 deploy refuses on, in that order. */
+export const migrationChecks = (
+	cwd: string,
+	options: SqliteFamily,
+	env: NodeJS.ProcessEnv,
+): readonly MigrationCheck[] => [
 	{
 		problem: "incomplete migration set",
 		code: "DB_MIGRATION_SET",
 		pass: "The migrations are a complete ordered set.",
-		run: formatIncompleteSet,
+		run: () => formatIncompleteSet(cwd, options),
 	},
 	{
 		problem: "drift",
 		code: "DB_DRIFT",
 		pass: "No schema drift.",
-		run: formatDrift,
+		run: () => formatDrift(cwd, options, env),
 	},
 	{
 		problem: "full-text triggers",
 		code: "DB_FTS_TRIGGERS",
 		pass: "Full-text indexes keep their triggers.",
-		run: formatDeadTriggers,
+		run: () => formatDeadTriggers(cwd, options, env),
 	},
 	{
 		problem: "migration does not apply",
 		code: "DB_MIGRATION_FAILS",
 		pass: "Every migration applies to an empty database.",
-		run: formatFailedMigration,
+		run: () => formatFailedMigration(cwd, options),
 	},
-] as const;
+];

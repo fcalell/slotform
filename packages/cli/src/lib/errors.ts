@@ -44,11 +44,8 @@ export class CancelledError extends SlotformError {
 }
 
 export class StepFailedError extends SlotformError {
-	constructor(step: string, exitCode: number | null, command: string) {
-		super(
-			`Step "${step}" (${command}) failed${exitCode !== null ? ` with exit code ${exitCode}` : ""}.`,
-			"STEP_FAILED",
-		);
+	constructor(step: string, command: string, ending: string) {
+		super(`Step "${step}" (${command}) failed: ${ending}.`, "STEP_FAILED");
 		this.name = "StepFailedError";
 	}
 }

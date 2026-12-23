@@ -64,17 +64,17 @@
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
 		"@slotform/ui-core": "workspace:^",
-		"@hono/node-server": "^2.1.8",
-		"ws": "^8.23.0"
+		"@hono/node-server": "^2.1.13",
+		"ws": "^8.23.4"
 	},
 	"peerDependencies": {
 		"@slotform/query": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/vite": "workspace:^",
-		"@tanstack/react-query": "^5.107.1",
+		"@tanstack/react-query": "^5.108.9",
 		"esbuild": "^0.28.2",
-		"hono": "^4.13.19",
-		"msw": "^3.0.6",
+		"hono": "^5.0.5",
+		"msw": "^3.0.13",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
@@ -98,18 +98,18 @@
 		}
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.8",
+		"@biomejs/biome": "^2.6.11",
 		"@slotform/query": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@slotform/vite": "workspace:^",
-		"@tanstack/react-query": "^5.107.1",
-		"@types/node": "^26.6.6",
+		"@tanstack/react-query": "^5.108.9",
+		"@types/node": "^26.6.12",
 		"@types/ws": "^8.18.2",
 		"esbuild": "^0.28.2",
-		"hono": "^4.13.19",
-		"msw": "^3.0.6",
-		"typescript": "^7.0.2",
+		"hono": "^5.0.5",
+		"msw": "^3.0.13",
+		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	}
 }

@@ -131,8 +131,7 @@ export type PickerListSetProps<
 
 /** A PickerList of one choice or several, `V` read off the options or the `option` map's `value`. */
 export type PickerListProps<V extends string = string, T = unknown> =
-	| PickerListOneProps<V, T>
-	| PickerListSetProps<V, T>;
+	PickerListOneProps<V, T> | PickerListSetProps<V, T>;
 
 interface RowProps<V extends string> {
 	option: Option<V>;

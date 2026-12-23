@@ -16,6 +16,8 @@ export interface ToastOptions {
 	id?: string;
 	/** The act the toast reports on, named before the sentence, so toasts of several acts read apart. */
 	subject?: string;
+	/** It stays until it is swiped away or dismissed, for a thing that waits on the viewer. */
+	stays?: boolean;
 }
 
 export interface ToastData extends ToastOptions {
@@ -32,7 +34,7 @@ export function toast(sentence: string, options: ToastOptions = {}): void {
 		description: sentence,
 		data: { sentence, ...options },
 		onRemove: options.onGone,
-		timeout: TOAST_MS,
+		timeout: options.stays ? 0 : TOAST_MS,
 	});
 }
 

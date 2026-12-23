@@ -1,8 +1,13 @@
 import type { z } from "zod";
+import { canonical } from "./lib/canonical.ts";
+import type { Member } from "./lib/chosen.ts";
+import { choose, type Review, snapshotOf } from "./lib/snapshot.ts";
 import {
 	type Adapter,
+	committed,
 	decide,
 	type Issue,
+	isCommitted,
 	isDecision,
 	type OperationDescriptor,
 	type OperationInfo,
@@ -11,6 +16,10 @@ import {
 	type ProvidedOperations,
 	type Refusal,
 	RefusalError,
+	type Refused,
+	type StreamFrame,
+	type StreamPosition,
+	UnresumableError,
 	type Via,
 } from "./operation.ts";
 import {
@@ -19,7 +28,7 @@ import {
 	type OperationDefinition,
 	type Step,
 } from "./procedure.ts";
-import { describeSchema } from "./schema.ts";
+import { decodeInput, describeSchema, embedded } from "./schema.ts";
 import type { Operation } from "./types.ts";
 
 const NAME_SEGMENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -31,11 +40,27 @@ function refusal(
 	reason: Refusal["reason"],
 	message: string,
 	issues: readonly Issue[] = [],
-): Outcome<never, never> {
+): Refused {
 	return { status: "refused", refusal: { reason, message, issues } };
 }
 
 const UNKNOWN_OPERATION = "No such operation";
+const STALE =
+	"This was made against an older version of the app. Reload and try again.";
+
+function selectsProblem(
+	definition: OperationDefinition,
+	named: (name: string) => OperationDefinition | null | undefined,
+): string | null {
+	if (definition.selects === null) return null;
+	const target = named(definition.selects);
+	if (target?.kind !== "mutation") {
+		return `\`selects\` names "${definition.selects}", which is no mutation: name the one that acts on the selection`;
+	}
+	return target.scope === definition.scope
+		? null
+		: `\`selects\` names "${definition.selects}", which has another scope: a selection is reviewed in the scope it is acted on in`;
+}
 
 /** Walks a router into its catalog. Throws one error naming every operation whose declaration cannot be served, and every key that is not a plain identifier, so a dotted name always means one path. */
 export function catalogOf(router: unknown): Catalog {
@@ -68,6 +93,10 @@ export function catalogOf(router: unknown): Catalog {
 		}
 	};
 	walk(router, []);
+	for (const [name, definition] of catalog) {
+		const problem = selectsProblem(definition, (other) => catalog.get(other));
+		if (problem) problems.push(`${name}: ${problem}`);
+	}
 	if (problems.length > 0) {
 		throw new Error(
 			`operations that cannot be served:\n${problems.map((line) => `  - ${line}`).join("\n")}`,
@@ -97,20 +126,6 @@ export function mergeNamespaces(
 	return merged;
 }
 
-export function infoOf(
-	name: string,
-	definition: OperationDefinition,
-): OperationInfo {
-	return {
-		name,
-		kind: definition.kind,
-		expose: definition.expose,
-		scope: definition.scope,
-		paging: definition.paging,
-		repeatable: definition.repeatable,
-	};
-}
-
 function fnv1a64(text: string): string {
 	let hash = 0xcbf29ce484222325n;
 	const prime = 0x100000001b3n;
@@ -120,17 +135,6 @@ function fnv1a64(text: string): string {
 		hash = BigInt.asUintN(64, hash * prime);
 	}
 	return hash.toString(16).padStart(16, "0");
-}
-
-function canonical(value: unknown): string {
-	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-	if (typeof value === "object" && value !== null) {
-		const entries = Object.entries(value)
-			.filter(([, child]) => child !== undefined)
-			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-		return `{${entries.map(([key, child]) => `${JSON.stringify(key)}:${canonical(child)}`).join(",")}}`;
-	}
-	return JSON.stringify(value);
 }
 
 /** An exposed operation's description for clients and agents; a mutation's decision is its own or the policy's next step. Throws when its input, result or decision has no JSON Schema form. */
@@ -145,7 +149,10 @@ export function descriptorOf(
 		definition.kind === "mutation"
 			? describeSchema(policyDecision, "output")
 			: null;
-	const decision = own && policy ? { anyOf: [own, policy] } : (own ?? policy);
+	const decision =
+		own && policy
+			? { anyOf: [embedded(own, "/anyOf/0"), embedded(policy, "/anyOf/1")] }
+			: (own ?? policy);
 	return {
 		kind: definition.kind,
 		summary: definition.summary,
@@ -155,16 +162,32 @@ export function descriptorOf(
 		scope: definition.scope,
 		paging: definition.paging,
 		stream: definition.stream,
+		resumable: definition.resumable,
 		repeatable: definition.repeatable,
 		reads: definition.reads,
 		writes: definition.writes,
 		records: definition.records,
+		selects: definition.selects,
 		lifetime: definition.lifetime,
 		maxAge: definition.maxAge,
 		expose: definition.expose,
 		revisionField: definition.revisionField,
 		revision: fnv1a64(
-			canonical({ kind: definition.kind, scope: definition.scope, input }),
+			canonical({
+				kind: definition.kind,
+				scope: definition.scope,
+				input,
+				output,
+				decision,
+				paging: definition.paging,
+				stream: definition.stream,
+				resumable: definition.resumable,
+				selects: definition.selects,
+				repeatable: definition.repeatable,
+				writes: [...definition.writes].sort(),
+				records: definition.records,
+				revisionField: definition.revisionField,
+			}),
 		),
 	};
 }
@@ -178,12 +201,21 @@ function issuesOf(error: z.ZodError): Issue[] {
 	}));
 }
 
-function failure(name: string, error: unknown): Outcome {
+function failure(
+	name: string,
+	error: unknown,
+): Extract<Outcome, { status: "refused" | "failed" }> {
 	if (error instanceof RefusalError) {
 		return { status: "refused", refusal: error.refusal };
 	}
 	console.error(`[api] ${name} failed:`, error);
 	return { status: "failed" };
+}
+
+const RUN = /^[A-Za-z0-9_-]{1,64}$/;
+
+function isPosition({ run, at }: StreamPosition): boolean {
+	return RUN.test(run) && Number.isSafeInteger(at) && at >= 0;
 }
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
@@ -199,7 +231,7 @@ function exposedTo(definition: OperationDefinition, via: Via): boolean {
 	return via === "direct" || definition.expose[via as Adapter] === true;
 }
 
-/** How one call reaches the executor: the adapter's context (the verified caller and the app's services), the path it came by, and for a submission the revision it was made against and its identity. */
+/** How one call reaches the executor: the adapter's context (the verified caller and the app's services), the path it came by, the contract revision it was made against (a direct call that names none is made against the one it enters at) and for a submission its identity. */
 export interface CallRequest {
 	readonly context: Record<string, unknown>;
 	readonly via: Via;
@@ -207,6 +239,8 @@ export interface CallRequest {
 	readonly submission?: string | null;
 	/** Ends a stream: its handler's signal aborts and no further chunk is sent. */
 	readonly signal?: AbortSignal;
+	/** The position a stream continues after, for a reader that lost it there. */
+	readonly resume?: StreamPosition | null;
 }
 
 export interface Executor {
@@ -215,8 +249,8 @@ export interface Executor {
 	definition(name: string): OperationDefinition | null;
 	/** The description of `name` this executor serves, with the policy's decision; null when it has none. */
 	describe(name: string): OperationDescriptor | null;
-	/** The revision a submission to `name` must carry. */
-	revision(name: string): string | null;
+	/** The operations exposed to the client, by dotted name, as `slotform generate` writes them. */
+	client(): Record<string, OperationDescriptor>;
 	/** The operations exposed through `via` that the caller in `context` may discover, with their descriptions. */
 	discover(
 		context: Record<string, unknown>,
@@ -224,12 +258,12 @@ export interface Executor {
 	): Promise<Array<{ name: string; descriptor: OperationDescriptor }>>;
 	/** Runs one call through exposure, discovery, the caller's steps, revision, input validation, the subject's steps, authorization, the handler, projection and result validation. A stream's call collects its chunks into one result. Never throws. */
 	execute(name: string, input: unknown, request: CallRequest): Promise<Outcome>;
-	/** Runs one stream through the same pipeline: its first frame is the opening outcome (`done` with a null result once every check before the handler passed), then one `done` frame per chunk, each projected and validated as a result is. A frame that is not `done` ends it; so does the request's signal. Never throws. */
+	/** Runs one stream through the same pipeline: `opened` once every check before the handler passed, then its chunks in order, each projected and validated as a result is, then `ended`. A refusal, a failure or `unresumable` ends it instead; the request's signal ends it with no last frame. Never throws. */
 	open(
 		name: string,
 		input: unknown,
 		request: CallRequest,
-	): AsyncGenerator<Outcome, void, undefined>;
+	): AsyncGenerator<StreamFrame, void, undefined>;
 	/** The dotted name of a defined operation. */
 	nameOf(operation: Operation): string | null;
 }
@@ -243,37 +277,66 @@ export function createExecutor(
 	) => context,
 ): Executor {
 	const policyDecision = policy?.decision ?? null;
-	const descriptors = new WeakMap<
+	const descriptions = new WeakMap<
 		OperationDefinition,
-		OperationDescriptor | null
+		OperationDescriptor | Error
 	>();
 	const names = new Map<OperationDefinition, string>();
 	for (const [name, definition] of catalog) names.set(definition, name);
 
+	const describing = (
+		definition: OperationDefinition,
+	): OperationDescriptor | Error => {
+		let description = descriptions.get(definition);
+		if (!description) {
+			try {
+				description = descriptorOf(definition, policyDecision);
+			} catch (error) {
+				description = error instanceof Error ? error : new Error(String(error));
+			}
+			descriptions.set(definition, description);
+		}
+		return description;
+	};
 	const described = (
 		definition: OperationDefinition,
 	): OperationDescriptor | null => {
-		if (!descriptors.has(definition)) {
-			let descriptor: OperationDescriptor | null = null;
-			try {
-				descriptor = descriptorOf(definition, policyDecision);
-			} catch {
-				descriptor = null;
-			}
-			descriptors.set(definition, descriptor);
-		}
-		return descriptors.get(definition) ?? null;
+		const description = describing(definition);
+		return description instanceof Error ? null : description;
+	};
+	const undescribed = (definition: OperationDefinition): string[] => {
+		const description = describing(definition);
+		return description instanceof Error
+			? [`an exposed operation ${description.message}`]
+			: [];
 	};
 
-	for (const [name, definition] of catalog) {
-		if (Object.keys(definition.expose).length === 0) continue;
-		try {
-			descriptors.set(definition, descriptorOf(definition, policyDecision));
-		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			throw new Error(`${name}: an exposed operation ${reason}`);
-		}
+	const problems = [...catalog].flatMap(([name, definition]) =>
+		Object.keys(definition.expose).length === 0
+			? []
+			: undescribed(definition).map((problem) => `  - ${name}: ${problem}`),
+	);
+	if (problems.length > 0) {
+		throw new Error(
+			`operations that cannot be exposed:\n${problems.join("\n")}`,
+		);
 	}
+
+	const revisionOf = (definition: OperationDefinition): string | null =>
+		described(definition)?.revision ?? null;
+
+	const infoOf = (
+		name: string,
+		definition: OperationDefinition,
+	): OperationInfo => ({
+		name,
+		kind: definition.kind,
+		expose: definition.expose,
+		scope: definition.scope,
+		paging: definition.paging,
+		repeatable: definition.repeatable,
+		revision: revisionOf(definition),
+	});
 
 	const reported = new Set<string>();
 	const servable = (
@@ -292,9 +355,15 @@ export function createExecutor(
 									"the client's wire is generated, so it cannot be exposed there",
 								]
 							: []),
-						...(described(definition) === null
-							? ["its input, result or decision has no JSON Schema form"]
-							: []),
+						...undescribed(definition),
+						...[
+							selectsProblem(
+								definition,
+								(other) =>
+									catalog.get(other) ??
+									definitionOf(provided?.operations()[other]),
+							),
+						].filter((problem) => problem !== null),
 					];
 		if (problems.length === 0) return definition ?? undefined;
 		const report = `${name}: ${problems.join("; ")}`;
@@ -368,24 +437,16 @@ export function createExecutor(
 		if (!(await discoverable(name, definition, context, via))) {
 			return { outcome: refusal("unknown", UNKNOWN_OPERATION) };
 		}
-		const expected = described(definition)?.revision ?? null;
 		const given = request.revision ?? null;
 		const mustMatch = definition.kind === "mutation" && via === "client";
-		if (
-			(given !== null || mustMatch) &&
-			given !== expected &&
-			!definition.settles
-		) {
-			return {
-				outcome: refusal(
-					"stale",
-					"This was made against an older version of the app. Reload and try again.",
-				),
-			};
+		if ((given !== null || mustMatch) && given !== operation.revision) {
+			return { outcome: refusal("stale", STALE) };
 		}
-		let input: unknown = raw;
+		let input: unknown;
 		if (definition.input) {
-			const parsed = await definition.input.safeParseAsync(raw);
+			const parsed = await definition.input.safeParseAsync(
+				await decodeInput(definition.input, raw),
+			);
 			if (!parsed.success) {
 				return {
 					outcome: refusal(
@@ -421,43 +482,57 @@ export function createExecutor(
 			return { outcome: { status: "decision", decision: next.data } };
 		}
 		if (denied) return { outcome: { status: "refused", refusal: denied } };
-		const field = definition.revisionField;
-		if (field !== null) {
-			const current = await revisionOf(definition, context, input);
-			if (current === undefined) return { outcome: { status: "failed" } };
-			if (current === null) {
-				return { outcome: refusal("missing", "This no longer exists.") };
-			}
-			if ((input as Record<string, unknown>)[field] !== current) {
-				return {
-					outcome: refusal(
-						"conflict",
-						"This changed since you read it. Review the latest and try again.",
-					),
-				};
-			}
+		const now = definitionNamed(name);
+		if (
+			now !== definition &&
+			(!now || revisionOf(now) !== operation.revision)
+		) {
+			return { outcome: refusal("stale", STALE) };
 		}
 		return { operation, context, input };
 	}
 
-	async function revisionOf(
+	function reviewOf(
+		name: string,
 		definition: OperationDefinition,
 		context: Record<string, unknown>,
 		input: unknown,
-	): Promise<string | null | undefined> {
-		const [target] = Object.entries(definition.records);
-		if (!target || !policy?.revision) {
-			console.error(
-				"[api] an operation declares `revisionField` and the policy has no `revision` reader for its target",
-			);
-			return undefined;
-		}
-		const [entity, idField] = target;
-		return policy.revision({
-			entity,
-			id: (input as Record<string, unknown>)[idField],
-			context,
-		});
+	): Review {
+		const user = context.user as { id?: unknown } | undefined;
+		const scope =
+			definition.scope === null
+				? null
+				: (input as Record<string, unknown>)[definition.scope];
+		return {
+			caller: typeof user?.id === "string" ? user.id : null,
+			scope: typeof scope === "string" ? scope : null,
+			operation: name,
+			revision: revisionOf(definition),
+		};
+	}
+
+	async function eligibleIn(
+		name: string,
+		definition: OperationDefinition,
+		context: Record<string, unknown>,
+		input: unknown,
+		members: readonly Member[],
+	) {
+		const target = definitionNamed(name);
+		if (!target) throw new Error(`the mutation ${name} is no longer served`);
+		const query =
+			definition.scope === null
+				? input
+				: Object.fromEntries(
+						Object.entries(input as Record<string, unknown>).filter(
+							([key]) => key !== definition.scope,
+						),
+					);
+		return snapshotOf(
+			reviewOf(name, target, context, input),
+			query ?? {},
+			members,
+		);
 	}
 
 	async function disclose(
@@ -519,7 +594,19 @@ export function createExecutor(
 				context: definition.kind === "query" ? reading(context) : context,
 				submission: request.submission ?? null,
 				decide,
+				...(definition.revisionField === null ? {} : { committed }),
+				chosen: (selection, source) =>
+					choose(reviewOf(name, definition, context, input), selection, source),
 			});
+			if (definition.selects !== null) {
+				value = await eligibleIn(
+					definition.selects,
+					definition,
+					context,
+					input,
+					value as readonly Member[],
+				);
+			}
 		} catch (error) {
 			if (error instanceof RefusalError) {
 				return { status: "refused", refusal: error.refusal };
@@ -545,27 +632,36 @@ export function createExecutor(
 			return { status: "decision", decision: decision.data };
 		}
 
+		if (!isCommitted(value)) {
+			if (definition.revisionField !== null) {
+				console.error(
+					`[api] ${name} declares \`revisionField\` and answered without committed(result, revision)`,
+				);
+				return { status: "applied" };
+			}
+			return disclose(definition, operation, context, request.via, value);
+		}
+		const { result, revision } = value;
+		if (
+			definition.revisionField === null ||
+			typeof revision !== "string" ||
+			revision === ""
+		) {
+			console.error(
+				`[api] ${name} answered committed(...) ${definition.revisionField === null ? "and declares no `revisionField`" : "with no revision"}`,
+			);
+			return definition.kind === "query"
+				? { status: "failed" }
+				: { status: "applied" };
+		}
 		const disclosed = await disclose(
 			definition,
 			operation,
 			context,
 			request.via,
-			value,
+			result,
 		);
-		if (disclosed.status !== "done" || definition.revisionField === null)
-			return disclosed;
-		try {
-			const revision = await revisionOf(definition, context, input);
-			return typeof revision === "string"
-				? { ...disclosed, revision }
-				: disclosed;
-		} catch (error) {
-			console.error(
-				`[api] ${name}: reading the revision it left failed:`,
-				error,
-			);
-			return disclosed;
-		}
+		return disclosed.status === "done" ? { ...disclosed, revision } : disclosed;
 	}
 
 	async function* stream(
@@ -573,7 +669,8 @@ export function createExecutor(
 		definition: OperationDefinition,
 		raw: unknown,
 		request: CallRequest,
-	): AsyncGenerator<Outcome, void, undefined> {
+	): AsyncGenerator<StreamFrame, void, undefined> {
+		const resume = request.resume ?? null;
 		let admitted: Admission;
 		try {
 			admitted = await admit(name, definition, raw, request);
@@ -582,9 +679,16 @@ export function createExecutor(
 			return;
 		}
 		if ("outcome" in admitted) {
-			yield admitted.outcome;
+			const { outcome } = admitted;
+			yield outcome.status === "refused" ? outcome : { status: "failed" };
 			return;
 		}
+		if (resume && !(definition.resumable && isPosition(resume))) {
+			yield { status: "unresumable" };
+			return;
+		}
+		const run = resume?.run ?? crypto.randomUUID();
+		let at = resume?.at ?? 0;
 		const { operation, context, input } = admitted;
 		const controller = new AbortController();
 		const stop = () => controller.abort();
@@ -598,6 +702,7 @@ export function createExecutor(
 					submission: null,
 					decide,
 					signal: controller.signal,
+					...(definition.resumable ? { run, after: at } : {}),
 				});
 			} catch (error) {
 				yield failure(name, error);
@@ -610,21 +715,30 @@ export function createExecutor(
 				yield { status: "failed" };
 				return;
 			}
-			yield { status: "done", result: null };
+			yield { status: "opened", run, at };
 			try {
 				for await (const chunk of chunks) {
-					const frame = await disclose(
+					const disclosed = await disclose(
 						definition,
 						operation,
 						context,
 						request.via,
 						chunk,
 					);
-					yield frame;
-					if (frame.status !== "done") return;
+					if (disclosed.status !== "done") {
+						yield disclosed.status === "refused"
+							? disclosed
+							: { status: "failed" };
+						return;
+					}
+					at += 1;
+					yield { status: "chunk", run, at, chunk: disclosed.result };
 				}
+				if (!controller.signal.aborted) yield { status: "ended", run, at };
 			} catch (error) {
-				yield failure(name, error);
+				yield resume && error instanceof UnresumableError
+					? { status: "unresumable" }
+					: failure(name, error);
 			}
 		} finally {
 			request.signal?.removeEventListener("abort", stop);
@@ -632,22 +746,38 @@ export function createExecutor(
 		}
 	}
 
-	async function collect(frames: AsyncIterable<Outcome>): Promise<Outcome> {
+	async function collect(frames: AsyncIterable<StreamFrame>): Promise<Outcome> {
 		const chunks: unknown[] = [];
-		let opened = false;
 		for await (const frame of frames) {
-			if (frame.status !== "done") return frame;
-			if (opened) chunks.push(frame.result);
-			opened = true;
+			switch (frame.status) {
+				case "opened":
+					break;
+				case "chunk":
+					chunks.push(frame.chunk);
+					break;
+				case "ended":
+					return { status: "done", result: chunks };
+				case "unresumable":
+					return { status: "failed" };
+				default:
+					return frame;
+			}
 		}
-		return { status: "done", result: chunks };
+		return { status: "failed" };
 	}
 
 	return {
 		catalog,
 		definition: (name) => definitionNamed(name) ?? null,
 		describe,
-		revision: (name) => describe(name)?.revision ?? null,
+		client: () =>
+			Object.fromEntries(
+				[...catalog].flatMap(([name, definition]) => {
+					const descriptor =
+						definition.expose.client === true ? described(definition) : null;
+					return descriptor ? [[name, descriptor]] : [];
+				}),
+			),
 		async discover(context, via) {
 			const found: Array<{ name: string; descriptor: OperationDescriptor }> =
 				[];
@@ -683,7 +813,9 @@ export function createExecutor(
 				return refusal("unknown", UNKNOWN_OPERATION);
 			}
 			if (definition.stream) {
-				return collect(stream(name, definition, input, request));
+				return collect(
+					stream(name, definition, input, { ...request, resume: null }),
+				);
 			}
 			try {
 				return await run(name, definition, input, request);
@@ -706,21 +838,4 @@ export function createExecutor(
 			return definition ? (names.get(definition) ?? null) : null;
 		},
 	};
-}
-
-/** What `slotform generate` writes to `.slotform/schema.ts`: each operation exposed to the client, by dotted name, as its descriptor. Throws naming each operation that cannot be served. */
-export function clientSchema(
-	router: unknown,
-): Record<string, OperationDescriptor> {
-	const out: Record<string, OperationDescriptor> = {};
-	for (const [name, definition] of catalogOf(router)) {
-		if (definition.expose.client !== true) continue;
-		try {
-			out[name] = descriptorOf(definition);
-		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			throw new Error(`${name}: ${reason}`);
-		}
-	}
-	return out;
 }

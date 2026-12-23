@@ -6,13 +6,7 @@ import type {
 } from "@slotform/ui-core/descriptors";
 
 type Surface =
-	| "plain"
-	| "strong"
-	| "accent"
-	| "attention"
-	| "muted"
-	| "off"
-	| "dimmed";
+	"plain" | "strong" | "accent" | "attention" | "muted" | "off" | "dimmed";
 
 export const HOVERED = "hover:border-edge-hover";
 export const FOCUSED = "keyboard:focus-visible:focus-ring";

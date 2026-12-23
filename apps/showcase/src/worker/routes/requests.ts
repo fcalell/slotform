@@ -1,5 +1,4 @@
 import { mutation, query } from "virtual:slotform-operations";
-import { membership } from "@slotform/api/lib/membership";
 import { selector, z } from "@slotform/api/schema";
 import { status } from "../schemas.ts";
 
@@ -23,12 +22,15 @@ export const requests = {
 	})
 		.input(filter)
 		.output(request)
-		.run(async () => ({
-			data: [],
-			total: 0,
-			membership: await membership([]),
-			offset: 0,
-		})),
+		.run(() => ({ data: [], total: 0, offset: 0 })),
+
+	removable: query({
+		expose: { client: true },
+		reads: ["requests"],
+		selects: "requests.remove",
+	})
+		.input(filter)
+		.run(() => []),
 
 	remove: mutation({ expose: { client: true }, writes: ["requests"] })
 		.input(z.object({ requests: selector(filter) }))

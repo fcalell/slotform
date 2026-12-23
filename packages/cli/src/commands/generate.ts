@@ -1,7 +1,7 @@
 import { relative } from "node:path";
 import { log } from "@clack/prompts";
+import { assertSettled } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
-import { holdGenerate } from "../lib/generate-lock.ts";
 import {
 	type Output,
 	type PublishReport,
@@ -27,25 +27,26 @@ export async function generateProject(
 	project: Project,
 	{ adopt = false }: { adopt?: boolean } = {},
 ): Promise<PublishReport> {
+	assertSettled(project.root);
 	const { graph } = project;
-	const release = await holdGenerate(project.root);
+	const [artifacts, reserved, late] = await Promise.all([
+		artifactOutputs(project),
+		reservedOutputs(project),
+		graph.entries(cliSlots.postWrite),
+	]);
 	const report = await publishOutputs(
 		project.root,
-		[
-			() => artifactOutputs(project),
-			async () =>
-				(
-					await Promise.all(
-						(
-							await graph.entries(cliSlots.postWrite)
-						).map(async ({ plugin, value }) =>
-							(await value()).map((file) => ({ ...file, plugin })),
-						),
-					)
-				).flat(),
-		],
-		{ adopt, reserved: await reservedOutputs(project) },
-	).finally(release);
+		artifacts,
+		async () =>
+			(
+				await Promise.all(
+					late.map(async ({ plugin, value }) =>
+						(await value()).map((file) => ({ ...file, plugin })),
+					),
+				)
+			).flat(),
+		{ adopt, reserved },
+	);
 	if (report.replaced.length > 0) {
 		log.warn(`Replaced with generated content: ${report.replaced.join(", ")}`);
 	}
@@ -65,7 +66,9 @@ export async function generate(
 	env: NodeJS.ProcessEnv,
 	options: { adopt?: boolean } = {},
 ): Promise<Project> {
-	const project = await loadProject({ configPath, cwd: process.cwd(), env });
+	const cwd = process.cwd();
+	assertSettled(cwd);
+	const project = await loadProject({ configPath, cwd, env });
 	await generateProject(project, options);
 	return project;
 }

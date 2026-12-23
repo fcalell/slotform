@@ -1,7 +1,9 @@
 import { cn } from "@slotform/ui-core/cn";
 import type { Mutation } from "@slotform/ui-core/form";
 import { BACK_GLYPH } from "@slotform/ui-core/list-state";
-import { TouchedContext, usePageTurn } from "@slotform/ui-core/react/touched";
+import { ActTask } from "@slotform/ui-core/react/acts";
+import { submitOf, useFrame } from "@slotform/ui-core/react/read";
+import { TouchedContext } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import { BLOCK_IN, SCROLL_Y, text } from "@slotform/ui-core/roster/shared";
 import {
@@ -26,6 +28,7 @@ import { DIVIDER } from "../../atoms/section/card.tsx";
 import type { FootRegionValue } from "../../lib/container.ts";
 import { keepField, resumeField } from "../../lib/kept-field.ts";
 import { useLeaving } from "../../lib/leave.ts";
+import { busyOf, FrameBody, FrameLine, stillOf } from "../../lib/read.tsx";
 import { useScrolls } from "../../lib/scrolls.ts";
 import { Scroller, useScroller } from "../../lib/window.tsx";
 import { ActionBarBase } from "../action-bar/base.tsx";
@@ -60,6 +63,9 @@ interface SheetDockedProps<P extends Mutation = Mutation>
 		| "tabs"
 		| "submit"
 		| "form"
+		| "read"
+		| "empty"
+		| "subject"
 	> {
 	region: FootRegionValue;
 	children?: ReactNode;
@@ -67,8 +73,15 @@ interface SheetDockedProps<P extends Mutation = Mutation>
 
 /** A `Sheet` a Thread or a Pane draws in its foot: no scrim, portal or dialog, the foot's raised cell its surface. */
 export function SheetDocked<P extends Mutation>(props: SheetDockedProps<P>) {
-	const task = useSheetTask(props, [], true);
-	return <DockedSheet {...props} task={task} />;
+	const task = useSheetTask<P, SheetDockedProps<P>>(props, [props.read], true);
+	return (
+		<DockedSheet
+			{...task.shown}
+			open={props.open}
+			region={props.region}
+			task={task}
+		/>
+	);
 }
 
 /** A docked `Sheet` over a task held above it, which a modal presentation of the same task can hand over to without losing its edits, run or field. Outside the package's exports. */
@@ -81,9 +94,12 @@ export function DockedSheet<P extends Mutation>({
 	back,
 	tabs,
 	submit,
+	read,
+	empty,
 	region,
 	children,
 }: SheetDockedProps<P> & { task: SheetTask }) {
+	const frame = useFrame(read);
 	const { acting, fields, keeper } = task;
 	const words = useWords();
 	const titleId = useId();
@@ -92,8 +108,8 @@ export function DockedSheet<P extends Mutation>({
 	const body = scroll.node;
 	const [pinned, setPinned] = useState({ parts: 0, floor: 0 });
 	useScrolls(body);
-	const [touchedValue, setTouched] = task.touched;
-	const page = usePageTurn(open, title, description, () => setTouched(false));
+	const [touchedValue] = task.touched;
+	const { waiting, ended } = submitOf(words, frame.shape);
 	const leaving = useLeaving(touchedValue.leave);
 	useLayoutEffect(() => resumeField(keeper, root.current), [keeper]);
 	useEffect(() => keepField(keeper, body), [keeper, body]);
@@ -131,73 +147,93 @@ export function DockedSheet<P extends Mutation>({
 				})
 			: undefined;
 	const bar = submit ? (
-		<ActionBarBase acts={[submitAct(submit, onClose)]} acting={acting} kept />
+		<ActionBarBase
+			acts={[submitAct(submit, onClose)]}
+			acting={acting}
+			painted={waiting}
+			ended={ended}
+			kept
+		/>
 	) : null;
 	const close = () => {
 		if (!acting.holds) leaving(onClose);
 	};
 	return (
-		<TouchedContext value={touchedValue}>
-			<section
-				ref={root}
-				aria-labelledby={titleId}
-				onKeyDown={(event) => {
-					if (event.key !== "Escape") return;
-					event.stopPropagation();
-					close();
-				}}
-				onChange={touchedValue.touch}
-				className={cn(COLUMN, ROOT, BLOCK_IN)}
-			>
-				<div className={cn(SHEET_HEAD_ROW, HEAD)}>
-					{back ? (
+		<ActTask value={task.key}>
+			<TouchedContext value={touchedValue}>
+				<section
+					ref={root}
+					aria-labelledby={titleId}
+					onKeyDown={(event) => {
+						if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+						event.stopPropagation();
+						close();
+					}}
+					onChange={touchedValue.touch}
+					className={cn(COLUMN, ROOT, BLOCK_IN)}
+				>
+					<div className={cn(SHEET_HEAD_ROW, HEAD)}>
+						{back ? (
+							<div className={cn(lineBox({ role: "heading" }), FIRST_LINE)}>
+								<Button
+									glyph
+									icon={BACK_GLYPH}
+									label={words.back}
+									onAct={back}
+								/>
+							</div>
+						) : null}
+						<div className={cn(SHEET_DOCKED_HEAD, HEAD_MAIN)}>
+							<h2 id={titleId} className={cn(text({ role: "heading" }), TITLE)}>
+								{title}
+							</h2>
+							{description ? (
+								<p className={text({ role: "meta" })}>{description}</p>
+							) : null}
+						</div>
 						<div className={cn(lineBox({ role: "heading" }), FIRST_LINE)}>
-							<Button glyph icon={BACK_GLYPH} label={words.back} onAct={back} />
+							<Button glyph icon="X" label={words.close} onAct={close} />
+						</div>
+					</div>
+					{tabs ? (
+						<div className={TABS}>
+							<SheetTabTrack tabs={tabs} />
 						</div>
 					) : null}
-					<div className={cn(SHEET_DOCKED_HEAD, HEAD_MAIN)}>
-						<h2 id={titleId} className={cn(text({ role: "heading" }), TITLE)}>
-							{title}
-						</h2>
-						{description ? (
-							<p className={text({ role: "meta" })}>{description}</p>
-						) : null}
-					</div>
-					<div className={cn(lineBox({ role: "heading" }), FIRST_LINE)}>
-						<Button glyph icon="X" label={words.close} onAct={close} />
-					</div>
-				</div>
-				{tabs ? (
-					<div className={TABS}>
-						<SheetTabTrack tabs={tabs} />
-					</div>
-				) : null}
-				<div
-					key={page}
-					ref={scroll.ref}
-					data-task=""
-					style={maxHeight === undefined ? undefined : { maxHeight }}
-					className={BODY}
-				>
 					<div
-						className={cn(
-							CONTENT,
-							DIVIDER,
-							region.height > 0 && SHEET_DOCKED_FLOOR,
-						)}
+						key={task.key}
+						aria-busy={busyOf(frame)}
+						data-still={stillOf(frame)}
+						ref={scroll.ref}
+						data-task=""
+						style={maxHeight === undefined ? undefined : { maxHeight }}
+						className={BODY}
 					>
-						<Scroller value={scroll}>
-							{children ? (
-								<div className={cn(SHEET_DOCKED_BODY, CONTENT)}>{children}</div>
-							) : null}
-							{fields}
-						</Scroller>
+						<div
+							className={cn(
+								CONTENT,
+								DIVIDER,
+								region.height > 0 && SHEET_DOCKED_FLOOR,
+							)}
+						>
+							<Scroller value={scroll}>
+								<FrameLine frame={frame} flow />
+								<FrameBody frame={frame} fit="part" empty={empty}>
+									{children ? (
+										<div className={cn(SHEET_DOCKED_BODY, CONTENT)}>
+											{children}
+										</div>
+									) : null}
+									{fields}
+								</FrameBody>
+							</Scroller>
+						</div>
 					</div>
-				</div>
-				{bar ? (
-					<div className={cn(SHEET_DOCKED_FOOT, FOOT, FOOT_ROW)}>{bar}</div>
-				) : null}
-			</section>
-		</TouchedContext>
+					{bar ? (
+						<div className={cn(SHEET_DOCKED_FOOT, FOOT, FOOT_ROW)}>{bar}</div>
+					) : null}
+				</section>
+			</TouchedContext>
+		</ActTask>
 	);
 }

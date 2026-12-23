@@ -11,7 +11,6 @@ export const keys = {
 			z.object({
 				name: z.string().optional(),
 				scope: scope.optional(),
-				tokenLength: z.number().optional(),
 			}),
 		)
 		.output(z.array(fact))
@@ -22,7 +21,7 @@ export const keys = {
 			z.object({
 				name: z.string().min(1),
 				scope,
-				token: z.string().min(1),
+				token: z.string().min(1).meta({ writeOnly: true }),
 				expires: z.enum(["day", "month", "year"]).optional(),
 				note: z.string().optional(),
 			}),

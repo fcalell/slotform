@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
 import { relative } from "node:path";
+import { runChild } from "./child.ts";
 import { SlotformError } from "./errors.ts";
 
 export function formatWritten(
@@ -8,7 +8,7 @@ export function formatWritten(
 	env: NodeJS.ProcessEnv,
 ): void {
 	if (files.length === 0) return;
-	const result = spawnSync(
+	const result = runChild(
 		"pnpm",
 		[
 			"exec",
@@ -21,9 +21,9 @@ export function formatWritten(
 		],
 		{ cwd: dir, stdio: "inherit", env },
 	);
-	if (result.status !== 0) {
+	if (!result.ok) {
 		throw new SlotformError(
-			`biome check failed on the scaffold (exit ${result.status ?? "signal"}).`,
+			`biome check failed on the scaffold (${result.ending}).`,
 			"INIT_FORMAT_FAILED",
 		);
 	}
@@ -35,7 +35,7 @@ export function formattedSource(
 	source: string,
 	env: NodeJS.ProcessEnv,
 ): string {
-	const result = spawnSync(
+	const result = runChild(
 		"pnpm",
 		[
 			"exec",
@@ -45,9 +45,9 @@ export function formattedSource(
 			"--linter-enabled=false",
 			`--stdin-file-path=${relative(dir, path)}`,
 		],
-		{ cwd: dir, input: joinedImports(source), encoding: "utf8", env },
+		{ cwd: dir, input: joinedImports(source), env },
 	);
-	if (result.status !== 0) {
+	if (!result.ok) {
 		throw new SlotformError(
 			`Biome could not format the edited ${relative(dir, path)}; nothing was changed.\n${result.stderr || result.stdout}`,
 			"FORMAT_FAILED",

@@ -1,12 +1,12 @@
 import { OTPField } from "@base-ui/react/otp-field";
 import { drew, isThenable } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
-import { useAttempt } from "@slotform/ui-core/react/acts";
 import { usePort } from "@slotform/ui-core/react/port";
 import { useWords } from "@slotform/ui-core/react/words";
 import { OTP, OTP_DIGIT, otpBox } from "@slotform/ui-core/roster/input";
 import { FLOW_IN, text } from "@slotform/ui-core/roster/shared";
 import { Spinner } from "../../atoms/spinner/index.tsx";
+import { useOneAct } from "../../lib/act.ts";
 import { useModality } from "../../lib/modality.ts";
 import type { CodeInputProps } from "./index.tsx";
 import { useRefusal } from "./refusal.tsx";
@@ -25,10 +25,8 @@ export function CodeField({
 }: CodeInputProps) {
 	useModality();
 	const words = useWords();
-	const acting = useAttempt();
 	const port = usePort();
 	const { refused, refuse, wired, line } = useRefusal();
-	const checking = acting.pending !== undefined;
 	const attempt = (code: string): unknown => {
 		const result = onComplete?.(code);
 		if (!isThenable(result)) return result;
@@ -37,6 +35,10 @@ export function CodeField({
 			refuse(port.refusal(error) ?? words.actFailed);
 		});
 	};
+	const acting = useOneAct("line", (code) => ({
+		onAct: () => attempt(code as string),
+	}));
+	const checking = acting.pending !== undefined;
 	return (
 		<div className={STACK}>
 			<OTPField.Root
@@ -46,7 +48,7 @@ export function CodeField({
 					refuse(undefined);
 					onChange(next);
 				}}
-				onValueComplete={(code) => acting.attempt(true, () => attempt(code))}
+				onValueComplete={(code) => acting.press(true, code)}
 				readOnly={checking}
 				className={cn(OTP, ROW)}
 			>

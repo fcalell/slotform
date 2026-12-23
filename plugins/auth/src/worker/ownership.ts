@@ -3,6 +3,10 @@ import { APIError } from "better-auth/api";
 const OWNER = "owner";
 
 export interface OwnershipAdapter {
+	delete(args: {
+		model: string;
+		where: { field: string; value: unknown }[];
+	}): Promise<void>;
 	findMany<T>(args: {
 		model: string;
 		where: { field: string; value: unknown }[];
@@ -10,6 +14,7 @@ export interface OwnershipAdapter {
 }
 
 interface MemberRow {
+	id: string;
 	userId: string;
 	organizationId: string;
 	role: string;
@@ -39,4 +44,20 @@ export async function refuseStrandedOwnership(
 			});
 		}
 	}
+}
+
+/** Ends each membership an account still has before the account goes. Another owner leaving at the same moment may have made this one the last: that write is refused, and the account stays. */
+export async function endMemberships(
+	adapter: OwnershipAdapter,
+	userId: string,
+): Promise<void> {
+	const memberships = await adapter.findMany<MemberRow>({
+		model: "member",
+		where: [{ field: "userId", value: userId }],
+	});
+	for (const { id } of memberships)
+		await adapter.delete({
+			model: "member",
+			where: [{ field: "id", value: id }],
+		});
 }

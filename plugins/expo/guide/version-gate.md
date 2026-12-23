@@ -47,7 +47,12 @@ other middleware but CORS, so a walled build's retries see `426`, never a rate l
 the floor the answer is:
 
 ```json
-{ "code": "UPGRADE_REQUIRED", "message": "A newer version of the app is required." }
+{
+	"json": {
+		"status": "refused",
+		"refusal": { "reason": "stale", "message": "A newer version of the app is required.", "issues": [] }
+	}
+}
 ```
 
 A request passes untouched (fails open) when the build header is missing or anything but digits

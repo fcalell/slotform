@@ -1,35 +1,16 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
-import { HISTORY_TABLE, type Migration, readMigrations } from "./history.ts";
+import {
+	compareHistory,
+	HISTORY_TABLE,
+	type HistoryRow,
+	MigrationRefused,
+	type MigrationRun,
+	type MigrationState,
+	readMigrations,
+} from "../migrations/history.ts";
 import { BUSY_TIMEOUT, WAL } from "./pragmas.ts";
-
-/** A database's place in a migrations folder: the tags it has applied, the tags still pending, and why it cannot advance when its history is not a prefix of the folder. */
-export interface MigrationState {
-	applied: string[];
-	pending: string[];
-	divergence: string | null;
-}
-
-/** The outcome of an apply: the state the database was found in and the tags this run applied. */
-export interface MigrationRun {
-	before: MigrationState;
-	ran: string[];
-}
-
-export class MigrationRefused extends Error {
-	readonly state: MigrationState;
-	constructor(file: string, message: string, state: MigrationState) {
-		super(`${file}: ${message}`);
-		this.name = "MigrationRefused";
-		this.state = state;
-	}
-}
-
-interface HistoryRow {
-	hash: string;
-	created_at: number | string;
-}
 
 function historyTableExists(db: Database.Database): boolean {
 	return (
@@ -48,53 +29,17 @@ function readHistory(db: Database.Database): HistoryRow[] {
 		.all();
 }
 
-function compare(
-	migrations: Migration[],
-	history: HistoryRow[],
-): MigrationState {
-	const tags = migrations.map((m) => m.tag);
-	for (const [at, row] of history.entries()) {
-		const migration = migrations[at];
-		if (!migration) {
-			return {
-				applied: tags,
-				pending: [],
-				divergence: `the database records ${history.length} applied migrations and this release has ${migrations.length}: it was migrated by a newer or different release`,
-			};
-		}
-		if (Number(row.created_at) !== migration.when) {
-			return {
-				applied: tags.slice(0, at),
-				pending: [],
-				divergence: `applied migration ${at + 1} is not ${migration.tag}: the database followed a different history`,
-			};
-		}
-		if (row.hash !== migration.hash) {
-			return {
-				applied: tags.slice(0, at),
-				pending: [],
-				divergence: `${migration.tag} changed after the database applied it`,
-			};
-		}
-	}
-	return {
-		applied: tags.slice(0, history.length),
-		pending: tags.slice(history.length),
-		divergence: null,
-	};
-}
-
 /** Reads, without writing, where the SQLite `file` stands against the migrations `folder`. A missing file has applied nothing. */
 export function inspectSqliteMigrations(
 	file: string,
 	folder: string,
 ): MigrationState {
-	const migrations = readMigrations(folder);
-	if (!existsSync(file)) return compare(migrations, []);
+	const migrations = readMigrations(folder, "sqlite");
+	if (!existsSync(file)) return compareHistory(migrations, []);
 	const db = new Database(file, { readonly: true, fileMustExist: true });
 	try {
 		db.pragma(BUSY_TIMEOUT);
-		return compare(migrations, readHistory(db));
+		return compareHistory(migrations, readHistory(db));
 	} finally {
 		db.close();
 	}
@@ -110,7 +55,7 @@ export function applySqliteMigrations(
 	file: string,
 	folder: string,
 ): MigrationRun {
-	const migrations = readMigrations(folder);
+	const migrations = readMigrations(folder, "sqlite");
 	if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
 	const db = new Database(file);
 	try {
@@ -124,12 +69,12 @@ export function applySqliteMigrations(
 				throw new MigrationRefused(
 					file,
 					"another process holds the database's write lock (a migration or a server writing); nothing was changed. Run again once it finishes: the database is read again then.",
-					compare(migrations, readHistory(db)),
+					compareHistory(migrations, readHistory(db)),
 				);
 			throw err;
 		}
 		try {
-			const before = compare(migrations, readHistory(db));
+			const before = compareHistory(migrations, readHistory(db));
 			if (before.divergence !== null)
 				throw new MigrationRefused(file, before.divergence, before);
 			if (before.pending.length === 0) {
@@ -174,3 +119,9 @@ export function applySqliteMigrations(
 		db.close();
 	}
 }
+
+export type {
+	MigrationRun,
+	MigrationState,
+} from "../migrations/history.ts";
+export { MigrationRefused } from "../migrations/history.ts";

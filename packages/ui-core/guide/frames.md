@@ -25,7 +25,7 @@ lane order. A read whose rows, options, facts or text are drawn is never `or`.
 
 ## Failed, missing, empty
 
-A frame draws the failed shape when its read fails, "This didn't load." with Retry, whatever failed,
+A frame draws the failed shape when its read fails, "This didn't load." with Retry (which asks again for the reads that failed, never one that answered and never a write), whatever failed,
 and takes no sentence of its own for it. It draws the missing shape when the read answers not found,
 and its `empty`, a `{ sentence, act? }`, when its own read is an empty array, `null` or `undefined`
 on real data. The `sentence` may be a selection of the read the frame holds, which draws once it lands

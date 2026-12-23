@@ -78,10 +78,6 @@
 			"types": "./dist/lib/chosen.d.ts",
 			"default": "./dist/lib/chosen.js"
 		},
-		"./lib/membership": {
-			"types": "./dist/lib/membership.d.ts",
-			"default": "./dist/lib/membership.js"
-		},
 		"./lib/slugify": {
 			"types": "./dist/lib/slugify.d.ts",
 			"default": "./dist/lib/slugify.js"
@@ -106,25 +102,25 @@
 	},
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
-		"@modelcontextprotocol/server": "2.4.0",
+		"@modelcontextprotocol/server": "2.6.0",
 		"slugify": "^1.6.9",
-		"ws": "^8.23.0"
+		"ws": "^8.23.4"
 	},
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
-		"@orpc/client": "^1.16.2",
-		"@orpc/server": "^1.16.2",
-		"@types/node": "^26.6.6",
+		"@orpc/client": "^1.17.4",
+		"@orpc/server": "^1.17.4",
+		"@types/node": "^26.6.12",
 		"drizzle-orm": "^0.45.4",
-		"hono": "^4.13.19",
-		"typescript": "^7.0.2",
+		"hono": "^5.0.5",
+		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"@orpc/client": "^1.16.2",
-		"@orpc/server": "^1.16.2",
+		"@orpc/client": "^1.17.4",
+		"@orpc/server": "^1.17.4",
 		"drizzle-orm": "^0.45.4",
-		"hono": "^4.13.19",
+		"hono": "^5.0.5",
 		"zod": "^4.6.7"
 	}
 }

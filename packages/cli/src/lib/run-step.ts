@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
 import type { BuildStep } from "../specs.ts";
+import { runChild } from "./child.ts";
 import { StepFailedError } from "./errors.ts";
 
 export async function runStep(
@@ -10,12 +10,7 @@ export async function runStep(
 		await step.run();
 		return;
 	}
-	const result = spawnSync(step.exec.command, step.exec.args, {
-		stdio: "inherit",
-		cwd: step.exec.cwd,
-		env,
-	});
-	if (result.status !== 0) {
-		throw new StepFailedError(step.name, result.status, step.exec.command);
-	}
+	const { command, args, cwd } = step.exec;
+	const run = runChild(command, args, { stdio: "inherit", cwd, env });
+	if (!run.ok) throw new StepFailedError(step.name, command, run.ending);
 }

@@ -213,7 +213,7 @@ export const cloudflare = plugin("cloudflare", {
 	schema: cloudflareOptionsSchema,
 
 	devDependencies: {
-		wrangler: "^4.162.0",
+		wrangler: "^4.177.0",
 	},
 	gitignore: [".wrangler", ".dev.vars"],
 
@@ -237,6 +237,8 @@ export const cloudflare = plugin("cloudflare", {
 
 	contributes: (self) => [
 		emitArtifact(WRANGLER_CONFIG, self.slots.wranglerToml),
+
+		self.slots.compatibilityFlags.contribute(() => "enable_request_signal"),
 
 		self.slots.bindings.contribute(async (ctx) => {
 			if ((await ctx.resolve(served)).routePrefixes.length === 0) {
@@ -502,6 +504,7 @@ export const cloudflare = plugin("cloudflare", {
 				{
 					path: WORKER_TYPES,
 					content: readFileSync(join(ctx.cwd, WORKER_TYPES), "utf8"),
+					rewritten: true,
 				},
 			];
 		}),

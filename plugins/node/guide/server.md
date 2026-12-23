@@ -11,7 +11,7 @@ import { node } from "@slotform/node";
 
 plugins: [
   node({ port: 8788 }),
-  db({ path: "./data/app.sqlite" }),
+  db({ dialect: "sqlite", path: "./data/app.sqlite" }),
   api(),
   // ...
 ],
@@ -50,8 +50,7 @@ admits that origin's Host alone, the worker's env there carries `SLOTFORM_LISTEN
 
 ## Moving from Cloudflare
 
-Replace `cloudflare()` with `node()`, and the database's `databaseId` with `path`: the
-database follows the server. Remove a root `wrangler.toml` and `.dev.vars`; neither is read.
+Replace `cloudflare()` with `node()`, and the database's `databaseId` with `dialect: "sqlite"` and a `path`. Remove a root `wrangler.toml` and `.dev.vars`; neither is read.
 
 ## Env
 
@@ -122,7 +121,8 @@ closes every listener and exits 1 naming the step:
 2. Check the environment (`environment env: the environment is incomplete ...`, or a bad `PORT`).
 3. Bind every listener, the further ones first, with admission closed (`bind port 8788: listen
    EADDRINUSE ...`). A port collision therefore fails before any migration runs.
-4. Run the boot prerequisites, the committed migrations first (`prerequisite db-migrate: ...`).
+4. Run the boot prerequisites, the committed migrations first (`prerequisite db-migrate: ...`), or on PostgreSQL the check
+   that they are applied (`prerequisite db-schema: ...`).
 5. Start the services, then their `ready` (`service <name>: ...`).
 6. Admit requests and log `slotform node: listening on`.
 

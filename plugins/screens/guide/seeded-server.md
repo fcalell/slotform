@@ -14,7 +14,8 @@ slotform screens serve                                   # prints: slotform scre
 slotform screens shoot --url http://localhost:43379 --sign-in http://localhost:43379/fixture/link --route /library
 ```
 
-The command builds the web client and a scratch database from the committed migrations, seeds it
+The command builds the web client and a scratch database from the committed migrations (on
+PostgreSQL a database of its own beside the configured one, dropped when the run ends), seeds it
 from `src/schema/seed.ts` as every database is, starts the server on a free port, runs the app's seed,
 prints the one line and stays in the foreground. Ctrl-C (or SIGTERM) stops it and deletes its
 scratch directory in the OS tmp dir, which `--keep` leaves; `{ url, pid }` is `serve.json` in it.

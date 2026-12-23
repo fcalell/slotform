@@ -149,6 +149,14 @@
 			"types": "./dist/sheets.d.ts",
 			"default": "./dist/sheets.js"
 		},
+		"./secret": {
+			"types": "./dist/secret.d.ts",
+			"default": "./dist/secret.js"
+		},
+		"./task": {
+			"types": "./dist/task.d.ts",
+			"default": "./dist/task.js"
+		},
 		"./scope": {
 			"types": "./dist/scope.d.ts",
 			"default": "./dist/scope.js"
@@ -172,6 +180,14 @@
 		"./react/acts": {
 			"types": "./dist/react/acts.d.ts",
 			"default": "./dist/react/acts.js"
+		},
+		"./react/task": {
+			"types": "./dist/react/task.d.ts",
+			"default": "./dist/react/task.js"
+		},
+		"./react/form-state": {
+			"types": "./dist/react/form-state.d.ts",
+			"default": "./dist/react/form-state.js"
 		},
 		"./react/scope": {
 			"types": "./dist/react/scope.d.ts",
@@ -286,16 +302,17 @@
 		"icon-name": "node scripts/icon-name.ts"
 	},
 	"dependencies": {
+		"@tanstack/react-form": "^1.33.6",
 		"class-variance-authority": "^0.7.1",
 		"diff": "^9.0.0",
 		"lean-qr": "2.7.4",
-		"tailwind-merge": "^3.7.0"
+		"tailwind-merge": "^3.7.3"
 	},
 	"peerDependencies": {
 		"clsx": "^2.1.1",
 		"entities": "^9.0.0",
-		"marked": "^18.2.0",
-		"react": "^19.3.0",
+		"marked": "^18.4.4",
+		"react": "^19.3.1",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
@@ -306,16 +323,16 @@
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
 		"@tailwindcss/cli": "^4.3.5",
-		"@types/node": "^26.6.6",
-		"@types/react": "^19.3.0",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
 		"clsx": "^2.1.1",
 		"entities": "^9.0.0",
-		"lucide": "^1.73.0",
-		"marked": "^18.2.0",
-		"react": "19.3.0",
+		"lucide": "^1.95.0",
+		"marked": "^18.4.4",
+		"react": "19.3.1",
 		"tailwindcss": "^4.3.5",
-		"tsx": "^4.23.15",
-		"typescript": "^7.0.2",
+		"tsx": "^4.23.16",
+		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	}
 }

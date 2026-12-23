@@ -1,24 +1,17 @@
 import { existsSync } from "node:fs";
-import type { DbSettings } from "../types.ts";
+import type { SqliteFamily } from "../types.ts";
 import { migrationsDir } from "./layout.ts";
 import { sqliteFile } from "./push.ts";
+import type { MigrationStatus } from "./tooling.ts";
 import { listMigrations } from "./wrangler.ts";
-
-export interface MigrationStatus {
-	target: string;
-	lines: string[];
-	problem: string | null;
-}
 
 export async function migrationStatus(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
-	{ remote, environment }: { remote: boolean; environment: string | null },
+	from: { remote: false } | { remote: true; environment: string | null },
 ): Promise<MigrationStatus> {
 	if (options.dialect === "sqlite") {
-		if (remote)
-			throw new Error("`--remote` does not apply to the sqlite dialect");
 		const file = sqliteFile(cwd, options, env);
 		if (!existsSync(file))
 			return { target: `${file} does not exist yet`, lines: [], problem: null };
@@ -36,14 +29,14 @@ export async function migrationStatus(
 	const stdout = listMigrations(
 		cwd,
 		options.binding,
-		remote
-			? { kind: "remote", environment }
+		from.remote
+			? { kind: "remote", environment: from.environment }
 			: { kind: "local", persist: options.persist },
 		env,
 	);
 	return {
-		target: remote
-			? `remote D1 ${options.binding}${environment ? ` of environment "${environment}"` : ""}`
+		target: from.remote
+			? `remote D1 ${options.binding}${from.environment ? ` of environment "${from.environment}"` : ""}`
 			: `local D1 ${options.binding}`,
 		lines: stdout.split("\n"),
 		problem: null,

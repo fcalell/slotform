@@ -21,10 +21,10 @@ export interface Question extends Decision {
 	act: Pick<Act, "label" | "destructive">;
 }
 
-/** How a question ended: the act was taken, the viewer declined or the asker withdrew it, or nothing on the page can show it. */
-export type Answer = "taken" | "declined" | "unshown";
+/** How a question ended: the act was taken, the viewer declined, the asker withdrew it, or nothing on the page can show it. */
+export type Answer = "taken" | "declined" | "withdrawn" | "unshown";
 
-/** An asked question: its answer, and `withdraw`, which its owner calls when it left or its terms changed, answering `declined`. */
+/** An asked question: its answer, and `withdraw`, which its owner calls when it left or its terms changed, answering `withdrawn`. */
 export interface Asked {
 	answer: Promise<Answer>;
 	withdraw: () => void;
@@ -37,7 +37,7 @@ const UNSHOWN: Asked = {
 
 export function ask(question: Question): Asked {
 	if (presenters === 0) return UNSHOWN;
-	let taken = false;
+	let ended: Answer = "declined";
 	let id = 0;
 	const answer = new Promise<Answer>((resolve) => {
 		id = confirm({
@@ -45,13 +45,19 @@ export function ask(question: Question): Asked {
 			act: {
 				...question.act,
 				onAct: () => {
-					taken = true;
+					ended = "taken";
 				},
 			},
 		});
-		answers.set(id, () => resolve(taken ? "taken" : "declined"));
+		answers.set(id, () => resolve(ended));
 	});
-	return { answer, withdraw: () => dismissConfirmation(id) };
+	return {
+		answer,
+		withdraw: () => {
+			ended = "withdrawn";
+			dismissConfirmation(id);
+		},
+	};
 }
 
 export function askDiscard(words: Words): Promise<boolean> {

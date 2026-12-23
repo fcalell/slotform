@@ -50,6 +50,8 @@ export interface FieldFacts extends Closed, Fielded {
 	disabled?: boolean;
 	alone?: boolean;
 	seek?: object;
+	/** A `Form` holds the field's edits and draws its refusals: the control keeps no copy of its own. */
+	owned?: boolean;
 	onLeave?: () => void;
 }
 
@@ -83,7 +85,7 @@ export function Field<T>(props: FieldProps<T>) {
 		free,
 	} = props;
 	const words = useWords();
-	const { draft, refused } = useFieldDraft(props.saved);
+	const { draft, refused } = useFieldDraft(props.saved, props.owned);
 	const given = refused === undefined ? props.error : markedRuns(refused);
 	const worded = given === undefined ? "" : partText(given);
 	const error = worded === "" ? undefined : worded;

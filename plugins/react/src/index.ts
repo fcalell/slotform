@@ -230,18 +230,18 @@ export const react = plugin("react", {
 	requires: ["vite"],
 
 	dependencies: {
-		"@tanstack/react-router": "^1.170.46",
-		react: "^19.3.0",
-		"react-dom": "^19.3.0",
+		"@tanstack/react-router": "^1.171.0",
+		react: "^19.3.1",
+		"react-dom": "^19.3.1",
 	},
 	devDependencies: {
-		"@babel/core": "^7.29.13",
-		"@rolldown/plugin-babel": "^0.3.1",
-		"@tanstack/router-generator": "^1.168.0",
-		"@tanstack/router-plugin": "^1.169.0",
-		"@types/react": "^19.3.0",
+		"@babel/core": "^7.29.21",
+		"@rolldown/plugin-babel": "^0.3.2",
+		"@tanstack/router-generator": "^1.169.1",
+		"@tanstack/router-plugin": "^1.170.1",
+		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.0",
+		"@vitejs/plugin-react": "^6.4.0",
 		"babel-plugin-react-compiler": "^1.0.0",
 	},
 
@@ -485,7 +485,11 @@ export const react = plugin("react", {
 			const dir = await ctx.resolve(self.slots.routesDir);
 			if (dir === null) return undefined;
 			return async () => [
-				{ path: ROUTE_TREE, content: await generateRouteTree(ctx.cwd, dir) },
+				{
+					path: ROUTE_TREE,
+					content: await generateRouteTree(ctx.cwd, dir),
+					rewritten: true,
+				},
 			];
 		}),
 

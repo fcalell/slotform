@@ -34,18 +34,3 @@ export function useTouchState() {
 export function useEditedByValue(touch: Touched, edited: boolean) {
 	useEffect(() => touch.leave.edit(edited), [touch.leave, edited]);
 }
-
-export function usePageTurn(
-	open: boolean,
-	title: string,
-	description: string | undefined,
-	reset: () => void,
-) {
-	const page = `${title}\n${description ?? ""}`;
-	const [shown, setShown] = useState({ open, page });
-	if (shown.open !== open || shown.page !== page) {
-		setShown({ open, page });
-		if (open) reset();
-	}
-	return page;
-}

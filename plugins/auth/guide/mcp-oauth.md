@@ -60,7 +60,7 @@ const { user, session, member, grant, tenancy } = verified;
 `user` is the member's user row with `agent: true`, `session.id` is the grant's id (its revision: a token is bound to the consent it was issued under, and consenting again replaces it), and `tenancy`
 resolves the grant's organization and no other. `grant` is
 `{ id, clientId, organizationId, scopes }`. A drizzle read of a grant row's `scopes` answers JSON
-text; `scopesOf` from `@slotform/auth/schema/oauth` returns the list. A token is refused when
+text, and on PostgreSQL the list itself. A token is refused when
 it fails its checks, lacks `mcp` (`403`), or outlives its grant's consent or the member's membership.
 
 `revokeGrant(id, userId?)` deletes a grant's consent and tokens and answers whether it existed (with

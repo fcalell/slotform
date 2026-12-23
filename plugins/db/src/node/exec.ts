@@ -12,6 +12,11 @@ export function runCommand(
 		env,
 	});
 
+	if (result.error)
+		throw new Error(`${command} could not start: ${result.error.message}`, {
+			cause: result.error,
+		});
+
 	const stdout = result.stdout?.toString().trim() ?? "";
 	const stderr = result.stderr?.toString().trim() ?? "";
 

@@ -1,8 +1,5 @@
 import {
 	and,
-	asc,
-	Column,
-	desc,
 	eq,
 	getTableColumns,
 	gt,
@@ -12,22 +9,27 @@ import {
 	lt,
 	lte,
 	or,
-	type SQL,
+	SQL,
 	sql,
 } from "drizzle-orm";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { RefusalError, refuse } from "../operation.ts";
 import { DEFAULT_LIMIT, LIMIT_CEILING } from "./limits.ts";
+import {
+	type Direction,
+	idList,
+	isPg,
+	type Orderable,
+	type OrderBy,
+	orderSql,
+	type SqlColumn,
+	totalOrder,
+} from "./sql.ts";
 
 export { DEFAULT_LIMIT, LIMIT_CEILING } from "./limits.ts";
-
-export type Direction = "asc" | "desc";
+export type { Direction, Orderable, SqlColumn } from "./sql.ts";
 
 /** One column a page orders by. */
-export interface Order {
-	column: SQLiteColumn;
-	direction: Direction;
-}
+export type Order = OrderBy<SqlColumn>;
 
 /** The `sort` a procedure declaring `sort: [...keys]` takes: a key of the procedure's `sorts` (else a column key of the table) and the way round. */
 export interface SortInput<K extends string = string> {
@@ -35,13 +37,8 @@ export interface SortInput<K extends string = string> {
 	direction: Direction;
 }
 
-/** What a sort key orders by: a column, or for a window an SQL expression (`sql\`${tasks.title} collate nocase\``, `bm25(...)`). */
-export type Orderable = SQLiteColumn | SQL;
-
 /** The sort key to ordering map a procedure names, for a key that is not a column of the table or orders by an expression. */
-export type Sorts<K extends string = string, V = SQLiteColumn> = Record<K, V>;
-
-type CursorValue = string | number | boolean | Date | null;
+export type Sorts<K extends string = string, V = SqlColumn> = Record<K, V>;
 
 function toBase64(text: string): string {
 	let binary = "";
@@ -97,7 +94,8 @@ export interface PageOptions<C = object, K extends string = string> {
 	sort?: SortInput<K> | undefined;
 	/** The ordering each sort key stands for, where a key is not a column's name. */
 	sorts?: Partial<Sorts<K>>;
-	idColumn: SQLiteColumn;
+	/** The table's unique key, the last key of the order. Its dialect is the page's. */
+	idColumn: SqlColumn;
 	columns?: C;
 }
 
@@ -111,69 +109,80 @@ export interface PaginatedResult<T> {
 	nextCursor: string | null;
 }
 
-function orderOf(options: PageOptions<unknown, string>): Order[] {
-	const { sort, idColumn } = options;
-	if (sort) {
-		const found = sortOf(sort.column, options.sorts, idColumn);
-		if (!found || !isColumn(found)) {
-			throw refuse(`Cannot sort by ${sort.column}`, { reason: "invalid" });
-		}
-		return [{ column: found, direction: sort.direction }];
-	}
-	return Array.isArray(options.orderBy)
-		? [...options.orderBy]
-		: [options.orderBy as Order];
+/** Drizzle's relational query of one table (`db.query.projects`), of either dialect. */
+export interface QueryBuilder<T, C> {
+	findMany(config: {
+		columns?: C;
+		where?: SQL;
+		limit?: number;
+		offset?: number;
+		orderBy?: SQL[];
+	}): PromiseLike<T[]>;
 }
 
-export function sortOf(
-	key: string,
-	sorts: Readonly<Partial<Record<string, Orderable>>> | undefined,
-	idColumn: SQLiteColumn,
-): Orderable | undefined {
-	if (sorts !== undefined && Object.hasOwn(sorts, key)) return sorts[key];
+/** What the caller's `sort` names, else `orderBy`. */
+export function ordersOf<V extends Orderable>(options: {
+	orderBy: OrderBy<V> | readonly OrderBy<V>[];
+	sort?: SortInput | undefined;
+	sorts?: Readonly<Partial<Record<string, V>>> | undefined;
+	idColumn: SqlColumn;
+}): OrderBy<V>[] {
+	const { sort, sorts, idColumn, orderBy } = options;
+	if (!sort)
+		return Array.isArray(orderBy) ? [...orderBy] : [orderBy as OrderBy<V>];
 	const columns = getTableColumns(idColumn.table);
-	return Object.hasOwn(columns, key) ? columns[key] : undefined;
+	const column =
+		sorts !== undefined && Object.hasOwn(sorts, sort.column)
+			? sorts[sort.column]
+			: Object.hasOwn(columns, sort.column)
+				? (columns[sort.column] as unknown as V)
+				: undefined;
+	if (!column) {
+		throw refuse(`Cannot sort by ${sort.column}`, { reason: "invalid" });
+	}
+	return [{ column, direction: sort.direction }];
 }
 
-function isColumn(value: Orderable): value is SQLiteColumn {
-	return is(value, Column);
+type Extras = Record<string, SQL.Aliased>;
+
+function storedValue(column: SqlColumn, at: number): Extras {
+	if (isPg(column)) {
+		return { [`v${at}`]: sql`${column}::text`.as(`v${at}`) };
+	}
+	return {
+		[`v${at}`]:
+			sql`case typeof(${column}) when 'integer' then cast(${column} as text) else ${column} end`.as(
+				`v${at}`,
+			),
+		[`t${at}`]: sql`typeof(${column})`.as(`t${at}`),
+	};
 }
 
-function keysOf(orders: readonly Order[], idColumn: SQLiteColumn): string[] {
-	const columns = Object.entries(getTableColumns(idColumn.table));
-	return orders.map(({ column }) => {
-		const found = columns.find(([, each]) => each === column);
-		if (!found) {
-			throw new Error(
-				`paginate: the order column ${column.name} is not a column of the table ${idColumn.table}`,
-			);
-		}
-		return found[0];
+interface Step extends Order {
+	value: SQL | null;
+}
+
+function stepsAt(
+	orders: readonly Order[],
+	anchor: Readonly<Record<string, unknown>>,
+): Step[] {
+	return orders.map((order, at) => {
+		const value = anchor[`v${at}`] ?? null;
+		return {
+			...order,
+			value:
+				value === null
+					? null
+					: anchor[`t${at}`] === "integer"
+						? sql`cast(${value} as integer)`
+						: sql`${value}`,
+		};
 	});
 }
 
-function segments(
-	orders: readonly Order[],
-	keys: readonly string[],
-	idColumn: SQLiteColumn,
-	anchor: Record<string, unknown>,
-): SQL[] {
-	const steps = [
-		...orders.map((order, at) => ({
-			column: order.column,
-			direction: order.direction,
-			value: (anchor[keys[at] as string] ?? null) as CursorValue,
-		})),
-		{
-			column: idColumn,
-			direction: orders[0]?.direction ?? "asc",
-			value: anchor.id as CursorValue,
-		},
-	];
+function segments(steps: readonly Step[]): SQL[] {
 	const equal = steps.map((step) =>
-		step.value === null
-			? isNull(step.column)
-			: eq(step.column, step.value as never),
+		step.value === null ? isNull(step.column) : eq(step.column, step.value),
 	);
 	const found: SQL[] = [];
 	let branches: SQL[] = [];
@@ -182,9 +191,9 @@ function segments(
 		if (step.value === null) continue;
 		const [past, from] = step.direction === "desc" ? [lt, lte] : [gt, gte];
 		branches.unshift(
-			and(...equal.slice(0, at), past(step.column, step.value as never)) as SQL,
+			and(...equal.slice(0, at), past(step.column, step.value)) as SQL,
 		);
-		bound = from(step.column, step.value as never);
+		bound = from(step.column, step.value);
 		if (step.column.notNull) continue;
 		found.push(
 			and(bound, or(...branches)) as SQL,
@@ -196,29 +205,31 @@ function segments(
 	return found;
 }
 
-interface QueryBuilder<T, C> {
-	findMany(config: {
-		columns?: C;
-		where?: SQL;
-		limit?: number;
-		offset?: number;
-		orderBy?: SQL[];
-	}): Promise<T[]>;
-}
-
-export function orderSql(
-	orders: readonly { column: Orderable; direction: Direction }[],
-	idColumn: SQLiteColumn,
-): SQL[] {
-	const direction = orders[0]?.direction ?? "asc";
-	const by = direction === "desc" ? desc : asc;
-	return [
-		...orders.map(
-			(order) =>
-				sql`${order.direction === "desc" ? desc(order.column) : asc(order.column)} nulls last`,
-		),
-		by(idColumn),
-	];
+async function after(
+	queryBuilder: QueryBuilder<{ id: string }, never>,
+	where: SQL | undefined,
+	orders: readonly Order[],
+	idColumn: SqlColumn,
+	id: string,
+): Promise<SQL[]> {
+	const extras: Extras = {};
+	for (const [at, { column }] of orders.entries()) {
+		Object.assign(extras, storedValue(column, at));
+	}
+	const [anchor] = await queryBuilder.findMany({
+		columns: { id: true } as never,
+		extras,
+		where: and(where, sql`${idColumn} in ${idList(idColumn, [id])}`),
+		limit: 1,
+	} as Parameters<typeof queryBuilder.findMany>[0]);
+	if (!anchor) {
+		throw new RefusalError({
+			reason: "stale",
+			message: "The list changed; read it again from the start",
+			issues: [],
+		});
+	}
+	return segments(stepsAt(orders, anchor as Record<string, unknown>));
 }
 
 export async function paginate<
@@ -230,28 +241,30 @@ export async function paginate<
 	options: PaginateOptions<C, K>,
 ): Promise<PaginatedResult<Omit<T, keyof C>>> {
 	const limit = clampLimit(options.limit);
-	const { idColumn } = options;
-	const orders = orderOf(options as PageOptions<unknown, string>);
-	const keys = keysOf(orders, idColumn);
-
-	const id = options.cursor ? decodeCursor(options.cursor) : null;
-	const [anchor] = id
-		? await queryBuilder.findMany({
-				where: and(options.where, eq(idColumn, id)),
-				limit: 1,
-			})
-		: [];
-	if (id && !anchor) {
-		throw new RefusalError({
-			reason: "stale",
-			message: "The list changed; read it again from the start",
-			issues: [],
-		});
+	const { idColumn, columns, where } = options;
+	const orders = totalOrder(ordersOf<SqlColumn>(options), idColumn);
+	for (const { column } of orders) {
+		if (is(column, SQL)) {
+			throw refuse("Cannot sort a cursor list by an expression", {
+				reason: "invalid",
+			});
+		}
+		if (column.table !== idColumn.table) {
+			throw new Error(
+				`paginate: the order column ${column.name} is not a column of the table of ${idColumn.name}`,
+			);
+		}
 	}
-	const reads = anchor
-		? segments(orders, keys, idColumn, anchor as Record<string, unknown>)
+
+	const reads = options.cursor
+		? await after(
+				queryBuilder as unknown as QueryBuilder<{ id: string }, never>,
+				where,
+				orders,
+				idColumn,
+				decodeCursor(options.cursor),
+			)
 		: [undefined];
-	const { columns } = options;
 	const orderBy = orderSql(orders, idColumn);
 	const rows: T[] = [];
 	for (const segment of reads) {
@@ -259,7 +272,7 @@ export async function paginate<
 		rows.push(
 			...(await queryBuilder.findMany({
 				...(columns ? { columns } : {}),
-				where: and(options.where, segment),
+				where: and(where, segment),
 				limit: limit + 1 - rows.length,
 				orderBy,
 			})),

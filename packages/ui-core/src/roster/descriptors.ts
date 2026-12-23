@@ -39,6 +39,8 @@ export interface ActText {
 	confirm?: Decision;
 	/** What a callback act applies to beyond its words, which its confirmation is bound to as a sent act's is to its input: the destination a move goes to (`{ to: "done" }`). A confirmation open while it changes is withdrawn. A chosen bar binds its acts to its `members` itself. */
 	subject?: unknown;
+	/** Sends ahead of the writes still waiting their turn: an act that stops or cancels one. */
+	urgent?: true;
 	/** A sentence toasted once the act resolves. */
 	done?: string;
 	/** The route gone to once the act resolves, after `done`. */
@@ -102,8 +104,7 @@ export interface ChipMark {
 }
 
 export type ToolbarFilter =
-	| OptionPick<string | null>
-	| (MultiPick<string> & { several: true });
+	OptionPick<string | null> | (MultiPick<string> & { several: true });
 
 export type ToolbarScope = OptionPick<string> & { value: string };
 
@@ -200,16 +201,10 @@ export interface MultiPick<V extends string | null = string>
 }
 
 export type RowTrailing =
-	| { age: string; beside?: string }
-	| { count: number }
-	| { value: string };
+	{ age: string; beside?: string } | { count: number } | { value: string };
 
 export type RowTitle =
-	| Run
-	| Runs
-	| { code: string; copy: true }
-	| { absent: string }
-	| StatusMark;
+	Run | Runs | { code: string; copy: true } | { absent: string } | StatusMark;
 
 export interface ConfirmName {
 	/** The name to type, compared with the typed text and never drawn (text). */
@@ -236,7 +231,8 @@ export interface Confirmation extends Decision {
 	act: ActText & { onAct: () => unknown };
 }
 
-export type MenuEntry = Act | LinkAct;
+/** What a menu holds: acts that run and links that go, each keyed in its menu. */
+export type MenuEntry = Keyed<Act | LinkAct>;
 
 export interface RouteRegistry {}
 export type Route = RouteRegistry extends { route: infer R extends string }
@@ -260,22 +256,22 @@ export type Picked<Q = unknown> =
 	| {
 			/** The ids ticked. */
 			ids: string[];
+			/** The revision of each as it was ticked, on a table whose `choose` names it. */
+			revisions?: Record<string, string>;
 	  }
 	| {
 			/** The window read's query, whose every row is picked. */
 			query: Q;
 			/** The ids unticked. */
 			except: string[];
-			/** The read's membership the pick was made over, which the mutation checks before it acts: a list changed since refuses rather than act on a row never reviewed. */
-			membership: string;
+			/** What the server answered the pick with, which the mutation checks before it acts: a row changed since refuses the whole pick. */
+			snapshot: string;
+			/** How many rows the server found eligible. */
+			count: number;
 	  };
 
 export type ChangeKind =
-	| "added"
-	| "changed"
-	| "removed"
-	| "unchanged"
-	| "stale";
+	"added" | "changed" | "removed" | "unchanged" | "stale";
 
 export interface Peaks {
 	values: ArrayLike<number>;

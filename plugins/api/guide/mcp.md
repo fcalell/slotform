@@ -65,9 +65,8 @@ the MCP alphabet is left out of the listing and logged.
 `auth({ mcp: true })`, when `api({ prefix })` is `/mcp`. With `auth({ mcp: true })` the worker
 mounts `POST /mcp`, `/mcp` joins `api.slots.routePrefixes`, and `mcp` is a reserved organization
 slug. Building the worker refuses, naming the tool, a path that names no operation, a name outside
-letters, digits, `_`, `-` and `.` or over 128 characters, an input that is not an object schema
-or holds a type JSON Schema cannot (a `bigint`), and a `z.date()` inside a record, tuple,
-intersection or lazy schema.
+letters, digits, `_`, `-` and `.` or over 128 characters, an input that is not an object schema, and
+an input, result or decision with a part [JSON cannot carry](operations.md#revisions).
 
 ## A call
 
@@ -80,8 +79,13 @@ cookie authenticates nothing here, and the operation's `reqHeaders` hold no `coo
 
 - **Input.** The tool's input schema is the operation's whole input as JSON Schema (scope ids and
   pagination included); a `z.date()` is a `date-time` string and arrives as a `Date`.
-- **Result.** A plain object is `structuredContent`; any other value is `{ result: value }`. The
-  text content is the same JSON.
+- **Contract.** A listed tool carries its [revision](operations.md#revisions) in
+  `_meta["slotform/revision"]`. A call may send it back in its own `_meta`, and a tool that changed
+  since refuses as `stale`; `_meta["slotform/submission"]` is the id of the submission a mutation's
+  handler reads, the same when it is sent again. Without one `submission` is null: a JSON-RPC request
+  id is no submission.
+- **Result.** `structuredContent` is the outcome envelope. The text content of a `done` is its result
+  as JSON.
 - **Refusals.** Any status but `done` and `decision` is an `isError` result: a refusal's text is its
   message and issues, any other status a fixed sentence. An unexpected throw is `failed` with no
   message and is logged. An unlisted or undiscoverable name is the protocol's invalid-params error.

@@ -52,9 +52,16 @@ export interface ServeRun {
 	ending: AbortController;
 }
 
+/** What a step made outside the serve's folder (a scratch database): removed once the serve's servers stopped, or named in the output of a serve that keeps its data. */
+export interface ServeLeftover {
+	label: string;
+	remove(): Promise<void>;
+}
+
+/** One thing a serve does before its server starts; what `run` returns, it leaves outside the serve's folder. */
 export interface ServeStep {
 	name: string;
-	run(serve: ServeRun): Promise<void>;
+	run(serve: ServeRun): Promise<ServeLeftover | undefined>;
 }
 
 export interface ServeTarget {

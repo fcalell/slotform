@@ -30,9 +30,7 @@ import {
 	isAPIError,
 } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
-import { user as userTable } from "../schema/index.ts";
-import { oauthClient, oauthConsent, scopesOf } from "../schema/oauth.ts";
-import { member as memberTable } from "../schema/organization.ts";
+import type { user as userTable } from "../schema/index.ts";
 import {
 	type MemberRow,
 	type Membership,
@@ -42,11 +40,12 @@ import { AUTH_PREFIX, CLIENT_IP_HEADER } from "../types.ts";
 import { publishAuthorityLoss } from "./authority.ts";
 import { fetchClientMetadataResource } from "./cimd-transport.ts";
 import type { OAuthGrant } from "./outputs.ts";
+import { firstOf, type Store } from "./store.ts";
 import {
 	createTenancy,
-	type DbClient,
 	listOrganizations,
 	type Tenancy,
+	type TenancyStore,
 } from "./tenancy.ts";
 
 const MCP_RESOURCE_PATH = "/mcp";
@@ -56,6 +55,18 @@ const MCP_CONSENT_PAGE = "/connect/consent";
 
 const MCP_SCOPE = "mcp";
 const MCP_SCOPES = [MCP_SCOPE, "offline_access"] as const;
+
+function scopesOf(stored: unknown): string[] {
+	const scopes: unknown =
+		typeof stored === "string" ? JSON.parse(stored) : stored;
+	if (
+		!Array.isArray(scopes) ||
+		!scopes.every((scope) => typeof scope === "string")
+	) {
+		throw new Error("Stored scopes are not a list of strings");
+	}
+	return scopes;
+}
 
 const GRANT_CLAIM = "grant_revision";
 
@@ -102,19 +113,6 @@ export interface GrantAdapter {
 		model: string;
 		where: { field: string; value: unknown }[];
 	}): Promise<T[]>;
-}
-
-interface GrantStore {
-	delete(table: unknown): {
-		where(condition: unknown): {
-			returning(fields: Record<string, unknown>): { get(): unknown };
-		};
-	};
-	update(table: unknown): {
-		set(values: Record<string, unknown>): {
-			where(condition: unknown): { run(): unknown };
-		};
-	};
 }
 
 interface GrantFilter {
@@ -214,7 +212,7 @@ interface OAuthDeps {
 		api: { getJwks(): Promise<unknown> };
 		$context: Promise<unknown>;
 	};
-	db: unknown;
+	store: TenancyStore;
 	roles: Record<string, unknown>;
 	membership: Membership | null;
 	appUrl: string;
@@ -242,7 +240,13 @@ function unauthorized(message: string): APIError {
 export function createOAuth(deps: OAuthDeps): OAuth {
 	const resource = mcpResource(deps.appUrl);
 	const issuer = mcpIssuer(deps.appUrl);
-	const client = deps.db as DbClient;
+	const client = deps.store.db as Store;
+	const {
+		oauthClient,
+		oauthConsent,
+		user: userTable,
+		member: memberTable,
+	} = deps.store.tables;
 	let cacheKey = jwksCacheKeys.get(deps.auth);
 	if (!cacheKey) {
 		cacheKey = {};
@@ -324,37 +328,37 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				throw unauthorized("access token claims are incomplete");
 			}
 
-			const row = (await client
-				.select({
-					consent: oauthConsent,
-					user: userTable,
-					member: memberTable,
-				})
-				.from(oauthConsent)
-				.innerJoin(userTable, eq(oauthConsent.userId, userTable.id))
-				.innerJoin(
-					memberTable,
-					and(
-						eq(memberTable.userId, userTable.id),
-						eq(memberTable.organizationId, oauthConsent.referenceId),
-					),
-				)
-				.where(
-					and(
-						eq(oauthConsent.userId, userId),
-						eq(oauthConsent.clientId, clientId),
-						eq(oauthConsent.referenceId, organizationId),
-						eq(oauthConsent.revision, revision),
-						deps.membership ? sql`(${deps.membership.where})` : undefined,
-					),
-				)
-				.get()) as
-				| {
-						consent: InferSelectModel<typeof oauthConsent>;
-						user: UserRow;
-						member: MemberRow;
-				  }
-				| undefined;
+			const row = await firstOf<{
+				consent: { scopes: unknown };
+				user: UserRow;
+				member: MemberRow;
+			}>(
+				client
+					.select({
+						consent: oauthConsent,
+						user: userTable,
+						member: memberTable,
+					})
+					.from(oauthConsent)
+					.innerJoin(userTable, eq(oauthConsent.userId, userTable.id))
+					.innerJoin(
+						memberTable,
+						and(
+							eq(memberTable.userId, userTable.id),
+							eq(memberTable.organizationId, oauthConsent.referenceId),
+						),
+					)
+					.where(
+						and(
+							eq(oauthConsent.userId, userId),
+							eq(oauthConsent.clientId, clientId),
+							eq(oauthConsent.referenceId, organizationId),
+							eq(oauthConsent.revision, revision),
+							deps.membership ? sql`(${deps.membership.where})` : undefined,
+						),
+					)
+					.limit(1),
+			);
 			if (!row) throw unauthorized("grant not found");
 			const consented = new Set(scopesOf(row.consent.scopes));
 			const scopes = granted.filter((scope) => consented.has(scope));
@@ -386,7 +390,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 					scopes,
 				},
 				tenancy: createTenancy(
-					deps.db,
+					deps.store,
 					deps.roles,
 					deps.membership,
 					organizationId,
@@ -398,7 +402,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 	}
 
 	async function listGrants(userId: string): Promise<OAuthGrant[]> {
-		const rows = (await (deps.db as DbClient)
+		const rows = (await client
 			.select({
 				revision: oauthConsent.revision,
 				clientId: oauthClient.clientId,
@@ -418,14 +422,13 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 					isNotNull(oauthConsent.createdAt),
 				),
 			)
-			.orderBy(desc(oauthConsent.createdAt))
-			.all()) as {
+			.orderBy(desc(oauthConsent.createdAt))) as {
 			revision: string;
 			clientId: string;
 			name: string | null;
 			uri: string | null;
 			organizationId: string;
-			scopes: string;
+			scopes: unknown;
 			createdAt: Date;
 		}[];
 		return rows.map((row) => ({
@@ -439,22 +442,25 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 	}
 
 	async function revokeGrant(id: string, userId?: string): Promise<boolean> {
-		const removed = (await (deps.db as GrantStore)
-			.delete(oauthConsent)
-			.where(
-				and(
-					eq(oauthConsent.revision, id),
-					userId === undefined ? undefined : eq(oauthConsent.userId, userId),
-				),
-			)
-			.returning({
-				clientId: oauthConsent.clientId,
-				userId: oauthConsent.userId,
-				referenceId: oauthConsent.referenceId,
-			})
-			.get()) as
-			| { clientId: string; userId: string | null; referenceId: string | null }
-			| undefined;
+		const removed = await firstOf<{
+			clientId: string;
+			userId: string | null;
+			referenceId: string | null;
+		}>(
+			client
+				.delete(oauthConsent)
+				.where(
+					and(
+						eq(oauthConsent.revision, id),
+						userId === undefined ? undefined : eq(oauthConsent.userId, userId),
+					),
+				)
+				.returning({
+					clientId: oauthConsent.clientId,
+					userId: oauthConsent.userId,
+					referenceId: oauthConsent.referenceId,
+				}),
+		);
 		if (!removed?.referenceId || !removed.userId) return Boolean(removed);
 		grantEnded({
 			revision: id,
@@ -480,7 +486,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 
 interface McpPluginsDeps {
 	appUrl: string;
-	db: unknown;
+	store: TenancyStore;
 	roles: Record<string, unknown>;
 	membership: Membership | null;
 	context: () => Promise<{ adapter: GrantAdapter }>;
@@ -523,7 +529,9 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 		}) => Promise<void>;
 	};
 } {
-	const tenancy = createTenancy(deps.db, deps.roles, deps.membership);
+	const { oauthConsent } = deps.store.tables;
+	const client = deps.store.db as Store;
+	const tenancy = createTenancy(deps.store, deps.roles, deps.membership);
 	const resource = mcpResource(deps.appUrl);
 
 	async function consentReference(
@@ -539,7 +547,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 			throw organizationNotResolved();
 		}
 		const organizations = await listOrganizations(
-			deps.db,
+			deps.store,
 			deps.membership,
 			userId,
 		);
@@ -567,17 +575,19 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 			const clientId = await issuingClient.get();
 			const consent =
 				clientId && user?.id && referenceId
-					? ((await (deps.db as DbClient)
-							.select({ revision: oauthConsent.revision })
-							.from(oauthConsent)
-							.where(
-								and(
-									eq(oauthConsent.clientId, clientId),
-									eq(oauthConsent.userId, user.id),
-									eq(oauthConsent.referenceId, referenceId),
-								),
-							)
-							.get()) as { revision: string | null } | undefined)
+					? await firstOf<{ revision: string | null }>(
+							client
+								.select({ revision: oauthConsent.revision })
+								.from(oauthConsent)
+								.where(
+									and(
+										eq(oauthConsent.clientId, clientId),
+										eq(oauthConsent.userId, user.id),
+										eq(oauthConsent.referenceId, referenceId),
+									),
+								)
+								.limit(1),
+						)
 					: undefined;
 			return {
 				organization_id: referenceId,
@@ -589,7 +599,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 			shouldRedirect: async ({ user }) => {
 				if (await chosenInRequest.get()) return false;
 				const organizations = await listOrganizations(
-					deps.db,
+					deps.store,
 					deps.membership,
 					user.id,
 				);
@@ -683,7 +693,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 							model: "oauthConsent",
 							where: grantWhere(filter),
 						});
-						await (deps.db as GrantStore)
+						await client
 							.update(oauthConsent)
 							.set({ revision: crypto.randomUUID() })
 							.where(
@@ -692,8 +702,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 									eq(oauthConsent.userId, session.user.id),
 									eq(oauthConsent.referenceId, referenceId),
 								),
-							)
-							.run();
+							);
 						await deleteTokens(
 							ctx.context.adapter as unknown as GrantAdapter,
 							grantWhere(filter),

@@ -21,7 +21,7 @@ import {
 	useRef,
 	useSyncExternalStore,
 } from "react";
-import { type Act, useAct } from "./act.ts";
+import { type MenuEntry, useOneAct } from "./act.ts";
 
 interface Source {
 	drag?: Dragged;
@@ -375,7 +375,19 @@ export function useDrop(
 	over: boolean;
 } {
 	const id = useId();
-	const acting = useAct<true>("toast");
+	const acting = useOneAct(
+		"toast",
+		drop &&
+			((dragged) => ({
+				label: drop.label,
+				onAct: () => drop.onDrop(dragged as Dragged),
+				confirm: drop.confirm,
+				done: drop.done,
+				to: drop.to,
+				subject: dragged,
+				blocked: drop.blocked,
+			})),
+	);
 	const latest = useRef({ drop, acting });
 	latest.current = { drop, acting };
 	const has = drop !== undefined;
@@ -387,15 +399,7 @@ export function useDrop(
 			route,
 			drop: () => latest.current.drop,
 			run: (dragged) => {
-				const now = latest.current.drop;
-				if (!now) return;
-				latest.current.acting.attempt(true, {
-					label: now.label,
-					onAct: () => now.onDrop(dragged),
-					confirm: now.confirm,
-					done: now.done,
-					to: now.to,
-				});
+				latest.current.acting.press(true, dragged);
 			},
 		});
 		version++;
@@ -479,7 +483,7 @@ export function useHold(hold: Hold | undefined): {
 export function useDropActs(
 	kind: string | undefined,
 	payload: () => Dragged,
-): readonly Act[] {
+): readonly MenuEntry[] {
 	const stood = useSyncExternalStore(
 		store.subscribe,
 		() => version,
@@ -500,7 +504,7 @@ export function useDropActs(
 		const places = entries.filter((each) => each.path);
 		const stands = (label: string) =>
 			places.filter((each) => each.drop.label === label);
-		const acts: Act[] = [];
+		const acts: MenuEntry[] = [];
 		const seen = new Set<string>();
 		for (const each of entries) {
 			const { drop, path, route } = each;
@@ -518,6 +522,7 @@ export function useDropActs(
 			const clash =
 				path && new Set(stands(drop.label).map((one) => one.path)).size > 1;
 			acts.push({
+				key: `drop:${key}`,
 				label: clash ? `${drop.label} (${path})` : drop.label,
 				blocked: drop.blocked,
 				confirm: drop.confirm,

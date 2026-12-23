@@ -183,14 +183,19 @@ export async function scaffold(
 				: null;
 		const guidance = agentGuidance(read("AGENTS.md"), read("CLAUDE.md"));
 		for (const [name, content] of Object.entries(guidance))
-			change.write(join(dir, name), content);
+			change.write(join(dir, name), content, read(name));
 		written.push(...applyScaffold(change, await planScaffold(project, names)));
 		if (written.length > 0) log.success(`Created: ${written.join(", ")}`);
-		change.install(installRoot(dir, env), [join(dir, "package.json")], () =>
-			installSlotform(dir, env),
+		change.install(
+			installRoot(dir, env),
+			[join(dir, "package.json")],
+			(write) => installSlotform(dir, env, write),
 		);
 		change.generate(() => regenerateFresh(DEFAULT_CONFIG, dir, env));
-		formatWritten(dir, written, env);
+		change.rewrite(
+			written.map((path) => join(dir, path)),
+			() => formatWritten(dir, written, env),
+		);
 		change.commit();
 	} catch (error) {
 		throw change.abandon(error, env);

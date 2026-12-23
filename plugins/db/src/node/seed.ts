@@ -1,48 +1,44 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type Database from "better-sqlite3";
-import { getTableColumns, getTableName } from "drizzle-orm";
-import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
-import type { SeedEntry } from "../orm.ts";
-import { BUSY_TIMEOUT, FOREIGN_KEYS } from "../sqlite/pragmas.ts";
-import type { DbSettings } from "../types.ts";
-import { d1All, d1Transaction, type LocalD1, withLocalD1 } from "./local-d1.ts";
-import { sqliteFile } from "./push.ts";
-import { openSqlite } from "./sqlite.ts";
-import { executeSqlFile, queryD1 } from "./wrangler.ts";
+import { type Column, getTableColumns, type Table } from "drizzle-orm";
+import type { SeedEntry } from "../orm/seed.ts";
 
 const MAX_PARAMS_PER_STATEMENT = 100;
 
-type SqlPrimitive = string | number | bigint | boolean | null | Uint8Array;
+export type SqlPrimitive =
+	string | number | bigint | boolean | null | Uint8Array;
 
+export type Query = (sql: string) => Promise<Array<Record<string, unknown>>>;
+
+/** A foreign key; `child` and `parent` are the tables as SQL names them. */
+export interface ForeignKey {
+	child: string;
+	from: string[];
+	parent: string;
+	to: string[];
+	onDelete: string;
+}
+
+/** What a seed reads and writes differently in each database. */
+export interface SeedDialect {
+	literal(value: SqlPrimitive): string;
+	identify(table: Table): { ref: string; keys: Column[] };
+	keyRows(rows: string[]): string;
+	readonly inserting: string;
+	afterInsert(ref: string, keys: string[]): string[];
+	readForeignKeys(query: Query): Promise<ForeignKey[]>;
+}
+
+/** One table's rows; `table` is its quoted SQL name. */
 export interface TableSeedSpec {
 	table: string;
 	pkColumns: string[];
 	rows: Array<Record<string, SqlPrimitive>>;
 }
 
-function ident(name: string): string {
+export function ident(name: string): string {
 	return `"${name.replace(/"/g, '""')}"`;
-}
-
-function literal(value: SqlPrimitive): string {
-	if (value === null) return "NULL";
-	if (typeof value === "boolean") return value ? "1" : "0";
-	if (typeof value === "number") {
-		if (!Number.isFinite(value)) {
-			throw new Error(`Cannot serialize non-finite number in seed: ${value}`);
-		}
-		return String(value);
-	}
-	if (typeof value === "bigint") return value.toString();
-	if (value instanceof Uint8Array) {
-		let hex = "";
-		for (const byte of value) hex += byte.toString(16).padStart(2, "0");
-		return `X'${hex}'`;
-	}
-	return `'${value.replace(/'/g, "''")}'`;
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -61,6 +57,7 @@ function insertStatements(
 	table: string,
 	rows: Array<Record<string, SqlPrimitive>>,
 	pkColumns: string[] | null,
+	{ literal, inserting }: SeedDialect,
 ): string[] {
 	const groups = new Map<
 		string,
@@ -100,14 +97,17 @@ function insertStatements(
 				)
 				.join(", ");
 			statements.push(
-				`INSERT INTO ${ident(table)} (${columnList}) VALUES ${values}${conflict};`,
+				`INSERT INTO ${table} (${columnList})${inserting} VALUES ${values}${conflict};`,
 			);
 		}
 	}
 	return statements;
 }
 
-function pruneWhere(spec: TableSeedSpec): string | null {
+export function pruneWhere(
+	spec: TableSeedSpec,
+	{ literal, keyRows }: SeedDialect,
+): string | null {
 	const { pkColumns, rows } = spec;
 	if (rows.length === 0 || pkColumns.length === 0) return null;
 	const [single] = pkColumns;
@@ -116,56 +116,50 @@ function pruneWhere(spec: TableSeedSpec): string | null {
 		return `${ident(single)} NOT IN (${keep})`;
 	}
 	const target = pkColumns.map(ident).join(", ");
-	const keep = rows
-		.map((r) => `(${pkColumns.map((c) => literal(cell(r, c))).join(", ")})`)
-		.join(", ");
-	return `(${target}) NOT IN (VALUES ${keep})`;
+	const keep = rows.map(
+		(r) => `(${pkColumns.map((c) => literal(cell(r, c))).join(", ")})`,
+	);
+	return `(${target}) NOT IN (${keyRows(keep)})`;
 }
 
 function seedStatements(
 	specs: TableSeedSpec[],
+	dialect: SeedDialect,
 	{ prune }: { prune: boolean },
 ): string[] {
 	const statements: string[] = [];
 	for (const spec of specs) {
 		if (spec.rows.length === 0) continue;
 		const keys = spec.pkColumns.length > 0 ? spec.pkColumns : null;
-		statements.push(...insertStatements(spec.table, spec.rows, keys));
-		const where = prune ? pruneWhere(spec) : null;
+		statements.push(...insertStatements(spec.table, spec.rows, keys, dialect));
+		const where = prune ? pruneWhere(spec, dialect) : null;
 		if (where !== null)
-			statements.push(`DELETE FROM ${ident(spec.table)} WHERE ${where};`);
+			statements.push(`DELETE FROM ${spec.table} WHERE ${where};`);
+		statements.push(...dialect.afterInsert(spec.table, spec.pkColumns));
 	}
 	return statements;
 }
 
 function tableToSpec(
-	table: SQLiteTable,
+	table: Table,
 	rows: Array<Record<string, unknown>>,
+	dialect: SeedDialect,
 ): TableSeedSpec {
 	const columns = getTableColumns(table);
-	const config = getTableConfig(table);
-	const tableName = getTableName(table);
+	const { ref, keys } = dialect.identify(table);
 
 	const byJsKey = new Map<string, (typeof columns)[string]>(
 		Object.entries(columns),
 	);
 
-	const pkNames = new Set<string>();
-	for (const column of Object.values(columns)) {
-		if (column.primary) pkNames.add(column.name);
-	}
-	for (const pk of config.primaryKeys) {
-		for (const column of pk.columns) pkNames.add(column.name);
-	}
+	const pkNames = new Set(keys.map((column) => column.name));
 
 	const specRows = rows.map((row, i) => {
 		const out: Record<string, SqlPrimitive> = {};
 		for (const [jsKey, value] of Object.entries(row)) {
 			const column = byJsKey.get(jsKey);
 			if (!column) {
-				throw new Error(
-					`Seed for table "${tableName}": unknown column "${jsKey}"`,
-				);
+				throw new Error(`Seed for table ${ref}: unknown column "${jsKey}"`);
 			}
 			if (value === undefined) continue;
 			out[column.name] =
@@ -176,7 +170,7 @@ function tableToSpec(
 		for (const pk of pkNames) {
 			if (!(pk in out)) {
 				throw new Error(
-					`Seed row ${i} for table "${tableName}" is missing primary key column "${pk}" — ` +
+					`Seed row ${i} for table ${ref} is missing primary key column "${pk}" — ` +
 						"seed rows must carry their primary key so they can be upserted idempotently.",
 				);
 			}
@@ -184,7 +178,7 @@ function tableToSpec(
 		return out;
 	});
 
-	return { table: tableName, pkColumns: [...pkNames], rows: specRows };
+	return { table: ref, pkColumns: [...pkNames], rows: specRows };
 }
 
 interface LoadedSeed {
@@ -192,7 +186,10 @@ interface LoadedSeed {
 	prune: boolean;
 }
 
-export async function loadSeed(cwd: string): Promise<LoadedSeed | null> {
+async function loadSeed(
+	cwd: string,
+	dialect: SeedDialect,
+): Promise<LoadedSeed | null> {
 	const seedPath = join(cwd, "src", "schema", "seed.ts");
 	if (!existsSync(seedPath)) return null;
 	const mod = (await import(
@@ -213,15 +210,12 @@ export async function loadSeed(cwd: string): Promise<LoadedSeed | null> {
 		);
 	}
 	return {
-		specs: (entries as SeedEntry[]).map((e) => tableToSpec(e.table, e.rows)),
+		specs: (entries as SeedEntry[]).map((e) =>
+			tableToSpec(e.table, e.rows, dialect),
+		),
 		prune: mod.prune === true,
 	};
 }
-
-export type SeedStore =
-	| { kind: "scratch"; scratch: string }
-	| { kind: "local" }
-	| { kind: "remote"; environment: string | null };
 
 /** What deleting a pruned table's rows does to another table through a foreign key. */
 export interface SeedEffect {
@@ -249,7 +243,7 @@ function assertDistinct(specs: TableSeedSpec[]): void {
 	for (const spec of specs) {
 		if (tables.has(spec.table))
 			throw new Error(
-				`src/schema/seed.ts seeds the table "${spec.table}" twice; give each table one seedTable()`,
+				`src/schema/seed.ts seeds the table ${spec.table} twice; give each table one seedTable()`,
 			);
 		tables.add(spec.table);
 		if (spec.pkColumns.length === 0) continue;
@@ -260,50 +254,11 @@ function assertDistinct(specs: TableSeedSpec[]): void {
 			);
 			if (keys.has(key))
 				throw new Error(
-					`src/schema/seed.ts has two rows of "${spec.table}" with the key ${key}`,
+					`src/schema/seed.ts has two rows of ${spec.table} with the key ${key}`,
 				);
 			keys.add(key);
 		}
 	}
-}
-
-type Query = (sql: string) => Promise<Array<Record<string, unknown>>>;
-
-interface ForeignKey {
-	child: string;
-	from: string[];
-	parent: string;
-	to: string[];
-	onDelete: string;
-}
-
-const FOREIGN_KEYS_SQL = `SELECT m.name AS child, f.id AS id, f.seq AS seq, f."table" AS parent, f."from" AS "from", f."to" AS "to", f.on_delete AS on_delete FROM sqlite_master AS m JOIN pragma_foreign_key_list(m.name) AS f WHERE m.type = 'table' ORDER BY m.name, f.id, f.seq`;
-
-async function readForeignKeys(query: Query): Promise<ForeignKey[]> {
-	const keys = new Map<string, ForeignKey>();
-	const primaryKey = async (table: string): Promise<string[]> =>
-		(
-			await query(
-				`SELECT name FROM pragma_table_info(${literal(table)}) WHERE pk > 0 ORDER BY pk`,
-			)
-		).map((r) => String(r.name));
-	for (const row of await query(FOREIGN_KEYS_SQL)) {
-		const child = String(row.child);
-		const id = `${child}\u0000${String(row.id)}`;
-		const key = keys.get(id) ?? {
-			child,
-			from: [],
-			parent: String(row.parent),
-			to: [],
-			onDelete: String(row.on_delete).toUpperCase(),
-		};
-		key.from.push(String(row.from));
-		if (row.to !== null) key.to.push(String(row.to));
-		keys.set(id, key);
-	}
-	for (const key of keys.values())
-		if (key.to.length === 0) key.to = await primaryKey(key.parent);
-	return [...keys.values()];
 }
 
 const columnList = (columns: string[]): string =>
@@ -330,11 +285,11 @@ async function effectsOf(
 	for (const key of keys) {
 		if (key.parent !== table || path.includes(key.child)) continue;
 		const action = ACTIONS[key.onDelete] ?? "blocks";
-		const childWhere = `${columnList(key.from)} IN (SELECT ${key.to.map(ident).join(", ")} FROM ${ident(table)} WHERE ${where})`;
+		const childWhere = `${columnList(key.from)} IN (SELECT ${key.to.map(ident).join(", ")} FROM ${table} WHERE ${where})`;
 		const rows = Number(
 			(
 				await query(
-					`SELECT count(*) AS n FROM ${ident(key.child)} WHERE ${childWhere}`,
+					`SELECT count(*) AS n FROM ${key.child} WHERE ${childWhere}`,
 				)
 			)[0]?.n ?? 0,
 		);
@@ -351,23 +306,24 @@ async function effectsOf(
 	return effects;
 }
 
-type PruneEffects = Array<Pick<SeedTablePlan, "deletes" | "effects">>;
+export type PruneEffects = Array<Pick<SeedTablePlan, "deletes" | "effects">>;
 
-async function pruneEffects(
+export async function pruneEffects(
 	query: Query,
 	specs: TableSeedSpec[],
+	dialect: SeedDialect,
 ): Promise<PruneEffects> {
 	let keys: ForeignKey[] | null = null;
 	const effects: PruneEffects = [];
 	for (const spec of specs) {
-		const where = pruneWhere(spec);
+		const where = pruneWhere(spec, dialect);
 		const deletes =
 			where === null
 				? 0
 				: Number(
 						(
 							await query(
-								`SELECT count(*) AS n FROM ${ident(spec.table)} WHERE ${where}`,
+								`SELECT count(*) AS n FROM ${spec.table} WHERE ${where}`,
 							)
 						)[0]?.n ?? 0,
 					);
@@ -375,7 +331,7 @@ async function pruneEffects(
 			effects.push({ deletes, effects: [] });
 			continue;
 		}
-		keys ??= await readForeignKeys(query);
+		keys ??= await dialect.readForeignKeys(query);
 		effects.push({
 			deletes,
 			effects: await effectsOf(query, keys, spec.table, where, [spec.table]),
@@ -384,100 +340,46 @@ async function pruneEffects(
 	return effects;
 }
 
-function sqliteQuery(db: Database.Database): Query {
-	return async (sql) => db.prepare<[], Record<string, unknown>>(sql).all();
-}
-
-const d1Query =
-	(db: LocalD1): Query =>
-	(sql) =>
-		d1All<Record<string, unknown>>(db, sql);
-
-function localPersist(
-	store: SeedStore,
-	options: DbSettings & { dialect: "d1" },
-): string {
-	return store.kind === "scratch" ? store.scratch : options.persist;
-}
-
-const unchanged = (now: PruneEffects, plan: SeedPlan): boolean =>
-	JSON.stringify(now) ===
-	JSON.stringify(
-		plan.tables.map(({ deletes, effects }) => ({ deletes, effects })),
-	);
-
-const CHANGED =
-	"The database changed since this seed was reviewed: nothing was seeded. Review it again.";
-
-async function readStore(
-	cwd: string,
-	options: DbSettings,
-	env: NodeJS.ProcessEnv,
-	store: SeedStore,
-	specs: TableSeedSpec[],
-): Promise<PruneEffects> {
-	if (specs.every((spec) => pruneWhere(spec) === null))
-		return specs.map(() => ({ deletes: 0, effects: [] }));
-	if (options.dialect === "sqlite") {
-		const file = sqliteFile(
-			cwd,
-			options,
-			env,
-			store.kind === "scratch" ? store.scratch : undefined,
+/** Refuses, before any write, a pruning plan whose effect on the database is no longer the one reviewed. */
+export async function requireUnchanged(
+	query: Query,
+	plan: SeedPlan,
+	dialect: SeedDialect,
+): Promise<void> {
+	if (!plan.prune) return;
+	const reviewed = plan.tables.map(({ deletes, effects }) => ({
+		deletes,
+		effects,
+	}));
+	const now = await pruneEffects(query, plan.specs, dialect);
+	if (JSON.stringify(now) !== JSON.stringify(reviewed))
+		throw new Error(
+			"The database changed since this seed was reviewed: nothing was seeded. Review it again.",
 		);
-		if (!existsSync(file))
-			return specs.map(() => ({ deletes: 0, effects: [] }));
-		const db = openSqlite(file, { readonly: true });
-		try {
-			return await pruneEffects(sqliteQuery(db), specs);
-		} finally {
-			db.close();
-		}
-	}
-	if (store.kind === "remote")
-		return pruneEffects(
-			async (sql) =>
-				queryD1(
-					cwd,
-					options.binding,
-					{ kind: "remote", environment: store.environment },
-					sql,
-					env,
-				),
-			specs,
-		);
-	return withLocalD1(cwd, localPersist(store, options), options.binding, (db) =>
-		pruneEffects(d1Query(db), specs),
-	);
 }
 
 /** The seed's effect on one store, read once: what each table receives and, when `prune` is asked, how many rows it would delete there and what those deletions do through foreign keys. Null without `src/schema/seed.ts`. */
-export async function planSeed(
+export async function seedPlan(
 	cwd: string,
-	options: DbSettings,
-	env: NodeJS.ProcessEnv,
-	store: SeedStore,
-	{ prune }: { prune: boolean },
+	dialect: SeedDialect,
+	{ prune, fresh }: { prune: boolean; fresh: boolean },
+	effectsOn: (specs: TableSeedSpec[]) => Promise<PruneEffects>,
 ): Promise<SeedPlan | null> {
-	if (options.dialect === "sqlite" && store.kind === "remote")
-		throw new Error(
-			"`--remote` seeding is not supported for the sqlite dialect",
-		);
-	const seed = await loadSeed(cwd);
+	const seed = await loadSeed(cwd, dialect);
 	if (seed === null) return null;
 	assertDistinct(seed.specs);
-	const fresh = store.kind === "scratch";
 	const keyless = seed.specs.filter(
 		(s) => s.pkColumns.length === 0 && s.rows.length > 0,
 	);
 	if (!fresh && keyless.length > 0)
 		throw new Error(
-			`Seeding ${keyless.map((s) => `"${s.table}"`).join(", ")} needs a primary key: without one a seed can only insert duplicates into a database that already holds rows`,
+			`Seeding ${keyless.map((s) => s.table).join(", ")} needs a primary key: without one a seed can only insert duplicates into a database that already holds rows`,
 		);
 	const pruning = prune && seed.prune;
-	const read = pruning
-		? await readStore(cwd, options, env, store, seed.specs)
-		: seed.specs.map(() => ({ deletes: 0, effects: [] }));
+	const read =
+		pruning && seed.specs.some((spec) => pruneWhere(spec, dialect) !== null)
+			? await effectsOn(seed.specs)
+			: seed.specs.map(() => ({ deletes: 0, effects: [] }));
 	return {
 		tables: seed.specs.map((spec, at) => ({
 			table: spec.table,
@@ -486,7 +388,7 @@ export async function planSeed(
 			effects: read[at]?.effects ?? [],
 		})),
 		prune: pruning,
-		statements: seedStatements(seed.specs, { prune: pruning }),
+		statements: seedStatements(seed.specs, dialect, { prune: pruning }),
 		specs: seed.specs,
 	};
 }
@@ -496,8 +398,8 @@ const plural = (n: number, one: string): string =>
 
 function describeEffect({ table, rows, action }: SeedEffect): string {
 	return action === "blocks"
-		? `${plural(rows, "row")} of "${table}" still point at them, so the seed fails`
-		: `${plural(rows, "row")} of "${table}" ${action}`;
+		? `${plural(rows, "row")} of ${table} still point at them, so the seed fails`
+		: `${plural(rows, "row")} of ${table} ${action}`;
 }
 
 export function describeSeedPlan(
@@ -526,78 +428,5 @@ export function seedDeletes(plan: SeedPlan): number {
 		(sum, t) =>
 			sum + t.deletes + t.effects.reduce((more, e) => more + e.rows, 0),
 		0,
-	);
-}
-
-export async function executeSeed(
-	cwd: string,
-	options: DbSettings,
-	env: NodeJS.ProcessEnv,
-	store: SeedStore,
-	plan: SeedPlan,
-): Promise<void> {
-	if (plan.statements.length === 0) return;
-	if (options.dialect === "sqlite") {
-		const db = openSqlite(
-			sqliteFile(
-				cwd,
-				options,
-				env,
-				store.kind === "scratch" ? store.scratch : undefined,
-			),
-		);
-		try {
-			db.pragma(BUSY_TIMEOUT);
-			db.pragma(FOREIGN_KEYS);
-			db.exec("BEGIN IMMEDIATE");
-			try {
-				if (
-					plan.prune &&
-					!unchanged(await pruneEffects(sqliteQuery(db), plan.specs), plan)
-				)
-					throw new Error(CHANGED);
-				db.exec(plan.statements.join("\n"));
-				db.exec("COMMIT");
-			} catch (error) {
-				db.exec("ROLLBACK");
-				throw error;
-			}
-		} finally {
-			db.close();
-		}
-		return;
-	}
-	if (store.kind === "remote") {
-		const dir = mkdtempSync(join(tmpdir(), "slotform-seed-"));
-		try {
-			const file = join(dir, "seed.sql");
-			writeFileSync(file, `${plan.statements.join("\n")}\n`, {
-				encoding: "utf-8",
-				mode: 0o600,
-			});
-			executeSqlFile(
-				cwd,
-				options.binding,
-				{ kind: "remote", environment: store.environment },
-				file,
-				env,
-			);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-		return;
-	}
-	await withLocalD1(
-		cwd,
-		localPersist(store, options),
-		options.binding,
-		async (db) => {
-			if (
-				plan.prune &&
-				!unchanged(await pruneEffects(d1Query(db), plan.specs), plan)
-			)
-				throw new Error(CHANGED);
-			await d1Transaction(db, plan.statements);
-		},
 	);
 }

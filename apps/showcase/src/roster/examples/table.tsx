@@ -237,7 +237,9 @@ const SETTING_ROW = {
 		label: `Revert ${s.name}`,
 		onAct: () => {},
 	}),
-	more: (s: Setting) => [{ label: `Copy ${s.key}`, onAct: () => {} }],
+	more: (s: Setting) => [
+		{ key: "copy", label: `Copy ${s.key}`, onAct: () => {} },
+	],
 };
 
 function TickedMembers() {

@@ -63,22 +63,20 @@ function Assistant() {
 			id: crypto.randomUUID(),
 			at: new Date().toISOString(),
 		};
-		setAnswer({
-			...asked,
-			words: api.assistant.answer.query(
-				{ id: asked.id },
-				{
-					onDone: (words) => {
-						record(turnOf(asked, words));
-						if (queued.current === 0) setWorking(false);
-						else {
-							queued.current -= 1;
-							reply();
-						}
-					},
+		const words = api.assistant.answer.query(
+			{ id: asked.id },
+			{
+				onDone: async () => {
+					record(turnOf(asked, (await words.stop()) ?? []));
+					if (queued.current === 0) setWorking(false);
+					else {
+						queued.current -= 1;
+						reply();
+					}
 				},
-			),
-		});
+			},
+		);
+		setAnswer({ ...asked, words });
 	};
 	return (
 		<Pane fill>

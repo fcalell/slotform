@@ -4,7 +4,7 @@ How the web draws an act: the `Act` type, the `ActionBar`, the chosen bar over t
 
 ## The act
 
-The web `Act`, `IconAct` and `MenuEntry` are `lib/act`: ui-core's `Act` plus `sheet`, an element opened by the press in place of `onAct`: a component of yours that renders `ActSheet` ([containers](./containers.md#sheet)), its state its own and its reads its own, the act passing only ids (`sheet: <InviteSheet organizationId={id} />`). `ActSheet` types its form's procedure. The root container's sheet outlet draws the sheet the press opens and closes every open sheet as the location changes; an act inside the sheet with `close: true` closes it once it resolves. A row's press opens its sheet with `openSheet(<RecordSheet id={id} />)` from `@slotform/ui-core/sheets`.
+The web `Act`, `IconAct` and `MenuEntry` are `lib/act`: ui-core's `Act` plus `sheet`, an element opened by the press in place of `onAct` (or, beside a `send`, a function of that send): a component of yours that renders `ActSheet` ([containers](./containers.md#sheet)), its state its own and its reads its own, the act passing only ids (`sheet: <InviteSheet organizationId={id} />`). `ActSheet` types its form's procedure. The root container's sheet outlet draws the sheet the press opens and closes every open sheet as the location changes; an act inside the sheet with `close: true` closes it once it resolves. A row's press opens its sheet with `openSheet(<RecordSheet id={id} />)` from `@slotform/ui-core/sheets`.
 
 | Import | From |
 | --- | --- |
@@ -12,7 +12,7 @@ The web `Act`, `IconAct` and `MenuEntry` are `lib/act`: ui-core's `Act` plus `sh
 | `sent(mutation, input)` | `@slotform/ui-core/form` |
 | `ActSheet` | `@slotform/react-ui/components/sheet` |
 | `refusal(error)` | `@slotform/query/acts` |
-| `useAttempt()`, `useDraft` | `@slotform/ui-core/react/acts` |
+| `useAct(where)` (`@slotform/react-ui/lib/act`), `useActs`, `useDraft` | `@slotform/ui-core/react/acts` |
 | `confirm(confirmation)` | `@slotform/ui-core/react/confirm`, for a decision no act starts |
 | `toast` | `@slotform/react-ui/lib/toast` |
 
@@ -53,7 +53,7 @@ A `Picker` option's `blocked` takes a selection too, as its `label` and `line` d
 
 One rule lays out every bar, by the width of the block it closes and never the viewport (the `acts` container): up to the auth column's width (a `Gate` step, a sheet on a phone) the acts stack across the block, one a row in reading order; wider (a desktop sheet, a page's form) they stand at their own width at the block's end in reading order, wrapping to a further row only when the line cannot hold them. An empty state's act stands across a column at the empty width the same way.
 
-The bar holds its acts' attempt (`node_modules/@slotform/ui-core/guide/acts.md#an-act-holds-its-attempt`) by key, its outcome in the line under the acts, ending with Retry where repeating is safe. A blocked act waits for a touch: inert and silent until it is pressed, or until its form or sheet has taken input, then its reason stands in the line under the acts, at the filled act's edge. The line stands only while it says something, so it leaves with the reason.
+The bar holds its acts' attempt (`node_modules/@slotform/ui-core/guide/acts.md#an-act-holds-its-attempt`) by key, its outcome in the line under the acts, ending with Retry or Check where the outcome allows one. A blocked act waits for a touch: inert and silent until it is pressed, or until its form or sheet has taken input, then its reason stands in the line under the acts, at the filled act's edge. The line stands only while it says something, so it leaves with the reason.
 
 A `Form`'s `submit` and `acts` and a `Sheet`'s foot draw this bar themselves; give a bar of your own only where no form or sheet stands, and for the rows a `Table` ticks.
 
@@ -63,9 +63,9 @@ An `ActionBar` with `chosen` in the `Pane`'s `foot` holds the acts that apply to
 
 | `chosen` field | Is |
 | --- | --- |
-| `count` | the rows ticked |
-| `of` | the rows that can be ticked, yours to count |
-| `members` | which rows are ticked, as the acts apply them: the ids, or a window read's query with its exceptions and membership (`Picked`). Every act in the bar is bound to it, so a confirmation open while it changes is withdrawn even at the same count (a hidden row swapped for another changes the membership the table hands back), and the changed rows are reviewed afresh. A pick sent after its rows changed on the server is refused ("The selection changed since it was reviewed. Review it again.") and applies nothing |
+| `count` | the rows ticked (`pickedCount(picked)` of `@slotform/ui-core/list-state` for a `Picked`) |
+| `of` | the rows the acts may reach, the server's count of them; left out until it is known |
+| `members` | which rows are ticked, as the acts apply them: the ids, or a query with its exceptions and the snapshot reviewed (`Picked`). Every act in the bar is bound to it, so a confirmation open while it changes is withdrawn even at the same count, and the changed rows are reviewed afresh. The act sends `selectionOf(picked)`; a selection whose rows changed on the server, or reviewed over fifteen minutes ago, is refused as `conflict` and applies nothing |
 | `noun` | a plural word naming them: "N of M promotable chosen" |
 | `onAll` | hears the set to choose: `true` for every row that can be ticked, `false` for none |
 | `report` | reads, from what an act over the members resolved with (a mutation's result or a callback's value), how each ended: `{ applied, untouched, unknown }` (a `MemberReport`, which `eachMember` in `@slotform/api/lib/chosen` returns), each a list of the names the line reads. Where any member was left untouched or its outcome is unknown, the bar's line names them ("Done for d1. Left as they were: d2. May have changed, so check them before acting again: d3.") in place of the act's `done`, `to` and `close`, and offers no Retry: anything further is a new act over the members it names |

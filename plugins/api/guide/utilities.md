@@ -1,7 +1,8 @@
 # Pagination and slugs
 
-Helpers an operation handler imports: cursor and window pagination over a Drizzle query, a
-selection resolved to a where clause, and slugs for a URL segment.
+Helpers an operation handler imports: cursor and window pagination over a Drizzle query, the members
+of a selection, and slugs for a URL segment. They write the SQL of the dialect their column belongs
+to, SQLite (D1 included) or PostgreSQL 16 and later.
 
 ## Cursor pagination
 
@@ -26,7 +27,9 @@ Rows order by the order column in the direction given, an empty value (`null`) l
 then by `id` in the first column's direction, so a `desc` page is the newest rows and rows sharing
 a moment page in a stable order by `id`. The cursor carries only the last row's `id`: the next page
 reads that row again under the same `where` and continues past its order values, into the empty
-values once the others are spent, so no order value leaves the server. When that row no longer
+values once the others are spent, so no order value leaves the server. The values are compared as the
+database stores them, so a `bigint` past JavaScript's integers and a timestamp's microseconds keep
+their place. When that row no longer
 matches (deleted, moved out of the filter, no longer permitted) the next page refuses as `stale`,
 and the client reads the list again from its first page.
 `nextCursor` is `null` on the last page.
@@ -43,8 +46,8 @@ not the JSON of one id, an empty id) refuses as `invalid`, before any query. `cl
 
 ## Window pagination
 
-A `paginated: "window"` query answers a page at an offset, the filter's total and its membership,
-all from the one `where`:
+A `paginated: "window"` query answers a page at an offset and the filter's total, both from the one
+`where`:
 
 ```ts
 import { paginateWindow } from "@slotform/api/lib/window";
@@ -58,7 +61,7 @@ return paginateWindow(db.query.tasks, {
   limit: input.limit,
   db,
 });
-// { data: Task[], total: number, membership: string, offset: number }
+// { data: Task[], total: number, offset: number }
 ```
 
 Order follows the same rules as `paginate`, and a window may order by an SQL expression, not only a
@@ -78,7 +81,7 @@ return paginateWindow(db.query.tasks, {
     : { column: tasks.addedAt, direction: "desc" },
   sorts: { title: nocase(tasks.title), points: tasks.points },
   sort: input.sort,
-  // The ids, the count and the membership come from this query: join what `where` and the order name.
+  // The ids and the count come from this query: join what `where` and the order name.
   join: (query) => query.innerJoin(taskSearch, eq(taskSearch.rowid, tasks.seq)),
   idColumn: tasks.id,
   offset: input.offset,
@@ -91,74 +94,88 @@ A key `sorts` does not name sorts by the column of that name (and an unknown key
 `invalid`). The page is read ids first: one statement orders and pages the ids alone (a sorter
 holding a key and an id, not every column of a wide row), then the rows are read by id among the ids the filter still matches, so a deep offset over tens of
 thousands of rows stays a narrow sort and a row that left the filter between the two reads never
-returns. The count and the ids are distinct ids, so a join that repeats a row counts and pages it
-once. Each page reads every matching id to answer `total` and `membership`, a digest of those ids
-in any order (`await membership(ids)` from `@slotform/api/lib/membership`, Web Crypto's SHA-256, which a handler that is not
-SQL answers with too): it names the set without listing it, so a page answered with another
-membership tells the client the list changed even at the same total. Keep the filter's columns
-indexed: the read scans the matches.
+returns. A join that repeats a row counts it once and pages it once, at its first place in the order.
+Keep the filter's columns indexed: the total scans the matches.
 
 `paginate` takes `sorts` too, columns only: a keyset reads the order values off the row, which an
 expression is not. Order a cursor list by a column, or window it.
 
 ## Selection over a query
 
-A `Table` with `choose` over a window read can hold "every row the query matches but these",
-with the membership the read answered with. The mutation takes that as a field, `selector(query)`
-from `@slotform/api/schema` (`{ ids } | { query, except, membership }`, the query typed as the
-list's filter), resolves it with `chosen` and acts on the members it returns, never on the query
-again:
+A person who ticks "all" reviews the rows one named mutation may act on, not the rows loaded. Two
+operations make that: the mutation, which takes its rows as `selector(filter)`, and a selection read
+that names it in `selects` and answers its members.
 
 ```ts
-import { chosen, eachMember, sqlMembers } from "@slotform/api/lib/chosen";
-import { memberReport, selector } from "@slotform/api/schema";
+import { eachMember, sqlMembers } from "@slotform/api/lib/chosen";
+import { memberReport, versionedSelector } from "@slotform/api/schema";
+import { tasks as table } from "../../schema/index.ts";
 
-const query = z.object({ q: z.string().optional() });
-const where = ({ q }: z.infer<typeof query>) => (q ? like(tasks.title, `%${q}%`) : undefined);
+const filter = z.object({ q: z.string().optional() });
 
-archive: mutation({ auth: true, writes: ["tasks"], expose: { client: true } })
-  .input(z.object({ tasks: selector(query) }))
-  .output(memberReport)
-  .run(async ({ input, context }) => {
-    const source = sqlMembers({
-      db: context.db,
-      idColumn: tasks.id,
-      where,
-      permitted: eq(tasks.ownerId, context.session.user.id),
-    });
-    return eachMember(await chosen(input.tasks, source), (id) => archiveTask(id));
-  }),
+const members = (db: Db, userId: string) =>
+  sqlMembers({
+    db,
+    idColumn: table.id,
+    revision: table.version,
+    permitted: eq(table.ownerId, userId),
+    where: ({ q }: z.infer<typeof filter>) => (q ? like(table.title, `%${q}%`) : undefined),
+  });
+
+export const tasks = {
+  archivable: query({ auth: true, reads: ["tasks"], selects: "tasks.archive", expose: { client: true } })
+    .input(filter)
+    .run(({ input, context }) => members(context.db, context.user.id).matching(input)),
+
+  archive: mutation({ auth: true, writes: ["tasks"], expose: { client: true } })
+    .input(z.object({ tasks: versionedSelector(filter) }))
+    .output(memberReport)
+    .run(async ({ input, context, chosen }) => {
+      const source = members(context.db, context.user.id);
+      const picked = await chosen(input.tasks, source);
+      const gone = await context.db
+        .delete(table)
+        .where(source.unchanged(picked))
+        .returning({ id: table.id });
+      if (gone.length !== picked.members.length) {
+        throw refuse("The selection changed since it was reviewed. Review it again.", { reason: "conflict" });
+      }
+      return { applied: gone.map(({ id }) => id), untouched: [], unknown: [] };
+    }),
+};
 ```
 
-Build the list's `where` from the same `query` function and `permitted`, so the selection, the
-membership and the table mean the same rows. `permitted` is the condition the list adds for the
-caller, its scope and access rule; both forms resolve inside it when the mutation runs:
+The selection read answers `{ count, snapshot }`: how many rows the mutation may act on, which the
+page shows less the rows unticked, and evidence of the set reviewed. The client asks for it only when
+everything is ticked, and sends one of:
 
-- `{ ids }` acts on the ids the caller still reaches; an id that left the caller's reach, or was
-  named by hand, is untouched.
-- `{ query, except, membership }` acts on every row the query matches but the excepted, only while
-  those rows still have the reviewed membership. A row added, removed, swapped at the same count or
-  moved in or out of the caller's reach since the review refuses the whole selection with
-  `SELECTION_CHANGED` ("The selection changed since it was reviewed. Review it again.") and applies
-  nothing, so a row the viewer never reviewed is never acted on and no hidden row reaches the
-  browser.
+- `{ ids }`, the rows ticked by hand. Over a versioned record (`versionedSelector`, and a source with
+  `revision`) it is `{ ids, revisions }`, the revision of each id as the list answered it.
+- `{ query, except, snapshot }`, every row the filter matches but the excepted.
 
-`chosen` takes any `MemberSource` (`matching(query)` and `reached(ids)`, the rows the caller may
-act on now); `sqlMembers` is the one over a table, through the same `join` a window takes. Each id
-list binds one value, so a selection of any length fits a D1 statement.
+The handler's `chosen(selection, source)` reads the members again and refuses as `conflict`, before any
+write, a selection that is not the one reviewed: a row added, removed, edited or swapped at the same
+count, an id out of reach, another caller, scope, filter, operation or contract, or a review older
+than fifteen minutes. A snapshot grants nothing: `permitted` and the operation's own checks decide
+who may act. Build the list's `where` from the same `filter` function and `permitted`, so the list, the
+count and the write mean the same rows.
 
-`eachMember(chosen, act)` acts on each member in turn and returns a `MemberReport` (`memberReport`
-from `/schema`): `act` resolves `true` once it applied and `false` when the member was gone by
-then (untouched); a refusal leaves that member untouched and goes on; any other failure (a host that
-stops answering) leaves that member `unknown`, stops, and leaves every member after it untouched.
-Return the report: a chosen bar's `report` names the untouched and the unknown members and offers no
-Retry, so the selection is never sent again whole. An act that applies to every member at once (one
-`delete ... returning`) proves its one result instead: the ids it returned applied, the rest
-untouched.
+`source.unchanged(picked)` is the condition of one write over every member: in that same statement each
+reviewed row is still there at its revision and the filter matches no other, so it touches all of them
+or none. On PostgreSQL choose and write in one transaction, `db.transaction((tx) => ...)` with the
+source over `tx`: the members stay locked until it commits, and `sqlMembers` throws outside one.
 
-The client passes the table's `picked` whole: `mutateAsync({ tasks: picked })`. A read that is
-not SQL answers `{ count, membership }` (or a window's `membership`) from the same ids it resolves
-the selection against, as the showcase's deploys do.
+An act on each member in turn (a host to call, a file to move) is `eachMember(picked, act)`. `act` takes
+the member and writes only while it is still permitted and at `member.revision`, resolving `true` once
+it applied and `false` when the row had changed or gone (untouched). A refusal leaves that member
+untouched and goes on; any other failure leaves it `unknown`, stops, and leaves every member after it
+untouched. Return the `MemberReport`: a chosen bar's `report` names the untouched and the unknown
+members and offers no Retry, so the selection is never sent again whole. On PostgreSQL choose in a short
+transaction and act after it.
+
+Rows that are not in a table answer through a `MemberSource` of their own, `matching(query)` and
+`reached(ids)`, each member `{ id, revision }` with `revision: null` where the record keeps none, as
+the showcase's deploys do.
 
 ## Slugs
 

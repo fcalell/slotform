@@ -15,12 +15,7 @@ export interface CanvasPoint {
 }
 
 export type CanvasRole =
-	| "start"
-	| "step"
-	| "decision"
-	| "wait"
-	| "call"
-	| "end";
+	"start" | "step" | "decision" | "wait" | "call" | "end";
 
 export interface CanvasNode {
 	id: string;

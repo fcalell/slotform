@@ -2,6 +2,11 @@ export const DISCOVERY = "~operations";
 
 export const SLOTFORM_REVISION_HEADER = "x-slotform-revision";
 export const SLOTFORM_SUBMISSION_HEADER = "x-slotform-submission";
+export const SLOTFORM_RESUME_HEADER = "x-slotform-resume";
+
+/** The `_meta` keys of MCP: a listed tool carries the revision of its contract, and a call may carry back the revision it was made against and the id of the submission it belongs to. */
+export const MCP_REVISION_META = "slotform/revision";
+export const MCP_SUBMISSION_META = "slotform/submission";
 
 export const ENTITY_NAME_RE = /^[A-Za-z0-9_.-]+$/;
 
@@ -37,11 +42,7 @@ export const DEVICE_KEY_PREFIX = "stk_";
 
 /** The kind of credential a caller presented: a browser (or native) session cookie, a device key, access an MCP client holds by the user's grant, none, or none while the runtime runs in development. Only browser, device and delegated identify a caller. */
 export type CredentialKind =
-	| "browser"
-	| "device"
-	| "delegated"
-	| "public"
-	| "development";
+	"browser" | "device" | "delegated" | "public" | "development";
 
 export const AUTHORITY_LOST_CHANNEL = "slotform:auth:authority-lost";
 

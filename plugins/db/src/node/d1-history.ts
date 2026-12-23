@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { DbSettings } from "../types.ts";
+import type { D1Settings } from "../types.ts";
 import { migrationFiles } from "./layout.ts";
 import { MIGRATIONS_TABLE, migrationsApply, queryD1 } from "./wrangler.ts";
 
@@ -33,7 +33,7 @@ function applied(
 /** The committed migrations the deployed D1 has not run, read from its own history: refuses when that history is not a prefix of the committed ones (another checkout applied a migration this one lacks, or the order differs). */
 export function remotePending(
 	cwd: string,
-	settings: DbSettings,
+	settings: D1Settings,
 	dir: string,
 	environment: string | null,
 	env: NodeJS.ProcessEnv,
@@ -55,7 +55,7 @@ export function remotePending(
 /** Applies the pending migrations to the deployed D1 under a lock row held in that database, so a second operator or checkout is refused rather than racing; reads the remote history before and after and reports what ran, including the part that ran when the apply failed. */
 export async function applyRemote(
 	cwd: string,
-	settings: DbSettings,
+	settings: D1Settings,
 	dir: string,
 	environment: string | null,
 	env: NodeJS.ProcessEnv,

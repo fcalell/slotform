@@ -1,13 +1,9 @@
 import type { Drawer } from "@base-ui/react/drawer";
 import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
-import type { Acting } from "@slotform/ui-core/react/acts";
+import { type Acting, ActTask } from "@slotform/ui-core/react/acts";
 import { hasBody, submitOf, useFrame } from "@slotform/ui-core/react/read";
-import {
-	TouchedContext,
-	usePageTurn,
-	useTouchState,
-} from "@slotform/ui-core/react/touched";
+import { TouchedContext, useTouchState } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import { isSelection } from "@slotform/ui-core/read";
 import { SCROLL_Y } from "@slotform/ui-core/roster/shared";
@@ -96,6 +92,7 @@ interface SheetBaseProps
 	onOpen?: () => void;
 	acts?: BarAct[];
 	centred?: boolean;
+	task?: string;
 	acting?: Acting<string>;
 	touched?: ReturnType<typeof useTouchState>;
 	keeper?: FieldKeeper;
@@ -119,6 +116,7 @@ export function SheetBase({
 	acts,
 	centred: decision,
 	handle,
+	task = "",
 	acting: holder,
 	touched,
 	keeper,
@@ -167,7 +165,6 @@ export function SheetBase({
 	const leaving = useLeaving(leave);
 	const dismiss = decision ? onClose : () => leaving(onClose);
 	const centred = decision === true && !raised;
-	usePageTurn(open, title, description, () => setTouched(false));
 	const head = (
 		<SheetHead
 			title={title}
@@ -236,7 +233,9 @@ export function SheetBase({
 			resume={keeper && ((popup) => keptField(keeper, popup))}
 			opener={opener}
 		>
-			<TouchedContext value={touchedValue}>{content}</TouchedContext>
+			<ActTask value={task}>
+				<TouchedContext value={touchedValue}>{content}</TouchedContext>
+			</ActTask>
 		</SheetLayer>
 	);
 }

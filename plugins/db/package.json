@@ -1,7 +1,7 @@
 {
 	"name": "@slotform/db",
 	"version": "0.3.0",
-	"description": "Database plugin for slotform: Drizzle ORM over Cloudflare D1 or a SQLite file, with schema tooling and migrations.",
+	"description": "Database plugin for slotform: Drizzle ORM over PostgreSQL, a SQLite file or Cloudflare D1, with schema tooling and migrations.",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
@@ -27,12 +27,20 @@
 			"default": "./dist/worker/index.js"
 		},
 		"./runtime/sqlite": {
-			"types": "./dist/server/index.d.ts",
-			"default": "./dist/server/index.js"
+			"types": "./dist/server/sqlite.d.ts",
+			"default": "./dist/server/sqlite.js"
+		},
+		"./runtime/postgres": {
+			"types": "./dist/server/postgres.d.ts",
+			"default": "./dist/server/postgres.js"
 		},
 		"./orm": {
-			"types": "./dist/orm.d.ts",
-			"default": "./dist/orm.js"
+			"types": "./dist/orm/sqlite.d.ts",
+			"default": "./dist/orm/sqlite.js"
+		},
+		"./orm/postgres": {
+			"types": "./dist/orm/postgres.d.ts",
+			"default": "./dist/orm/postgres.js"
 		},
 		"./d1": {
 			"types": "./dist/d1/client.d.ts",
@@ -42,9 +50,17 @@
 			"types": "./dist/sqlite/client.d.ts",
 			"default": "./dist/sqlite/client.js"
 		},
+		"./postgres": {
+			"types": "./dist/postgres/client.d.ts",
+			"default": "./dist/postgres/client.js"
+		},
 		"./migrations": {
 			"types": "./dist/sqlite/migrate.d.ts",
 			"default": "./dist/sqlite/migrate.js"
+		},
+		"./migrations/postgres": {
+			"types": "./dist/postgres/migrate.d.ts",
+			"default": "./dist/postgres/migrate.js"
 		}
 	},
 	"files": [
@@ -65,8 +81,10 @@
 		"@slotform/cloudflare": "workspace:^",
 		"@slotform/node": "workspace:^",
 		"@slotform/screens": "workspace:^",
+		"better-sqlite3": "^13.2.0",
 		"drizzle-kit": "^0.31.11",
 		"drizzle-orm": "^0.45.4",
+		"pg": "^8.23.1",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
@@ -79,14 +97,19 @@
 		"@slotform/screens": {
 			"optional": true
 		},
+		"better-sqlite3": {
+			"optional": true
+		},
 		"drizzle-kit": {
+			"optional": true
+		},
+		"pg": {
 			"optional": true
 		}
 	},
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
-		"@slotform/api": "workspace:^",
-		"better-sqlite3": "^13.2.0"
+		"@slotform/api": "workspace:^"
 	},
 	"devDependencies": {
 		"@slotform/cloudflare": "workspace:^",
@@ -94,10 +117,13 @@
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@types/better-sqlite3": "^9.6.0",
-		"@types/node": "^26.6.6",
+		"@types/node": "^26.6.12",
+		"@types/pg": "^8.23.1",
+		"better-sqlite3": "^13.2.0",
 		"drizzle-kit": "^0.31.11",
 		"drizzle-orm": "^0.45.4",
-		"typescript": "^7.0.2",
+		"pg": "^8.23.1",
+		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	}
 }

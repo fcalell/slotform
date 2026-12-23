@@ -2,6 +2,7 @@ import { watch } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { intro } from "@clack/prompts";
+import { assertSettled } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import {
 	createScreenView,
@@ -9,6 +10,7 @@ import {
 	type DevView,
 } from "../lib/dev-view.ts";
 import { SlotformError } from "../lib/errors.ts";
+import { completedGeneration } from "../lib/outputs.ts";
 import { type SupervisedProcess, supervise } from "../lib/proc.ts";
 import { loadProject } from "../lib/project.ts";
 import type { LogContext } from "../lib/slots.ts";
@@ -30,9 +32,10 @@ function attachWatcher(args: {
 	spec: WatcherSpec;
 	cwd: string;
 	log: LogContext;
+	behind: () => boolean;
 	regenerate: () => Promise<void>;
 }): { close: () => void } {
-	const { spec, cwd, log, regenerate } = args;
+	const { spec, cwd, log, behind, regenerate } = args;
 	const target = resolve(cwd, spec.path);
 	let files = filesUnder(target);
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -40,7 +43,7 @@ function attachWatcher(args: {
 		try {
 			if (spec.onEdit) return await spec.onEdit();
 			const now = filesUnder(target);
-			if (now === files) return;
+			if (now === files && !behind()) return;
 			files = now;
 			await regenerate();
 		} catch (err) {
@@ -116,6 +119,7 @@ export async function dev(options: DevOptions): Promise<void> {
 		process.on(signal, () => void shutdown(0));
 	}
 
+	let behind = false;
 	const regenerate = async () => {
 		const project = await loadProject({
 			configPath: options.config,
@@ -133,6 +137,7 @@ export async function dev(options: DevOptions): Promise<void> {
 		options.env.FORCE_COLOR === undefined;
 
 	try {
+		assertSettled(cwd);
 		const graph = await regenerate();
 		const [processes, setup, watchers] = await Promise.all([
 			graph.resolve(cliSlots.devProcesses),
@@ -158,6 +163,7 @@ export async function dev(options: DevOptions): Promise<void> {
 			await task.run();
 		}
 		if (stopping) return;
+		completedGeneration(cwd);
 
 		let generating: Promise<void> = Promise.resolve();
 		const again = (why: string) => {
@@ -165,7 +171,9 @@ export async function dev(options: DevOptions): Promise<void> {
 				log.step(`${why}, regenerating...`);
 				try {
 					await regenerate();
+					behind = false;
 				} catch (err) {
+					behind = true;
 					log.warn(`Regeneration failed: ${messageOf(err)}`);
 				}
 			});
@@ -177,6 +185,7 @@ export async function dev(options: DevOptions): Promise<void> {
 					spec,
 					cwd,
 					log,
+					behind: () => behind,
 					regenerate: () => again(`Files changed in ${spec.path}`),
 				}),
 			);

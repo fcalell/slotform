@@ -1,43 +1,385 @@
-import { isMissing } from "@slotform/api/client";
-import { drew } from "@slotform/ui-core/acts";
-import { type Query, queryOf, type ReadAnswer } from "@slotform/ui-core/read";
+import {
+	type CallContext,
+	isMissing,
+	OutcomeError,
+	outcomeOf,
+} from "@slotform/api/client";
+import type { OperationDescriptor, Outcome } from "@slotform/api/operation";
+import {
+	type Change,
+	readsMeet,
+	recordsOf,
+	type ScopeOfCall,
+} from "@slotform/api/query-invalidation";
+import { CallerGone, drew, placed, Withdrawn } from "@slotform/ui-core/acts";
+import type { Mutation } from "@slotform/ui-core/form";
+import type { Review, Submitting } from "@slotform/ui-core/react/port";
+import {
+	planSelections,
+	type Query,
+	queryOf,
+	type ReadAnswer,
+	type ReadOptions,
+	type Selection,
+} from "@slotform/ui-core/read";
+import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
+import { revealSecrets } from "@slotform/ui-core/secret";
 import {
 	hashKey,
 	type Mutation as Kept,
-	type MutationCache,
 	type MutationState,
+	notifyManager,
+	onlineManager,
+	type QueryClient,
 } from "@tanstack/react-query";
+import { guardReach, heldBy, mayHaveApplied } from "./acts.ts";
+import { type Callers, provesLeft } from "./caller.ts";
+import { createWriteQueue } from "./queue.ts";
+import { isStreamQuery, queryOptionsOf } from "./read.ts";
 
-/** A send read's options: its key is the key every send it follows carries, `once` that the hook sends it itself, and `resend` sends the latest input again. */
-export interface SendOptions {
-	readonly queryKey: readonly unknown[];
-	readonly once: boolean;
-	readonly resend: () => Promise<unknown>;
+/** What `api.x.mutation()` carries: the call and the ids of the scope it was made in. */
+export interface CommandOptions {
+	readonly call: (input: unknown, context: CallContext) => Promise<unknown>;
+	readonly ids: ScopeIds;
 }
 
-/** The read of the sends made under `queryKey`, the latest one's state as its answer. */
-export function sendRead<O>(options: SendOptions): Query<O> {
-	return queryOf<O>(options, hashKey(options.queryKey), {
+/** What the mutation cache keeps of a send: which submission of which operation it is, over which records. Never its input. */
+export interface Submitted {
+	readonly submission: string;
+	readonly operation: string;
+	readonly scope: ScopeOfCall | null;
+	readonly targets: Readonly<Record<string, unknown>>;
+}
+
+type Send = Kept<unknown, Error, Submitted>;
+
+/** The latest send a read follows. */
+export interface Slot {
+	current: Send | undefined;
+}
+
+interface SendOptions extends ReadOptions {
+	readonly queryKey: readonly unknown[];
+	readonly slot: Slot;
+}
+
+/** The read of the sends `slot` follows, the latest one's state as its answer. */
+export function sendRead<O>(
+	queryKey: readonly unknown[],
+	slot: Slot,
+): Query<O> {
+	const options: SendOptions = { queryKey, slot };
+	return queryOf<O>(options, hashKey(queryKey), {
 		kind: "send",
 		missing: isMissing,
 	});
 }
 
-const optionsOf = (read: Query<unknown>) => read.options as SendOptions;
+/** The read of the app's own record of a submission: the outcome it proves, undefined where it has none. */
+export type SubmissionStatus = (
+	submission: string,
+) => Selection<Outcome | undefined>;
 
-/** The send the cache holds last under the read's key. */
-export function latestSend(
-	cache: MutationCache,
-	read: Query<unknown>,
-): Kept | undefined {
-	return cache
-		.findAll({ mutationKey: optionsOf(read).queryKey, exact: true })
-		.at(-1);
+export interface Commands {
+	review(mutation: Mutation, input: unknown): Review;
+	send(
+		mutation: Mutation,
+		input: unknown,
+		how?: Submitting,
+		slot?: Slot,
+	): Promise<unknown>;
+	submissionOf(error: unknown): string | undefined;
+	check(error: unknown): (() => Promise<never>) | undefined;
+	/** Asks again about every write in doubt as the connection comes back, and drops those of a caller who left, until the returned call. */
+	watch(): () => void;
 }
 
-/** Sends the read's latest input again. */
-export function resend(read: Query<unknown>): Promise<unknown> {
-	return optionsOf(read).resend();
+interface Doubt {
+	readonly submission: string;
+	readonly change: Change;
+	readonly review: Review;
+	readonly acknowledged: Submitting["acknowledged"];
+	release(): void;
+}
+
+/** The one path a write takes: reviewed against the boundary's scope, queued behind the caller's earlier writes, held while one it depends on may have applied, checked again as its turn comes, sent under its submission, and settled once the reads it wrote to stand refreshed. */
+export function createCommands(
+	client: QueryClient,
+	callers: Callers,
+	schema: Readonly<Record<string, OperationDescriptor>>,
+	status: () => SubmissionStatus | undefined,
+): Commands {
+	const mutations = client.getMutationCache();
+	const reads = client.getQueryCache();
+	const submissions = new WeakMap<object, string>();
+	const queue = createWriteQueue();
+	const doubts = new Map<string, Doubt>();
+	const asking = new Map<string, Promise<Outcome | undefined>>();
+
+	const changeOf = (one: Review): Change => ({
+		writes: schema[one.operation]?.writes ?? [],
+		records: one.targets,
+		scope: one.scope,
+	});
+	const settle = (doubt: Doubt) => {
+		if (!doubts.delete(doubt.submission)) return false;
+		doubt.release();
+		return true;
+	};
+	const doubtOf = (
+		submission: string,
+		one: Review,
+		acknowledged: Submitting["acknowledged"],
+	) => {
+		const change = changeOf(one);
+		if (change.writes.length === 0) return;
+		const meets = readsMeet(change);
+		const asked = new WeakSet<object>();
+		const free = queue.doubt(change);
+		const stop = reads.subscribe((event) => {
+			if (event.type !== "updated" || !meets(event.query)) return;
+			if (isStreamQuery(event.query)) return;
+			const { action, query } = event;
+			if (action.type === "fetch") asked.add(query);
+			else if (action.type === "success" && !action.manual && asked.has(query))
+				notifyManager.schedule(() => queueMicrotask(() => settle(doubt)));
+		});
+		const doubt: Doubt = {
+			submission,
+			change,
+			review: one,
+			acknowledged,
+			release() {
+				stop();
+				free();
+			},
+		};
+		doubts.set(submission, doubt);
+	};
+	const answered = async <T>(read: Selection<T>): Promise<T | undefined> => {
+		const plan = planSelections([read]);
+		const answers = await Promise.all(
+			plan.reads.map(
+				async (one): Promise<ReadAnswer> => ({
+					...SETTLED,
+					status: "success",
+					data: await client.fetchQuery({
+						...queryOptionsOf(one),
+						staleTime: 0,
+					}),
+				}),
+			),
+		);
+		const [drawn] = plan.draw(answers);
+		return drawn?.painted === false ? (drawn.value as T) : undefined;
+	};
+	const askStatus = (submission: string) => {
+		const ask = status();
+		if (!ask) return Promise.resolve(undefined);
+		const known = asking.get(submission);
+		if (known) return known;
+		const asked = answered(ask(submission))
+			.then(
+				(found) => (found?.status === "unknown" ? undefined : found),
+				() => undefined,
+			)
+			.finally(() => asking.delete(submission));
+		asking.set(submission, asked);
+		return asked;
+	};
+	const prove = async (submission: string) => {
+		const found = await askStatus(submission);
+		const doubt = doubts.get(submission);
+		if (!found || !doubt) return found;
+		const applied = found.status === "done" || found.status === "applied";
+		const revision = found.status === "done" ? found.revision : undefined;
+		const versioned = schema[doubt.review.operation]?.revisionField !== null;
+		const told = !applied || !versioned || revision !== undefined;
+		if (told) {
+			if (applied)
+				doubt.acknowledged?.(
+					found.status === "done" ? found.result : undefined,
+					revision,
+				);
+			settle(doubt);
+		}
+		if (applied) void refresh(doubt.review);
+		return found;
+	};
+	const look = (doubt: Doubt) => {
+		const meets = readsMeet(doubt.change);
+		void prove(doubt.submission);
+		void client.refetchQueries(
+			{ predicate: (query) => meets(query) && !isStreamQuery(query) },
+			{ cancelRefetch: false },
+		);
+	};
+
+	const review = (mutation: Mutation, given: unknown): Review => {
+		const descriptor = schema[mutation.path];
+		if (!descriptor)
+			throw new Error(`${mutation.path} is not an operation of this app.`);
+		const { ids } = mutation.options as CommandOptions;
+		const input = mergeScope(ids, given, mutation.path, descriptor.scope);
+		const scope = descriptor.scope
+			? {
+					key: descriptor.scope,
+					id: (input as Record<string, unknown>)[descriptor.scope],
+				}
+			: null;
+		return {
+			operation: mutation.path,
+			contract: descriptor.revision,
+			scope,
+			targets: recordsOf(descriptor.records, input),
+			input,
+			generation: callers.of(scope).generation,
+		};
+	};
+
+	const refresh = async (one: Review) => {
+		const { writes = [] } = schema[one.operation] ?? {};
+		if (writes.length === 0) return;
+		const meets = readsMeet({
+			writes,
+			records: one.targets,
+			scope: one.scope,
+		});
+		void client.invalidateQueries({
+			predicate: (query) => meets(query) && isStreamQuery(query),
+		});
+		await client.invalidateQueries({
+			predicate: (query) => meets(query) && !isStreamQuery(query),
+		});
+	};
+
+	const send: Commands["send"] = async (mutation, given, how = {}, slot) => {
+		const one = review(mutation, given);
+		const { scope, generation } = one;
+		const { call } = mutation.options as CommandOptions;
+		const submission = how.submission ?? crypto.randomUUID();
+		const held = how.held ?? heldBy();
+		let discard = () => {};
+		const discarded = new Promise<never>((_, reject) => {
+			discard = () => {
+				const error = new Withdrawn();
+				placed(error);
+				reject(error);
+			};
+		});
+		discarded.catch(() => undefined);
+		const place = how.urgent
+			? undefined
+			: queue.join(changeOf(one), (is) => {
+					held?.(is ? discard : undefined);
+					if (is) for (const doubt of doubts.values()) look(doubt);
+				});
+		const current = () => {
+			if (callers.of(scope).generation !== generation) throw new CallerGone();
+			if (how.stands?.() === false) throw new Withdrawn();
+		};
+		const { left, stop } = callers.gone(scope, generation);
+		const run = async () => {
+			if (place) await Promise.race([place.turn, left, discarded]);
+			current();
+			guardReach(client);
+			let { input } = one;
+			if (how.prepare) {
+				input = await how.prepare(input);
+				current();
+			}
+			let revision: string | undefined;
+			const output = await Promise.race([
+				call(revealSecrets(input), {
+					submission,
+					revised: (made) => {
+						revision = made;
+					},
+				}),
+				left,
+			]);
+			how.acknowledged?.(output, revision);
+			return output;
+		};
+		const kept = mutations.build<unknown, Error, Submitted, unknown>(client, {
+			mutationKey: ["slotform", one.operation],
+			mutationFn: async () => {
+				try {
+					return await run();
+				} catch (error) {
+					if (outcomeOf(error)?.status === "unknown")
+						doubtOf(submission, one, how.acknowledged);
+					throw error;
+				} finally {
+					place?.leave();
+				}
+			},
+			networkMode: "always",
+			retry: false,
+			gcTime: 0,
+		});
+		if (slot) slot.current = kept;
+		try {
+			const output = await kept.execute({
+				submission,
+				operation: one.operation,
+				scope,
+				targets: one.targets,
+			});
+			await Promise.race([refresh(one), left]);
+			return output;
+		} catch (error) {
+			if (typeof error === "object" && error !== null)
+				submissions.set(error, submission);
+			if (!(error instanceof CallerGone)) {
+				if (scope && provesLeft(error, scope)) callers.left(scope);
+				else if (mayHaveApplied(error)) void refresh(one);
+			}
+			throw error;
+		} finally {
+			stop();
+		}
+	};
+
+	const submissionOf = (error: unknown) =>
+		typeof error === "object" && error !== null
+			? submissions.get(error)
+			: undefined;
+
+	return {
+		review,
+		send,
+		submissionOf,
+		check(error) {
+			const submission = submissionOf(error);
+			if (!status() || !submission || outcomeOf(error)?.status !== "unknown")
+				return undefined;
+			return async () => {
+				const found = await prove(submission);
+				if (found === undefined || found.status === "unknown") throw error;
+				const proved = new OutcomeError(
+					found.status === "done" ? { status: "applied" } : found,
+				);
+				submissions.set(proved, submission);
+				throw proved;
+			};
+		},
+		watch() {
+			const stopOnline = onlineManager.subscribe((online) => {
+				if (online) for (const doubt of doubts.values()) look(doubt);
+			});
+			const stopCallers = callers.subscribe(() => {
+				for (const doubt of [...doubts.values()]) {
+					const { scope, generation } = doubt.review;
+					if (callers.of(scope).generation !== generation) settle(doubt);
+				}
+			});
+			return () => {
+				stopOnline();
+				stopCallers();
+			};
+		},
+	};
 }
 
 const ANSWER: Omit<ReadAnswer, "status" | "fetchStatus" | "isEnabled"> = {
@@ -46,6 +388,12 @@ const ANSWER: Omit<ReadAnswer, "status" | "fetchStatus" | "isEnabled"> = {
 	error: null,
 	data: undefined,
 };
+
+const SETTLED = {
+	...ANSWER,
+	fetchStatus: "idle",
+	isEnabled: true,
+} as const;
 
 const IDLE: ReadAnswer = {
 	...ANSWER,
@@ -61,9 +409,11 @@ const COMING: ReadAnswer = {
 	isEnabled: true,
 };
 
-const answers = new WeakMap<MutationState, ReadAnswer>();
+const answers = new WeakMap<object, ReadAnswer>();
 
-function answerOf(state: MutationState): ReadAnswer {
+function answerOf(
+	state: MutationState<unknown, Error, Submitted, unknown>,
+): ReadAnswer {
 	const known = answers.get(state);
 	if (known) return known;
 	if (state.status === "error") drew(state.error);
@@ -71,79 +421,16 @@ function answerOf(state: MutationState): ReadAnswer {
 		state.status === "idle"
 			? IDLE
 			: state.status === "pending"
-				? { ...COMING, fetchStatus: state.isPaused ? "paused" : "fetching" }
+				? COMING
 				: state.status === "error"
-					? {
-							...ANSWER,
-							status: "error",
-							fetchStatus: "idle",
-							isEnabled: true,
-							error: state.error,
-						}
-					: {
-							...ANSWER,
-							status: "success",
-							fetchStatus: "idle",
-							isEnabled: true,
-							data: state.data,
-						};
+					? { ...SETTLED, status: "error", error: state.error }
+					: { ...SETTLED, status: "success", data: state.data };
 	answers.set(state, answer);
 	return answer;
 }
 
-/** A send read's answer: its latest send's state, whose failure it draws; with none, waiting where the hook sends it itself and idle otherwise. */
-export function sendAnswer(
-	cache: MutationCache,
-	read: Query<unknown>,
-): ReadAnswer {
-	const sent = latestSend(cache, read);
-	if (sent) return answerOf(sent.state);
-	return optionsOf(read).once ? COMING : IDLE;
-}
-
-/** The writes a client has in flight by target: `after` runs `work` once every earlier write to any of `targets` settled, so conflicting writes reach the server in the order they were sent. */
-export function createLanes(): <T>(
-	targets: readonly string[],
-	work: () => Promise<T>,
-) => Promise<T> {
-	const lanes = new Map<string, Promise<unknown>>();
-	return (targets, work) => {
-		const ahead = targets.flatMap((target) => lanes.get(target) ?? []);
-		const mine = Promise.allSettled(ahead).then(work);
-		const settled = mine.then(
-			() => undefined,
-			() => undefined,
-		);
-		for (const target of targets) lanes.set(target, settled);
-		void settled.then(() => {
-			for (const target of targets) {
-				if (lanes.get(target) === settled) lanes.delete(target);
-			}
-		});
-		return mine;
-	};
-}
-
-/** The revisions a client's own writes moved each target to: `carry` sends a write made from an answer an earlier write of this client already moved past at the revision that write left, since that change is known, and hands back `revised`, which records the revision this write leaves. A write from any other revision goes as it was made, for the server to refuse as `conflict` when the target moved. */
-export function createCarries(): (
-	record: string | null,
-	field: string | null,
-	input: unknown,
-) => { input: unknown; revised?: (revision: string) => void } {
-	const carried = new Map<string, { from: ReadonlySet<unknown>; to: string }>();
-	return (record, field, input) => {
-		if (record === null || field === null) return { input };
-		const fields = input as Record<string, unknown> | undefined;
-		const read = fields?.[field];
-		const carry = carried.get(record);
-		const sent = carry?.from.has(read) ? carry.to : read;
-		return {
-			input: sent === read ? input : { ...fields, [field]: sent },
-			revised: (revision) =>
-				carried.set(record, {
-					from: new Set([...(carry?.from ?? []), read, sent]),
-					to: revision,
-				}),
-		};
-	};
+/** A send read's answer now: idle until something was sent, coming while the send waits its turn or its answer. */
+export function sendAnswer(read: Query<unknown>): ReadAnswer {
+	const { current } = (read.options as SendOptions).slot;
+	return current ? answerOf(current.state) : IDLE;
 }

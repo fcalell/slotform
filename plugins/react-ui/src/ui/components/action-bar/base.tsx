@@ -5,13 +5,20 @@ import {
 	NO_FAILURE,
 	reportSentence,
 } from "@slotform/ui-core/action-bar";
+import { identified } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { ChosenCount } from "@slotform/ui-core/descriptors";
 import { formatterFor } from "@slotform/ui-core/format";
-import { type Acting, useOffers } from "@slotform/ui-core/react/acts";
+import {
+	type Acting,
+	type Attemptable,
+	useActs,
+	useOffers,
+} from "@slotform/ui-core/react/acts";
 import { ReasonHostContext } from "@slotform/ui-core/react/reason";
 import { useTouched } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
+import { readKey } from "@slotform/ui-core/read";
 import { pressStands } from "@slotform/ui-core/reason";
 import {
 	ACTION_BAR,
@@ -22,11 +29,11 @@ import {
 } from "@slotform/ui-core/roster/action-bar";
 import { PRESS_WASH, text } from "@slotform/ui-core/roster/shared";
 import { filled, type Words } from "@slotform/ui-core/tokens";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { ButtonLink, routeOf } from "../../atoms/button/link.tsx";
 import { Reason } from "../../atoms/button/reason.tsx";
-import { type Act, type BarAct, type IconAct, useAct } from "../../lib/act.ts";
+import { type BarAct, type IconAct, useAct } from "../../lib/act.ts";
 import { ActInert, SubmitContext } from "../../lib/form.ts";
 import { PendingBar } from "../banner/pending.tsx";
 import { ButtonBase } from "../button/base.tsx";
@@ -78,24 +85,18 @@ function boundTo<A extends BarAct | IconAct>(
 	return { ...act, subject: [members, act.subject] };
 }
 
-function reporting<K>(
-	acting: Acting<K>,
+function reporting(
 	chosen: ChosenCount | undefined,
 	words: Words,
-): Acting<K> {
+): Attemptable["report"] {
 	const report = chosen?.report;
-	if (!report) return acting;
-	return {
-		...acting,
-		attempt: (key, act) =>
-			acting.attempt(key, {
-				...act,
-				report: (result) => {
-					const said = report(result);
-					return said && reportSentence(words, said);
-				},
-			}),
-	};
+	return (
+		report &&
+		((result) => {
+			const said = report(result);
+			return said && reportSentence(words, said);
+		})
+	);
 }
 
 const isPrimary = (act: BarAct | IconAct | undefined) =>
@@ -121,18 +122,24 @@ function Count({ chosen, pending }: { chosen: ChosenCount; pending: boolean }) {
 	const { onAll } = chosen;
 	const counts = {
 		count: NUMBER.format(chosen.count),
-		of: NUMBER.format(chosen.of),
+		of: NUMBER.format(chosen.of ?? chosen.count),
+		noun: chosen.noun ?? "",
 	};
 	const said =
-		chosen.noun === undefined
-			? filled(words.chosenOf, counts)
-			: filled(words.chosenNounOf, { ...counts, noun: chosen.noun });
+		chosen.of === undefined
+			? filled(
+					chosen.noun === undefined ? words.chosen : words.chosenNoun,
+					counts,
+				)
+			: chosen.noun === undefined
+				? filled(words.chosenOf, counts)
+				: filled(words.chosenNounOf, counts);
 	return (
 		<div className={cn(ACTION_BAR_CHOSEN, COUNT)}>
 			<span role="status" className={cn(text({ role: "meta" }), SENTENCE)}>
 				{said}
 			</span>
-			{onAll && chosen.count < chosen.of ? (
+			{onAll && (chosen.of === undefined || chosen.count < chosen.of) ? (
 				<AllAct
 					pending={pending}
 					label={words.chooseAll}
@@ -164,29 +171,52 @@ export function ActionBarBase({
 }: ActionBarProps & ActionBarInternal) {
 	const words = useWords();
 	const own = useAct<string>("line");
-	const acting = reporting(given ?? own, chosen, words);
+	const acting = given ?? own;
+	const report = reporting(chosen, words);
 	const offers = useOffers<BarAct>(offered);
 	const acts = offers.map((offer, at): Standing => {
+		const from = offered[at];
 		const principal = isPrimary(offer.given);
 		return {
 			key:
-				offer.given !== undefined && "key" in offer.given
-					? offer.given.key
-					: `#${at}`,
+				(offer.given as Partial<BarAct> | undefined)?.key ??
+				`waiting:${readKey(from) ?? at}`,
 			act: chosen ? boundTo(offer.given, chosen.members) : offer.given,
 			painted: offer.waits || (principal && painted),
 			blocked: principal && ended !== undefined ? ended : offer.blocked,
 		};
 	});
-	const byKey = new Map(acts.map((one) => [one.key, one]));
-	useEffect(() =>
-		acting.track((key) => {
-			const one = byKey.get(key);
-			if (one?.act === undefined || "href" in one.act) return undefined;
-			return { ...one.act, blocked: one.blocked };
-		}),
-	);
 	const { touched, leave } = useTouched();
+	const standingActs = identified(
+		"ActionBar",
+		offers.flatMap(({ given: act }) => (act ? [act] : [])),
+	);
+	useActs(
+		acting,
+		new Map(
+			acts.flatMap(
+				({ key, act, blocked, painted: waits }): [string, Attemptable][] => {
+					if (!act || "href" in act || !standingActs.has(key)) return [];
+					const own = (act as Attemptable).within;
+					const leaves = act.primary || act.to !== undefined;
+					return [
+						[
+							key,
+							{
+								...act,
+								blocked: waits ? "" : blocked,
+								report,
+								within: leaves
+									? (command) =>
+											leave.run(() => (own ? own(command) : command()))
+									: own,
+							},
+						],
+					];
+				},
+			),
+		),
+	);
 	const [pressedUnder, setPressedUnder] = useState<string>();
 	const pressed = pressStands(ended, pressedUnder);
 	const reasoned =
@@ -201,12 +231,6 @@ export function ActionBarBase({
 	const said = acting.line ?? note ?? standing ?? (pressed ? ended : undefined);
 	const failed =
 		acting.line !== undefined && acting.pending === undefined && !pressed;
-	const press = (key: string, act: Act) => {
-		return acting.attempt(key, {
-			...act,
-			within: act.primary || act.to !== undefined ? leave.run : undefined,
-		});
-	};
 	const button = (
 		{ key, act, painted: paints, blocked }: Standing,
 		ghost: boolean,
@@ -233,7 +257,7 @@ export function ActionBarBase({
 						<ButtonBase
 							act={kindOf("href" in act ? {} : act)}
 							label={act.label}
-							onAct={"href" in act ? undefined : () => press(key, act)}
+							onAct={"href" in act ? undefined : () => acting.press(key)}
 							pending={running}
 							blocked={blocked}
 							painted={paints}
@@ -252,7 +276,7 @@ export function ActionBarBase({
 	const principal = acts.find((one) => isPrimary(one.act)) ?? lone;
 	const folded = acts.filter((one) => one !== principal);
 	const items = folded.flatMap((one) =>
-		one.act ? [{ ...one.act, blocked: one.blocked }] : [],
+		one.act ? [{ ...one.act, key: one.key, blocked: one.blocked }] : [],
 	);
 	const chose = (ghost: boolean) => (
 		<div className={cn(ACTION_BAR_ACTS, CHOSEN_ACTS)}>
@@ -284,7 +308,7 @@ export function ActionBarBase({
 						kept={kept}
 						failed={failed}
 						shown={said !== undefined}
-						retry={acting.line === said ? acting.retry : undefined}
+						recover={acting.line === said ? acting.recover : undefined}
 					>
 						{said ?? NO_FAILURE}
 					</Reason>

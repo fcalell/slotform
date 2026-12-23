@@ -1,17 +1,11 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { cliSlots } from "./cli-slots.ts";
-import { SlotformError } from "./errors.ts";
 import type { Graph } from "./graph.ts";
 import { namedSlotformPackages, slotformWorkspaceRoot } from "./install.ts";
 import { readManifest } from "./manifest.ts";
-import { installedRoot } from "./package-info.ts";
-import {
-	isSlotformPackage,
-	type SlotformPackage,
-	slotformEdges,
-	slotformPluginSpecs,
-} from "./slotform-packages.ts";
+import { resolvePackages } from "./package-graph.ts";
+import { isSlotformPackage, slotformPluginSpecs } from "./slotform-packages.ts";
 
 interface PluginDependencies {
 	dependencies: Record<string, string>;
@@ -93,30 +87,13 @@ export function appClosureManifests(
 	dir: string,
 	without: readonly string[] = [],
 ): PeerManifest[] {
-	const named = namedSlotformPackages(
-		readManifest(join(dir, "package.json")),
-	).filter((name) => !without.includes(name));
-	return installedManifests(dir, named);
-}
-
-function installedManifests(
-	dir: string,
-	names: readonly SlotformPackage[],
-): PeerManifest[] {
-	const found = new Map<SlotformPackage, PeerManifest>();
-	const visit = (name: SlotformPackage, from: string): void => {
-		if (found.has(name)) return;
-		const root = installedRoot(name, from);
-		if (root === null) {
-			throw new SlotformError(
-				`${name} is not installed under ${from}: run pnpm install, then retry.`,
-				"NOT_INSTALLED",
-			);
-		}
-		const manifest = readManifest(join(root, "package.json"));
-		found.set(name, peerManifestSchema.parse(manifest));
-		for (const dep of slotformEdges(manifest)) visit(dep, root);
-	};
-	for (const name of names) visit(name, dir);
-	return [...found.values()];
+	const { nodes } = resolvePackages(
+		dir,
+		namedSlotformPackages(readManifest(join(dir, "package.json"))).filter(
+			(name) => !without.includes(name),
+		),
+	);
+	return nodes
+		.filter((node) => node.required)
+		.map((node) => peerManifestSchema.parse(node.manifest));
 }

@@ -1,4 +1,5 @@
 import { cva } from "class-variance-authority";
+import type { Query } from "../read.ts";
 import type { ChipFamily } from "../tokens.ts";
 import type {
 	ChangeKind,
@@ -63,12 +64,7 @@ export interface ChangeCell {
 
 /** A cell's value by its column's kind: a string, a number, a status mark, a chip mark naming its own family, a change, or null for an empty cell. */
 export type TableCell =
-	| string
-	| number
-	| StatusMark
-	| ChipMark
-	| ChangeCell
-	| null;
+	string | number | StatusMark | ChipMark | ChangeCell | null;
 
 /** What a table says of a row beside its tick, each a short phrase under the row's leading cell. */
 export interface ChoiceRegions<T> {
@@ -88,10 +84,14 @@ export interface TableChoice<T> extends ChoiceRegions<T> {
 
 /** The rows a table ticks over a paginated read, controlled. */
 export interface TablePick<T, Q = unknown> extends ChoiceRegions<T> {
-	/** The ids, or a window read's query less the ids unticked, with the membership it was made over, which a mutation takes whole. When the read answers with another membership the table hands the pick back with it, so a confirmation bound to the pick is withdrawn; a pick over a read with no membership is cleared. */
+	/** The ids, or a window read's query less the ids unticked, as the server counted it. A mutation takes it as `selectionOf(picked)`. Another query clears it. */
 	picked: Picked<Q>;
 	/** Hears the pick the viewer's tick makes. */
 	onPick: (picked: Picked<Q>) => void;
+	/** The selection read that counts what the mutation may act on, asked on choose-all alone: `(query) => api.x.selection.query(query)`. Without it choose-all ticks the rows loaded. */
+	all?: (query: Q) => Query<{ count: number; snapshot: string }>;
+	/** The row's revision, for a mutation over versioned records: the pick carries each ticked row's. */
+	revision?: (item: T) => string;
 }
 
 /** A table row's own regions, each read from the item; `A` and `M` are the act and the more menu a platform draws. */

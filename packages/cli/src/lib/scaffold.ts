@@ -22,7 +22,7 @@ export interface ScaffoldFile {
 	target: string;
 	path: string;
 	content: string;
-	edit: boolean;
+	before: string | null;
 }
 
 export async function planScaffolds(
@@ -47,14 +47,19 @@ export async function planScaffolds(
 			const current = readFileSync(path, "utf8");
 			const next = spec.amend?.(current) ?? null;
 			if (next !== null && next !== current) {
-				files.push({ target: spec.target, path, content: next, edit: true });
+				files.push({
+					target: spec.target,
+					path,
+					content: next,
+					before: current,
+				});
 			}
 			continue;
 		}
 		const content = spec.source
 			? await readFile(spec.source, "utf8")
 			: spec.content;
-		files.push({ target: spec.target, path, content, edit: false });
+		files.push({ target: spec.target, path, content, before: null });
 	}
 	return files;
 }

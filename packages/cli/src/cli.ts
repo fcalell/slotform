@@ -113,14 +113,28 @@ const COMMANDS: Record<string, CoreCommand> = {
 		},
 	},
 	recover: {
-		usage: "slotform recover [--force]",
-		summary: "Undo an interrupted add, remove or init",
-		help: "Put back the files an interrupted command changed. --force also puts back\n  files edited after the command wrote them.",
-		options: { force: { type: "boolean" } },
+		usage: "slotform recover [--keep | --force]",
+		summary: "Undo an interrupted add, remove, init, link or unlink",
+		help: "Put back the files an interrupted command changed. A file with content the command\n  has no record of writing is left and named: --keep keeps it as it is, --force puts\n  the original back over it.",
+		options: { keep: { type: "boolean" }, force: { type: "boolean" } },
 		positionals: { min: 0, max: 0 },
 		run: async ({ values }) => {
 			const { recover } = await import("./lib/change.ts");
-			recover(process.cwd(), env, values.force === true);
+			if (values.keep === true && values.force === true) {
+				throw new SlotformError(
+					"slotform recover takes --keep or --force, not both.",
+					"USAGE",
+				);
+			}
+			await recover(
+				process.cwd(),
+				env,
+				values.force === true
+					? "restore"
+					: values.keep === true
+						? "keep"
+						: "report",
+			);
 		},
 	},
 	dev: {

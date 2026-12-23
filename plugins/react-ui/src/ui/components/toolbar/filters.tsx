@@ -22,7 +22,7 @@ import {
 import { use, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { ChipBase } from "../../atoms/chip/base.tsx";
-import { useAct } from "../../lib/act.ts";
+import { useOneAct } from "../../lib/act.ts";
 import { useQuietGuards } from "../../lib/guards.ts";
 import { spacing } from "../../lib/measure.ts";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -48,13 +48,13 @@ function clear(filter: FilterProp) {
 /** One set filter's removable chip, "Work type: Change", over its options as they stand: painted while the read waits, and its value as given when the read ended, so nothing set is hidden. */
 export function FilterChip({ filter }: { filter: FilterProp }) {
 	const { drawn } = useOptions(filter.options);
-	const acting = useAct("toast");
+	const acting = useOneAct("toast", { onAct: () => clear(filter) });
 	if (paints(drawn)) return <ChipBase label="" family="neutral" painted />;
 	return (
 		<ChipBase
 			family="neutral"
 			label={filterChip(filter, drawn.painted ? [] : drawn.value)}
-			onRemove={() => acting.attempt(true, { onAct: () => clear(filter) })}
+			onRemove={() => acting.press(true)}
 		/>
 	);
 }

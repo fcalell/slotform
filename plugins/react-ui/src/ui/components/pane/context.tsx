@@ -55,6 +55,7 @@ export function ContextPick(props: {
 	const folded: Folded = {
 		lead: [
 			{
+				key: "context",
 				label: chosen ? labelThenValue(context.label, chosen) : context.label,
 				blocked,
 				onAct: () => setPicking({ from: expandedTrigger() }),
@@ -62,6 +63,7 @@ export function ContextPick(props: {
 			...(optionsEnded === "failed"
 				? [
 						{
+							key: "context-retry",
 							label: words.retry,
 							icon: "RotateCw" as const,
 							onAct: listed.retry,

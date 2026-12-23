@@ -256,13 +256,13 @@ export const screens = plugin("screens", {
 	],
 
 	devDependencies: {
-		"@storybook/addon-vitest": "^10.6.7",
-		"@storybook/react-vite": "^10.6.7",
-		"@vitest/browser": "^5.0.3",
-		msw: "^3.0.6",
-		"msw-storybook-addon": "^3.0.3",
-		storybook: "^10.6.7",
-		vitest: "^5.0.3",
+		"@storybook/addon-vitest": "^11.1.0",
+		"@storybook/react-vite": "^11.1.0",
+		"@vitest/browser": "^5.1.2",
+		msw: "^3.0.13",
+		"msw-storybook-addon": "^3.0.4",
+		storybook: "^11.1.0",
+		vitest: "^5.1.2",
 	},
 
 	gitignore: [STORIES_DIR],

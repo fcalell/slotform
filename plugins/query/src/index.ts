@@ -4,13 +4,15 @@ import { cliSlots } from "@slotform/cli/cli-slots";
 import { react } from "@slotform/react";
 import { vite } from "@slotform/vite";
 
+const STATUS_FILE = "src/app/submission-status.ts";
+
 export const query = plugin("query", {
 	label: "Queries",
 
 	requires: ["api"],
 
 	dependencies: {
-		"@tanstack/react-query": "^5.107.1",
+		"@tanstack/react-query": "^5.108.9",
 	},
 
 	guide: [
@@ -41,23 +43,40 @@ export const query = plugin("query", {
 		},
 		{
 			page: "provider",
-			trigger: "Wrapping an app in `QueryProvider`, or passing it `listen`",
+			trigger:
+				"Wrapping an app in `QueryProvider`, writing `src/app/submission-status.ts`, or passing `listen`",
 		},
 	],
 
 	contributes: [
-		react.slots.providers.contribute(
-			(): ProviderSpec => ({
+		react.slots.providers.contribute(async (ctx): Promise<ProviderSpec> => {
+			const provider = {
+				source: "@slotform/query/tanstack-query",
+				named: ["QueryProvider"],
+			};
+			if (!(await ctx.fileExists(STATUS_FILE)))
+				return {
+					imports: [provider],
+					wrap: { identifier: "QueryProvider" },
+					order: 2,
+				};
+			return {
 				imports: [
-					{
-						source: "@slotform/query/tanstack-query",
-						named: ["QueryProvider"],
-					},
+					provider,
+					{ source: `../${STATUS_FILE}`, default: "submissionStatus" },
 				],
-				wrap: { identifier: "QueryProvider" },
+				wrap: {
+					identifier: "QueryProvider",
+					props: [
+						{
+							name: "status",
+							value: { kind: "identifier", name: "submissionStatus" },
+						},
+					],
+				},
 				order: 2,
-			}),
-		),
+			};
+		}),
 		cliSlots.lintPlugins.contribute(() => ({
 			path: "@slotform/query/lint/no-query-library.grit",
 			includes: ["src/**/*.{ts,tsx}"],

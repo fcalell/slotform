@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GENERATED_DIR } from "@slotform/cli";
 import type { TsExpression } from "@slotform/cli/ast";
@@ -42,8 +42,11 @@ export async function generateRouteTree(
 	dir: string,
 ): Promise<string> {
 	const module = await routerGenerator();
-	await new module.Generator(routerConfig(module, cwd, dir)).run();
-	return readFile(join(cwd, ROUTE_TREE), "utf8");
+	const { config, root } = routerConfig(module, cwd, dir);
+	const tree = join(cwd, ROUTE_TREE);
+	const { fs, written } = heldFs(tree);
+	await new module.Generator({ config, root, fs }).run();
+	return written.get(tree)?.content ?? readFile(tree, "utf8");
 }
 
 export const ROUTES_DTS = `import type { createRouter } from "@tanstack/react-router";
@@ -90,12 +93,17 @@ interface Written {
 	mtimeMs: bigint;
 }
 
-function readOnlyFs(): ConstructorParameters<
-	GeneratorModule["Generator"]
->[0]["fs"] {
+type GeneratorFs = NonNullable<
+	ConstructorParameters<GeneratorModule["Generator"]>[0]["fs"]
+>;
+
+function heldFs(tree?: string): {
+	fs: GeneratorFs;
+	written: ReadonlyMap<string, Written>;
+} {
 	const written = new Map<string, Written>();
 	const owner = { uid: process.getuid?.() ?? 0, gid: process.getgid?.() ?? 0 };
-	return {
+	const fs: GeneratorFs = {
 		stat: async (path) => {
 			const held = written.get(path);
 			if (held) return { mtimeMs: held.mtimeMs, mode: 0o100644, ...owner };
@@ -114,7 +122,8 @@ function readOnlyFs(): ConstructorParameters<
 			const held = written.get(from);
 			if (!held) throw new Error(`no pending write at ${from}`);
 			written.delete(from);
-			written.set(to, held);
+			if (tree !== undefined && to !== tree) await writeFile(to, held.content);
+			else written.set(to, held);
 		},
 		readFile: async (path) => {
 			const held = written.get(path);
@@ -140,6 +149,7 @@ function readOnlyFs(): ConstructorParameters<
 		chmod: async () => {},
 		chown: async () => {},
 	};
+	return { fs, written };
 }
 
 async function routeTreePaths(cwd: string, dir: string): Promise<string[]> {
@@ -150,7 +160,7 @@ async function routeTreePaths(cwd: string, dir: string): Promise<string[]> {
 	const module = await routerGenerator();
 	const generator = new module.Generator({
 		...routerConfig(module, cwd, dir),
-		fs: readOnlyFs(),
+		fs: heldFs().fs,
 	});
 	await generator.run();
 	const crawl = await generator.getCrawlingResult();

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 const manifestSchema = z.looseObject({
 	name: z.string().optional(),
+	version: z.string().optional(),
 	dependencies: z.record(z.string(), z.string()).optional(),
 	devDependencies: z.record(z.string(), z.string()).optional(),
 	peerDependencies: z.record(z.string(), z.string()).optional(),

@@ -1,17 +1,5 @@
-import { apikey } from "./devices.ts";
-import { account, session, user, verification } from "./index.ts";
-import {
-	jwks,
-	oauthAccessToken,
-	oauthClient,
-	oauthClientAssertion,
-	oauthClientResource,
-	oauthConsent,
-	oauthRefreshToken,
-	oauthResource,
-} from "./oauth.ts";
-import { invitation, member, organization } from "./organization.ts";
-import { passkey } from "./passkey.ts";
+import type { Tables } from "./fields.ts";
+import { devices, identity, oauth, organization, passkey } from "./tables.ts";
 
 interface TableOptions {
 	organization?: unknown;
@@ -20,51 +8,38 @@ interface TableOptions {
 	devices?: boolean;
 }
 
-const TABLE_SETS = [
-	{
-		option: null,
-		module: "@slotform/auth/schema",
-		tables: { account, session, user, verification },
-	},
-	{
-		option: "organization",
-		module: "@slotform/auth/schema/organization",
-		tables: { invitation, member, organization },
-	},
-	{
-		option: "passkey",
-		module: "@slotform/auth/schema/passkey",
-		tables: { passkey },
-	},
-	{
-		option: "mcp",
-		module: "@slotform/auth/schema/oauth",
-		tables: {
-			jwks,
-			oauthAccessToken,
-			oauthClient,
-			oauthClientAssertion,
-			oauthClientResource,
-			oauthConsent,
-			oauthRefreshToken,
-			oauthResource,
-		},
-	},
-	{
-		option: "devices",
-		module: "@slotform/auth/schema/devices",
-		tables: { apikey },
-	},
-] as const satisfies readonly {
+const TABLE_SETS: readonly {
 	option: keyof TableOptions | null;
 	module: string;
-	tables: Record<string, unknown>;
-}[];
+	tables: Tables;
+}[] = [
+	{ option: null, module: "", tables: identity },
+	{
+		option: "organization",
+		module: "/organization",
+		tables: organization,
+	},
+	{ option: "passkey", module: "/passkey", tables: passkey },
+	{ option: "mcp", module: "/oauth", tables: oauth },
+	{ option: "devices", module: "/devices", tables: devices },
+];
 
-export type TableSet = (typeof TABLE_SETS)[number];
-
-export function tableSetsOf(options: TableOptions): TableSet[] {
-	return TABLE_SETS.filter(
+const setsOf = (options: TableOptions) =>
+	TABLE_SETS.filter(
 		(set) => set.option === null || Boolean(options[set.option]),
 	);
-}
+
+/** The name each enabled table is exported under. */
+export const tableNamesOf = (options: TableOptions): string[] =>
+	setsOf(options).flatMap((set) => Object.keys(set.tables));
+
+const SCHEMA = {
+	sqlite: "@slotform/auth/schema",
+	postgres: "@slotform/auth/schema/postgres",
+};
+
+/** The modules a schema file re-exports for the enabled options, in the database the app runs on. */
+export const schemaModulesOf = (
+	options: TableOptions,
+	dialect: keyof typeof SCHEMA,
+): string[] => setsOf(options).map((set) => `${SCHEMA[dialect]}${set.module}`);

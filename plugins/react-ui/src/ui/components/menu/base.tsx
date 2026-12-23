@@ -1,7 +1,9 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Menu as Control } from "@base-ui/react/menu";
+import { identified } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { Acting } from "@slotform/ui-core/react/acts";
+import { type Attemptable, useActs } from "@slotform/ui-core/react/acts";
 import {
 	menu,
 	menuGlyph,
@@ -16,7 +18,7 @@ import {
 	POPOVER_POSITIONER,
 	text,
 } from "@slotform/ui-core/roster/shared";
-import { type ReactNode, use, useEffect, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 import { IconButtonBase } from "../../atoms/button/glyph.tsx";
 import { routeOf } from "../../atoms/button/link.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
@@ -44,14 +46,10 @@ const isBlocked = (item: Pick<MenuEntry, "blocked">) =>
 const destructiveOf = (item: MenuEntry) =>
 	"destructive" in item && item.destructive === true;
 
-type Item = MenuEntry & { key?: string };
-
-const keyOf = (item: Item, at: number) => item.key ?? `#${at}`;
-
-function groupsOf(items: readonly Item[]) {
-	const placed = items.map((item, at) => ({
+function groupsOf(items: readonly MenuEntry[]) {
+	const placed = items.map((item) => ({
 		item,
-		key: keyOf(item, at),
+		key: item.key,
 		href: routeOf(item),
 	}));
 	return [
@@ -114,7 +112,7 @@ function rowOf(blocked: boolean, highlighted: boolean): string {
 }
 
 function Groups(props: {
-	items: readonly Item[];
+	items: readonly MenuEntry[];
 	item: (item: MenuEntry, key: string, href: string | undefined) => ReactNode;
 }) {
 	return (
@@ -148,8 +146,8 @@ export function MenuBase({
 	label: string;
 	/** The sheet's title where the viewport is narrow: the row's name. */
 	title: string;
-	/** The acts that run and the links that go; destructive ones stand last under a hairline. An item's `key` keeps its pending work with it where its holder shares the attempt (a bar's overflow). */
-	items: readonly Item[];
+	/** The acts that run and the links that go; destructive ones stand last under a hairline. An item's `key` holds its pending work; where a holder owns the attempt (a bar's overflow), the holder registers the act under it. */
+	items: readonly MenuEntry[];
 	/** The trigger painted inert while its data is not here. */
 	painted?: boolean;
 	acting?: Acting<string>;
@@ -161,14 +159,17 @@ export function MenuBase({
 	useQuietGuards();
 	const own = useAct<string>("toast");
 	const acting = holder ?? own;
-	const keyed = new Map(items.map((item, at) => [keyOf(item, at), item]));
-	useEffect(() => {
-		if (holder) return;
-		own.track((key) => {
-			const item = keyed.get(key);
-			return item === undefined || "href" in item ? undefined : item;
-		});
-	});
+	const keyed = identified(`The menu "${label}"`, items);
+	useActs(
+		own,
+		holder
+			? new Map()
+			: new Map(
+					[...keyed].flatMap(([key, item]): [string, Attemptable][] =>
+						"href" in item ? [] : [[key, item]],
+					),
+				),
+	);
 	const pending = acting.pending !== undefined && keyed.has(acting.pending);
 	const disabled = acting.holds && !pending;
 	const [open, setOpen] = useState(false);
@@ -220,7 +221,7 @@ export function MenuBase({
 										onClick={() => {
 											if ("href" in item || isBlocked(item)) return;
 											setOpen(false);
-											acting.attempt(key, item);
+											acting.press(key);
 										}}
 										className={cn(rowOf(isBlocked(item), false), BUTTON)}
 									>
@@ -283,9 +284,7 @@ export function MenuBase({
 										key={key}
 										label={item.label}
 										onClick={
-											"href" in item
-												? undefined
-												: () => acting.attempt(key, item)
+											"href" in item ? undefined : () => acting.press(key)
 										}
 										disabled={isBlocked(item)}
 										className={(state) =>

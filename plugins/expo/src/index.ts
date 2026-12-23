@@ -326,7 +326,7 @@ export const expo = plugin("expo", {
 	},
 	devDependencies: {
 		"eas-cli": `^${EAS_CLI_FLOOR}`,
-		"@types/react": "^19.3.0",
+		"@types/react": "^19.3.4",
 		"babel-plugin-react-compiler": "^1.0.0",
 	},
 	gitignore: [".expo", "ios", "android"],

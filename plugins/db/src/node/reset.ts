@@ -1,5 +1,5 @@
 import { existsSync, rmSync } from "node:fs";
-import type { DbSettings } from "../types.ts";
+import type { SqliteFamily } from "../types.ts";
 import { d1All, d1Transaction, withLocalD1 } from "./local-d1.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import { sqliteFile } from "./push.ts";
@@ -37,7 +37,7 @@ function dropStatements(objects: StoredObject[]): string[] {
 
 export async function resetLocal(
 	cwd: string,
-	options: DbSettings,
+	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 	approve: (plan: string[]) => Promise<boolean>,
 ): Promise<boolean> {

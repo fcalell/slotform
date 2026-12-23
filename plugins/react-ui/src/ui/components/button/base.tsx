@@ -8,7 +8,7 @@ import {
 	button,
 } from "@slotform/ui-core/roster/button";
 import { buttonLabel } from "@slotform/ui-core/roster/shared";
-import { use, useEffect } from "react";
+import { use } from "react";
 import {
 	BOX,
 	FADE_IN,
@@ -21,7 +21,7 @@ import { Reason } from "../../atoms/button/reason.tsx";
 import { CountBase } from "../../atoms/count/base.tsx";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { Spinner } from "../../atoms/spinner/index.tsx";
-import { useAct } from "../../lib/act.ts";
+import { useOneAct } from "../../lib/act.ts";
 import { ActInert, endSubmit, SubmitContext } from "../../lib/form.ts";
 import { PAINT_CONTROL } from "../../lib/paint.tsx";
 import type { ButtonAttemptProps } from "./index.tsx";
@@ -43,7 +43,7 @@ function lookOf(
 	return look.press;
 }
 
-/** The act every Button renders; it holds its own attempt: inert and `aria-busy` at the press, the pending look after `tuned.actDelay`, a rejection drawn in a failed toast with Retry. */
+/** The act every Button renders; it holds its own attempt: inert and `aria-busy` at the press, the pending look after `tuned.actDelay`, a rejection drawn in a failed toast with what its outcome allows. */
 export function ButtonBase({
 	act,
 	fit,
@@ -57,6 +57,8 @@ export function ButtonBase({
 	to,
 	close,
 	sheet,
+	urgent,
+	subject,
 	blocked,
 	painted,
 	pending: given,
@@ -73,20 +75,10 @@ export function ButtonBase({
 	}) {
 	const kind = act ?? "primary";
 	const look = LOOK[kind];
-	const muted = !painted && blocked !== undefined;
 	const { touched } = useTouched();
 	const host = use(ReasonHostContext);
 	const submits = use(SubmitContext);
-	const acting = useAct(line && !host ? "line" : "toast");
-	const pending = given === true || acting.pending !== undefined;
-	const inert = use(ActInert) && !pending;
-	const [pressed, keep] = usePressed(blocked);
-	const said = muted && (pressed || touched);
-	const faceLook = painted
-		? PAINT_CONTROL
-		: lookOf(look, pending, muted || inert);
-	const labelLook = pending ? FADE_OUT : (muted || inert) && look.label;
-	const pressing = {
+	const acting = useOneAct(line && !host ? "line" : "toast", {
 		onAct,
 		send,
 		label,
@@ -96,14 +88,34 @@ export function ButtonBase({
 		to,
 		close,
 		sheet,
-	};
-	useEffect(() => acting.track(() => ({ ...pressing, blocked })));
+		urgent,
+		subject,
+		blocked,
+	});
+	const waits =
+		line && !host
+			? undefined
+			: acting.pending !== undefined
+				? acting.line
+				: undefined;
+	const reasoned = blocked ?? waits;
+	const muted = !painted && reasoned !== undefined;
+	const pending =
+		given === true || (acting.pending !== undefined && waits === undefined);
+	const inert = use(ActInert) && !pending;
+	const [pressed, keep] = usePressed(blocked);
+	const said = muted && (pressed || touched);
+	const faceLook = painted
+		? PAINT_CONTROL
+		: lookOf(look, pending, muted || inert);
+	const labelLook = pending ? FADE_OUT : (muted || inert) && look.label;
 	const press = () => {
 		if (inert || pending) return;
-		if (muted) {
+		if (waits !== undefined) acting.press(true);
+		else if (muted) {
 			if (host) host();
 			else keep();
-		} else if (given === undefined) acting.attempt(true, pressing);
+		} else if (given === undefined) acting.press(true);
 		else onAct?.();
 	};
 	const face = (
@@ -114,6 +126,7 @@ export function ButtonBase({
 			type={submits ? "submit" : "button"}
 			aria-disabled={pending || muted || inert || undefined}
 			aria-busy={pending || undefined}
+			aria-description={muted ? reasoned : undefined}
 			inert={painted || undefined}
 			onClick={(event) => {
 				onClick?.(event);
@@ -151,12 +164,12 @@ export function ButtonBase({
 	);
 	if (host || (!muted && !line)) return face;
 	const reason = muted ? (
-		<Reason shown={said}>{blocked}</Reason>
+		<Reason shown={said}>{reasoned}</Reason>
 	) : (
 		<Reason
 			shown={acting.line !== undefined}
 			failed={acting.holds || acting.pending === undefined}
-			retry={acting.retry}
+			recover={acting.recover}
 		>
 			{acting.line ?? ""}
 		</Reason>

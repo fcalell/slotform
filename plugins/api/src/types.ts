@@ -1,5 +1,11 @@
 import type { Client } from "@orpc/client";
-import type { Exposure, OperationKind, Paging } from "./operation.ts";
+import type {
+	Exposure,
+	OperationKind,
+	Paging,
+	StreamChunk,
+	StreamPosition,
+} from "./operation.ts";
 
 /** A query or mutation as `query(...)` or `mutation(...)` defines it: its client input, result, scope key, kind, decision, exposure, paging and whether it streams, as types. A stream's result is its chunks in order. */
 export interface Operation<
@@ -26,7 +32,7 @@ export interface Operation<
 /** One chunk of a stream's result. */
 export type Chunk<TOutput> = TOutput extends readonly (infer C)[] ? C : never;
 
-/** What a client call of an operation answers: its result, or for a stream an iterator of its chunks, which stops when the call's signal aborts or `return()` is called. */
+/** What a client call of an operation answers: its result, or for a stream an iterator of its chunks, each at its position, which stops when the call's signal aborts or `return()` is called. */
 export type Answered<TOperation> =
 	TOperation extends Operation<
 		unknown,
@@ -39,7 +45,7 @@ export type Answered<TOperation> =
 		infer TStream
 	>
 		? true extends TStream
-			? AsyncIteratorObject<Chunk<TOut>, unknown, void>
+			? AsyncIteratorObject<StreamChunk<Chunk<TOut>>, unknown, void>
 			: TOut
 		: never;
 
@@ -47,10 +53,11 @@ export type Router = {
 	[key: string]: Operation | Router;
 };
 
-/** What one client call carries beside its input: the id of the logical submission a mutation's call belongs to, the same on every retry of it, and `revised`, which hears the target's revision a mutation declaring `revisionField` left. */
+/** What one client call carries beside its input: the id of the logical submission a mutation's call belongs to, the same on every retry of it, `revised`, which hears the target's revision a mutation declaring `revisionField` left, and `resume`, the position a stream's call continues after. */
 export interface CallContext {
 	submission?: string;
 	revised?: (revision: string) => void;
+	resume?: StreamPosition;
 }
 
 type ClientCall<TInput, TOutput> = Client<CallContext, TInput, TOutput, Error>;

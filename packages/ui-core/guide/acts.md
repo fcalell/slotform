@@ -8,8 +8,7 @@ adds `sheet`. A route act is a link: [links](./links.md).
 
 ## An act holds its attempt
 
-Every act's `onAct` returns the promise of the work it starts: `onAct: () => save.mutateAsync(v)`,
-never `mutate()`. The act renderer holds the attempt, so the app passes no `loading` and reads no
+Every act's `onAct` returns the promise of the work it starts: `onAct: () => copy(text)`. The act renderer holds the attempt, so the app passes no `loading` and reads no
 `isPending`:
 
 - the act is inert at the press, draws its pending look only after `tuned.actDelay` (300 ms; the
@@ -27,25 +26,37 @@ never `mutate()`. The act renderer holds the attempt, so the app passes no `load
 ## A sent act knows its outcome
 
 `send: sent(api.keys.revoke.mutation(), { id })` (`sent` from `@slotform/ui-core/form`) names the
-mutation and its input instead of a callback. The host sends it through the query binding, one
-submission for the same input until it is known not to have applied, and draws what the outcome
-proves:
+mutation and its input instead of a callback. A press is one submission: its terms (the operation,
+its contract, the scope, the records it names, its input, the caller) are read before its
+confirmation, checked again as it is taken and again as its turn to leave comes, and it goes once
+under an id of its own. Pressing again is a new submission, equal input or not. Retry, offered only where
+the act is known not to have run, sends the unchanged act under the id it had. The caller's writes
+leave one at a time in the order they were pressed; `urgent: true` (stopping what runs) goes at once.
+An act that may write the same record as one whose outcome is unknown is held, its host saying so with
+Discard beside it (a toast that stays, where the host draws no line), until the first one's status or
+a read of what it wrote settles it. Unrelated acts leave meanwhile.
+The host draws what the outcome proves:
 
-| Outcome | The line says | Retry |
+| Outcome | The line says | Offers |
 | --- | --- | --- |
-| `refused` | the server's sentence (`refusal(error)`) | only a `limited` refusal |
-| `decision` | "This needs a decision before it can go ahead." (`words.actDecision`) | never |
-| `applied` | "Done, but the result couldn't be shown. Refresh to see it." (`words.actApplied`) | never |
-| `unknown`, or a reply that was lost | "This may have gone through. Check before trying again." (`words.actUnknown`) | only a mutation that declares `repeatable` |
-| `failed` | "That didn't go through." | yes, unless it never left (`Unreached`) |
+| `refused` | the server's sentence (`refusal(error)`) | Retry on a `limited` refusal alone |
+| `decision` | "This needs a decision before it can go ahead." (`words.actDecision`) | nothing |
+| `applied` | "Done, but the result couldn't be shown. Refresh to see it." (`words.actApplied`) | nothing |
+| `unknown`, or a reply that was lost | "This may have gone through. Check before trying again." (`words.actUnknown`) | Check, where the app's `QueryProvider` has a `status`: it asks what became of that submission and sends nothing |
+| held behind an `unknown` one it depends on | "An earlier change may have gone through. This waits until that is known." (`words.actHeld`) | Discard, which drops it unsent |
+| `failed` | "That didn't go through." | Retry, unless it never left (`Unreached`) |
 
-An `onAct` callback that sends an operation's mutation, a switch, a picker or an edit reads its
-outcome in the same words, with no Retry.
+A switch, a picker or an edit reads its outcome in the same words, with nothing to press. An act
+with a `confirm` sends through `send`: a mutation its `onAct` sends was reviewed by no one, and
+throws.
 
 Retry ends the line (or the failed toast) and attempts the same act again, asking its
 `confirm` again, and only while the act stands as it failed: the same label, mutation, input,
-confirmation and route, and not blocked. Any change withdraws it. An `onAct` callback's rejection is
+confirmation and route, and not blocked. Any change withdraws it, a new caller included, and a read that failed after the write is never a reason to send again. An `onAct` callback's rejection is
 never retried. Without the query binding a `send` rejects at the press; an `onAct` runs as is.
+
+`{ send, sheet: (sent) => <CodeSheet code={sent} /> }` sends at the press and opens the sheet over
+that send, a read of its answer: a code minted as its sheet opens.
 
 ## The wiring is data
 
@@ -54,7 +65,7 @@ An `Act` carries, beside its `label` and `onAct`:
 - `confirm: { title, sentence }` is asked first, as a decision over the page whose act wears the
   act's own `label` and `destructive`; declined, nothing runs. The decision belongs to the act that
   asked: once that act leaves, is blocked or changes its terms (its label, mutation, input,
-  confirmation, `subject` or route) the decision is withdrawn and nothing runs, and a taken decision runs the
+  confirmation, `subject` or route) or the caller, the scope or the ability changes, the decision is withdrawn and nothing runs, and a taken decision runs the
   act as it stands then. Where no presenter is mounted (the `Shell` draws one) the act runs nothing and
   its host says "This needs a confirmation that can't be shown here, so nothing was done." The app
   calls no `confirm()` or `ask()` for an act it draws (`confirm()` stays for a decision no act starts).
@@ -79,13 +90,15 @@ An `Act` carries, beside its `label` and `onAct`:
 | `destructive` | it removes or ends something: the danger fill where it is `primary`, the hairline in danger ink otherwise, and its `confirm` wears the same; its `confirm` makes the safe way out the filled act |
 | `quiet` | words in the meta ink with no hairline (a resend) |
 | `confirm` | a `Decision`, asked first |
-| `subject` | what a callback act applies to beyond its words (a move's destination); its confirmation is bound to it as a sent act's is to its input, and a chosen bar adds its `members` |
+| `subject` | what an act applies to beyond its words and input (a move's destination, the record a permission was read for); its confirmation is bound to it, and a chosen bar adds its `members` |
+| `urgent` | `true`: a `send` that goes at once, past the writes waiting before it (a stop, a cancel) |
 | `done` | the sentence toasted once `onAct` resolves |
 | `to` | the route gone to after `done` |
 | `close` | `true`: the sheet the act stands in closes after `done`, before `to` |
-| `sheet` | each platform's: a `Sheet`'s props but `open` and `onClose`, opened in place of `onAct` |
+| `sheet` | each platform's: an element of a component that renders `ActSheet`, opened in place of `onAct`, or with a `send` a function of that send |
 
-In a collection (a bar, a menu) each act carries a `key`, stable across renders: its pending look, its
+In a collection (a bar, a menu, a more menu, links included) each act carries a `key`, stable across
+renders; one with none, or two under one, throws: its pending look, its
 confirmation, its failure and its Retry stay with the key when the acts reorder or fold into a more
 menu. A form's submit is keyed `submit` and a sheet's Cancel `cancel`.
 

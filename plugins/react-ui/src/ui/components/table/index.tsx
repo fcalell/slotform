@@ -21,6 +21,7 @@ import {
 	tableRecord,
 } from "@slotform/ui-core/list-state";
 import { PAINT_ROWS } from "@slotform/ui-core/paint";
+import { usePort } from "@slotform/ui-core/react/port";
 import { useCollection, useWindow } from "@slotform/ui-core/react/read";
 import { useWords } from "@slotform/ui-core/react/words";
 import {
@@ -47,6 +48,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useOneAct } from "../../lib/act.ts";
 import type { Closed } from "../../lib/closed.ts";
 import { useColumns } from "../../lib/columns.ts";
 import { useDropActs } from "../../lib/drag.ts";
@@ -206,25 +208,52 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const more = painted ? undefined : pagesOf(items$);
 	const query = more?.query as Q | undefined;
 	const total = view && windowRead ? view.total : undefined;
-	const membership = view && windowRead ? view.membership : undefined;
+	const pick = choose && isPick(choose) ? choose : undefined;
+	const counts = query === undefined ? undefined : pick?.all;
+	const port = usePort();
+	const wanted = useRef({ query, pick });
+	useLayoutEffect(() => {
+		wanted.current = { query, pick };
+	});
+	const everyRow = useOneAct(
+		"toast",
+		counts === undefined || query === undefined
+			? undefined
+			: {
+					label: words.chooseAll,
+					subject: query,
+					onAct: async () => {
+						const { count, snapshot } = await port.ask(counts(query));
+						const now = wanted.current;
+						if (sameQuery(now.query, query))
+							now.pick?.onPick({ query, except: [], snapshot, count });
+					},
+				},
+	);
+	const revisions = pick?.revision;
 	let chooser: Chooser | undefined;
-	if (choose && isPick(choose))
-		chooser = pickChooser(standing, choose.picked, choose.onPick, {
-			query,
-			total,
-			membership,
+	if (pick)
+		chooser = pickChooser(standing, pick.picked, pick.onPick, {
+			all: counts && (() => void everyRow.press(true)),
+			revisionOf:
+				revisions &&
+				((id) => {
+					const loaded = (
+						view ? view.rows : drawn.painted ? [] : drawn.value
+					) as readonly (T | undefined)[];
+					const item = loaded.find(
+						(one) => one !== undefined && props.row.id(one) === id,
+					);
+					return item === undefined ? undefined : revisions(item);
+				}),
 		});
-	else if (choose)
+	else if (choose && !isPick(choose))
 		chooser = idsChooser(standing, choose.chosen, choose.onChange);
 	const key = readKey(items$);
 	const last = useRef(key);
 	useEffect(() => {
-		if (!choose || !isPick(choose) || !("query" in choose.picked)) return;
-		const { picked } = choose;
-		if (!sameQuery(picked.query, query) || membership === undefined)
-			choose.onPick({ ids: [] });
-		else if (!view?.kept && picked.membership !== membership)
-			choose.onPick({ ...picked, membership });
+		if (!pick || !("query" in pick.picked)) return;
+		if (!sameQuery(pick.picked.query, query)) pick.onPick({ ids: [] });
 	});
 	useLayoutEffect(() => {
 		if (last.current === key) return;
@@ -233,9 +262,9 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	}, [key, scroll]);
 	const [missed, setMissed] = useState<readonly number[]>();
 	const onRange = useCallback(
-		(indices: readonly number[]) => {
+		(indices: readonly number[], again = false) => {
 			if (!view) return;
-			view.ensure(pagesCovering(indices, view.size, view.total)).then(
+			view.ensure(pagesCovering(indices, view.size, view.total), again).then(
 				() => setMissed(undefined),
 				() => setMissed(indices),
 			);
@@ -311,7 +340,7 @@ export function Table<T, Q = unknown>(props: TableProps<T, Q>) {
 	const failed = missed ? (
 		<StateLine
 			sentence={words.moreFailed}
-			act={{ label: words.retry, onAct: () => onRange(missed) }}
+			act={{ label: words.retry, onAct: () => onRange(missed, true) }}
 		/>
 	) : null;
 	return (

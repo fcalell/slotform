@@ -1,6 +1,6 @@
 # @slotform/vite
 
-Framework-agnostic Vite lifecycle plugin for the `slotform` framework. Renders `.slotform/vite.config.ts` from what other plugins contribute, runs the consumer's Vite for dev and build, and provides the `virtual:slotform-providers` module used by the generated app entry and the `virtual:slotform-schema` module a `Form` derives its fields from. Required by any framework plugin that runs a Vite dev/build pipeline; list it explicitly alongside the framework plugin in your `slotform.config.ts`.
+Framework-agnostic Vite lifecycle plugin for the `slotform` framework. Renders `.slotform/vite.config.ts` from what other plugins contribute, runs the consumer's Vite for dev and build, and provides the `virtual:slotform-providers` module used by the generated app entry and the `virtual:slotform-schema` module a `Form` derives its fields from. A build reads one completed generation or fails, and `slotform build` fails when the client holds the value of a server binding or a dev-only part. Required by any framework plugin that runs a Vite dev/build pipeline; list it explicitly alongside the framework plugin in your `slotform.config.ts`.
 
 **Stack:** Vite (internal -- consumers don't import it)
 
@@ -24,7 +24,7 @@ there.
 | Subpath | Purpose |
 |---------|---------|
 | `@slotform/vite` | `vite()`, `ViteOptions`, `AppPlugin`, `ServerProxyEntry` |
-| `@slotform/vite/preset` | `providersPlugin()`, `schemaPlugin()`, `excludedImportsPlugin()` |
+| `@slotform/vite/preset` | `providersPlugin()`, `schemaPlugin()`, `excludedImportsPlugin()`, `generationPlugin()` |
 | `@slotform/vite/node` | `renderViteConfig()`, `ViteConfigValues`, `ServerProxyEntry` |
 | `@slotform/vite/csp` | `scriptHash()`, `allowScript()`, `mergeCsp()`, `mergeClientHeader()`, `headerKey()` |
 

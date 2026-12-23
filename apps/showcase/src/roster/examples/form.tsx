@@ -65,6 +65,7 @@ const alert = (via: "email" | "webhook") => (
 			url: {
 				label: "Webhook URL",
 				control: "mono",
+				from: ["via"],
 				when: (draft) => draft.via === "webhook",
 			},
 			owner: { label: "Owner", options: OWNERS },
@@ -219,6 +220,7 @@ const connect = () => (
 				provider: { label: "Provider", control: "segments" },
 				repo: {
 					label: "Repository",
+					from: ["provider"],
 					options: (draft) => REPOS[draft.provider ?? "github"],
 				},
 				token: { label: "Access token", control: "secret" },

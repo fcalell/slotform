@@ -2,14 +2,10 @@ import {
 	CLIENT_BUILD_HEADER,
 	CLIENT_PLATFORM_HEADER,
 } from "@slotform/api/wire";
+import { DestinationContext } from "@slotform/ui-core/react/task";
 import { createStore, type Store } from "@slotform/ui-core/store";
 import * as Application from "expo-application";
-import {
-	createElement,
-	Fragment,
-	type ReactNode,
-	useSyncExternalStore,
-} from "react";
+import { createElement, type ReactNode, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
 function versionHeaders(): Record<string, string> {
@@ -37,7 +33,7 @@ export class DestinationLeft extends Error {
 export interface Destination {
 	/** The server's origin, `https://host[:port]`. */
 	readonly origin: string;
-	/** The origin as a storage-safe name (letters, digits, `.`, `-`, `_`): prefix a secure-store key or a persisted cache with it. */
+	/** The whole origin, its scheme and port included, as a storage-safe name (letters, digits, `.`, `-`, `_`) no other origin has: prefix a secure-store key or a persisted cache with it. */
 	readonly key: string;
 	/** Sends to this server with the native build headers. It refuses to send once the app has left this server, and rejects an answer that lands after it left, both with `DestinationLeft`, so an old confirmation never reaches the new server's screens. A `426` marks this server's update as required. */
 	readonly fetch: typeof globalThis.fetch;
@@ -57,10 +53,20 @@ export interface Destinations {
 
 function originOf(url: string): string {
 	const parsed = new URL(url);
-	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-		throw new Error(`A server is reached over http or https, not ${url}.`);
+	const local = process.env.NODE_ENV !== "production";
+	if (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:")) {
+		throw new Error(
+			`A server is reached over https (or http in development), not ${url}.`,
+		);
 	}
 	return parsed.origin;
+}
+
+function keyOf(origin: string): string {
+	return origin.replace(
+		/[^A-Za-z0-9.-]/g,
+		(character) => `_${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+	);
 }
 
 function linked(
@@ -81,7 +87,7 @@ function destination(origin: string, left: AbortController): Destination {
 	const gone = () => left.signal.aborted;
 	return {
 		origin,
-		key: origin.replace(/^https?:\/\//, "").replace(/[^A-Za-z0-9.-]/g, "_"),
+		key: keyOf(origin),
 		updateRequired,
 		signal: left.signal,
 		fetch: async (input, init) => {
@@ -150,5 +156,12 @@ export function DestinationRoot(props: {
 	children: ReactNode;
 }): ReactNode {
 	const current = useDestination(props.destinations);
-	return createElement(Fragment, { key: current.key }, props.children);
+	return createElement(
+		DestinationContext,
+		{
+			key: current.key,
+			value: { installation: current.key, origin: current.origin },
+		},
+		props.children,
+	);
 }

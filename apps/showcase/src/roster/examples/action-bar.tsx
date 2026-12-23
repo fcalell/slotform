@@ -12,12 +12,7 @@ import { heardOnce, hostOf, listen, OUTLASTS, tabTo } from "../host.ts";
 import { never } from "../reads.ts";
 
 type Answer =
-	| "refused"
-	| "decision"
-	| "applied"
-	| "unknown"
-	| "failed"
-	| "lost";
+	"refused" | "decision" | "applied" | "unknown" | "failed" | "lost";
 
 const SUBMIT = api.forms.submit.mutation();
 

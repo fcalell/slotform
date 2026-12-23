@@ -1,5 +1,6 @@
 import { createClient, outcomeOf } from "./client.ts";
-import type { OperationDescriptor, Outcome } from "./operation.ts";
+import type { OperationDescriptor, Outcome, StreamChunk } from "./operation.ts";
+import type { CallContext } from "./types.ts";
 import { DISCOVERY } from "./wire.ts";
 
 /** Where a command line reaches an app: its RPC endpoint and the headers that carry the caller's credential. */
@@ -43,11 +44,12 @@ export async function discoverOperations(
 	return (await response.json()) as Discovered[];
 }
 
-/** Calls one operation by its dotted name as the caller the transport carries, through the same endpoint, validation and policy as the app's own client, and answers its outcome. A stream's chunks are collected, in order, into its result. A name the caller cannot discover refuses as unknown. */
+/** Calls one operation by its dotted name as the caller the transport carries, through the same endpoint, validation and policy as the app's own client, and answers its outcome. With `submission`, a mutation is sent under that id, the one an earlier send whose reply was lost carried; without one it is its own submission. A stream's chunks are collected, in order, into its result. A name the caller cannot discover refuses as unknown. */
 export async function callOperation(
 	transport: CommandTransport,
 	name: string,
 	input: unknown,
+	submission?: string,
 ): Promise<Outcome> {
 	const discovered = await discoverOperations(transport);
 	const found = discovered.find((entry) => entry.name === name);
@@ -68,11 +70,30 @@ export async function callOperation(
 	for (const segment of name.split(".")) {
 		call = (call as Record<string, unknown>)[segment];
 	}
+	let revision: string | undefined;
 	try {
-		const answer = await (call as (input: unknown) => Promise<unknown>)(input);
-		if (!found.descriptor.stream) return { status: "done", result: answer };
+		const answer = await (
+			call as (
+				input: unknown,
+				options: { context: CallContext },
+			) => Promise<unknown>
+		)(input, {
+			context: {
+				submission,
+				revised: (left) => {
+					revision = left;
+				},
+			},
+		});
+		if (!found.descriptor.stream) {
+			return {
+				status: "done",
+				result: answer,
+				...(revision === undefined ? {} : { revision }),
+			};
+		}
 		const chunks: unknown[] = [];
-		for await (const chunk of answer as AsyncIterable<unknown>) {
+		for await (const { chunk } of answer as AsyncIterable<StreamChunk>) {
 			chunks.push(chunk);
 		}
 		return { status: "done", result: chunks };

@@ -17,6 +17,7 @@ import {
 	type Drawn,
 	endedReason,
 	type Fielded,
+	failedReads,
 	frameOf,
 	type Held,
 	type Holds,
@@ -159,13 +160,17 @@ export function useFrameRead<S>(
 	flags: boolean;
 	holds: Holds;
 } {
+	const failed = useRef<readonly Query<unknown>[]>([]);
 	const port = usePort();
 	const enclosing = use(HoldsContext);
 	const plan = useMemo(
 		() =>
 			planFrame(
 				selection,
-				derive,
+				(held) => {
+					failed.current = failedReads(held);
+					return derive(held);
+				},
 				(r) => ({ fetchMore: port.fetchingNext(r) }),
 				enclosing,
 			),
@@ -185,7 +190,10 @@ export function useFrameRead<S>(
 		[plan],
 	);
 	const state = port.useReads(plan.queries, plan.combine);
-	const retry = () => (plan.held ? port.retry(plan.held) : Promise.resolve());
+	const retry = useCallback(
+		() => Promise.all(failed.current.map((read) => port.retry(read))),
+		[port],
+	);
 	return { state, retry, holding: plan.held !== undefined, flags, holds };
 }
 
@@ -300,9 +308,9 @@ export function useWindow(
 	const latest = useRef(read);
 	latest.current = read;
 	const ensure = useCallback(
-		(pages: readonly number[]) =>
+		(pages: readonly number[], again?: boolean) =>
 			latest.current
-				? port.ensurePages(latest.current, pages)
+				? port.ensurePages(latest.current, pages, again)
 				: Promise.resolve(),
 		[port],
 	);
@@ -311,7 +319,6 @@ export function useWindow(
 			state
 				? {
 						total: state.total,
-						membership: state.membership,
 						size: state.size,
 						rows: rowsOf(state),
 						kept,

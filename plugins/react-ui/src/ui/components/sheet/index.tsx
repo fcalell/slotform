@@ -29,6 +29,8 @@ interface SheetBody extends Closed {
 	read?: Selection<unknown>;
 	/** The body's sentence when the `read`'s selection is empty. */
 	empty?: Empty;
+	/** What the sheet is about, where its `form` does not tell: another subject is another task, whose act's outcome and touched state are its own. */
+	subject?: unknown;
 	/** The body's parts, ahead of the `form`, at the card inset. */
 	children?: ReactNode;
 }
@@ -53,8 +55,7 @@ interface EditedSheet extends SheetBody {
 
 /** An `ActSheet`'s props, or a `Pane`'s or a `Thread`'s docked sheet's, over the procedure its form submits (`P`, read off the form's `act`, so `onDone` hears that procedure's output): a `Sheet`'s props but the two its holder owns, `open` and `onClose` (the sheet outlet, for an act's). A sheet completed by an act of its own says whether it stands `edited`. */
 export type ActSheetProps<P extends Mutation = Mutation> =
-	| FormSheet<P>
-	| EditedSheet;
+	FormSheet<P> | EditedSheet;
 
 /** A task over the page. */
 export type SheetProps<P extends Mutation = Mutation> = ActSheetProps<P> & {

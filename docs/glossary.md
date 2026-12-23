@@ -163,6 +163,8 @@ Package guides describe the installed API.
 - **read**: The existing handle for observing a query. Use Query in the new contract.
 - **read kind**: How a read's query behaves: a plain `query`, `pages` that load on demand, a `window` over a total, or a `stream` that stays fetching while it writes.
 - **selection**: A value derived from one or more queries. Avoid: chosen rows.
+- **selection read**: A query that counts the members one named mutation may act on under a filter, which a "select all" reviews. Avoid: membership.
+- **snapshot**: The server's token for the members a selection read counted, sent back with the choice so a changed set is refused.
 - **datum**: A value a part takes that is either a constant or a selection. [rows are data](architecture.md#ui-ownership)
 - **leaf**: A part that subscribes to a selection, paints it while its reads wait and draws it once they land.
 - **frame**: A part that draws the shape of its reads (a Pane, Section, Sheet or Form, and every collection that draws its own failure).
@@ -181,6 +183,9 @@ Package guides describe the installed API.
 
 - **act**: The current action descriptor for a host such as a menu or button.
 - **attempt**: One execution started by an action, until its outcome is known.
+- **submission**: One deliberate send of a mutation, under an opaque id of its own; pressing again is another.
+- **task**: What an open form or sheet is about: its caller, scope, operation, subject and purpose. Its edits, review and failure belong to it alone.
+- **generation**: One uninterrupted hold of authority by a caller. Losing it, or signing in again, starts another.
 - **link act**: An act that goes to a route and runs nothing, so it never pends.
 - **icon act**: An act drawn as its icon alone, its label its accessible name.
 - **function act**: An act that must run or pend over the surface it stands on (a sheet's submit, an input's act), so it never takes a link act. [links](../packages/ui-core/guide/links.md#acts-that-stay-functions)

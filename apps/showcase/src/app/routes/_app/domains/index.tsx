@@ -39,6 +39,7 @@ function Domains() {
 							...(domain.state === "waiting"
 								? [
 										{
+											key: "verify",
 											label: "Verify",
 											icon: "ShieldCheck" as const,
 											href: "/domains/verify" as const,
@@ -46,6 +47,7 @@ function Domains() {
 									]
 								: []),
 							{
+								key: "copy",
 								label: "Copy name",
 								icon: "Copy" as const,
 								onAct: () => toast("Name copied"),

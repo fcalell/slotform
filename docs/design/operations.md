@@ -8,6 +8,14 @@ Queries and mutations are Slotform's transport-independent operations. Define in
 
 Slotform owns generic validation, structured results and errors, and transport adaptation. Applications decide who can discover and execute each operation. Apply the same rules to direct and remote calls. An adapter is not another public abstraction to declare.
 
+An answer says only what is known. A mutation that fails after its handler started is unknown, one that committed and cannot show its result is applied, and only a refusal or a failure before it started promises that nothing changed. Every adapter answers in the same words.
+
+A record edited by more than one person has a revision. The write names the revision that was read, applies only while the record still has it, and answers the revision it made. Two writes from one reading never both win, and an acknowledgement that arrives late still names its own change.
+
+Selecting everything is a review of the rows one named operation may act on. The server counts them, and the act refuses when that set is no longer the one reviewed. The evidence of a review is never permission.
+
+A contract is everything a call depends on. When any of it changes, a call made against the old one refuses instead of guessing. What an operation takes and answers has one JSON form for every adapter, and a shape without one is an error when the app is generated.
+
 API procedures are an adapter detail. Keep TanStack Query and oRPC inside framework and integration code. Enforce the boundary through consumer types, package exports and architecture checks. Preserve the underlying capabilities rather than allowing bypasses.
 
 Use Query, Mutation, Selection and Client throughout Slotform. Name the consumer client `api`. Replace `Read` and `useRead` with `Query` and Slotform's `useQuery`. Bind writes with `mutation()`.

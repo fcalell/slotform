@@ -102,8 +102,13 @@ const deploy = (state: State) => {
 					},
 				]}
 				more={[
-					{ label: "Copy URL", onAct: () => {} },
-					{ label: "Roll back", destructive: true, onAct: () => {} },
+					{ key: "copy", label: "Copy URL", onAct: () => {} },
+					{
+						key: "back",
+						label: "Roll back",
+						destructive: true,
+						onAct: () => {},
+					},
 				]}
 			>
 				<Section
@@ -139,7 +144,7 @@ const folding = () => (
 					onAct: () => {},
 				},
 			]}
-			more={[{ label: "Copy URL", onAct: () => {} }]}
+			more={[{ key: "copy", label: "Copy URL", onAct: () => {} }]}
 		>
 			<Section items={PROJECTS} />
 		</Pane>
@@ -244,7 +249,14 @@ export const examples = {
 								leading: { icon: "Monitor" },
 								title: "Studio display",
 								facts: ["Paired Sep 12"],
-								more: [{ label: "Unpair", destructive: true, onAct: () => {} }],
+								more: [
+									{
+										key: "unpair",
+										label: "Unpair",
+										destructive: true,
+										onAct: () => {},
+									},
+								],
 							},
 						]}
 					/>

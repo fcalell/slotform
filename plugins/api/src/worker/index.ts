@@ -20,9 +20,11 @@ import { isLocalOrigin } from "../lib/local-origin.ts";
 import type { McpDefinition } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type {
+	OperationDescriptor,
 	OperationPolicy,
 	Outcome,
 	ProvidedOperations,
+	StreamPosition,
 } from "../operation.ts";
 import {
 	createOperations,
@@ -33,15 +35,23 @@ import type { Operation } from "../types.ts";
 import {
 	DISCOVERY,
 	listenerOrigin,
+	SLOTFORM_RESUME_HEADER,
 	SLOTFORM_REVISION_HEADER,
 	SLOTFORM_SUBMISSION_HEADER,
 } from "../wire.ts";
-import { ipLimited, ORIGINS_VAR } from "./guards.ts";
+import { ipLimited, ORIGINS_VAR, refused } from "./guards.ts";
 import { createMcpEndpoint, createMcpRoute, serveMcp } from "./mcp.ts";
 import { requestLogger } from "./request-log.ts";
 
 export { type Credential, delegated, type Identity } from "../credential.ts";
 export { isForbiddenOrigin, RATE_LIMITER_RPC } from "./guards.ts";
+
+/** What a direct call carries beside its input: the caller's context, the identity of the submission it belongs to, and the contract revision it was made against when it was made earlier. */
+export interface DirectCall {
+	context: Record<string, unknown>;
+	submission?: string;
+	revision?: string;
+}
 
 export interface WorkerExport<
 	TRouter extends Record<string, unknown> = Record<string, unknown>,
@@ -70,13 +80,13 @@ export interface WorkerExport<
 			TDecision
 		>,
 		input: TInput,
-		options: { context: Record<string, unknown>; submission?: string },
+		options: DirectCall,
 	): Promise<Outcome<TOutput, TDecision>>;
-	/** Runs the operation named `name` directly, as `call` does, for code that holds a stored call's dotted name rather than its definition. An unknown name refuses as unknown. */
+	/** Runs the operation named `name` directly, as `call` does, for code that holds a stored call's dotted name rather than its definition: with the `revision` the call was stored at (a policy reads it as `operation.revision`), an operation that changed since refuses as stale. An unknown name refuses as unknown. */
 	callByName(
 		name: string,
 		input: unknown,
-		options: { context: Record<string, unknown>; submission?: string },
+		options: DirectCall,
 	): Promise<Outcome>;
 	/** Serves one MCP request (`src/worker/mcp.ts`) to a caller the app established on a listener of its own, such as an agent's socket: the operations run as `identity`, a delegated credential, with the discovery, projection and refusals of every other adapter. The app answers for the listener: who reaches it is who `identity` names. Throws when the app defines no MCP. */
 	mcp(
@@ -84,6 +94,7 @@ export interface WorkerExport<
 		options: { env: unknown; identity: Identity; ctx?: unknown },
 	): Promise<Response>;
 	_router: TRouter;
+	_schema: () => Record<string, OperationDescriptor>;
 }
 
 interface PluginEntry {
@@ -297,6 +308,13 @@ function assertEnvChecks(checks: EnvCheckSpec[], env: unknown): void {
 	}
 }
 
+function resumeOf(headers: Headers): StreamPosition | null {
+	const given = headers.get(SLOTFORM_RESUME_HEADER);
+	if (given === null) return null;
+	const [run = "", at = ""] = given.split(":");
+	return { run, at: /^\d+$/.test(at) ? Number(at) : Number.NaN };
+}
+
 function workersContext(ctx: unknown): {
 	waitUntil(promise: Promise<unknown>): void;
 } {
@@ -466,6 +484,7 @@ function createAppBuilder<
 						via: "client",
 						revision: headers.get(SLOTFORM_REVISION_HEADER),
 						submission: headers.get(SLOTFORM_SUBMISSION_HEADER),
+						resume: resumeOf(headers),
 						...(signal ? { signal } : {}),
 					};
 				};
@@ -600,7 +619,11 @@ function createAppBuilder<
 				const ctx = c.get("__slotformCtx");
 
 				if (await ipLimited(c, ctx)) {
-					return c.json({ code: "TOO_MANY_REQUESTS" }, 429);
+					return refused(
+						"limited",
+						"Too many requests. Try again in a moment.",
+						429,
+					);
 				}
 
 				if (c.req.path === `${rpcPrefix}/${DISCOVERY}`) {
@@ -623,17 +646,7 @@ function createAppBuilder<
 
 				if (matched) return c.newResponse(response.body, response);
 
-				return c.json(
-					{
-						status: "refused",
-						refusal: {
-							reason: "unknown",
-							message: "No such operation",
-							issues: [],
-						},
-					} satisfies Outcome,
-					404,
-				);
+				return refused("unknown", "No such operation", 404);
 			});
 
 			if (mcpRoute) {
@@ -701,17 +714,12 @@ function createAppBuilder<
 						);
 					}
 					return (await executor.execute(name, input, {
-						context: options.context,
+						...options,
 						via: "direct",
-						submission: options.submission ?? null,
 					})) as never;
 				},
 				callByName: (name, input, options) =>
-					executor.execute(name, input, {
-						context: options.context,
-						via: "direct",
-						submission: options.submission ?? null,
-					}),
+					executor.execute(name, input, { ...options, via: "direct" }),
 				mcp: async (request, options) => {
 					if (!mcp) {
 						throw new Error(
@@ -749,6 +757,7 @@ function createAppBuilder<
 						}
 					: {}),
 				_router: fullRouter as TPluginRoutes & TRoutes,
+				_schema: executor.client,
 			};
 		},
 	} as AppBuilder<TContext>;

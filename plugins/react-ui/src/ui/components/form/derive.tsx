@@ -1,17 +1,33 @@
 import type { Offered } from "@slotform/ui-core/acts";
 import { cn } from "@slotform/ui-core/cn";
 import type { PickedFile } from "@slotform/ui-core/descriptors";
-import { type Held, heldWords, type Mutation } from "@slotform/ui-core/form";
+import {
+	type Held,
+	heldWords,
+	type InputOf,
+	type Mutation,
+} from "@slotform/ui-core/form";
 import { groupsOf, type PickOptions } from "@slotform/ui-core/pick";
-import { type FieldModel, useFormModel } from "@slotform/ui-core/react/form";
+import {
+	type FieldModel,
+	type FormField,
+	type FormModel,
+	type FormTask,
+	formTerms,
+	useField,
+	useFormModel,
+	useFormTask,
+	useSentInput,
+} from "@slotform/ui-core/react/form";
 import { useFrame, useSelections } from "@slotform/ui-core/react/read";
 import { useTouchState } from "@slotform/ui-core/react/touched";
 import { useWords } from "@slotform/ui-core/react/words";
 import { type Datum, isSelection, select } from "@slotform/ui-core/read";
 import type { RowTitle } from "@slotform/ui-core/roster/descriptors";
 import { text } from "@slotform/ui-core/roster/shared";
-import { filled, type Words } from "@slotform/ui-core/tokens";
-import type { BarAct } from "../../lib/act.ts";
+import type { Words } from "@slotform/ui-core/tokens";
+import type { ReactNode } from "react";
+import { type BarAct, useAct } from "../../lib/act.ts";
 import type { Empty } from "../../lib/empty.tsx";
 import { Painted } from "../../lib/paint.tsx";
 import { toast } from "../../lib/toast.ts";
@@ -24,79 +40,72 @@ import { RowBase } from "../row/index.tsx";
 import { SwitchField } from "../switch/index.tsx";
 import { type FormFrameProps, useFormBar } from "./base.tsx";
 import type { FormProps } from "./index.tsx";
-import { SavedSecret } from "./saved.tsx";
+import { SecretControl } from "./secret.tsx";
 
 const VALUE = "min-w-0 wrap-anywhere";
 
 interface DerivedFrame {
 	frame: FormFrameProps;
 	outer: readonly unknown[];
-	clear: () => void;
 }
 
-interface NoFrame {
-	frame?: undefined;
-	outer?: undefined;
-	clear: () => void;
+type Task = Omit<FormTask<unknown>, "shown">;
+
+function Preview<P extends Mutation>(props: {
+	model: FormModel<P, Offered<BarAct>, Empty>;
+	draw: (input: Partial<InputOf<P>>) => ReactNode;
+}) {
+	return useSentInput(props.model, props.draw);
 }
 
-/** The derivation of a form over its procedure: its fields, its bar and its read, as the structure a `Form`, a `Gate` or a `Sheet` draws. */
+/** The derivation of a form over its procedure, its edits held by the `task`: its fields, its bar and its read, as the structure a `Form`, a `Gate` or a `Sheet` draws. */
 export function useDerivedForm<P extends Mutation>(
 	props: FormProps<P>,
+	task: Task,
 	stays: boolean,
 	opens: boolean,
 ): DerivedFrame;
 export function useDerivedForm<P extends Mutation>(
 	props: FormProps<P> | undefined,
+	task: Task,
 	stays: boolean,
 	opens: boolean,
-): DerivedFrame | NoFrame;
+): DerivedFrame | undefined;
 export function useDerivedForm<P extends Mutation>(
 	props: FormProps<P> | undefined,
+	task: Task,
 	stays: boolean,
 	opens: boolean,
-): DerivedFrame | NoFrame {
-	const model = useFormModel<P, Offered<BarAct>, Empty>(props, stays, {
+): DerivedFrame | undefined {
+	const model = useFormModel<P, Offered<BarAct>, Empty>(props, task, stays, {
 		toast,
 	});
-	if (!props || model.fields === undefined) return { clear: model.clear };
-	const byField = model.commit === "field";
+	if (!props || !model) return undefined;
 	const opening = opens ? model.fields[0]?.key : undefined;
-	const drawn = (field: FieldModel) =>
+	const drawn = (field: FormField) =>
 		model.locked === undefined ? (
 			<DerivedField
 				key={field.key}
-				model={field}
+				field={field}
+				split={model.commit === "field"}
 				opens={field.key === opening}
-				field={{
-					label: field.spec.label,
-					description: field.description,
-					error: field.error,
-					optional: field.optional,
-					change: field.change,
-					split: byField,
-					disabled: field.disabled,
-					seek: field.seek,
-					onLeave: field.leave,
-				}}
 			/>
 		) : (
-			<LockedField key={field.key} model={field} />
+			<LockedField key={field.key} field={field} />
 		);
 	const { bar, commit, read } = model;
-	const after = props.after?.(model.sent);
 	const standing = {
 		bar,
 		commit,
-		after,
+		after: props.after && <Preview model={model} draw={props.after} />,
 		read,
 		edited: model.edited,
+		conflict: model.conflict,
 		locked: model.locked,
 		empty: props.empty,
 	};
 	return {
 		outer: model.outer,
-		clear: model.clear,
 		frame: model.groups
 			? {
 					...standing,
@@ -113,8 +122,8 @@ const wordsOf = (
 	model: FieldModel,
 	words: Words,
 ): Datum<string | undefined> => {
-	const { value, pick, saved } = model;
-	if (saved) return filled(words.savedEndsIn, { tail: saved.tail });
+	const { value, pick, secret } = model;
+	if (secret) return secret.saved ? words.savedSecret : undefined;
 	const { options } = pick;
 	const read = (held: Held | undefined, listed: PickOptions<string | null>) =>
 		heldWords(held, listed, words);
@@ -127,7 +136,8 @@ const wordsOf = (
 		: read(value, options);
 };
 
-function LockedField({ model }: { model: FieldModel }) {
+function LockedField({ field }: { field: FormField }) {
+	const model = useField(field);
 	const words = useWords();
 	const said = wordsOf(model, words);
 	const titled = (value: string | undefined): RowTitle =>
@@ -152,15 +162,28 @@ function LockedValue(props: { said: Datum<string | undefined> }) {
 }
 
 function DerivedField({
-	model,
-	field,
+	field: at,
+	split,
 	opens,
 }: {
-	model: FieldModel;
-	field: FieldFacts;
+	field: FormField;
+	split: boolean;
 	opens: boolean;
 }) {
-	const { derived, spec, value, set, commit, saved } = model;
+	const model = useField(at);
+	const { derived, spec, value, set, commit, secret } = model;
+	const field: FieldFacts = {
+		label: spec.label,
+		description: model.description,
+		error: model.error,
+		optional: model.optional,
+		change: model.change,
+		split,
+		disabled: model.disabled,
+		seek: model.seek,
+		onLeave: model.leave,
+		owned: true,
+	};
 	const words = useWords();
 	const line = (value ?? "") as Datum<string>;
 	const onText = (next: string) => set(next);
@@ -212,25 +235,11 @@ function DerivedField({
 		case "number":
 			return <InputField field={field} kind="number" {...typed} />;
 		case "secret":
-			if (saved && !saved.replacing)
-				return (
-					<FieldAround field={field}>
-						<SavedSecret
-							tail={saved.tail}
-							label={saved.label}
-							onReplace={saved.replace}
-							onRemove={saved.remove}
-						/>
-					</FieldAround>
-				);
-			return (
-				<InputField
-					field={field}
-					kind="secret"
-					{...typed}
-					autoFocus={opens || saved?.replacing}
-				/>
-			);
+			return secret ? (
+				<FieldAround field={field}>
+					<SecretControl model={secret} field={field} opens={opens} />
+				</FieldAround>
+			) : null;
 		case "date":
 			return <InputField field={field} kind="date" {...typed} />;
 		case "file":
@@ -240,10 +249,7 @@ function DerivedField({
 						label={spec.label}
 						kind="file"
 						value={(value ?? null) as PickedFile | null}
-						onChange={(file) => {
-							set(file);
-							commit?.(file);
-						}}
+						onChange={(file) => done(file)}
 						accept={spec.accept ?? []}
 					/>
 				</FieldAround>
@@ -313,9 +319,11 @@ function pickOf(model: FieldModel, field: FieldFacts) {
 
 /** A form that stands on its page (a `Form`, a `Gate`'s): its derivation, its frame over its read, its own touch state and its bar. Outside the package's exports. */
 export function useStandingForm<P extends Mutation>(props: FormProps<P>) {
-	const { frame: form, outer } = useDerivedForm(props, true, false);
+	const task = useFormTask(props, true, formTerms);
+	const { frame: form, outer } = useDerivedForm(task.shown, task, true, false);
 	const frame = useFrame(form.read);
 	const [touch] = useTouchState();
-	const bar = useFormBar(form.bar, frame, outer);
+	const acting = useAct<string>("line", task.key);
+	const bar = useFormBar(form.bar, frame, outer, acting);
 	return { form, frame, touch, bar, guards: form.commit !== "field" };
 }
