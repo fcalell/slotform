@@ -401,7 +401,8 @@ export function postgresTooling(
 		planSeed: async ({ prune }) =>
 			planSeed(cwd, url(), { prune, fresh: false }),
 		executeSeed: async (plan) => executeSeed(url(), plan),
-		async scratch() {
+		async scratch({ entry }) {
+			if (entry && !env[settings.urlVar]) return { env: {} };
 			if (migrationFiles(dir).length === 0) throw new Error(NOTHING_COMMITTED);
 			const scratch = await createScratch(url(), "serve");
 			try {

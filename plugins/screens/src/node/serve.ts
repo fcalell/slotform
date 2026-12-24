@@ -234,6 +234,7 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 			client: build ? join(dir, "client") : null,
 			port,
 			url,
+			entry: typeof flags.entry === "string",
 			env: {
 				SLOTFORM_SERVE_DIR: dir,
 				SLOTFORM_SERVE_PORT: String(port),

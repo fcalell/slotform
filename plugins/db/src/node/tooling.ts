@@ -42,7 +42,11 @@ export interface DatabaseTooling {
 	reset(review: ReviewDrops): Promise<boolean>;
 	planSeed(options: { prune: boolean }): Promise<SeedPlan | null>;
 	executeSeed(plan: SeedPlan): Promise<void>;
-	scratch(serve: { dir: string; state: string }): Promise<ScratchDatabase>;
+	scratch(serve: {
+		dir: string;
+		state: string;
+		entry: boolean;
+	}): Promise<ScratchDatabase>;
 }
 
 export async function databaseTooling(

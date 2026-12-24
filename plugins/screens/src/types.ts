@@ -46,6 +46,8 @@ export interface ServeRun {
 	client: string | null;
 	port: number;
 	url: string;
+	/** Whether the app's own entry starts the server, with what it brings itself. */
+	entry: boolean;
 	env: Record<string, string>;
 	controls: string[];
 	watch: boolean;
