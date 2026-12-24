@@ -36,7 +36,7 @@ export function SwitchBase({
 	const ended = draft.ended;
 	const painted = given || (draft.painted && !ended);
 	const absent = painted || ended;
-	const on = draft.value && !absent;
+	const on = draft.value === true && !absent;
 	const state = on ? "on" : "off";
 	return (
 		<Base.Root
