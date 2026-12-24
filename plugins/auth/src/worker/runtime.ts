@@ -74,11 +74,7 @@ import {
 	sessionOperations,
 	setActiveOauthOperation,
 } from "./operations.ts";
-import {
-	endMemberships,
-	type OwnershipAdapter,
-	refuseStrandedOwnership,
-} from "./ownership.ts";
+import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
 import { type AuthRateLimiter, checkRateLimit } from "./rate-limit.ts";
 import { refuseReservedSlug, reservedSlugCheck } from "./reserved-slugs.ts";
 import { type PolicyAdapter, signUpPolicy } from "./sign-up-policy.ts";
@@ -544,13 +540,6 @@ function buildAuth(
 										request,
 										env,
 									});
-									if (options.organization) {
-										await endMemberships(
-											(await authContext)
-												?.adapter as unknown as OwnershipAdapter,
-											(user as AuthUser).id,
-										);
-									}
 								},
 								...(options.callbacks?.sendDeleteVerification
 									? {
@@ -583,6 +572,13 @@ function buildAuth(
 						}
 					: {}),
 				delete: {
+					before: async (row) => {
+						const { adapter } = await instance.$context;
+						await adapter.delete({
+							model: "user",
+							where: [{ field: "id", value: row.id }],
+						});
+					},
 					after: async (row) =>
 						publishAuthorityLoss({ kind: "account", userId: row.id }),
 				},

@@ -4,6 +4,7 @@ import { d1All, d1Transaction, withLocalD1 } from "./local-d1.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import { sqliteFile } from "./push.ts";
 import { openSqlite } from "./sqlite.ts";
+import type { ReviewDrops } from "./tooling.ts";
 
 interface StoredObject {
 	type: string;
@@ -39,12 +40,12 @@ export async function resetLocal(
 	cwd: string,
 	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
-	approve: (plan: string[]) => Promise<boolean>,
-): Promise<boolean> {
+	review: ReviewDrops,
+): Promise<void> {
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		if (options.dialect === "sqlite") {
 			const file = sqliteFile(cwd, options, env);
-			if (!existsSync(file)) return true;
+			if (!existsSync(file)) return;
 			const db = openSqlite(file, { readonly: true });
 			let objects: StoredObject[];
 			try {
@@ -52,14 +53,13 @@ export async function resetLocal(
 			} finally {
 				db.close();
 			}
-			const ok = await approve([
+			await review([
 				`Reset deletes the SQLite file ${file} with ${describe(objects)}, and its -wal and -shm files.`,
 				"Stop any server using it first. Nothing else is touched. Recovery: a copy of the file taken before this.",
 			]);
-			if (!ok) return false;
 			for (const suffix of ["", "-wal", "-shm"])
 				rmSync(`${file}${suffix}`, { force: true });
-			return true;
+			return;
 		}
 		const objects = await withLocalD1(
 			cwd,
@@ -67,12 +67,11 @@ export async function resetLocal(
 			options.binding,
 			(db) => d1All<StoredObject>(db, OBJECTS),
 		);
-		if (objects.length === 0) return true;
-		const ok = await approve([
+		if (objects.length === 0) return;
+		await review([
 			`Reset drops every object of the local D1 ${options.databaseId}: ${describe(objects)}.`,
 			"Other local Worker state (other databases, KV, R2, Durable Objects) is untouched. Recovery: none once dropped.",
 		]);
-		if (!ok) return false;
 		await withLocalD1(cwd, options.persist, options.binding, async (db) => {
 			const now = await d1All<StoredObject>(db, OBJECTS);
 			if (JSON.stringify(now) !== JSON.stringify(objects))
@@ -81,6 +80,5 @@ export async function resetLocal(
 				);
 			await d1Transaction(db, dropStatements(objects));
 		});
-		return true;
 	});
 }

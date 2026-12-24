@@ -75,6 +75,33 @@ export function sendRead<O>(
 	});
 }
 
+/** What is certain of a failed mutation that did not run, and the way to send it again. */
+export interface NotRun {
+	/** `unsent`: it never left this client, as when the server is out of reach. `answered`: the server said, or its record of the submission shows, that nothing was applied. */
+	readonly because: "unsent" | "answered";
+	/** Sends it once more with the same input: as the same submission where it was never sent, as a new one where the server already answered it. It settles as any send does, and a second call answers the first one's send. */
+	again(): Promise<unknown>;
+}
+
+const notRuns = new WeakMap<object, NotRun>();
+
+/** What proves that the mutation `error` rejected did not run. Undefined where it may have run (sent, and its answer was lost), where it applied, and where its caller is gone. */
+export function notRun(error: unknown): NotRun | undefined {
+	return typeof error === "object" && error !== null
+		? notRuns.get(error)
+		: undefined;
+}
+
+const appliedNothing = (outcome: Outcome | null | undefined): boolean =>
+	outcome?.status === "refused" ||
+	outcome?.status === "failed" ||
+	outcome?.status === "decision";
+
+interface Attempt {
+	readonly submission: string;
+	readonly again: () => Promise<unknown>;
+}
+
 /** The read of the app's own record of a submission: the outcome it proves, undefined where it has none. */
 export type SubmissionStatus = (
 	submission: string,
@@ -111,10 +138,24 @@ export function createCommands(
 ): Commands {
 	const mutations = client.getMutationCache();
 	const reads = client.getQueryCache();
-	const submissions = new WeakMap<object, string>();
+	const attempts = new WeakMap<object, Attempt>();
+	const successors = new Map<string, string>();
 	const queue = createWriteQueue();
 	const doubts = new Map<string, Doubt>();
 	const asking = new Map<string, Promise<Outcome | undefined>>();
+
+	const attemptOf = (error: unknown) =>
+		typeof error === "object" && error !== null
+			? attempts.get(error)
+			: undefined;
+	const standing = (submission: string): string => {
+		const next = successors.get(submission);
+		return next === undefined ? submission : standing(next);
+	};
+	const spend = (submission: string) => {
+		if (!successors.has(submission))
+			successors.set(submission, crypto.randomUUID());
+	};
 
 	const changeOf = (one: Review): Change => ({
 		writes: schema[one.operation]?.writes ?? [],
@@ -189,6 +230,7 @@ export function createCommands(
 	};
 	const prove = async (submission: string) => {
 		const found = await askStatus(submission);
+		if (appliedNothing(found)) spend(submission);
 		const doubt = doubts.get(submission);
 		if (!found || !doubt) return found;
 		const applied = found.status === "done" || found.status === "applied";
@@ -257,7 +299,10 @@ export function createCommands(
 		const one = review(mutation, given);
 		const { scope, generation } = one;
 		const { call } = mutation.options as CommandOptions;
-		const submission = how.submission ?? crypto.randomUUID();
+		const submission =
+			how.submission === undefined
+				? crypto.randomUUID()
+				: standing(how.submission);
 		const held = how.held ?? heldBy();
 		let discard = () => {};
 		const discarded = new Promise<never>((_, reject) => {
@@ -279,6 +324,15 @@ export function createCommands(
 			if (how.stands?.() === false) throw new Withdrawn();
 		};
 		const { left, stop } = callers.gone(scope, generation);
+		let sent = false;
+		let resent: Promise<unknown> | undefined;
+		const again = () => {
+			resent ??=
+				callers.of(scope).generation === generation
+					? send(mutation, given, { ...how, held, submission }, slot)
+					: Promise.reject(new CallerGone());
+			return resent;
+		};
 		const run = async () => {
 			if (place) await Promise.race([place.turn, left, discarded]);
 			current();
@@ -288,9 +342,11 @@ export function createCommands(
 				input = await how.prepare(input);
 				current();
 			}
+			const revealed = revealSecrets(input);
 			let revision: string | undefined;
+			sent = true;
 			const output = await Promise.race([
-				call(revealSecrets(input), {
+				call(revealed, {
 					submission,
 					revised: (made) => {
 						revision = made;
@@ -329,11 +385,19 @@ export function createCommands(
 			await Promise.race([refresh(one), left]);
 			return output;
 		} catch (error) {
-			if (typeof error === "object" && error !== null)
-				submissions.set(error, submission);
+			const answered = appliedNothing(outcomeOf(error));
+			if (answered) spend(submission);
+			if (typeof error === "object" && error !== null) {
+				attempts.set(error, { submission, again });
+				if (!(error instanceof CallerGone) && (answered || !sent))
+					notRuns.set(error, {
+						because: sent ? "answered" : "unsent",
+						again,
+					});
+			}
 			if (!(error instanceof CallerGone)) {
 				if (scope && provesLeft(error, scope)) callers.left(scope);
-				else if (mayHaveApplied(error)) void refresh(one);
+				else if (sent && mayHaveApplied(error)) void refresh(one);
 			}
 			throw error;
 		} finally {
@@ -341,26 +405,23 @@ export function createCommands(
 		}
 	};
 
-	const submissionOf = (error: unknown) =>
-		typeof error === "object" && error !== null
-			? submissions.get(error)
-			: undefined;
-
 	return {
 		review,
 		send,
-		submissionOf,
+		submissionOf: (error) => attemptOf(error)?.submission,
 		check(error) {
-			const submission = submissionOf(error);
-			if (!status() || !submission || outcomeOf(error)?.status !== "unknown")
+			const attempt = attemptOf(error);
+			if (!status() || !attempt || outcomeOf(error)?.status !== "unknown")
 				return undefined;
 			return async () => {
-				const found = await prove(submission);
+				const found = await prove(attempt.submission);
 				if (found === undefined || found.status === "unknown") throw error;
 				const proved = new OutcomeError(
 					found.status === "done" ? { status: "applied" } : found,
 				);
-				submissions.set(proved, submission);
+				attempts.set(proved, attempt);
+				if (appliedNothing(found))
+					notRuns.set(proved, { because: "answered", again: attempt.again });
 				throw proved;
 			};
 		},

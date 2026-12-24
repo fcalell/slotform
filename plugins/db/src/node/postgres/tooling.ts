@@ -131,7 +131,7 @@ async function push(
 	dir: string,
 	env: NodeJS.ProcessEnv,
 	review: ReviewDrops,
-): Promise<boolean> {
+): Promise<void> {
 	const { snapshot: cur } = readSchemaSnapshot<PostgresSnapshot>(
 		cwd,
 		env,
@@ -142,17 +142,14 @@ async function push(
 		const held = await heldSnapshot(client, dir);
 		await refuseOtherShape(client, held);
 		const statements = await postgresChange(held, cur);
-		if (statements.length === 0) return true;
+		if (statements.length === 0) return;
 		const losses = await lossesOf(client, postgresDrops(held, cur));
-		if (
-			losses.length > 0 &&
-			!(await review([
+		if (losses.length > 0)
+			await review([
 				`Push src/schema to ${target}:`,
 				...losses.map((line) => `  - ${line}`),
 				`  (${plural(statements.length, "statement")}; a renamed table or column is a drop and a create)`,
-			]))
-		)
-			return false;
+			]);
 		try {
 			await changing(client, async () => {
 				if ((await heldSnapshot(client, dir)).id !== held.id)
@@ -170,7 +167,6 @@ async function push(
 				{ cause: error },
 			);
 		}
-		return true;
 	});
 }
 
@@ -180,7 +176,7 @@ async function generate(
 	env: NodeJS.ProcessEnv,
 	review: ReviewDrops,
 	{ custom, name }: { custom: boolean; name?: string },
-): Promise<{ name: string }[] | null> {
+): Promise<{ name: string }[]> {
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const dir = migrationsDir(cwd, options);
 		const broken = existsSync(dir)
@@ -210,16 +206,13 @@ async function generate(
 		const statements = await postgresChange(prev, cur);
 		if (statements.length === 0) return [];
 		const dropped = postgresDropLines(postgresDrops(prev, cur));
-		if (
-			dropped.length > 0 &&
-			!(await review([
+		if (dropped.length > 0)
+			await review([
 				`Generate a migration in ${options.migrations} that:`,
 				...dropped.map((line) => `  - ${line}`),
 				"Old code still reads the dropped shape while a rolling deploy runs and after a rollback.",
 				"Generate it only as the contract step, once no running or rollback code reads it.",
-			]))
-		)
-			return null;
+			]);
 		return append({
 			name: "schema",
 			sql: migrationSql(statements),
@@ -338,7 +331,7 @@ interface HeldSchema {
 	views: string;
 }
 
-async function reset(url: string, review: ReviewDrops): Promise<boolean> {
+async function reset(url: string, review: ReviewDrops): Promise<void> {
 	return withConnection(url, async (client) => {
 		const read = async () =>
 			(await client.query<HeldSchema>(SCHEMAS)).rows.filter(
@@ -346,8 +339,8 @@ async function reset(url: string, review: ReviewDrops): Promise<boolean> {
 					held.schema !== "public" || held.tables !== "0" || held.views !== "0",
 			);
 		const held = await read();
-		if (held.length === 0) return true;
-		const ok = await review([
+		if (held.length === 0) return;
+		await review([
 			`Reset drops every schema of ${targetOf(url)} and everything in it:`,
 			...held.map(
 				({ schema, tables, views }) =>
@@ -355,7 +348,6 @@ async function reset(url: string, review: ReviewDrops): Promise<boolean> {
 			),
 			"Stop any server using it first. Its roles, its extensions outside these schemas and every other database are untouched. Recovery: a dump taken before this.",
 		]);
-		if (!ok) return false;
 		await changing(client, async () => {
 			if (JSON.stringify(await read()) !== JSON.stringify(held))
 				throw new Error(
@@ -366,7 +358,6 @@ async function reset(url: string, review: ReviewDrops): Promise<boolean> {
 			await client.query("create schema if not exists public");
 			await client.query("grant usage on schema public to public");
 		});
-		return true;
 	});
 }
 

@@ -51,6 +51,11 @@ export interface Amendment {
 	answers: Record<string, unknown>;
 }
 
+export interface PackageSource {
+	readonly dir: string;
+	install(packages: readonly string[]): void;
+}
+
 export interface Selection {
 	project: Project;
 	added: Candidate[];
@@ -99,7 +104,7 @@ export function installPackages(
 }
 
 export async function selectPlugins(opts: {
-	change: Change;
+	source: PackageSource;
 	cwd: string;
 	config: string;
 	app: AppConfig;
@@ -116,10 +121,10 @@ export async function selectPlugins(opts: {
 	let asked = new Set<string>();
 
 	for (;;) {
-		installPackages(opts.change, opts.cwd, packages, opts.env);
+		opts.source.install(packages);
 		for (const pkg of packages) {
 			if (!loaded.has(pkg)) {
-				loaded.set(pkg, await loadPluginPackage(pkg, opts.cwd));
+				loaded.set(pkg, await loadPluginPackage(pkg, opts.source.dir));
 			}
 		}
 		const candidates = packages.map((pkg) => {
@@ -182,6 +187,7 @@ export async function selectPlugins(opts: {
 			app: opts.app,
 			plugins: kept,
 			cwd: opts.cwd,
+			packagesDir: opts.source.dir,
 			env: opts.env,
 		});
 		const pending = candidates
@@ -250,19 +256,24 @@ export async function planScaffold(
 	{
 		drop = [],
 		previous = new Set(),
-	}: { drop?: readonly string[]; previous?: ReadonlySet<string> } = {},
+		packagesDir = project.root,
+	}: {
+		drop?: readonly string[];
+		previous?: ReadonlySet<string>;
+		packagesDir?: string;
+	} = {},
 ): Promise<ScaffoldPlan> {
 	const { graph, root } = project;
+	const packages = project.plugins
+		.filter((p) => plugins.includes(p.name))
+		.map((p) => p.package);
 	const [scaffolds, dependencies, gitignore, fields] = await Promise.all([
 		graph.resolve(cliSlots.initScaffolds),
-		pluginDependencies(
-			graph,
-			project.plugins
-				.filter((p) => plugins.includes(p.name))
-				.map((p) => p.package),
-			root,
-			project.env,
-		),
+		pluginDependencies(graph, packages, {
+			dir: root,
+			packagesDir,
+			env: project.env,
+		}),
 		graph.resolve(cliSlots.gitignore),
 		graph.resolve(cliSlots.packageJsonFields),
 	]);
@@ -273,7 +284,11 @@ export async function planScaffold(
 	const before = readFileSync(join(root, "package.json"), "utf8");
 	const current = readPackageJson(root);
 	const manifest = patchedPackageJson(current, {
-		...dependencies,
+		dependencies: {
+			...manifestSpecs(root, packages),
+			...dependencies.dependencies,
+		},
+		devDependencies: dependencies.devDependencies,
 		fields,
 		drop,
 	});

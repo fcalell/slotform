@@ -128,7 +128,10 @@ export async function scaffold(
 	const change = Change.begin(dir, "init");
 	try {
 		const selection = await selectPlugins({
-			change,
+			source: {
+				dir,
+				install: (packages) => installPackages(change, dir, packages, env),
+			},
 			cwd: dir,
 			config: join(dir, DEFAULT_CONFIG),
 			app: { name: request.name, domain: request.domain },

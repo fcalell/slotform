@@ -283,10 +283,10 @@ export const db = plugin("db", {
 			handler: async (ctx, flags) => {
 				const database = await toolingOf(ctx);
 				ctx.log.info(`Pushing schema to ${database.target()}...`);
-				const done = await database.push((plan) =>
+				await database.push((plan) =>
 					approvePlan(ctx, plan, flags.approve, APPLY_DESTRUCTIVE),
 				);
-				if (done) ctx.log.success("Schema pushed");
+				ctx.log.success("Schema pushed");
 			},
 		},
 		generate: {
@@ -316,10 +316,6 @@ export const db = plugin("db", {
 					(plan) => approvePlan(ctx, plan, flags.approve, WRITE_DESTRUCTIVE),
 					{ custom, name },
 				);
-				if (migrations === null) {
-					ctx.log.info("Nothing generated");
-					return;
-				}
 				if (migrations.length === 0) {
 					ctx.log.info("No schema changes detected");
 					return;
@@ -399,13 +395,12 @@ export const db = plugin("db", {
 			options: { approve: APPROVE_FLAG },
 			handler: async (ctx, flags) => {
 				const database = await toolingOf(ctx);
-				const done = await database.reset((plan) =>
+				await database.reset((plan) =>
 					approvePlan(ctx, plan, flags.approve, APPLY_DESTRUCTIVE),
 				);
-				if (done)
-					ctx.log.success(
-						"The local database is empty. Run `slotform dev` to recreate it.",
-					);
+				ctx.log.success(
+					"The local database is empty. Run `slotform dev` to recreate it.",
+				);
 			},
 		},
 		create: {
@@ -483,13 +478,12 @@ export const db = plugin("db", {
 					(i) => `  - ${i.label}: ${i.detail}`,
 				);
 				if (seedDeletes(plan) > 0) {
-					const ok = await approvePlan(
+					await approvePlan(
 						ctx,
 						[`Seed ${target}:`, ...items],
 						flags.approve,
 						APPLY_DESTRUCTIVE,
 					);
-					if (!ok) return;
 				} else {
 					ctx.log.info([`Seed ${target}:`, ...items].join("\n"));
 				}

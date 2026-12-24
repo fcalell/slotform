@@ -416,7 +416,7 @@ export const expo = plugin("expo", {
 					);
 					if (existing.length > 0) {
 						const id = await ctx.resolve(identity);
-						const ok = await approvePlan(
+						await approvePlan(
 							ctx,
 							[
 								`Delete and regenerate the native projects of ${id.slug} in ${ctx.cwd}:`,
@@ -428,7 +428,6 @@ export const expo = plugin("expo", {
 							flags.approve,
 							"Delete these native directories?",
 						);
-						if (!ok) return;
 					}
 				}
 				const { ok } = runInherit(args, ctx.cwd, ctx.env);
@@ -492,7 +491,7 @@ export const expo = plugin("expo", {
 				const config = publicConfig(ctx.cwd, ctx.env);
 				const message =
 					typeof flags.message === "string" ? flags.message : null;
-				const ok = await approvePlan(
+				await approvePlan(
 					ctx,
 					[
 						`Publish an EAS update of ${config.owner ? `@${config.owner}/` : ""}${config.slug} (project ${config.projectId ?? "not linked to EAS"}):`,
@@ -504,7 +503,6 @@ export const expo = plugin("expo", {
 					flags.approve,
 					"Publish this update?",
 				);
-				if (!ok) return;
 				const args = [
 					"eas",
 					"update",

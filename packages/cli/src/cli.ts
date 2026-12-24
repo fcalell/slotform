@@ -69,7 +69,7 @@ const COMMANDS: Record<string, CoreCommand> = {
 	add: {
 		usage: "slotform add <plugin> [-y]",
 		summary: "Add a plugin",
-		help: "Add a plugin by name (react) or package (@acme/slotform-plugin). Shows the plan first;\n  -y applies a plan that replaces a plugin without asking.",
+		help: "Add a plugin by name (react) or package (@acme/slotform-plugin). Shows the plan and asks before it\n  changes the project; -y applies the plan without asking.",
 		options: yes,
 		positionals: { min: 1, max: 1 },
 		run: async ({ positionals: [name = ""], values }) => {

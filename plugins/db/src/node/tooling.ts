@@ -5,8 +5,8 @@ import type { SeedPlan } from "./seed.ts";
 export const NOTHING_COMMITTED =
 	"No migrations to build the scratch database from: run `slotform db generate`.";
 
-/** The review of a change that drops: the lines that describe it, and whether to go ahead. */
-export type ReviewDrops = (plan: string[]) => Promise<boolean>;
+/** The review of a change that drops, given the lines that describe it: it returns to go ahead, and throws to change nothing. */
+export type ReviewDrops = (plan: string[]) => Promise<void>;
 
 export interface MigrationStatus {
 	target: string;
@@ -31,15 +31,15 @@ export interface ScratchDatabase {
 /** What the `slotform db` commands, the dev server and a serve do with the app's one local database, whichever it is. */
 export interface DatabaseTooling {
 	target(): string;
-	push(review: ReviewDrops): Promise<boolean>;
+	push(review: ReviewDrops): Promise<void>;
 	generate(
 		review: ReviewDrops,
 		options: { custom: boolean; name?: string },
-	): Promise<{ name: string }[] | null>;
+	): Promise<{ name: string }[]>;
 	apply(): Promise<MigrationRun | null>;
 	status(): Promise<MigrationStatus>;
 	checks: readonly MigrationCheck[];
-	reset(review: ReviewDrops): Promise<boolean>;
+	reset(review: ReviewDrops): Promise<void>;
 	planSeed(options: { prune: boolean }): Promise<SeedPlan | null>;
 	executeSeed(plan: SeedPlan): Promise<void>;
 	scratch(serve: {

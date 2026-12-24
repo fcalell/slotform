@@ -82,7 +82,7 @@ export const organization = {
 			organizationId: text("organization_id")
 				.required()
 				.references("organization", "id"),
-			userId: text("user_id").required().references("user", "id"),
+			userId: text("user_id").required().references("user", "id", "cascade"),
 			role: text("role").required().initially("member"),
 			createdAt: moment("created_at").now().required(),
 		},
@@ -103,7 +103,9 @@ export const organization = {
 			status: text("status").required().initially("pending"),
 			expiresAt: moment("expires_at").required(),
 			createdAt: moment("created_at").now().required(),
-			inviterId: text("inviter_id").required().references("user", "id"),
+			inviterId: text("inviter_id")
+				.required()
+				.references("user", "id", "cascade"),
 		},
 		[
 			{ name: "invitation_organizationId_idx", fields: ["organizationId"] },
@@ -195,7 +197,7 @@ export const oauth = {
 			subjectType: text("subject_type"),
 			scopes: strings("scopes"),
 			clientCredentialsScopes: strings("client_credentials_scopes").emptyList(),
-			userId: text("user_id").references("user", "id"),
+			userId: text("user_id").references("user", "id", "set null"),
 			createdAt: moment("created_at"),
 			updatedAt: moment("updated_at"),
 			name: text("name"),
@@ -279,7 +281,7 @@ export const oauth = {
 				.required()
 				.references("oauthClient", "clientId"),
 			sessionId: text("session_id").references("session", "id", "set null"),
-			userId: text("user_id").required().references("user", "id"),
+			userId: text("user_id").required().references("user", "id", "cascade"),
 			referenceId: text("reference_id"),
 			authorizationCodeId: text("authorization_code_id"),
 			resources: strings("resources"),
@@ -313,7 +315,7 @@ export const oauth = {
 				.required()
 				.references("oauthClient", "clientId"),
 			sessionId: text("session_id").references("session", "id", "set null"),
-			userId: text("user_id").references("user", "id"),
+			userId: text("user_id").references("user", "id", "cascade"),
 			referenceId: text("reference_id"),
 			authorizationCodeId: text("authorization_code_id"),
 			resources: strings("resources"),
@@ -343,7 +345,7 @@ export const oauth = {
 			clientId: text("client_id")
 				.required()
 				.references("oauthClient", "clientId"),
-			userId: text("user_id").references("user", "id"),
+			userId: text("user_id").references("user", "id", "cascade"),
 			referenceId: text("reference_id"),
 			resources: strings("resources"),
 			requestedUserInfoClaims: strings("requested_user_info_claims"),

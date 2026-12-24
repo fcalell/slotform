@@ -213,12 +213,14 @@ export interface ResolveProjectOptions {
 	app: AppConfig;
 	plugins: readonly ProjectPlugin[];
 	cwd: string;
+	packagesDir?: string;
 	env: NodeJS.ProcessEnv;
 	log?: LogContext;
 }
 
 export function resolveProject(opts: ResolveProjectOptions): Project {
-	const packages = appPackages(opts.plugins, opts.cwd);
+	const { cwd, packagesDir = cwd } = opts;
+	const packages = appPackages(opts.plugins, packagesDir);
 	const duplicates = opts.plugins.filter(
 		(p, i) => opts.plugins.findIndex((q) => q.name === p.name) !== i,
 	);
@@ -235,7 +237,6 @@ export function resolveProject(opts: ResolveProjectOptions): Project {
 	];
 	if (diagnostics.length > 0) throw new ProjectError(diagnostics);
 
-	const { cwd } = opts;
 	const byName = new Map(ordered.map((p) => [p.name, p]));
 	const graph = buildGraph(
 		[
@@ -270,10 +271,10 @@ export function resolveProject(opts: ResolveProjectOptions): Project {
 					},
 					readFile: async (path: string) => readFile(join(cwd, path), "utf-8"),
 					template: plugin
-						? (name) => plugin.cli.template(name, cwd)
+						? (name) => plugin.cli.template(name, packagesDir)
 						: noTemplates,
 					scaffold: plugin
-						? (name, target) => plugin.cli.scaffold(name, target, cwd)
+						? (name, target) => plugin.cli.scaffold(name, target, packagesDir)
 						: noTemplates,
 				};
 			},

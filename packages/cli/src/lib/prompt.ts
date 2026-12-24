@@ -8,6 +8,7 @@ import {
 	select,
 	text,
 } from "@clack/prompts";
+import { approve } from "./approval.ts";
 import type { CommandContext } from "./create-plugin.ts";
 import { CancelledError, SlotformError } from "./errors.ts";
 
@@ -33,6 +34,16 @@ export async function confirm(
 	return unwrap(
 		await clackConfirm({ message, initialValue: opts?.default ?? false }),
 	);
+}
+
+export async function approveShown(
+	question: string,
+	{ yes, unattended }: { yes: boolean; unattended: string },
+): Promise<void> {
+	if (yes) return;
+	if (process.stdin.isTTY !== true)
+		throw new SlotformError(unattended, "CONFIRMATION_REQUIRED");
+	await approve({ confirm }, question);
 }
 
 interface Choice<T> {

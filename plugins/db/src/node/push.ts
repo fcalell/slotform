@@ -313,15 +313,14 @@ function applyStatements(file: string, statements: string[]): void {
  * Brings the local database to `src/schema` directly, without a migration: reads what the database
  * holds, derives the change in stages (never asking about a rename), and applies it in one
  * transaction with its foreign keys checked. A change that drops a table, a column or a view is
- * shown with what it removes and goes ahead only when `review` approves it. Returns false when
- * the review declined.
+ * shown with what it removes and goes ahead only when `review` returns.
  */
 export async function pushSchemaLocal(
 	cwd: string,
 	options: SqliteFamily,
 	env: NodeJS.ProcessEnv,
 	review: ReviewDrops,
-): Promise<boolean> {
+): Promise<void> {
 	assertSqliteDriver();
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env, "sqlite");
@@ -419,16 +418,14 @@ async function approvePush(
 	count: Count,
 	plan: PushPlan,
 	review: ReviewDrops,
-): Promise<boolean> {
+): Promise<void> {
 	const losses = await countLosses(count, plan.drops);
-	return (
-		losses.length === 0 ||
-		review([
-			`Push src/schema to ${target}:`,
-			...losses.map((l) => `  - ${l}`),
-			`  (${plural(plan.statements.length, "statement")}; a renamed table or column is a drop and a create)`,
-		])
-	);
+	if (losses.length === 0) return;
+	await review([
+		`Push src/schema to ${target}:`,
+		...losses.map((l) => `  - ${l}`),
+		`  (${plural(plan.statements.length, "statement")}; a renamed table or column is a drop and a create)`,
+	]);
 }
 
 async function pushSqlite(
@@ -438,10 +435,9 @@ async function pushSqlite(
 	cur: SqliteSnapshot,
 	fts: FtsDefinition[],
 	review: ReviewDrops,
-): Promise<boolean> {
+): Promise<void> {
 	const keepOut = ftsKeepOut(file, fts);
 	const db = openSqlite(file);
-	let approved: boolean;
 	let plan: PushPlan | null;
 	try {
 		const rows = db.prepare<[], MasterRow>(MASTER_SQL).all();
@@ -460,14 +456,12 @@ async function pushSqlite(
 			);
 		const count: Count = async (sql) =>
 			db.prepare<[], { n: number }>(sql).get()?.n ?? 0;
-		approved = plan === null || (await approvePush(file, count, plan, review));
+		if (plan) await approvePush(file, count, plan, review);
 	} finally {
 		db.close();
 	}
-	if (!approved) return false;
 	if (plan) applyStatements(file, plan.statements);
 	applyFtsLocal(file, fts);
-	return true;
 }
 
 async function pushLocalD1(
@@ -477,7 +471,7 @@ async function pushLocalD1(
 	cur: SqliteSnapshot,
 	fts: FtsDefinition[],
 	review: ReviewDrops,
-): Promise<boolean> {
+): Promise<void> {
 	const keepOut = await ftsKeepOutD1(db, fts);
 	const rows = await d1Master(db);
 	const copy = schemaOnlyCopy(cwd, rows, keepOut);
@@ -517,11 +511,10 @@ async function pushLocalD1(
 					"Empty those tables first, or run `slotform db reset` and let `slotform dev` seed again.",
 				].join("\n"),
 			);
-		if (!(await approvePush(LOCAL_D1, count, plan, review))) return false;
+		await approvePush(LOCAL_D1, count, plan, review);
 		await d1Transaction(db, plan.statements);
 	}
 	await applyFtsD1(db, fts);
-	return true;
 }
 
 export async function generateMigrations(
@@ -530,7 +523,7 @@ export async function generateMigrations(
 	env: NodeJS.ProcessEnv,
 	review: ReviewDrops,
 	{ custom = false, name }: { custom?: boolean; name?: string } = {},
-): Promise<Array<{ name: string; sql: string }> | null> {
+): Promise<Array<{ name: string; sql: string }>> {
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const dir = migrationsDir(cwd, options);
 		const broken = existsSync(dir) ? migrationSetProblems(dir, "sqlite") : [];
@@ -565,9 +558,8 @@ export async function generateMigrations(
 					options.dialect === "d1"
 						? deleteActions(prev, change.rebuilt, drops).map(describeAction)
 						: [];
-				if (
-					(dropped.length > 0 || actions.length > 0) &&
-					!(await review([
+				if (dropped.length > 0 || actions.length > 0)
+					await review([
 						`Generate a migration in ${options.migrations} that:`,
 						...dropped.map((d) => `  - ${d}`),
 						...(dropped.length > 0
@@ -583,9 +575,7 @@ export async function generateMigrations(
 									"Generate it only for tables that hold no rows yet, or add a custom migration before it that copies them out and one after it that restores them.",
 								]
 							: []),
-					]))
-				)
-					return null;
+					]);
 				adds.push({ name: "schema", sql: change.sql, snapshot: cur });
 			}
 			for (const pending of pendingFtsMigrations(fts, migrated))

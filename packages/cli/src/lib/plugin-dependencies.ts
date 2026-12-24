@@ -25,14 +25,17 @@ type PeerManifest = z.infer<typeof peerManifestSchema>;
 export async function pluginDependencies(
 	graph: Graph,
 	packages: readonly string[],
-	dir: string,
-	env: NodeJS.ProcessEnv,
+	{
+		dir,
+		packagesDir,
+		env,
+	}: { dir: string; packagesDir: string; env: NodeJS.ProcessEnv },
 ): Promise<PluginDependencies> {
 	const [deps, devDependencies] = await Promise.all([
 		graph.resolve(cliSlots.initDeps),
 		graph.resolve(cliSlots.initDevDeps),
 	]);
-	const peers = requiredPeers(appClosureManifests(dir), {
+	const peers = requiredPeers(appClosureManifests(packagesDir), {
 		...deps,
 		...devDependencies,
 	});

@@ -11,7 +11,7 @@ import type {
 import type { Mutation } from "@slotform/ui-core/form";
 import type { FilterOf, Query, QueryHow } from "@slotform/ui-core/read";
 import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
-import { type SkipToken, skipToken } from "@tanstack/react-query";
+import { hashKey, type SkipToken, skipToken } from "@tanstack/react-query";
 import {
 	latestChunks,
 	read,
@@ -105,6 +105,12 @@ function filterOf(input: unknown): unknown {
 	return filter;
 }
 
+function rowsOf(name: string, input: unknown): string | undefined {
+	if (!isPlainObject(input)) return undefined;
+	const { limit, ...rows } = input;
+	return hashKey([name, rows]);
+}
+
 function queryOf(
 	name: string,
 	descriptor: OperationDescriptor,
@@ -130,6 +136,7 @@ function queryOf(
 			scope: descriptor.scope ? { key: descriptor.scope, id: scopeId } : null,
 			lifetime: descriptor.lifetime,
 			maxAge: descriptor.maxAge,
+			...(descriptor.paging === "window" && { rows: rowsOf(name, input) }),
 		},
 		...(descriptor.lifetime === "observed" ? { gcTime: 0 } : {}),
 		...(descriptor.maxAge === null ? {} : { staleTime: descriptor.maxAge }),

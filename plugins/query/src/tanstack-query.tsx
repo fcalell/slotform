@@ -35,6 +35,7 @@ import {
 	pagesOptionsOf,
 	queryOptionsOf,
 	retryOnce,
+	sameRows,
 	watchUnheld,
 } from "@slotform/query/read";
 import {
@@ -71,7 +72,6 @@ import {
 	hashKey,
 	type InvalidateOptions,
 	type InvalidateQueryFilters,
-	keepPreviousData,
 	type MutationCache,
 	onlineManager,
 	QueryClient,
@@ -98,6 +98,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 
+export { type NotRun, notRun } from "@slotform/query/send";
 export { useMutation } from "@slotform/ui-core/react/acts";
 export {
 	useOnline,
@@ -346,8 +347,8 @@ function readPort(
 			const query = useQuery({
 				...options,
 				enabled: false,
-				placeholderData:
-					options.meta?.lifetime === "observed" ? undefined : keepPreviousData,
+				placeholderData: (held, previous) =>
+					sameRows(previous?.meta, options.meta) ? held : undefined,
 			});
 			return {
 				state: query.data as WindowState | undefined,

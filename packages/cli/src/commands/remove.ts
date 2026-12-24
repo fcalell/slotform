@@ -4,7 +4,7 @@ import { log, note, outro } from "@clack/prompts";
 import { Change } from "../lib/change.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import { planConfigEdit, removePluginCall } from "../lib/config-writer.ts";
-import { CancelledError, SlotformError } from "../lib/errors.ts";
+import { SlotformError } from "../lib/errors.ts";
 import { formattedSource } from "../lib/format.ts";
 import { GENERATED_DIR } from "../lib/generated-dir.ts";
 import {
@@ -24,7 +24,7 @@ import {
 	requirementOptions,
 	resolveProject,
 } from "../lib/project.ts";
-import { confirm } from "../lib/prompt.ts";
+import { approveShown } from "../lib/prompt.ts";
 import {
 	packageJsonText,
 	patchedPackageJson,
@@ -65,6 +65,7 @@ export function droppedPackages(
 	cwd: string,
 	removed: readonly ProjectPlugin[],
 	kept: readonly ProjectPlugin[],
+	packagesDir = cwd,
 ): string[] {
 	if (removed.length === 0) return [];
 	const keptPackages = new Set(kept.map((p) => p.package));
@@ -86,8 +87,8 @@ export function droppedPackages(
 		(name) => !keptDeps.has(name) && !used.has(name),
 	);
 	const peers = droppedPeers(
-		appClosureManifests(cwd),
-		appClosureManifests(cwd, [...packages, ...leaving]),
+		appClosureManifests(packagesDir),
+		appClosureManifests(packagesDir, [...packages, ...leaving]),
 	);
 	const candidates = [...new Set([...declared, ...peers])].filter(
 		(name) => !keptDeps.has(name) && !keptPackages.has(name),
@@ -216,15 +217,10 @@ export async function remove(
 		].join("\n"),
 		"Plan",
 	);
-	if (!options.yes) {
-		if (process.stdin.isTTY !== true) {
-			throw new SlotformError(
-				`Removing ${removed.map((p) => p.name).join(", ")} deletes its generated files and uninstalls packages; pass --yes to remove without a terminal.`,
-				"CONFIRMATION_REQUIRED",
-			);
-		}
-		if (!(await confirm("Apply this change?"))) throw new CancelledError();
-	}
+	await approveShown("Apply this change?", {
+		yes: options.yes,
+		unattended: `Removing ${removed.map((p) => p.name).join(", ")} deletes its generated files and uninstalls packages; pass --yes to remove without a terminal.`,
+	});
 
 	const change = Change.begin(
 		cwd,

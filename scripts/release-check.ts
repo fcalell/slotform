@@ -56,7 +56,7 @@ const DEV_PORT = 8824;
 
 const CONFIG = "slotform.config.ts";
 const POSTGRES_VAR = "SLOTFORM_RELEASE_POSTGRES";
-const postgres = process.env[POSTGRES_VAR];
+const postgres = process.env[POSTGRES_VAR] ?? "";
 const AUTH_CALLBACKS = "src/worker/plugins/auth.ts";
 
 function callbacks(organization: boolean): string {
@@ -159,6 +159,7 @@ const { values } = parseArgs({
 		only: { type: "string" },
 		keep: { type: "boolean", default: false },
 		"no-build": { type: "boolean", default: false },
+		"skip-postgres": { type: "boolean", default: false },
 	},
 });
 
@@ -169,6 +170,17 @@ if (unknown && unknown.length > 0) {
 		`--only names no consumer: ${unknown.join(", ")} (the consumers: ${CONSUMERS.map((c) => c.name).join(", ")})`,
 	);
 }
+
+const chosen = CONSUMERS.filter((c) => !only || only.includes(c.name));
+const skipped = values["skip-postgres"]
+	? chosen.filter((c) => c.database === "postgres")
+	: [];
+const consumers = chosen.filter((c) => !skipped.includes(c));
+const unserved = postgres === "" ? consumers.filter((c) => c.database) : [];
+if (unserved.length > 0)
+	throw new Error(
+		`${unserved.map((c) => c.name).join(", ")} needs a PostgreSQL server, and ${POSTGRES_VAR} names none: set it to a URL whose role has CREATEDB, or pass --skip-postgres to leave ${unserved.length === 1 ? "that consumer" : "those consumers"} unproven`,
+	);
 
 if (
 	values.out !== undefined &&
@@ -631,7 +643,7 @@ async function onServer(
 	action: "create" | "drop",
 	database: string,
 ): Promise<boolean> {
-	const client = connection(postgres ?? "");
+	const client = connection(postgres);
 	try {
 		await client.connect();
 		await client.query(`${action} database ${database}`);
@@ -647,7 +659,7 @@ async function onServer(
 }
 
 const databaseEnv = (database: string): NodeJS.ProcessEnv => ({
-	DATABASE_URL: onDatabase(postgres ?? "", database),
+	DATABASE_URL: onDatabase(postgres, database),
 });
 
 function usePostgresDriver(name: string, dir: string): boolean {
@@ -971,18 +983,9 @@ function external(): typeof externalPlugin {
 	return externalPlugin;
 }
 
-const skipped: string[] = [];
 const consumersDir = join(out, "consumers");
-for (const consumer of CONSUMERS) {
-	if (!packed || cli === undefined || (only && !only.includes(consumer.name)))
-		continue;
-	if (consumer.database && postgres === undefined) {
-		skipped.push(consumer.name);
-		console.log(
-			`\nSKIPPED consumer ${consumer.name}: ${POSTGRES_VAR} names no PostgreSQL server (a URL whose role has CREATEDB)`,
-		);
-		continue;
-	}
+for (const consumer of consumers) {
+	if (!packed || cli === undefined) continue;
 	console.log(`\nConsumer ${consumer.name}: ${consumer.plugins}`);
 	const dir = join(consumersDir, consumer.name);
 	mkdirSync(dir, { recursive: true });
@@ -1132,7 +1135,10 @@ if (!only) {
 }
 
 console.log(`\nConsumers that passed: ${ran.join(", ") || "none"}`);
-if (skipped.length > 0) console.log(`Consumers skipped: ${skipped.join(", ")}`);
+if (skipped.length > 0)
+	console.log(
+		`Consumers skipped, as asked: ${skipped.map((c) => c.name).join(", ")}`,
+	);
 console.log(`Logs and tarballs: ${out}`);
 if (failures.length > 0) {
 	console.error(`\n${failures.length} failure(s)`);
@@ -1144,4 +1150,8 @@ if (only) {
 	);
 	process.exit(0);
 }
-console.log("Release check passed.");
+console.log(
+	skipped.length > 0
+		? `Release check passed without ${skipped.map((c) => c.name).join(", ")}.`
+		: "Release check passed.",
+);

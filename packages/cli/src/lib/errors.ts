@@ -43,6 +43,13 @@ export class CancelledError extends SlotformError {
 	}
 }
 
+export class DeclinedError extends SlotformError {
+	constructor() {
+		super("Declined: nothing was done.", "DECLINED");
+		this.name = "DeclinedError";
+	}
+}
+
 export class StepFailedError extends SlotformError {
 	constructor(step: string, command: string, ending: string) {
 		super(`Step "${step}" (${command}) failed: ${ending}.`, "STEP_FAILED");

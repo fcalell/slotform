@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNull, or, sql } from "@slotform/db/orm";
 import type { BetterAuthOptions, DBAdapter } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
+import { soleOwner } from "./ownership.ts";
 import type { AuthStore, GuardedWrite, Store, StoreTables } from "./store.ts";
 
 const DEVICES_MAX = 25;
@@ -31,14 +32,16 @@ function newDevice(
 	};
 }
 
+const other = sql.raw('"other"');
+
+const owns = (role: unknown) =>
+	sql`',' || ${role} || ',' like ${sql.raw(`'%,${OWNER},%'`)}`;
+
 function endingOwnership(
 	{ organization, member }: StoreTables,
 	memberId: string,
 ): GuardedWrite {
 	const target = eq(member.id, memberId);
-	const owns = (role: unknown) =>
-		sql`',' || ${role} || ',' like ${sql.raw(`'%,${OWNER},%'`)}`;
-	const other = sql.raw('"other"');
 	return {
 		table: member,
 		target,
@@ -59,6 +62,25 @@ function endingOwnership(
 	};
 }
 
+function endingAccount(
+	{ user, organization, member }: StoreTables,
+	userId: string,
+): GuardedWrite {
+	return {
+		table: user,
+		target: eq(user.id, userId),
+		allowed: sql`not exists (select 1 from ${member} where ${member.userId} = ${userId} and ${owns(member.role)} and not exists (select 1 from ${member} as ${other} where ${other}."organization_id" = ${member.organizationId} and ${other}."user_id" <> ${userId} and ${owns(sql`${other}."role"`)}))`,
+		held: {
+			table: organization,
+			where: inArray(
+				organization.id,
+				sql`(select ${member.organizationId} from ${member} where ${member.userId} = ${userId})`,
+			),
+		},
+		refused: soleOwner,
+	};
+}
+
 function onlyId(where: Where): string | null {
 	const [named, ...others] = where;
 	return others.length === 0 &&
@@ -72,7 +94,7 @@ function onlyId(where: Where): string | null {
 const keepsOwner = (role: unknown): boolean =>
 	typeof role !== "string" || role.split(",").includes(OWNER);
 
-/** Better Auth's database over the app's own: the device limit and an organization's last owner are decided inside the write that would break them, so two calls at once, on one server or two, admit one. */
+/** Better Auth's database over the app's own: the device limit and an organization's last owner are decided inside the write that would break them, so two calls at once, on one server or two, admit one. An account is one row to delete: the database takes everything that is the user's along with it. */
 export function authDatabase(
 	db: object,
 	store: AuthStore,
@@ -101,10 +123,16 @@ export function authDatabase(
 					: guarded(endingOwnership(store.tables, id), (on) => on.update(args));
 			},
 			delete(args) {
-				const id = args.model === "member" ? onlyId(args.where) : null;
-				return id === null
+				const id = onlyId(args.where);
+				const ending =
+					args.model === "member"
+						? endingOwnership
+						: args.model === "user" && "member" in schema
+							? endingAccount
+							: null;
+				return id === null || ending === null
 					? adapter.delete(args)
-					: guarded(endingOwnership(store.tables, id), (on) => on.delete(args));
+					: guarded(ending(store.tables, id), (on) => on.delete(args));
 			},
 			transaction: (run) => run(held),
 		};

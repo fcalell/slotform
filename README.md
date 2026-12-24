@@ -133,9 +133,9 @@ Every public package carries one version, and a release publishes all of them or
 
 ### Release
 
-`pnpm release`, on `master` with a clean tree, is the whole release: it versions, proves the packages, publishes the proven files, verifies them on the registry, then tags and pushes. npm asks for the one-time password. It stops at the first step it cannot settle and says why. Run it again to resume: it reads what the registry and origin hold.
+`pnpm release`, on `master` with a clean tree, is the whole release: it versions, proves the packages, publishes the proven files, verifies them on the registry, then tags and pushes. npm asks for the one-time password. The proof needs a PostgreSQL server: set `SLOTFORM_RELEASE_POSTGRES` to a URL whose role has `CREATEDB`. It stops at the first step it cannot settle and says why. Run it again to resume: it reads what the registry and origin hold.
 
-`pnpm release:check` alone proves the packages in real consumers without publishing. `--only <consumers>` is for diagnosis and proves nothing.
+`pnpm release:check` alone proves the packages in real consumers without publishing. It needs the same server and fails without one, unless `--skip-postgres` leaves that consumer out. `--only <consumers>` is for diagnosis and proves nothing.
 
 ### After publishing
 

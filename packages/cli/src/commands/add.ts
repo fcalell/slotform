@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { log, note, outro } from "@clack/prompts";
-import { Change } from "../lib/change.ts";
+import { assertSettled, Change } from "../lib/change.ts";
 import { runChild } from "../lib/child.ts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import {
@@ -10,7 +10,7 @@ import {
 	planConfigEdit,
 	removePluginCall,
 } from "../lib/config-writer.ts";
-import { CancelledError, SlotformError } from "../lib/errors.ts";
+import { SlotformError } from "../lib/errors.ts";
 import { formattedSource } from "../lib/format.ts";
 import {
 	assertUnlinked,
@@ -24,8 +24,13 @@ import {
 	planScaffold,
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
-import { type ChooseRequirement, loadProject } from "../lib/project.ts";
-import { choose, confirm } from "../lib/prompt.ts";
+import {
+	type ChooseRequirement,
+	loadProject,
+	type Project,
+} from "../lib/project.ts";
+import { approveShown, choose } from "../lib/prompt.ts";
+import { stagePackages } from "../lib/stage.ts";
 import { droppedPackages } from "./remove.ts";
 
 export function regenerateFresh(
@@ -51,27 +56,14 @@ export function regenerateFresh(
 export const chooseRequirement: ChooseRequirement = (req, plugin) =>
 	choose(`${plugin} requires exactly one of these plugins`, req.oneOf);
 
-export async function add(
-	spec: string,
-	configPath: string,
-	options: { yes: boolean; env: NodeJS.ProcessEnv },
-): Promise<void> {
-	const cwd = process.cwd();
-	const { env } = options;
-	assertUnlinked(cwd, env);
-	const current = await loadProject({ configPath, cwd, env });
-	const pkg = packageOf(spec);
-	if (current.plugins.some((p) => p.package === pkg || p.name === spec)) {
-		log.info(`${spec} is already configured.`);
-		return;
-	}
+async function planAddition(current: Project, pkg: string) {
+	const { root: cwd, env } = current;
 	await planConfigEdit(current.config, () => undefined);
-
 	const tty = process.stdin.isTTY === true;
-	const change = Change.begin(cwd, `add ${spec}`);
+	const stage = stagePackages(current);
 	try {
 		const selection = await selectPlugins({
-			change,
+			source: stage,
 			cwd,
 			config: current.config,
 			app: current.app,
@@ -81,8 +73,6 @@ export async function add(
 			nonInteractive: !tty,
 			env,
 		});
-		const addedNames = selection.added.map((c) => c.plugin.name);
-		const kept = selection.project.plugins;
 		const before = readFileSync(current.config, "utf8");
 		const edited = await planConfigEdit(
 			current.config,
@@ -103,49 +93,89 @@ export async function add(
 				options: answers,
 			})),
 		);
-
-		const source = formattedSource(cwd, current.config, edited, env);
-		const drop = droppedPackages(cwd, selection.displaced, kept);
-		const plan = await planScaffold(selection.project, addedNames, {
-			drop,
-			previous: new Set(
-				(await current.graph.resolve(cliSlots.initScaffolds)).map(
-					(s) => s.target,
-				),
-			),
-		});
-		note(
-			[
-				`Add: ${selection.added.map((c) => `${c.plugin.label} (${c.plugin.package})`).join(", ")}`,
-				...(selection.displaced.length > 0
-					? [
-							`Replace: ${selection.displaced.map((p) => p.name).join(", ")}; their scaffolded files stay yours`,
-						]
-					: []),
-				...selection.amended.map(
-					({ plugin, answers }) =>
-						`Change: ${plugin.label} (${Object.entries(answers)
-							.map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
-							.join(", ")})`,
-				),
-				`Edit: ${relative(cwd, current.config)}, package.json`,
-				...planLines(plan),
-				...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
-			].join("\n"),
-			"Plan",
+		const drop = droppedPackages(
+			cwd,
+			selection.displaced,
+			selection.project.plugins,
+			stage.dir,
 		);
-		if (selection.displaced.length > 0 && !options.yes) {
-			if (!tty) {
-				throw new SlotformError(
-					`Adding ${spec} replaces ${selection.displaced.map((p) => p.name).join(", ")}; pass --yes to replace without a terminal.`,
-					"CONFIRMATION_REQUIRED",
-				);
-			}
-			if (!(await confirm("Apply this change?"))) throw new CancelledError();
-		}
+		const scaffold = await planScaffold(
+			selection.project,
+			selection.added.map((c) => c.plugin.name),
+			{
+				drop,
+				previous: new Set(
+					(await current.graph.resolve(cliSlots.initScaffolds)).map(
+						(s) => s.target,
+					),
+				),
+				packagesDir: stage.dir,
+			},
+		);
+		return {
+			selection,
+			drop,
+			scaffold,
+			config: {
+				before,
+				content: formattedSource(cwd, current.config, edited, env),
+			},
+		};
+	} finally {
+		stage.remove();
+	}
+}
 
-		applyScaffold(change, plan);
-		change.write(current.config, source, before);
+export async function add(
+	spec: string,
+	configPath: string,
+	options: { yes: boolean; env: NodeJS.ProcessEnv },
+): Promise<void> {
+	const cwd = process.cwd();
+	const { env } = options;
+	assertUnlinked(cwd, env);
+	assertSettled(cwd);
+	const current = await loadProject({ configPath, cwd, env });
+	const pkg = packageOf(spec);
+	if (current.plugins.some((p) => p.package === pkg || p.name === spec)) {
+		log.info(`${spec} is already configured.`);
+		return;
+	}
+
+	log.info(`Reading ${pkg} in a temporary directory`);
+	const { selection, drop, scaffold, config } = await planAddition(
+		current,
+		pkg,
+	);
+	note(
+		[
+			`Add: ${selection.added.map((c) => `${c.plugin.label} (${c.plugin.package})`).join(", ")}`,
+			...(selection.displaced.length > 0
+				? [
+						`Replace: ${selection.displaced.map((p) => p.name).join(", ")}; their scaffolded files stay yours`,
+					]
+				: []),
+			...selection.amended.map(
+				({ plugin, answers }) =>
+					`Change: ${plugin.label} (${Object.entries(answers)
+						.map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+						.join(", ")})`,
+			),
+			`Edit: ${relative(cwd, current.config)}, package.json`,
+			...planLines(scaffold),
+			...(drop.length > 0 ? [`Uninstall: ${drop.join(", ")}`] : []),
+		].join("\n"),
+		"Plan",
+	);
+	await approveShown("Apply this change?", {
+		yes: options.yes,
+		unattended: `Adding ${spec} installs packages and changes the project; pass --yes to add without a terminal.`,
+	});
+
+	const change = Change.begin(cwd, `add ${spec}`);
+	try {
+		applyScaffold(change, scaffold);
+		change.write(current.config, config.content, config.before);
 		change.install(
 			installRoot(cwd, env),
 			[join(cwd, "package.json")],
@@ -153,8 +183,8 @@ export async function add(
 		);
 		change.generate(() => regenerateFresh(configPath, cwd, env));
 		change.commit();
-		outro(`Added ${selection.added.map((c) => c.plugin.label).join(", ")}`);
 	} catch (error) {
 		throw change.abandon(error, env);
 	}
+	outro(`Added ${selection.added.map((c) => c.plugin.label).join(", ")}`);
 }

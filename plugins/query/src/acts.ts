@@ -70,8 +70,9 @@ export function outcome(error: unknown): ActOutcome | undefined {
 	return outcomeOf(error)?.status;
 }
 
-/** Whether the outcome proves the write did not apply and may be sent again unchanged: never where nothing came back. */
+/** Whether the failure proves the write did not run and it is worth sending again unchanged: the server was out of reach, was limiting the caller or failed before it started. Never where it was sent and nothing came back. */
 export function retries(error: unknown): boolean {
+	if (error instanceof Unreached) return true;
 	const outcome = outcomeOf(error);
 	if (outcome?.status === "refused")
 		return outcome.refusal.reason === "limited";

@@ -1,7 +1,7 @@
 import { intro, log, outro } from "@clack/prompts";
 import { cliSlots } from "../lib/cli-slots.ts";
 import { completedGeneration } from "../lib/outputs.ts";
-import { confirm } from "../lib/prompt.ts";
+import { approveShown } from "../lib/prompt.ts";
 import type { DeployPlan, DeployTarget } from "../specs.ts";
 import { buildApp } from "./build.ts";
 
@@ -47,17 +47,11 @@ export async function deploy(options: DeployOptions): Promise<void> {
 	);
 	for (const step of ordered) log.info(`  then: ${step.name}`);
 
-	if (!options.yes) {
-		if (!process.stdin.isTTY) {
-			throw new Error(
-				"slotform deploy changes remote state: approve the plan above with --yes when no terminal can confirm it.",
-			);
-		}
-		if (!(await confirm(`Deploy to ${named}?`))) {
-			outro("Aborted.");
-			return;
-		}
-	}
+	await approveShown(`Deploy to ${named}?`, {
+		yes: options.yes,
+		unattended:
+			"slotform deploy changes remote state: approve the plan above with --yes when no terminal can confirm it.",
+	});
 
 	for (const step of ordered) {
 		log.step(`Deploying: ${step.name}`);

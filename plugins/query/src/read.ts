@@ -18,6 +18,7 @@ import type {
 	QueryFunction,
 	QueryFunctionContext,
 	QueryKey,
+	QueryMeta,
 	SkipToken,
 	UseInfiniteQueryOptions,
 	UseQueryOptions,
@@ -518,6 +519,17 @@ async function inTurns<T, R>(
 		Array.from({ length: Math.min(PAGE_REQUESTS, items.length) }, turn),
 	);
 	return results;
+}
+
+export function sameRows(
+	held: QueryMeta | undefined,
+	next: QueryMeta | undefined,
+): boolean {
+	return (
+		next?.rows !== undefined &&
+		next.rows === held?.rows &&
+		next.lifetime !== "observed"
+	);
 }
 
 /** A window read over a windowed query: `page` asks the rows at an offset, `waiting` while the read has no input yet, and `extra` carries the binding's declared meta and lifetime. */
