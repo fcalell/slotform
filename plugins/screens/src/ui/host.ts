@@ -1,4 +1,4 @@
-import { commands, page } from "@vitest/browser/context";
+import { commands, page } from "vitest/browser";
 
 declare module "vitest/internal/browser" {
 	interface BrowserCommands {
