@@ -26,7 +26,9 @@ export interface ValidationResult {
 
 export interface AppConfig {
 	name: string;
+	/** The production origins are `https://<domain>` and `https://app.<domain>`. */
 	domain: string;
+	/** Replaces the origins derived from `domain`. */
 	origins?: string[];
 }
 

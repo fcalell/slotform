@@ -38,7 +38,7 @@ function pluginFiles(options: PluginFilesOptions): Array<[string, string]> {
 		["src/index.ts", pluginIndexTemplate({ name, packageName, label })],
 		["src/worker/index.ts", pluginRuntimeTemplate({ name })],
 		["README.md", pluginReadmeTemplate({ name, packageName, label })],
-		[`guide/${name}.md`, pluginGuideTemplate({ name, packageName, label })],
+		[`guide/${name}.md`, pluginGuideTemplate({ packageName, label })],
 	];
 	if (!workspace) {
 		files.push(["pnpm-workspace.yaml", pnpmWorkspaceTemplate(null)]);
@@ -266,7 +266,7 @@ export default defineConfig({
 
 ## Guide
 
-\`guide/${name}.md\` is the page an app's agent opens; the plugin's \`guide\` entry names it, and \`slotform generate\` lists it in the app's \`.slotform/guide.md\`. Add a page for each task the plugin serves and an entry for each.
+\`guide/${name}.md\` is the page an app's agent opens; the plugin's \`guide\` entry names it, and \`slotform generate\` lists it in the app's \`.slotform/guide.md\`. It holds only what the types, the hover hints and the errors do not say: traps, outside limits and steps a person takes.
 
 ## Publishing
 
@@ -281,25 +281,14 @@ MIT
 }
 
 interface PluginGuideOptions {
-	name: string;
 	packageName: string;
 	label: string;
 }
 
 function pluginGuideTemplate(options: PluginGuideOptions): string {
-	const { name, packageName, label } = options;
+	const { packageName, label } = options;
 	return `# ${label}
 
-What \`${packageName}\` adds to an app, and the steps an agent follows to use it.
-
-## Configure
-
-\`\`\`ts
-import { ${toCamelCase(name)} } from "${packageName}";
-
-export default defineConfig({ plugins: [${toCamelCase(name)}()] });
-\`\`\`
-
-**Check:** \`slotform generate\` lists this page in \`.slotform/guide.md\`.
+What the types, the hover hints and the errors of \`${packageName}\` do not say: traps, outside limits and steps a person takes.
 `;
 }

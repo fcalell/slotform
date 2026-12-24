@@ -138,7 +138,7 @@ function refuseOtherDialect(
 		);
 	if (dialect === "postgresql" && read.fts.length > 0)
 		throw new Error(
-			`src/schema declares the full-text index ${read.fts.map((def) => `"${def.name}"`).join(", ")} with ftsTable(), which is SQLite's: on PostgreSQL index a tsvector (the db guide's \`postgres\` page).`,
+			`src/schema declares the full-text index ${read.fts.map((def) => `"${def.name}"`).join(", ")} with ftsTable(), which is SQLite's: on PostgreSQL index a tsvector.`,
 		);
 }
 

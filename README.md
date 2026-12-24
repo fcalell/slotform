@@ -65,14 +65,13 @@ Slotform is alpha. This table says what the in-repo showcase exercises and what 
 | Third-party plugins | Less exercised: supported by design, no known plugin outside this repo |
 | Installing from npm | Verify with the [registry smoke check](#after-publishing) |
 
-The Expo plugin generates native app infrastructure, not a component library. See [phone screens](plugins/expo/guide/add-a-phone-screen.md).
+The Expo plugin generates native app infrastructure, not a component library. See [the phone app](plugins/expo/guide/phone.md).
 
 ## Documentation
 
 - [`docs/product.md`](docs/product.md): what the framework is for.
 - [Roadmap](docs/roadmap.md): planned changes.
-- Each package's `README.md`: its install, guide pages and exports.
-- The guide pages, how to build on Slotform, in `packages/*/guide/` and `plugins/*/guide/`.
+- Each package's `README.md`, and the guide pages for building on it, in `packages/*/guide/` and `plugins/*/guide/`.
 
 ## Contributing
 
@@ -114,43 +113,11 @@ Slotform is pre-1.0. Only the latest published release of the `@slotform/*` pack
 
 [MIT](LICENSE)
 
-## Consumer version move
+## Moving a consumer
 
-How a consumer that pinned a Slotform commit (`github:fcalell/slotform#<sha>&path:/plugins/db`) or
-links a checkout (`link:../slotform/plugins/db`) moves to a published version once the registry
-holds it. The version rule it moves onto is in
-[publishing](#the-version-rule).
+`pnpm update "@slotform/*"` moves every Slotform package together, then `slotform generate` and the consumer's own check. The lockfile must hold one copy of each Slotform package.
 
-### Version move steps
-
-1. In the consumer's `package.json`, every `@slotform/*` spec in `dependencies` and
-   `devDependencies` becomes the caret of the release:
-
-   ```diff
-   -"@slotform/db": "github:fcalell/slotform#55a1add…&path:/plugins/db",
-   +"@slotform/db": "^0.1.0",
-   ```
-
-   Each required peer of the Slotform packages goes into `dependencies` too.
-
-2. In its `pnpm-workspace.yaml`, delete what only the git route needed and keep the third-party
-   verdicts:
-   - The `overrides` entries naming `@slotform/*`;
-   - `blockExoticSubdeps: false`;
-   - The `allowBuilds` keys of the form `"@slotform/<name>@git+https://github.com/fcalell/slotform.git": true`;
-   - `childConcurrency` and `networkConcurrency`, which only the git prepares needed.
-
-   Then add `minimumReleaseAgeExclude: ["@slotform/*"]` if it is not there.
-3. Run `pnpm install`.
-4. Check that the lockfile holds no `github.com/fcalell/slotform`, `github.com/fcalell/stack` or
-   `link:` entry and one copy of each Slotform package.
-5. Run `slotform generate`, then the consumer's `pnpm check`.
-
-### After the move
-
-`pnpm update "@slotform/*"` moves every Slotform package together. A review round that fixes Slotform
-runs `slotform link <checkout>` and `slotform unlink` when it ends, and the pin moves to the next
-version.
+To try a fix before it is published, run `slotform link <checkout>` in the consumer, and `slotform unlink` when done. A linked app refuses `slotform build`, and a linked state is never committed.
 
 ## Publishing
 
@@ -162,63 +129,16 @@ Every public package carries one version, and a release publishes all of them or
 
 ### Once per machine
 
-`npm login` as the account that owns the `@slotform` scope, with two-factor on; `pnpm` forwards
-npm's one-time-password prompt.
+`npm login` as the account that owns the `@slotform` scope, with two-factor on.
 
-### Steps
+### Release
 
-`pnpm release` (`scripts/release.ts`) is the whole release. It stops at the first step that fails
-or that it cannot decide, and running it again resumes from what the registry and origin actually
-hold, never from a version string.
+`pnpm release`, on `master` with a clean tree, is the whole release: it versions, proves the packages, publishes the proven files, verifies them on the registry, then tags and pushes. npm asks for the one-time password. It stops at the first step it cannot settle and says why. Run it again to resume: it reads what the registry and origin hold.
 
-1. **Preflight.** On `master` with a clean tree, `npm whoami` answers, and `git fetch` shows
-   origin's `master` contained in `HEAD` (it never pulls: a newer origin is settled by hand after
-   any unfinished release).
-2. **Resume or version.** With `.release/record.json` (an unfinished release on this machine) the
-   run resumes it, only at the revision it records and only for the same package set. Otherwise
-   `pnpm install --frozen-lockfile`, then, with changesets pending, `changeset version` (on `0.x` a changeset that declares `major` stops it: [the version rule](#the-version-rule)); the result
-   is committed as `chore: release v<version>`, and a change outside the manifests, changelogs,
-   changesets and lockfile stops it. The registry is then read for every public package at that
-   version: a lookup that fails stops the run, and a version that is already there, on some or all
-   packages, with no record of the artifacts it came from, stops it with the list. Any stop or
-   interruption before the proof is recorded resets the checkout to the revision it started from, so
-   a refused release leaves no local version commit.
-3. **Prove.** From the clean revision: `pnpm turbo run build`, `pnpm check`, then the release
-   check (`pnpm release:check --no-build --out .release/check`), which ends on the publish dry
-   run. The proven tarballs and their sha512 digests are recorded in `.release/` (ignored) with the
-   revision.
-4. **Reconcile.** Each package is missing, matching (the registry's integrity equals the recorded
-   digest), conflicting or unknown, and the local tarball must still match its digest. Anything
-   conflicting or unknown stops the run before it publishes or tags, naming each unresolved
-   artifact.
-5. **Publish** the missing ones, in dependency order, by `npm publish <recorded tarball>`, so the
-   registry receives exactly the proven bytes; npm prompts for the one-time password. A failure
-   part-way is resumed by running `pnpm release` again.
-6. **Verify and record.** Every package must now match its digest. The annotated tag
-   `v<version>` must be absent or on the release revision, locally and on origin, then
-   `git push --atomic origin <revision>:master refs/tags/v<version>` pushes only that revision and
-   tag, and `.release/` is removed.
-7. **Smoke.** It points at [After publishing](#after-publishing), which runs once the release is a
-   day old.
-
-The release check alone (`pnpm release:check [--out <new dir>]`) packs every public package,
-compares the archives with the exact public package set (every export target, the files each
-wildcard export and the `guide` and `templates` directories hold in the workspace, bin, license,
-no workspace or link range), then, from the packed CLI installed alone, inits each consumer
-(`static`, `static-review`: the static app with `screens` and neither `api` nor `query`, `external`: a `slotform plugin init` plugin packed and added from its tarball, `web`,
-`node`, with organizations, `native`), installs it frozen, generates, builds and type-checks it, reads its lockfile
-(every Slotform package once, from its tarball, none from the registry or a link, exactly the
-closure its plugins and the scaffolded presets require and nothing incidental), checks the guide
-index lists no missing page, and starts it: the static build's pages, the Node bundle copied out of
-the consumer, the worker under `wrangler dev` and the phone's Expo dev server (its Android manifest
-and bundle), each answering its paths. `static-review` then runs `slotform screens test --all`, which must execute at least one case. Each consumer then has a linked twin, the same sources
-linked to this checkout with `slotform link`, which generates and type-checks (a linked app
-refuses `slotform build`), and whose generated files must match the packed consumer's. A twin with a started server then runs on its dev servers (`slotform dev` on ports 8824 and 8825, or `expo start`), and each path the packed start probed must answer with the same status and the same shape (the keys and kinds of a JSON answer, or HTML or text). `--only <consumers>`
-diagnoses and certifies nothing.
+`pnpm release:check` alone proves the packages in real consumers without publishing. `--only <consumers>` is for diagnosis and proves nothing.
 
 ### After publishing
 
 Once the release is a day old (pnpm refuses a version younger than its `minimumReleaseAge`, 1440
-minutes), from an empty directory, follow the [README](#quick-start)'s route: `pnpm add -D @slotform/cli`,
-then `pnpm exec slotform init my-app`, which must install, generate and finish. A bad release is never
-unpublished; the next patch fixes it.
+minutes), follow the [quick start](#quick-start) from an empty directory. It must install, generate and
+finish. A bad release is never unpublished; the next patch fixes it.

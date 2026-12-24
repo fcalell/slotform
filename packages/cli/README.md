@@ -1,35 +1,19 @@
 # @slotform/cli
 
-Plugin-driven CLI and configuration system for the `slotform` framework. Provides `defineConfig()`, `plugin()`, the slot graph engine, codegen, and the `slotform` binary that scaffolds projects, manages plugins, generates code, and orchestrates dev, build and deploy.
-
-**Binary:** `slotform`
+The `slotform` command and the plugin system under it. It creates an app, adds and removes plugins, generates the files in `.slotform/`, and runs dev, build and deploy.
 
 ## Install
 
 ```bash
 pnpm add -D @slotform/cli
+pnpm exec slotform init my-app
 ```
+
+`slotform --help` lists the commands, those of the app's plugins included. The subpaths are the `exports` of `package.json`, each documented in its types.
 
 ## Guide
 
-How to build an app on Slotform lives in `guide/`, and each plugin ships its own pages beside it. The CLI's pages are [`provided.md`](./guide/provided.md), [`config.md`](./guide/config.md), [`commands.md`](./guide/commands.md) and [`shortfall.md`](./guide/shortfall.md).
-
-## Exports
-
-| Subpath | Purpose |
-|---------|---------|
-| `@slotform/cli` | `defineConfig()`, `plugin()`, `slot`, `callback()`, `getPlugin()`, `slotformSpec()`, `SlotformConfig`, `AppConfig`, `PluginConfig`, `ContributionCtx`, `CommandContext`, `CommandDefinition`, `Slot`, `Contribution` |
-| `@slotform/cli/cli-slots` | `cliSlots`, the CLI-owned lifecycle slots (`artifactFiles`, `devProcesses`, `buildSteps`, …), and `emitArtifact` |
-| `@slotform/cli/slots` | `slot.*` builders and the `Slot`, `Contribution`, `ContributionCtx` types (also on the main entry) |
-| `@slotform/cli/graph` | `buildGraph(plugins, ctxFactory)`, the low-level graph engine |
-| `@slotform/cli/css` | CSS escape and validation primitives: `cssString`, `cssUrl`, `cssIdent`, `isCssIdent`, `cssVarName`, `cssTokenValue`, `cssSupportsExpression`, `isCssSupportsExpression`. The shared render boundary both UI plugins wrap with their own label |
-| `@slotform/cli/specs` | Spec types: `GeneratedFile`, `ProcessSpec`, `WatcherSpec`, `BuildStep`, `DeployStep`, `DeployTarget`, `DeployCheck`, `DeployPlan`, `PromptSpec`, `DevSetupTask` |
-| `@slotform/cli/ast` | TS, TOML and HTML spec types, their printers, `literalToProps` and `dedupeImports` |
-| `@slotform/cli/project` | `resolveProject()`: the configured plugins in order, their requirements and versions checked, and the graph built with the CLI's own contributions |
-| `@slotform/cli/outputs` | The generated files as one completed generation: `completedGeneration()` and `generationSettled()` for whatever reads them, `writeOutput()` and `writeOutputGroup()` for a watcher that replaces some of them |
-| `@slotform/cli/runtime` | `RuntimePlugin<TName, TDeps, TProvides, TRoutes>` |
-| `@slotform/cli/errors` | `SlotformError` and its subclasses: `ConfigLoadError`, `ProjectError`, `CancelledError`, `StepFailedError`, `MissingPluginError` |
-| `@slotform/cli/compiled-source` | Internal: the React Compiler source filter the `react` and `expo` plugins share |
+[The project](./guide/project.md): the config, a fresh clone, updates, and what to do when something in Slotform is missing or broken.
 
 ## License
 

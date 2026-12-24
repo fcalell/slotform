@@ -1,8 +1,6 @@
 # @slotform/node
 
-A long-running Node server target for `slotform`, the alternative to
-`@slotform/cloudflare`. One process serves the API worker, the built web client and the
-consumer's background services.
+Runs a Slotform app as one long-running Node process: the API, the built web client, WebSocket channels and your background services. It is the alternative to `@slotform/cloudflare`.
 
 ## Install
 
@@ -10,8 +8,12 @@ consumer's background services.
 slotform add node
 ```
 
+It needs `api()` beside it. The subpaths are the `exports` of `package.json`, each documented in its types.
+
 ## Guide
 
-Using the target in an app lives in `guide/`, indexed into a consumer's `.slotform/guide.md`:
-[`server.md`](./guide/server.md), [`bundle.md`](./guide/bundle.md), [`services.md`](./guide/services.md), [`channels.md`](./guide/channels.md) and
-[`live.md`](./guide/live.md).
+[The Node server](./guide/server.md): production, the bundle, services and sockets.
+
+## License
+
+MIT

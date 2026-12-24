@@ -17,34 +17,9 @@ export const query = plugin("query", {
 
 	guide: [
 		{
-			page: "reads",
+			page: "queries",
 			trigger:
-				"Drawing a query on a screen: `.read`, `.select`, `select`, `Datum`, or which frame holds a read",
-		},
-		{
-			page: "pages-and-streams",
-			trigger:
-				'Showing a paginated procedure\'s list (scrolled, windowed over a total, or behind "Show more"), or streaming a reply into a `Thread`',
-		},
-		{
-			page: "preload",
-			trigger:
-				"A route should warm its reads before its screen mounts: `preload` from a `loader`",
-		},
-		{
-			page: "acts",
-			trigger:
-				"Running a mutation from an act's `onAct`, drawing its failure with `refusal`, or saving a field as it changes (`useDraft`, `useAttempt`)",
-		},
-		{
-			page: "abilities",
-			trigger:
-				"Gating a control or an act on what the caller may do: `ability` or `useAbility`",
-		},
-		{
-			page: "provider",
-			trigger:
-				"Wrapping an app in `QueryProvider`, writing `src/app/submission-status.ts`, or passing `listen`",
+				"Reading or writing through `api` on a screen, gating a control with an ability, or an outcome that stays unknown",
 		},
 	],
 

@@ -7,22 +7,9 @@ export const GUIDE_PATH = `${GENERATED_DIR}/guide.md`;
 
 export const cliGuide: readonly { page: string; trigger: string }[] = [
 	{
-		page: "provided",
-		trigger: "Shaping, scoping or estimating a feature",
-	},
-	{
-		page: "config",
-		trigger: "Adding a plugin or changing an option in `slotform.config.ts`",
-	},
-	{
-		page: "commands",
+		page: "project",
 		trigger:
-			"Running a `slotform` command, or deciding which one a change needs",
-	},
-	{
-		page: "shortfall",
-		trigger:
-			"A part the app needs that Slotform lacks: a component, variant, token, option or procedure feature",
+			"Setting up a clone, updating or linking Slotform, or finding something in Slotform missing or broken",
 	},
 ];
 

@@ -260,46 +260,13 @@ export const db = plugin("db", {
 
 	guide: [
 		{
-			page: "change-a-table",
-			trigger: "Adding a table or changing a column",
+			page: "database",
+			trigger:
+				"Changing `src/schema/`, a migration, the seed or a search, or running on PostgreSQL",
 		},
 		{
 			page: "destructive-change",
 			trigger: "Dropping or renaming a table, a column or a view",
-		},
-		{
-			page: "schema",
-			trigger:
-				"Writing `src/schema/index.ts`, importing any Drizzle piece, or querying through `context.db`",
-		},
-		{
-			page: "fts",
-			trigger:
-				"Searching text: a search box, a `match` query, or declaring a full-text index",
-		},
-		{
-			page: "seed",
-			trigger:
-				"Writing `src/schema/seed.ts`, the rows every database starts with",
-		},
-		{
-			page: "commands",
-			trigger:
-				"Running a `slotform db` command, or a migration, a local database or a deploy step misbehaves",
-		},
-		{
-			page: "migration-safety",
-			trigger:
-				"`slotform db check` or a deploy refuses a migration, or `slotform db generate` asks about a drop",
-		},
-		{
-			page: "postgres",
-			trigger:
-				"Running on PostgreSQL: its roles, row-level security, connections, provisioning, or a boot that refuses the database",
-		},
-		{
-			page: "config",
-			trigger: "Setting `db()` options, or creating the D1 database",
 		},
 	],
 

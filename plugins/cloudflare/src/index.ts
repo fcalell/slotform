@@ -219,11 +219,10 @@ export const cloudflare = plugin("cloudflare", {
 
 	guide: [
 		{
-			page: "wrangler",
+			page: "deploy",
 			trigger:
-				"Editing the root `wrangler.toml` or `.dev.vars`, adding a binding or route, or typing `Env`",
+				"Deploying to Cloudflare, or editing the root `wrangler.toml` or `.dev.vars`",
 		},
-		{ page: "deploy", trigger: "Deploying the app to Cloudflare" },
 	],
 
 	slots: {

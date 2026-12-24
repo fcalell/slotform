@@ -1,7 +1,6 @@
 # @slotform/auth
 
-Authentication for `slotform`: Better Auth with email codes and magic links, OAuth (Apple, Google),
-passkeys, organizations with roles, tenancy scopes and record abilities, on either deploy target.
+Sign-in for a Slotform app, on Better Auth: email codes and links, Google, Apple, passkeys, organizations with roles, scopes, device keys and MCP connections.
 
 ## Install
 
@@ -9,16 +8,11 @@ passkeys, organizations with roles, tenancy scopes and record abilities, on eith
 slotform add auth
 ```
 
+It needs `api()` and `db()` beside it. The subpaths are the `exports` of `package.json`, each documented in its types.
+
 ## Guide
 
-Using auth in an app lives in `guide/`, indexed into a consumer's `.slotform/guide.md`:
-[`config.md`](./guide/config.md), [`callbacks.md`](./guide/callbacks.md),
-[`sign-in.md`](./guide/sign-in.md), [`mcp-oauth.md`](./guide/mcp-oauth.md),
-[`devices.md`](./guide/devices.md),
-[`organizations.md`](./guide/organizations.md),
-[`scopes.md`](./guide/scopes.md), [`abilities.md`](./guide/abilities.md),
-and the recipes [`add-a-role.md`](./guide/add-a-role.md) and
-[`protect-by-scope.md`](./guide/protect-by-scope.md).
+[Auth](./guide/auth.md): security consequences, the pages the app builds, and the traps.
 
 ## License
 

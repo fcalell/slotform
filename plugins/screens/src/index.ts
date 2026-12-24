@@ -231,27 +231,7 @@ export const screens = plugin("screens", {
 		{
 			page: "screens",
 			trigger:
-				"Designing or changing a web screen, or checking its data, loading, error, empty and not-found states before calling it done (`slotform screens dev`)",
-		},
-		{
-			page: "fixtures",
-			trigger:
-				"Writing or changing `src/app/fixtures.ts`, or a story fails on an unanswered call, a missing param or an error in the data state",
-		},
-		{
-			page: "test-run",
-			trigger:
-				"Running `slotform screens test`, choosing its flags, or fixing a story it fails",
-		},
-		{
-			page: "shots",
-			trigger:
-				"Saving shots for a critic, opening a popup in a run, or shooting or driving a live app (`slotform screens shoot`, `slotform screens drive`)",
-		},
-		{
-			page: "seeded-server",
-			trigger:
-				"A screen needs what the real server makes of its data or acts: running `slotform screens serve` or writing `src/app/seed.ts`",
+				"Drawing, testing or shooting a screen with `slotform screens`, or writing its fixtures, plays or seed",
 		},
 	],
 

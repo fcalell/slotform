@@ -65,17 +65,23 @@ type Can<TStatements extends DefaultStatements> = {
 }[keyof TStatements & string];
 
 interface BaseOptions<TEntity extends string = string> {
+	/** Who may call it from outside: the app's client, MCP or both. Left out, only the server's own code can. */
 	expose?: Exposure;
 	summary?: string;
+	/** Limits calls by the caller's address, or by the input's `email` field. Cloudflare only: with no limiter bound, a call fails outside dev. */
 	rateLimit?: RateLimitKind | readonly RateLimitKind[];
 	paginated?: boolean | "window";
 	maxLimit?: number;
 	sort?: readonly [string, ...string[]];
+	/** The entities a query reads: a mutation that writes one of them refreshes it. */
 	reads?: readonly TEntity[];
+	/** The entities a mutation writes. */
 	writes?: readonly TEntity[];
+	/** For an entity in `reads` or `writes`, the input field that holds the id of the one record the call names: a change then refreshes only that record's reads and the reads of the whole entity. */
 	records?: Partial<Record<TEntity, string>>;
 	/** A mutation's required input field carrying the revision of its one `records` target that the caller read, an opaque string: the handler writes only while the target still has it, and answers `committed(result, revision)` with the one that write returned. */
 	revisionField?: string;
+	/** The mutation may be sent again unchanged with the same effect. Nothing else is retried. */
 	repeatable?: true;
 	/** A query that reviews a selection: the dotted name of the mutation of the same scope that acts on it. Its input is the filter, its handler answers every member that mutation may act on, and the caller reads their count and the snapshot a `QuerySelection` carries. */
 	selects?: string;

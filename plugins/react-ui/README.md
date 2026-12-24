@@ -1,8 +1,6 @@
 # @slotform/react-ui
 
-The web half of the Slotform design system: the CLI plugin that renders `@slotform/ui-core`'s
-contract into `.slotform/app.css` on Tailwind v4, loads the fonts, sets the mode before first paint,
-and mounts the words.
+The web half of the Slotform design system: the CLI plugin that writes the app's stylesheet on Tailwind v4, loads the fonts and sets the mode before the first paint, with the React components.
 
 ## Install
 
@@ -10,9 +8,7 @@ and mounts the words.
 slotform add react-ui
 ```
 
-Peer dependencies: `react` and `react-dom` `^19.2.0`. The config needs `vite()` and `react()`
-beside it. `tailwindcss` and `@tailwindcss/vite` are optional peers that `reactUi()` writes into the
-app.
+The config needs `vite()` and `react()` beside it. The plugin adds Tailwind to the app itself.
 
 ```ts
 // slotform.config.ts
@@ -27,16 +23,11 @@ export default defineConfig({
 });
 ```
 
+Each component has its own subpath under `@slotform/react-ui/components/`, documented in its types.
+
 ## Guide
 
-How to build on the plugin lives in `guide/`, indexed into a consumer's `.slotform/guide.md`:
-[`rules.md`](./guide/rules.md), what every web `.tsx` follows;
-[`reference.md`](./guide/reference.md), the components' subpaths, the options and the modes;
-[`density.md`](./guide/density.md), density and the page container; a page per component or group of
-components, what each takes (starting from [`shell.md`](./guide/shell.md) and [`pane.md`](./guide/pane.md));
-[`canvas.md`](./guide/canvas.md) and its pages, a graph of nodes and edges; and
-[`audio.md`](./guide/audio.md), the player. The full list, with when to open each page, is the plugin's
-`guide` in `src/index.ts`. The screen recipe and the design standard are ui-core's pages.
+[Web traps](./guide/web.md): what the types do not say. Accessibility, acts, forms and reads are in [`@slotform/ui-core`](../../packages/ui-core/README.md#guide).
 
 ## License
 

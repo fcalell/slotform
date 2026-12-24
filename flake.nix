@@ -77,7 +77,7 @@
         };
         sdk = "${android.androidsdk}/libexec/android-sdk";
 
-        # The phone render harness (plugins/expo/guide/phone-render.md). The system image is
+        # The phone render harness (plugins/expo/guide/emulator.md). The system image is
         # x86_64 and runs on KVM, so the shell exists on x86_64 Linux only.
         phone = pkgs.mkShell {
           inputsFrom = [ default ];

@@ -543,36 +543,7 @@ export const api = plugin("api", {
 		{
 			page: "operations",
 			trigger:
-				"Adding or changing an endpoint the app calls: `query()` and `mutation()` options, input, output, middleware, refusals, policy or outcomes",
-		},
-		{
-			page: "middleware",
-			trigger:
-				"Guarding every request, or adding a raw route outside the RPC tree (an upload, a webhook)",
-		},
-		{
-			page: "mcp",
-			trigger:
-				"Letting an MCP client call operations, over OAuth or as an identity the app established (`worker.mcp`, an agent on its own socket): `src/worker/mcp.ts`, or `defineMcp`",
-		},
-		{
-			page: "background",
-			trigger: "Running work outside a request: a queue message or a cron",
-		},
-		{
-			page: "client",
-			trigger:
-				"Calling the API from the app: the typed client, queries, drawing a not-found state or cache invalidation",
-		},
-		{
-			page: "config",
-			trigger:
-				"Changing `api()`'s options, or adding an env var the worker code reads",
-		},
-		{
-			page: "utilities",
-			trigger:
-				"Paginating a list query (cursor or window), sorting it, acting on a selection of its query, or turning a name into a slug",
+				"Writing or changing an operation, a raw route, a queue or cron job, or what an MCP client may call",
 		},
 	],
 

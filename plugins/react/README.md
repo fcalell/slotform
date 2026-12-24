@@ -1,8 +1,6 @@
 # @slotform/react
 
-React framework plugin for the `slotform` framework: React on Vite with the React Compiler, TanStack Router file-based routing with typed routes, the app bootstrap, the providers module, and the HTML shell with its `<head>` metadata. Design-system components live in a UI plugin.
-
-**Stack:** React 19 + `@vitejs/plugin-react` + `babel-plugin-react-compiler` on `@rolldown/plugin-babel` + TanStack Router (`@tanstack/react-router`, `@tanstack/router-plugin`)
+The web app of a Slotform project: React on Vite with the React Compiler, routes from files, and the generated HTML page. Components are in `@slotform/react-ui`.
 
 ## Install
 
@@ -10,14 +8,11 @@ React framework plugin for the `slotform` framework: React on Vite with the Reac
 slotform add react
 ```
 
-The consumer declares `react`, `react-dom`, `@types/react` and `@types/react-dom` (`slotform init` writes them), `@tanstack/react-router` (the plugin's `dependencies`; `query` adds `@tanstack/react-query`), and `@vitejs/plugin-react`, `@tanstack/router-plugin`, `@tanstack/router-generator` (an optional peer of the plugin, which `slotform generate` writes the route tree with), `@rolldown/plugin-babel`, `@babel/core` and `babel-plugin-react-compiler` (its `devDependencies`), since the generated vite config imports them and the React Compiler preset resolves the compiler from the consumer.
+It needs `vite()` beside it.
 
 ## Guide
 
-Building the web app lives in `guide/`, indexed into a consumer's `.slotform/guide.md`:
-[`web-app.md`](./guide/web-app.md), the `react()` and `vite()` options, the dev server and its
-API proxy, and the files the app owns; [`routes.md`](./guide/routes.md), the file-route
-conventions and typed routes; and [`add-a-route.md`](./guide/add-a-route.md), the recipe.
+[The web app](./guide/web-app.md): the traps.
 
 ## License
 

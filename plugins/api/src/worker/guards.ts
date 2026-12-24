@@ -31,6 +31,7 @@ export function refused(
 	return Response.json({ json: outcome }, { status });
 }
 
+/** Whether the request comes from a page of a site the app does not list. A raw route that changes state calls it first and answers 403. */
 export function isForbiddenOrigin(c: Context): boolean {
 	const origin = c.req.header("origin");
 	if (!origin) return false;

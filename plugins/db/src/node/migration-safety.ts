@@ -59,7 +59,7 @@ export function formatUnsafeRollout(
 		"The pending migrations add a shape and drop another in one deploy, while the worker now live still serves and may use what they drop:",
 		...[...added, ...dropped].map((line) => `  - ${line}`),
 		"",
-		"Deploy what they add first, with the code that writes both; drop the old shape in a later deploy, once no live code uses it (the guide's `destructive-change` page).",
+		"Deploy what they add first, with the code that writes both; drop the old shape in a later deploy, once no live code uses it (guide/destructive-change.md of @slotform/db).",
 	].join("\n");
 }
 

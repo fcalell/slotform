@@ -234,27 +234,7 @@ export const node = plugin("node", {
 		{
 			page: "server",
 			trigger:
-				"Running the app as a Node server: `node()` options, a further listener and the Host rule, sqlite, env vars, dev or production",
-		},
-		{
-			page: "services",
-			trigger:
-				"Adding a background service or a raw HTTP mount to the Node server",
-		},
-		{
-			page: "channels",
-			trigger:
-				"Adding a WebSocket channel to the Node server, subscribing to one from the app, or deciding who a channel or a mount lets in",
-		},
-		{
-			page: "bundle",
-			trigger:
-				"Shipping the Node server as a directory (`dist/server/`), or writing a worker thread, a directory of modules or a `src/bin/` tool the bundle must carry",
-		},
-		{
-			page: "live",
-			trigger:
-				"Drawing a WebSocket channel's data on a screen: a channel read held by a frame",
+				"Running or shipping the Node server, or adding a service, a WebSocket channel, a mounted route or a worker thread",
 		},
 	],
 

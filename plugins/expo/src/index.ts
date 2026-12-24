@@ -332,45 +332,15 @@ export const expo = plugin("expo", {
 	gitignore: [".expo", "ios", "android"],
 
 	guide: [
-		{ page: "add-a-phone-screen", trigger: "Adding a screen to the phone app" },
 		{
-			page: "routes",
+			page: "phone",
 			trigger:
-				"Writing a route file under `src/app`, the root layout, or navigating on the phone",
+				"Working on the phone app: its server, sign-in, native modules, builds or the update wall",
 		},
 		{
-			page: "options",
+			page: "emulator",
 			trigger:
-				"Changing `expo()` options, adding a native module, or touching `app.config.ts`, `metro.config.js` or `babel.config.cjs`",
-		},
-		{
-			page: "builds",
-			trigger:
-				"Running the phone app, editing `eas.json`, or building or updating it with EAS",
-		},
-		{
-			page: "phone-render",
-			trigger:
-				"Rendering the phone app on an emulator to judge a screen, or rebuilding it after a native change",
-		},
-		{
-			page: "phone-capture",
-			trigger:
-				"Capturing, measuring or holding a phone screen's states on the emulator",
-		},
-		{
-			page: "api-client",
-			trigger:
-				"Calling the API from the phone, switching its server, or editing `src/lib/api.ts` or `EXPO_PUBLIC_API_URL`",
-		},
-		{
-			page: "native-auth",
-			trigger: "Signing in on the phone, or editing `src/lib/auth.ts`",
-		},
-		{
-			page: "version-gate",
-			trigger:
-				"Shipping an API change that old phone builds cannot handle (`api({ minNativeBuild })`), or the update wall",
+				"Running the phone app on an Android emulator to look at a screen",
 		},
 	],
 

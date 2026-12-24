@@ -270,50 +270,9 @@ export const auth = plugin("auth", {
 
 	guide: [
 		{
-			page: "config",
+			page: "auth",
 			trigger:
-				"Configuring auth: `auth()` options, its env vars, or the auth tables `src/schema/index.ts` re-exports",
-		},
-		{
-			page: "callbacks",
-			trigger:
-				"Writing `src/worker/plugins/auth.ts`: sending codes, magic links or invitations, account deletion, or a sign-in flow of your own",
-		},
-		{
-			page: "sign-in",
-			trigger:
-				"Adding OAuth, passkeys or magic links, or calling auth from the web or native client",
-		},
-		{
-			page: "mcp-oauth",
-			trigger:
-				"Letting an MCP client connect (`mcp: true`), verifying its access token, or listing and revoking the clients a member connected",
-		},
-		{
-			page: "devices",
-			trigger:
-				"Letting a machine with no browser (an agent daemon, a sync client) call the API, `/ws` or a service route as a member (`devices: true`)",
-		},
-		{
-			page: "organizations",
-			trigger:
-				"Working with organizations, members, invitations, roles or organization slugs",
-		},
-		{
-			page: "scopes",
-			trigger:
-				"Declaring a tenancy tier below the organization (`defineScope`)",
-		},
-		{
-			page: "abilities",
-			trigger:
-				"Gating access by a record's own data (an owner column, a per-record role)",
-		},
-		{ page: "add-a-role", trigger: "Adding a role or a permission" },
-		{
-			page: "protect-by-scope",
-			trigger:
-				"Restricting a procedure to the members of an organization or a scope",
+				"Changing sign-in, accounts, organizations, scopes, roles, device keys or MCP connections, or writing `src/worker/plugins/auth.ts`",
 		},
 	],
 

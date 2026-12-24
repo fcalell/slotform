@@ -1,62 +1,27 @@
-# Make a destructive change
+# A destructive change
 
-Dropping or renaming a table, a column or a view must never meet code that still reads or writes
-the old shape. On a rolling deploy (a Worker, or several servers) the old and new code run
-together for a while, and a rollback brings the old code back: that path takes four releases. On
-a single server that stops for the change, one offline release does it. Page for the why:
-[migration safety](./migration-safety.md).
+Dropping or renaming a table, a column or a view. A rename is a drop too: the old name is gone.
 
-## Rolling deploy
+During a deploy the old and the new code run together, and a rollback brings the old code back. So the change
+takes four releases, each deployed before the next is written.
 
-### 1. Expand
+1. **Expand.** Add the new shape beside the old one, nullable. Write both, and keep reading the old. Do not copy
+   the data yet: the code still live writes only the old shape, and a copy would miss those rows.
+2. **Copy and switch.** Wait until release 1 is the only code running and no rollback goes behind it. Copy the
+   data in a custom migration (`slotform db generate --custom --name backfill_title`), read the new shape, and keep
+   writing both.
 
-Add the new shape beside the old in `src/schema/index.ts` (for a rename, the new column,
-nullable) and run `slotform db generate`. Do not backfill yet: the code still live during this
-deploy writes only the old shape, and anything it writes after a backfill would be lost.
+   ```sql
+   UPDATE projects SET title = name WHERE title IS NOT name;
+   ```
 
-Change the code to write both shapes and keep reading the old one, which stays authoritative.
-Pages: [schema](./schema.md), [commands](./commands.md).
+   After the deploy, check that no row still differs.
+3. **Stop writing the old shape.** It stays in the schema, so first make it nullable or give it a default: a
+   new row no longer fills it.
+4. **Drop it.** Remove it from the schema, run `slotform db generate`, and approve the drop.
 
-**Check:** `slotform db check` passes and `pnpm check` passes; commit and deploy.
+## One server that can stop
 
-### 2. Backfill and switch reads
-
-Once the expand release is the only code running, and no rollback would bring back code that
-writes only the old shape, run `slotform db generate --custom --name backfill_<field>` and fill it
-with the copy:
-
-```sql
-UPDATE `projects` SET `title` = `name` WHERE `title` IS NOT `name`;
-```
-
-Change the code to read the new shape and keep writing both.
-
-**Check:** `slotform db check` passes; after the deploy,
-`SELECT count(*) FROM projects WHERE title IS NOT name` returns 0.
-
-### 3. Stop writing the old shape
-
-Once release 2 is the only code running and no rollback candidate reads the old shape, remove the
-old shape from the code (the schema keeps it).
-
-**Check:** `pnpm check` passes; commit and deploy.
-
-### 4. Contract
-
-Remove the old shape from the schema and run `slotform db generate`. It lists what the migration
-drops and asks before writing it; approve it only now.
-
-**Check:** `slotform db check` passes; commit and deploy.
-
-A `slotform deploy` on d1 refuses pending migrations that add one shape and drop another together: the worker
-now live serves until the new one is up, and no release between them moved it off the old shape.
-
-## Offline on one server
-
-A node app whose only server stops for the change (the boot runner applies migrations before the
-server admits work) can do it in one release: stop the server, copy the database file, ship one
-migration that adds the new shape, copies the data and drops the old shape (`generate` reviews the
-drop),
-check the copy, and start the new release. If the migration fails, the runner leaves the database
-as it was; if the release itself must be undone, the copy is the recovery, since the old code
+A Node app with one server and a SQLite file can do it in one release: stop the server, copy the database file,
+ship one migration that adds, copies and drops, then start. The copy is the only way back, since the old code
 cannot read the new shape.
