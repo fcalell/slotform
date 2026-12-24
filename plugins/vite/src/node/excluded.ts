@@ -96,7 +96,7 @@ function exportOf(dir: string, specifier: string): string | undefined {
 export function excludedImports(
 	excluded: readonly string[],
 	root: string,
-	skip: ReadonlySet<string> = new Set(),
+	deduped: ReadonlySet<string> = new Set(),
 ): string[] {
 	const found = new Set<string>();
 	const isExcluded = (specifier: string): boolean =>
@@ -127,8 +127,11 @@ export function excludedImports(
 				if (specifier.startsWith("node:") || BUILTINS.has(specifier)) continue;
 				if (specifier.startsWith("virtual:")) continue;
 				const owner = packageOf(specifier);
-				if (owner !== own && (isExcluded(specifier) || skip.has(owner)))
+				if (owner !== own && isExcluded(specifier)) continue;
+				if (owner !== own && deduped.has(owner)) {
+					if (findPackage(owner, root)) found.add(specifier);
 					continue;
+				}
 				const ownerDir = owner === own ? at : findPackage(owner, at);
 				if (!ownerDir) continue;
 				const next = owner === own ? chain : [...chain, own];
