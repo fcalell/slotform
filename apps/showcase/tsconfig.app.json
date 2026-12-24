@@ -2,6 +2,11 @@
 	"extends": "@slotform/typescript-config/web-vite.json",
 	"compilerOptions": {
 		"types": ["node"],
+		// The showcase reads the screens package from source, whose browser module has
+		// its types from here.
+		"paths": {
+			"vitest/browser": ["./node_modules/@vitest/browser/context.d.ts"]
+		},
 		"noEmit": true,
 		"declaration": false,
 		"declarationMap": false,
