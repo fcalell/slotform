@@ -57,7 +57,6 @@ export type AuthorityLoss =
 			readonly kind: "grant";
 			readonly grantRevision: string;
 			readonly userId: string;
-			readonly organizationId: string;
 	  }
 	| {
 			readonly kind: "membership";

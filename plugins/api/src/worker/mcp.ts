@@ -307,7 +307,7 @@ export async function serveMcp(
 		extra: {
 			context: {
 				...caller.base,
-				...(caller.tenancy === undefined ? {} : { tenancy: caller.tenancy }),
+				...(caller.tenancy ? { tenancy: caller.tenancy } : {}),
 				credential: delegated(caller.identity, listenerName(caller.env)),
 				reqHeaders,
 				httpRequest: new Request(request.url, {
@@ -330,7 +330,7 @@ export async function serveMcp(
 
 interface VerifiedCaller {
 	user: unknown;
-	session: { expiresAt: Date; activeOrganizationId: string };
+	session: { expiresAt: Date; activeOrganizationId: string | null };
 	grant: { clientId: string; scopes: string[] };
 	tenancy: unknown;
 }

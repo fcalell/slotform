@@ -54,6 +54,7 @@ import {
 import {
 	createOAuth,
 	type GrantAdapter,
+	type GrantOrganizations,
 	mcpPlugins,
 	type OAuth,
 } from "./oauth.ts";
@@ -284,6 +285,16 @@ function organizationRoles(options: AuthRuntimeInput): Record<string, unknown> {
 		: defaultOrgRoles;
 }
 
+const grantOrganizations = (
+	options: AuthRuntimeInput,
+): GrantOrganizations | null =>
+	options.organization
+		? {
+				roles: organizationRoles(options),
+				membership: consumerMembership(options.scopes),
+			}
+		: null;
+
 function buildAuth(
 	env: Record<string, unknown>,
 	db: object,
@@ -297,8 +308,7 @@ function buildAuth(
 		? mcpPlugins({
 				appUrl: appUrlOf(env, options.appUrlVar),
 				store: read,
-				roles: organizationRoles(options),
-				membership: consumerMembership(options.scopes),
+				organizations: grantOrganizations(options),
 				context: () => {
 					if (!authContext) throw new Error("auth: auth is not built");
 					return authContext;
@@ -866,8 +876,7 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 									typeof createOAuth
 								>[0]["auth"],
 								store: read,
-								roles,
-								membership,
+								organizations: grantOrganizations(options),
 								appUrl: appUrlOf(e, options.appUrlVar),
 								limiter: agentLimiter,
 							}),

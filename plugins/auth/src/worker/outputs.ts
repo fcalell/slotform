@@ -145,7 +145,7 @@ export const OAUTH_GRANT = z.object({
 	id: z.string(),
 	name: z.string(),
 	uri: z.string().nullable(),
-	organizationId: z.string(),
+	organizationId: z.string().nullable(),
 	scopes: z.array(z.string()),
 	createdAt: z.date(),
 });

@@ -76,74 +76,68 @@ const passkeyObjectSchema = z.object({
 		.optional(),
 });
 
-export const authOptionsSchema = z
-	.object({
-		cookies: z
-			.object({
-				prefix: z
-					.string()
-					.regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/, {
-						message:
-							"a cookie name: letters, digits and !#$%&'*+-.^_`|~, without spaces",
-					})
-					.optional(),
-				domain: z.string().optional(),
-			})
-			.optional(),
-		session: z
-			.object({
-				expiresIn: z
-					.number()
-					.positive({
-						error: "auth: session.expiresIn must be a positive number",
-					})
-					.optional(),
-				updateAge: z.number().optional(),
-				freshAge: z
-					.number()
-					.nonnegative({
-						error: "auth: session.freshAge must be zero or a positive number",
-					})
-					.optional(),
-			})
-			.optional(),
-		user: z
-			.object({
-				deleteUser: z.boolean().optional(),
-			})
-			.optional(),
-		organization: z.union([z.boolean(), organizationObjectSchema]).optional(),
-		emailOtp: z.boolean().default(true),
-		magicLink: z.boolean().default(false),
-		socialProviders: z
-			.object({
-				google: z.union([z.boolean(), socialProviderConfigSchema]).optional(),
-				apple: z.union([z.boolean(), appleProviderConfigSchema]).optional(),
-			})
-			.optional(),
-		expo: z
-			.union([z.boolean(), z.object({ scheme: z.string().min(1) })])
-			.optional(),
-		passkey: z.union([z.literal(false), passkeyObjectSchema]).default(false),
-		mcp: z.boolean().default(false),
-		devices: z.boolean().default(false),
-		signUp: z.enum(["open", "closed"]).default("open"),
-		ownerVar: z.string().default("AUTH_OWNER_EMAIL"),
-		secretVar: z.string().default("AUTH_SECRET"),
-		appUrlVar: z.string().default("APP_URL"),
-		rateLimiter: z
-			.object({
-				ip: rateLimiterSchema(RATE_LIMITER_DEFAULTS.ip),
-				email: rateLimiterSchema(RATE_LIMITER_DEFAULTS.email),
-				agent: rateLimiterSchema(RATE_LIMITER_DEFAULTS.agent),
-			})
-			.default(RATE_LIMITER_DEFAULTS),
-	})
-	.refine((options) => !options.mcp || options.organization, {
-		error:
-			"auth: `mcp` needs `organization`: an agent's grant is to one organization.",
-		path: ["mcp"],
-	});
+export const authOptionsSchema = z.object({
+	cookies: z
+		.object({
+			prefix: z
+				.string()
+				.regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/, {
+					message:
+						"a cookie name: letters, digits and !#$%&'*+-.^_`|~, without spaces",
+				})
+				.optional(),
+			domain: z.string().optional(),
+		})
+		.optional(),
+	session: z
+		.object({
+			expiresIn: z
+				.number()
+				.positive({
+					error: "auth: session.expiresIn must be a positive number",
+				})
+				.optional(),
+			updateAge: z.number().optional(),
+			freshAge: z
+				.number()
+				.nonnegative({
+					error: "auth: session.freshAge must be zero or a positive number",
+				})
+				.optional(),
+		})
+		.optional(),
+	user: z
+		.object({
+			deleteUser: z.boolean().optional(),
+		})
+		.optional(),
+	organization: z.union([z.boolean(), organizationObjectSchema]).optional(),
+	emailOtp: z.boolean().default(true),
+	magicLink: z.boolean().default(false),
+	socialProviders: z
+		.object({
+			google: z.union([z.boolean(), socialProviderConfigSchema]).optional(),
+			apple: z.union([z.boolean(), appleProviderConfigSchema]).optional(),
+		})
+		.optional(),
+	expo: z
+		.union([z.boolean(), z.object({ scheme: z.string().min(1) })])
+		.optional(),
+	passkey: z.union([z.literal(false), passkeyObjectSchema]).default(false),
+	mcp: z.boolean().default(false),
+	devices: z.boolean().default(false),
+	signUp: z.enum(["open", "closed"]).default("open"),
+	ownerVar: z.string().default("AUTH_OWNER_EMAIL"),
+	secretVar: z.string().default("AUTH_SECRET"),
+	appUrlVar: z.string().default("APP_URL"),
+	rateLimiter: z
+		.object({
+			ip: rateLimiterSchema(RATE_LIMITER_DEFAULTS.ip),
+			email: rateLimiterSchema(RATE_LIMITER_DEFAULTS.email),
+			agent: rateLimiterSchema(RATE_LIMITER_DEFAULTS.agent),
+		})
+		.default(RATE_LIMITER_DEFAULTS),
+});
 
 export type AuthOptions = z.input<typeof authOptionsSchema>;
 

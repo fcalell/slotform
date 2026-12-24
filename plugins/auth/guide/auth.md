@@ -57,11 +57,11 @@ What the types, the hover hints and the errors do not say.
 
 ## MCP clients
 
-With `mcp: true` the app builds three pages, and the browser reaches each with a signed query string:
+With `mcp: true` the app builds these pages, and the browser reaches each with a signed query string:
 
-1. `/sign-in` calls `api.auth.signIn.verifyOtp` or `api.auth.signIn.magicLink`.
+1. `/sign-in` calls `api.auth.signIn.verifyOtp` or `api.auth.signIn.magicLink`, or signs in with a passkey.
 2. `/connect/organization` calls `api.auth.organization.setActive`. Only a member of several organizations, or of
-   none, sees it.
+   none, sees it. An app without organizations has no such page: a grant there acts for the person who gave it.
 3. `/connect/consent` shows the client and the organization, then calls `api.auth.oauth.consent`.
 
 - **Pass `oauthQuery` in each of those calls:** the `sig` parameter of `location.search` and every parameter that

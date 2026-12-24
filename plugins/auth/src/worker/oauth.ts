@@ -144,16 +144,14 @@ async function deleteTokens(
 interface ConsentRef {
 	revision: string | null;
 	userId: string | null;
-	referenceId: string | null;
 }
 
 function grantEnded(consent: ConsentRef): void {
-	if (!consent.revision || !consent.userId || !consent.referenceId) return;
+	if (!consent.revision || !consent.userId) return;
 	publishAuthorityLoss({
 		kind: "grant",
 		grantRevision: consent.revision,
 		userId: consent.userId,
-		organizationId: consent.referenceId,
 	});
 }
 
@@ -179,21 +177,27 @@ export interface VerifiedAgent {
 	session: {
 		id: string;
 		userId: string;
-		activeOrganizationId: string;
+		activeOrganizationId: string | null;
 		createdAt: Date;
 		updatedAt: Date;
 		expiresAt: Date;
 		ipAddress: string | null;
 		userAgent: string | null;
 	};
-	member: MemberRow;
+	member: MemberRow | null;
 	grant: {
 		id: string;
 		clientId: string;
-		organizationId: string;
+		organizationId: string | null;
 		scopes: string[];
 	};
-	tenancy: Tenancy;
+	tenancy: Tenancy | null;
+}
+
+/** How the app's organizations admit a member. */
+export interface GrantOrganizations {
+	roles: Record<string, unknown>;
+	membership: Membership | null;
 }
 
 export interface OAuth {
@@ -213,8 +217,7 @@ interface OAuthDeps {
 		$context: Promise<unknown>;
 	};
 	store: TenancyStore;
-	roles: Record<string, unknown>;
-	membership: Membership | null;
+	organizations: GrantOrganizations | null;
 	appUrl: string;
 	limiter?: RateLimitBinding;
 }
@@ -241,6 +244,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 	const resource = mcpResource(deps.appUrl);
 	const issuer = mcpIssuer(deps.appUrl);
 	const client = deps.store.db as Store;
+	const { organizations } = deps;
 	const {
 		oauthClient,
 		oauthConsent,
@@ -315,12 +319,12 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 
 			const userId = payload.sub;
 			const clientId = payload.azp;
-			const organizationId = payload.organization_id;
+			const referenceId = organizations ? payload.organization_id : userId;
 			const revision = payload[GRANT_CLAIM];
 			if (
 				typeof userId !== "string" ||
 				typeof clientId !== "string" ||
-				typeof organizationId !== "string" ||
+				typeof referenceId !== "string" ||
 				typeof revision !== "string" ||
 				typeof payload.iat !== "number" ||
 				typeof payload.exp !== "number"
@@ -328,38 +332,44 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				throw unauthorized("access token claims are incomplete");
 			}
 
+			const consents = client
+				.select({
+					consent: oauthConsent,
+					user: userTable,
+					...(organizations && { member: memberTable }),
+				})
+				.from(oauthConsent)
+				.innerJoin(userTable, eq(oauthConsent.userId, userTable.id));
 			const row = await firstOf<{
 				consent: { scopes: unknown };
 				user: UserRow;
-				member: MemberRow;
+				member?: MemberRow;
 			}>(
-				client
-					.select({
-						consent: oauthConsent,
-						user: userTable,
-						member: memberTable,
-					})
-					.from(oauthConsent)
-					.innerJoin(userTable, eq(oauthConsent.userId, userTable.id))
-					.innerJoin(
-						memberTable,
-						and(
-							eq(memberTable.userId, userTable.id),
-							eq(memberTable.organizationId, oauthConsent.referenceId),
-						),
-					)
+				(organizations
+					? consents.innerJoin(
+							memberTable,
+							and(
+								eq(memberTable.userId, userTable.id),
+								eq(memberTable.organizationId, oauthConsent.referenceId),
+							),
+						)
+					: consents
+				)
 					.where(
 						and(
 							eq(oauthConsent.userId, userId),
 							eq(oauthConsent.clientId, clientId),
-							eq(oauthConsent.referenceId, organizationId),
+							eq(oauthConsent.referenceId, referenceId),
 							eq(oauthConsent.revision, revision),
-							deps.membership ? sql`(${deps.membership.where})` : undefined,
+							organizations?.membership
+								? sql`(${organizations.membership.where})`
+								: undefined,
 						),
 					)
 					.limit(1),
 			);
 			if (!row) throw unauthorized("grant not found");
+			const organizationId = organizations ? referenceId : null;
 			const consented = new Set(scopesOf(row.consent.scopes));
 			const scopes = granted.filter((scope) => consented.has(scope));
 			if (!scopes.includes(MCP_SCOPE)) {
@@ -382,19 +392,21 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 					ipAddress: request.headers.get(CLIENT_IP_HEADER),
 					userAgent: request.headers.get("user-agent"),
 				},
-				member: row.member,
+				member: row.member ?? null,
 				grant: {
 					id: revision,
 					clientId,
 					organizationId,
 					scopes,
 				},
-				tenancy: createTenancy(
-					deps.store,
-					deps.roles,
-					deps.membership,
-					organizationId,
-				),
+				tenancy:
+					organizations &&
+					createTenancy(
+						deps.store,
+						organizations.roles,
+						organizations.membership,
+						referenceId,
+					),
 			};
 		} catch (error) {
 			return challenge(error);
@@ -408,7 +420,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				clientId: oauthClient.clientId,
 				name: oauthClient.name,
 				uri: oauthClient.uri,
-				organizationId: oauthConsent.referenceId,
+				referenceId: oauthConsent.referenceId,
 				scopes: oauthConsent.scopes,
 				createdAt: oauthConsent.createdAt,
 			})
@@ -427,7 +439,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 			clientId: string;
 			name: string | null;
 			uri: string | null;
-			organizationId: string;
+			referenceId: string;
 			scopes: unknown;
 			createdAt: Date;
 		}[];
@@ -435,7 +447,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 			id: row.revision,
 			name: row.name ?? row.clientId,
 			uri: row.uri,
-			organizationId: row.organizationId,
+			organizationId: organizations ? row.referenceId : null,
 			scopes: scopesOf(row.scopes),
 			createdAt: row.createdAt,
 		}));
@@ -462,11 +474,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 				}),
 		);
 		if (!removed?.referenceId || !removed.userId) return Boolean(removed);
-		grantEnded({
-			revision: id,
-			userId: removed.userId,
-			referenceId: removed.referenceId,
-		});
+		grantEnded({ revision: id, userId: removed.userId });
 		const filter = {
 			clientId: removed.clientId,
 			userId: removed.userId,
@@ -487,8 +495,7 @@ export function createOAuth(deps: OAuthDeps): OAuth {
 interface McpPluginsDeps {
 	appUrl: string;
 	store: TenancyStore;
-	roles: Record<string, unknown>;
-	membership: Membership | null;
+	organizations: GrantOrganizations | null;
 	context: () => Promise<{ adapter: GrantAdapter }>;
 }
 
@@ -531,13 +538,20 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 } {
 	const { oauthConsent } = deps.store.tables;
 	const client = deps.store.db as Store;
-	const tenancy = createTenancy(deps.store, deps.roles, deps.membership);
+	const { organizations } = deps;
+	const tenancy =
+		organizations &&
+		createTenancy(deps.store, organizations.roles, organizations.membership);
 	const resource = mcpResource(deps.appUrl);
+
+	const organizationsOf = (userId: string) =>
+		listOrganizations(deps.store, organizations?.membership ?? null, userId);
 
 	async function consentReference(
 		userId: string,
 		activeOrganizationId: unknown,
 	): Promise<string> {
+		if (!tenancy) return userId;
 		if (typeof activeOrganizationId === "string" && activeOrganizationId) {
 			if (
 				await tenancy.resolve(organizationScope, activeOrganizationId, userId)
@@ -546,12 +560,8 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 			}
 			throw organizationNotResolved();
 		}
-		const organizations = await listOrganizations(
-			deps.store,
-			deps.membership,
-			userId,
-		);
-		const only = organizations.length === 1 ? organizations[0] : undefined;
+		const reachable = await organizationsOf(userId);
+		const only = reachable.length === 1 ? reachable[0] : undefined;
 		if (only) return only;
 		throw organizationNotResolved();
 	}
@@ -590,20 +600,15 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 						)
 					: undefined;
 			return {
-				organization_id: referenceId,
+				...(organizations && { organization_id: referenceId }),
 				[GRANT_CLAIM]: consent?.revision ?? null,
 			};
 		},
 		postLogin: {
 			page: MCP_ORGANIZATION_PAGE,
 			shouldRedirect: async ({ user }) => {
-				if (await chosenInRequest.get()) return false;
-				const organizations = await listOrganizations(
-					deps.store,
-					deps.membership,
-					user.id,
-				);
-				return organizations.length !== 1;
+				if (!organizations || (await chosenInRequest.get())) return false;
+				return (await organizationsOf(user.id)).length !== 1;
 			},
 			consentReferenceId: ({ user, session }) =>
 				consentReference(user.id, session.activeOrganizationId),
@@ -646,7 +651,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 						typeof ctx.body?.oauth_query === "string",
 					handler: createAuthMiddleware(async (ctx) => {
 						const session = await getSessionFromCtx(ctx);
-						if (!session) return;
+						if (!session || !tenancy) return;
 						const body = ctx.body as {
 							organizationId?: string | null;
 							organizationSlug?: string;

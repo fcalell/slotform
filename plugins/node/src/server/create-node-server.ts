@@ -83,7 +83,6 @@ const authorityLossSchema = z.discriminatedUnion("kind", [
 		kind: z.literal("grant"),
 		grantRevision: z.string(),
 		userId: z.string(),
-		organizationId: z.string(),
 	}),
 	z.object({
 		kind: z.literal("membership"),
