@@ -290,7 +290,7 @@ function pickOf(model: FieldModel, field: FieldFacts) {
 					options={groupsOf(pick.options).flatMap((group) =>
 						group.options.map(({ value, label }) => ({ value, label })),
 					)}
-					value={value as Datum<string>}
+					value={(value ?? "") as Datum<string>}
 					onChange={(next) => done(next)}
 				/>
 			);
