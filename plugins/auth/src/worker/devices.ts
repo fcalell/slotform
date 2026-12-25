@@ -1,10 +1,10 @@
-import { apiKey } from "@better-auth/api-key";
+import { apiKey, defaultKeyHasher } from "@better-auth/api-key";
 import { STILL_AUTHORIZED_PATH } from "@slotform/api/wire";
-import type { BetterAuthPlugin } from "better-auth";
+import type { BetterAuthPlugin, DBAdapter } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { DEVICE_KEY_LENGTH, DEVICE_KEY_PREFIX } from "./outputs.ts";
 
-const RATE_LIMIT = { timeWindow: 60_000, maxRequests: 600 };
+const LOOKUPS = { max: 600, windowMs: 60_000 };
 
 export const DEVICE_NAME_MAX = 40;
 
@@ -31,19 +31,55 @@ const DEVICE_ENDPOINTS = new Set([
 
 const DEVICE_REFUSED = "DEVICE_CREDENTIAL_REFUSED";
 
+async function countLookup(adapter: DBAdapter, held: string): Promise<void> {
+	const key = { field: "key", value: await defaultKeyHasher(held) };
+	const now = new Date();
+	const opened = new Date(now.getTime() - LOOKUPS.windowMs);
+	const counted = await adapter.incrementOne({
+		model: "apikey",
+		where: [
+			key,
+			{ field: "lastRefillAt", operator: "gt", value: opened },
+			{ field: "requestCount", operator: "lt", value: LOOKUPS.max },
+		],
+		increment: { requestCount: 1 },
+	});
+	if (counted) return;
+	const row = await adapter.findOne<{ lastRefillAt: Date | null }>({
+		model: "apikey",
+		where: [key],
+	});
+	if (!row) return;
+	const { lastRefillAt } = row;
+	if (lastRefillAt !== null && lastRefillAt > opened)
+		throw new APIError("TOO_MANY_REQUESTS", {
+			code: "RATE_LIMITED",
+			message: "This key asked too often. Try again in a minute.",
+		});
+	const started = await adapter.incrementOne({
+		model: "apikey",
+		where: [key, { field: "lastRefillAt", value: lastRefillAt }],
+		increment: {},
+		set: { requestCount: 1, lastRefillAt: now },
+	});
+	if (!started) await countLookup(adapter, held);
+}
+
 const guard: BetterAuthPlugin = {
 	id: "device-guard",
 	hooks: {
 		before: [
 			{
-				matcher: (ctx) =>
-					deviceCredential(ctx.headers) !== null &&
-					!DEVICE_ENDPOINTS.has(ctx.path ?? ""),
-				handler: createAuthMiddleware(async () => {
-					throw new APIError("FORBIDDEN", {
-						code: DEVICE_REFUSED,
-						message: "A device credential cannot call this endpoint.",
-					});
+				matcher: (ctx) => deviceCredential(ctx.headers) !== null,
+				handler: createAuthMiddleware(async (ctx) => {
+					const held = deviceCredential(ctx.headers);
+					if (held === null) return;
+					if (!DEVICE_ENDPOINTS.has(ctx.path ?? ""))
+						throw new APIError("FORBIDDEN", {
+							code: DEVICE_REFUSED,
+							message: "A device credential cannot call this endpoint.",
+						});
+					await countLookup(ctx.context.adapter, held);
 				}),
 			},
 		],
@@ -61,7 +97,7 @@ export function devicePlugins(): BetterAuthPlugin[] {
 			enableMetadata: false,
 			enableSessionForAPIKeys: true,
 			customAPIKeyGetter: (ctx) => deviceCredential(ctx.headers),
-			rateLimit: { enabled: true, ...RATE_LIMIT },
+			rateLimit: { enabled: false },
 			keyExpiration: {
 				defaultExpiresIn: null,
 				minExpiresIn: 1,
