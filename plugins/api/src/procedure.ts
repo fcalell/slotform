@@ -573,36 +573,40 @@ type SessionReader = {
 	};
 };
 
+export async function identify(
+	context: Record<string, unknown>,
+): Promise<{ user: unknown; session: unknown }> {
+	const { credential, auth, reqHeaders } = context as SessionReader;
+	if (credential?.kind === "delegated") {
+		return {
+			user: credential.identity.user,
+			session: credential.identity.session,
+		};
+	}
+	const headers =
+		credential && reqHeaders ? presented(credential, reqHeaders) : null;
+	if (!auth || !headers) {
+		throw refuse(SIGN_IN_AGAIN, { reason: "unauthenticated" });
+	}
+	let sessionData: { user: unknown; session: unknown } | null;
+	try {
+		sessionData = await auth.api.getSession({
+			headers,
+			query: { disableCookieCache: true },
+		});
+	} catch (error) {
+		throw credentialRefusal(error) ?? error;
+	}
+	if (!sessionData?.session || !sessionData?.user) {
+		throw refuse(SIGN_IN_AGAIN, { reason: "unauthenticated" });
+	}
+	return { user: sessionData.user, session: sessionData.session };
+}
+
 const authStep: Step = {
 	phase: "caller",
 	identifies: true,
-	async run({ context }) {
-		const { credential, auth, reqHeaders } = context as SessionReader;
-		if (credential?.kind === "delegated") {
-			return {
-				user: credential.identity.user,
-				session: credential.identity.session,
-			};
-		}
-		const headers =
-			credential && reqHeaders ? presented(credential, reqHeaders) : null;
-		if (!auth || !headers) {
-			throw refuse(SIGN_IN_AGAIN, { reason: "unauthenticated" });
-		}
-		let sessionData: { user: unknown; session: unknown } | null;
-		try {
-			sessionData = await auth.api.getSession({
-				headers,
-				query: { disableCookieCache: true },
-			});
-		} catch (error) {
-			throw credentialRefusal(error) ?? error;
-		}
-		if (!sessionData?.session || !sessionData?.user) {
-			throw refuse(SIGN_IN_AGAIN, { reason: "unauthenticated" });
-		}
-		return { user: sessionData.user, session: sessionData.session };
-	},
+	run: ({ context }) => identify(context),
 };
 
 type TenancyContext = {

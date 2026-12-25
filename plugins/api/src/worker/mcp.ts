@@ -6,10 +6,15 @@ import type {
 	Tool,
 } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
-import { delegated, type Identity } from "../credential.ts";
+import { type Credential, delegated } from "../credential.ts";
 import type { Executor } from "../execute.ts";
 import { MCP_PATH } from "../mcp-path.ts";
-import type { OperationDescriptor, Outcome } from "../operation.ts";
+import {
+	type OperationDescriptor,
+	type Outcome,
+	RefusalError,
+} from "../operation.ts";
+import { identify } from "../procedure.ts";
 import { embedded, inputJsonSchema, type JsonSchema } from "../schema.ts";
 import {
 	listenerName,
@@ -259,18 +264,19 @@ function jsonRpcError(code: number, message: string, status: number): Response {
 const stringOf = (value: unknown): string | null =>
 	typeof value === "string" ? value : null;
 
-/** Serves one MCP request to a caller already established: the operations run as `identity`, as a delegated credential, in the context `base` the worker built for this request. */
+interface McpCaller {
+	credential: Credential;
+	session: unknown;
+	clientId: string;
+	scopes: string[];
+	tenancy?: unknown;
+}
+
+/** Serves one MCP request to a caller already established: the operations run with `credential` in the context `base` the worker built for this request. */
 export async function serveMcp(
 	endpoint: McpEndpoint,
 	request: Request,
-	caller: {
-		base: Record<string, unknown>;
-		identity: Identity;
-		clientId: string;
-		scopes: string[];
-		tenancy?: unknown;
-		env: unknown;
-	},
+	caller: McpCaller & { base: Record<string, unknown>; env: unknown },
 ): Promise<Response> {
 	const text = await endpoint.readBody(request);
 	if (text === null) {
@@ -288,8 +294,8 @@ export async function serveMcp(
 
 	const reqHeaders = new Headers(request.headers);
 	reqHeaders.delete("cookie");
-	reqHeaders.delete("authorization");
-	const session = caller.identity.session as Record<string, unknown> | null;
+	if (caller.credential.kind !== "device") reqHeaders.delete("authorization");
+	const session = caller.session as Record<string, unknown> | null;
 	const expiresAt = session?.expiresAt;
 	const appUrl = stringOf(
 		(caller.env as Record<string, unknown> | undefined)?.APP_URL,
@@ -308,7 +314,7 @@ export async function serveMcp(
 			context: {
 				...caller.base,
 				...(caller.tenancy ? { tenancy: caller.tenancy } : {}),
-				credential: delegated(caller.identity, listenerName(caller.env)),
+				credential: caller.credential,
 				reqHeaders,
 				httpRequest: new Request(request.url, {
 					method: request.method,
@@ -328,11 +334,58 @@ export async function serveMcp(
 	);
 }
 
-interface VerifiedCaller {
-	user: unknown;
-	session: { expiresAt: Date; activeOrganizationId: string | null };
-	grant: { clientId: string; scopes: string[] };
-	tenancy: unknown;
+interface OAuthVerifier {
+	verify(request: Request): Promise<
+		| {
+				user: unknown;
+				session: { expiresAt: Date; activeOrganizationId: string | null };
+				grant: { clientId: string; scopes: string[] };
+				tenancy: unknown;
+		  }
+		| Response
+	>;
+}
+
+const DEVICE_CLIENT = "device";
+
+const unauthorized = (): Response =>
+	Response.json(
+		{ code: "UNAUTHORIZED" },
+		{ status: 401, headers: { "WWW-Authenticate": "Bearer" } },
+	);
+
+const tooMany = (): Response =>
+	Response.json({ code: "TOO_MANY_REQUESTS" }, { status: 429 });
+
+async function deviceCaller(
+	credential: Credential,
+	headers: Headers,
+	ctx: Record<string, unknown>,
+): Promise<McpCaller | Response> {
+	try {
+		const { session } = await identify({ ...ctx, reqHeaders: headers });
+		return { credential, session, clientId: DEVICE_CLIENT, scopes: [] };
+	} catch (error) {
+		if (!(error instanceof RefusalError)) throw error;
+		return error.refusal.reason === "limited" ? tooMany() : unauthorized();
+	}
+}
+
+async function grantCaller(
+	oauth: OAuthVerifier,
+	request: Request,
+	env: unknown,
+): Promise<McpCaller | Response> {
+	const verified = await oauth.verify(request);
+	if (verified instanceof Response) return verified;
+	const { user, session, grant, tenancy } = verified;
+	return {
+		credential: delegated({ user, session }, listenerName(env)),
+		session,
+		clientId: grant.clientId,
+		scopes: grant.scopes,
+		tenancy,
+	};
 }
 
 export function createMcpRoute(endpoint: McpEndpoint) {
@@ -343,30 +396,20 @@ export function createMcpRoute(endpoint: McpEndpoint) {
 		if (isForbiddenOrigin(c)) {
 			return c.json({ code: "FORBIDDEN" }, 403);
 		}
-		const oauth = ctx.oauth as
-			| {
-					verify(request: Request): Promise<VerifiedCaller | Response>;
-			  }
-			| undefined;
-		if (!oauth) {
-			throw new Error(
-				"mcp: the request context has no `oauth`; the MCP endpoint needs auth({ mcp: true }).",
-			);
+		const request = c.req.raw;
+		const credential = ctx.credential as Credential;
+		const oauth = ctx.oauth as OAuthVerifier | undefined;
+		const caller =
+			credential.kind === "device"
+				? await deviceCaller(credential, request.headers, ctx)
+				: oauth
+					? await grantCaller(oauth, request, ctx.env)
+					: unauthorized();
+		if (caller instanceof Response) {
+			return caller.status === 401 && (await ipLimited(c, ctx))
+				? tooMany()
+				: caller;
 		}
-		const verified = await oauth.verify(c.req.raw);
-		if (verified instanceof Response) {
-			if (verified.status === 401 && (await ipLimited(c, ctx))) {
-				return c.json({ code: "TOO_MANY_REQUESTS" }, 429);
-			}
-			return verified;
-		}
-		return serveMcp(endpoint, c.req.raw, {
-			base: ctx,
-			identity: { user: verified.user, session: verified.session },
-			clientId: verified.grant.clientId,
-			scopes: verified.grant.scopes,
-			tenancy: verified.tenancy,
-			env: ctx.env,
-		});
+		return serveMcp(endpoint, request, { ...caller, base: ctx, env: ctx.env });
 	};
 }

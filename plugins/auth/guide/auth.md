@@ -53,6 +53,8 @@ What the types, the hover hints and the errors do not say.
   with a narrow role.
 - **Make one key per machine,** so revoking a lost one ends only it. The machine stores it like a password and
   sends it over HTTPS only.
+- **A key also opens `/mcp`,** so an MCP client that takes a fixed key needs no page and no `mcp: true`. One call
+  over MCP spends two lookups.
 - **A key allows 600 lookups a minute.** A busy daemon batches its calls.
 
 ## MCP clients

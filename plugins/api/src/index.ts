@@ -198,7 +198,7 @@ const mcpMount = slot.derived({
 	compute: async (
 		inp,
 		ctx: ContributionCtx<ParsedOptions>,
-	): Promise<{ identifier: string; name: string; oauth: boolean } | null> => {
+	): Promise<{ identifier: string; name: string; served: boolean } | null> => {
 		if (!(await ctx.fileExists(MCP_FILE))) return null;
 		if (inp.handler === null) {
 			throw new Error(
@@ -210,7 +210,7 @@ const mcpMount = slot.derived({
 				`api: the prefix ${MCP_PATH} is where the MCP endpoint answers; pick another api({ prefix }).`,
 			);
 		}
-		return { identifier: "mcp", name: ctx.app.name, oauth: inp.auth };
+		return { identifier: "mcp", name: ctx.app.name, served: inp.auth };
 	},
 });
 
@@ -656,7 +656,7 @@ export const api = plugin("api", {
 		}),
 		self.slots.routePrefixes.contribute(() => self.options.prefix),
 		self.slots.routePrefixes.contribute(async (ctx) =>
-			(await ctx.resolve(self.slots.mcpMount))?.oauth ? MCP_PATH : undefined,
+			(await ctx.resolve(self.slots.mcpMount))?.served ? MCP_PATH : undefined,
 		),
 		self.slots.env.contribute(() => self.options.env),
 		self.slots.entities.contribute(() => self.options.entities),

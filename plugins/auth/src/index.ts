@@ -408,9 +408,11 @@ export const auth = plugin("auth", {
 
 		api.slots.serverAuth.contribute(() => true),
 
-		api.slots.mcpAuth.contribute(() => (self.options.mcp ? true : undefined)),
+		api.slots.mcpAuth.contribute(() =>
+			self.options.mcp || self.options.devices ? true : undefined,
+		),
 		self.slots.reservedSlugs.contribute(() =>
-			self.options.mcp ? "mcp" : undefined,
+			self.options.mcp || self.options.devices ? "mcp" : undefined,
 		),
 
 		api.slots.workerImports.contribute(

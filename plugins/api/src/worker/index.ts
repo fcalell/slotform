@@ -8,7 +8,12 @@ import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
-import { type Credential, credentialOf, type Identity } from "../credential.ts";
+import {
+	type Credential,
+	credentialOf,
+	delegated,
+	type Identity,
+} from "../credential.ts";
 import {
 	type CallRequest,
 	catalogOf,
@@ -34,6 +39,7 @@ import {
 import type { Operation } from "../types.ts";
 import {
 	DISCOVERY,
+	listenerName,
 	listenerOrigin,
 	SLOTFORM_RESUME_HEADER,
 	SLOTFORM_REVISION_HEADER,
@@ -206,8 +212,8 @@ export type HandlerMount = {
 	policy?: OperationPolicy<never>;
 	provided?: ProvidedOperations;
 } & (
-	| { mcp: McpDefinition; name: string; oauth?: true }
-	| { mcp?: never; name?: never; oauth?: never }
+	| { mcp: McpDefinition; name: string; served?: true }
+	| { mcp?: never; name?: never; served?: never }
 );
 
 type JobQueueHandler = (
@@ -459,7 +465,7 @@ function createAppBuilder<
 					}
 				: null;
 			const mcpRoute =
-				mcp && mount?.oauth ? createMcpRoute(mcp.endpoint) : null;
+				mcp && mount?.served ? createMcpRoute(mcp.endpoint) : null;
 
 			const wire: Record<string, unknown> = {};
 			for (const [name, definition] of executor.catalog) {
@@ -731,7 +737,8 @@ function createAppBuilder<
 							httpRequest: request,
 							executionCtx: workersContext(options.ctx),
 						}),
-						identity: options.identity,
+						credential: delegated(options.identity, listenerName(options.env)),
+						session: options.identity.session,
 						clientId: mcp.name,
 						scopes: [],
 						env: options.env,
