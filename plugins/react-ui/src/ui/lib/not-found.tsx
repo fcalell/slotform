@@ -2,10 +2,10 @@ import { ShellHome } from "@slotform/ui-core/react/frame";
 import { useWords } from "@slotform/ui-core/react/words";
 import type { ReactNode } from "react";
 import { use } from "react";
-import { Button } from "../components/button/index.tsx";
-import { Gate } from "../components/gate/index.tsx";
-import { MissingBase } from "../components/missing/base.tsx";
-import { Pane } from "../components/pane/index.tsx";
+import { Button } from "../old/components/button/index.tsx";
+import { Gate } from "../old/components/gate/index.tsx";
+import { MissingBase } from "../old/components/missing/base.tsx";
+import { Pane } from "../old/components/pane/index.tsx";
 import { InPane } from "./container.ts";
 
 interface NotFoundRouter {

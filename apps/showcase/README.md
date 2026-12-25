@@ -1,6 +1,6 @@
 # showcase
 
-The app that shows `@slotform/react-ui`: its roster, its foundations and one app composed
+The app that shows `@slotform/react-ui`: its components and one app composed
 from its components. It is the first consumer of the screens workbench (`@slotform/screens`).
 
 ```bash

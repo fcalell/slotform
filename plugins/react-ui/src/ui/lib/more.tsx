@@ -4,7 +4,7 @@ import { useWords } from "@slotform/ui-core/react/words";
 import { fetchesMore, type More, type Query } from "@slotform/ui-core/read";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
-import { ButtonBase } from "../components/button/base.tsx";
+import { ButtonBase } from "../old/components/button/base.tsx";
 import { StateLine } from "./read.tsx";
 
 const SHOW = "flex items-center pb-gap";

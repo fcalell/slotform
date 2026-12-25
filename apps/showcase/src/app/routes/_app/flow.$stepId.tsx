@@ -1,5 +1,5 @@
 import { preload } from "@slotform/query/preload";
-import { Pane } from "@slotform/react-ui/components/pane";
+import { Pane } from "@slotform/react-ui/components/old/pane";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "../../lib/api.ts";
 

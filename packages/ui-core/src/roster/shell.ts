@@ -62,13 +62,13 @@ export const placeRowGlyph = cva(PLACE_ROW_GLYPH.base, PLACE_ROW_GLYPH);
 
 export const DRAG_GHOST = `${NAME_GROUND} max-w-measure-short truncate`;
 
-export const SHELL_SIDEBAR = "dark w-sidebar bg-surface";
+export const SHELL_SIDEBAR = "dark w-sidebar bg-old-surface";
 export const SHELL_INSET = "px-gap pb-gap";
 export const SHELL_COLUMN = "bg-canvas";
 export const SHELL_COLUMN_BESIDE = "border-s border-edge";
 export const SHELL_BANNER = "p-page";
 export const SHELL_PAGE_FLOOR = "min-h-[calc(6*var(--spacing-row))]";
-export const SHELL_COLUMN_FOOT = "bg-surface border-t border-edge";
+export const SHELL_COLUMN_FOOT = "bg-old-surface border-t border-edge";
 export const SHELL_COLUMN_FOOT_INSET = "px-page py-gap";
 export const SWITCHER_REGION = `py-gap ${BAR_HEIGHT}`;
 export const SHELL_LOCKUP = "size-icon object-contain";
@@ -79,7 +79,7 @@ export const SHELL_GROUP_NAMES = "px-pad pb-gap";
 export const SHELL_GROUP_NAME = `rounded-row hover:text-ink-body hover:underline aria-[current]:text-ink-body ${ANSWER}`;
 export const PLACE_NEST =
 	"shrink-0 self-stretch w-[calc(var(--level)*var(--spacing-stack)-var(--spacing-gap))] bg-[image:repeating-linear-gradient(to_right,transparent_0,transparent_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2-var(--spacing-hairline)),var(--color-edge)_calc(var(--spacing-icon)/2),transparent_calc(var(--spacing-icon)/2),transparent_var(--spacing-stack))]";
-export const SHELL_LAYER = "dark bg-surface pt-safe pb-safe";
+export const SHELL_LAYER = "dark bg-old-surface pt-safe pb-safe";
 const PEEK_LAYER = "z-(--layer-sidebar)";
 export const SHELL_PEEK_EDGE = `fixed inset-y-0 start-0 w-gap ${PEEK_LAYER}`;
 export const SHELL_PEEK_LAYER = PEEK_LAYER;

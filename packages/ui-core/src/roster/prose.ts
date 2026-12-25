@@ -7,7 +7,7 @@ export const proseEntry: RosterEntry = {
 };
 
 const PROSE_MARKER = matrix({
-	base: "min-w-icon text-body leading-body font-normal text-ink-meta",
+	base: "min-w-icon text-old-body leading-old-body font-normal text-ink-meta",
 	variants: {
 		list: {
 			bullet: "",
@@ -18,7 +18,7 @@ const PROSE_MARKER = matrix({
 });
 export const proseMarker = cva(PROSE_MARKER.base, PROSE_MARKER);
 
-export const PROSE = "gap-section max-w-measure text-body leading-body";
+export const PROSE = "gap-section max-w-measure text-old-body leading-old-body";
 export const PROSE_PART = "gap-gap";
 export const PROSE_BLOCKS = "gap-stack";
 export const PROSE_LIST = "gap-gap";

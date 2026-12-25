@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from "@slotform/query/tanstack-query";
-import { ActionBar } from "@slotform/react-ui/components/action-bar";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Table } from "@slotform/react-ui/components/table";
-import { Toolbar } from "@slotform/react-ui/components/toolbar";
+import { ActionBar } from "@slotform/react-ui/components/old/action-bar";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Table } from "@slotform/react-ui/components/old/table";
+import { Toolbar } from "@slotform/react-ui/components/old/toolbar";
 import type { Picked, TableColumn } from "@slotform/ui-core/descriptors";
 import { pickedCount, selectionOf } from "@slotform/ui-core/list-state";
 import { createFileRoute } from "@tanstack/react-router";

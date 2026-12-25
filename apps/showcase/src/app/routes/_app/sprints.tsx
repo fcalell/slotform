@@ -1,6 +1,6 @@
 import { useMutation } from "@slotform/query/tanstack-query";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
 import { select } from "@slotform/ui-core/read";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "../../lib/api.ts";

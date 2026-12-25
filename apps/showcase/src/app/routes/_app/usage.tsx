@@ -7,11 +7,11 @@ import {
 import {
 	BarChart,
 	type BarRegions,
-} from "@slotform/react-ui/components/bar-chart";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
-import { Stats } from "@slotform/react-ui/components/stats";
-import { Table } from "@slotform/react-ui/components/table";
+} from "@slotform/react-ui/components/old/bar-chart";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
+import { Stats } from "@slotform/react-ui/components/old/stats";
+import { Table } from "@slotform/react-ui/components/old/table";
 import { toast } from "@slotform/react-ui/lib/toast";
 import { confirm } from "@slotform/ui-core/react/confirm";
 import { ScopeBoundary } from "@slotform/ui-core/react/scope";

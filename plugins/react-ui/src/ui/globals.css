@@ -1,3 +1,5 @@
+@import "./look.css";
+
 @source "./";
 
 @source "../../../ui-core/src";
@@ -46,8 +48,8 @@
 	body {
 		background-color: var(--color-canvas);
 		color: var(--color-ink-body);
-		font-size: var(--text-body);
-		line-height: var(--leading-body);
+		font-size: var(--text-old-body);
+		line-height: var(--leading-old-body);
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 		overflow-wrap: anywhere;

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@slotform/query/tanstack-query";
-import { Banner } from "@slotform/react-ui/components/banner";
-import { Gate } from "@slotform/react-ui/components/gate";
+import { Banner } from "@slotform/react-ui/components/old/banner";
+import { Gate } from "@slotform/react-ui/components/old/gate";
 import { toast } from "@slotform/react-ui/lib/toast";
 import type { Runs } from "@slotform/ui-core/descriptors";
 import { createFileRoute } from "@tanstack/react-router";

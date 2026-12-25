@@ -10,7 +10,7 @@ const CHIP = matrix({
 			remove: "pl-pad",
 		},
 		ground: {
-			edge: "border-edge bg-surface",
+			edge: "border-edge bg-old-surface",
 			soft: "border-transparent bg-chip-neutral-soft",
 		},
 	},

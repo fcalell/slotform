@@ -37,10 +37,10 @@ const STAGE = matrix({
 	base: "",
 	variants: {
 		state: {
-			done: "text-body leading-body font-normal text-ink-body",
-			current: "text-body leading-body font-medium text-ink-body",
+			done: "text-old-body leading-old-body font-normal text-ink-body",
+			current: "text-old-body leading-old-body font-medium text-ink-body",
 			later: "text-meta leading-meta font-normal text-ink-meta",
-			ended: "text-body leading-body font-medium text-ink-body",
+			ended: "text-old-body leading-old-body font-medium text-ink-body",
 		},
 	},
 });

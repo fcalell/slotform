@@ -1,9 +1,9 @@
 import { preload } from "@slotform/query/preload";
 import { useMutation, useRefresh } from "@slotform/query/tanstack-query";
-import { Banner } from "@slotform/react-ui/components/banner";
-import { Form } from "@slotform/react-ui/components/form";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
+import { Banner } from "@slotform/react-ui/components/old/banner";
+import { Form } from "@slotform/react-ui/components/old/form";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
 import { toast } from "@slotform/react-ui/lib/toast";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../../lib/act.ts";

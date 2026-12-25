@@ -27,7 +27,7 @@ export const stepCountSegment = cva(
 export const STEP_COUNT = "gap-gap";
 export const STEP_COUNT_SEGMENTS = "gap-gap";
 
-export const GATE = "bg-surface p-page";
+export const GATE = "bg-old-surface p-page";
 export const GATE_COLUMN = "w-full max-w-auth";
 
 export const GATE_LOCKUP_ROW = "gap-gap";

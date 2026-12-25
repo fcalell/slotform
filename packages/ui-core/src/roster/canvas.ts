@@ -137,7 +137,7 @@ const CANVAS_NODE_TEXT = matrix({
 	variants: {
 		part: {
 			overline: "text-caption leading-caption tracking-caption font-normal",
-			title: "text-body leading-body font-medium",
+			title: "text-old-body leading-old-body font-medium",
 			line: "text-meta leading-meta font-normal",
 		},
 		tone: {
@@ -222,8 +222,8 @@ const CANVAS_GROUP = matrix({
 export const canvasGroup = cva(CANVAS_GROUP.base, CANVAS_GROUP);
 
 export const CANVAS_GROUND = "bg-canvas";
-export const CANVAS_PORT = `size-[calc(2*var(--spacing-badge))] rounded-full border border-edge-strong bg-surface ${ANSWER}`;
+export const CANVAS_PORT = `size-[calc(2*var(--spacing-badge))] rounded-full border border-edge-strong bg-old-surface ${ANSWER}`;
 export const CANVAS_PORT_HIT = "size-target";
 export const CANVAS_GROUP_HEAD =
 	"gap-gap px-pad py-gap min-h-target rounded-t-card border border-transparent bg-group text-meta leading-meta font-normal text-ink-meta";
-export const CANVAS_ZOOM = "rounded-control border border-edge bg-surface";
+export const CANVAS_ZOOM = "rounded-control border border-edge bg-old-surface";

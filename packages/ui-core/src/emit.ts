@@ -26,14 +26,12 @@ import {
 	TYPE_ROLES,
 	type TypeRole,
 	WIDTHS,
-	ZEROED_NAMESPACES,
 } from "./tokens.ts";
 
 export type ShadowUtility = `shadow-${ShadowElevation}`;
 
 export function themeTokens(resolved: ResolvedTheme): Record<string, string> {
 	const tokens: Record<string, string> = {};
-	for (const namespace of ZEROED_NAMESPACES) tokens[namespace] = "initial";
 	Object.assign(tokens, densityTokens(resolved, "touch"));
 	for (const role of TRACKED_ROLES) {
 		tokens[`--text-${role}--letter-spacing`] = resolved.tracking[role];
@@ -72,6 +70,7 @@ export function themeTokens(resolved: ResolvedTheme): Record<string, string> {
 
 export function rootTokens(resolved: ResolvedTheme): Record<string, string> {
 	const tokens: Record<string, string> = {
+		"--accent": String(resolved.knobs.hue.accent),
 		"--hairline": `${HAIRLINE_PX}px`,
 		...ringTokens((px) => `${px}px`),
 		"--pulse-low": `${Math.round(PULSE_LOW * 100)}%`,

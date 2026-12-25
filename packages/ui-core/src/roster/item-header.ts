@@ -1,7 +1,7 @@
 import { ANSWER, text } from "./shared.ts";
 
 export const ITEM_PILL =
-	"rounded-chip border border-edge bg-surface px-gap gap-gap text-ink-body";
+	"rounded-chip border border-edge bg-old-surface px-gap gap-gap text-ink-body";
 
 export const ITEM_PILL_GLYPH = "shrink-0 text-ink-meta";
 

@@ -25,7 +25,7 @@ export function rowOneLine(size = KNOB_DEFAULTS.size): number {
 	const gap = spacingOf("desktop", "gap", size);
 	const text =
 		CHARACTERS *
-			(sizeOf("desktop", "body", size) + sizeOf("desktop", "meta", size)) +
+			(sizeOf("desktop", "old-body", size) + sizeOf("desktop", "meta", size)) +
 		gap;
 	const end = 2 * CHARACTERS * sizeOf("desktop", "caption", size) + gap;
 	return Math.ceil(Math.max(text / TEXT_FLOOR, end / (1 - TEXT_FLOOR)));
@@ -36,7 +36,7 @@ export function rulesOneRow(size = KNOB_DEFAULTS.size): number {
 	const gap = spacingOf("desktop", "gap", size);
 	const control = sizePx("desktop", "control", size);
 	const term =
-		RULE_TERM_CHARACTERS * SANS_ADVANCE * sizeOf("desktop", "body", size) +
+		RULE_TERM_CHARACTERS * SANS_ADVANCE * sizeOf("desktop", "old-body", size) +
 		2 * spacingOf("desktop", "pad", size) +
 		gap +
 		control;
@@ -47,7 +47,7 @@ export function definitionsOneRow(size = KNOB_DEFAULTS.size): number {
 	const stack = spacingOf("desktop", "stack", size);
 	const page = spacingOf("desktop", "page", size);
 	return Math.ceil(
-		2 * CHARACTERS * sizeOf("desktop", "body", size) + stack + 2 * page,
+		2 * CHARACTERS * sizeOf("desktop", "old-body", size) + stack + 2 * page,
 	);
 }
 
@@ -68,7 +68,7 @@ export function trailSplit<T>(above: readonly T[]): {
 }
 
 export function trailWhole(size = KNOB_DEFAULTS.size): number {
-	const body = sizeOf("desktop", "body", size);
+	const body = sizeOf("desktop", "old-body", size);
 	const slash = SANS_ADVANCE * body + 2 * spacingOf("desktop", "gap", size);
 	const trail = TRAIL_FOLDS * (CHARACTERS * body + slash);
 	return besideTitle(trail, "desktop", size);

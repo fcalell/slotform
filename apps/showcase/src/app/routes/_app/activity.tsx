@@ -1,9 +1,9 @@
 import {
 	BarChart,
 	type BarRegions,
-} from "@slotform/react-ui/components/bar-chart";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
+} from "@slotform/react-ui/components/old/bar-chart";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
 import { createFileRoute } from "@tanstack/react-router";
 import type { AppRouter } from "../../../../.slotform/worker";
 import { api } from "../../lib/api.ts";

@@ -1,9 +1,12 @@
 import { preload } from "@slotform/query/preload";
 import { useMutation, useQuery } from "@slotform/query/tanstack-query";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
-import { ActSheet, Sheet } from "@slotform/react-ui/components/sheet";
-import { type RowRegions, Table } from "@slotform/react-ui/components/table";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
+import { ActSheet, Sheet } from "@slotform/react-ui/components/old/sheet";
+import {
+	type RowRegions,
+	Table,
+} from "@slotform/react-ui/components/old/table";
 import { toast } from "@slotform/react-ui/lib/toast";
 import type { Option, TableColumn } from "@slotform/ui-core/descriptors";
 import { confirm } from "@slotform/ui-core/react/confirm";

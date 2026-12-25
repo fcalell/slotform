@@ -16,12 +16,12 @@ import {
 import { ROW_RETRY, row } from "@slotform/ui-core/roster/row";
 import { text } from "@slotform/ui-core/roster/shared";
 import type { ComponentProps, ReactNode } from "react";
-import { IconButtonBase } from "../atoms/button/glyph.tsx";
-import { Icon } from "../atoms/icon/index.tsx";
-import { Spinner } from "../atoms/spinner/index.tsx";
-import { ButtonBase } from "../components/button/base.tsx";
-import { MissingBase } from "../components/missing/base.tsx";
-import { Text } from "../components/text/index.tsx";
+import { IconButtonBase } from "../old/atoms/button/glyph.tsx";
+import { Icon } from "../old/atoms/icon/index.tsx";
+import { Spinner } from "../old/atoms/spinner/index.tsx";
+import { ButtonBase } from "../old/components/button/base.tsx";
+import { MissingBase } from "../old/components/missing/base.tsx";
+import { Text } from "../old/components/text/index.tsx";
 import type { Act } from "./act.ts";
 import { wiringOf } from "./act.ts";
 import { type Empty, EmptyBase, type EmptyFit } from "./empty.tsx";

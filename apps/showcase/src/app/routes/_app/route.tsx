@@ -1,4 +1,7 @@
-import { Shell, type ShellGroup } from "@slotform/react-ui/components/shell";
+import {
+	Shell,
+	type ShellGroup,
+} from "@slotform/react-ui/components/old/shell";
 import type { OptionPick, PlaceSpec } from "@slotform/ui-core/descriptors";
 import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { BOARD_TREE, type BoardNode } from "../../fixtures/tasks.ts";

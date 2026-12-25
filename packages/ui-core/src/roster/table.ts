@@ -175,7 +175,7 @@ const TABLE_FROZEN_CELL = matrix({
 export const tableFrozenCell = cva(TABLE_FROZEN_CELL.base, TABLE_FROZEN_CELL);
 
 const TABLE_CHANGE_VALUE = matrix({
-	base: "text-body leading-body font-normal",
+	base: "text-old-body leading-old-body font-normal",
 	variants: {
 		kind: {
 			before: "text-ink-meta",
@@ -191,9 +191,9 @@ export const tableChangeValue = cva(
 	TABLE_CHANGE_VALUE,
 );
 
-export const TABLE = "text-body";
+export const TABLE = "text-old-body";
 export const TABLE_CELL = `py-gap border-x ${EDGE_SPACE} px-pad`;
-export const TABLE_FROZEN = "bg-surface";
+export const TABLE_FROZEN = "bg-old-surface";
 export const TABLE_FROZEN_WASH =
 	"before:absolute before:inset-0 before:-z-1 before:transition-[background-color] before:duration-fast before:ease-out active:before:duration-instant";
 export const TABLE_CHANGE = "gap-gap text-ink-meta";

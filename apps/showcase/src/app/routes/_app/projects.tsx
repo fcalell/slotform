@@ -1,7 +1,7 @@
 import { preload } from "@slotform/query/preload";
-import { Columns } from "@slotform/react-ui/components/columns";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
+import { Columns } from "@slotform/react-ui/components/old/columns";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../../lib/act.ts";
 import { api } from "../../lib/api.ts";

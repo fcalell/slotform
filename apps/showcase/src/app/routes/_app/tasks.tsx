@@ -1,7 +1,7 @@
-import { Pane } from "@slotform/react-ui/components/pane";
-import type { Row } from "@slotform/react-ui/components/section";
-import { Section } from "@slotform/react-ui/components/section";
-import { Table } from "@slotform/react-ui/components/table";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import type { Row } from "@slotform/react-ui/components/old/section";
+import { Section } from "@slotform/react-ui/components/old/section";
+import { Table } from "@slotform/react-ui/components/old/table";
 import type { TableColumn } from "@slotform/ui-core/descriptors";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";

@@ -55,7 +55,7 @@ export type AvatarStep = (typeof AVATAR_STEPS)[number];
 export const COLOR_GROUPS = {
 	surfaces: [
 		"canvas",
-		"surface",
+		"old-surface",
 		"group",
 		"band",
 		"raised",
@@ -328,17 +328,17 @@ const DANGER_LIGHT: ColorValue = {
 	grounds: [{ on: "group", under: "wash-press", ratio: 4.5 }],
 };
 
-export const CONTRAST_GROUNDS = ["canvas", "surface", "group"] as const;
+export const CONTRAST_GROUNDS = ["canvas", "old-surface", "group"] as const;
 
 const META_GROUNDS: readonly ContrastGrounds[] = [
 	{ on: "neutral-soft", ratio: 4.5 },
 	...CONTRAST_GROUNDS.map((on) => ({ on, ratio: 4.5 })),
-	{ on: "surface", under: "wash-selected", ratio: 4.5 },
+	{ on: "old-surface", under: "wash-selected", ratio: 4.5 },
 ];
 
 const MARK_GROUNDS: readonly ContrastGrounds[] = [
 	...CONTRAST_GROUNDS.map((on) => ({ on, ratio: 3 })),
-	{ on: "surface", under: "wash-selected", ratio: 3 },
+	{ on: "old-surface", under: "wash-selected", ratio: 3 },
 ];
 
 const ACCENT_INK_GROUNDS: readonly ContrastGrounds[] = [
@@ -355,22 +355,22 @@ function pendingGrounds(
 }
 
 const EDGE_STRONG_GROUNDS: readonly ContrastGrounds[] = [
-	{ on: "surface", under: "wash-press", ratio: 3 },
-	{ on: "surface", under: "wash-selected", ratio: 3 },
+	{ on: "old-surface", under: "wash-press", ratio: 3 },
+	{ on: "old-surface", under: "wash-selected", ratio: 3 },
 	{ on: "accent-soft", ratio: 3 },
 	{ on: "ok-soft", ratio: 3 },
 	{ on: "warn-soft", ratio: 3 },
 	{ on: "danger-soft", ratio: 3 },
 	{ on: "canvas", under: "chip-neutral-soft", ratio: 3 },
-	{ on: "surface", under: "chip-neutral-soft", ratio: 3 },
+	{ on: "old-surface", under: "chip-neutral-soft", ratio: 3 },
 	{ on: "group", under: "chip-neutral-soft", ratio: 3 },
 ];
 
 export const COLORS: Record<ColorName, ColorDeclaration> = {
 	canvas: { light: neutral(0.974, 0.002), dark: neutral(0.16, 0.005) },
-	surface: { light: WHITE, dark: neutral(0.207, 0.006) },
+	"old-surface": { light: WHITE, dark: neutral(0.207, 0.006) },
 	group: { light: neutral(0.947, 0.004), dark: neutral(0.25, 0.007) },
-	band: { alias: "surface" },
+	band: { alias: "old-surface" },
 	raised: { light: WHITE, dark: neutral(0.25, 0.007) },
 	edge: { light: neutral(0.915, 0.004), dark: neutral(0.298, 0.008) },
 	"edge-raised": { light: neutral(0.915, 0.004), dark: neutral(0.332, 0.008) },
@@ -538,16 +538,16 @@ export function dockedBodyMax({
 export const TYPE_ROLES = [
 	"display",
 	"figure",
-	"title",
+	"old-title",
 	"heading",
-	"body",
+	"old-body",
 	"meta",
 	"caption",
 	"code",
 ] as const;
 export type TypeRole = (typeof TYPE_ROLES)[number];
 
-export const TRACKED_ROLES = ["display", "title", "caption"] as const;
+export const TRACKED_ROLES = ["display", "old-title", "caption"] as const;
 export type TrackedRole = (typeof TRACKED_ROLES)[number];
 
 export type FontWeight = "regular" | "medium";
@@ -583,7 +583,7 @@ export const TYPE_SCALE: Record<TypeRole, TypeRoleSpec> = {
 		family: "sans",
 		tabular: true,
 	},
-	title: {
+	"old-title": {
 		size: 1.5,
 		leading: 1.3,
 		weight: "medium",
@@ -599,7 +599,7 @@ export const TYPE_SCALE: Record<TypeRole, TypeRoleSpec> = {
 		family: "sans",
 		tabular: false,
 	},
-	body: {
+	"old-body": {
 		size: 1,
 		leading: 1.5,
 		weight: "regular",
@@ -638,7 +638,7 @@ export const LABEL_TRACKING_NAME = "label";
 
 export const TYPE_TRACKING: Record<TrackedRole, string> = {
 	display: "-0.02em",
-	title: "-0.01em",
+	"old-title": "-0.01em",
 	caption: "0.01em",
 };
 
@@ -1005,20 +1005,6 @@ export const EASING: Record<Easing, readonly [number, number, number, number]> =
 		in: [0.7, 0, 0.84, 0],
 		"in-out": [0.65, 0, 0.35, 1],
 	};
-
-export const ZEROED_NAMESPACES = [
-	"--color-*",
-	"--radius-*",
-	"--text-*",
-	"--leading-*",
-	"--tracking-*",
-	"--shadow-*",
-	"--font-*",
-	"--container-*",
-	"--breakpoint-*",
-	"--transition-duration-*",
-	"--ease-*",
-] as const;
 
 export const FONT_FALLBACKS: Record<FontRole, string> = {
 	sans: "ui-sans-serif, system-ui, sans-serif",

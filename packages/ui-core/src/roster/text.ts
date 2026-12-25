@@ -32,9 +32,9 @@ const LINE_BOX = matrix({
 	base: "",
 	variants: {
 		role: {
-			body: "text-body leading-body",
+			body: "text-old-body leading-old-body",
 			meta: "text-meta leading-meta",
-			title: "text-title leading-title",
+			title: "text-old-title leading-old-title",
 			heading: "text-heading leading-heading",
 			code: "text-code leading-code",
 			figure: "text-figure leading-figure",

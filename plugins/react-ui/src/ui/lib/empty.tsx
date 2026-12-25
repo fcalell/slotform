@@ -11,8 +11,8 @@ import {
 	text,
 } from "@slotform/ui-core/roster/shared";
 import { use } from "react";
-import { Icon } from "../atoms/icon/index.tsx";
-import { ActFace } from "../components/button/face.tsx";
+import { Icon } from "../old/atoms/icon/index.tsx";
+import { ActFace } from "../old/components/button/face.tsx";
 import type { Act } from "./act.ts";
 import { PageTitle } from "./container.ts";
 

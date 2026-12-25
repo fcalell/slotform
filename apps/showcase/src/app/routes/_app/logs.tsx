@@ -1,5 +1,5 @@
 import { read } from "@slotform/query/read";
-import { Pane } from "@slotform/react-ui/components/pane";
+import { Pane } from "@slotform/react-ui/components/old/pane";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../../lib/act.ts";
 

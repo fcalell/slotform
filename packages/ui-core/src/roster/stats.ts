@@ -51,7 +51,7 @@ export const METER = "gap-gap";
 export const METER_MARK =
 	"w-[calc(2*var(--spacing-hairline))] bg-ink-body -inset-y-gap -translate-x-1/2";
 
-export const STATS = "relative rounded-card bg-surface";
+export const STATS = "relative rounded-card bg-old-surface";
 export const STATS_CELL = `gap-gap p-pad border-t border-l border-edge ${ANSWER}`;
 export const STATS_EDGE = "absolute inset-0 rounded-card border border-edge";
 export const STATS_FIGURE = "gap-gap";

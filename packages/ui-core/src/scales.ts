@@ -92,7 +92,7 @@ export function sizePx(
 	name: Size,
 	size = KNOB_DEFAULTS.size,
 ): number {
-	const line = leadingOf(density, "body", size);
+	const line = leadingOf(density, "old-body", size);
 	const gap = spacingOf(density, "gap", size);
 	const target = TARGET_PX[density];
 	const icon = roundEven(bodyOf(density, size) * ICON_RATIO);

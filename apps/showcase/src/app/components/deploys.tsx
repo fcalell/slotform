@@ -3,13 +3,13 @@ import {
 	useQuery,
 	useRefresh,
 } from "@slotform/query/tanstack-query";
-import { Banner } from "@slotform/react-ui/components/banner";
-import { Button } from "@slotform/react-ui/components/button";
-import { Code } from "@slotform/react-ui/components/code";
-import type { RecordFact } from "@slotform/react-ui/components/pane";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { type Row, Section } from "@slotform/react-ui/components/section";
-import { Toolbar } from "@slotform/react-ui/components/toolbar";
+import { Banner } from "@slotform/react-ui/components/old/banner";
+import { Button } from "@slotform/react-ui/components/old/button";
+import { Code } from "@slotform/react-ui/components/old/code";
+import type { RecordFact } from "@slotform/react-ui/components/old/pane";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { type Row, Section } from "@slotform/react-ui/components/old/section";
+import { Toolbar } from "@slotform/react-ui/components/old/toolbar";
 import { age } from "@slotform/react-ui/lib/age";
 import { navigate } from "@slotform/react-ui/lib/navigate";
 import { toast } from "@slotform/react-ui/lib/toast";

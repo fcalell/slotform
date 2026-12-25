@@ -1,0 +1,237 @@
+import { cn } from "@slotform/ui-core/cn";
+import { PAINT_ROWS } from "@slotform/ui-core/paint";
+import {
+	decodeHTML,
+	isTop,
+	keyed,
+	type Part,
+	parts,
+	safeHref,
+} from "@slotform/ui-core/prose";
+import { useSelections } from "@slotform/ui-core/react/read";
+import { type Datum, paints } from "@slotform/ui-core/read";
+import {
+	PROSE,
+	PROSE_BLOCKS,
+	PROSE_CODESPAN,
+	PROSE_EMPHASIS,
+	PROSE_ITEM,
+	PROSE_LIST,
+	PROSE_PART,
+	PROSE_QUOTE,
+	PROSE_RULE,
+	PROSE_STRIKE,
+	proseMarker,
+} from "@slotform/ui-core/roster/prose";
+import { text } from "@slotform/ui-core/roster/shared";
+import { textStrong } from "@slotform/ui-core/roster/text";
+import { lexer, type Token, type Tokens } from "marked";
+import { type ReactNode, use, useMemo } from "react";
+import type { Closed } from "../../../lib/closed.ts";
+import {
+	DEEPER,
+	HeadingContext,
+	type HeadingLevel,
+} from "../../../lib/heading.ts";
+import { ButtonLink } from "../../atoms/button/link.tsx";
+import { PaintedProse } from "../../atoms/prose/painted.tsx";
+import { Code } from "../code/index.tsx";
+
+const COLUMN = "flex flex-col min-w-0";
+const STACK = "flex flex-col";
+const ITEM = "flex";
+const BULLET = "shrink-0 text-center";
+const ORDINAL = "shrink-0 text-end";
+const ITEM_BODY = "flex flex-col grow min-w-0";
+const CODESPAN = "inline-block max-w-full";
+const QUOTED = "text-ink-meta";
+/** Markdown read at the measure. */
+export interface ProseProps extends Closed {
+	/** The text, in markdown: headings, paragraphs, lists, quotes, rules, inline code, links and fenced code (text; wraps). A selection paints one paragraph of `PAINT_ROWS` clipped lines until its read lands. */
+	markdown: Datum<string>;
+}
+
+function inline(tokens: readonly Token[] | undefined, parent: string) {
+	return keyed(tokens ?? [], parent).map(([token, key]) => run(token, key));
+}
+
+function run(token: Token, key: string): ReactNode {
+	switch (token.type) {
+		case "strong":
+			return (
+				<strong key={key} className={textStrong({ role: "body" })}>
+					{inline(token.tokens, key)}
+				</strong>
+			);
+		case "em":
+			return (
+				<em key={key} className={PROSE_EMPHASIS}>
+					{inline(token.tokens, key)}
+				</em>
+			);
+		case "del":
+			return (
+				<del key={key} className={PROSE_STRIKE}>
+					{inline(token.tokens, key)}
+				</del>
+			);
+		case "codespan":
+			return (
+				<code key={key} className={cn(PROSE_CODESPAN, CODESPAN)}>
+					{token.text}
+				</code>
+			);
+		case "link": {
+			const href = safeHref(token.href);
+			const words = inline(token.tokens, key);
+			return href ? (
+				<ButtonLink key={key} href={href} fit="inline">
+					{words}
+				</ButtonLink>
+			) : (
+				words
+			);
+		}
+		case "br":
+			return <br key={key} />;
+		case "image":
+			return token.text;
+		case "text": {
+			return token.tokens ? inline(token.tokens, key) : decodeHTML(token.text);
+		}
+		case "escape":
+			return token.text;
+		default:
+			return token.raw;
+	}
+}
+
+function Paragraph(props: { tokens?: Token[]; quoted: boolean; id: string }) {
+	return (
+		<p className={cn(text({ role: "body" }), props.quoted && QUOTED)}>
+			{inline(props.tokens, props.id)}
+		</p>
+	);
+}
+
+function List(props: { list: Tokens.List; quoted: boolean; id: string }) {
+	const { list, quoted, id } = props;
+	const kind = list.ordered ? "ordered" : "bullet";
+	const first = typeof list.start === "number" ? list.start : 1;
+	const items = keyed(list.items, id).map(([item, key], index) => (
+		<li key={key} className={cn(PROSE_ITEM, ITEM)}>
+			<span
+				aria-hidden
+				className={cn(
+					proseMarker({ list: kind }),
+					list.ordered ? ORDINAL : BULLET,
+				)}
+			>
+				{list.ordered ? `${first + index}.` : "•"}
+			</span>
+			<div className={cn(PROSE_LIST, ITEM_BODY)}>
+				{blocks(item.tokens, quoted, key)}
+			</div>
+		</li>
+	));
+	const box = cn(PROSE_LIST, STACK);
+	return list.ordered ? (
+		<ol className={box} start={first}>
+			{items}
+		</ol>
+	) : (
+		<ul className={box}>{items}</ul>
+	);
+}
+
+function blocks(tokens: readonly Token[], quoted: boolean, parent: string) {
+	return keyed(tokens, parent).map(([token, key]) => {
+		const paragraph = (tokens: Token[]) => (
+			<Paragraph key={key} tokens={tokens} quoted={quoted} id={key} />
+		);
+		switch (token.type) {
+			case "space":
+				return null;
+			case "paragraph":
+			case "text":
+				return paragraph(token.tokens ?? [token]);
+			case "code":
+				return <Code key={key} text={token.text} copy />;
+			case "blockquote":
+				return (
+					<blockquote key={key} className={cn(PROSE_QUOTE, STACK)}>
+						{blocks((token as Tokens.Blockquote).tokens, true, key)}
+					</blockquote>
+				);
+			case "list":
+				return (
+					<List
+						key={key}
+						list={token as Tokens.List}
+						quoted={quoted}
+						id={key}
+					/>
+				);
+			case "hr":
+				return <hr key={key} className={PROSE_RULE} />;
+			default:
+				return paragraph([{ type: "text", raw: token.raw, text: token.raw }]);
+		}
+	});
+}
+
+function Blocks(props: { part: Part; level: HeadingLevel }) {
+	const { part } = props;
+	const nested = new Map(part.parts.map((each) => [each.key, each]));
+	const shown = keyed(part.blocks, part.key).map(([token, key]) => {
+		const held = token.type === "part" ? nested.get(token.raw) : undefined;
+		return held ? (
+			<Headed key={key} part={held} level={props.level} />
+		) : (
+			blocks([token], false, key)
+		);
+	});
+	return <div className={cn(PROSE_BLOCKS, STACK)}>{shown}</div>;
+}
+
+function Headed(props: { part: Part; level: HeadingLevel }) {
+	const { part, level } = props;
+	const heading = part.heading;
+	const Tag = `h${level}` as const;
+	return (
+		<div className={cn(PROSE_PART, STACK)}>
+			<Tag
+				className={
+					isTop(heading)
+						? text({ role: "heading" })
+						: cn(text({ role: "body" }), textStrong({ role: "body" }))
+				}
+			>
+				{inline(heading?.tokens, part.key)}
+			</Tag>
+			<Blocks part={part} level={DEEPER[level]} />
+		</div>
+	);
+}
+
+/** Markdown at the body role, its column at the measure: `#` and `##` head its parts a sections gap apart at the heading role, `###` and deeper head a part inside them at body 500; paragraphs, lists (the marker hung in its own region), quotes and rules a fields gap apart; inline code on the neutral fill; a fenced block is a `Code` with its copy act. */
+export function Prose({ markdown }: ProseProps) {
+	const level = use(HeadingContext);
+	const [drawn] = useSelections([markdown] as const);
+	const source = drawn.painted ? undefined : drawn.value;
+	const root = useMemo(
+		() => (source === undefined ? undefined : parts(lexer(source))),
+		[source],
+	);
+	if (!root) return paints(drawn) ? <PaintedProse lines={PAINT_ROWS} /> : null;
+	return (
+		<div data-measure="" className={cn(PROSE, COLUMN)}>
+			{root.blocks.length > 0 ? <Blocks part={root} level={level} /> : null}
+			{root.parts
+				.filter((part) => isTop(part.heading))
+				.map((part) => (
+					<Headed key={part.key} part={part} level={level} />
+				))}
+		</div>
+	);
+}

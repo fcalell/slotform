@@ -1,6 +1,6 @@
 import { preload } from "@slotform/query/preload";
-import { Canvas } from "@slotform/react-ui/components/canvas";
-import { Pane } from "@slotform/react-ui/components/pane";
+import { Canvas } from "@slotform/react-ui/components/old/canvas";
+import { Pane } from "@slotform/react-ui/components/old/pane";
 import {
 	createFileRoute,
 	Outlet,

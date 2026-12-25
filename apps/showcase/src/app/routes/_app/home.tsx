@@ -1,7 +1,7 @@
 import { preload } from "@slotform/query/preload";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
-import { Composer, Thread } from "@slotform/react-ui/components/thread";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
+import { Composer, Thread } from "@slotform/react-ui/components/old/thread";
 import { navigate } from "@slotform/react-ui/lib/navigate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";

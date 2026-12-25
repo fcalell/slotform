@@ -72,9 +72,9 @@ export const TEXT = matrix({
 			figure:
 				"text-figure leading-figure font-medium text-ink-body tabular-nums",
 			title:
-				"text-title leading-title tracking-title font-medium text-ink-body",
+				"text-old-title leading-old-title tracking-old-title font-medium text-ink-body",
 			heading: "text-heading leading-heading font-medium text-ink-body",
-			body: "text-body leading-body font-normal text-ink-body",
+			body: "text-old-body leading-old-body font-normal text-ink-body",
 			meta: "text-meta leading-meta font-normal text-ink-meta",
 			caption:
 				"text-caption leading-caption tracking-caption font-normal text-ink-meta",
@@ -86,7 +86,7 @@ export const TEXT = matrix({
 export const text = cva(TEXT.base, TEXT);
 
 export const BUTTON_LABEL = matrix({
-	base: `text-body leading-body font-medium ${ANSWER}`,
+	base: `text-old-body leading-old-body font-medium ${ANSWER}`,
 	variants: {
 		act: {
 			primary: "text-on-act-accent",
@@ -108,7 +108,7 @@ export const SUBGRID = "grid grid-cols-subgrid";
 
 export const FIGURES = "tabular-nums";
 
-export const CARD = "rounded-card border border-edge bg-surface";
+export const CARD = "rounded-card border border-edge bg-old-surface";
 export const CARD_PART = `p-pad ${CARD}`;
 
 export const IMAGE_FAILED_INK = "text-ink-meta";

@@ -1,8 +1,8 @@
 import { preload } from "@slotform/query/preload";
 import type { StreamRead } from "@slotform/query/read";
 import { useMutation } from "@slotform/query/tanstack-query";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Thread } from "@slotform/react-ui/components/thread";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Thread } from "@slotform/react-ui/components/old/thread";
 import { navigate } from "@slotform/react-ui/lib/navigate";
 import { toast } from "@slotform/react-ui/lib/toast";
 import type { Attachment, Notice } from "@slotform/ui-core/descriptors";

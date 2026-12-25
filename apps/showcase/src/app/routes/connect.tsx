@@ -1,8 +1,8 @@
 import { preload } from "@slotform/query/preload";
 import { useQuery } from "@slotform/query/tanstack-query";
-import { Banner } from "@slotform/react-ui/components/banner";
-import { Gate } from "@slotform/react-ui/components/gate";
-import { Section } from "@slotform/react-ui/components/section";
+import { Banner } from "@slotform/react-ui/components/old/banner";
+import { Gate } from "@slotform/react-ui/components/old/gate";
+import { Section } from "@slotform/react-ui/components/old/section";
 import { createFileRoute } from "@tanstack/react-router";
 import { act } from "../lib/act.ts";
 import { api } from "../lib/api.ts";

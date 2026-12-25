@@ -12,7 +12,7 @@ const ROW = matrix({
 export const row = cva(ROW.base, ROW);
 
 const ROW_TITLE = matrix({
-	base: "text-body leading-body font-normal",
+	base: "text-old-body leading-old-body font-normal",
 	variants: {
 		lines: {
 			name: "text-ink-body",

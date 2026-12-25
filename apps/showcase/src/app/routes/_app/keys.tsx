@@ -1,8 +1,8 @@
-import { Code } from "@slotform/react-ui/components/code";
-import { Form } from "@slotform/react-ui/components/form";
-import { Pane } from "@slotform/react-ui/components/pane";
-import { Section } from "@slotform/react-ui/components/section";
-import { Text } from "@slotform/react-ui/components/text";
+import { Code } from "@slotform/react-ui/components/old/code";
+import { Form } from "@slotform/react-ui/components/old/form";
+import { Pane } from "@slotform/react-ui/components/old/pane";
+import { Section } from "@slotform/react-ui/components/old/section";
+import { Text } from "@slotform/react-ui/components/old/text";
 import { useDrawsFailure, useSelections } from "@slotform/ui-core/react/read";
 import { isEnded } from "@slotform/ui-core/read";
 import { createFileRoute } from "@tanstack/react-router";

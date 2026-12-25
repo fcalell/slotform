@@ -98,7 +98,7 @@ export const MESSAGE_CODE = "px-gap text-ink-meta";
 export const MESSAGE_FOLD = "px-gap";
 export const MESSAGE_INPUT = "gap-gap";
 export const MESSAGE_INPUT_BOX =
-	"rounded-card border border-edge bg-surface p-gap";
+	"rounded-card border border-edge bg-old-surface p-gap";
 export const MESSAGE_INPUT_CHIPS = "px-gap pt-gap";
 export const MESSAGE_INPUT_TEXT = "px-gap";
 export const MESSAGE_INPUT_VALUE =

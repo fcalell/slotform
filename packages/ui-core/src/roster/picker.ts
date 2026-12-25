@@ -53,7 +53,7 @@ const SEGMENT = matrix({
 export const segment = cva(SEGMENT.base, SEGMENT);
 
 const SEGMENT_LABEL = matrix({
-	base: `text-body leading-body ${ANSWER}`,
+	base: `text-old-body leading-old-body ${ANSWER}`,
 	variants: {
 		state: {
 			idle: "text-ink-meta font-normal",
@@ -88,7 +88,7 @@ export const ITEM_PILL_STATE_ACT = `gap-gap group-hover:border-current group-act
 export const ITEM_PILL_HEAD = "h-lh";
 
 export const OPTION_LIST =
-	"gap-gap p-gap rounded-card border border-edge bg-surface";
+	"gap-gap p-gap rounded-card border border-edge bg-old-surface";
 export const OPTION_LINE = "gap-gap";
 export const OPTION_CHILDREN = "ms-icon-control px-pad pb-gap";
 export const OPTION_INDENT = "ms-gap";

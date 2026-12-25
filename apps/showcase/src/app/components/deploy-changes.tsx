@@ -1,8 +1,8 @@
 import { useQuery } from "@slotform/query/tanstack-query";
-import { Code } from "@slotform/react-ui/components/code";
-import { Diff } from "@slotform/react-ui/components/diff";
-import { Prose } from "@slotform/react-ui/components/prose";
-import { Section } from "@slotform/react-ui/components/section";
+import { Code } from "@slotform/react-ui/components/old/code";
+import { Diff } from "@slotform/react-ui/components/old/diff";
+import { Prose } from "@slotform/react-ui/components/old/prose";
+import { Section } from "@slotform/react-ui/components/old/section";
 import { useRoute } from "@slotform/react-ui/lib/navigate";
 import type { ChipMark, FileItem } from "@slotform/ui-core/descriptors";
 import type { Selection } from "@slotform/ui-core/read";

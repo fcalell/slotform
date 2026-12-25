@@ -11,7 +11,7 @@ function aliased<T extends { active: string; waiting: string }>(own: T) {
 }
 
 const BANNER = matrix({
-	base: "rounded-control px-pad py-gap gap-gap text-body leading-body text-ink-body",
+	base: "rounded-control px-pad py-gap gap-gap text-old-body leading-old-body text-ink-body",
 	variants: {
 		tone: aliased({
 			active: "bg-accent-soft",

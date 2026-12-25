@@ -40,7 +40,7 @@ export const ITEM_HEADER_PICTURE = "gap-stack";
 
 export const TITLE_CODE = "font-mono";
 
-export const PAGE_HEAD = "px-page border-b border-edge bg-surface";
+export const PAGE_HEAD = "px-page border-b border-edge bg-old-surface";
 export const PAGE_TOP_BAR = `gap-gap py-gap ${BAR_HEIGHT}`;
 const THREE_FIFTHS = "max-w-3/5";
 export const PAGE_WITHIN = `text-ink-meta ${THREE_FIFTHS}`;

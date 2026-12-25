@@ -29,7 +29,7 @@ const CHECKBOX = matrix({
 	base: `size-icon-control rounded-chip ${ANSWER}`,
 	variants: {
 		state: {
-			unchecked: "border border-edge-strong bg-surface",
+			unchecked: "border border-edge-strong bg-old-surface",
 			checked: "bg-toggle-on",
 			mixed: "bg-toggle-on",
 		},
