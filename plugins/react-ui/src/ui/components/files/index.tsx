@@ -4,6 +4,8 @@ import { IconButton, TextButton } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Progress } from "../progress/index.tsx";
 
+export { attachedFrom as pickedFile } from "../../lib/picked.ts";
+
 /** A file that goes with something the person writes. */
 export interface FileItem {
 	id: string;
