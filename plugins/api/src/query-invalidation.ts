@@ -15,18 +15,20 @@ export interface ScopeOfCall {
 /** The one record of an entity a call names, by its id, for each entity the call names one record of. */
 export type RecordsOfCall = Readonly<Record<string, unknown>>;
 
-/** What a cached query declares about itself in `meta`: the resources its operation reads, the records of them its call names and the scope its call was made in. */
+/** What a cached query declares about itself in `meta`: the resources its operation reads, the records of them its call names, the scope its call was made in and, where the app speaks to several at once, the installation it was asked of. */
 export interface ReadsMeta {
 	readonly reads?: readonly string[];
 	readonly records?: RecordsOfCall;
 	readonly scope?: ScopeOfCall | null;
+	readonly installation?: string | undefined;
 }
 
-/** A committed change: the resources its operation declares it writes, the records of them it names and the scope it was made in. */
+/** A committed change: the resources its operation declares it writes, the records of them it names, the scope it was made in and the installation it was made on. */
 export interface Change {
-	readonly writes: readonly string[];
+	readonly writes: readonly EntityName[];
 	readonly records?: RecordsOfCall;
 	readonly scope?: ScopeOfCall | null;
+	readonly installation?: string | undefined;
 }
 
 export interface InvalidatableQuery {
@@ -60,6 +62,7 @@ function sameScope(
 	change: ScopeOfCall | null | undefined,
 ): boolean {
 	if (!read || !change || read.key !== change.key) return true;
+	if (read.id === undefined || change.id === undefined) return true;
 	return read.id === change.id;
 }
 
@@ -74,7 +77,7 @@ function sameRecord(
 	return read[entity] === change[entity];
 }
 
-/** Whether a change meets a query: the query reads a resource the change writes, so a list of it gains a record its filter now matches; where both name one record of that resource, only the same record; a query asked in another id of the change's own scope is not met. */
+/** Whether a change meets a query: the query reads a resource the change writes, so a list of it gains a record its filter now matches; where both name one record of that resource, only the same record; a query asked in another id of the change's own scope, or of another installation, is not met. */
 export function readsMeet(
 	change: Change,
 ): (query: InvalidatableQuery) => boolean {
@@ -82,6 +85,7 @@ export function readsMeet(
 	return (query) => {
 		const meta = metaOf(query);
 		return (
+			meta.installation === change.installation &&
 			(meta.reads?.some(
 				(entity) =>
 					writes.has(entity) &&
@@ -126,16 +130,14 @@ function followUp(
 	return next;
 }
 
-/** Refreshes every cached query a change meets, for a change the client learned of outside a mutation (a live event), with the records it names when it changed only those; resolves once the active ones have refetched. A query already fetching keeps that fetch and refetches once after it, however many changes meet it meanwhile, so a burst of changes never starves a read nor holds a mutation's refresh open. */
+/** Refreshes every cached query a change meets, for a change the client learned of outside a mutation (a live event), with the records it names when it changed only those, and the installation that told it where the app speaks to several; resolves once the active ones have refetched. A query already fetching keeps that fetch and refetches once after it, however many changes meet it meanwhile, so a burst of changes never starves a read nor holds a mutation's refresh open. */
 export function invalidateForWrites(
 	queryClient: InvalidatableQueryClient,
-	writes: readonly EntityName[],
-	scope?: ScopeOfCall | null,
-	records?: RecordsOfCall,
+	change: Change,
 ): Promise<void> {
 	const met = queryClient
 		.getQueryCache()
-		.findAll({ predicate: readsMeet({ writes, scope, records }) });
+		.findAll({ predicate: readsMeet(change) });
 	const fetching = met.filter(
 		(query) => query.state.fetchStatus === "fetching",
 	);

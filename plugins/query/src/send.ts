@@ -37,17 +37,28 @@ import { type Callers, provesLeft } from "./caller.ts";
 import { createWriteQueue } from "./queue.ts";
 import { isStreamQuery, queryOptionsOf } from "./read.ts";
 
-/** What `api.x.mutation()` carries: the call and the ids of the scope it was made in. */
-export interface CommandOptions {
+/** What `api.x.mutation()` carries: the call and whose operation it is. */
+export interface CommandOptions extends Binding {
 	readonly call: (input: unknown, context: CallContext) => Promise<unknown>;
+}
+
+/** Whose operations an `api` calls: the scope ids it fixes, `lenient` where an operation may lack its scope in them, and the installation they are asked of. */
+export interface Binding {
 	readonly ids: ScopeIds;
+	readonly lenient: boolean;
+	readonly installation: string | undefined;
+}
+
+/** Where a submission was sent: its scope, and its installation where the app speaks to several. */
+export interface SentTo {
+	readonly scope: ScopeOfCall | null;
+	readonly installation: string | undefined;
 }
 
 /** What the mutation cache keeps of a send: which submission of which operation it is, over which records. Never its input. */
-export interface Submitted {
+export interface Submitted extends SentTo {
 	readonly submission: string;
 	readonly operation: string;
-	readonly scope: ScopeOfCall | null;
 	readonly targets: Readonly<Record<string, unknown>>;
 }
 
@@ -99,12 +110,20 @@ const appliedNothing = (outcome: Outcome | null | undefined): boolean =>
 
 interface Attempt {
 	readonly submission: string;
+	readonly to: SentTo;
 	readonly again: () => Promise<unknown>;
 }
 
-/** The read of the app's own record of a submission: the outcome it proves, undefined where it has none. */
+const attempts = new WeakMap<object, Attempt>();
+
+/** The send a rejection belongs to. */
+export const attemptOf = (error: unknown): Attempt | undefined =>
+	typeof error === "object" && error !== null ? attempts.get(error) : undefined;
+
+/** The read of the app's own record of a submission, asked where it was sent: the outcome it proves, undefined where it has none. */
 export type SubmissionStatus = (
 	submission: string,
+	to: SentTo,
 ) => Selection<Outcome | undefined>;
 
 export interface Commands {
@@ -115,7 +134,6 @@ export interface Commands {
 		how?: Submitting,
 		slot?: Slot,
 	): Promise<unknown>;
-	submissionOf(error: unknown): string | undefined;
 	check(error: unknown): (() => Promise<never>) | undefined;
 	/** Asks again about every write in doubt as the connection comes back, and drops those of a caller who left, until the returned call. */
 	watch(): () => void;
@@ -129,25 +147,21 @@ interface Doubt {
 	release(): void;
 }
 
-/** The one path a write takes: reviewed against the boundary's scope, queued behind the caller's earlier writes, held while one it depends on may have applied, checked again as its turn comes, sent under its submission, and settled once the reads it wrote to stand refreshed. */
+/** The one path a write to one installation takes: reviewed against the boundary's scope, queued behind the caller's earlier writes, held while one it depends on may have applied, checked again as its turn comes, sent under its submission, and settled once the reads it wrote to stand refreshed. */
 export function createCommands(
 	client: QueryClient,
 	callers: Callers,
 	schema: Readonly<Record<string, OperationDescriptor>>,
 	status: () => SubmissionStatus | undefined,
+	installation: string | undefined,
 ): Commands {
 	const mutations = client.getMutationCache();
 	const reads = client.getQueryCache();
-	const attempts = new WeakMap<object, Attempt>();
 	const successors = new Map<string, string>();
 	const queue = createWriteQueue();
 	const doubts = new Map<string, Doubt>();
 	const asking = new Map<string, Promise<Outcome | undefined>>();
 
-	const attemptOf = (error: unknown) =>
-		typeof error === "object" && error !== null
-			? attempts.get(error)
-			: undefined;
 	const standing = (submission: string): string => {
 		const next = successors.get(submission);
 		return next === undefined ? submission : standing(next);
@@ -161,6 +175,7 @@ export function createCommands(
 		writes: schema[one.operation]?.writes ?? [],
 		records: one.targets,
 		scope: one.scope,
+		installation,
 	});
 	const settle = (doubt: Doubt) => {
 		if (!doubts.delete(doubt.submission)) return false;
@@ -214,12 +229,12 @@ export function createCommands(
 		const [drawn] = plan.draw(answers);
 		return drawn?.painted === false ? (drawn.value as T) : undefined;
 	};
-	const askStatus = (submission: string) => {
+	const askStatus = (submission: string, scope: ScopeOfCall | null) => {
 		const ask = status();
 		if (!ask) return Promise.resolve(undefined);
 		const known = asking.get(submission);
 		if (known) return known;
-		const asked = answered(ask(submission))
+		const asked = answered(ask(submission, { scope, installation }))
 			.then(
 				(found) => (found?.status === "unknown" ? undefined : found),
 				() => undefined,
@@ -228,8 +243,8 @@ export function createCommands(
 		asking.set(submission, asked);
 		return asked;
 	};
-	const prove = async (submission: string) => {
-		const found = await askStatus(submission);
+	const prove = async (submission: string, scope: ScopeOfCall | null) => {
+		const found = await askStatus(submission, scope);
 		if (appliedNothing(found)) spend(submission);
 		const doubt = doubts.get(submission);
 		if (!found || !doubt) return found;
@@ -250,7 +265,7 @@ export function createCommands(
 	};
 	const look = (doubt: Doubt) => {
 		const meets = readsMeet(doubt.change);
-		void prove(doubt.submission);
+		void prove(doubt.submission, doubt.review.scope);
 		void client.refetchQueries(
 			{ predicate: (query) => meets(query) && !isStreamQuery(query) },
 			{ cancelRefetch: false },
@@ -261,8 +276,14 @@ export function createCommands(
 		const descriptor = schema[mutation.path];
 		if (!descriptor)
 			throw new Error(`${mutation.path} is not an operation of this app.`);
-		const { ids } = mutation.options as CommandOptions;
-		const input = mergeScope(ids, given, mutation.path, descriptor.scope);
+		const { ids, lenient } = mutation.options as CommandOptions;
+		const input = mergeScope(
+			ids,
+			given,
+			mutation.path,
+			descriptor.scope,
+			lenient,
+		);
 		const scope = descriptor.scope
 			? {
 					key: descriptor.scope,
@@ -280,13 +301,9 @@ export function createCommands(
 	};
 
 	const refresh = async (one: Review) => {
-		const { writes = [] } = schema[one.operation] ?? {};
-		if (writes.length === 0) return;
-		const meets = readsMeet({
-			writes,
-			records: one.targets,
-			scope: one.scope,
-		});
+		const change = changeOf(one);
+		if (change.writes.length === 0) return;
+		const meets = readsMeet(change);
 		void client.invalidateQueries({
 			predicate: (query) => meets(query) && isStreamQuery(query),
 		});
@@ -336,7 +353,7 @@ export function createCommands(
 		const run = async () => {
 			if (place) await Promise.race([place.turn, left, discarded]);
 			current();
-			guardReach(client);
+			guardReach(client, installation);
 			let { input } = one;
 			if (how.prepare) {
 				input = await how.prepare(input);
@@ -380,6 +397,7 @@ export function createCommands(
 				submission,
 				operation: one.operation,
 				scope,
+				installation,
 				targets: one.targets,
 			});
 			await Promise.race([refresh(one), left]);
@@ -388,7 +406,11 @@ export function createCommands(
 			const answered = appliedNothing(outcomeOf(error));
 			if (answered) spend(submission);
 			if (typeof error === "object" && error !== null) {
-				attempts.set(error, { submission, again });
+				attempts.set(error, {
+					submission,
+					to: { scope, installation },
+					again,
+				});
 				if (!(error instanceof CallerGone) && (answered || !sent))
 					notRuns.set(error, {
 						because: sent ? "answered" : "unsent",
@@ -408,13 +430,12 @@ export function createCommands(
 	return {
 		review,
 		send,
-		submissionOf: (error) => attemptOf(error)?.submission,
 		check(error) {
 			const attempt = attemptOf(error);
 			if (!status() || !attempt || outcomeOf(error)?.status !== "unknown")
 				return undefined;
 			return async () => {
-				const found = await prove(attempt.submission);
+				const found = await prove(attempt.submission, attempt.to.scope);
 				if (found === undefined || found.status === "unknown") throw error;
 				const proved = new OutcomeError(
 					found.status === "done" ? { status: "applied" } : found,

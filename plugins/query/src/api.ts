@@ -10,7 +10,7 @@ import type {
 } from "@slotform/api/types";
 import type { Mutation } from "@slotform/ui-core/form";
 import type { FilterOf, Query, QueryHow } from "@slotform/ui-core/read";
-import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
+import { mergeScope } from "@slotform/ui-core/scope";
 import { hashKey, type SkipToken, skipToken } from "@tanstack/react-query";
 import {
 	latestChunks,
@@ -19,7 +19,7 @@ import {
 	streamRead,
 	windowRead,
 } from "./read.ts";
-import type { CommandOptions } from "./send.ts";
+import type { Binding, CommandOptions } from "./send.ts";
 import { wholeRun } from "./stream.ts";
 
 type Rows<O> = O extends { data: (infer R)[] } ? R[] : never;
@@ -105,26 +105,30 @@ function filterOf(input: unknown): unknown {
 	return filter;
 }
 
-function rowsOf(name: string, input: unknown): string | undefined {
+function rowsOf(
+	installation: string | undefined,
+	name: string,
+	input: unknown,
+): string | undefined {
 	if (!isPlainObject(input)) return undefined;
 	const { limit, ...rows } = input;
-	return hashKey([name, rows]);
+	return hashKey([installation, name, rows]);
 }
 
 function queryOf(
 	name: string,
 	descriptor: OperationDescriptor,
 	call: Call,
-	ids: ScopeIds,
-	lenient: boolean,
+	to: Binding,
 	given: unknown,
 	onDone?: () => void,
 ): Query<unknown> {
 	guardKey(name, descriptor);
+	const { installation } = to;
 	const waiting = given === skipToken;
 	const input = waiting
 		? undefined
-		: mergeScope(ids, given, name, descriptor.scope, lenient);
+		: mergeScope(to.ids, given, name, descriptor.scope, to.lenient);
 	const scopeId =
 		descriptor.scope && isPlainObject(input)
 			? input[descriptor.scope]
@@ -134,15 +138,19 @@ function queryOf(
 			reads: descriptor.reads,
 			records: recordsOf(descriptor.records, input),
 			scope: descriptor.scope ? { key: descriptor.scope, id: scopeId } : null,
+			installation,
 			lifetime: descriptor.lifetime,
 			maxAge: descriptor.maxAge,
-			...(descriptor.paging === "window" && { rows: rowsOf(name, input) }),
+			...(descriptor.paging === "window" && {
+				rows: rowsOf(installation, name, input),
+			}),
 		},
 		...(descriptor.lifetime === "observed" ? { gcTime: 0 } : {}),
 		...(descriptor.maxAge === null ? {} : { staleTime: descriptor.maxAge }),
 	};
 	const queryKey = [
 		"slotform",
+		installation ?? null,
 		name,
 		descriptor.paging ?? (descriptor.stream ? "stream" : "query"),
 		input ?? null,
@@ -157,7 +165,7 @@ function queryOf(
 						? {
 								columns,
 								by: (sort) =>
-									queryOf(name, descriptor, call, ids, lenient, {
+									queryOf(name, descriptor, call, to, {
 										...(given as object),
 										sort,
 									}),
@@ -221,13 +229,13 @@ function queryOf(
 function mutationOf(
 	name: string,
 	call: Call,
-	ids: ScopeIds,
+	to: Binding,
 ): Mutation<unknown, unknown> {
 	return {
 		kind: "mutation",
 		path: name,
 		options: {
-			ids,
+			...to,
 			call: (input, context) => call(input, { context }),
 		} satisfies CommandOptions,
 	};
@@ -236,8 +244,7 @@ function mutationOf(
 function nodeAt(
 	client: unknown,
 	schema: Readonly<Record<string, OperationDescriptor>>,
-	ids: ScopeIds,
-	lenient: boolean,
+	to: Binding,
 	path: readonly string[],
 ): object {
 	const name = path.join(".");
@@ -256,31 +263,22 @@ function nodeAt(
 				const descriptor = schema[name];
 				if (descriptor?.kind === "query" && key === "query") {
 					return (given?: unknown, options?: { onDone?: () => void }) =>
-						queryOf(
-							name,
-							descriptor,
-							call,
-							ids,
-							lenient,
-							given,
-							options?.onDone,
-						);
+						queryOf(name, descriptor, call, to, given, options?.onDone);
 				}
 				if (descriptor?.kind === "mutation" && key === "mutation") {
-					return () => mutationOf(name, call, ids);
+					return () => mutationOf(name, call, to);
 				}
-				return nodeAt(client, schema, ids, lenient, [...path, key]);
+				return nodeAt(client, schema, to, [...path, key]);
 			},
 		},
 	);
 }
 
-/** The client's operations bound to the scope `ids`; `lenient` lets an operation whose scope `ids` lacks pass without it (a route loader's fixed scope). */
+/** The client's operations bound to a scope and an installation. */
 export function apiOf<T>(
 	client: unknown,
 	schema: Readonly<Record<string, OperationDescriptor>>,
-	ids: ScopeIds,
-	lenient = false,
+	to: Binding,
 ): Api<T> {
-	return nodeAt(client, schema, ids, lenient, []) as Api<T>;
+	return nodeAt(client, schema, to, []) as Api<T>;
 }

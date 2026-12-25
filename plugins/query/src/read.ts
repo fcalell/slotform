@@ -23,8 +23,13 @@ import type {
 	UseInfiniteQueryOptions,
 	UseQueryOptions,
 } from "@tanstack/react-query";
-import { hashKey, onlineManager, skipToken } from "@tanstack/react-query";
-import { retries } from "./acts.ts";
+import {
+	hashKey,
+	InfiniteQueryObserver,
+	onlineManager,
+	skipToken,
+} from "@tanstack/react-query";
+import { refusalOf, retries } from "./acts.ts";
 
 const WINDOW_PAGES = 24;
 const PAGE_REQUESTS = 2;
@@ -247,6 +252,20 @@ export function pagesOptionsOf(read: Query<unknown>): PagesOptionsOf {
 	return read.options as PagesOptionsOf;
 }
 
+/** Loads the next page of a pages read that has its first, and reads it again from the start where the server refused the cursor as stale. A page that failed is the read's own state, never a rejection. */
+export async function fetchNext(
+	client: QueryClient,
+	read: Query<unknown>,
+): Promise<void> {
+	const observer = new InfiniteQueryObserver(client, pagesOptionsOf(read));
+	const { error } = await observer.fetchNextPage();
+	if (refusalOf(error)?.reason !== "stale") return;
+	await client.resetQueries({
+		queryKey: read.options.queryKey,
+		exact: true,
+	});
+}
+
 /** The options a read is observed with: its own, its observer's `role` in its `meta`, and redrawing nothing where only mounted. */
 export function observedOptions(observed: Observed): QueryOptionsOf {
 	const options = queryOptionsOf(observed.read);
@@ -328,6 +347,7 @@ export function read<T, E = unknown, Q = unknown>(
 	if (kind === "pages")
 		return bound({
 			...options,
+			_type: "infinite" as const,
 			queryFn: currentAnswer(options.queryFn as QueryFunction),
 		});
 	const queryFn = options.queryFn;

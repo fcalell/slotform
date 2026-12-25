@@ -8,21 +8,20 @@ import type { Caller } from "@slotform/ui-core/task";
 import {
 	type Query as CachedQuery,
 	hashKey,
+	type Mutation as Kept,
 	type QueryClient,
 	type QueryFilters,
 } from "@tanstack/react-query";
 import { refusalOf } from "./acts.ts";
+import type { Submitted } from "./send.ts";
 
 const SESSION = "auth.session";
 
-const lostListeners = new Set<() => void>();
-const movedListeners = new Set<() => void>();
-const changeListeners = new Set<() => void>();
+type Told = (installation: string | undefined) => void;
 
-const isSession = (query: { queryKey: readonly unknown[] }) =>
-	query.queryKey[0] === "slotform" && query.queryKey[1] === SESSION;
-
-const notSession: QueryFilters = { predicate: (query) => !isSession(query) };
+const lostListeners = new Set<Told>();
+const movedListeners = new Set<Told>();
+const changeListeners = new Set<Told>();
 
 function idIn(data: unknown, part: "session" | "user"): string | null {
 	const held = (data as Record<string, { id?: unknown } | null> | null)?.[part];
@@ -40,25 +39,27 @@ const losesScope = (refusal: Refusal, scope: ScopeOfCall) =>
 		(issue) => issue.path.length === 1 && issue.path[0] === scope.key,
 	);
 
-/** Reports that a transport heard the caller's authority end (a live socket closed `authority lost`): the client reads the session again and refreshes every observed answer, retiring them all when the caller changed and a scope when its membership ended. */
-export function callerLost(): void {
-	for (const listener of lostListeners) listener();
+/** Reports that a transport heard the caller's authority end (a live socket closed `authority lost`): the client reads the session again and refreshes every observed answer, retiring them all when the caller changed and a scope when its membership ended. `installation` names whose authority it is where the app speaks to several, and only its answers are touched. */
+export function callerLost(installation?: string): void {
+	for (const listener of lostListeners) listener(installation);
 }
 
-/** Reports that the caller stayed the same but what it may read changed (the app's authority moved: another context, a revoked grant, a disconnected capability): the client retires the caller's generation and every answer but the session and asks again, as when the caller changes. */
-export function authorityMoved(): void {
-	for (const listener of movedListeners) listener();
+/** Reports that the caller stayed the same but what it may read changed (the app's authority moved: another context, a revoked grant, a disconnected capability): the client retires the caller's generation and every answer but the session and asks again, as when the caller changes. `installation` names whose authority it is where the app speaks to several, and only its answers are touched. */
+export function authorityMoved(installation?: string): void {
+	for (const listener of movedListeners) listener(installation);
 }
 
-/** Runs `listener` when the client retires the previous caller's answers, before it asks again: a transport drops what it holds for the old caller and reopens under the new one. */
-export function onCallerChange(listener: () => void): () => void {
+/** Runs `listener` when the client retires the previous caller's answers, before it asks again, with the installation the caller belonged to: a transport drops what it holds for the old caller and reopens under the new one. */
+export function onCallerChange(
+	listener: (installation: string | undefined) => void,
+): () => void {
 	changeListeners.add(listener);
 	return () => changeListeners.delete(listener);
 }
 
 type Scope = { key: string; id: unknown } | null;
 
-/** The one record of who a client acts as. */
+/** The one record of who a client acts as on one installation. */
 export interface Callers {
 	of(scope: Scope): Caller;
 	subscribe(listener: () => void): () => void;
@@ -75,12 +76,30 @@ export interface Callers {
 
 const scopeHash = (scope: NonNullable<Scope>) => hashKey([scope.key, scope.id]);
 
-const destinations = new WeakMap<QueryClient, string>();
+const destinations = new WeakMap<
+	QueryClient,
+	Map<string | undefined, string>
+>();
 
-/** Follows who `client` acts as, and retires the generation, then its answers, when that ends: when the session's id changes from one it answered, a signed-in caller's call refuses `unauthenticated`, its authority moved or its destination changed. Every open confirmation is withdrawn, every secret dropped, every query but the session cancelled and reset, and every write waiting or in flight answers `CallerGone`. A scoped call that refuses its scope as missing (the membership ended) retires that scope the same way. A query refused as `unauthenticated` or `forbidden` keeps no answer. */
-export function createCallers(client: QueryClient, to: Destination): Callers {
+/** Follows who `client` acts as on `installation`, undefined being the page's own, and over its queries and mutations alone retires the generation, then its answers, when that ends: when the session's id changes from one it answered, a signed-in caller's call refuses `unauthenticated`, its authority moved or its destination changed. Every open confirmation is withdrawn, every secret dropped, every query but the session cancelled and reset, and every write waiting or in flight answers `CallerGone`. A scoped call that refuses its scope as missing (the membership ended) retires that scope the same way. A query refused as `unauthenticated` or `forbidden` keeps no answer. */
+export function createCallers(
+	client: QueryClient,
+	to: Destination,
+	installation: string | undefined,
+): Callers {
 	const queries = client.getQueryCache();
 	const mutations = client.getMutationCache();
+	const own = (query: CachedQuery) => query.meta?.installation === installation;
+	const isSession = (query: CachedQuery) =>
+		own(query) &&
+		query.queryKey[0] === "slotform" &&
+		query.queryKey[2] === SESSION;
+	const notSession: QueryFilters = {
+		predicate: (query) => own(query) && !isSession(query),
+	};
+	const isOurs = (mutation: Kept) =>
+		(mutation.state.variables as Submitted | undefined)?.installation ===
+		installation;
 	const listeners = new Set<() => void>();
 	const lostScopes = new Map<string, number>();
 	const refusing = new Set<string>();
@@ -109,7 +128,8 @@ export function createCallers(client: QueryClient, to: Destination): Callers {
 	};
 	const drop = () => {
 		for (const mutation of mutations.getAll())
-			if (mutation.state.status !== "pending") mutations.remove(mutation);
+			if (mutation.state.status !== "pending" && isOurs(mutation))
+				mutations.remove(mutation);
 	};
 
 	const retire = () => {
@@ -120,7 +140,7 @@ export function createCallers(client: QueryClient, to: Destination): Callers {
 		dropSecrets();
 		changed();
 		withdrawConfirmations();
-		for (const listener of changeListeners) listener();
+		for (const listener of changeListeners) listener(installation);
 		void client.cancelQueries(notSession);
 		drop();
 		void client.resetQueries(notSession);
@@ -142,7 +162,10 @@ export function createCallers(client: QueryClient, to: Destination): Callers {
 			predicate: (query) => {
 				const other = scopeOf(query);
 				return (
-					query !== failed && other?.key === scope.key && other.id === scope.id
+					own(query) &&
+					query !== failed &&
+					other?.key === scope.key &&
+					other.id === scope.id
 				);
 			},
 		});
@@ -161,8 +184,10 @@ export function createCallers(client: QueryClient, to: Destination): Callers {
 
 	const watch = () => {
 		const at = hashKey([to.installation, to.origin]);
-		const was = destinations.get(client);
-		destinations.set(client, at);
+		const known = destinations.get(client) ?? new Map();
+		destinations.set(client, known);
+		const was = known.get(installation);
+		known.set(installation, at);
 		if (was !== undefined && was !== at) retire();
 
 		const answered = (data: unknown) => {
@@ -175,11 +200,11 @@ export function createCallers(client: QueryClient, to: Destination): Callers {
 			if (moved) retire();
 			else if (learned) changed();
 		};
-		const known = queries.findAll({ predicate: isSession })[0]?.state.data;
-		if (known !== undefined) answered(known);
+		const told = queries.findAll({ predicate: isSession })[0]?.state.data;
+		if (told !== undefined) answered(told);
 
 		const stopQueries = queries.subscribe((event) => {
-			if (event.type !== "updated") return;
+			if (event.type !== "updated" || !own(event.query)) return;
 			const { query, action } = event;
 			if (isSession(query)) {
 				if (action.type === "success") answered(query.state.data);
@@ -204,6 +229,7 @@ export function createCallers(client: QueryClient, to: Destination): Callers {
 		});
 		const stopMutations = mutations.subscribe((event) => {
 			if (event.type !== "updated" || event.action.type !== "error") return;
+			if (!isOurs(event.mutation)) return;
 			if (refusalOf(event.action.error)?.reason === "unauthenticated")
 				refused();
 		});
@@ -215,13 +241,19 @@ export function createCallers(client: QueryClient, to: Destination): Callers {
 			});
 			if (retired === before) await client.invalidateQueries(notSession);
 		};
-		lostListeners.add(recheck);
-		movedListeners.add(retire);
+		const lost: Told = (whose) => {
+			if (whose === installation) void recheck();
+		};
+		const authority: Told = (whose) => {
+			if (whose === installation) retire();
+		};
+		lostListeners.add(lost);
+		movedListeners.add(authority);
 		return () => {
 			stopQueries();
 			stopMutations();
-			lostListeners.delete(recheck);
-			movedListeners.delete(retire);
+			lostListeners.delete(lost);
+			movedListeners.delete(authority);
 		};
 	};
 

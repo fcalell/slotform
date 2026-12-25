@@ -165,11 +165,15 @@ export function whenReconciled(
 
 export type Reach = (data: unknown) => boolean;
 
-export function guardReach(client: QueryClient): void {
+export function guardReach(
+	client: QueryClient,
+	installation: string | undefined,
+): void {
 	if (!onlineManager.isOnline()) throw new Unreached();
 	for (const query of client.getQueryCache().getAll()) {
 		const reach = query.meta?.reach as Reach | undefined;
 		if (reach === undefined || query.state.data === undefined) continue;
+		if (query.meta?.installation !== installation) continue;
 		if (reach(query.state.data)) throw new Unreached();
 	}
 }

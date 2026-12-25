@@ -52,6 +52,7 @@ export interface WsClient {
 	reconnect(): void;
 	close(): void;
 	readonly destination: string;
+	readonly installation: string | undefined;
 	readonly connection: Query<Connection>;
 }
 
@@ -96,10 +97,15 @@ export function createWsClient(
 		headers?: Record<string, string>;
 		/** Opens the socket in place of `new WebSocket(url)`, for a page that reaches its server through another process. It is called again for each new connection. */
 		open?: (url: string) => ClientSocket;
+		/** Whose server this is where the app speaks to several at once, by the name `createApi` was given: losing it holds only its writes, and its caller's end touches only its answers. */
+		installation?: string;
 	} = {},
 ): WsClient {
 	const url = options.url ?? defaultUrl();
-	const { open = (at: string) => openWebSocket(at, options.headers) } = options;
+	const {
+		installation,
+		open = (at: string) => openWebSocket(at, options.headers),
+	} = options;
 
 	const subscriptions = new Set<LiveSubscription>();
 	let socket: ClientSocket | null = null;
@@ -198,7 +204,7 @@ export function createWsClient(
 			if (socket !== ws) return;
 			ended = event.code === AUTHORITY_LOST.code;
 			lose();
-			if (ended) callerLost();
+			if (ended) callerLost(installation);
 		});
 	}
 
@@ -270,7 +276,8 @@ export function createWsClient(
 		connect();
 	}
 
-	const stopCaller = onCallerChange(() => {
+	const stopCaller = onCallerChange((whose) => {
+		if (whose !== installation) return;
 		queue.length = 0;
 		if (closed || (!socket && !reconnectTimer && !ended)) return;
 		if (reconnectTimer) {
@@ -320,13 +327,14 @@ export function createWsClient(
 			retry: false,
 			networkMode: "always",
 			gcTime: Number.POSITIVE_INFINITY,
-			meta: { reach },
+			meta: { reach, installation },
 		},
 		{ kind: "stream" },
 	);
 
 	return {
 		destination: url,
+		installation,
 		connection,
 		subscribe(def, handlers) {
 			const live: LiveSubscription = {

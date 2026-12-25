@@ -77,6 +77,7 @@ export function channelRead<
 				}),
 			staleTime: Number.POSITIVE_INFINITY,
 			retry: false,
+			meta: { installation: ws.installation },
 		},
 		{ kind: "stream" },
 	);

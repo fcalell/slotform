@@ -18,17 +18,21 @@ import {
 	outcome,
 	type Reach,
 	refusal,
-	refusalOf,
 	retries,
 	watchActs,
 	whenReconciled,
 } from "@slotform/query/acts";
 import { type Api, apiOf } from "@slotform/query/api";
-import { type Callers, createCallers } from "@slotform/query/caller";
+import type { Callers } from "@slotform/query/caller";
+import {
+	createInstallations,
+	type Installations,
+} from "@slotform/query/installations";
 import { listenQueries } from "@slotform/query/listen";
 import {
 	ensurePages,
 	extendWindow,
+	fetchNext,
 	forgetObserved,
 	noteAffected,
 	observedOptions,
@@ -39,8 +43,9 @@ import {
 	watchUnheld,
 } from "@slotform/query/read";
 import {
-	type Commands,
-	createCommands,
+	attemptOf,
+	type Binding,
+	type CommandOptions,
 	type Slot,
 	type SubmissionStatus,
 	sendAnswer,
@@ -148,38 +153,49 @@ export function createQueryClient(config?: QueryClientConfig): QueryClient {
 	});
 }
 
-const clients = new WeakMap<object, unknown>();
+const apis = new WeakMap<object, { client: unknown; installation?: string }>();
 
 const NO_SCOPE: ScopeIds = Object.freeze({});
 
 const bound = new WeakMap<ScopeIds, WeakMap<object, object>>();
 
-/** The app's operations, `api`: `api.x.y.query(input)` and `api.x.y.mutation()`, over a client of the app's RPC endpoint that `config` describes. A scoped operation takes its id in the input, or is called on `useScoped(api)` under a `ScopeBoundary`. */
-export function createApi<TRouter>(
-	config: Omit<ClientConfig, "schema"> = {},
-): Api<TRouter> {
+/** The app's operations, `api`: `api.x.y.query(input)` and `api.x.y.mutation()`, over a client of the app's RPC endpoint that `config` describes. A scoped operation takes its id in the input, or is called on `useScoped(api)` under a `ScopeBoundary`. An app that speaks to several installations at once makes one `api` for each and names it in `installation`: their answers, callers, writes and reach stay apart. */
+export function createApi<TRouter>({
+	installation,
+	...config
+}: Omit<ClientConfig, "schema"> & {
+	installation?: string;
+} = {}): Api<TRouter> {
 	const client = createClient<TRouter>({ ...config, schema: SCHEMA });
-	const api = apiOf<TRouter>(client, SCHEMA, NO_SCOPE);
-	clients.set(api, client);
+	const api = apiOf<TRouter>(client, SCHEMA, {
+		ids: NO_SCOPE,
+		lenient: false,
+		installation,
+	});
+	apis.set(api, { client, installation });
 	return api;
 }
 
-/** `api` with `scope` fixed, for a query made outside any boundary: a route `loader` runs before the boundary renders, so it names the ids it resolved. */
+function bind<A extends object>(
+	api: A,
+	caller: string,
+	to: Omit<Binding, "installation">,
+): A {
+	const made = apis.get(api);
+	if (made === undefined)
+		throw new Error(`${caller}: pass the \`api\` createApi made`);
+	const { client, installation } = made;
+	return apiOf(client, SCHEMA, { ...to, installation }) as A;
+}
+
+/** `api` with `scope` fixed, for a call made outside any boundary: a route `loader` runs before the boundary renders, so it names the ids it resolved, and a row of a list over several scopes carries the `api` of its own. An operation whose scope is not among the ids passes without it. */
 export function scoped<A extends object>(api: A, scope: ScopeIds): A {
-	const client = clients.get(api);
-	if (client === undefined) {
-		throw new Error("scoped: pass the `api` createApi made");
-	}
-	return apiOf(client, SCHEMA, scope, true) as A;
+	return bind(api, "scoped", { ids: scope, lenient: true });
 }
 
 /** `api` bound to the ids of the nearest `ScopeBoundary`: its queries and sends carry the scope they were made in, so sibling boundaries never share one and a send never takes a scope it was not made under. A scoped operation called outside every boundary throws before any request. */
 export function useScoped<A extends object>(api: A): A {
 	const ids = useScopeIds();
-	const client = clients.get(api);
-	if (client === undefined) {
-		throw new Error("useScoped: pass the `api` createApi made");
-	}
 	let byApi = bound.get(ids);
 	if (byApi === undefined) {
 		byApi = new WeakMap();
@@ -187,7 +203,7 @@ export function useScoped<A extends object>(api: A): A {
 	}
 	let made = byApi.get(api);
 	if (made === undefined) {
-		made = apiOf(client, SCHEMA, ids);
+		made = bind(api, "useScoped", { ids, lenient: false });
 		byApi.set(api, made);
 	}
 	return made as A;
@@ -199,6 +215,9 @@ const NO_MUTATION: Mutation = {
 	options: {},
 };
 
+const installationOf = (mutation: Mutation) =>
+	(mutation.options as Partial<CommandOptions>).installation;
+
 function useCaller(
 	callers: Callers,
 	scope: { key: string; id: unknown } | null,
@@ -208,20 +227,29 @@ function useCaller(
 }
 
 function useSend<I, O>(
-	callers: Callers,
-	commands: Commands,
+	installations: Installations,
 	given: Mutation | undefined,
 	how: SendHow = {},
 ): Sending<I, O> {
-	const { generation } = useCaller(callers, null);
-	const hook = useId();
 	const mutation = given ?? NO_MUTATION;
 	const { path } = mutation;
+	const installation = installationOf(mutation);
+	const { callers, commands } = installations.of(installation);
+	const { generation } = useCaller(callers, null);
+	const hook = useId();
 	const { key = null, urgent } = how;
 	const [slots] = useState(
 		() => new Map<string, { sent: Query<O>; slot: Slot }>(),
 	);
-	const queryKey = ["slotform", "send", generation, path, hook, key];
+	const queryKey = [
+		"slotform",
+		installation ?? null,
+		"send",
+		generation,
+		path,
+		hook,
+		key,
+	];
 	const hash = hashKey(queryKey);
 	let held = slots.get(hash);
 	if (held === undefined) {
@@ -312,27 +340,30 @@ function useAnswers<R>(
 	});
 }
 
-function readPort(
-	client: QueryClient,
-	callers: Callers,
-	commands: Commands,
-): ReadPort {
+function readPort(client: QueryClient, installations: Installations): ReadPort {
+	const { callers } = installations.of(undefined);
+	const commandsOf = (mutation: Mutation) =>
+		installations.of(installationOf(mutation)).commands;
 	return {
 		useCaller: (scope) => useCaller(callers, scope),
 		generation: (scope) => callers.of(scope).generation,
-		review: commands.review,
-		send: commands.send,
+		review: (mutation, input) => commandsOf(mutation).review(mutation, input),
+		send: (mutation, input, how) =>
+			commandsOf(mutation).send(mutation, input, how),
 		start(mutation, input, how) {
 			const slot: Slot = { current: undefined };
 			const sent = sendRead<unknown>(
-				["slotform", "send", mutation.path, crypto.randomUUID()],
+				["slotform", null, "send", mutation.path, crypto.randomUUID()],
 				slot,
 			);
-			commands.send(mutation, input, how, slot).catch(() => undefined);
+			commandsOf(mutation)
+				.send(mutation, input, how, slot)
+				.catch(() => undefined);
 			return sent;
 		},
-		submissionOf: commands.submissionOf,
-		check: commands.check,
+		submissionOf: (error) => attemptOf(error)?.submission,
+		check: (error) =>
+			installations.of(attemptOf(error)?.to.installation).commands.check(error),
 		outcome,
 		ask: <T,>(read: Query<T>) =>
 			client.fetchQuery({
@@ -364,18 +395,11 @@ function readPort(
 				next: query.hasNextPage,
 				fetching: query.isFetchingNextPage,
 				failed: query.isFetchNextPageError,
-				fetch: async () => {
-					const next = await query.fetchNextPage();
-					if (refusalOf(next.error)?.reason !== "stale") return next;
-					return client.resetQueries({
-						queryKey: read.options.queryKey,
-						exact: true,
-					});
-				},
+				fetch: () => fetchNext(client, read),
 			};
 		},
 		useSend(mutation, how) {
-			return useSend(callers, commands, mutation, how);
+			return useSend(installations, mutation, how);
 		},
 		useOnline() {
 			return useSyncExternalStore(subscribeOnline, isOnline, isOnline);
@@ -462,19 +486,17 @@ function Bound(props: QueryProviderProps & { destination: Destination }) {
 	useLayoutEffect(() => {
 		status.current = props.status;
 	});
-	const [{ callers, commands, port }] = useState(() => {
-		const callers = createCallers(client, props.destination);
-		const commands = createCommands(
+	const [{ installations, port }] = useState(() => {
+		const installations = createInstallations(
 			client,
-			callers,
+			props.destination,
 			SCHEMA,
 			() => status.current,
 		);
-		return { callers, commands, port: readPort(client, callers, commands) };
+		return { installations, port: readPort(client, installations) };
 	});
 	const { listen } = props;
-	useLayoutEffect(() => callers.watch(), [callers]);
-	useLayoutEffect(() => commands.watch(), [commands]);
+	useLayoutEffect(() => installations.watch(), [installations]);
 	useEffect(() => (listen ? listenQueries(listen) : undefined), [listen]);
 	useEffect(() => watchUnheld(client.getQueryCache()), [client]);
 	useEffect(() => watchActs(client.getMutationCache()), [client]);

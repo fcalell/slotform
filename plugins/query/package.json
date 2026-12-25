@@ -43,6 +43,10 @@
 			"types": "./dist/caller.d.ts",
 			"default": "./dist/caller.js"
 		},
+		"./installations": {
+			"types": "./dist/installations.d.ts",
+			"default": "./dist/installations.js"
+		},
 		"./listen": {
 			"types": "./dist/listen.d.ts",
 			"default": "./dist/listen.js"

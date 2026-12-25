@@ -37,7 +37,7 @@ The boundaries and trade-offs that are hard to see in the source.
 - **The route sets the scope, and each call carries it in its input,** so it is also part of the cache key. A visible route or a cached answer is never an authorization check.
 - **UI core knows no query library.** Its hooks observe through a port that the query plugin implements, so the library can be replaced in one place. The cost is a contract both sides must keep.
 - **Declared reads and writes drive refresh.** A mutation refreshes the queries its writes meet. The client never writes a mutation's result into a query, so the server stays the one source of what changed.
-- **The client's answers belong to one caller.** When the session, the account or the authority changes, every answer and waiting write goes with it.
+- **The client's answers belong to one caller.** When the session, the account or the authority changes, every answer and waiting write goes with it. An app that speaks to several installations at once has one caller on each, and only that one's go.
 - **A cursor is a row's id.** The next page reads that row again under the caller's own filter, so no value the caller may not read leaves the server.
 
 ## Interface

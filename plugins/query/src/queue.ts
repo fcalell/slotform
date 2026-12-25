@@ -3,7 +3,7 @@ import { type Change, readsMeet } from "@slotform/api/query-invalidation";
 function mayShare(a: Change, b: Change): boolean {
 	return readsMeet(a)({
 		queryKey: [],
-		meta: { reads: b.writes, records: b.records, scope: b.scope },
+		meta: { ...b, reads: b.writes },
 		state: { fetchStatus: "idle" },
 	});
 }
