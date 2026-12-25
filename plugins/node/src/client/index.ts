@@ -23,6 +23,22 @@ export interface Subscription<C extends MessageSchemas> {
 	unsubscribe(): void;
 }
 
+/** What the client uses of a socket. A `WebSocket` is one. */
+export interface ClientSocket {
+	readonly readyState: number;
+	send(text: string): void;
+	close(): void;
+	addEventListener(type: "open", listener: () => void): void;
+	addEventListener(
+		type: "message",
+		listener: (event: { data: unknown }) => void,
+	): void;
+	addEventListener(
+		type: "close",
+		listener: (event: { code: number }) => void,
+	): void;
+}
+
 export interface Connection {
 	state: "connecting" | "open" | "lost";
 	answered: string | undefined;
@@ -44,6 +60,7 @@ interface LiveSubscription {
 	handlers: SubscriptionHandlers<MessageSchemas>;
 }
 
+const OPEN = 1;
 const BACKOFF_BASE_MS = 250;
 const BACKOFF_CAP_MS = 5000;
 export const CONNECT_TIMEOUT_MS = 4000;
@@ -60,13 +77,32 @@ function defaultUrl(): string {
 	return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}/ws`;
 }
 
+function openWebSocket(
+	url: string,
+	headers: Record<string, string> | undefined,
+): WebSocket {
+	if (!headers) return new WebSocket(url);
+	return new (
+		WebSocket as unknown as new (
+			url: string,
+			init: { headers: Record<string, string> },
+		) => WebSocket
+	)(url, { headers });
+}
+
 export function createWsClient(
-	options: { url?: string; headers?: Record<string, string> } = {},
+	options: {
+		url?: string;
+		headers?: Record<string, string>;
+		/** Opens the socket in place of `new WebSocket(url)`, for a page that reaches its server through another process. It is called again for each new connection. */
+		open?: (url: string) => ClientSocket;
+	} = {},
 ): WsClient {
 	const url = options.url ?? defaultUrl();
+	const { open = (at: string) => openWebSocket(at, options.headers) } = options;
 
 	const subscriptions = new Set<LiveSubscription>();
-	let socket: WebSocket | null = null;
+	let socket: ClientSocket | null = null;
 	let closed = false;
 	let attempt = 0;
 	let ended = false;
@@ -91,7 +127,7 @@ export function createWsClient(
 	function sendFrame(frame: ClientFrame): void {
 		if (closed) throw new Error("ws client: closed");
 		const text = JSON.stringify(frame);
-		if (socket && socket.readyState === WebSocket.OPEN) {
+		if (socket && socket.readyState === OPEN) {
 			socket.send(text);
 			return;
 		}
@@ -137,14 +173,7 @@ export function createWsClient(
 		watchPage();
 		ended = false;
 		notify("connecting");
-		const ws = options.headers
-			? new (
-					WebSocket as unknown as new (
-						url: string,
-						init: { headers: Record<string, string> },
-					) => WebSocket
-				)(url, { headers: options.headers })
-			: new WebSocket(url);
+		const ws: ClientSocket = open(url);
 		socket = ws;
 		connectTimer = setTimeout(lose, CONNECT_TIMEOUT_MS);
 		ws.addEventListener("open", () => {
@@ -190,7 +219,7 @@ export function createWsClient(
 	}
 
 	function probe(): void {
-		if (!socket || socket.readyState !== WebSocket.OPEN || pingTimer) return;
+		if (!socket || socket.readyState !== OPEN || pingTimer) return;
 		socket.send(JSON.stringify({ t: "ping" } satisfies ClientFrame));
 		pingTimer = setTimeout(lose, PING_TIMEOUT_MS);
 	}
@@ -231,7 +260,7 @@ export function createWsClient(
 	}
 
 	function reconnect(): void {
-		if (closed || socket?.readyState === WebSocket.OPEN) return;
+		if (closed || socket?.readyState === OPEN) return;
 		if (reconnectTimer) {
 			clearTimeout(reconnectTimer);
 			reconnectTimer = null;
@@ -305,7 +334,7 @@ export function createWsClient(
 				handlers: handlers as SubscriptionHandlers<MessageSchemas>,
 			};
 			subscriptions.add(live);
-			if (socket && socket.readyState === WebSocket.OPEN) {
+			if (socket && socket.readyState === OPEN) {
 				sendFrame({ t: "sub", ch: def.name });
 				handlers.onStatus?.("open");
 			} else if (!socket && !reconnectTimer && !closed) {
@@ -334,7 +363,7 @@ export function createWsClient(
 					for (let i = queue.length - 1; i >= 0; i--) {
 						if (queue[i]?.ch === def.name) queue.splice(i, 1);
 					}
-					if (socket && socket.readyState === WebSocket.OPEN) {
+					if (socket && socket.readyState === OPEN) {
 						sendFrame({ t: "unsub", ch: def.name });
 					}
 				},
