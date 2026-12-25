@@ -1,0 +1,258 @@
+import {
+	type ReactNode,
+	useCallback,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { Button, TextButton } from "../button/index.tsx";
+import { FileButton, Pictures, type SentFile } from "../files/index.tsx";
+import { Icon, type Leading } from "../icon/index.tsx";
+import { Note } from "../row/index.tsx";
+
+/** Where a conversation is read: at its end, or with one message at the top, `offset` pixels of it out of view. */
+export type Reading = "latest" | { key: string; offset: number };
+
+const FAR = 160;
+const MOVES = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+
+function ToLatest({ onClick }: { onClick: () => void }) {
+	return (
+		<button
+			type="button"
+			aria-label="Jump to latest"
+			title="Jump to latest"
+			onClick={onClick}
+			className="enter absolute bottom-full left-1/2 z-10 -ml-5.5 flex size-11 items-center justify-center rounded-full bg-page text-ink shadow-(--overlay)"
+		>
+			<Icon name="ArrowDown" />
+		</button>
+	);
+}
+
+/** Keeps a conversation where the person reads it. It follows the end while the person is there, and shows the way back when they are not. Give what it returns to the `Pane` around the `Thread`. */
+export function useReading({
+	reading,
+	onReading,
+}: {
+	/** Where it was read last, as `onReading` said it. */
+	reading?: Reading;
+	onReading?: (reading: Reading) => void;
+}): {
+	scroller: (box: HTMLDivElement | null) => (() => void) | undefined;
+	onScroll: () => void;
+	over: ReactNode;
+	toLatest: () => void;
+} {
+	const box = useRef<HTMLDivElement>(null);
+	const opening = useRef(reading === "latest" ? undefined : reading);
+	const atEnd = useRef(opening.current === undefined);
+	const heard = useRef(onReading);
+	useLayoutEffect(() => {
+		heard.current = onReading;
+	});
+	const [behind, setBehind] = useState(false);
+	const toEnd = (behavior: ScrollBehavior) => {
+		opening.current = undefined;
+		atEnd.current = true;
+		box.current?.scrollTo({ top: box.current.scrollHeight, behavior });
+	};
+	const scroller = useCallback((element: HTMLDivElement | null) => {
+		box.current = element;
+		if (!element) return;
+		const settle = () => {
+			const place = opening.current;
+			if (place) {
+				const message = element.querySelector(
+					`[data-message="${CSS.escape(place.key)}"]`,
+				);
+				if (!message) return;
+				element.scrollTop +=
+					message.getBoundingClientRect().top -
+					element.getBoundingClientRect().top +
+					place.offset;
+				setBehind(
+					element.scrollHeight - element.scrollTop - element.clientHeight > FAR,
+				);
+				return;
+			}
+			if (atEnd.current) element.scrollTop = element.scrollHeight;
+		};
+		settle();
+		const observer = new ResizeObserver(settle);
+		observer.observe(element);
+		for (const child of element.children) observer.observe(child);
+		const moved = () => {
+			opening.current = undefined;
+		};
+		for (const act of MOVES)
+			element.addEventListener(act, moved, { passive: true });
+		return () => {
+			observer.disconnect();
+			for (const act of MOVES) element.removeEventListener(act, moved);
+		};
+	}, []);
+	return {
+		scroller,
+		onScroll: () => {
+			const element = box.current;
+			if (!element || opening.current) return;
+			const left =
+				element.scrollHeight - element.scrollTop - element.clientHeight;
+			atEnd.current = left <= 1;
+			setBehind(left > FAR);
+			if (!heard.current) return;
+			if (atEnd.current) return heard.current("latest");
+			const top = element.getBoundingClientRect().top;
+			for (const message of element.querySelectorAll("[data-message]")) {
+				const { top: start, bottom } = message.getBoundingClientRect();
+				if (bottom <= top) continue;
+				heard.current({
+					key: message.getAttribute("data-message") ?? "",
+					offset: top - start,
+				});
+				return;
+			}
+		},
+		over: behind && <ToLatest onClick={() => toEnd("smooth")} />,
+		toLatest: () => toEnd("instant"),
+	};
+}
+
+export interface ThreadProps<T> {
+	/** The messages, the oldest first. */
+	items: readonly T[];
+	keyOf: (item: T) => string;
+	/** One message: a `Said`, a `Reply`, a `Day`, or a row. */
+	children: (item: T, index: number) => ReactNode;
+	/** What stands after the last message, such as the work that runs now. */
+	end?: ReactNode;
+}
+
+/** The messages of a conversation. Those that are out of view cost nothing to draw. */
+export function Thread<T>({ items, keyOf, children, end }: ThreadProps<T>) {
+	return (
+		<div role="log" aria-label="Messages" className="grid grid-cols-1 gap-4">
+			{items.map((item, index) => (
+				<div
+					key={keyOf(item)}
+					data-message={keyOf(item)}
+					className="-mx-3 px-3 [contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
+				>
+					{children(item, index)}
+				</div>
+			))}
+			{end}
+		</div>
+	);
+}
+
+/** A day or an hour, between two messages. */
+export function Day({ text, first }: { text: string; first?: boolean }) {
+	return (
+		<p
+			className={`text-center text-ink-3 text-small ${first ? "pt-0.5" : "pt-3"}`}
+		>
+			{text}
+		</p>
+	);
+}
+
+export interface SaidProps {
+	text: string;
+	files?: readonly SentFile[];
+	/** What it was said about. */
+	about?: string;
+	/** A few words under it, such as where it was said. */
+	under?: string;
+	/** It was not sent, or the answer to the send was lost. */
+	state?: "failed" | "unknown";
+	/** Sends it again, or puts its text back in the field. */
+	onAgain?: () => unknown;
+}
+
+/** What the person wrote. */
+export function Said({
+	text,
+	files = [],
+	about,
+	under,
+	state,
+	onAgain,
+}: SaidProps) {
+	const pictures = files.filter(({ src }) => src !== undefined);
+	const others = files.filter(({ src }) => src === undefined);
+	return (
+		<div className="ml-auto grid w-fit max-w-[85%] justify-items-end gap-1.5">
+			{pictures.length > 0 && <Pictures files={pictures} />}
+			{others.map((file) => (
+				<FileButton key={file.id} file={file} />
+			))}
+			{about && <p className="px-1 text-ink-3 text-small">About {about}</p>}
+			{text && (
+				<p className="whitespace-pre-line rounded-2xl bg-surface px-4 py-2.5 text-body text-ink [overflow-wrap:anywhere]">
+					{text}
+				</p>
+			)}
+			{under && <p className="px-1 text-ink-3 text-small">{under}</p>}
+			{state && (
+				<p className="flex items-center gap-2 text-ink-2 text-small">
+					{state === "failed" ? (
+						<Icon name="TriangleAlert" tone="failed" size="small" />
+					) : (
+						<Icon name="CircleHelp" size="small" />
+					)}
+					<span
+						className={
+							state === "failed" ? "font-semibold text-failed-ink" : ""
+						}
+					>
+						{state === "failed" ? "Not sent" : "Not known if this was sent"}
+					</span>
+					{onAgain && (
+						<TextButton
+							label={state === "failed" ? "Try again" : "Write it again"}
+							onAct={onAgain}
+						/>
+					)}
+				</p>
+			)}
+		</div>
+	);
+}
+
+/** What an assistant answered: text, rows, tables, and what the person can do with them. */
+export function Reply({
+	icon,
+	by,
+	children,
+}: {
+	/** The mark of who answers. */
+	icon: Leading;
+	/** Its name, where more than one can answer. */
+	by?: string;
+	children: ReactNode;
+}) {
+	return (
+		<Note icon={icon} title={by}>
+			<div className="grid grid-cols-1 gap-3">{children}</div>
+		</Note>
+	);
+}
+
+/** Two or three short answers to a question, side by side. */
+export function Answers({
+	answers,
+	onAnswer,
+}: {
+	answers: readonly string[];
+	onAnswer: (answer: string) => unknown;
+}) {
+	return (
+		<div className="grid auto-cols-fr grid-flow-col gap-2">
+			{answers.map((answer) => (
+				<Button key={answer} label={answer} onAct={() => onAnswer(answer)} />
+			))}
+		</div>
+	);
+}

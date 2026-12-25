@@ -1,0 +1,208 @@
+import { TextButton } from "@slotform/react-ui/components/button";
+import { Icon } from "@slotform/react-ui/components/icon";
+import { RowFailed, RowsLoading } from "@slotform/react-ui/components/loading";
+import { Progress, Working } from "@slotform/react-ui/components/progress";
+import {
+	Choice,
+	ControlRow,
+	Empty,
+	Fold,
+	Group,
+	Lines,
+	Note,
+	Row,
+	Under,
+} from "@slotform/react-ui/components/row";
+import { Stone } from "@slotform/react-ui/components/stone";
+import { Tag } from "@slotform/react-ui/components/tag";
+import { useState } from "react";
+import { Sheet } from "./sheet.tsx";
+
+export default {
+	title: "Components/Row",
+	parameters: { layout: "fullscreen" },
+};
+
+const open = () => {};
+
+export const Usual = () => (
+	<Sheet>
+		<Group title="Needs you">
+			<Row
+				icon={<Stone />}
+				title="Approve the reply to Marta"
+				tag={<Tag name="Work" />}
+				fact="Until 11:00"
+				tell="pressing"
+				weight="strong"
+				onOpen={open}
+			/>
+			<Row
+				icon={<Stone hollow />}
+				title="Buy the train tickets"
+				fact="Sending"
+				weight="strong"
+				onOpen={open}
+			/>
+		</Group>
+		<Group title="In the background" note="3 running">
+			<Row
+				icon={<Progress value={0.6} />}
+				title="Compare heat pumps"
+				fact="4 of 6 steps"
+				weight="quiet"
+				onOpen={open}
+			/>
+			<Row
+				icon={<Working />}
+				title="Back up the photos of the last three years to the storage at home"
+				line="Started by the schedule, every night at 02:00"
+				fact="12 min"
+				weight="quiet"
+				onOpen={open}
+			/>
+			<Row
+				icon={<Icon name="Check" tone="done" line="strong" />}
+				title="3 finished overnight"
+				weight="quiet"
+				next
+				onOpen={open}
+			/>
+		</Group>
+		<Group title="States of the fact">
+			<Row
+				icon="FileText"
+				title="Everything passed"
+				fact="Passed"
+				tell="good"
+				onOpen={open}
+			/>
+			<Row
+				icon="FileText"
+				title="One check failed"
+				fact="1 failed"
+				tell="bad"
+				onOpen={open}
+			/>
+			<Row
+				icon="FileText"
+				title="On screen now"
+				fact="Today"
+				current
+				onOpen={open}
+			/>
+			<Row icon="FileText" title="It only informs" fact="No press" />
+		</Group>
+	</Sheet>
+);
+
+export const Searched = () => (
+	<Sheet>
+		<Group>
+			<Row
+				icon="FileText"
+				title="Car insurance 2027"
+				line="The insurance covers one more driver."
+				find="insur"
+				fact="12 May"
+				onOpen={open}
+			/>
+		</Group>
+	</Sheet>
+);
+
+export const Opens = () => (
+	<Sheet>
+		<div>
+			<Fold icon="BookOpen" title="Read 14 sources" fact="4 min" weight="quiet">
+				<Lines
+					lines={["The maker’s handbook", "Two reviews", "Your own notes"]}
+				/>
+			</Fold>
+		</div>
+	</Sheet>
+);
+
+export const WithControls = () => (
+	<Sheet>
+		<Group title="Commands">
+			<ControlRow icon="Terminal" title="pnpm check" mono fact="2 min" />
+			<ControlRow icon="Laptop" title="Laptop" line="Used today at 09:01">
+				<TextButton label="Remove" onAct={open} />
+			</ControlRow>
+		</Group>
+	</Sheet>
+);
+
+export const Choices = () => {
+	const [one, setOne] = useState("Ten days");
+	const [some, setSome] = useState(["Quiet"]);
+	return (
+		<Sheet>
+			<Group title="One of them">
+				{["Ten days", "One week", "Something else"].map((title, index) => (
+					<Choice
+						key={title}
+						name="length"
+						title={title}
+						detail={index === 2 ? undefined : "About €2,600."}
+						value={
+							index === 0 && (
+								<span className="text-ink-2 text-small">Recommended</span>
+							)
+						}
+						weight="plain"
+						chosen={one === title}
+						onChoose={() => setOne(title)}
+					/>
+				))}
+			</Group>
+			<Group title="One or more">
+				{["The sea close by", "Quiet"].map((title) => (
+					<Choice
+						key={title}
+						several
+						name="wishes"
+						title={title}
+						weight="plain"
+						chosen={some.includes(title)}
+						onChoose={() =>
+							setSome(
+								some.includes(title)
+									? some.filter((other) => other !== title)
+									: [...some, title],
+							)
+						}
+					/>
+				))}
+			</Group>
+		</Sheet>
+	);
+};
+
+export const Loading = () => (
+	<Sheet>
+		<RowsLoading rows={4} />
+		<RowsLoading title="Needs you" rows={6} />
+	</Sheet>
+);
+
+export const Failed = () => (
+	<Sheet>
+		<Group title="Needs you">
+			<RowFailed title="What needs you did not load" onRetry={open} />
+		</Group>
+	</Sheet>
+);
+
+export const Nothing = () => (
+	<Sheet>
+		<Group title="Notes">
+			<Empty>No notes yet.</Empty>
+			<Under>What you write here is read by every agent.</Under>
+		</Group>
+		<Note icon="CloudAlert" title="The server does not answer">
+			<p>It reconnects by itself. This is how things were at 08:52.</p>
+		</Note>
+	</Sheet>
+);

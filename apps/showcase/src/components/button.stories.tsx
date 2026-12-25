@@ -1,0 +1,102 @@
+import {
+	Actions,
+	Button,
+	IconButton,
+	StatusLine,
+	TextButton,
+} from "@slotform/react-ui/components/button";
+import { Group } from "@slotform/react-ui/components/row";
+import { refuse, Sheet, wait } from "./sheet.tsx";
+
+export default {
+	title: "Components/Button",
+	parameters: { layout: "fullscreen" },
+};
+
+const nothing = () => {};
+
+export const Usual = () => (
+	<Sheet>
+		<Group title="At the foot of a pane">
+			<Actions>
+				<Button size="large" label="Decline" onAct={nothing} />
+				<Button size="large" primary label="Approve" onAct={nothing} />
+			</Actions>
+		</Group>
+		<Group title="One act, with a status">
+			<Actions status="2 of 3 answered">
+				<Button size="large" primary label="Next" onAct={nothing} />
+			</Actions>
+		</Group>
+		<Group title="In the content">
+			<div className="grid gap-3">
+				<Button narrow label="Add a provider" onAct={nothing} />
+				<Button narrow primary icon="Plus" label="Add" onAct={nothing} />
+				<Button narrow label="Open the handbook" href="/home" />
+			</div>
+		</Group>
+		<Group title="Words alone">
+			<StatusLine text="Moved to the archive.">
+				<TextButton label="Undo" onAct={nothing} />
+			</StatusLine>
+			<StatusLine text="Ask is open.">
+				<TextButton icon="MessageCircle" label="Ask" pressed onAct={nothing} />
+			</StatusLine>
+		</Group>
+		<Group title="Icons">
+			<div className="flex gap-2">
+				<IconButton icon="Plus" label="Add" onAct={nothing} />
+				<IconButton
+					icon="SlidersHorizontal"
+					label="Filters"
+					onAct={nothing}
+					open
+				/>
+				<IconButton icon="Mic" label="Speak" place="field" onAct={nothing} />
+				<IconButton icon="X" label="Dismiss" place="strip" onAct={nothing} />
+			</div>
+		</Group>
+	</Sheet>
+);
+
+export const Blocked = () => (
+	<Sheet>
+		<Actions>
+			<Button size="large" label="Cancel" onAct={nothing} />
+			<Button
+				size="large"
+				primary
+				label="Send"
+				blocked="Wait until the file is uploaded."
+				onAct={nothing}
+			/>
+		</Actions>
+		<div className="flex gap-2">
+			<IconButton
+				icon="Trash2"
+				label="Delete"
+				blocked="Only its owner can delete it."
+				onAct={nothing}
+			/>
+			<TextButton label="Undo" blocked="It is too late." onAct={nothing} />
+		</div>
+	</Sheet>
+);
+
+export const Working = () => (
+	<Sheet>
+		<p>Press one. It stays pale until the answer comes.</p>
+		<Actions>
+			<Button size="large" primary label="Approve" onAct={wait} />
+		</Actions>
+	</Sheet>
+);
+
+export const Failing = () => (
+	<Sheet>
+		<p>Press it. The failure shows as a notice, inside a shell.</p>
+		<Actions>
+			<Button size="large" primary label="Approve" onAct={refuse} />
+		</Actions>
+	</Sheet>
+);

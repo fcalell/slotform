@@ -1,0 +1,79 @@
+import { createContext, type ReactNode, use } from "react";
+import { type Leading, leadingOf } from "../icon/index.tsx";
+
+const FORM = "grid grid-cols-1 gap-4 @min-[900px]/app:gap-2";
+
+const Named = createContext({ label: "", wrong: false });
+
+export const useSetting = () => use(Named);
+
+/** Settings, one under the other. */
+export function Form({ children }: { children: ReactNode }) {
+	return <div className={FORM}>{children}</div>;
+}
+
+/** Settings under a strong title. */
+export function Part({
+	title,
+	note,
+	rows,
+	children,
+}: {
+	title: string;
+	rows?: boolean;
+	note?: string;
+	children: ReactNode;
+}) {
+	return (
+		<section>
+			<div className="mb-2.5 flex items-end justify-between gap-4">
+				<h2 className="font-semibold text-body text-ink">{title}</h2>
+				{note && (
+					<span className="text-right text-ink-2 text-small">{note}</span>
+				)}
+			</div>
+			<div className={rows ? "-mt-1 grid grid-cols-1" : FORM}>{children}</div>
+		</section>
+	);
+}
+
+/** A label with its control. */
+export function Setting({
+	label,
+	icon,
+	hint,
+	wrong,
+	beside,
+	children,
+}: {
+	label: string;
+	icon?: Leading;
+	hint?: string;
+	wrong?: string;
+	beside?: boolean;
+	children: ReactNode;
+}) {
+	const under = wrong ?? hint;
+	return (
+		<div
+			className={`grid gap-x-4 gap-y-1 @min-[900px]/app:grid-cols-[min(9.5rem,30%)_minmax(0,1fr)] ${beside ? "grid-cols-[minmax(0,1fr)_auto] items-center" : "grid-cols-1"}`}
+		>
+			<span className="flex min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:h-9 [&>svg]:size-4.5 [&>svg]:shrink-0">
+				{icon && leadingOf(icon)}
+				<span className="truncate">{label}</span>
+			</span>
+			<div
+				className={`min-w-0 ${beside ? "flex h-11 items-center @min-[900px]/app:h-9" : ""}`}
+			>
+				<Named value={{ label, wrong: wrong !== undefined }}>{children}</Named>
+			</div>
+			{under && (
+				<p
+					className={`text-pretty text-small @min-[900px]/app:col-start-2 @min-[900px]/app:mb-1.5 ${beside ? "col-span-2 @min-[900px]/app:col-span-1" : ""} ${wrong ? "text-failed-ink" : "text-ink-2"}`}
+				>
+					{under}
+				</p>
+			)}
+		</div>
+	);
+}

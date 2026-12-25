@@ -1,0 +1,197 @@
+import type { IconName } from "@slotform/ui-core/descriptors";
+import { type ReactNode, useEffect, useState } from "react";
+import { follow, useRoute } from "../../lib/navigate.ts";
+import { PortalContainer } from "../../lib/portal.ts";
+import { IconButton } from "../button/index.tsx";
+import { Icon } from "../icon/index.tsx";
+import { Notices } from "../notices/index.tsx";
+import { PlacesMenu } from "../pane/index.tsx";
+import { Stone } from "../stone/index.tsx";
+
+/** One line of the menu. */
+export interface Place {
+	key: string;
+	label: string;
+	icon: IconName;
+	href: string;
+	/** How many things wait for the person there. */
+	waiting?: number;
+}
+
+/** Places under one title, such as the parts of the app that the person turned on. */
+export interface PlaceGroup {
+	title: string;
+	places: readonly Place[];
+}
+
+export interface ShellProps {
+	/** The app's name as a drawing, in the color of the text. */
+	brand: ReactNode;
+	places: readonly Place[];
+	group?: PlaceGroup;
+	/** The places at the foot of the menu, such as the settings. */
+	foot: readonly Place[];
+	/** The key of the place that is on screen. */
+	at: string;
+	/** What stands over the foot of the menu, such as a player. */
+	dock?: ReactNode;
+	/** One `Panes`. */
+	children: ReactNode;
+}
+
+function PlaceLine({
+	place: { label, icon, href, waiting = 0 },
+	current,
+}: {
+	place: Place;
+	current: boolean;
+}) {
+	return (
+		<a
+			href={href}
+			onClick={follow}
+			aria-current={current ? "page" : undefined}
+			className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-body transition @min-[900px]/app:h-9 @min-[900px]/app:text-[0.875rem] ${
+				current
+					? "bg-page text-ink"
+					: "text-ink-2 hover:bg-page/60 hover:text-ink"
+			}`}
+		>
+			<Icon name={icon} />
+			<span className="min-w-0 flex-1 truncate">{label}</span>
+			{waiting > 0 && (
+				<span className="flex items-center gap-1.5 font-semibold text-ink text-small tabular-nums">
+					<Stone />
+					{waiting}
+					<span className="sr-only">waiting for you</span>
+				</span>
+			)}
+		</a>
+	);
+}
+
+function Navigation({
+	brand,
+	places,
+	group,
+	foot,
+	at,
+	dock,
+}: Omit<ShellProps, "children">) {
+	const lines = (all: readonly Place[]) =>
+		all.map((place) => (
+			<PlaceLine key={place.key} place={place} current={place.key === at} />
+		));
+	return (
+		<nav aria-label="Places" className="flex h-full flex-col p-3">
+			<div className="flex h-11 items-center px-3 text-ink *:h-6 @min-[900px]/app:h-9">
+				{brand}
+			</div>
+			<div className="mt-4 grid gap-0.5">{lines(places)}</div>
+			{group && (
+				<>
+					<p className="mt-7 mb-1 px-3 text-ink-3 text-small">{group.title}</p>
+					<div className="grid min-h-0 content-start gap-0.5 overflow-y-auto">
+						{lines(group.places)}
+					</div>
+				</>
+			)}
+			<div className="mt-auto grid grid-cols-1 gap-2 pt-2">
+				{dock}
+				<div className="grid gap-0.5">{lines(foot)}</div>
+			</div>
+		</nav>
+	);
+}
+
+function Drawer({
+	onClose,
+	...navigation
+}: Omit<ShellProps, "children"> & { onClose: () => void }) {
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") onClose();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [onClose]);
+	return (
+		<div className="absolute inset-0 z-20 @min-[900px]/app:hidden">
+			<button
+				type="button"
+				aria-label="Close the menu"
+				onClick={onClose}
+				className="absolute inset-0 bg-black/40"
+			/>
+			<div className="enter absolute inset-y-0 left-0 w-72 rounded-r-3xl bg-ground shadow-2xl">
+				<Navigation {...navigation} />
+				<span className="absolute top-3 right-3">
+					<IconButton icon="X" label="Close" onAct={onClose} />
+				</span>
+			</div>
+		</div>
+	);
+}
+
+/** The frame of an app: its menu beside the panes, or in a drawer on a small window. */
+export function Shell({ children, ...navigation }: ShellProps) {
+	const route = useRoute();
+	const [box, setBox] = useState<HTMLDivElement | null>(null);
+	const [openAt, setOpenAt] = useState<string>();
+	const close = () => setOpenAt(undefined);
+	return (
+		<div
+			ref={setBox}
+			data-look=""
+			className="@container/app fixed inset-0 overflow-hidden bg-page font-sans text-ink antialiased"
+		>
+			<PortalContainer value={box}>
+				<PlacesMenu value={() => setOpenAt(route)}>
+					<div className="flex h-full @min-[900px]/app:gap-2 @min-[900px]/app:bg-ground @min-[900px]/app:p-2">
+						<div className="hidden w-58 shrink-0 @min-[900px]/app:block">
+							<Navigation {...navigation} />
+						</div>
+						{children}
+					</div>
+					<Notices />
+					{openAt === route && <Drawer {...navigation} onClose={close} />}
+				</PlacesMenu>
+			</PortalContainer>
+		</div>
+	);
+}
+
+function Column({
+	narrow,
+	children,
+}: {
+	narrow: boolean;
+	children: ReactNode;
+}) {
+	return (
+		<div
+			className={`min-w-0 flex-1 basis-0 overflow-hidden bg-page @min-[900px]/app:rounded-3xl @min-[1120px]/app:block ${narrow ? "" : "hidden"}`}
+		>
+			{children}
+		</div>
+	);
+}
+
+export interface PanesProps {
+	/** The place's own content. It stays where it is. */
+	left: ReactNode;
+	/** What is opened. */
+	right: ReactNode;
+	/** The one that a window with room for one pane shows. */
+	front: "left" | "right";
+}
+
+/** Two panes of one width, or one of them on a small window. */
+export function Panes({ left, right, front }: PanesProps) {
+	return (
+		<>
+			<Column narrow={front === "left"}>{left}</Column>
+			<Column narrow={front === "right"}>{right}</Column>
+		</>
+	);
+}

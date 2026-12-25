@@ -846,7 +846,7 @@ export const LOOP_MS = MOTION_DEFAULTS.loop;
 
 export const PULSE_MS = MOTION_DEFAULTS.pulse;
 
-export const TOAST_MS = 5000;
+export const TOAST_MS = 8000;
 
 export const TICK_MS = MOTION_DEFAULTS.tick;
 

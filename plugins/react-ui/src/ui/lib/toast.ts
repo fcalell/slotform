@@ -34,7 +34,7 @@ export function toast(sentence: string, options: ToastOptions = {}): void {
 		description: sentence,
 		data: { sentence, ...options },
 		onRemove: options.onGone,
-		timeout: options.stays ? 0 : TOAST_MS,
+		timeout: options.stays || options.tone === "failed" ? 0 : TOAST_MS,
 	});
 }
 

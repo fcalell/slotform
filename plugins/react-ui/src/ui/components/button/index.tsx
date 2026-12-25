@@ -1,0 +1,139 @@
+import type { IconName } from "@slotform/ui-core/descriptors";
+import type { ReactNode } from "react";
+import { Icon } from "../icon/index.tsx";
+import { Press, type Pressed } from "./press.tsx";
+
+const LOOKS = {
+	primary: "bg-act text-on-act hover:opacity-90",
+	secondary: "bg-surface text-ink hover:bg-pressed",
+};
+
+const SIZES = { medium: "h-11", large: "h-12" };
+
+export type ButtonProps = Pressed & {
+	/** `large` stands at the foot of a pane. */
+	size?: keyof typeof SIZES;
+	/** As wide as its words, in place of the full width of its place. */
+	narrow?: boolean;
+	/** Sends the form that it stands in. */
+	submits?: boolean;
+};
+
+/** A button with words. `primary` is for the one act that a place is about. */
+export function Button({
+	size = "medium",
+	narrow,
+	submits,
+	...act
+}: ButtonProps) {
+	const look = act.primary ? "primary" : "secondary";
+	return (
+		<Press
+			act={act}
+			submits={submits}
+			className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold text-body transition active:scale-[0.98] ${LOOKS[look]} ${SIZES[size]} ${narrow ? "justify-self-start px-4" : "px-3"}`}
+		>
+			{act.icon && <Icon name={act.icon} />}
+			{act.label}
+		</Press>
+	);
+}
+
+const PLACES = {
+	pane: "size-11 @min-[900px]/app:size-9 hover:bg-surface",
+	field: "size-11 hover:bg-pressed",
+	line: "size-11 hover:bg-pressed @min-[900px]/app:size-9",
+	strip: "size-8 hover:bg-surface",
+};
+
+const GLYPHS = {
+	pane: "medium",
+	field: "large",
+	line: "medium",
+	strip: "small",
+} as const;
+
+export type IconButtonProps = Pressed & {
+	icon: IconName;
+	/** What it stands in: a pane, a message field, a line on grey, or a thin strip. */
+	place?: keyof typeof PLACES;
+	/** What it opens is open. */
+	open?: boolean;
+};
+
+/** A button with an icon alone. Its label is its name and shows on hover. */
+export function IconButton({ place = "pane", open, ...act }: IconButtonProps) {
+	return (
+		<Press
+			act={act}
+			named
+			expanded={open}
+			className={`inline-flex shrink-0 items-center justify-center rounded-xl transition hover:text-ink ${PLACES[place]} ${open ? "bg-surface text-ink" : "text-ink-2"}`}
+		>
+			<Icon name={act.icon} size={GLYPHS[place]} />
+		</Press>
+	);
+}
+
+export type TextButtonProps = Pressed & {
+	/** It is on, or what it opens is open. */
+	pressed?: boolean;
+	/** It starts a line, in place of ending one. */
+	first?: boolean;
+};
+
+/** A button that is words alone, at the end of a line. */
+export function TextButton({ pressed, first, ...act }: TextButtonProps) {
+	return (
+		<Press
+			act={act}
+			pressed={pressed}
+			className={`flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 font-semibold text-small transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:h-9 ${first ? "-mx-3 justify-self-start" : "-mr-3"} ${pressed ? "bg-surface text-ink" : "text-ink-2"}`}
+		>
+			{act.icon && <Icon name={act.icon} />}
+			{act.label}
+		</Press>
+	);
+}
+
+/** The buttons at the foot of a pane: two of one width, or one on the right with a status beside it. */
+export function Actions({
+	status,
+	children,
+}: {
+	/** A few words on the left, such as how much is filled in. */
+	status?: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="grid grid-cols-2 items-center gap-2 *:only:col-start-2">
+			{status && (
+				<p
+					role="status"
+					className="text-pretty pr-2 text-ink text-small tabular-nums"
+				>
+					{status}
+				</p>
+			)}
+			{children}
+		</div>
+	);
+}
+
+/** One small line that says what happened, with an act at its end. */
+export function StatusLine({
+	text,
+	children,
+}: {
+	text: ReactNode;
+	children?: ReactNode;
+}) {
+	return (
+		<div className="flex min-h-11 items-center gap-3 text-ink-2 text-small @min-[900px]/app:min-h-9">
+			<p role="status" className="min-w-0 flex-1 text-pretty">
+				{text}
+			</p>
+			{children}
+		</div>
+	);
+}
