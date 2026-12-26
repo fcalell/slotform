@@ -10,7 +10,9 @@ export interface Column {
 	value: number;
 }
 
-/** A small chart of columns. The value of the one under the pointer or the focus stands at the end of its title. */
+const MOST_LABELS = 16;
+
+/** A small chart of columns. Where they are many, only some have a label under them. The value of the one under the pointer or the focus stands at the end of its title. */
 export function Columns({
 	title,
 	columns,
@@ -27,6 +29,7 @@ export function Columns({
 	const [chosen, setChosen] = useState<number>();
 	const picked = Math.min(chosen ?? last, last);
 	const highest = Math.max(...columns.map(({ value }) => value)) || 1;
+	const every = Math.ceil(columns.length / MOST_LABELS);
 	const shown = columns[picked];
 	return (
 		<section aria-label={title}>
@@ -68,9 +71,9 @@ export function Columns({
 							/>
 						</span>
 						<span
-							className={`w-full pt-1.5 text-center text-small ${index === picked ? "font-semibold text-ink" : "text-ink-2"}`}
+							className={`flex w-full justify-center pt-1.5 text-small ${index === picked ? "font-semibold text-ink" : "text-ink-2"}`}
 						>
-							{short}
+							{(last - index) % every === 0 ? short : "\u00a0"}
 						</span>
 					</button>
 				))}

@@ -1,4 +1,5 @@
 import {
+	FileBox,
 	FileField,
 	Label,
 	OneTimeCode,
@@ -126,6 +127,13 @@ export const Files = () => {
 						file={file}
 						onFile={({ name }) => setFile({ id: name, name, fact: "Chosen" })}
 						onRemove={() => setFile(undefined)}
+					/>
+				</Setting>
+				<Setting label="Wake word">
+					<FileBox
+						label="Wake word"
+						name={file?.name}
+						onFile={({ name }) => setFile({ id: name, name, fact: "Chosen" })}
 					/>
 				</Setting>
 				{FILES.map(([label, one]) => (

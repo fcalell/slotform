@@ -9,6 +9,7 @@ import {
 import { chosenFiles, fileDrop } from "../../lib/drop.ts";
 import { attachedFrom } from "../../lib/picked.ts";
 import { IconButton } from "../button/index.tsx";
+import { ActBox } from "../copy/index.tsx";
 import { type FileItem, FileLine } from "../files/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { useSetting } from "../setting/index.tsx";
@@ -73,7 +74,8 @@ function Box({
 		"aria-label": label ?? setting.label,
 		"aria-invalid": failed,
 		placeholder,
-		value: text ?? value,
+		value:
+			text !== undefined && (!live || text.trim() === value) ? text : value,
 		spellCheck: !mono,
 		onChange: ({
 			target,
@@ -262,6 +264,45 @@ export function FileField({
 				aria-label={label}
 				hidden
 				onChange={(event) => take(chosenFiles(event)[0])}
+			/>
+		</>
+	);
+}
+
+/** The name of one file in a box, and a button that chooses another. */
+export function FileBox({
+	label,
+	name,
+	onFile,
+}: {
+	label: string;
+	/** The file that is there now. */
+	name?: string;
+	onFile: (file: PickedFile) => void;
+}) {
+	const input = useRef<HTMLInputElement>(null);
+	return (
+		<>
+			<ActBox
+				act={{
+					icon: "FileUp",
+					label: name ? "Replace" : "Choose file",
+					onAct: () => input.current?.click(),
+				}}
+			>
+				<span className={`block truncate ${name ? "" : "text-ink-3"}`}>
+					{name ?? "No file yet"}
+				</span>
+			</ActBox>
+			<input
+				ref={input}
+				type="file"
+				aria-label={label}
+				hidden
+				onChange={(event) => {
+					const [one] = chosenFiles(event);
+					if (one) onFile(attachedFrom(one));
+				}}
 			/>
 		</>
 	);
