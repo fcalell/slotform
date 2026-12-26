@@ -177,7 +177,7 @@ function Body({
 						{tag}
 					</span>
 					{line && (
-						<span className="line-clamp-2 text-pretty text-ink-2 text-small">
+						<span className="wrap-anywhere line-clamp-2 text-pretty text-ink-2 text-small">
 							<Marked text={line} find={find} />
 						</span>
 					)}
@@ -246,7 +246,7 @@ export function ControlRow({
 					{title}
 				</span>
 				{line && (
-					<span className="line-clamp-2 text-pretty text-ink-2 text-small">
+					<span className="wrap-anywhere line-clamp-2 text-pretty text-ink-2 text-small">
 						{line}
 					</span>
 				)}

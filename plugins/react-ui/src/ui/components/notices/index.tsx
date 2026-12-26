@@ -34,7 +34,7 @@ function One({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
 			</span>
 			<Toast.Title
 				render={<span />}
-				className="min-w-0 flex-1 text-pretty py-1.5"
+				className="wrap-anywhere min-w-0 flex-1 text-pretty py-1.5"
 			>
 				{subject && <span className="font-semibold">{subject} </span>}
 				{sentence}
@@ -69,7 +69,7 @@ function List() {
 	return (
 		<Toast.Viewport
 			render={<ul />}
-			className="absolute inset-x-3 bottom-22 z-30 grid gap-2 @min-[900px]/app:inset-x-auto @min-[900px]/app:right-7 @min-[900px]/app:w-104"
+			className="absolute inset-x-3 bottom-22 z-30 grid grid-cols-1 gap-2 @min-[900px]/app:inset-x-auto @min-[900px]/app:right-7 @min-[900px]/app:w-104"
 		>
 			{more > 0 && (
 				<li className="flex h-9 items-center justify-self-end rounded-full bg-page px-4 shadow-(--overlay)">

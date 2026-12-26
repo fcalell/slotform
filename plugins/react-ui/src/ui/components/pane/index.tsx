@@ -234,7 +234,9 @@ function Head({
 						</h1>
 					))}
 				{subtitle && (
-					<p className="mt-1 text-pretty text-body text-ink-2">{subtitle}</p>
+					<p className="wrap-anywhere mt-1 text-pretty text-body text-ink-2">
+						{subtitle}
+					</p>
 				)}
 				{search && (
 					<div
