@@ -28,6 +28,10 @@
 			"types": "./dist/node/fonts.d.ts",
 			"default": "./dist/node/fonts.js"
 		},
+		"./node/glyphs": {
+			"types": "./dist/node/glyphs.d.ts",
+			"default": "./dist/node/glyphs.js"
+		},
 		"./node/mode": {
 			"types": "./dist/node/mode.d.ts",
 			"default": "./dist/node/mode.js"

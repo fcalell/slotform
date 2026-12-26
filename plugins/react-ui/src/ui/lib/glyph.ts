@@ -1,20 +1,17 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
 import { createStore } from "@slotform/ui-core/store";
 import type { LucideIconData } from "lucide-react";
-import files from "lucide-react/dynamicIconImports";
+import { dynamicIconImports as files } from "lucide-react/dynamic.mjs";
 import { useEffect, useSyncExternalStore } from "react";
+import { FILES } from "./glyph-files.ts";
 
-type File = keyof typeof files;
-
-const pascal = (file: string) =>
-	file.replace(/(?:^|-)(\w)/g, (_, first: string) => first.toUpperCase());
-
-const FILES = new Map(
-	(Object.keys(files) as File[]).map((file) => [pascal(file), file]),
-);
-
-const glyphs = createStore<ReadonlyMap<IconName, LucideIconData>>(new Map());
+const glyphs = createStore<ReadonlyMap<string, LucideIconData>>(new Map());
 const loading = new Map<IconName, Promise<void>>();
+
+export const addGlyph = (name: string, data: LucideIconData): void => {
+	if (!glyphs.get().has(name))
+		glyphs.set(new Map(glyphs.get()).set(name, data));
+};
 
 function load(name: IconName): Promise<void> {
 	const file = FILES.get(name);
@@ -22,10 +19,8 @@ function load(name: IconName): Promise<void> {
 	let pending = loading.get(name);
 	if (!pending) {
 		pending = files[file]().then(
-			(module) => {
-				const { __iconData } = module as { __iconData: LucideIconData };
-				glyphs.set(new Map(glyphs.get()).set(name, __iconData));
-			},
+			(module) =>
+				addGlyph(name, (module as { __iconData: LucideIconData }).__iconData),
 			() => {
 				loading.delete(name);
 			},
@@ -40,7 +35,7 @@ export function useGlyph(name: IconName): LucideIconData | undefined {
 		glyphs.get().get(name),
 	);
 	useEffect(() => {
-		void load(name);
-	}, [name]);
+		if (!data) void load(name);
+	}, [name, data]);
 	return data;
 }

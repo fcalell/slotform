@@ -92,6 +92,19 @@ export const reactUi = plugin("react-ui", {
 		),
 		vite.slots.configImports.contribute(
 			(): TsImportSpec => ({
+				source: "@slotform/react-ui/node/glyphs",
+				named: ["glyphsPlugin"],
+			}),
+		),
+		vite.slots.pluginCalls.contribute(
+			(): TsExpression => ({
+				kind: "call",
+				callee: { kind: "identifier", name: "glyphsPlugin" },
+				args: [],
+			}),
+		),
+		vite.slots.configImports.contribute(
+			(): TsImportSpec => ({
 				source: "@slotform/react-ui/node/mode",
 				named: ["themeModePlugin"],
 			}),
