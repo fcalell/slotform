@@ -1,0 +1,8 @@
+language js(typescript, jsx)
+
+// A raw pixel size in a `style`. An app's sizes are classes on the scale.
+jsx_attribute(name=$n) as $a where {
+	$n <: r"style",
+	$a <: r"(?s).*\b[0-9]+(?:\.[0-9]+)?px\b.*",
+	register_diagnostic(span=$a, message="A size is a class on the scale, never raw pixels in a style")
+}

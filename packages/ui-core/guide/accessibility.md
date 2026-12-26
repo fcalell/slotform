@@ -8,10 +8,10 @@ defect, not polish.
 - **Non-text contrast** is 3:1 or more for a glyph that carries meaning, a control that nothing else
   tells apart, and the focus ring.
 - **State never rests on color alone.** A word, a shape or a mark says it too.
-- **Targets.** No target is under 24 px (WCAG 2.5.8); on touch the target is the larger `TARGET_PX`
-  (`@slotform/ui-core/tokens`). A small glyph keeps the whole target around it.
+- **Targets.** No target is under 24 px (WCAG 2.5.8); on touch the target is 44 px or
+  more. A small glyph keeps the whole target around it.
 - **Text fields on touch** are 16 px or more: under that, iOS Safari zooms the page when the field takes
-  focus. No theme setting may lower it.
+  focus.
 - **Forced colors.** The browser drops every fill, gradient and shadow and draws every border. A state
   told by a fill needs a system color, one told by a shadow needs an outline, and a transparent border
   that only holds space needs the page's own color, or it appears.

@@ -8,8 +8,8 @@ Slotform is an independent framework. Stead is a demanding consumer, not the def
 
 - Plus Jakarta Sans for human text. IBM Plex Mono for code, paths, identifiers and technical output, not for ordinary numbers, dates or prices.
 - Lucide icons.
-- Balanced density throughout. It is a rhythm, never a reason to shrink a touch target, and a target is sized apart from its glyph.
-- A consumer chooses its brand, not individual measurements. Slotform derives scales, contrast, responsive behavior and accessible states from a few choices.
+- A target is sized apart from its glyph, and never shrinks to fit more on a screen.
+- A consumer chooses an accent and a mode, never a color, a size or a radius of its own.
 
 ## What an action is
 

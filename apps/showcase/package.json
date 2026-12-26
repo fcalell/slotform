@@ -12,7 +12,6 @@
 		"test-screens": "slotform screens test"
 	},
 	"dependencies": {
-		"@base-ui/react": "^1.10.0",
 		"@better-auth/api-key": "1.7.31",
 		"@better-auth/oauth-provider": "1.7.31",
 		"@better-auth/passkey": "1.7.31",

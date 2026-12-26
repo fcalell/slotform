@@ -5,8 +5,7 @@ import { APP_SOURCE_DIR } from "./codegen.ts";
 const LINT_RULES = [
 	"no-class-on-component",
 	"no-own-color",
-	"no-raw-style",
-	"no-img",
+	"no-raw-size",
 	"no-navigate-act",
 ] as const;
 

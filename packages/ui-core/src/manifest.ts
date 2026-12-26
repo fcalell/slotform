@@ -11,6 +11,6 @@ export const uiCoreGuide = [
 	},
 	{
 		page: "behavior",
-		trigger: "Writing an act, a sheet, a form or a region that draws a read",
+		trigger: "Writing an act or drawing a read",
 	},
 ].map((p) => ({ domain: "ui-core", package: name, ...p }));

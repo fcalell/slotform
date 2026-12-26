@@ -42,9 +42,8 @@ The boundaries and trade-offs that are hard to see in the source.
 
 ## Interface
 
-- **Consumers give data and components draw it.** A row, a field or an act is a descriptor, so its host can window it, align it and draw it while it loads. The cost is that an inner part is exercised only through its host, and a loading shape cannot know every detail of the data to come.
+- **An act is a descriptor and a component draws it.** A row, a menu and a button take the same act, so its host can place it, fold it and say its outcome.
 - **An act's attempt belongs to its host, under the act's key.** Pending work, an open confirmation and a failure survive reordering and folding into a menu.
 - **A sheet lives at the root, away from the act that opened it.** It reads its own data. Props captured at the press would go stale.
 - **A selection can stand for a query, not only the rows on screen.** The server counts its members, and the act is refused when they are no longer the ones reviewed.
-- **Sound is the app's to connect.** An app that plays none carries no audio code. A page has one player, and it outlives the route.
 - **No whole-view transitions.** They block input while a snapshot animates.

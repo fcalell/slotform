@@ -36,10 +36,10 @@ One meaning per word that Slotform uses in its own way.
 
 ## Interface
 
-- **roster**: the catalog of components the design system ships.
 - **descriptor**: a part of a screen given as data, which the component that owns it draws.
-- **knob**: a product choice from which related visual values are derived. Avoid: token, which is one derived value.
-- **density**: the set of sizes a screen draws in, for a fine pointer or for touch.
+- **look**: the colors, type and motion that every component is drawn with. An app chooses its accent and its mode.
+- **accent**: the hue of what waits for the person. The greys lean away from it.
+- **mode**: light or dark.
 - **tone**: the shared vocabulary for the state a status, a banner or a toast reports.
 - **words**: the text components draw on their own, which a consumer can translate whole.
 - **selection**: a value derived from one or more queries. Avoid: chosen rows.
@@ -57,8 +57,7 @@ One meaning per word that Slotform uses in its own way.
 
 ## Checks
 
-- **showcase**: the consumer in this repository that shows and exercises the web components.
-- **example**: one composition of a component in the showcase, drawn in each state it can take. Avoid: scene.
+- **showcase**: the consumer in this repository: a page for each web component and one small app.
 - **screens workbench**: the host that draws every route of an app in each state its queries can take, from fixtures, with no backend.
 - **fixture**: a typed answer the workbench gives in place of the server.
 - **release check**: the proof of the packed packages in real consumers, without publishing.

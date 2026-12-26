@@ -23,11 +23,19 @@ export default defineConfig({
 });
 ```
 
+The look has two choices, both optional: the hue of the accent, and the mode of a person who has chosen none (without it, the one of their system).
+
+```ts
+reactUi({ theme: { accent: 42, mode: "dark" } })
+```
+
+`useLook` from `@slotform/react-ui/lib/look` lets the person change both on their device. `words` translates the text that components draw on their own, all of it at once.
+
 Each component has its own subpath under `@slotform/react-ui/components/`, documented in its types.
 
 ## Guide
 
-[Web traps](./guide/web.md): what the types do not say. Accessibility, acts, forms and reads are in [`@slotform/ui-core`](../../packages/ui-core/README.md#guide).
+[Screenshots with your own browser driver](./guide/web.md). Accessibility, acts and reads are in [`@slotform/ui-core`](../../packages/ui-core/README.md#guide).
 
 ## License
 

@@ -8,7 +8,7 @@
 - The UI prototype the owner approved, kept in the Stead repository, is the only specification of how a component looks. Any difference from it is a defect, and only the owner changes it. A missing component or state is shown to the owner as options, never filled in. No guide, lint rule, type hint or existing component outranks it.
 - Commit scope is the package name without its scope, like `auth` or `ui-core`.
 - Guide pages: this repo is no consumer, so open them by repo path (`packages/*/guide/`, `plugins/*/guide/`).
-- The viewer: `pnpm stories` serves one story per roster example and state on :6006. One component in one state, as PNGs: `pnpm --filter showcase test-stories --component <a,b> --example <a,b> --state <a,b> --mode <light,dark> --width <320,1920> --shots shots/<dir>`. A component's examples are `apps/showcase/src/roster/examples/<component>.tsx`, drawn through react-ui's public exports only. A state only a press reaches is `{ render, play }`, and its shot is the page.
+- The viewer: `pnpm stories` serves the component pages on :6006, one file for each component (`apps/showcase/src/components/<component>.stories.tsx`), drawn through react-ui's public exports only. One story as a PNG, from `apps/showcase` while it runs: `pnpm exec slotform screens shoot --url http://localhost:6006 --route "/iframe.html?viewMode=story&id=components-<component>--<story>&globals=mode:<light|dark>" --width <320,1920> --shots .slotform/shots`.
 
 ## Docs
 

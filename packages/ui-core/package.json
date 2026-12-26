@@ -1,7 +1,7 @@
 {
 	"name": "@slotform/ui-core",
 	"version": "0.3.0",
-	"description": "The design system both Slotform UI plugins render from: the token contract, foundations, words, variant matrices and component roster.",
+	"description": "What the Slotform design system needs on every platform: acts, reads, forms, words and descriptors, and the React bindings they share.",
 	"license": "MIT",
 	"repository": {
 		"type": "git",

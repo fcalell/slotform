@@ -50,7 +50,7 @@ pnpm exec slotform init my-app
 - **Auth**: Better Auth integration, RBAC, access control (`@slotform/auth`).
 - **API**: Hono + oRPC behind an operation builder with auth, rate limiting, and a typed client (`@slotform/api`).
 - **Web**: React on Vite with TanStack Router file routes, the React Compiler, and the HTML shell (`@slotform/react`).
-- **UI**: one design system, `@slotform/ui-core`. On the web its stylesheet, fonts, words and showcase over Tailwind v4 (`@slotform/react-ui`).
+- **UI**: one design system, `@slotform/ui-core`. On the web its stylesheet, fonts and components over Tailwind v4 (`@slotform/react-ui`).
 - **Tooling**: one `slotform` CLI for init, dev, build, deploy. TypeScript and Biome presets included.
 
 ## Status
@@ -59,7 +59,7 @@ Slotform is alpha. This table says what the in-repo showcase exercises and what 
 
 | Surface | State |
 |---------|-------|
-| Showcase app (web): `vite`, `react`, `react-ui`, `screens`, `api`, `cloudflare` target | Exercised by an in-repo app |
+| Showcase app (web): `vite`, `react`, `react-ui`, `screens`, `api`, `auth`, `db`, `query`, `cloudflare` target | Exercised by an in-repo app |
 | `node` target | Exercised by one consumer outside this repo (a long-running server); no in-repo app uses it |
 | Windows | Untested |
 | Third-party plugins | Less exercised: supported by design, no known plugin outside this repo |
