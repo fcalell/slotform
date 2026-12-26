@@ -28,6 +28,12 @@ export const Usual = () => (
 				<Button size="large" primary label="Next" onAct={nothing} />
 			</Actions>
 		</Group>
+		<Group title="Two with long words">
+			<Actions>
+				<Button size="large" label="Use a recovery code" onAct={nothing} />
+				<Button size="large" primary label="Add it again" onAct={nothing} />
+			</Actions>
+		</Group>
 		<Group title="In the content">
 			<div className="grid gap-3">
 				<Button narrow label="Add a provider" onAct={nothing} />
