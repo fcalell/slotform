@@ -23,6 +23,9 @@ What the types, the command help and the errors do not say. To drop or rename an
 
 - **Copy the file only while the server is stopped,** or use SQLite's own backup. Recent writes sit in the
   `-wal` file beside it.
+- **Read an integer past 2^53 as text,** with `cast(… as text)`. As a number, the read throws.
+- **A transaction's function is synchronous.** One that returns a promise, or a query it did not run, is rolled back
+  and throws.
 
 ## Full-text search on SQLite
 

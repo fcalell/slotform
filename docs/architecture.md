@@ -16,6 +16,7 @@ The boundaries and trade-offs that are hard to see in the source.
 - **Workers and Node share contracts, not lifetimes.** A Worker has no live hub and reads authority on each request. A Node process holds connections, so it also has to end them.
 - **On Node, listening is a part the server is given.** Services, boot tasks and the ordered stop do not know whether there is a port, so an app without one keeps all three. What needs a port fails by name.
 - **The target is chosen at generation.** Generated code has no branch on it, and an app loads one database driver.
+- **SQLite is Node's own.** No compiled package reaches an app, so its build is the same on every machine. The cost is a small connection of ours under Drizzle's session, until Slotform moves to a Drizzle that drives `node:sqlite` itself. drizzle-kit reads a database through that connection too.
 - **A PostgreSQL server never changes its schema to start.** It compares migrations and refuses, so the app's role needs no right to alter tables. A SQLite file has one owner, and the server migrates it at boot.
 - **On the phone the app owns its components and its answer to an outdated build.** Slotform generates the configuration, the route types and the entry, and has no native component library.
 

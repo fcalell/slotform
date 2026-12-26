@@ -1,10 +1,18 @@
-import Database from "better-sqlite3";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { BUSY_TIMEOUT, FOREIGN_KEYS, WAL } from "./pragmas.ts";
+import {
+	createTableRelationsHelpers,
+	type ExtractTablesWithRelations,
+	extractTablesRelationalConfig,
+} from "drizzle-orm";
+import { BetterSQLiteSession } from "drizzle-orm/better-sqlite3/session";
+import { BaseSQLiteDatabase, SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
+import { SqliteConnection, type SqliteRun } from "./connection.ts";
+
+/** Drizzle over a SQLite file: every call answers at once, without a promise. */
+export type SqliteDatabase<TSchema extends Record<string, unknown>> =
+	BaseSQLiteDatabase<"sync", SqliteRun, TSchema>;
 
 interface OpenClient {
-	sqlite: Database.Database;
+	sqlite: SqliteConnection;
 	clients: WeakMap<object, unknown>;
 	optimizing: NodeJS.Timeout;
 }
@@ -13,25 +21,23 @@ const open = new Map<string, OpenClient>();
 
 const OPTIMIZE_EVERY_MS = 2 * 60 * 60 * 1000;
 
-const PRAGMAS = [
-	WAL,
-	"synchronous = NORMAL",
-	BUSY_TIMEOUT,
-	FOREIGN_KEYS,
-	"cache_size = -65536",
-	"mmap_size = 268435456",
-	"temp_store = MEMORY",
-	"journal_size_limit = 67108864",
-] as const;
+const OPENING = `
+PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+PRAGMA cache_size = -65536;
+PRAGMA mmap_size = 268435456;
+PRAGMA temp_store = MEMORY;
+PRAGMA journal_size_limit = 67108864;
+PRAGMA analysis_limit = 400;
+PRAGMA optimize = 0x10002;
+`;
 
 function connect(filePath: string): OpenClient {
 	const held = open.get(filePath);
 	if (held) return held;
-	const sqlite = new Database(filePath);
+	const sqlite = new SqliteConnection(filePath);
 	try {
-		for (const pragma of PRAGMAS) sqlite.pragma(pragma);
-		sqlite.pragma("analysis_limit = 400");
-		sqlite.pragma("optimize = 0x10002");
+		sqlite.exec(OPENING);
 	} catch (error) {
 		sqlite.close();
 		throw error;
@@ -50,13 +56,30 @@ function connect(filePath: string): OpenClient {
 export function createClient<TSchema extends Record<string, unknown>>(
 	filePath: string,
 	schema: TSchema,
-): BetterSQLite3Database<TSchema> {
+): SqliteDatabase<TSchema> {
 	const { sqlite, clients } = connect(filePath);
 	const held = clients.get(schema);
-	if (held) return held as BetterSQLite3Database<TSchema>;
-	const db = drizzle(sqlite, { schema });
+	if (held) return held as SqliteDatabase<TSchema>;
+	const db = drizzle(sqlite, schema);
 	clients.set(schema, db);
 	return db;
+}
+
+function drizzle<TSchema extends Record<string, unknown>>(
+	sqlite: SqliteConnection,
+	fullSchema: TSchema,
+): SqliteDatabase<TSchema> {
+	const dialect = new SQLiteSyncDialect();
+	const { tables, tableNamesMap } = extractTablesRelationalConfig<
+		ExtractTablesWithRelations<TSchema>
+	>(fullSchema, createTableRelationsHelpers);
+	const schema = { fullSchema, schema: tables, tableNamesMap };
+	return new BaseSQLiteDatabase(
+		"sync",
+		dialect,
+		new BetterSQLiteSession(sqlite, dialect, schema),
+		schema,
+	);
 }
 
 /** Optimizes and closes every client `createClient` opened in this process; a later `createClient` opens its file afresh. */
@@ -70,8 +93,8 @@ export function closeClients(): void {
 	}
 }
 
-function optimize(sqlite: Database.Database): void {
+function optimize(sqlite: SqliteConnection): void {
 	try {
-		if (sqlite.open) sqlite.pragma("optimize");
+		sqlite.exec("PRAGMA optimize");
 	} catch {}
 }

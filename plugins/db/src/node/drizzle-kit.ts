@@ -6,7 +6,6 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { runCommand } from "./exec.ts";
 import { DB_KIT_DIR } from "./layout.ts";
@@ -16,23 +15,14 @@ import {
 	type SqliteSnapshot,
 } from "./schema.ts";
 
-export function assertSqliteDriver(): void {
-	const requireFromKit = createRequire(join(drizzleKitDir(), "bin.cjs"));
-	try {
-		const Database = requireFromKit("better-sqlite3");
-		new Database(":memory:").close();
-	} catch (err) {
-		const detail =
-			err instanceof Error ? err.message.split("\n")[0] : String(err);
-		throw new Error(
-			`better-sqlite3 failed to load from drizzle-kit (${detail}). Build its binding: approve the build (allowBuilds: better-sqlite3: true in pnpm-workspace.yaml) and run \`pnpm rebuild better-sqlite3\`, then retry.`,
-		);
-	}
-}
+const DRIVER = new URL(
+	`./kit-driver${import.meta.url.slice(import.meta.url.lastIndexOf("."))}`,
+	import.meta.url,
+).href;
 
 const FAILED = /^\s*(?:[A-Za-z]*Error\b|ERROR\b)/m;
 
-/** The schema a SQLite file holds, as drizzle-kit reads it: `drizzle-kit pull` into a private folder writes the snapshot it introspected, leaving out the tables `exclude` names. */
+/** The schema a SQLite file holds, as drizzle-kit reads it: `drizzle-kit pull` into a private folder writes the snapshot it introspected through the connection `kit-driver.ts` hands it, leaving out the tables `exclude` names. */
 export function introspectSqlite(
 	cwd: string,
 	file: string,
@@ -57,7 +47,14 @@ export function introspectSqlite(
 		writeFileSync(config, `export default ${body};\n`, "utf-8");
 		const result = runCommand(
 			process.execPath,
-			[join(drizzleKitDir(), "bin.cjs"), "pull", "--config", config],
+			[
+				"--import",
+				DRIVER,
+				join(drizzleKitDir(), "bin.cjs"),
+				"pull",
+				"--config",
+				config,
+			],
 			cwd,
 			env,
 		);

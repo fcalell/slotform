@@ -8,10 +8,10 @@ import {
 	migrationSetProblems,
 	splitStatements,
 } from "../migrations/history.ts";
-import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
+import { SqliteConnection } from "../sqlite/connection.ts";
 import type { D1Settings, SqliteFamily, SqliteSettings } from "../types.ts";
 import { applyRemote } from "./d1-history.ts";
-import { assertSqliteDriver, introspectSqlite } from "./drizzle-kit.ts";
+import { introspectSqlite } from "./drizzle-kit.ts";
 import {
 	applyFtsLocal,
 	ftsKeepOut,
@@ -54,7 +54,6 @@ import {
 	schemaDrops,
 	stagedChange,
 } from "./schema.ts";
-import { openSqlite } from "./sqlite.ts";
 import type { ReviewDrops } from "./tooling.ts";
 import { MIGRATIONS_TABLE, migrationsApply } from "./wrangler.ts";
 
@@ -292,10 +291,9 @@ const D1_ACTIONS =
 const ident = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 
 function applyStatements(file: string, statements: string[]): void {
-	const db = openSqlite(file);
+	const db = new SqliteConnection(file);
 	try {
-		db.pragma(BUSY_TIMEOUT);
-		db.pragma("foreign_keys = OFF");
+		db.exec("PRAGMA foreign_keys = OFF");
 		db.transaction(() => {
 			for (const statement of statements) db.exec(statement);
 			const broken = db.prepare("PRAGMA foreign_key_check").all();
@@ -321,7 +319,6 @@ export async function pushSchemaLocal(
 	env: NodeJS.ProcessEnv,
 	review: ReviewDrops,
 ): Promise<void> {
-	assertSqliteDriver();
 	return withMigrationLock(migrationLockPath(cwd), async () => {
 		const { snapshot: cur, fts } = readSchemaSnapshot(cwd, env, "sqlite");
 		refuseNamespaceCollisions(cur, fts);
@@ -386,12 +383,12 @@ function refuseResultCollisions(
 ): void {
 	const copy = schemaOnlyCopy(cwd, rows, keepOut);
 	try {
-		const db = openSqlite(copy.file);
+		const db = new SqliteConnection(copy.file);
 		let planned: MasterRow[];
 		try {
-			db.pragma("foreign_keys = OFF");
+			db.exec("PRAGMA foreign_keys = OFF");
 			for (const statement of plan.statements) db.exec(statement);
-			planned = db.prepare<[], MasterRow>(MASTER_SQL).all();
+			planned = db.prepare<MasterRow>(MASTER_SQL).all();
 		} finally {
 			db.close();
 		}
@@ -437,10 +434,10 @@ async function pushSqlite(
 	review: ReviewDrops,
 ): Promise<void> {
 	const keepOut = ftsKeepOut(file, fts);
-	const db = openSqlite(file);
+	const db = new SqliteConnection(file);
 	let plan: PushPlan | null;
 	try {
-		const rows = db.prepare<[], MasterRow>(MASTER_SQL).all();
+		const rows = db.prepare<MasterRow>(MASTER_SQL).all();
 		plan = await planPush(cwd, env, file, rows, keepOut, cur);
 		if (plan)
 			refuseResultCollisions(
@@ -448,14 +445,14 @@ async function pushSqlite(
 				file,
 				rows,
 				holdsRegistry(rows)
-					? db.prepare<[], { name: string; hash: string }>(REGISTERED_SQL).all()
+					? db.prepare<{ name: string; hash: string }>(REGISTERED_SQL).all()
 					: [],
 				keepOut,
 				plan,
 				fts,
 			);
 		const count: Count = async (sql) =>
-			db.prepare<[], { n: number }>(sql).get()?.n ?? 0;
+			db.prepare<{ n: number }>(sql).get()?.n ?? 0;
 		if (plan) await approvePush(file, count, plan, review);
 	} finally {
 		db.close();
@@ -630,7 +627,6 @@ export async function applyMigrationsLocal(
 	scratch?: string,
 ): Promise<MigrationRun | null> {
 	if (options.dialect === "sqlite") {
-		assertSqliteDriver();
 		const { applySqliteMigrations } = await import("../sqlite/migrate.ts");
 		return applySqliteMigrations(
 			sqliteFile(cwd, options, env, scratch),

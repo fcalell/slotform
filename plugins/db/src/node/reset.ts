@@ -1,9 +1,9 @@
 import { existsSync, rmSync } from "node:fs";
+import { SqliteConnection } from "../sqlite/connection.ts";
 import type { SqliteFamily } from "../types.ts";
 import { d1All, d1Transaction, withLocalD1 } from "./local-d1.ts";
 import { migrationLockPath, withMigrationLock } from "./lock.ts";
 import { sqliteFile } from "./push.ts";
-import { openSqlite } from "./sqlite.ts";
 import type { ReviewDrops } from "./tooling.ts";
 
 interface StoredObject {
@@ -46,10 +46,10 @@ export async function resetLocal(
 		if (options.dialect === "sqlite") {
 			const file = sqliteFile(cwd, options, env);
 			if (!existsSync(file)) return;
-			const db = openSqlite(file, { readonly: true });
+			const db = new SqliteConnection(file, { readOnly: true });
 			let objects: StoredObject[];
 			try {
-				objects = db.prepare<[], StoredObject>(OBJECTS).all();
+				objects = db.prepare<StoredObject>(OBJECTS).all();
 			} finally {
 				db.close();
 			}

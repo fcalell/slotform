@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GENERATED_DIR } from "@slotform/cli";
 import type { FtsDefinition } from "../fts.ts";
+import { SqliteConnection } from "../sqlite/connection.ts";
 import {
 	type FtsState,
 	ftsIntegrityChecks,
@@ -17,7 +18,6 @@ import {
 	verifyFtsTriggers,
 } from "./fts.ts";
 import { DB_KIT_DIR } from "./layout.ts";
-import { openSqlite } from "./sqlite.ts";
 
 interface D1Statement {
 	all<T>(): Promise<{ results: T[] }>;
@@ -147,7 +147,7 @@ export function schemaOnlyCopy(
 	const dir = mkdtempSync(join(root, "d1-"));
 	const file = join(dir, "schema.sqlite");
 	const skip = new Set(keepOut);
-	const db = openSqlite(file);
+	const db = new SqliteConnection(file);
 	try {
 		db.transaction(() => {
 			for (const type of ORDER)
