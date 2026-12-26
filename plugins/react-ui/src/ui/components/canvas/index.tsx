@@ -82,8 +82,8 @@ export interface CanvasProps {
 	focus?: Box;
 	/** Controls that stand beside the zoom. */
 	tools?: ReactNode;
-	/** The drawing, at the size of the board. It hears the zoom, for what keeps its size. */
-	children: (zoom: number) => ReactNode;
+	/** The drawing, at the size of the board. It hears the zoom, for what keeps its size, and which part of the board is seen from left to right, for what stays in view. */
+	children: (zoom: number, seen: { from: number; to: number }) => ReactNode;
 }
 
 /** A large drawing that the person moves and zooms with a pointer, two fingers, a wheel or the keys. */
@@ -333,7 +333,10 @@ export function Canvas({
 						transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
 					}}
 				>
-					{children(view.zoom)}
+					{children(view.zoom, {
+						from: -view.x / view.zoom,
+						to: ((room.current?.clientWidth ?? 0) - view.x) / view.zoom,
+					})}
 				</div>
 			)}
 			<div className="absolute right-3 bottom-3 flex items-center gap-2 @min-[900px]/app:right-4 @min-[900px]/app:bottom-4">
