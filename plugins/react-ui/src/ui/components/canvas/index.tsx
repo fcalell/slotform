@@ -102,6 +102,7 @@ export function Canvas({
 	const drawing = useRef<HTMLDivElement>(null);
 	const [view, setView] = useState<View>();
 	const moved = useRef(false);
+	const wide = useRef(0);
 	const dragging = useRef(false);
 	const fingers = useRef(new Map<number, Point>());
 	const { width, height } = board;
@@ -160,8 +161,10 @@ export function Canvas({
 		if (!box) return;
 		const settle = () => {
 			if (box.clientWidth === 0) return;
+			const resized = wide.current !== box.clientWidth;
+			wide.current = box.clientWidth;
 			setView((now) => {
-				if (now && (moved.current || focus || first))
+				if (now && (moved.current || (!resized && (focus || first))))
 					return revealed(now, focus);
 				const next = fitted(start);
 				if (!next) return;
