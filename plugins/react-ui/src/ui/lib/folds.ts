@@ -46,14 +46,3 @@ export function useFolds(): {
 	);
 	return { chosen, choose };
 }
-
-const COLUMN = "column";
-
-/** Whether the sidebar stands on the desktop (shown until the viewer hides it) and the act that records the choice. Outside the package's exports. */
-export function useDocked(): [
-	docked: boolean,
-	dock: (docked: boolean) => void,
-] {
-	const { chosen, choose } = useFolds();
-	return [chosen[COLUMN] ?? true, (docked) => choose(COLUMN, docked)];
-}

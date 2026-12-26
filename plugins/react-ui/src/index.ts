@@ -28,7 +28,6 @@ import {
 	densityLayer,
 	modeLayer,
 	motionLayer,
-	pageVariants,
 	rootLayer,
 	safeAreaUtilities,
 	shadowBlocks,
@@ -124,8 +123,7 @@ export const reactUi = plugin("react-ui", {
 	guide: [
 		{
 			page: "web",
-			trigger:
-				"Pinning the density, using a `Canvas` or the player, or taking screenshots with your own browser driver",
+			trigger: "Taking screenshots with your own browser driver",
 		},
 	],
 
@@ -184,19 +182,6 @@ export const reactUi = plugin("react-ui", {
 			};
 		}),
 		vite.slots.configImports.contribute(
-			(): TsImportSpec => ({
-				source: "@slotform/react-ui/node/canvas",
-				named: ["canvasPlugin"],
-			}),
-		),
-		vite.slots.pluginCalls.contribute(
-			(): TsExpression => ({
-				kind: "call",
-				callee: { kind: "identifier", name: "canvasPlugin" },
-				args: [],
-			}),
-		),
-		vite.slots.configImports.contribute(
 			(): TsImportSpec => ({ source: "node:url", named: ["fileURLToPath"] }),
 		),
 		vite.slots.fsAllow.contribute(
@@ -251,41 +236,6 @@ export const reactUi = plugin("react-ui", {
 			};
 		}),
 
-		react.slots.providers.contribute(
-			async (ctx): Promise<ProviderSpec | undefined> => {
-				const icon = await ctx.resolve(react.slots.icon);
-				if (icon === null) return undefined;
-				const lockup = {
-					src: icon.light,
-					...(icon.dark === undefined ? {} : { dark: icon.dark }),
-					...(icon.logo === undefined
-						? {}
-						: {
-								logo: icon.logo.light,
-								...(icon.logo.dark === undefined
-									? {}
-									: { logoDark: icon.logo.dark }),
-							}),
-					name: ctx.app.name,
-				};
-				return {
-					imports: [
-						{
-							source: "@slotform/react-ui/lib/lockup",
-							named: ["LockupProvider"],
-						},
-					],
-					wrap: {
-						identifier: "LockupProvider",
-						props: Object.entries(literalToProps({ lockup })).map(
-							([name, value]) => ({ name, value }),
-						),
-					},
-					order: 1,
-				};
-			},
-		),
-
 		cliSlots.lintPlugins.contribute(async (ctx) =>
 			lintPlugins(await ctx.resolve(react.slots.routesDir)),
 		),
@@ -301,9 +251,6 @@ export const reactUi = plugin("react-ui", {
 		),
 		self.slots.appCssBlocks.contribute(() => shadowBlocks()),
 		self.slots.appCssBlocks.contribute(() => touchVariant()),
-		self.slots.appCssBlocks.contribute(async (ctx) =>
-			pageVariants(await ctx.resolve(self.slots.resolvedTheme)),
-		),
 		self.slots.appCssBlocks.contribute(() => safeAreaUtilities()),
 		self.slots.appCssLayers.contribute(async (ctx) =>
 			rootLayer(await ctx.resolve(self.slots.resolvedTheme)),

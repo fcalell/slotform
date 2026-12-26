@@ -1,12 +1,10 @@
-import { ShellHome } from "@slotform/ui-core/react/frame";
 import { useWords } from "@slotform/ui-core/react/words";
-import type { ReactNode } from "react";
-import { use } from "react";
-import { Button } from "../old/components/button/index.tsx";
-import { Gate } from "../old/components/gate/index.tsx";
-import { MissingBase } from "../old/components/missing/base.tsx";
-import { Pane } from "../old/components/pane/index.tsx";
-import { InPane } from "./container.ts";
+import { type ReactNode, use } from "react";
+import { Actions, Button } from "../components/button/index.tsx";
+import { Pane, PlacesMenu } from "../components/pane/index.tsx";
+import { Note } from "../components/row/index.tsx";
+import { Gate, Panes } from "../components/shell/index.tsx";
+import { InPanes } from "./panes.ts";
 
 interface NotFoundRouter {
 	update(options: { defaultNotFoundComponent: () => ReactNode }): void;
@@ -14,21 +12,25 @@ interface NotFoundRouter {
 
 function NotFound() {
 	const words = useWords();
-	const home = use(ShellHome);
-	const inPane = use(InPane);
-	if (home === undefined)
-		return (
-			<Gate title={words.notFound} description={[words.nowhere]}>
-				<Button href="/" label={words.back} />
-			</Gate>
-		);
-	const missing = <MissingBase sentence={words.nowhere} act={home} />;
-	if (inPane) return missing;
-	return (
-		<Pane title={words.notFound} record={{}}>
-			{missing}
+	const inShell = use(PlacesMenu) !== undefined;
+	const inPanes = use(InPanes);
+	const pane = (
+		<Pane
+			place
+			name={words.notFound}
+			foot={
+				<Actions>
+					<Button size="large" label={words.back} href="/" />
+				</Actions>
+			}
+		>
+			<Note icon="SearchX" title={words.notFound}>
+				<p>{words.nowhere}</p>
+			</Note>
 		</Pane>
 	);
+	if (inPanes) return pane;
+	return inShell ? <Panes front="left" left={pane} /> : <Gate>{pane}</Gate>;
 }
 
 export function bindNotFound(router: NotFoundRouter): void {

@@ -9,7 +9,6 @@ import {
 	HAIRLINE_PX,
 	LABEL_TRACKING,
 	LABEL_TRACKING_NAME,
-	MEASURES,
 	MOTION_KNOBS,
 	type Mode,
 	type MotionKnobName,
@@ -159,14 +158,4 @@ export function shadowUtilities(): Record<
 		};
 	}
 	return utilities;
-}
-
-export function nativeMeasureTokens(
-	resolved: ResolvedTheme,
-): Record<string, string> {
-	const tokens: Record<string, string> = {};
-	for (const measure of MEASURES) {
-		tokens[`--container-${measure}`] = resolved.nativeMeasures[measure];
-	}
-	return tokens;
 }

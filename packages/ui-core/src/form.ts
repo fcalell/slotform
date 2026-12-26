@@ -10,7 +10,7 @@ import type {
 import { groupsOf, isGrouped, type PickOptions } from "./pick.ts";
 import { stable } from "./plain.ts";
 import type { Datum } from "./read.ts";
-import { filled, type Words } from "./tokens.ts";
+import { filled, type Words } from "./words.ts";
 
 /** The subset of JSON Schema (draft 2020-12) a procedure's input is made of. */
 export interface JsonSchema {

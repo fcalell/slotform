@@ -1,6 +1,6 @@
 import { isPlain, stable } from "./plain.ts";
 import { createStore } from "./store.ts";
-import type { Words } from "./tokens.ts";
+import type { Words } from "./words.ts";
 
 /** A read's options as its binding made them: their key is the read's identity, the rest only the binding reads. */
 export interface ReadOptions {

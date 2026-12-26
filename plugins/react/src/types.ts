@@ -15,9 +15,6 @@ export const reactOptionsSchema = z.object({
 	icon: z
 		.union([z.string(), z.object({ light: z.string(), dark: z.string() })])
 		.optional(),
-	logo: z
-		.union([z.string(), z.object({ light: z.string(), dark: z.string() })])
-		.optional(),
 	themeColor: z.string().optional(),
 	lang: z.string().optional(),
 });
@@ -27,7 +24,6 @@ export type ReactOptions = z.input<typeof reactOptionsSchema>;
 export interface AppIcon {
 	light: string;
 	dark?: string;
-	logo?: { light: string; dark?: string };
 }
 
 export interface RouterOptions {

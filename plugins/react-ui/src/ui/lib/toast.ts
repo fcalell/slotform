@@ -2,7 +2,6 @@ import { Toast } from "@base-ui/react/toast";
 import type { Offered } from "@slotform/ui-core/acts";
 import type { LinkAct } from "@slotform/ui-core/descriptors";
 import { TOAST_MS, type Tone } from "@slotform/ui-core/tokens";
-import { createContext } from "react";
 import type { Act } from "./act.ts";
 
 export interface ToastOptions {
@@ -43,7 +42,3 @@ export function toast(sentence: string, options: ToastOptions = {}): void {
 export function dismiss(id: string): void {
 	toasts.close(id);
 }
-
-export const ToastEntry = createContext<
-	Toast.Root.ToastObject<ToastData> | undefined
->(undefined);

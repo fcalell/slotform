@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Act, Confirmation, Decision } from "../descriptors.ts";
 import { createIdQueue, type QueueEntry } from "../queue.ts";
-import type { Words } from "../tokens.ts";
+import type { Words } from "../words.ts";
 
 export type ConfirmEntry = QueueEntry<Confirmation>;
 

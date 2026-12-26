@@ -109,10 +109,7 @@ const icon = slot.derived({
 	compute: (_inputs, ctx: ContributionCtx<ReactOptions>): AppIcon | null => {
 		const given = ctx.options.icon;
 		if (given === undefined) return null;
-		const icon = typeof given === "string" ? { light: given } : given;
-		const logo = ctx.options.logo;
-		if (logo === undefined) return icon;
-		return { ...icon, logo: typeof logo === "string" ? { light: logo } : logo };
+		return typeof given === "string" ? { light: given } : given;
 	},
 });
 

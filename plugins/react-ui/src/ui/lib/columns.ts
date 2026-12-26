@@ -1,15 +1,15 @@
-import type { TableColumn } from "@slotform/ui-core/descriptors";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
 	type ColumnChoice,
 	columnsKey,
+	type Hideable,
 	parseColumnChoice,
 	visibleColumns,
-} from "@slotform/ui-core/list-state";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+} from "./column-choice.ts";
 import { saveChoice, savedChoice, subscribeSaved } from "./saved.ts";
 
 /** The columns a table stands with: what its consumer declared (`hidden`) under what the viewer chose, which `toggle` changes, `reset` clears and the browser keeps (the table's `label` names the choice, else its columns' keys do). */
-export function useColumns<C extends Pick<TableColumn, "key" | "hidden">>(
+export function useColumns<C extends Hideable>(
 	columns: readonly C[],
 	label: string | undefined,
 ): {

@@ -280,17 +280,6 @@ function start(first: number, count: number): number {
 	return count === 0 ? first - 1 : first;
 }
 
-export function held(text: string): string {
-	return text.replace(/^[ \t]+/, (indent) =>
-		indent.replaceAll(" ", "\u00a0").replaceAll("\t", "\u00a0\u00a0"),
-	);
-}
-
-export function indented(text: string): { indent: string; rest: string } {
-	const lead = /^[ \t]*/.exec(text)?.[0] ?? "";
-	return { indent: held(lead), rest: text.slice(lead.length) };
-}
-
 export function hunkKey(hunk: Hunk, at: number): string {
 	const first = hunk.lines[0];
 	return `${at}:${first?.before ?? ""}:${first?.after ?? ""}`;
@@ -304,56 +293,6 @@ export function hunkContext(hunk: Hunk): string | undefined {
 	return said === "" ? undefined : said;
 }
 
-export interface Elision {
-	lines?: number;
-}
-
-export function elidedBefore(
-	hunks: readonly Hunk[],
-	at: number,
-): Elision | undefined {
-	const hunk = hunks[at];
-	if (hunk === undefined) return undefined;
-	for (const side of ["before", "after"] as const) {
-		const start = hunk.lines.find((line) => line[side] !== undefined)?.[side];
-		if (start === undefined) continue;
-		if (at === 0) return start > 1 ? { lines: start - 1 } : undefined;
-		const end = hunks[at - 1]?.lines.findLast(
-			(line) => line[side] !== undefined,
-		)?.[side];
-		if (end === undefined) continue;
-		return start > end + 1 ? { lines: start - end - 1 } : undefined;
-	}
-	return at > 0 ? {} : undefined;
-}
-
-const TOKEN_END = /(?<=[.,;:([{/=&|>])(?=[^\s.,;:([{/=&|>])/;
-
-export function tokenParts(text: string): string[] {
-	return text.split(TOKEN_END);
-}
-
 export function lineKey(line: DiffLine): string {
 	return `${line.kind}:${line.before ?? ""}:${line.after ?? ""}`;
-}
-
-export interface Numbers {
-	before: boolean;
-	after: boolean;
-}
-
-export const BOTH: Numbers = { before: true, after: true };
-
-export function numbersAt(numbers: Numbers, narrow: boolean): Numbers {
-	return narrow && numbers.before && numbers.after
-		? { before: false, after: true }
-		: numbers;
-}
-
-export function numbersOf(hunks: readonly Hunk[]): Numbers {
-	const lines = hunks.flatMap((hunk) => hunk.lines);
-	return {
-		before: lines.some((line) => line.before !== undefined),
-		after: lines.some((line) => line.after !== undefined),
-	};
 }

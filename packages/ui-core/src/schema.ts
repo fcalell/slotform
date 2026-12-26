@@ -1,11 +1,5 @@
 import { z } from "zod";
 import {
-	BLANK_WORD_KEYS,
-	BLANK_WORDS,
-	type BlankWordKey,
-	COUNTED_WORD_KEYS,
-	type CountedWord,
-	type CountedWordKey,
 	EDGE_TREATMENTS,
 	ELEVATION_TREATMENTS,
 	LABEL,
@@ -14,9 +8,14 @@ import {
 	RADIUS_MAX,
 	SIZE_MAX,
 	SIZE_MIN,
+} from "./tokens.ts";
+import {
+	BLANK_WORD_KEYS,
+	BLANK_WORDS,
+	type BlankWordKey,
 	WORD_KEYS,
 	type WordKey,
-} from "./tokens.ts";
+} from "./words.ts";
 
 const loadingPaint = z.enum(LOADING_PAINTS);
 
@@ -53,11 +52,6 @@ export const themeSchema = z.strictObject({
 export type Theme = z.input<typeof themeSchema>;
 export type ParsedTheme = z.output<typeof themeSchema>;
 
-const countedWordSchema = z.strictObject({
-	one: z.string().min(1),
-	other: z.string().min(1),
-}) satisfies z.ZodType<CountedWord>;
-
 function blankWordSchema(key: BlankWordKey) {
 	const blanks: readonly string[] = BLANK_WORDS[key];
 	return z
@@ -71,9 +65,6 @@ export const wordsSchema = z.strictObject({
 	...(Object.fromEntries(
 		WORD_KEYS.map((key) => [key, z.string().min(1)]),
 	) as Record<WordKey, z.ZodString>),
-	...(Object.fromEntries(
-		COUNTED_WORD_KEYS.map((key) => [key, countedWordSchema]),
-	) as Record<CountedWordKey, typeof countedWordSchema>),
 	...(Object.fromEntries(
 		BLANK_WORD_KEYS.map((key) => [key, blankWordSchema(key)]),
 	) as Record<BlankWordKey, ReturnType<typeof blankWordSchema>>),

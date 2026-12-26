@@ -7,7 +7,7 @@ import {
 	lift,
 } from "./read.ts";
 import { ACT_TEXT, type ActText } from "./reason.ts";
-import type { Words } from "./tokens.ts";
+import type { Words } from "./words.ts";
 
 export interface Issue {
 	path: readonly (string | number)[];

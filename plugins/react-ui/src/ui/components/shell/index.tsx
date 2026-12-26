@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import { follow, useRoute } from "../../lib/navigate.ts";
+import { InPanes } from "../../lib/panes.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { IconButton } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -236,7 +237,7 @@ function Column({
 		<div
 			className={`min-w-0 flex-1 basis-0 overflow-hidden bg-page @min-[900px]/app:rounded-3xl @min-[1120px]/app:block ${narrow ? "" : "hidden"}`}
 		>
-			{children}
+			<InPanes value={true}>{children}</InPanes>
 		</div>
 	);
 }

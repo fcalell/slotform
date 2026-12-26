@@ -97,4 +97,4 @@ export const reactUiOptionsSchema = z.object({
 export type ReactUiOptions = z.input<typeof reactUiOptionsSchema>;
 
 export type { Theme } from "@slotform/ui-core/schema";
-export type { Words } from "@slotform/ui-core/tokens";
+export type { Words } from "@slotform/ui-core/words";

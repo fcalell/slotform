@@ -31,69 +31,8 @@ export function columns(peaks: Peaks, count: number): Columns {
 	return { low, high };
 }
 
-export const COLUMN = { width: 2, gap: 1, head: 2 } as const;
-
-export function columnCount(width: number): number {
-	return Math.max(
-		1,
-		Math.floor((width + COLUMN.gap) / (COLUMN.width + COLUMN.gap)),
-	);
-}
-
-export interface ColumnBox {
-	left: number;
-	top: number;
-	width: number;
-	height: number;
-}
-
-export function columnBoxes(
-	reduced: Columns,
-	width: number,
-	height: number,
-	ratio: number,
-): ColumnBox[] {
-	const count = reduced.high.length;
-	const step = width / count;
-	const middle = height / 2;
-	const pixel = 1 / ratio;
-	const boxes: ColumnBox[] = [];
-	for (let index = 0; index < count; index++) {
-		const left = snap(index * step, ratio);
-		const right = snap((index + 1) * step - COLUMN.gap, ratio);
-		const top = middle - (reduced.high[index] ?? 0) * middle;
-		const bottom = middle - (reduced.low[index] ?? 0) * middle;
-		boxes.push({
-			left,
-			top,
-			width: Math.max(pixel, right - left),
-			height: Math.max(pixel, bottom - top),
-		});
-	}
-	return boxes;
-}
-
-export function headAt(share: number, width: number, ratio: number): number {
-	return Math.min(
-		width - COLUMN.head,
-		Math.max(0, snap(share * width - COLUMN.head / 2, ratio)),
-	);
-}
-
-function snap(value: number, ratio: number): number {
-	return Math.round(value * ratio) / ratio;
-}
-
 export function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
-}
-
-export function shareOf(at: number, duration: number): number {
-	return duration > 0 ? clamp(at / duration, 0, 1) : 0;
-}
-
-export function momentAt(x: number, width: number, duration: number): number {
-	return width > 0 ? clamp(x / width, 0, 1) * duration : 0;
 }
 
 export function seekKey(
@@ -122,5 +61,3 @@ export function seekKey(
 			return undefined;
 	}
 }
-
-export type WaveformFit = "bar" | "record";

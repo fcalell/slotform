@@ -1,5 +1,5 @@
 import { createContext, createElement, type ReactNode, use } from "react";
-import { ENGLISH, type Words } from "../tokens.ts";
+import { ENGLISH, type Words } from "../words.ts";
 
 const WordsContext = createContext<Words>(ENGLISH);
 

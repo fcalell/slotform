@@ -1,5 +1,5 @@
 import { Unreached } from "../acts.ts";
-import type { Words } from "../tokens.ts";
+import type { Words } from "../words.ts";
 import type { ActOutcome, ReadPort } from "./port.ts";
 
 /** What a rejection proves: its operation's outcome, and for a mutation an act sent, a reply that never came is `unknown`. */

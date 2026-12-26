@@ -42,8 +42,8 @@ import {
 	type WindowView,
 } from "../read.ts";
 import { OPTION_TEXT, type OptionText } from "../reason.ts";
-import type { Words } from "../tokens.ts";
 import { reachesEnd } from "../window.ts";
+import type { Words } from "../words.ts";
 import { usePort } from "./port.ts";
 
 type Unwrap<D> = D extends Selection<infer T> ? T : D;

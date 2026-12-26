@@ -25,6 +25,10 @@
 			"types": "./dist/tokens.d.ts",
 			"default": "./dist/tokens.js"
 		},
+		"./words": {
+			"types": "./dist/words.d.ts",
+			"default": "./dist/words.js"
+		},
 		"./schema": {
 			"types": "./dist/schema.d.ts",
 			"default": "./dist/schema.js"
@@ -41,85 +45,29 @@
 			"types": "./dist/store.d.ts",
 			"default": "./dist/store.js"
 		},
-		"./commit": {
-			"types": "./dist/commit.d.ts",
-			"default": "./dist/commit.js"
-		},
-		"./canvas": {
-			"types": "./dist/canvas.d.ts",
-			"default": "./dist/canvas.js"
-		},
-		"./chart": {
-			"types": "./dist/chart.d.ts",
-			"default": "./dist/chart.js"
-		},
 		"./clock": {
 			"types": "./dist/clock.d.ts",
 			"default": "./dist/clock.js"
-		},
-		"./reason": {
-			"types": "./dist/reason.d.ts",
-			"default": "./dist/reason.js"
 		},
 		"./format": {
 			"types": "./dist/format.d.ts",
 			"default": "./dist/format.js"
 		},
-		"./file": {
-			"types": "./dist/file.d.ts",
-			"default": "./dist/file.js"
-		},
 		"./qr": {
 			"types": "./dist/qr.d.ts",
 			"default": "./dist/qr.js"
-		},
-		"./cn": {
-			"types": "./dist/cn.d.ts",
-			"default": "./dist/cn.js"
 		},
 		"./descriptors": {
 			"types": "./dist/descriptors.d.ts",
 			"default": "./dist/descriptors.js"
 		},
-		"./roster": {
-			"types": "./dist/roster.d.ts",
-			"default": "./dist/roster.js"
-		},
-		"./roster/*": {
-			"types": "./dist/roster/*.d.ts",
-			"default": "./dist/roster/*.js"
-		},
-		"./route": {
-			"types": "./dist/route.d.ts",
-			"default": "./dist/route.js"
-		},
 		"./manifest": {
 			"types": "./dist/manifest.d.ts",
 			"default": "./dist/manifest.js"
 		},
-		"./leave": {
-			"types": "./dist/leave.d.ts",
-			"default": "./dist/leave.js"
-		},
-		"./action-bar": {
-			"types": "./dist/action-bar.d.ts",
-			"default": "./dist/action-bar.js"
-		},
-		"./controls": {
-			"types": "./dist/controls.d.ts",
-			"default": "./dist/controls.js"
-		},
 		"./form": {
 			"types": "./dist/form.d.ts",
 			"default": "./dist/form.js"
-		},
-		"./pick": {
-			"types": "./dist/pick.d.ts",
-			"default": "./dist/pick.js"
-		},
-		"./list-state": {
-			"types": "./dist/list-state.d.ts",
-			"default": "./dist/list-state.js"
 		},
 		"./prose": {
 			"types": "./dist/prose.d.ts",
@@ -128,14 +76,6 @@
 		"./line-diff": {
 			"types": "./dist/line-diff.d.ts",
 			"default": "./dist/line-diff.js"
-		},
-		"./stages": {
-			"types": "./dist/stages.d.ts",
-			"default": "./dist/stages.js"
-		},
-		"./banner": {
-			"types": "./dist/banner.d.ts",
-			"default": "./dist/banner.js"
 		},
 		"./read": {
 			"types": "./dist/read.d.ts",
@@ -165,10 +105,6 @@
 			"types": "./dist/listen.d.ts",
 			"default": "./dist/listen.js"
 		},
-		"./same-by": {
-			"types": "./dist/same-by.d.ts",
-			"default": "./dist/same-by.js"
-		},
 		"./react/port": {
 			"types": "./dist/react/port.d.ts",
 			"default": "./dist/react/port.js"
@@ -185,10 +121,6 @@
 			"types": "./dist/react/task.d.ts",
 			"default": "./dist/react/task.js"
 		},
-		"./react/form-state": {
-			"types": "./dist/react/form-state.d.ts",
-			"default": "./dist/react/form-state.js"
-		},
 		"./react/scope": {
 			"types": "./dist/react/scope.d.ts",
 			"default": "./dist/react/scope.js"
@@ -201,18 +133,6 @@
 			"types": "./dist/react/clock.d.ts",
 			"default": "./dist/react/clock.js"
 		},
-		"./react/arrive": {
-			"types": "./dist/react/arrive.d.ts",
-			"default": "./dist/react/arrive.js"
-		},
-		"./react/reason": {
-			"types": "./dist/react/reason.d.ts",
-			"default": "./dist/react/reason.js"
-		},
-		"./react/touched": {
-			"types": "./dist/react/touched.d.ts",
-			"default": "./dist/react/touched.js"
-		},
 		"./react/confirm": {
 			"types": "./dist/react/confirm.d.ts",
 			"default": "./dist/react/confirm.js"
@@ -221,69 +141,13 @@
 			"types": "./dist/react/sheets.d.ts",
 			"default": "./dist/react/sheets.js"
 		},
-		"./react/frame": {
-			"types": "./dist/react/frame.d.ts",
-			"default": "./dist/react/frame.js"
-		},
-		"./react/field": {
-			"types": "./dist/react/field.d.ts",
-			"default": "./dist/react/field.js"
-		},
-		"./react/form": {
-			"types": "./dist/react/form.d.ts",
-			"default": "./dist/react/form.js"
-		},
-		"./runs": {
-			"types": "./dist/runs.d.ts",
-			"default": "./dist/runs.js"
-		},
-		"./overflow": {
-			"types": "./dist/overflow.d.ts",
-			"default": "./dist/overflow.js"
-		},
-		"./paint": {
-			"types": "./dist/paint.d.ts",
-			"default": "./dist/paint.js"
-		},
-		"./follow": {
-			"types": "./dist/follow.d.ts",
-			"default": "./dist/follow.js"
-		},
-		"./roll": {
-			"types": "./dist/roll.d.ts",
-			"default": "./dist/roll.js"
-		},
-		"./scramble": {
-			"types": "./dist/scramble.d.ts",
-			"default": "./dist/scramble.js"
-		},
-		"./arrive": {
-			"types": "./dist/arrive.d.ts",
-			"default": "./dist/arrive.js"
-		},
-		"./window": {
-			"types": "./dist/window.d.ts",
-			"default": "./dist/window.js"
-		},
 		"./drag": {
 			"types": "./dist/drag.d.ts",
 			"default": "./dist/drag.js"
 		},
-		"./streaming": {
-			"types": "./dist/streaming.d.ts",
-			"default": "./dist/streaming.js"
-		},
-		"./rules": {
-			"types": "./dist/rules.d.ts",
-			"default": "./dist/rules.js"
-		},
 		"./waveform": {
 			"types": "./dist/waveform.d.ts",
 			"default": "./dist/waveform.js"
-		},
-		"./player": {
-			"types": "./dist/player.d.ts",
-			"default": "./dist/player.js"
 		}
 	},
 	"files": [
@@ -302,16 +166,11 @@
 		"icon-name": "node scripts/icon-name.ts"
 	},
 	"dependencies": {
-		"@tanstack/react-form": "^1.33.6",
-		"class-variance-authority": "^0.7.1",
 		"diff": "^9.0.0",
-		"lean-qr": "2.7.4",
-		"tailwind-merge": "^3.7.3"
+		"lean-qr": "2.7.4"
 	},
 	"peerDependencies": {
-		"clsx": "^2.1.1",
 		"entities": "^9.0.0",
-		"marked": "^18.4.4",
 		"react": "^19.3.1",
 		"zod": "^4.6.7"
 	},
@@ -325,10 +184,8 @@
 		"@tailwindcss/cli": "^4.3.5",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
-		"clsx": "^2.1.1",
 		"entities": "^9.0.0",
 		"lucide": "^1.95.0",
-		"marked": "^18.4.4",
 		"react": "19.3.1",
 		"tailwindcss": "^4.3.5",
 		"tsx": "^4.23.16",
