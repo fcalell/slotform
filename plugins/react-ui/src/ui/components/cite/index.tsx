@@ -32,20 +32,21 @@ export const CitedContext = createContext<
 	((number: number) => void) | undefined
 >(undefined);
 
-const NUMBER = /\s?\[(\d{1,3})\]/;
+const NUMBER = /(\S*)\s?\[(\d{1,3})\]/;
 
 export function Cited({ children }: { children: string }) {
 	const onCite = use(CitedContext);
 	if (!onCite) return children;
-	return children.split(NUMBER).map((part, at) => {
-		if (at % 2 === 0) return part;
-		const number = Number(part);
+	const parts = children.split(NUMBER);
+	return parts.map((part, at) => {
+		if (at % 3 === 0) return part;
+		if (at % 3 === 2) return null;
+		const number = Number(parts[at + 1]);
 		return (
-			<Cite
-				key={`${at}-${part}`}
-				number={number}
-				onOpen={() => onCite(number)}
-			/>
+			<span key={`${at}-${part}`} className="whitespace-nowrap">
+				{part}
+				<Cite number={number} onOpen={() => onCite(number)} />
+			</span>
 		);
 	});
 }
