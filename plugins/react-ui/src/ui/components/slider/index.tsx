@@ -57,7 +57,9 @@ export function Slider({
 				setMoving(next);
 				onMove?.(next);
 			}}
-			style={{ ["--at" as keyof CSSProperties]: `${((at - min) / (max - min)) * 100}%` }}
+			style={{
+				["--at" as keyof CSSProperties]: `${((at - min) / (max - min)) * 100}%`,
+			}}
 			className="slider min-w-0 flex-1"
 		/>
 	);
