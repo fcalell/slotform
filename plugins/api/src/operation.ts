@@ -163,14 +163,14 @@ export type ExposedDescriptor<A extends Adapter> = OperationDescriptor & {
 	readonly expose: { readonly [K in A]: Adapters[K] };
 };
 
-/** The application's decision, applied by every adapter and by direct calls before any operation runs or discloses: `discover` hides an operation from a caller (a hidden operation refuses as unknown, even called by name), `authorize` refuses a validated call or, for a mutation, returns `decide(value)` to answer the policy's own next step (an approval to ask for) instead of running it, `project` narrows a result to what the caller may see before the result schema validates it. `decision` is the schema of that next step: every mutation's description carries it. */
+/** The application's decision, applied by every adapter and by direct calls before any operation runs or discloses: `discover` answers the names of those `operations` that a caller may know, all of them at once so that the application can ask its own store one question (one it leaves out refuses as unknown, even called by name), `authorize` refuses a validated call or, for a mutation, returns `decide(value)` to answer the policy's own next step (an approval to ask for) instead of running it, `project` narrows a result to what the caller may see before the result schema validates it. `decision` is the schema of that next step: every mutation's description carries it. */
 export interface OperationPolicy<C = Record<string, unknown>, D = unknown> {
 	decision?: z.ZodType<D>;
 	discover?(request: {
-		operation: OperationInfo;
+		operations: readonly OperationInfo[];
 		context: C;
 		via: Via;
-	}): boolean | Promise<boolean>;
+	}): ReadonlySet<string> | Promise<ReadonlySet<string>>;
 	authorize?(request: {
 		operation: OperationInfo;
 		context: C;
