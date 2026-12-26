@@ -22,28 +22,13 @@ export function initialGlobals(
 	return Object.fromEntries(globals.map((g) => [g.name, g.default]));
 }
 
-const unpinned = new Set<string>();
-
-export const unpinGlobal = (name: string): void => {
-	unpinned.add(name);
-};
-
-export const repinGlobal = (name: string): void => {
-	unpinned.delete(name);
-};
-
 export function applyGlobals(
 	root: Element,
 	globals: PreviewGlobal[],
 	chosen: Record<string, unknown>,
 ): void {
 	for (const g of globals) {
-		if (unpinned.has(g.name)) continue;
 		const value = String(chosen[g.name] ?? g.default);
-		if ("attribute" in g.apply) {
-			root.setAttribute(g.apply.attribute, value);
-			continue;
-		}
 		for (const [name, className] of Object.entries(g.apply.classes)) {
 			root.classList.toggle(className, value === name);
 		}

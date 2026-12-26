@@ -1,9 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
 import type { AxNode, StoryMedia } from "../ui/host.ts";
+import { TABLET } from "../widths.ts";
 import type { Cdp } from "./chrome.ts";
 
-const TOUCH_BELOW = BREAKPOINT_PX.tablet;
+const TOUCH_BELOW = TABLET;
 
 const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
 	Enter: { code: "Enter", vk: 13, text: "\r" },

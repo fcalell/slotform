@@ -1,12 +1,22 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename } from "node:path";
-import { fallbackFace } from "@slotform/ui-core/tokens";
 import type { Plugin, ResolvedConfig, Rolldown } from "vite";
-import type { FontEntry } from "../types.ts";
 import { cssString, cssTokenValue, cssUrl } from "./css-escape.ts";
 
-export type { FontEntry };
+interface FontEntry {
+	family: string;
+	specifier: string;
+	weight: string;
+	style: "normal" | "italic";
+	fallback: {
+		family: string;
+		ascentOverride: string;
+		descentOverride: string;
+		lineGapOverride: string;
+		sizeAdjust: string;
+	};
+}
 
 const jakartaFallback: FontEntry["fallback"] = {
 	family: "Arial",
@@ -50,7 +60,7 @@ function plexMono(weight: "400" | "500" | "600"): FontEntry {
 	};
 }
 
-export const defaultFonts: FontEntry[] = [
+const FONTS: readonly FontEntry[] = [
 	jakarta,
 	jakartaItalic,
 	plexMono("400"),
@@ -133,7 +143,7 @@ function buildFontFaceCss(
 		if (fallbacks.has(font.family)) continue;
 		fallbacks.add(font.family);
 		blocks.push(`@font-face {
-	font-family: ${cssString(fallbackFace(font.family))};
+	font-family: ${cssString(`${font.family} Fallback`)};
 	src: ${localSources(font.fallback.family)};
 	ascent-override: ${cssTokenValue(font.fallback.ascentOverride)};
 	descent-override: ${cssTokenValue(font.fallback.descentOverride)};
@@ -144,7 +154,7 @@ function buildFontFaceCss(
 	return blocks.join("\n");
 }
 
-export function themeFontsPlugin(fonts: FontEntry[]): Plugin {
+export function themeFontsPlugin(): Plugin {
 	let config: ResolvedConfig;
 
 	return {
@@ -156,7 +166,7 @@ export function themeFontsPlugin(fonts: FontEntry[]): Plugin {
 
 		buildStart() {
 			if (config.command !== "build") return;
-			for (const font of fonts) {
+			for (const font of FONTS) {
 				const abs = resolveFontAbs(font);
 				this.emitFile({
 					type: "asset",
@@ -179,7 +189,7 @@ export function themeFontsPlugin(fonts: FontEntry[]): Plugin {
 
 				const resolved: Array<{ font: FontEntry; href: string }> = [];
 
-				for (const font of fonts) {
+				for (const font of FONTS) {
 					const abs = resolveFontAbs(font);
 					let href: string;
 					if (config.command === "build" && ctx.bundle) {

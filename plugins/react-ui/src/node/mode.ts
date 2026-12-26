@@ -1,48 +1,22 @@
-import {
-	LOADING_REGIONS,
-	type LoadingPaint,
-	type LoadingRegion,
-} from "@slotform/ui-core/tokens";
 import { scriptHash } from "@slotform/vite/csp";
 import type { Plugin } from "vite";
+import type { ThemeMode } from "../types.ts";
 
-type Mode = "light" | "dark";
-
-type Loading = Partial<Record<LoadingRegion, LoadingPaint>>;
-
-export function modeScript(
-	defaultMode: Mode | undefined,
-	loading: Loading = {},
-): string {
-	const fallback = defaultMode
-		? JSON.stringify(defaultMode)
+export function modeScript(mode: ThemeMode): string {
+	const fallback = mode
+		? JSON.stringify(mode)
 		: "matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'";
-	const follow = defaultMode
+	const follow = mode
 		? ""
 		: "try{var q=matchMedia('(prefers-color-scheme: dark)');q.addEventListener('change',function(e){var s;try{s=localStorage.getItem('theme')}catch(x){}if(s!=='light'&&s!=='dark')document.documentElement.classList.toggle('dark',e.matches);});}catch(e){}";
-	return `(function(){${loadingScript(loading)}try{var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=${fallback};if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}try{var a=parseFloat(localStorage.getItem('accent'));if(isFinite(a))document.documentElement.style.setProperty('--accent',a);}catch(e){}${follow}})();`;
+	return `(function(){try{var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=${fallback};if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}try{var a=parseFloat(localStorage.getItem('accent'));if(isFinite(a))document.documentElement.style.setProperty('--accent',a);}catch(e){}${follow}})();`;
 }
 
-function loadingScript(loading: Loading): string {
-	return LOADING_REGIONS.filter((region) => loading[region] === "scramble")
-		.map(
-			(region) =>
-				`document.documentElement.dataset.loading${region[0]?.toUpperCase()}${region.slice(1)}='scramble';`,
-		)
-		.join("");
+export function modeScriptPolicy(mode: ThemeMode): string {
+	return `script-src 'self' ${scriptHash(modeScript(mode))}`;
 }
 
-export function modeScriptPolicy(
-	defaultMode: Mode | undefined,
-	loading: Loading = {},
-): string {
-	return `script-src 'self' ${scriptHash(modeScript(defaultMode, loading))}`;
-}
-
-export function themeModePlugin(
-	defaultMode?: Mode,
-	loading: Loading = {},
-): Plugin {
+export function themeModePlugin(mode?: ThemeMode): Plugin {
 	return {
 		name: "slotform:theme-mode",
 		transformIndexHtml: {
@@ -51,7 +25,7 @@ export function themeModePlugin(
 				{
 					tag: "script",
 					injectTo: "head-prepend",
-					children: modeScript(defaultMode, loading),
+					children: modeScript(mode),
 				},
 			],
 		},

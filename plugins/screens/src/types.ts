@@ -9,8 +9,7 @@ export interface PreviewGlobal {
 	values: string[];
 	default: string;
 	checked?: string[];
-	byViewport?: boolean;
-	apply: { attribute: string } | { classes: Record<string, string> };
+	apply: { classes: Record<string, string> };
 }
 
 export interface ScreensConfigValues extends ViteConfigValues {

@@ -1,25 +1,13 @@
 import {
-	cssIdent as cssIdentBase,
 	cssString,
-	cssSupportsExpression as cssSupportsExpressionBase,
 	cssTokenValue as cssTokenValueBase,
 	cssUrl as cssUrlBase,
-	cssVarName as cssVarNameBase,
-	isCssIdent,
-	isCssSupportsExpression,
 } from "@slotform/cli/css";
 
 const LABEL = "react-ui";
 
-export { cssString, isCssIdent, isCssSupportsExpression };
+export { cssString };
 
 export const cssUrl = (value: string): string => cssUrlBase(value, LABEL);
-export const cssIdent = (value: string): string => cssIdentBase(value, LABEL);
-export const cssSupportsExpression = (value: string): string =>
-	cssSupportsExpressionBase(value, LABEL);
-const cssVarName = (value: string): string => cssVarNameBase(value, LABEL);
 export const cssTokenValue = (value: string): string =>
 	cssTokenValueBase(value, LABEL);
-
-export const cssProperty = (value: string): string =>
-	value.startsWith("--") ? cssVarName(value) : cssIdent(value);

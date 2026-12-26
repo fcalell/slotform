@@ -1,6 +1,0 @@
-language js(typescript, jsx)
-
-jsx_attribute(name=$n) as $a where {
-	$n <: r"data-density",
-	register_diagnostic(span=$a, message="Never a density of your own on an element: the density is the page's; to pin it, set data-density on <html> outside JSX")
-}

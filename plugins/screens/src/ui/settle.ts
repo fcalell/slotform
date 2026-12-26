@@ -35,7 +35,6 @@ const shape = () =>
 		document.documentElement.scrollWidth,
 		document.documentElement.scrollHeight,
 		document.body.getElementsByTagName("*").length,
-		document.documentElement.dataset.density,
 	].join("|");
 
 export function finishPaused(): void {

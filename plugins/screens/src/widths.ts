@@ -1,15 +1,9 @@
-import { BREAKPOINT_PX } from "@slotform/ui-core/tokens";
-
 const PHONE = 320;
 const PHONE_WIDE = 390;
+export const TABLET = 768;
 export const DESKTOP = 1920;
 export const WIDTHS = [PHONE, DESKTOP] as const;
-export const ASKABLE_WIDTHS = [
-	PHONE,
-	PHONE_WIDE,
-	BREAKPOINT_PX.tablet,
-	DESKTOP,
-] as const;
+export const ASKABLE_WIDTHS = [PHONE, PHONE_WIDE, TABLET, DESKTOP] as const;
 
 export const HEIGHT = 800;
 

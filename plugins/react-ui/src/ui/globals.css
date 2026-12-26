@@ -2,323 +2,52 @@
 
 @source "./";
 
-@source "../../../ui-core/src";
-@source "../../../../packages/ui-core/src";
-
-@custom-variant keyboard (:root[data-modality="keyboard"] &);
-
-@property --focus-ring-at {
-	syntax: "*";
-	inherits: false;
-}
-
-@utility focus-ring {
-	outline: var(--focus-ring) var(--focus-ring-style, none) var(--color-ring);
-	outline-offset: var(--focus-ring-at, var(--focus-ring-offset));
-}
-
-@utility focus-ring-inside {
-	--focus-ring-at: calc(var(--focus-ring) * -1);
-}
-
 @layer base {
-	:root {
-		color-scheme: light;
-	}
-
-	*,
-	*::before,
-	*::after {
-		border-color: var(--color-edge);
-	}
-
 	* {
+		word-spacing: 0.06em;
 		scrollbar-width: thin;
-		scrollbar-color: var(--color-edge-strong) transparent;
+		scrollbar-color: var(--bar) transparent;
 	}
 
 	html {
-		font-family: var(--font-sans);
-		font-optical-sizing: auto;
 		font-synthesis: none;
 		-webkit-text-size-adjust: 100%;
 		text-size-adjust: 100%;
 	}
 
 	body {
-		background-color: var(--color-canvas);
-		color: var(--color-ink-body);
-		font-size: var(--text-old-body);
-		line-height: var(--leading-old-body);
+		background-color: var(--ground);
+		color: var(--ink);
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
-		overflow-wrap: anywhere;
 	}
 
-	h1,
-	h2,
-	h3 {
-		text-wrap: balance;
+	button {
+		cursor: pointer;
 	}
 
-	input[type="search"]::-webkit-search-cancel-button {
-		appearance: none;
-	}
-
-	p {
-		text-wrap: pretty;
-	}
-
-	body {
-		@variant keyboard {
-			--focus-ring-style: solid;
-		}
-	}
-
-	:focus {
-		outline: none;
+	button:disabled {
+		cursor: default;
 	}
 
 	:focus-visible {
-		@apply focus-ring;
+		outline: 2px solid var(--stone);
+		outline-offset: 2px;
 	}
 }
 
-@media (forced-colors: active) {
-	:root,
-	.light,
-	.dark {
-		--color-accent: Highlight;
-		--color-toggle-on: Highlight;
-		--color-toggle-on-hover: Highlight;
-		--color-on-accent: HighlightText;
-		--color-selected-outline: Highlight;
-		--color-ring: Highlight;
-		--color-act-accent: Highlight;
-		--color-act-accent-hover: Highlight;
-		--color-act-accent-press: Highlight;
-		--color-act-accent-pending: Highlight;
-		--color-on-act-accent: HighlightText;
-		--color-act-danger: ButtonText;
-		--color-act-danger-hover: ButtonText;
-		--color-act-danger-press: ButtonText;
-		--color-act-danger-pending: ButtonText;
-		--color-on-act-danger: ButtonFace;
-		--color-switch-off: CanvasText;
-		--color-switch-off-hover: CanvasText;
-		--color-switch-thumb: Canvas;
-		--color-edge-strong: CanvasText;
-		--color-ink-body: CanvasText;
-		--color-ink-meta: CanvasText;
-		--color-accent-ink: CanvasText;
-		--color-ok: CanvasText;
-		--color-danger: CanvasText;
-		--color-chip-amber: CanvasText;
-		--color-ink-disabled: GrayText;
-		--color-skeleton: GrayText;
-	}
-}
-
-@keyframes content-show {
-	from {
-		opacity: 0;
-		transform: scale(0.96);
-	}
-	to {
-		opacity: 1;
-		transform: scale(1);
-	}
-}
-
-@keyframes content-hide {
-	from {
-		opacity: 1;
-		transform: scale(1);
-	}
-	to {
-		opacity: 0;
-		transform: scale(0.96);
-	}
-}
-
-@keyframes stream-in {
-	from {
-		opacity: 0;
-		translate: 0 var(--spacing-gap);
+@media (pointer: coarse) {
+	:is(input, textarea).text-body,
+	.text-body:has(+ textarea) {
+		font-size: 1rem;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	:root {
-		--pulse-name: none;
-	}
-}
-
-[data-still] {
-	--pulse-name: none;
-}
-
-[data-still] [data-scramble] {
-	background-color: var(--color-skeleton);
-}
-
-[data-still] [data-scrambling] {
-	display: none;
-}
-
-@keyframes paint-in {
-	from {
-		opacity: 0;
-	}
-}
-
-@keyframes pulse-fill {
-	50% {
-		background-color: color-mix(
-			in oklab,
-			var(--color-skeleton) var(--pulse-low),
-			transparent
-		);
-	}
-}
-
-@keyframes swap-in {
-	from {
-		opacity: 0;
-		translate: 0 calc(var(--swap-y, 0) * 100%);
-		scale: var(--swap-scale, 1);
-	}
-}
-
-@keyframes swap-out {
-	from {
-		opacity: 1;
-		translate: 0 0;
-		scale: 1;
-	}
-}
-
-@utility swap-gone {
-	opacity: 0;
-	translate: 0 calc(var(--swap-y, 0) * -100%);
-	scale: var(--swap-scale, 1);
-}
-
-@theme {
-	--animate-paint: paint-in var(--transition-duration-base) var(--ease-out)
-		var(--wait-delay) both;
-	--animate-spinner-in: paint-in var(--transition-duration-fast) var(--ease-out)
-		both;
-	--animate-act-in: act-in var(--transition-duration-base) var(--ease-out)
-		var(--act-delay) both;
-	--animate-act-out: act-out var(--transition-duration-base) var(--ease-out)
-		var(--act-delay) both;
-}
-
-@keyframes act-in {
-	from {
-		opacity: 0;
-	}
-}
-
-@keyframes act-out {
-	from {
-		opacity: 1;
-	}
-}
-
-@keyframes pending-fill {
-	from {
-		scale: var(--from) 1;
-	}
-	to {
-		scale: 1 1;
-	}
-}
-
-@theme inline {
-	--animate-pending-fill: pending-fill calc(var(--ms) * 1ms) linear forwards;
-}
-
-:has(> [data-painted]) {
-	text-overflow: clip;
-}
-
-:is(.truncate, .whitespace-nowrap):not(
-		.whitespace-normal,
-		[class*="line-clamp-"]
-	)
-	> [data-painted],
-:is(.truncate, .whitespace-nowrap):not(
-		.whitespace-normal,
-		[class*="line-clamp-"]
-	)
-	> span[class=""]
-	> [data-painted] {
-	display: inline-block;
-	max-width: 100%;
-	overflow: clip;
-	line-height: normal;
-}
-
-:is(.truncate, .whitespace-nowrap):not(
-		.whitespace-normal,
-		[class*="line-clamp-"]
-	)
-	> [data-painted][data-flush],
-:is(.truncate, .whitespace-nowrap):not(
-		.whitespace-normal,
-		[class*="line-clamp-"]
-	)
-	> span[class=""]
-	> [data-painted][data-flush] {
-	line-height: inherit;
-}
-
-@property --fade-start {
-	syntax: "<length>";
-	inherits: false;
-	initial-value: 0px;
-}
-
-@property --fade-end {
-	syntax: "<length>";
-	inherits: false;
-	initial-value: 0px;
-}
-
-@keyframes fade-start {
-	from {
-		--fade-start: 0px;
-	}
-	to {
-		--fade-start: var(--spacing-control);
-	}
-}
-
-@keyframes fade-end {
-	from {
-		--fade-end: var(--spacing-control);
-	}
-	to {
-		--fade-end: 0px;
-	}
-}
-
-@utility scroll-fade-x {
-	@supports (animation-timeline: scroll()) {
-		mask-image: linear-gradient(
-			to right,
-			transparent,
-			#000 var(--fade-start),
-			#000 calc(100% - var(--fade-end)),
-			transparent
-		);
-		--fade-animation: fade-start linear both, fade-end linear both;
-		--fade-range:
-			0px var(--spacing-control), calc(100% - var(--spacing-control)) 100%;
-		animation: var(--fade-animation) !important;
-		animation-timeline: scroll(self inline) !important;
-		animation-range: var(--fade-range) !important;
+	*,
+	*::before,
+	*::after {
+		animation: none;
+		transition: none;
 	}
 }

@@ -7,7 +7,6 @@ const LINT_RULES = [
 	"no-own-color",
 	"no-raw-style",
 	"no-img",
-	"no-density",
 	"no-navigate-act",
 ] as const;
 

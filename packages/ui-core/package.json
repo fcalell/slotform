@@ -33,14 +33,6 @@
 			"types": "./dist/schema.d.ts",
 			"default": "./dist/schema.js"
 		},
-		"./derive": {
-			"types": "./dist/derive.d.ts",
-			"default": "./dist/derive.js"
-		},
-		"./emit": {
-			"types": "./dist/emit.d.ts",
-			"default": "./dist/emit.js"
-		},
 		"./store": {
 			"types": "./dist/store.d.ts",
 			"default": "./dist/store.js"
@@ -162,7 +154,6 @@
 		"prepare": "node ../../scripts/prepare.ts",
 		"check-types": "tsc --noEmit --pretty",
 		"clear": "rm -rf dist node_modules .turbo",
-		"motion:apply": "tsx scripts/apply-motion.ts",
 		"icon-name": "node scripts/icon-name.ts"
 	},
 	"dependencies": {
@@ -181,14 +172,11 @@
 	},
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
-		"@tailwindcss/cli": "^4.3.5",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"entities": "^9.0.0",
 		"lucide": "^1.95.0",
 		"react": "19.3.1",
-		"tailwindcss": "^4.3.5",
-		"tsx": "^4.23.16",
 		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	}

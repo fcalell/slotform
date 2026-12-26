@@ -3,7 +3,9 @@
 	"extends": ["./packages/biome-config/shared.json"],
 	"linter": {
 		"rules": {
-			"suspicious": { "noEmptyInterface": "off" }
+			"suspicious": {
+				"noEmptyInterface": "off"
+			}
 		}
 	},
 	"overrides": [
@@ -15,15 +17,9 @@
 			],
 			"linter": {
 				"rules": {
-					"suspicious": { "noControlCharactersInRegex": "off" }
-				}
-			}
-		},
-		{
-			"includes": ["plugins/react-ui/src/ui/globals.css"],
-			"linter": {
-				"rules": {
-					"complexity": { "noImportantStyles": "off" }
+					"suspicious": {
+						"noControlCharactersInRegex": "off"
+					}
 				}
 			}
 		}

@@ -27,23 +27,6 @@ export function cssUrl(value: string, label: string): string {
 	return `url(${cssString(value)})`;
 }
 
-const IDENT_RE = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
-
-export function isCssIdent(value: unknown): value is string {
-	return typeof value === "string" && IDENT_RE.test(value);
-}
-
-export function cssIdent(value: string, label: string): string {
-	if (!isCssIdent(value)) {
-		throw new Error(
-			`[${label}] invalid CSS identifier: ${JSON.stringify(value)}. ` +
-				"Expected an ASCII <ident-token>: optional leading '-', start with a letter or '_', " +
-				"followed by letters, digits, '_' or '-'.",
-		);
-	}
-	return value;
-}
-
 function parensBalanced(value: string): boolean {
 	let depth = 0;
 	for (const ch of value) {
@@ -54,19 +37,6 @@ function parensBalanced(value: string): boolean {
 		}
 	}
 	return depth === 0;
-}
-
-const VAR_NAME_RE = /^--[A-Za-z_][A-Za-z0-9_-]*(-\*)?$/;
-
-export function cssVarName(value: string, label: string): string {
-	if (typeof value !== "string" || !VAR_NAME_RE.test(value)) {
-		throw new Error(
-			`[${label}] invalid CSS custom-property name: ${JSON.stringify(value)}. ` +
-				'Expected a "--"-prefixed <ident>, optionally ending in "-*" ' +
-				'(e.g. "--radius-md", "--text-h1--line-height", "--color-*").',
-		);
-	}
-	return value;
 }
 
 const TOKEN_VALUE_ILLEGAL_RE = /[;{}\\\n\r\f]|\/\*|\*\//;
@@ -83,24 +53,6 @@ export function cssTokenValue(value: string, label: string): string {
 	if (!parensBalanced(value)) {
 		throw new Error(
 			`[${label}] cssTokenValue: value has unbalanced parentheses: ${JSON.stringify(value)}`,
-		);
-	}
-	return value.trim();
-}
-
-export function isCssSupportsExpression(value: unknown): value is string {
-	if (typeof value !== "string") return false;
-	const trimmed = value.trim();
-	if (trimmed.length === 0) return false;
-	if (/[;{}]/.test(trimmed)) return false;
-	return parensBalanced(trimmed);
-}
-
-export function cssSupportsExpression(value: string, label: string): string {
-	if (!isCssSupportsExpression(value)) {
-		throw new Error(
-			`[${label}] invalid @supports expression: ${JSON.stringify(value)}. ` +
-				"Expected a balanced parenthesized feature query containing no ';' / '{' / '}'.",
 		);
 	}
 	return value.trim();

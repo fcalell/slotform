@@ -32,10 +32,6 @@
 			"types": "./dist/node/mode.d.ts",
 			"default": "./dist/node/mode.js"
 		},
-		"./density": {
-			"types": "./dist/density.d.ts",
-			"default": "./dist/density.js"
-		},
 		"./globals.css": "./src/ui/globals.css",
 		"./components/avatar": "./src/ui/components/avatar/index.tsx",
 		"./components/button": "./src/ui/components/button/index.tsx",

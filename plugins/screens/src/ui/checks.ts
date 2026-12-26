@@ -1,4 +1,4 @@
-import { parts, previewGlobals } from "virtual:slotform-screens";
+import { parts } from "virtual:slotform-screens";
 import type { Preview } from "@storybook/react-vite";
 import { expect, inject } from "vitest";
 import { commands, page } from "vitest/browser";
@@ -7,7 +7,6 @@ import { openedPart, slug } from "../slug.ts";
 import { HEIGHT, SHOT_MAX_HEIGHT, WIDTHS } from "../widths.ts";
 import { aim, landed } from "./aim.ts";
 import { heldReads, startStory, unansweredCalls } from "./answers.ts";
-import { repinGlobal, unpinGlobal } from "./globals.ts";
 import { storyHost } from "./host.ts";
 import { hiddenHeight, READ_BUSY } from "./page.ts";
 import { press } from "./press.ts";
@@ -98,47 +97,12 @@ function capture(): void {
 	};
 }
 
-interface Pins {
-	reread: () => void;
-	restore: () => void;
-}
-
-function unpin(): Pins {
-	const root = document.documentElement;
-	const pins = previewGlobals.flatMap((global) =>
-		global.byViewport && "attribute" in global.apply
-			? [{ name: global.name, attribute: global.apply.attribute }]
-			: [],
-	);
-	const values = pins.map((pin) => root.getAttribute(pin.attribute));
-	for (const pin of pins) {
-		unpinGlobal(pin.name);
-		root.removeAttribute(pin.attribute);
-	}
-	return {
-		reread: () => {
-			for (const pin of pins) {
-				root.setAttribute(pin.attribute, "");
-				root.removeAttribute(pin.attribute);
-			}
-		},
-		restore: () => {
-			for (const [i, pin] of pins.entries()) {
-				repinGlobal(pin.name);
-				const value = values[i];
-				if (value != null) root.setAttribute(pin.attribute, value);
-			}
-		},
-	};
-}
-
-async function shoot(pins: Pins, width: number, path: string): Promise<void> {
+async function shoot(width: number, path: string): Promise<void> {
 	let height = HEIGHT;
 	let hidden = inject("screensFull") ? hiddenHeight() : 0;
 	while (hidden > 0 && height < SHOT_MAX_HEIGHT) {
 		height = Math.min(height + hidden, SHOT_MAX_HEIGHT);
 		await page.viewport(width, height);
-		pins.reread();
 		await settle(false);
 		hidden = hiddenHeight();
 	}
@@ -154,7 +118,6 @@ async function clean(): Promise<void> {
 }
 
 async function opened(
-	pins: Pins,
 	title: string,
 	width: number,
 	text: string,
@@ -174,15 +137,14 @@ async function opened(
 	);
 	if (failure) return `--open: ${failure} on ${title} at ${width}px`;
 	await settle(true);
-	if (path) await shoot(pins, width, path);
+	if (path) await shoot(width, path);
 	await commands.key("Escape");
 	await clean();
 	return undefined;
 }
 
-async function resize(pins: Pins, width: number): Promise<void> {
+async function resize(width: number): Promise<void> {
 	await page.viewport(width, HEIGHT);
-	pins.reread();
 	await settle(false);
 }
 
@@ -198,33 +160,25 @@ async function visit(
 	}
 	const { innerWidth, innerHeight } = window;
 	await settle(true);
-	const pins = unpin();
 	try {
 		for (const width of widths()) {
-			await resize(pins, width);
+			await resize(width);
 			if (loading) {
 				const busy = await answered();
 				if (busy) failures.push(`settle: ${busy}`);
 			}
 			const path = shot(width);
-			if (path) await shoot(pins, width, path);
+			if (path) await shoot(width, path);
 		}
 		const text = inject("screensOpen");
 		if (text) {
 			for (const width of widths()) {
-				await resize(pins, width);
-				const failure = await opened(
-					pins,
-					title,
-					width,
-					text,
-					shot(width, text),
-				);
+				await resize(width);
+				const failure = await opened(title, width, text, shot(width, text));
 				if (failure) failures.push(failure);
 			}
 		}
 	} finally {
-		pins.restore();
 		await page.viewport(innerWidth, innerHeight);
 	}
 	return failures;
