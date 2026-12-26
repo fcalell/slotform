@@ -18,6 +18,11 @@ const dateWords = format({ day: "numeric", month: "long" });
 export const longDay = (day: string): string =>
 	`${weekdayOf(day)} ${dateWords(day)}`;
 
+export const fullDay = (day: string, today: string): string =>
+	day.slice(0, 4) === today.slice(0, 4)
+		? longDay(day)
+		: `${longDay(day)} ${day.slice(0, 4)}`;
+
 export const dayAfter = (day: string, by: number): string =>
 	keyOf(startOf(day) + by * DAY_MS);
 

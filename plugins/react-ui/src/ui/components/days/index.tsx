@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import {
 	dayAfter,
+	fullDay,
 	inMonth,
 	longDay,
 	mondayOf,
@@ -156,7 +157,12 @@ export function DayPick({
 	wrong?: boolean;
 }) {
 	return (
-		<Opener label={label} wrong={wrong} value={longDay(value)} opens="end">
+		<Opener
+			label={label}
+			wrong={wrong}
+			value={fullDay(value, today)}
+			opens="end"
+		>
 			{(close) => (
 				<span className="block p-4">
 					<Days
