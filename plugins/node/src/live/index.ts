@@ -76,6 +76,7 @@ export function channelRead<
 					signal.addEventListener("abort", onAbort);
 				}),
 			staleTime: Number.POSITIVE_INFINITY,
+			refetchOnMount: "always",
 			retry: false,
 			meta: { installation: ws.installation },
 		},

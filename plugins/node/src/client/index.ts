@@ -324,6 +324,7 @@ export function createWsClient(
 					});
 				}),
 			staleTime: Number.POSITIVE_INFINITY,
+			refetchOnMount: "always",
 			retry: false,
 			networkMode: "always",
 			gcTime: Number.POSITIVE_INFINITY,
