@@ -5,6 +5,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useHeldDraft } from "../../lib/act.ts";
 import { usePopover } from "../../lib/popover.ts";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
 import { Row, type RowProps } from "../row/index.tsx";
@@ -552,23 +553,26 @@ export function PickRow({
 }: InRow & {
 	/** The id of the chosen option. */
 	value: string;
-	/** What the row says instead of the title of the chosen option. */
-	fact?: ReactNode;
-	onChange: (value: string) => void;
+	/** What the row says of the chosen option, in place of its title. */
+	fact?: (chosen: PickOption) => ReactNode;
+	/** The row shows the new option while a promise that it returns is open, and goes back if it fails. */
+	onChange: (value: string) => unknown;
 }) {
 	const all = options.map(optionOf);
+	const draft = useHeldDraft(value);
+	const now = draft.painted ? value : draft.value;
+	const chosen = all.find(({ id }) => id === now) ?? { id: now, title: now };
 	return (
-		<RowOpener
-			{...row}
-			fact={fact ?? all.find(({ id }) => id === value)?.title ?? value}
-		>
+		<RowOpener {...row} fact={fact ? fact(chosen) : chosen.title}>
 			{(close) => (
 				<Panel
 					label={row.title}
 					note={note}
 					groups={[{ options: all }]}
-					chosen={[value]}
-					onPick={onChange}
+					chosen={[now]}
+					onPick={(next) => {
+						if (next !== now) void draft.change(next, () => onChange(next));
+					}}
 					onClose={close}
 				/>
 			)}
@@ -589,10 +593,13 @@ export function ManyRow({
 	values: readonly string[];
 	/** What the row says when nothing is chosen. */
 	none?: string;
-	onChange: (values: string[]) => void;
+	/** The row shows the new options while a promise that it returns is open, and goes back if it fails. */
+	onChange: (values: string[]) => unknown;
 }) {
 	const all = options.map(optionOf);
-	const said = all.filter(({ id }) => values.includes(id));
+	const draft = useHeldDraft(values);
+	const now = draft.painted ? values : draft.value;
+	const said = all.filter(({ id }) => now.includes(id));
 	return (
 		<RowOpener
 			{...row}
@@ -608,16 +615,15 @@ export function ManyRow({
 					label={row.title}
 					note={note}
 					groups={[{ options: all }]}
-					chosen={values}
-					onPick={(one) =>
-						onChange(
-							turned(
-								all.map(({ id }) => id),
-								values,
-								one,
-							),
-						)
-					}
+					chosen={now}
+					onPick={(one) => {
+						const next = turned(
+							all.map(({ id }) => id),
+							now,
+							one,
+						);
+						void draft.change(next, () => onChange(next));
+					}}
 					onClose={close}
 				/>
 			)}
