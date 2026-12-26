@@ -1,5 +1,5 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
-import { type ReactNode, useEffect, useState } from "react";
+import { createContext, type ReactNode, use, useEffect, useState } from "react";
 import { follow, useRoute } from "../../lib/navigate.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { IconButton } from "../button/index.tsx";
@@ -7,6 +7,67 @@ import { Icon } from "../icon/index.tsx";
 import { Notices } from "../notices/index.tsx";
 import { PlacesMenu } from "../pane/index.tsx";
 import { Stone } from "../stone/index.tsx";
+
+/** Whether the app draws the top of its own window, with the system's buttons over it. */
+export const OwnWindow = createContext(false);
+
+function Stage({ children }: { children: ReactNode }) {
+	const [box, setBox] = useState<HTMLDivElement | null>(null);
+	const own = use(OwnWindow);
+	return (
+		<div
+			ref={setBox}
+			data-look=""
+			className="@container/app fixed inset-0 overflow-hidden bg-page font-sans text-ink antialiased"
+		>
+			<div className="flex h-full flex-col">
+				{own && (
+					<div className="h-7 shrink-0 bg-page [app-region:drag] @min-[900px]/app:bg-ground" />
+				)}
+				<div className="relative min-h-0 flex-1">
+					<PortalContainer value={box}>
+						{children}
+						<Notices />
+					</PortalContainer>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+export interface GateProps {
+	/** How many steps there are, and the one shown, counted from 0. */
+	steps?: { readonly of: number; readonly at: number };
+	/** One `Pane`. */
+	children: ReactNode;
+}
+
+/** What stands before an app: one pane in the middle of the window, or the whole of a small one. */
+export function Gate({ steps, children }: GateProps) {
+	return (
+		<Stage>
+			<div className="flex h-full items-center justify-center bg-ground @min-[900px]/app:p-6">
+				<div className="relative h-full w-full overflow-hidden bg-page @min-[900px]/app:h-[min(44rem,100%)] @min-[900px]/app:max-w-150 @min-[900px]/app:rounded-3xl">
+					{steps && (
+						<div
+							role="img"
+							aria-label={`Step ${steps.at + 1} of ${steps.of}`}
+							className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 flex h-15 items-center gap-1.5 px-5 @min-[900px]/app:px-7"
+						>
+							{Array.from({ length: steps.of }, (_, step) => (
+								<span
+									key={step}
+									className={`h-1 flex-1 rounded-full ${step <= steps.at ? "bg-ink" : "bg-pressed"}`}
+								/>
+							))}
+						</div>
+					)}
+					{children}
+				</div>
+			</div>
+		</Stage>
+	);
+}
 
 /** One line of the menu. */
 export interface Place {
@@ -136,28 +197,20 @@ function Drawer({
 /** The frame of an app: its menu beside the panes, or in a drawer on a small window. */
 export function Shell({ children, ...navigation }: ShellProps) {
 	const route = useRoute();
-	const [box, setBox] = useState<HTMLDivElement | null>(null);
 	const [openAt, setOpenAt] = useState<string>();
 	const close = () => setOpenAt(undefined);
 	return (
-		<div
-			ref={setBox}
-			data-look=""
-			className="@container/app fixed inset-0 overflow-hidden bg-page font-sans text-ink antialiased"
-		>
-			<PortalContainer value={box}>
-				<PlacesMenu value={() => setOpenAt(route)}>
-					<div className="flex h-full @min-[900px]/app:gap-2 @min-[900px]/app:bg-ground @min-[900px]/app:p-2">
-						<div className="hidden w-58 shrink-0 @min-[900px]/app:block">
-							<Navigation {...navigation} />
-						</div>
-						{children}
+		<Stage>
+			<PlacesMenu value={() => setOpenAt(route)}>
+				<div className="flex h-full @min-[900px]/app:gap-2 @min-[900px]/app:bg-ground @min-[900px]/app:p-2">
+					<div className="hidden w-58 shrink-0 @min-[900px]/app:block">
+						<Navigation {...navigation} />
 					</div>
-					<Notices />
-					{openAt === route && <Drawer {...navigation} onClose={close} />}
-				</PlacesMenu>
-			</PortalContainer>
-		</div>
+					{children}
+				</div>
+				{openAt === route && <Drawer {...navigation} onClose={close} />}
+			</PlacesMenu>
+		</Stage>
 	);
 }
 

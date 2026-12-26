@@ -76,6 +76,8 @@ export interface PaneProps {
 	onRename?: (title: string) => void;
 	/** This is the first page of a place, so a small window shows the menu at its start. */
 	place?: boolean;
+	/** The mark of the app where the way back would stand, for a pane in a `Gate`. */
+	brand?: ReactNode;
 	back?: Back;
 	/** The ways to look at this place, at the start of the bar. */
 	views?: ReactNode;
@@ -183,6 +185,7 @@ function Head({
 	tag,
 	onRename,
 	place,
+	brand,
 	back,
 	views,
 	first,
@@ -212,6 +215,7 @@ function Head({
 						<Exit icon="Menu" label="Places" when="drawer" onAct={openMenu} />
 					)}
 					{back && <WayBack {...back} />}
+					{brand && <span className="text-ink [&_svg]:h-6">{brand}</span>}
 					{views}
 					<div className="min-w-0 flex-1" />
 					{first}
