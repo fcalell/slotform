@@ -1,4 +1,4 @@
-import { ActBox, CopyBox } from "@slotform/react-ui/components/copy";
+import { ActBox, CopyBox, CopyButton } from "@slotform/react-ui/components/copy";
 import { Form, Setting } from "@slotform/react-ui/components/setting";
 import { Sheet } from "./sheet.tsx";
 
@@ -23,5 +23,6 @@ export const Usual = () => (
 				</ActBox>
 			</Setting>
 		</Form>
+		<CopyButton label="Copy all" text={"amber-1042\nbirch-7718"} />
 	</Sheet>
 );

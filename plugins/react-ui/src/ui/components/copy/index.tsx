@@ -63,3 +63,16 @@ export function CopyBox({
 		</Box>
 	);
 }
+
+/** The button at the foot of a pane that copies all that the pane shows, such as a list of codes. */
+export function CopyButton({ label, text }: { label: string; text: string }) {
+	const [copied, copy] = useCopy();
+	return (
+		<Button
+			size="large"
+			icon={copied ? "Check" : "Copy"}
+			label={copied ? "Copied" : label}
+			onAct={() => copy(text)}
+		/>
+	);
+}
