@@ -90,6 +90,7 @@
 		"./components/trace": "./src/ui/components/trace/index.tsx",
 		"./components/tree": "./src/ui/components/tree/index.tsx",
 		"./components/wave": "./src/ui/components/wave/index.tsx",
+		"./components/week": "./src/ui/components/week/index.tsx",
 		"./components/writer": "./src/ui/components/writer/index.tsx",
 		"./components/old/action-bar": "./src/ui/old/components/action-bar/index.tsx",
 		"./components/old/banner": "./src/ui/old/components/banner/index.tsx",
