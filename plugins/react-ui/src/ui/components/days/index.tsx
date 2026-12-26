@@ -11,7 +11,7 @@ import {
 	weeksOf,
 } from "../../lib/days.ts";
 import { Opener } from "../../lib/opener.tsx";
-import { IconButton, TextButton } from "../button/index.tsx";
+import { Button, IconButton, TextButton } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 
 const WEEK = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -149,30 +149,54 @@ export function DayPick({
 	label,
 	wrong,
 	value,
+	empty,
 	today,
+	none,
 	onChange,
-}: Picking & {
+}: {
 	/** What it holds. Inside a `Setting` its label is taken. */
 	label?: string;
 	wrong?: boolean;
+	/** The chosen day, such as `2027-05-13`. */
+	value?: string;
+	/** What the field says without a day. */
+	empty?: string;
+	/** The day that is today, written the same way. */
+	today: string;
+	/** The day may stay open: what the button says that takes it out. */
+	none?: { label: string; onNone: () => void };
+	onChange: (day: string) => void;
 }) {
 	return (
 		<Opener
 			label={label}
 			wrong={wrong}
-			value={fullDay(value, today)}
+			value={value && fullDay(value, today)}
+			empty={empty}
 			opens="end"
 		>
 			{(close) => (
 				<span className="block p-4">
 					<Days
-						value={value}
+						value={value ?? today}
 						today={today}
 						onChange={(day) => {
 							onChange(day);
 							close();
 						}}
 					/>
+					{none && value && (
+						<span className="mt-2 grid">
+							<Button
+								size="row"
+								label={none.label}
+								onAct={() => {
+									none.onNone();
+									close();
+								}}
+							/>
+						</span>
+					)}
 				</span>
 			)}
 		</Opener>

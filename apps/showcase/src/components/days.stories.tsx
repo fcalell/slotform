@@ -40,11 +40,21 @@ export const Folded = () => {
 
 export const Field = () => {
 	const [day, setDay] = useState("2027-05-22");
+	const [open, setOpen] = useState<string>();
 	return (
 		<Sheet>
 			<Part title="Fields">
 				<Setting label="Day">
 					<DayPick value={day} today={TODAY} onChange={setDay} />
+				</Setting>
+				<Setting label="Reminder">
+					<DayPick
+						value={open}
+						empty="None"
+						today={TODAY}
+						none={{ label: "No day", onNone: () => setOpen(undefined) }}
+						onChange={setOpen}
+					/>
 				</Setting>
 				<Setting label="Until" wrong="It ends before it starts.">
 					<DayPick value="2027-05-10" today={TODAY} onChange={() => {}} />
