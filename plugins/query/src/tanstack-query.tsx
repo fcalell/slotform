@@ -315,6 +315,8 @@ function useSends(
 	return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
+type Combined<R> = { readonly value: R } | { readonly thrown: unknown };
+
 function useAnswers<R>(
 	client: QueryClient,
 	observed: readonly Observed[],
@@ -323,22 +325,30 @@ function useAnswers<R>(
 	const sends = useSends(client.getMutationCache(), observed);
 	const merged = useMemo(
 		() =>
-			sends === NO_SENDS
-				? combine
-				: (answers: readonly ReadAnswer[]) => {
-						let at = 0;
-						return combine(
-							sends.map((sent) => sent ?? (answers[at++] as ReadAnswer)),
-						);
-					},
+			(answers: readonly ReadAnswer[]): Combined<R> => {
+				let at = 0;
+				try {
+					return {
+						value: combine(
+							sends === NO_SENDS
+								? answers
+								: sends.map((sent) => sent ?? (answers[at++] as ReadAnswer)),
+						),
+					};
+				} catch (thrown) {
+					return { thrown };
+				}
+			},
 		[combine, sends],
 	);
-	return useQueries({
+	const combined = useQueries({
 		queries: observed
 			.filter((o) => o.read.kind !== "send")
 			.map(observedOptions),
 		combine: merged,
 	});
+	if ("thrown" in combined) throw combined.thrown;
+	return combined.value;
 }
 
 function readPort(client: QueryClient, installations: Installations): ReadPort {
