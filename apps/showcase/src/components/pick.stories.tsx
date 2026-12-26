@@ -1,10 +1,13 @@
+import { IconButton } from "@slotform/react-ui/components/button";
 import {
 	ManyRow,
 	Pick,
+	PickMore,
 	PickOne,
 	PickRow,
+	turned,
 } from "@slotform/react-ui/components/pick";
-import { Group } from "@slotform/react-ui/components/row";
+import { ControlRow, Group } from "@slotform/react-ui/components/row";
 import { Part, Setting } from "@slotform/react-ui/components/setting";
 import { useState } from "react";
 import { Sheet } from "./sheet.tsx";
@@ -81,6 +84,43 @@ export const Rows = () => {
 					onChange={setShown}
 				/>
 			</Group>
+		</Sheet>
+	);
+};
+
+export const Adding = () => {
+	const [rooms, setRooms] = useState(["kitchen"]);
+	return (
+		<Sheet>
+			<Part title="Rooms" rows>
+				{ROOMS.filter(({ id }) => rooms.includes(id)).map(
+					({ id, title, icon }) => (
+						<ControlRow key={id} icon={icon} title={title}>
+							<IconButton
+								icon="X"
+								label={`Remove ${title}`}
+								onAct={() => setRooms(rooms.filter((one) => one !== id))}
+							/>
+						</ControlRow>
+					),
+				)}
+				<PickMore
+					many
+					title="Add a room"
+					label="Rooms"
+					groups={[{ options: ROOMS }]}
+					chosen={rooms}
+					onPick={(id) =>
+						setRooms(
+							turned(
+								ROOMS.map((one) => one.id),
+								rooms,
+								id,
+							),
+						)
+					}
+				/>
+			</Part>
 		</Sheet>
 	);
 };

@@ -483,3 +483,35 @@ export function ManyRow({
 		</RowOpener>
 	);
 }
+
+/** The last row of a list, which opens the things that can be added to it. */
+export function PickMore({
+	title,
+	...picking
+}: Picking & {
+	/** What the row says, such as “Add a room”. */
+	title: string;
+}) {
+	const { open, setOpen, box } = usePopover();
+	return (
+		<span ref={box} className="relative block">
+			<button
+				type="button"
+				aria-haspopup="listbox"
+				aria-expanded={open}
+				onClick={() => setOpen(!open)}
+				className={`-mx-3 flex min-h-11 w-[calc(100%+1.5rem)] items-center gap-3 rounded-xl px-3 text-left text-body text-ink-2 transition-colors hover:bg-surface @min-[900px]/app:min-h-10 ${open ? "bg-surface" : ""}`}
+			>
+				<Slot>
+					<Icon name="Plus" />
+				</Slot>
+				{title}
+			</button>
+			{open && (
+				<Drop label={picking.label} opens="full">
+					<Panel {...picking} onClose={() => setOpen(false)} />
+				</Drop>
+			)}
+		</span>
+	);
+}
