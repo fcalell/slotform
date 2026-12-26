@@ -165,6 +165,8 @@ export default defineConfig({
 	// The story reads \`--search\` from \`import.meta.env\`.
 	envPrefix: ["VITE_", "SLOTFORM_SCREENS_"],
 	test: {
+		// A shot is a file that the browser asks Vitest to write.
+		api: { allowWrite: true },
 		// A change to a linked package's compiled side reaches no screen's module
 		// graph, so it reruns every screen.
 		forceRerunTriggers: [
