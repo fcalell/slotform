@@ -19,8 +19,8 @@ registerHooks({
 try {
 	const { default: worker } = (await import(
 		pathToFileURL(join(cwd, WORKER_FILE)).href
-	)) as { default: Pick<WorkerExport, "_schema"> };
-	process.stdout.write(JSON.stringify(worker._schema()));
+	)) as { default: Pick<WorkerExport, "exposed"> };
+	process.stdout.write(JSON.stringify(worker.exposed("client")));
 } catch (error) {
 	process.stderr.write(
 		error instanceof Error ? (error.stack ?? error.message) : String(error),

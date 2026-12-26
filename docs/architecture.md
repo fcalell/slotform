@@ -20,7 +20,8 @@ The boundaries and trade-offs that are hard to see in the source.
 
 ## Operations
 
-- **One executor runs every call,** whether it comes from the client, MCP, the CLI or the server itself, so policy, validation and outcomes cannot differ by path. The cost is one shared set of outcomes: an error specific to a transport is not part of the contract.
+- **One executor runs every call,** whether it comes from the client, MCP, the CLI, an adapter a plugin adds or the server itself, so policy, validation and outcomes cannot differ by path. The cost is one shared set of outcomes: an error specific to a transport is not part of the contract.
+- **An adapter reads only its own exposure.** The descriptor it gets holds its options and names no other adapter, so what one plugin declares never reaches another plugin's callers.
 - **A call names the contract it was made against.** If the operation changed since, the call is refused as stale instead of being guessed at.
 - **A versioned write returns the revision its own statement made.** A revision read back afterwards could belong to someone else's write.
 - **A query's database handle refuses writes.** A write through any other handle is the app's to prevent.

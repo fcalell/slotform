@@ -4,7 +4,7 @@ The intended experience of defining and calling operations. The boundaries as bu
 
 ## One definition
 
-A query or a mutation is defined once: its input, its result and its execution. The client, forms, the CLI and MCP all derive from it, and exposure is explicit. A developer never writes a second procedure or schema beside it.
+A query or a mutation is defined once: its input, its result and its execution. The client, forms, the CLI, MCP and any adapter a plugin adds derive from it, and exposure is explicit. A developer never writes a second procedure or schema beside it.
 
 Slotform owns validation, transport, structured outcomes, fetching and caching. The application decides who may discover and run each operation, and the same rule covers direct and remote calls. The libraries underneath stay inside framework code, and their capabilities are offered through Slotform instead of around it.
 
