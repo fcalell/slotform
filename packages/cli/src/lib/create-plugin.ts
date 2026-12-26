@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import type { z } from "zod";
 import type { ScaffoldSpec } from "../ast/index.ts";
 import type { AppConfig } from "../config.ts";
+import type { KnownKeys } from "../runtime.ts";
 import { cliSlots } from "./cli-slots.ts";
 import { SlotformError } from "./errors.ts";
 import { pluginPackage } from "./first-party.ts";
@@ -193,25 +194,6 @@ type InferCallbackPayloads<
 		? (payload: P) => R
 		: never;
 };
-
-type KnownKeys<I, T> = unknown extends T
-	? I
-	: I extends (...args: never[]) => unknown
-		? I
-		: I extends readonly unknown[]
-			? {
-					[K in keyof I]: KnownKeys<
-						I[K],
-						Extract<T, readonly unknown[]>[number]
-					>;
-				}
-			: I extends object
-				? {
-						[K in keyof I]: K extends keyof Extract<T, object>
-							? KnownKeys<I[K], Extract<T, object>[K]>
-							: never;
-					}
-				: I;
 
 export type PluginFactory<
 	TName extends string,
