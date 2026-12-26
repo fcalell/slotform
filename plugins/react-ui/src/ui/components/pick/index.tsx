@@ -7,6 +7,7 @@ import {
 } from "react";
 import { usePopover } from "../../lib/popover.ts";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
+import { Row, type RowProps } from "../row/index.tsx";
 import { useSetting } from "../setting/index.tsx";
 
 /** One thing to choose. */
@@ -476,5 +477,150 @@ export function PickOne({
 			value={value}
 			onPick={onChange}
 		/>
+	);
+}
+
+/** The values after one of them is put in or taken out, in the order of the options. */
+export const turned = (
+	options: readonly string[],
+	values: readonly string[],
+	one: string,
+) =>
+	values.includes(one)
+		? values.filter((old) => old !== one)
+		: options.filter((old) => old === one || values.includes(old));
+
+type InRow = {
+	icon: RowProps["icon"];
+	title: string;
+	/** One or two lines under the title. */
+	line?: string;
+	weight?: RowProps["weight"];
+	/** What the fact means. */
+	tell?: RowProps["tell"];
+	/** What stands above the list. */
+	note?: string;
+	/** Words, or options with an id and a title of their own. */
+	options: readonly (string | PickOption)[];
+};
+
+const optionOf = (one: string | PickOption): PickOption =>
+	typeof one === "string" ? { id: one, title: one } : one;
+
+function RowOpener({
+	fact,
+	children,
+	...row
+}: Omit<InRow, "options" | "note"> & {
+	fact: ReactNode;
+	children: (close: () => void) => ReactNode;
+}) {
+	const { open, setOpen, box } = usePopover();
+	return (
+		<span ref={box} className="relative block">
+			<Row
+				{...row}
+				chosen={open || undefined}
+				expanded={open}
+				fact={
+					<>
+						{fact}
+						<span className="-mr-1">
+							<Icon name="ChevronsUpDown" size="small" />
+						</span>
+					</>
+				}
+				onOpen={() => setOpen(!open)}
+			/>
+			{open && (
+				<Drop label={row.title} opens="end">
+					{children(() => setOpen(false))}
+				</Drop>
+			)}
+		</span>
+	);
+}
+
+/** A row whose fact is one of a few options. A press opens the list under it. */
+export function PickRow({
+	note,
+	options,
+	value,
+	fact,
+	onChange,
+	...row
+}: InRow & {
+	/** The id of the chosen option. */
+	value: string;
+	/** What the row says instead of the title of the chosen option. */
+	fact?: ReactNode;
+	onChange: (value: string) => void;
+}) {
+	const all = options.map(optionOf);
+	return (
+		<RowOpener
+			{...row}
+			fact={fact ?? all.find(({ id }) => id === value)?.title ?? value}
+		>
+			{(close) => (
+				<Panel
+					label={row.title}
+					note={note}
+					groups={[{ options: all }]}
+					chosen={[value]}
+					onPick={onChange}
+					onClose={close}
+				/>
+			)}
+		</RowOpener>
+	);
+}
+
+/** A row whose fact is any number of the options. The list stays open until the person leaves it. */
+export function ManyRow({
+	note,
+	options,
+	values,
+	none = "None",
+	onChange,
+	...row
+}: InRow & {
+	/** The ids of the chosen options. */
+	values: readonly string[];
+	/** What the row says when nothing is chosen. */
+	none?: string;
+	onChange: (values: string[]) => void;
+}) {
+	const all = options.map(optionOf);
+	const said = all.filter(({ id }) => values.includes(id));
+	return (
+		<RowOpener
+			{...row}
+			fact={
+				<span className="max-w-56 truncate">
+					{said.map(({ title }) => title).join(", ") || none}
+				</span>
+			}
+		>
+			{(close) => (
+				<Panel
+					many
+					label={row.title}
+					note={note}
+					groups={[{ options: all }]}
+					chosen={values}
+					onPick={(one) =>
+						onChange(
+							turned(
+								all.map(({ id }) => id),
+								values,
+								one,
+							),
+						)
+					}
+					onClose={close}
+				/>
+			)}
+		</RowOpener>
 	);
 }

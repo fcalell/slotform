@@ -11,19 +11,10 @@ import { Off } from "../../lib/off.tsx";
 import { Actions, Button, IconButton } from "../button/index.tsx";
 import { TextBox, type TextBoxProps } from "../field/index.tsx";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
-import { Pick, PickOne } from "../pick/index.tsx";
+import { Pick, PickOne, turned } from "../pick/index.tsx";
 import { ControlRow, Row, type RowProps } from "../row/index.tsx";
 import { Segments } from "../segments/index.tsx";
 import { CARD, Form, Setting, useSetting } from "../setting/index.tsx";
-
-const turned = (
-	options: readonly string[],
-	values: readonly string[],
-	one: string,
-) =>
-	values.includes(one)
-		? values.filter((old) => old !== one)
-		: options.filter((old) => old === one || values.includes(old));
 
 type Written = Pick<
 	TextBoxProps,
