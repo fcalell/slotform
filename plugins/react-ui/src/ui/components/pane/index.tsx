@@ -1,12 +1,34 @@
 import { createContext, type ReactNode, type Ref, use, useState } from "react";
 import type { Act } from "../../lib/act.ts";
-import { Actions, Button, IconButton } from "../button/index.tsx";
+import { Actions, Button, IconButton, TextButton } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
 
 /** What opens the menu of places on a small window. The shell gives it. */
 export const PlacesMenu = createContext<(() => void) | undefined>(undefined);
+
+/** A conversation about what the pane shows, opened from its bar and drawn at its foot. */
+export interface PaneAsking {
+	/** The word on the button that opens it. */
+	label: string;
+	open: boolean;
+	/** It fills the pane. */
+	whole: boolean;
+	onOpen: () => void;
+	onClose: () => void;
+	/** The conversation: a `TalkPanel`. */
+	panel: ReactNode;
+}
+
+/** Gives the pane under it a conversation, so that no page has to pass it on. */
+export const PaneAsk = createContext<PaneAsking | undefined>(undefined);
+
+/** What every pane under it shows after its own content, such as links. */
+export const PaneEnd = createContext<ReactNode>(undefined);
+
+/** The mark after the title of every pane under it, such as what the thing belongs to. */
+export const PaneMark = createContext<ReactNode>(undefined);
 
 const EDGE = "px-5 @min-[900px]/app:px-7";
 const COLUMN = "mx-auto w-full max-w-194";
@@ -57,6 +79,8 @@ export interface PaneProps {
 	back?: Back;
 	/** The ways to look at this place, at the start of the bar. */
 	views?: ReactNode;
+	/** The act that the page is about, such as Save. It stands before Ask. */
+	first?: ReactNode;
 	/** The acts at the end of the bar. */
 	action?: ReactNode;
 	more?: readonly MenuItem[];
@@ -142,6 +166,17 @@ function Naming({
 	);
 }
 
+function AskAction({ ask }: { ask: PaneAsking }) {
+	return (
+		<TextButton
+			icon="MessageCircle"
+			label={ask.label}
+			pressed={ask.open}
+			onAct={ask.open ? ask.onClose : ask.onOpen}
+		/>
+	);
+}
+
 function Head({
 	title,
 	subtitle,
@@ -150,6 +185,7 @@ function Head({
 	place,
 	back,
 	views,
+	first,
 	action,
 	more = [],
 	search,
@@ -158,6 +194,14 @@ function Head({
 	wide,
 }: Omit<PaneProps, "children">) {
 	const openMenu = use(PlacesMenu);
+	const ask = use(PaneAsk);
+	const mark = use(PaneMark);
+	const after = (
+		<>
+			{tag}
+			{mark}
+		</>
+	);
 	return (
 		<header
 			className={`@container/head relative z-10 shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:bg-linear-to-b after:from-page ${title ? "after:h-6" : "after:h-3"} ${EDGE}`}
@@ -170,6 +214,8 @@ function Head({
 					{back && <WayBack {...back} />}
 					{views}
 					<div className="min-w-0 flex-1" />
+					{first}
+					{ask && <AskAction ask={ask} />}
 					{action}
 					{more.length > 0 && <Menu label="More" items={more} edge />}
 				</div>
@@ -177,13 +223,13 @@ function Head({
 					(onRename ? (
 						<div className="mt-2 flex items-center gap-2">
 							<Naming key={title} title={title} onRename={onRename} />
-							{tag}
+							{after}
 						</div>
 					) : (
 						<h1 className={`mt-2 ${TITLE}`}>
 							{title}{" "}
 							<span className="ml-1 inline-flex align-middle tracking-normal">
-								{tag}
+								{after}
 							</span>
 						</h1>
 					))}
@@ -242,6 +288,10 @@ export function Pane({
 	...head
 }: PaneProps) {
 	const { name, title, search, wide, more = [] } = head;
+	const ask = use(PaneAsk);
+	const end = use(PaneEnd);
+	const open = ask?.open ?? false;
+	const whole = open && (ask?.whole ?? false);
 	const [removing, setRemoving] = useState(false);
 	const column = wide ? "w-full" : COLUMN;
 	const under =
@@ -273,7 +323,10 @@ export function Pane({
 									label: removal.label,
 									line: removal.line,
 									blocked: removal.blocked,
-									onAct: () => setRemoving(true),
+									onAct: () => {
+										ask?.onClose();
+										setRemoving(true);
+									},
 								},
 							]
 						: more
@@ -282,21 +335,86 @@ export function Pane({
 			<div
 				ref={scroller}
 				onScroll={onScroll}
-				className={`min-h-0 flex-1 overflow-y-auto pb-8 ${title ? "pt-6 @min-[900px]/app:pt-8" : search ? "pt-5 @min-[900px]/app:pt-6" : "pt-3.25"} ${EDGE}`}
+				className={`min-h-0 flex-1 overflow-y-auto pb-8 ${whole ? "hidden" : ""} ${title ? "pt-6 @min-[900px]/app:pt-8" : search ? "pt-5 @min-[900px]/app:pt-6" : "pt-3.25"} ${EDGE}`}
 			>
 				<div
 					className={`grid grid-cols-1 gap-6 @min-[900px]/app:gap-8 ${column}`}
 				>
 					{children}
+					{end}
 				</div>
 			</div>
-			{under && (
+			{(under || open) && (
 				<footer
-					className={`relative flex max-h-1/2 shrink-0 flex-col pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page @min-[900px]/app:max-h-3/5 ${EDGE} ${removing ? "" : WHEN[footWhen]}`}
+					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${open || removing ? "" : WHEN[footWhen]}`}
 				>
 					{over}
-					<div className={`flex min-h-0 flex-col gap-2 ${column}`}>{under}</div>
+					<div
+						className={`flex min-h-0 flex-col gap-2 ${whole ? "flex-1" : ""} ${column}`}
+					>
+						{open ? ask?.panel : under}
+					</div>
 				</footer>
+			)}
+		</section>
+	);
+}
+
+export interface CanvasPaneProps
+	extends Omit<
+		PaneProps,
+		| "removal"
+		| "footWhen"
+		| "over"
+		| "wide"
+		| "scroller"
+		| "onScroll"
+		| "children"
+	> {
+	/** No second pane stands beside it, so its bar and its conversation take their part of the full width. */
+	alone: boolean;
+	/** What floats over the top of the canvas. */
+	notice?: ReactNode;
+	children: ReactNode;
+}
+
+/** A page whose content is a canvas that takes all the space. */
+export function CanvasPane({
+	name,
+	alone,
+	notice,
+	foot,
+	children,
+	...head
+}: CanvasPaneProps) {
+	const ask = use(PaneAsk);
+	return (
+		<section
+			aria-label={head.title ?? name}
+			className="relative flex h-full min-w-0 flex-col pt-[env(safe-area-inset-top)]"
+		>
+			<Head {...head} wide={alone} />
+			<div className="relative min-h-0 flex-1">
+				{children}
+				{notice && (
+					<div className="pointer-events-none absolute inset-x-3 top-3 flex justify-center *:pointer-events-auto">
+						{notice}
+					</div>
+				)}
+			</div>
+			{foot && !ask?.open && (
+				<footer
+					className={`shrink-0 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] ${EDGE}`}
+				>
+					{foot}
+				</footer>
+			)}
+			{ask?.open && (
+				<div
+					className={`absolute inset-x-5 @min-[900px]/app:inset-x-7 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 flex flex-col rounded-2xl shadow-(--overlay) ${alone ? "@min-[900px]/app:right-auto @min-[900px]/app:left-7 @min-[900px]/app:w-[calc(50%-2.125rem)]" : ""} ${ask.whole ? "h-[calc(100%-6rem)]" : "max-h-1/2"}`}
+				>
+					{ask.panel}
+				</div>
 			)}
 		</section>
 	);

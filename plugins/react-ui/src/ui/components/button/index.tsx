@@ -96,7 +96,7 @@ export function TextButton({ pressed, first, ...act }: TextButtonProps) {
 	);
 }
 
-/** The buttons at the foot of a pane: two of one width, or one on the right with a status beside it. */
+/** The buttons at the foot of a pane: two of one width, or one on the right with a status beside it. Words too long for a half put each button on its own line. */
 export function Actions({
 	status,
 	children,
@@ -106,7 +106,7 @@ export function Actions({
 	children: ReactNode;
 }) {
 	return (
-		<div className="grid grid-cols-2 items-center gap-2 *:only:col-start-2">
+		<div className="flex flex-wrap items-center gap-2 *:flex-1 *:basis-[calc(50%-0.25rem)] *:only:ml-[calc(50%+0.25rem)] [&>:not(p)]:min-w-max">
 			{status && (
 				<p
 					role="status"

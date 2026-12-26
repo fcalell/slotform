@@ -161,13 +161,43 @@ export function Pictures({ files }: { files: readonly SentFile[] }) {
 					file={file}
 					className="overflow-hidden rounded-xl"
 				>
-					<img
-						src={file.src}
-						alt={file.name}
-						className="block aspect-square w-full max-w-32 object-cover"
-					/>
+					{file.src === undefined ? (
+						<span
+							role="img"
+							aria-label={file.name}
+							className="block aspect-square w-32 max-w-full bg-surface"
+						/>
+					) : (
+						<img
+							src={file.src}
+							alt={file.name}
+							className="block aspect-square w-full max-w-32 object-cover"
+						/>
+					)}
 				</Around>
 			))}
 		</div>
+	);
+}
+
+/** One picture as wide as the page. */
+export function Picture({
+	src,
+	name,
+	aspect,
+}: {
+	src: string;
+	/** Says what it shows. */
+	name: string;
+	/** Its width divided by its height, which keeps its place while it loads. */
+	aspect?: number;
+}) {
+	return (
+		<img
+			src={src}
+			alt={name}
+			className="block h-auto w-full rounded-xl bg-surface"
+			style={aspect ? { aspectRatio: aspect } : undefined}
+		/>
 	);
 }

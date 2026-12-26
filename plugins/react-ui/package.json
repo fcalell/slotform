@@ -83,6 +83,7 @@
 		"./components/switch": "./src/ui/components/switch/index.tsx",
 		"./components/table": "./src/ui/components/table/index.tsx",
 		"./components/tag": "./src/ui/components/tag/index.tsx",
+		"./components/talk-panel": "./src/ui/components/talk-panel/index.tsx",
 		"./components/thread": "./src/ui/components/thread/index.tsx",
 		"./components/tip": "./src/ui/components/tip/index.tsx",
 		"./components/trace": "./src/ui/components/trace/index.tsx",
