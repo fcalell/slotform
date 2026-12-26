@@ -35,6 +35,11 @@ function load(name: IconName): Promise<void> {
 	return pending;
 }
 
+/** Loads icons before they are shown, such as those of a message that the server does not answer. */
+export const loadIcons = async (names: readonly IconName[]): Promise<void> => {
+	await Promise.all(names.map(load));
+};
+
 export function useGlyph(name: IconName): LucideIconData | undefined {
 	const data = useSyncExternalStore(glyphs.subscribe, () =>
 		glyphs.get().get(name),

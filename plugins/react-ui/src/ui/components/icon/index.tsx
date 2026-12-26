@@ -3,6 +3,8 @@ import { Icon as Glyph } from "lucide-react";
 import type { ReactElement } from "react";
 import { useGlyph } from "../../lib/glyph.ts";
 
+export { loadIcons } from "../../lib/glyph.ts";
+
 const TONES = {
 	ink: "text-ink",
 	done: "text-done",
