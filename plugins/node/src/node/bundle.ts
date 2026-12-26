@@ -177,7 +177,10 @@ async function buildInto(
 	const workerName = (path: string) => {
 		let name = workers.get(path);
 		if (!name) {
-			const hash = createHash("sha1").update(path).digest("hex").slice(0, 8);
+			const hash = createHash("sha1")
+				.update(relative(cwd, path))
+				.digest("hex")
+				.slice(0, 8);
 			name = `${basename(path).replace(/\.[^.]+$/, "")}-${hash}`;
 			workers.set(path, name);
 		}

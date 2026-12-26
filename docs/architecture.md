@@ -14,13 +14,16 @@ The boundaries and trade-offs that are hard to see in the source.
 ## Targets
 
 - **Workers and Node share contracts, not lifetimes.** A Worker has no live hub and reads authority on each request. A Node process holds connections, so it also has to end them.
+- **On Node, listening is a part the server is given.** Services, boot tasks and the ordered stop do not know whether there is a port, so an app without one keeps all three. What needs a port fails by name.
 - **The target is chosen at generation.** Generated code has no branch on it, and an app loads one database driver.
+- **SQLite is Node's own.** No compiled package reaches an app, so its build is the same on every machine. The cost is a small connection of ours under Drizzle's session, until Slotform moves to a Drizzle that drives `node:sqlite` itself. drizzle-kit reads a database through that connection too.
 - **A PostgreSQL server never changes its schema to start.** It compares migrations and refuses, so the app's role needs no right to alter tables. A SQLite file has one owner, and the server migrates it at boot.
 - **On the phone the app owns its components and its answer to an outdated build.** Slotform generates the configuration, the route types and the entry, and has no native component library.
 
 ## Operations
 
-- **One executor runs every call,** whether it comes from the client, MCP, the CLI or the server itself, so policy, validation and outcomes cannot differ by path. The cost is one shared set of outcomes: an error specific to a transport is not part of the contract.
+- **One executor runs every call,** whether it comes from the client, MCP, the CLI, an adapter a plugin adds or the server itself, so policy, validation and outcomes cannot differ by path. The cost is one shared set of outcomes: an error specific to a transport is not part of the contract.
+- **An adapter reads only its own exposure.** The descriptor it gets holds its options and names no other adapter, so what one plugin declares never reaches another plugin's callers.
 - **A call names the contract it was made against.** If the operation changed since, the call is refused as stale instead of being guessed at.
 - **A versioned write returns the revision its own statement made.** A revision read back afterwards could belong to someone else's write.
 - **A query's database handle refuses writes.** A write through any other handle is the app's to prevent.

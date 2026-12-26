@@ -22,3 +22,31 @@ export interface RuntimePlugin<
 		): Response | Promise<Response>;
 	};
 }
+
+type KeyOf<T> = T extends object ? keyof T : never;
+
+type ValueAt<T, K> = T extends object
+	? K extends keyof T
+		? T[K]
+		: never
+	: never;
+
+/** The options `I` a caller wrote, with each key that no form of `T` has made an error: `<const I extends T>(options: I & KnownKeys<I, T>)` keeps what was inferred and still refuses a misspelled key, which TypeScript lets pass where the type is inferred. */
+export type KnownKeys<I, T> = unknown extends T
+	? I
+	: I extends (...args: never[]) => unknown
+		? I
+		: I extends readonly unknown[]
+			? {
+					[K in keyof I]: KnownKeys<
+						I[K],
+						Extract<T, readonly unknown[]>[number]
+					>;
+				}
+			: I extends object
+				? {
+						[K in keyof I]: K extends KeyOf<T>
+							? KnownKeys<I[K], ValueAt<T, K>>
+							: never;
+					}
+				: I;

@@ -22,10 +22,11 @@ import {
 	mergeNamespaces,
 } from "../execute.ts";
 import { isLocalOrigin } from "../lib/local-origin.ts";
-import type { McpDefinition } from "../mcp.ts";
+import type { McpServer } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type {
-	OperationDescriptor,
+	Adapter,
+	ExposedDescriptor,
 	OperationPolicy,
 	Outcome,
 	ProvidedOperations,
@@ -46,7 +47,6 @@ import {
 	SLOTFORM_SUBMISSION_HEADER,
 } from "../wire.ts";
 import { ipLimited, ORIGINS_VAR, refused } from "./guards.ts";
-import { createMcpEndpoint, createMcpRoute, serveMcp } from "./mcp.ts";
 import { requestLogger } from "./request-log.ts";
 
 export { type Credential, delegated, type Identity } from "../credential.ts";
@@ -55,6 +55,13 @@ export { isForbiddenOrigin, RATE_LIMITER_RPC } from "./guards.ts";
 /** What a direct call carries beside its input: the caller's context, the identity of the submission it belongs to, and the contract revision it was made against when it was made earlier. */
 export interface DirectCall {
 	context: Record<string, unknown>;
+	submission?: string;
+	revision?: string;
+}
+
+/** What a call through an adapter carries beside its input: the caller, the identity of the submission it belongs to, and the contract revision it was made against. */
+export interface AdapterCall {
+	identity: Identity;
 	submission?: string;
 	revision?: string;
 }
@@ -94,13 +101,21 @@ export interface WorkerExport<
 		input: unknown,
 		options: DirectCall,
 	): Promise<Outcome>;
+	/** Every operation exposed to `adapter` now, by dotted name, each descriptor holding that adapter's options in `expose`. It asks no caller, so it also names what a policy hides from one. */
+	exposed<A extends Adapter>(adapter: A): Record<string, ExposedDescriptor<A>>;
+	/** Runs the operation named `name` as a call through `adapter`, for a plugin whose own entry (a queue, a socket, standard input) lets another program call operations: it runs as `identity`, a delegated credential, with the discovery, projection and refusals of every other adapter, so an operation not exposed to `adapter` refuses as unknown. A stream's chunks are collected into its result. The entry answers for the caller: who reaches it is who `identity` names. */
+	callAs(
+		adapter: Adapter,
+		name: string,
+		input: unknown,
+		options: AdapterCall & { env: unknown; ctx?: unknown },
+	): Promise<Outcome>;
 	/** Serves one MCP request (`src/worker/mcp.ts`) to a caller the app established on a listener of its own, such as an agent's socket: the operations run as `identity`, a delegated credential, with the discovery, projection and refusals of every other adapter. The app answers for the listener: who reaches it is who `identity` names. Throws when the app defines no MCP. */
 	mcp(
 		request: Request,
 		options: { env: unknown; identity: Identity; ctx?: unknown },
 	): Promise<Response>;
 	_router: TRouter;
-	_schema: () => Record<string, OperationDescriptor>;
 }
 
 interface PluginEntry {
@@ -212,7 +227,7 @@ export type HandlerMount = {
 	policy?: OperationPolicy<never>;
 	provided?: ProvidedOperations;
 } & (
-	| { mcp: McpDefinition; name: string; served?: true }
+	| { mcp: McpServer; name: string; served?: true }
 	| { mcp?: never; name?: never; served?: never }
 );
 
@@ -454,18 +469,7 @@ function createAppBuilder<
 				},
 			);
 
-			const mcp = mount?.mcp
-				? {
-						name: mount.name,
-						endpoint: createMcpEndpoint({
-							executor,
-							instructions: mount.mcp.instructions,
-							name: mount.name,
-						}),
-					}
-				: null;
-			const mcpRoute =
-				mcp && mount?.served ? createMcpRoute(mcp.endpoint) : null;
+			const mcp = mount?.mcp?.open({ executor, name: mount.name });
 
 			const wire: Record<string, unknown> = {};
 			for (const [name, definition] of executor.catalog) {
@@ -655,8 +659,8 @@ function createAppBuilder<
 				return refused("unknown", "No such operation", 404);
 			});
 
-			if (mcpRoute) {
-				app.post(MCP_PATH, (c) => mcpRoute(c, c.get("__slotformCtx")));
+			if (mcp && mount?.served) {
+				app.post(MCP_PATH, (c) => mcp.route(c, c.get("__slotformCtx")));
 				app.all(MCP_PATH, (c) => c.body(null, 405, { Allow: "POST" }));
 			}
 
@@ -726,13 +730,23 @@ function createAppBuilder<
 				},
 				callByName: (name, input, options) =>
 					executor.execute(name, input, { ...options, via: "direct" }),
+				exposed: executor.exposed,
+				callAs: async (via, name, input, { env, ctx, identity, ...call }) =>
+					executor.execute(name, input, {
+						...call,
+						via,
+						context: {
+							...(await jobContext(env, ctx)),
+							credential: delegated(identity, listenerName(env)),
+						},
+					}),
 				mcp: async (request, options) => {
 					if (!mcp) {
 						throw new Error(
 							"mcp: the app serves no MCP; add src/worker/mcp.ts",
 						);
 					}
-					return serveMcp(mcp.endpoint, request, {
+					return mcp.serve(request, {
 						base: await buildContext(options.env, {
 							httpRequest: request,
 							executionCtx: workersContext(options.ctx),
@@ -764,7 +778,6 @@ function createAppBuilder<
 						}
 					: {}),
 				_router: fullRouter as TPluginRoutes & TRoutes,
-				_schema: executor.client,
 			};
 		},
 	} as AppBuilder<TContext>;

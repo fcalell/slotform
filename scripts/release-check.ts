@@ -665,7 +665,6 @@ const databaseEnv = (database: string): NodeJS.ProcessEnv => ({
 function usePostgresDriver(name: string, dir: string): boolean {
 	const drivers = seen.get("@slotform/db")?.peerDependencies ?? {};
 	return (
-		run(`${name}-drop-sqlite`, "pnpm", ["remove", "better-sqlite3"], dir) &&
 		run(`${name}-add-pg`, "pnpm", ["add", `pg@${drivers.pg}`], dir) &&
 		run(`${name}-add-pg-types`, "pnpm", ["add", "-D", "@types/pg"], dir)
 	);

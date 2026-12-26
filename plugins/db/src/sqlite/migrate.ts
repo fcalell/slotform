@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import Database from "better-sqlite3";
 import {
 	compareHistory,
 	HISTORY_TABLE,
@@ -10,9 +9,9 @@ import {
 	type MigrationState,
 	readMigrations,
 } from "../migrations/history.ts";
-import { BUSY_TIMEOUT, WAL } from "./pragmas.ts";
+import { SqliteConnection } from "./connection.ts";
 
-function historyTableExists(db: Database.Database): boolean {
+function historyTableExists(db: SqliteConnection): boolean {
 	return (
 		db
 			.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
@@ -20,10 +19,10 @@ function historyTableExists(db: Database.Database): boolean {
 	);
 }
 
-function readHistory(db: Database.Database): HistoryRow[] {
+function readHistory(db: SqliteConnection): HistoryRow[] {
 	if (!historyTableExists(db)) return [];
 	return db
-		.prepare<[], HistoryRow>(
+		.prepare<HistoryRow>(
 			`SELECT hash, created_at FROM "${HISTORY_TABLE}" ORDER BY created_at, rowid`,
 		)
 		.all();
@@ -36,9 +35,8 @@ export function inspectSqliteMigrations(
 ): MigrationState {
 	const migrations = readMigrations(folder, "sqlite");
 	if (!existsSync(file)) return compareHistory(migrations, []);
-	const db = new Database(file, { readonly: true, fileMustExist: true });
+	const db = new SqliteConnection(file, { readOnly: true });
 	try {
-		db.pragma(BUSY_TIMEOUT);
 		return compareHistory(migrations, readHistory(db));
 	} finally {
 		db.close();
@@ -57,11 +55,9 @@ export function applySqliteMigrations(
 ): MigrationRun {
 	const migrations = readMigrations(folder, "sqlite");
 	if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
-	const db = new Database(file);
+	const db = new SqliteConnection(file);
 	try {
-		db.pragma(WAL);
-		db.pragma(BUSY_TIMEOUT);
-		db.pragma("foreign_keys = OFF");
+		db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF");
 		try {
 			db.exec("BEGIN IMMEDIATE");
 		} catch (err) {

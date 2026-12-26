@@ -1,5 +1,6 @@
+import type { Adapter, Outcome } from "@slotform/api/operation";
 import type { Register } from "@slotform/api/procedure";
-import type { Identity } from "@slotform/api/runtime";
+import type { AdapterCall, Identity } from "@slotform/api/runtime";
 import type { Release } from "./lifecycle.ts";
 import type { ServiceLogger } from "./log.ts";
 import type { NodeWorker } from "./worker.ts";
@@ -14,11 +15,20 @@ export interface ServiceHttp {
 	session(request: Request): Promise<ConnectionSession | null>;
 }
 
+type CallAs = (
+	adapter: Adapter,
+	name: string,
+	input: unknown,
+	call: AdapterCall,
+) => Promise<Outcome>;
+
 type ServeMcp = (request: Request, identity: Identity) => Promise<Response>;
 
 export interface ServiceContext {
 	log: ServiceLogger;
+	/** The server's sockets. Reading it throws on a server that opens no port. */
 	ws: WsHub;
+	/** The server's routes. Reading it throws on a server that opens no port. */
 	http: ServiceHttp;
 	jobContext: Register extends { jobContext: infer TContext }
 		? () => Promise<TContext>
@@ -27,6 +37,12 @@ export interface ServiceContext {
 	call: Register extends { jobContext: unknown }
 		? NodeWorker["callByName"]
 		: NodeWorker["callByName"] | null;
+	/** Every operation exposed to an adapter, as `worker.exposed` answers; null without a worker. */
+	exposed: Register extends { jobContext: unknown }
+		? NodeWorker["exposed"]
+		: NodeWorker["exposed"] | null;
+	/** Runs an operation as a call through an adapter, for a caller this service established on an entry of its own, such as standard input, as `worker.callAs` does; null without a worker. */
+	callAs: Register extends { jobContext: unknown } ? CallAs : CallAs | null;
 	/** Serves one MCP request to a caller this service established on a listener of its own, such as an agent's socket, as `worker.mcp` does; null without a worker. */
 	mcp: Register extends { jobContext: unknown } ? ServeMcp : ServeMcp | null;
 	/** Aborts when the server stops, including a stop that interrupts this service's own start. */

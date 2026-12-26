@@ -160,18 +160,6 @@ const TEMPLATES: Record<DbSettings["dialect"], string> = {
 	postgres: "schema-postgres.ts",
 };
 
-const DRIVERS: Record<
-	DbSettings["dialect"],
-	{ initDeps?: Record<string, string>; initDevDeps?: Record<string, string> }
-> = {
-	d1: { initDevDeps: { "better-sqlite3": "^13.2.0" } },
-	sqlite: { initDeps: { "better-sqlite3": "^13.2.0" } },
-	postgres: {
-		initDeps: { pg: "^8.23.1" },
-		initDevDeps: { "@types/pg": "^8.23.1" },
-	},
-};
-
 const string = (value: string): TsExpression => ({ kind: "string", value });
 
 const number = (value: number): TsExpression => ({ kind: "number", value });
@@ -598,12 +586,16 @@ export const db = plugin("db", {
 				(await settings(ctx)).dialect === "postgres" ? "postgres" : "sqlite",
 			),
 
-			cliSlots.initDeps.contribute(
-				async (ctx) => DRIVERS[(await settings(ctx)).dialect].initDeps,
+			cliSlots.initDeps.contribute(async (ctx) =>
+				(await settings(ctx)).dialect === "postgres"
+					? { pg: "^8.23.1" }
+					: undefined,
 			),
 
-			cliSlots.initDevDeps.contribute(
-				async (ctx) => DRIVERS[(await settings(ctx)).dialect].initDevDeps,
+			cliSlots.initDevDeps.contribute(async (ctx) =>
+				(await settings(ctx)).dialect === "postgres"
+					? { "@types/pg": "^8.23.1" }
+					: undefined,
 			),
 
 			cloudflareSlots.bindings.contribute(async (ctx) => {

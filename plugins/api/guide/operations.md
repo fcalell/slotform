@@ -60,6 +60,23 @@ code generator and pulls Node into the worker.
   Use `context.user`, and `inviteMember` to invite.
 - **`worker.mcp` trusts the identity you pass.** The listener in front of it is yours to authenticate.
 
+## An adapter of your own
+
+A plugin can expose operations to something other than the client and MCP. It declares the adapter's name and options
+on `Adapters` of `@slotform/api/operation`, and an operation then takes them in `expose`. The hint on `Adapters`
+shows how.
+
+- **Bring the declaration into the app's program.** Contribute a type-only import of the module that holds it to
+  `api.slots.workerImports`. Without it, the app's `expose` does not know the adapter.
+- **`worker.callAs` trusts the identity you pass,** as `worker.mcp` does. Whoever is at the other end is yours to
+  authenticate.
+- **`worker.exposed` asks nobody's permission.** It lists every operation exposed to the adapter, also those the
+  policy hides from a caller. The call itself is still decided.
+- **Send the `revision` you read with the descriptor.** A call without one is made against the operation as it is now,
+  and never refused as stale.
+- **A changed option is not a changed contract.** The options are not part of the revision, so read them again when the
+  app starts again.
+
 ## Clients outside the app
 
 - **An app that uses another app's server** (`api({ server })`) needs its own origin in that server's

@@ -4,6 +4,8 @@ export type {
 	NodeServerOptions,
 } from "./create-node-server.ts";
 export { createNodeServer } from "./create-node-server.ts";
+export type { HttpEntry, HttpOptions, HttpServer } from "./http.ts";
+export { serveHttp } from "./http.ts";
 export type { Release, StartPhase } from "./lifecycle.ts";
 export { NodeStartError } from "./lifecycle.ts";
 export type { ServiceLogger } from "./log.ts";

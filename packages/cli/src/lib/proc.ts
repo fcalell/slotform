@@ -67,7 +67,7 @@ export function supervise(opts: SuperviseOptions): SupervisedProcess {
 		let stderrSize = 0;
 
 		const child = spawn(spec.command, spec.args, {
-			stdio: ["ignore", "pipe", "pipe"],
+			stdio: "pipe",
 			env: { ...opts.env, ...spec.env },
 			detached: true,
 		});

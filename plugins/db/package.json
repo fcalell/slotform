@@ -81,7 +81,6 @@
 		"@slotform/cloudflare": "workspace:^",
 		"@slotform/node": "workspace:^",
 		"@slotform/screens": "workspace:^",
-		"better-sqlite3": "^13.2.0",
 		"drizzle-kit": "^0.31.11",
 		"drizzle-orm": "^0.45.4",
 		"pg": "^8.23.1",
@@ -95,9 +94,6 @@
 			"optional": true
 		},
 		"@slotform/screens": {
-			"optional": true
-		},
-		"better-sqlite3": {
 			"optional": true
 		},
 		"drizzle-kit": {
@@ -116,10 +112,8 @@
 		"@slotform/node": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
-		"@types/better-sqlite3": "^9.6.0",
 		"@types/node": "^26.6.12",
 		"@types/pg": "^8.23.1",
-		"better-sqlite3": "^13.2.0",
 		"drizzle-kit": "^0.31.11",
 		"drizzle-orm": "^0.45.4",
 		"pg": "^8.23.1",

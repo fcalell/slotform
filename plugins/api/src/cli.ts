@@ -1,5 +1,6 @@
 import { createClient, outcomeOf } from "./client.ts";
-import type { OperationDescriptor, Outcome, StreamChunk } from "./operation.ts";
+import type { Discovered } from "./execute.ts";
+import type { Outcome, StreamChunk } from "./operation.ts";
 import type { CallContext } from "./types.ts";
 import { DISCOVERY } from "./wire.ts";
 
@@ -10,11 +11,7 @@ export interface CommandTransport {
 	fetch?: typeof globalThis.fetch;
 }
 
-/** One operation the caller may discover through the client adapter. */
-export interface Discovered {
-	name: string;
-	descriptor: OperationDescriptor;
-}
+export type { Discovered } from "./execute.ts";
 
 /** The exit status of each outcome, so a script tells them apart without parsing: done 0, failed 1, refused 2, decision 3, applied without its result 4, unknown 5. */
 export const EXIT: Record<Outcome["status"], number> = {

@@ -22,35 +22,23 @@ import { READY_LINE } from "./server/log.ts";
 import {
 	type BootEntry,
 	type CodegenServerPayload,
-	type NodeListenerOptions,
-	type NodeOptions,
 	type NodeOptionsResolved,
 	nodeOptionsSchema,
-	type ServerBounds,
+	type ServerListen,
 	type ServiceEntry,
 } from "./types.ts";
 
 const SOURCE = "node";
 
-const serverPort = slot.value<number, NodeOptions>({
+const serverListen = slot.value<ServerListen | null, NodeOptionsResolved>({
 	source: SOURCE,
-	name: "serverPort",
-	seed: (ctx) => ctx.options.port ?? 8788,
-});
-
-const serverHost = slot.value<string | null, NodeOptions>({
-	source: SOURCE,
-	name: "serverHost",
-	seed: (ctx) => ctx.options.host ?? null,
-});
-
-const serverListeners = slot.value<
-	Record<string, NodeListenerOptions>,
-	NodeOptionsResolved
->({
-	source: SOURCE,
-	name: "serverListeners",
-	seed: (ctx) => ctx.options.listeners,
+	name: "serverListen",
+	seed: ({ options }) => {
+		if (options.listen === false) return null;
+		const { port, host = null, listeners, bounds } = options;
+		const { body, streamed, frame } = bounds;
+		return { port, host, listeners, body, streamed, frame };
+	},
 });
 
 const services = slot.list<ServiceEntry>({
@@ -74,10 +62,10 @@ const serviceBarrelSource = slot.derived({
 		inp.consumer === null ? null : generateServiceBarrel(ctx.cwd),
 });
 
-const serverBounds = slot.value<ServerBounds, NodeOptionsResolved>({
+const serverDrain = slot.value<number, NodeOptionsResolved>({
 	source: SOURCE,
-	name: "serverBounds",
-	seed: (ctx) => ctx.options.bounds,
+	name: "serverDrain",
+	seed: (ctx) => ctx.options.bounds.drain,
 });
 
 const bootEntries = slot.list<BootEntry>({
@@ -88,10 +76,8 @@ const bootEntries = slot.list<BootEntry>({
 });
 
 const serverInputs = {
-	port: serverPort,
-	host: serverHost,
-	listeners: serverListeners,
-	bounds: serverBounds,
+	listen: serverListen,
+	drain: serverDrain,
 	entries: services,
 	consumer: consumerServices,
 	worker: api.slots.workerSource,
@@ -129,24 +115,24 @@ function serverPayload(
 ): CodegenServerPayload | null {
 	const hasWorker = inp.worker !== null;
 	const hasConsumerServices = inp.consumer !== null;
+	const http = inp.listen && {
+		...inp.listen,
+		origins: inp.origins,
+		workerPaths: hasWorker ? inp.prefixes : [],
+		...web,
+	};
 	if (
 		!hasWorker &&
 		!hasConsumerServices &&
 		inp.entries.length === 0 &&
-		web.staticRoot === null
+		(http?.staticRoot ?? null) === null
 	) {
 		return null;
 	}
 	return {
-		port: inp.port,
-		host: inp.host,
-		origins: inp.origins,
-		listeners: inp.listeners,
-		bounds: inp.bounds,
+		http,
+		drain: inp.drain,
 		hasWorker,
-		workerPaths: inp.prefixes,
-		staticRoot: web.staticRoot,
-		clientHeaders: web.clientHeaders,
 		hasConsumerServices,
 		services: inp.entries,
 		boot: inp.boot,
@@ -237,10 +223,8 @@ export const node = plugin("node", {
 	],
 
 	slots: {
-		serverPort,
-		serverHost,
-		serverListeners,
-		serverBounds,
+		serverListen,
+		serverDrain,
 		services,
 		consumerServices,
 		bootEntries,
@@ -311,12 +295,16 @@ export const node = plugin("node", {
 		}),
 
 		screensSlots.serveTargets.contribute(async (ctx) => {
-			if ((await ctx.resolve(api.slots.workerSource)) === null)
+			const listen = await ctx.resolve(self.slots.serverListen);
+			if (
+				listen === null ||
+				(await ctx.resolve(api.slots.workerSource)) === null
+			)
 				return undefined;
 			const entries = await ctx.resolve(self.slots.services);
 			const consumer = await ctx.resolve(self.slots.consumerServices);
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
-			const bounds = await ctx.resolve(self.slots.serverBounds);
+			const drain = await ctx.resolve(self.slots.serverDrain);
 			const { clientHeaders: headers } = await webOf(ctx);
 			const declared = await ctx.resolve(api.slots.env);
 			const boot = await ctx.resolve(self.slots.bootEntries);
@@ -348,16 +336,21 @@ export const node = plugin("node", {
 					writeFileSync(
 						serverPath,
 						aggregateServer({
-							port: serve.port,
-							host: "127.0.0.1",
-							origins: [serve.url],
-							listeners: {},
-							bounds,
+							http: {
+								...listen,
+								port: serve.port,
+								host: "127.0.0.1",
+								origins: [serve.url],
+								listeners: {},
+								workerPaths: [...prefixes, FIXTURE_PREFIX],
+								staticRoot:
+									serve.client === null
+										? null
+										: relative(ctx.cwd, serve.client),
+								clientHeaders: headers,
+							},
+							drain,
 							hasWorker: true,
-							workerPaths: [...prefixes, FIXTURE_PREFIX],
-							staticRoot:
-								serve.client === null ? null : relative(ctx.cwd, serve.client),
-							clientHeaders: headers,
 							hasConsumerServices: consumer !== null,
 							services: [
 								...entries,
@@ -398,7 +391,7 @@ export const node = plugin("node", {
 			if ((await ctx.resolve(self.slots.serverSource)) === null) {
 				return undefined;
 			}
-			const port = await ctx.resolve(self.slots.serverPort);
+			const listen = await ctx.resolve(self.slots.serverListen);
 			const env = devEnv(await ctx.resolve(api.slots.env), ctx.env);
 			const entry = `${GENERATED_DIR}/server.ts`;
 			const watched = [
@@ -413,29 +406,30 @@ export const node = plugin("node", {
 				name: "node",
 				command: "node",
 				args: [...watched.map((path) => `--watch-path=${path}`), entry],
-				defaultPort: port,
+				...(listen && { defaultPort: listen.port }),
 				readyPattern: new RegExp(READY_LINE),
 				env,
 			};
 		}),
 
 		api.slots.localOrigins.contribute(async (ctx) => {
-			const host = await ctx.resolve(self.slots.serverHost);
-			return host !== null && isLocalOrigin(`http://${host}`)
+			const listen = await ctx.resolve(self.slots.serverListen);
+			return listen?.host && isLocalOrigin(`http://${listen.host}`)
 				? "deployed"
 				: undefined;
 		}),
 
 		api.slots.devTargetOrigins.contribute(async (ctx) => {
 			if (ctx.app.origins !== undefined) return undefined;
-			const port = await ctx.resolve(self.slots.serverPort);
-			return `http://localhost:${port}`;
+			const listen = await ctx.resolve(self.slots.serverListen);
+			return listen === null ? undefined : `http://localhost:${listen.port}`;
 		}),
 
 		viteSlots.serverProxy.contribute(async (ctx) => {
-			const port = await ctx.resolve(self.slots.serverPort);
+			const listen = await ctx.resolve(self.slots.serverListen);
+			if (listen === null) return undefined;
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
-			const target = `http://localhost:${port}`;
+			const target = `http://localhost:${listen.port}`;
 			return [
 				...prefixes.map((path) => ({ path, target })),
 				{ path: "/ws", target, ws: true },
@@ -454,5 +448,6 @@ export const node = plugin("node", {
 export type {
 	NodeListenerOptions,
 	NodeOptions,
+	ServerListen,
 	ServiceEntry,
 } from "./types.ts";

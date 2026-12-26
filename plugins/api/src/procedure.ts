@@ -1,3 +1,4 @@
+import type { KnownKeys } from "@slotform/cli/runtime";
 import { z } from "zod";
 import { type Credential, presented } from "./credential.ts";
 import type { Choose, Member } from "./lib/chosen.ts";
@@ -229,6 +230,10 @@ declare const unsetMark: unique symbol;
 type Unset = { readonly [unsetMark]: true };
 
 type ExposeOf<O> = O extends { expose: infer E extends Exposure } ? E : object;
+
+type KnownExposure<O> = O extends { expose: infer E }
+	? { expose: KnownKeys<E, Exposure> }
+	: unknown;
 
 type PagingOf<O> = O extends { paginated: "window" }
 	? "window"
@@ -470,7 +475,7 @@ export type OperationFactory<
 		TEntity
 	> = PublicOptions<TEntity>,
 >(
-	config?: O,
+	config?: O & KnownExposure<O>,
 ) => OperationBuilder<TKind, O, ResolvedContext<O, TBase>, InputAdditions<O>>;
 
 /** The two ways an app defines an operation, as the generated module exports them. */

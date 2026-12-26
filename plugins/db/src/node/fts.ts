@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type Database from "better-sqlite3";
 import {
 	createsFtsTriggers,
 	FTS_REGISTRY,
@@ -11,9 +10,8 @@ import {
 	ftsMigrationSql,
 	ftsShadowTables,
 } from "../fts.ts";
-import { BUSY_TIMEOUT } from "../sqlite/pragmas.ts";
+import { SqliteConnection } from "../sqlite/connection.ts";
 import { migrationFiles } from "./layout.ts";
-import { openSqlite } from "./sqlite.ts";
 
 function assertUnique(defs: FtsDefinition[]): void {
 	const seen = new Set<string>();
@@ -128,14 +126,14 @@ export interface FtsState {
 }
 
 function readFtsState(
-	db: Database.Database,
+	db: SqliteConnection,
 	declared: FtsDefinition[],
 ): FtsState {
-	const rows = db.prepare<[], MasterRow>(MASTER_SQL).all();
+	const rows = db.prepare<MasterRow>(MASTER_SQL).all();
 	return ftsState(
 		rows,
 		holdsRegistry(rows)
-			? db.prepare<[], { name: string; hash: string }>(REGISTERED_SQL).all()
+			? db.prepare<{ name: string; hash: string }>(REGISTERED_SQL).all()
 			: [],
 		declared,
 	);
@@ -233,7 +231,7 @@ export function ftsKeepOut(file: string, declared: FtsDefinition[]): string[] {
 			FTS_REGISTRY,
 			...declared.flatMap((d) => [d.name, ...ftsShadowTables(d.name)]),
 		];
-	const db = openSqlite(file, { readonly: true });
+	const db = new SqliteConnection(file, { readOnly: true });
 	try {
 		const state = readFtsState(db, declared);
 		refuseCollisions(file, state.collisions);
@@ -266,9 +264,9 @@ export const ftsIntegrityChecks = (declared: FtsDefinition[]): string[] =>
 			`INSERT INTO "${def.name}"("${def.name}", rank) VALUES ('integrity-check', 1)`,
 	);
 
-function verifyFts(db: Database.Database, declared: FtsDefinition[]): void {
+function verifyFts(db: SqliteConnection, declared: FtsDefinition[]): void {
 	verifyFtsTriggers(
-		db.prepare<[], { name: string; sql: string }>(TRIGGERS_SQL).all(),
+		db.prepare<{ name: string; sql: string }>(TRIGGERS_SQL).all(),
 		declared,
 	);
 	for (const check of ftsIntegrityChecks(declared)) db.prepare(check).run();
@@ -276,9 +274,8 @@ function verifyFts(db: Database.Database, declared: FtsDefinition[]): void {
 
 export function applyFtsLocal(file: string, declared: FtsDefinition[]): void {
 	assertUnique(declared);
-	const db = openSqlite(file);
+	const db = new SqliteConnection(file);
 	try {
-		db.pragma(BUSY_TIMEOUT);
 		db.transaction(() => {
 			const state = readFtsState(db, declared);
 			refuseCollisions(file, state.collisions);

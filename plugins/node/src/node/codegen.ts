@@ -9,6 +9,7 @@ import {
 } from "@slotform/cli/ast";
 import type { BootEntry, CodegenServerPayload } from "../types.ts";
 
+const SERVER_MODULE = "@slotform/node/server";
 const SERVICES_BARREL = "src/server/services/index.ts";
 
 function fromEntry(path: string): string {
@@ -64,10 +65,98 @@ function copiedUrl(
 	};
 }
 
+function byName<T>(record: Record<string, T>): Array<[string, T]> {
+	return Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1));
+}
+
+function strings(values: readonly string[]): TsExpression {
+	return {
+		kind: "array",
+		items: values.map((value) => ({ kind: "string", value })),
+	};
+}
+
+function serveHttp(
+	http: NonNullable<CodegenServerPayload["http"]>,
+	bundle: boolean,
+): TsExpression {
+	const properties: Array<{ key: string; value: TsExpression }> = [
+		{ key: "port", value: { kind: "number", value: http.port } },
+	];
+	if (http.host !== null) {
+		properties.push({
+			key: "host",
+			value: { kind: "string", value: http.host },
+		});
+	}
+	properties.push({ key: "origins", value: strings(http.origins) });
+	const listeners = byName(http.listeners);
+	if (listeners.length > 0) {
+		properties.push({
+			key: "listeners",
+			value: {
+				kind: "object",
+				properties: listeners.map(([name, { port, host, originVar }]) => ({
+					key: name,
+					value: {
+						kind: "object",
+						properties: [
+							{ key: "port", value: { kind: "number", value: port } },
+							...(host === undefined
+								? []
+								: [
+										{
+											key: "host",
+											value: { kind: "string" as const, value: host },
+										},
+									]),
+							{ key: "originVar", value: { kind: "string", value: originVar } },
+						],
+					},
+				})),
+			},
+		});
+	}
+	properties.push(
+		{ key: "maxBody", value: { kind: "number", value: http.body } },
+		{ key: "streamed", value: strings(http.streamed) },
+		{ key: "maxFrame", value: { kind: "number", value: http.frame } },
+	);
+	if (http.workerPaths.length > 0) {
+		properties.push({ key: "workerPaths", value: strings(http.workerPaths) });
+	}
+	if (http.staticRoot !== null) {
+		properties.push({
+			key: "staticRoot",
+			value: bundle
+				? moduleUrl(posix.relative(bundleDir(http.staticRoot), http.staticRoot))
+				: { kind: "string", value: http.staticRoot },
+		});
+		const headers = byName(http.clientHeaders);
+		if (headers.length > 0) {
+			properties.push({
+				key: "clientHeaders",
+				value: {
+					kind: "object",
+					properties: headers.map(([name, value]) => ({
+						key: name,
+						value: { kind: "string", value },
+					})),
+				},
+			});
+		}
+	}
+	return {
+		kind: "call",
+		callee: { kind: "identifier", name: "serveHttp" },
+		args: [{ kind: "object", properties }],
+	};
+}
+
 export function aggregateServer(payload: CodegenServerPayload): string {
 	const { bundle, boot } = payload;
 	const imports: TsImportSpec[] = [
-		{ source: "@slotform/node/server", named: ["runNodeServer"] },
+		{ source: SERVER_MODULE, named: ["runNodeServer"] },
 	];
 	for (const entry of boot) imports.push(...(entry.imports ?? []));
 	for (const entry of payload.services) {
@@ -75,7 +164,6 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 	}
 
 	const properties: Array<{ key: string; value: TsExpression }> = [
-		{ key: "port", value: { kind: "number", value: payload.port } },
 		{
 			key: "env",
 			value: {
@@ -85,74 +173,14 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 			},
 		},
 	];
-	if (payload.host !== null) {
-		properties.push({
-			key: "host",
-			value: { kind: "string", value: payload.host },
-		});
+	if (payload.http !== null) {
+		imports.push({ source: SERVER_MODULE, named: ["serveHttp"] });
+		properties.push({ key: "http", value: serveHttp(payload.http, bundle) });
 	}
 	properties.push({
-		key: "origins",
-		value: {
-			kind: "array",
-			items: payload.origins.map((o) => ({ kind: "string", value: o })),
-		},
+		key: "drainMs",
+		value: { kind: "number", value: payload.drain },
 	});
-	const listeners = Object.entries(payload.listeners).sort(([a], [b]) =>
-		a < b ? -1 : 1,
-	);
-	if (listeners.length > 0) {
-		properties.push({
-			key: "listeners",
-			value: {
-				kind: "object",
-				properties: listeners.map(([name, listener]) => {
-					return {
-						key: name,
-						value: {
-							kind: "object",
-							properties: [
-								{
-									key: "port",
-									value: { kind: "number", value: listener.port },
-								},
-								...(listener.host === undefined
-									? []
-									: [
-											{
-												key: "host",
-												value: {
-													kind: "string" as const,
-													value: listener.host,
-												},
-											},
-										]),
-								{
-									key: "originVar",
-									value: { kind: "string", value: listener.originVar },
-								},
-							],
-						},
-					};
-				}),
-			},
-		});
-	}
-	properties.push(
-		{ key: "maxBody", value: { kind: "number", value: payload.bounds.body } },
-		{
-			key: "streamed",
-			value: {
-				kind: "array",
-				items: payload.bounds.streamed.map((path) => ({
-					kind: "string",
-					value: path,
-				})),
-			},
-		},
-		{ key: "maxFrame", value: { kind: "number", value: payload.bounds.frame } },
-		{ key: "drainMs", value: { kind: "number", value: payload.bounds.drain } },
-	);
 	if (bundle) {
 		properties.push({
 			key: "modules",
@@ -187,44 +215,6 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 					: { kind: "null" },
 			},
 		);
-	}
-	if (payload.hasWorker) {
-		properties.push({
-			key: "workerPaths",
-			value: {
-				kind: "array",
-				items: payload.workerPaths.map((p) => ({
-					kind: "string",
-					value: p,
-				})),
-			},
-		});
-	}
-	properties.push({
-		key: bundle ? "staticDir" : "staticRoot",
-		value:
-			payload.staticRoot === null
-				? { kind: "null" }
-				: bundle
-					? moduleUrl(
-							posix.relative(bundleDir(payload.staticRoot), payload.staticRoot),
-						)
-					: { kind: "string", value: payload.staticRoot },
-	});
-	const headers = Object.entries(payload.clientHeaders).sort(([a], [b]) =>
-		a < b ? -1 : 1,
-	);
-	if (payload.staticRoot !== null && headers.length > 0) {
-		properties.push({
-			key: "clientHeaders",
-			value: {
-				kind: "object",
-				properties: headers.map(([name, value]) => ({
-					key: name,
-					value: { kind: "string", value },
-				})),
-			},
-		});
 	}
 	if (!bundle) {
 		properties.push({

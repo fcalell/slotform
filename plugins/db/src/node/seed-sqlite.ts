@@ -1,10 +1,9 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type Database from "better-sqlite3";
 import { getTableName } from "drizzle-orm";
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
-import { BUSY_TIMEOUT, FOREIGN_KEYS } from "../sqlite/pragmas.ts";
+import { SqliteConnection } from "../sqlite/connection.ts";
 import type { D1Settings, SqliteFamily } from "../types.ts";
 import { d1All, d1Transaction, type LocalD1, withLocalD1 } from "./local-d1.ts";
 import { sqliteFile } from "./push.ts";
@@ -21,7 +20,6 @@ import {
 	seedPlan,
 	type TableSeedSpec,
 } from "./seed.ts";
-import { openSqlite } from "./sqlite.ts";
 import { executeSqlFile, queryD1 } from "./wrangler.ts";
 
 function literal(value: SqlPrimitive): string {
@@ -97,8 +95,8 @@ export type SeedStore =
 	| { kind: "local" }
 	| { kind: "remote"; environment: string | null };
 
-function sqliteQuery(db: Database.Database): Query {
-	return async (sql) => db.prepare<[], Record<string, unknown>>(sql).all();
+function sqliteQuery(db: SqliteConnection): Query {
+	return async (sql) => db.prepare<Record<string, unknown>>(sql).all();
 }
 
 const d1Query =
@@ -126,7 +124,7 @@ async function readStore(
 		);
 		if (!existsSync(file))
 			return specs.map(() => ({ deletes: 0, effects: [] }));
-		const db = openSqlite(file, { readonly: true });
+		const db = new SqliteConnection(file, { readOnly: true });
 		try {
 			return await pruneEffects(sqliteQuery(db), specs, SQLITE_SEED);
 		} finally {
@@ -175,7 +173,7 @@ export async function executeSeed(
 ): Promise<void> {
 	if (plan.statements.length === 0) return;
 	if (options.dialect === "sqlite") {
-		const db = openSqlite(
+		const db = new SqliteConnection(
 			sqliteFile(
 				cwd,
 				options,
@@ -184,8 +182,6 @@ export async function executeSeed(
 			),
 		);
 		try {
-			db.pragma(BUSY_TIMEOUT);
-			db.pragma(FOREIGN_KEYS);
 			db.exec("BEGIN IMMEDIATE");
 			try {
 				await requireUnchanged(sqliteQuery(db), plan, SQLITE_SEED);

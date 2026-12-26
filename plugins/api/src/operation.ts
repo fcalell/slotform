@@ -13,14 +13,20 @@ export type Lifetime = "retained" | "observed";
 /** A query's declared lifetime: a `Lifetime`, or `{ maxAge }`, which is `observed` and never drawn once older than `maxAge` milliseconds from its fetch, whether or not a refresh answered. */
 export type DeclaredLifetime = Lifetime | { readonly maxAge: number };
 
-/** The adapters an operation can be exposed through: the generated client (and the CLI, which calls the same endpoint) and MCP. */
-export type Adapter = "client" | "mcp";
+/** The adapters an operation can be exposed through, each with the type of its options: the generated client (and the CLI, which calls the same endpoint) and MCP. A plugin that lets another program call operations adds its own: `declare module "@slotform/api/operation" { interface Adapters { queue: { title: string } } }`. Options are plain JSON, and only that adapter and the app's policy read them. */
+export interface Adapters {
+	client: true;
+	mcp: true;
+}
+
+/** The name of an adapter. `direct` is never one: it is the server's own code. */
+export type Adapter = Exclude<keyof Adapters, "direct">;
 
 /** The path a call arrived by: an exposed adapter, or a direct call in the server's own code. */
 export type Via = Adapter | "direct";
 
-/** The adapters an operation is exposed through. An operation with none is internal: only direct calls reach it. */
-export type Exposure = Readonly<Partial<Record<Adapter, true>>>;
+/** The adapters an operation is exposed through, with the options each one reads. An operation with none is internal: only direct calls reach it. */
+export type Exposure = { readonly [A in Adapter]?: Adapters[A] };
 
 /** Why an operation refused before applying anything: no caller, no such (exposed and discoverable) operation, a missing or invisible subject, a caller without the right, invalid input, a submission made against an older contract or a page continuing past a row the list no longer holds (`stale`), a record or a reviewed selection that changed since the caller read it (`conflict`), a rate limit, or the application's own refusal. */
 export type RefusalReason =
@@ -125,7 +131,7 @@ export interface OperationInfo {
 	readonly revision: string | null;
 }
 
-/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema (a stream's result is one chunk), kind, scope key, paging, whether a query streams and can resume, repeatability, the resources a query reads and a mutation writes and the records it names of them, the mutation a selection read counts the members of, a query's lifetime and the age past which an observed answer is dropped, exposure, and the revision a submission must match, which covers what a call depends on: the input, result, decision, scope and what a write changes. Holds no handler, credential or grant. */
+/** One exposed operation as a client or an agent reads it: input, result and decision as JSON Schema (a stream's result is one chunk), kind, scope key, paging, whether a query streams and can resume, repeatability, the resources a query reads and a mutation writes and the records it names of them, the mutation a selection read counts the members of, a query's lifetime and the age past which an observed answer is dropped, exposure, and the revision a submission must match, which covers what a call depends on: the input, result, decision, scope and what a write changes, never its exposure. Holds no handler, credential or grant. */
 export interface OperationDescriptor {
 	readonly kind: OperationKind;
 	readonly summary: string | null;
@@ -151,6 +157,11 @@ export interface OperationDescriptor {
 	/** The input field that carries the revision of the target the caller read: the mutation writes only while the target still has it, and refuses as `conflict` otherwise. Null when the mutation declares none. */
 	readonly revisionField: string | null;
 }
+
+/** The descriptor of an operation exposed to the adapter `A`, as that adapter reads it: `expose` holds its own options and names no other adapter. */
+export type ExposedDescriptor<A extends Adapter> = OperationDescriptor & {
+	readonly expose: { readonly [K in A]: Adapters[K] };
+};
 
 /** The application's decision, applied by every adapter and by direct calls before any operation runs or discloses: `discover` hides an operation from a caller (a hidden operation refuses as unknown, even called by name), `authorize` refuses a validated call or, for a mutation, returns `decide(value)` to answer the policy's own next step (an approval to ask for) instead of running it, `project` narrows a result to what the caller may see before the result schema validates it. `decision` is the schema of that next step: every mutation's description carries it. */
 export interface OperationPolicy<C = Record<string, unknown>, D = unknown> {

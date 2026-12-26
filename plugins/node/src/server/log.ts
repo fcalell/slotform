@@ -3,4 +3,9 @@ export interface ServiceLogger {
 	error(message: string): void;
 }
 
-export const READY_LINE = "slotform node: listening on";
+export const consoleLog: ServiceLogger = {
+	info: (message) => console.log(message),
+	error: (message) => console.error(message),
+};
+
+export const READY_LINE = "slotform node: ready";

@@ -24,6 +24,7 @@ One meaning per word that Slotform uses in its own way.
 - **operation**: one business result, defined once and called the same way from everywhere. Avoid: procedure, endpoint.
 - **query**: an operation that only reads. Avoid: read, for the operation.
 - **mutation**: an operation that changes state, starts work, issues a credential or records evidence.
+- **adapter**: a way operations are reached from outside, such as the client or MCP. An operation is exposed to each one by name, and a plugin can add its own.
 - **outcome**: what an operation answers: done, decision, refused, failed, applied or unknown.
 - **refusal**: a rejection the server worded for the viewer.
 - **entity**: a named piece of state that operations declare they read or write.

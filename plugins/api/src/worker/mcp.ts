@@ -138,7 +138,7 @@ interface CallExtra {
 
 type Sdk = typeof import("@modelcontextprotocol/server");
 
-export interface McpEndpoint {
+interface McpTransport {
 	fetch(
 		request: Request,
 		options: { parsedBody: unknown; authInfo: AuthInfo },
@@ -146,11 +146,35 @@ export interface McpEndpoint {
 	readBody(request: Request): Promise<string | null>;
 }
 
+export interface McpEndpoint {
+	readonly name: string;
+	/** Serves one MCP request to a caller already established: the operations run with `credential` in the context `base` the worker built for this request. */
+	serve(
+		request: Request,
+		caller: McpCaller & { base: Record<string, unknown>; env: unknown },
+	): Promise<Response>;
+	/** Answers `POST /mcp` to a caller its device key or OAuth grant establishes. */
+	route(c: Context, ctx: Record<string, unknown>): Promise<Response>;
+}
+
 export function createMcpEndpoint(options: {
 	executor: Executor;
 	instructions: string;
 	name: string;
 }): McpEndpoint {
+	const transport = createTransport(options);
+	return {
+		name: options.name,
+		serve: (request, caller) => serveMcp(transport, request, caller),
+		route: (c, ctx) => routeMcp(transport, c, ctx),
+	};
+}
+
+function createTransport(options: {
+	executor: Executor;
+	instructions: string;
+	name: string;
+}): McpTransport {
 	const { executor } = options;
 	const tools = buildMcpTools(executor);
 	const toolOf = (name: string): Tool | undefined => {
@@ -272,13 +296,12 @@ interface McpCaller {
 	tenancy?: unknown;
 }
 
-/** Serves one MCP request to a caller already established: the operations run with `credential` in the context `base` the worker built for this request. */
-export async function serveMcp(
-	endpoint: McpEndpoint,
+async function serveMcp(
+	transport: McpTransport,
 	request: Request,
 	caller: McpCaller & { base: Record<string, unknown>; env: unknown },
 ): Promise<Response> {
-	const text = await endpoint.readBody(request);
+	const text = await transport.readBody(request);
 	if (text === null) {
 		return jsonRpcError(-32000, "Request body too large", 413);
 	}
@@ -325,7 +348,7 @@ export async function serveMcp(
 			organizationId: stringOf(session?.activeOrganizationId),
 		} satisfies CallExtra,
 	};
-	return endpoint.fetch(
+	return transport.fetch(
 		new Request(request.url, {
 			method: request.method,
 			headers: request.headers,
@@ -388,28 +411,27 @@ async function grantCaller(
 	};
 }
 
-export function createMcpRoute(endpoint: McpEndpoint) {
-	return async (
-		c: Context,
-		ctx: Record<string, unknown>,
-	): Promise<Response> => {
-		if (isForbiddenOrigin(c)) {
-			return c.json({ code: "FORBIDDEN" }, 403);
-		}
-		const request = c.req.raw;
-		const credential = ctx.credential as Credential;
-		const oauth = ctx.oauth as OAuthVerifier | undefined;
-		const caller =
-			credential.kind === "device"
-				? await deviceCaller(credential, request.headers, ctx)
-				: oauth
-					? await grantCaller(oauth, request, ctx.env)
-					: unauthorized();
-		if (caller instanceof Response) {
-			return caller.status === 401 && (await ipLimited(c, ctx))
-				? tooMany()
-				: caller;
-		}
-		return serveMcp(endpoint, request, { ...caller, base: ctx, env: ctx.env });
-	};
+async function routeMcp(
+	transport: McpTransport,
+	c: Context,
+	ctx: Record<string, unknown>,
+): Promise<Response> {
+	if (isForbiddenOrigin(c)) {
+		return c.json({ code: "FORBIDDEN" }, 403);
+	}
+	const request = c.req.raw;
+	const credential = ctx.credential as Credential;
+	const oauth = ctx.oauth as OAuthVerifier | undefined;
+	const caller =
+		credential.kind === "device"
+			? await deviceCaller(credential, request.headers, ctx)
+			: oauth
+				? await grantCaller(oauth, request, ctx.env)
+				: unauthorized();
+	if (caller instanceof Response) {
+		return caller.status === 401 && (await ipLimited(c, ctx))
+			? tooMany()
+			: caller;
+	}
+	return serveMcp(transport, request, { ...caller, base: ctx, env: ctx.env });
 }

@@ -6,6 +6,7 @@ import {
 	type Adapter,
 	committed,
 	decide,
+	type ExposedDescriptor,
 	type Issue,
 	isCommitted,
 	isDecision,
@@ -228,7 +229,7 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 }
 
 function exposedTo(definition: OperationDefinition, via: Via): boolean {
-	return via === "direct" || definition.expose[via as Adapter] === true;
+	return via === "direct" || definition.expose[via] !== undefined;
 }
 
 /** How one call reaches the executor: the adapter's context (the verified caller and the app's services), the path it came by, the contract revision it was made against (a direct call that names none is made against the one it enters at) and for a submission its identity. */
@@ -243,19 +244,25 @@ export interface CallRequest {
 	readonly resume?: StreamPosition | null;
 }
 
+/** An operation a caller may discover, as the adapter it asked through reads it. */
+export interface Discovered {
+	name: string;
+	descriptor: OperationDescriptor;
+}
+
 export interface Executor {
 	readonly catalog: Catalog;
 	/** The definition `name` names now: a route's, or one the app provides at run time; null when neither serves it. */
 	definition(name: string): OperationDefinition | null;
 	/** The description of `name` this executor serves, with the policy's decision; null when it has none. */
 	describe(name: string): OperationDescriptor | null;
-	/** The operations exposed to the client, by dotted name, as `slotform generate` writes them. */
-	client(): Record<string, OperationDescriptor>;
+	/** Every operation exposed through `via`, by dotted name, as `via` reads it, whoever may discover it. */
+	exposed<A extends Adapter>(via: A): Record<string, ExposedDescriptor<A>>;
 	/** The operations exposed through `via` that the caller in `context` may discover, with their descriptions. */
 	discover(
 		context: Record<string, unknown>,
 		via: Adapter,
-	): Promise<Array<{ name: string; descriptor: OperationDescriptor }>>;
+	): Promise<Discovered[]>;
 	/** Runs one call through exposure, discovery, the caller's steps, revision, input validation, the subject's steps, authorization, the handler, projection and result validation. A stream's call collects its chunks into one result. Never throws. */
 	execute(name: string, input: unknown, request: CallRequest): Promise<Outcome>;
 	/** Runs one stream through the same pipeline: `opened` once every check before the handler passed, then its chunks in order, each projected and validated as a result is, then `ended`. A refusal, a failure or `unresumable` ends it instead; the request's signal ends it with no last frame. Never throws. */
@@ -303,6 +310,17 @@ export function createExecutor(
 	): OperationDescriptor | null => {
 		const description = describing(definition);
 		return description instanceof Error ? null : description;
+	};
+	const readBy = <A extends Adapter>(
+		via: A,
+		definition: OperationDefinition,
+	): ExposedDescriptor<A> | null => {
+		const options = definition.expose[via];
+		const descriptor = options === undefined ? null : described(definition);
+		return (
+			descriptor &&
+			({ ...descriptor, expose: { [via]: options } } as ExposedDescriptor<A>)
+		);
 	};
 	const undescribed = (definition: OperationDefinition): string[] => {
 		const description = describing(definition);
@@ -770,17 +788,15 @@ export function createExecutor(
 		catalog,
 		definition: (name) => definitionNamed(name) ?? null,
 		describe,
-		client: () =>
+		exposed: (via) =>
 			Object.fromEntries(
-				[...catalog].flatMap(([name, definition]) => {
-					const descriptor =
-						definition.expose.client === true ? described(definition) : null;
+				everyDefinition().flatMap(([name, definition]) => {
+					const descriptor = readBy(via, definition);
 					return descriptor ? [[name, descriptor]] : [];
 				}),
 			),
 		async discover(context, via) {
-			const found: Array<{ name: string; descriptor: OperationDescriptor }> =
-				[];
+			const found: Discovered[] = [];
 			const identified = new Map<Step, Promise<Record<string, unknown>>>();
 			const identify = (step: Step) => {
 				let known = identified.get(step);
@@ -802,7 +818,7 @@ export function createExecutor(
 				} catch {
 					continue;
 				}
-				const descriptor = described(definition);
+				const descriptor = readBy(via, definition);
 				if (descriptor) found.push({ name, descriptor });
 			}
 			return found;

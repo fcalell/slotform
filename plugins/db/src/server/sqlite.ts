@@ -1,9 +1,12 @@
 import { fileURLToPath } from "node:url";
 import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { defineService } from "@slotform/node/server";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { readOnly, WRITES } from "../read-only.ts";
-import { closeClients, createClient } from "../sqlite/client.ts";
+import {
+	closeClients,
+	createClient,
+	type SqliteDatabase,
+} from "../sqlite/client.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
 
 const REFUSED = [...WRITES, "run", "transaction"];
@@ -13,7 +16,7 @@ export default function dbRuntime<
 >(options: {
 	fileVar: string;
 	schema?: TSchema;
-}): RuntimePlugin<"db", object, { db: BetterSQLite3Database<TSchema> }> {
+}): RuntimePlugin<"db", object, { db: SqliteDatabase<TSchema> }> {
 	const schema = (options.schema ?? {}) as TSchema;
 	const file = (env: unknown): string => {
 		const value = (env as Record<string, unknown>)[options.fileVar];
