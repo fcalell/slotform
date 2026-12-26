@@ -131,7 +131,9 @@ export function TextButton({ pressed, first, ...act }: TextButtonProps) {
 			className={`flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 font-semibold text-small transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:h-9 ${first ? "-mx-3 justify-self-start" : "-mr-3"} ${pressed ? "bg-surface text-ink" : "text-ink-2"}`}
 		>
 			{act.icon && <Icon name={act.icon} />}
-			{act.label}
+			<span className={act.icon ? "@max-[339px]/head:sr-only" : undefined}>
+				{act.label}
+			</span>
 		</Press>
 	);
 }
