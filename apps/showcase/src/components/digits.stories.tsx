@@ -11,3 +11,15 @@ export const Usual = () => (
 		<Digits code="48 27" />
 	</Sheet>
 );
+
+export const WithAddress = () => (
+	<Sheet>
+		<Digits line="stead.home.example" code="7KQ2 M9RA" />
+	</Sheet>
+);
+
+export const NoLongerWorks = () => (
+	<Sheet>
+		<Digits line="stead.home.example" code="7KQ2 M9RA" old />
+	</Sheet>
+);
