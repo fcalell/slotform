@@ -1,16 +1,14 @@
 import { createContext, createElement, type ReactNode, use } from "react";
-import { CallerGone, type Issue, Unreached, Withdrawn } from "../acts.ts";
-import type { Can, Mutation, ProcedureSchema } from "../form.ts";
+import { CallerGone, Unreached, Withdrawn } from "../acts.ts";
+import type { Mutation } from "../form.ts";
 import {
 	type More,
 	type Observed,
 	type Query,
 	queryOf,
 	type ReadAnswer,
-	type Selection,
 	type WindowState,
 } from "../read.ts";
-import { SecretSpent } from "../secret.ts";
 import type { Caller } from "../task.ts";
 
 /** How a hook's sends are followed: `key` names whose send `sent` reads, so a send under another key leaves it idle; `urgent` sends ahead of the writes still waiting their turn, for a mutation that stops or cancels one. */
@@ -24,7 +22,7 @@ export type Sending<I, O> = ((input: I) => Promise<O>) & {
 	readonly sent: Query<O>;
 };
 
-/** What a command stands for once its scope and input are resolved: what a confirmation reviews and a queued write is checked against. */
+/** What a command stands for once its scope and input are resolved: what a queued write is checked against. */
 export interface Review {
 	readonly operation: string;
 	/** The revision of the operation's contract. */
@@ -53,8 +51,6 @@ export interface Submitting {
 
 /** What a host says of the call it makes. */
 export interface Acted {
-	/** A decision was taken for it, so a mutation it sends throws: the decision reviewed no write. */
-	confirmed?: boolean;
 	/** Hears that a write it sends is held. */
 	held?: Submitting["held"];
 }
@@ -114,36 +110,18 @@ export interface ReadPort {
 		input: unknown,
 		how?: Submitting,
 	) => Promise<unknown>;
-	/** Sends the mutation and answers its send as a read, for the sheet a press opens over it. */
-	start: (
-		mutation: Mutation,
-		input: unknown,
-		how?: Submitting,
-	) => Query<unknown>;
-	/** The submission a rejection belongs to. */
-	submissionOf: (error: unknown) => string | undefined;
 	/** Asks what became of the submission whose outcome is unknown, without sending it again: rejects with what the evidence proves, or with the same unknown outcome. Undefined where the app answers no status. */
 	check: (error: unknown) => (() => Promise<never>) | undefined;
 	/** What an act's rejection proves, when an operation answered it: `failed` covers a send that never left; undefined is a local callback's own error. */
 	outcome: (error: unknown) => ActOutcome | undefined;
 	/** Calls an act's `onAct` and returns what it returns; in dev, names a mutation the call started and returned no promise for. */
 	act: (onAct: () => unknown, how?: Acted) => unknown;
-	/** The binding's own context around a tree drawn outside its provider (a native sheet's portal). */
-	carry: (children: ReactNode) => ReactNode;
 	/** The sentence a failed act's rejection reads as when the server worded it for the viewer; undefined for every other failure. */
 	refusal: (error: unknown) => string | undefined;
 	/** Whether a failed act is worth running again as it stands. */
 	retries: (error: unknown) => boolean;
 	/** Whether an act's `onAct` is worth running again as it stands: the one mutation it sent as it was called did not run. */
 	repeats: (error: unknown) => boolean;
-	/** What the procedure's input schema refused in a rejection, each issue with the path of its value; none for any other failure. */
-	issues: (error: unknown) => readonly Issue[];
-	/** The procedure's entry in the generated schema by its dotted path, or undefined before the first `slotform generate`. */
-	schemaOf: (path: string) => ProcedureSchema | undefined;
-	/** Whether the caller may do the action on the subject in the organization (none answers no), as a selection that paints while the caller's rules load. */
-	may: (organizationId: string | undefined, can: Can) => Selection<boolean>;
-	/** Starts the reads a route file's `preload` export names, given the route's params; a route file with none starts nothing. */
-	warm: (route: object, params: object) => void;
 }
 
 function unboundError(what: string): Error {
@@ -157,8 +135,7 @@ export function neverSent(error: unknown): boolean {
 	return (
 		error instanceof Unreached ||
 		error instanceof Withdrawn ||
-		error instanceof CallerGone ||
-		error instanceof SecretSpent
+		error instanceof CallerGone
 	);
 }
 
@@ -201,19 +178,12 @@ const UNBOUND: ReadPort = {
 		return first ? unbound(`The read ${first.key}`) : Promise.resolve();
 	},
 	send: () => Promise.reject(unboundError("An act's send")),
-	start: () => unbound("An act's send"),
-	submissionOf: () => undefined,
 	check: () => undefined,
 	outcome: (error) => (neverSent(error) ? "failed" : undefined),
 	act: (onAct) => onAct(),
-	carry: (children) => children,
 	refusal: () => undefined,
 	retries: () => false,
 	repeats: () => false,
-	issues: () => [],
-	schemaOf: (path) => unbound(`The schema of ${path}`),
-	may: (_organizationId, can) => unbound(`The ability to ${can.join(" ")}`),
-	warm: () => {},
 };
 
 const ReadPortContext = createContext<ReadPort>(UNBOUND);

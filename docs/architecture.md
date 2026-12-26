@@ -43,7 +43,7 @@ The boundaries and trade-offs that are hard to see in the source.
 ## Interface
 
 - **An act is a descriptor and a component draws it.** A row, a menu and a button take the same act, so its host can place it, fold it and say its outcome.
-- **An act's attempt belongs to its host, under the act's key.** Pending work, an open confirmation and a failure survive reordering and folding into a menu.
-- **A sheet lives at the root, away from the act that opened it.** It reads its own data. Props captured at the press would go stale.
+- **An act's attempt belongs to its host, under the act's key.** Pending work and a failure survive reordering and folding into a menu.
+- **An act asks nothing.** The app draws what has to be asked as a component, which reads its own data, and the act in it runs when it is pressed.
 - **A selection can stand for a query, not only the rows on screen.** The server counts its members, and the act is refused when they are no longer the ones reviewed.
 - **No whole-view transitions.** They block input while a snapshot animates.

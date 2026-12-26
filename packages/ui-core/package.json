@@ -77,14 +77,6 @@
 			"types": "./dist/acts.d.ts",
 			"default": "./dist/acts.js"
 		},
-		"./sheets": {
-			"types": "./dist/sheets.d.ts",
-			"default": "./dist/sheets.js"
-		},
-		"./secret": {
-			"types": "./dist/secret.d.ts",
-			"default": "./dist/secret.js"
-		},
 		"./task": {
 			"types": "./dist/task.d.ts",
 			"default": "./dist/task.js"
@@ -124,14 +116,6 @@
 		"./react/clock": {
 			"types": "./dist/react/clock.d.ts",
 			"default": "./dist/react/clock.js"
-		},
-		"./react/confirm": {
-			"types": "./dist/react/confirm.d.ts",
-			"default": "./dist/react/confirm.js"
-		},
-		"./react/sheets": {
-			"types": "./dist/react/sheets.d.ts",
-			"default": "./dist/react/sheets.js"
 		},
 		"./drag": {
 			"types": "./dist/drag.d.ts",

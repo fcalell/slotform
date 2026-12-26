@@ -52,7 +52,7 @@ One meaning per word that Slotform uses in its own way.
 - **act**: an action given as data, which its host draws and runs. Avoid: button.
 - **attempt**: one run of an act, until its outcome is known.
 - **submission**: one deliberate send of a mutation. Pressing again is another.
-- **task**: what an open form or sheet is about: its caller, scope, operation, subject and purpose.
+- **task**: what a person's unfinished edits are about: its caller, scope, operation, subject and purpose.
 - **generation**: one uninterrupted hold of authority by a caller. Losing it, or signing in again, starts another.
 
 ## Checks

@@ -23,7 +23,6 @@ import {
 	type Selection,
 } from "@slotform/ui-core/read";
 import { mergeScope, type ScopeIds } from "@slotform/ui-core/scope";
-import { revealSecrets } from "@slotform/ui-core/secret";
 import {
 	hashKey,
 	type Mutation as Kept,
@@ -366,11 +365,10 @@ export function createCommands(
 				input = inScope(mutation, await how.prepare(input));
 				current();
 			}
-			const revealed = revealSecrets(input);
 			let revision: string | undefined;
 			sent = true;
 			const output = await Promise.race([
-				call(revealed, {
+				call(input, {
 					submission,
 					revised: (made) => {
 						revision = made;

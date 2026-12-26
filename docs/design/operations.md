@@ -29,4 +29,4 @@ Reversible controls show the new value at once, and Slotform reconciles or rolls
 
 ## Forms
 
-Controls and result displays derive from the contract. The application supplies meaning: labels, choices, grouping. Changing a choice clears or rechecks the choices that depend on it before anything is sent.
+The application supplies the controls, with their labels, choices and grouping. The contract decides what is taken. Changing a choice clears or rechecks the choices that depend on it before anything is sent.

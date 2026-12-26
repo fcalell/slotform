@@ -1,8 +1,8 @@
 import type { Peaks } from "./descriptors.ts";
 
-export const SEEK = { step: 5, fine: 1, page: 30 } as const;
+const SEEK = { step: 5, fine: 1, page: 30 } as const;
 
-export interface Columns {
+interface Columns {
 	low: Float32Array;
 	high: Float32Array;
 }
@@ -31,7 +31,7 @@ export function columns(peaks: Peaks, count: number): Columns {
 	return { low, high };
 }
 
-export function clamp(value: number, min: number, max: number): number {
+function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
 }
 

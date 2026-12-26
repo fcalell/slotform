@@ -696,7 +696,7 @@ export function watchUnheld(cache: QueryCache): () => void {
 		}
 		named.set(key, query.state.errorUpdatedAt);
 		console.error(
-			`The read ${key} failed and no frame holds it, so its failure draws nowhere. Give its Pane, Section, Sheet or Form \`read\`.`,
+			`The read ${key} failed and no frame holds it, so its failure draws nowhere. Read it with \`useQuery\` and draw its failure.`,
 		);
 	};
 	let stopped = false;

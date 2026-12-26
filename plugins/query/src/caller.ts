@@ -1,9 +1,7 @@
 import type { Refusal } from "@slotform/api/operation";
 import type { ScopeOfCall } from "@slotform/api/query-invalidation";
 import { CallerGone } from "@slotform/ui-core/acts";
-import { withdrawConfirmations } from "@slotform/ui-core/react/confirm";
 import type { Destination } from "@slotform/ui-core/react/task";
-import { dropSecrets } from "@slotform/ui-core/secret";
 import type { Caller } from "@slotform/ui-core/task";
 import {
 	type Query as CachedQuery,
@@ -137,9 +135,7 @@ export function createCallers(
 		base = crypto.randomUUID();
 		lostScopes.clear();
 		refusing.clear();
-		dropSecrets();
 		changed();
-		withdrawConfirmations();
 		for (const listener of changeListeners) listener(installation);
 		void client.cancelQueries(notSession);
 		drop();

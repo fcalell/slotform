@@ -1,5 +1,4 @@
-import { isPlain, stable } from "./plain.ts";
-import { createStore } from "./store.ts";
+import { isPlain } from "./plain.ts";
 import type { Words } from "./words.ts";
 
 /** A read's options as its binding made them: their key is the read's identity, the rest only the binding reads. */
@@ -18,27 +17,12 @@ export interface ReadAnswer {
 	data: unknown;
 }
 
-export type ReadResult = Omit<ReadAnswer, "data"> & {
-	hasNextPage?: boolean;
-	streamed?: boolean;
-	fetchingMore?: boolean;
-};
-
 export type ReadPhase = "idle" | "waiting" | "ready" | "failed" | "missing";
 
-export interface ReadState {
-	phase: ReadPhase;
-	busy: boolean;
-	stale: boolean;
-	more: boolean;
-	streaming: boolean;
-	paused: boolean;
-}
-
 export function readState(
-	r: ReadResult,
+	r: ReadAnswer,
 	isMissing: (error: unknown) => boolean,
-): ReadState {
+): { phase: ReadPhase; busy: boolean } {
 	const real =
 		r.status === "error"
 			? r.isRefetchError
@@ -48,130 +32,25 @@ export function readState(
 	else if (r.status === "error")
 		phase = isMissing(r.error) ? "missing" : "failed";
 	else phase = r.isEnabled ? "waiting" : "idle";
-	const fetching = r.fetchStatus === "fetching";
-	const streaming = real && fetching && r.streamed === true;
 	return {
 		phase,
 		busy:
-			fetching &&
-			!r.fetchingMore &&
-			phase !== "waiting" &&
-			phase !== "idle" &&
-			!streaming,
-		stale: real && r.status === "error",
-		more: real && r.hasNextPage === true,
-		streaming,
-		paused: r.fetchStatus === "paused",
+			r.fetchStatus === "fetching" && phase !== "waiting" && phase !== "idle",
 	};
-}
-
-export interface Held {
-	drawn?: Drawn<unknown> & { more?: boolean };
-	reads?: {
-		read: Query<unknown>;
-		result: ReadResult;
-		missing: (e: unknown) => boolean;
-		held: boolean;
-	}[];
-}
-
-export type FrameShape =
-	"ready" | "waiting" | "still" | "empty" | "failed" | "missing";
-
-export interface FrameState {
-	shape: FrameShape;
-	count: number | undefined;
-	busy: boolean;
-	stale: boolean;
-	paused: boolean;
-}
-
-export function frameOf(held: Held): FrameState {
-	const reads = held.reads ?? [];
-	const all = reads.map((r) => readState(r.result, r.missing));
-	const states = all.filter((_, i) => reads[i]?.held);
-	const busy = states.some((s) => s.busy);
-	const stale = states.some((s) => s.stale);
-	const paused = states.some((s) => s.paused);
-	const ended = all.map((s) => s.phase).find(isEnded);
-	if (ended) {
-		return {
-			shape: ended,
-			count: undefined,
-			busy,
-			stale,
-			paused,
-		};
-	}
-	if (!held.drawn) {
-		return { shape: "ready", count: undefined, busy, stale, paused };
-	}
-	if (held.drawn.painted) {
-		return {
-			shape: all.some((s) => s.phase === "idle" || s.paused)
-				? "still"
-				: "waiting",
-			count: undefined,
-			busy: false,
-			stale: false,
-			paused,
-		};
-	}
-	const v = held.drawn.value;
-	const more = held.drawn.more === true;
-	const length = Array.isArray(v) ? v.length : undefined;
-	return {
-		shape: (v == null || length === 0) && !more ? "empty" : "ready",
-		count: more ? undefined : length,
-		busy,
-		stale,
-		paused,
-	};
-}
-
-export type TurnForm =
-	"none" | "waiting" | "writing" | "written" | "stopped" | "failed";
-
-export function turnOf(held: Held): { form: TurnForm; value: unknown } {
-	const value = held.drawn?.painted ? undefined : held.drawn?.value;
-	const written = value != null && value !== "";
-	const root = held.reads?.[0];
-	const s = root && readState(root.result, root.missing);
-	const holds = root?.held ?? true;
-	if (s?.phase === "waiting") {
-		return { form: holds ? "waiting" : "none", value };
-	}
-	if (isEnded(s?.phase)) {
-		if (holds) return { form: written ? "stopped" : "failed", value };
-		return { form: written ? "written" : "none", value };
-	}
-	if (s?.stale && holds) {
-		return { form: written ? "stopped" : "failed", value };
-	}
-	if (!written) return { form: "none", value };
-	return { form: s?.streaming ? "writing" : "written", value };
-}
-
-/** The reads under a frame that failed, which its Retry asks again: a send that failed is no read, and is never among them. */
-export function failedReads(held: Held): readonly Query<unknown>[] {
-	return (held.reads ?? []).flatMap(({ read, result }) =>
-		result.status === "error" && read.kind !== "send" ? [read] : [],
-	);
 }
 
 export function endedReason(words: Words, phase?: string): string | undefined {
 	return isEnded(phase) ? endedSentence(words, phase) : undefined;
 }
 
-/** Whether a frame's `shape` or a selection's `phase` says its read ended: failed, or missing. */
+/** Whether a selection's `phase` says its read ended: failed, or missing. */
 export function isEnded<F extends string | undefined>(
 	shape: F,
 ): shape is F & ("failed" | "missing") {
 	return shape === "failed" || shape === "missing";
 }
 
-/** The sentence a failed or missing row says under its label. */
-export function endedSentence(words: Words, ended: "failed" | "missing") {
+function endedSentence(words: Words, ended: "failed" | "missing") {
 	return ended === "failed" ? words.readFailed : words.missing;
 }
 
@@ -196,8 +75,7 @@ export type FilterOf<I> = I extends object
 	? Omit<I, "cursor" | "offset" | "limit" | "sort">
 	: never;
 
-/** The order a read of a procedure that declares `sort` can be given: the columns it names and the read in that order. */
-export interface Sorting<T, Q> {
+interface Sorting<T, Q> {
 	readonly columns: readonly string[];
 	readonly by: (
 		sort: { column: string; direction: "asc" | "desc" } | undefined,
@@ -245,18 +123,13 @@ export interface WindowState {
 
 export type Datum<T> = T | Selection<T>;
 
-/** `T` whose props named `K` (on it, on each member of a list, and on the `options` of a group) may each be a selection. */
-export type Lifted<T, K extends string> = T extends readonly (infer E)[]
+type Lifted<T, K extends string> = T extends readonly (infer E)[]
 	? readonly Lifted<E, K>[]
 	: T extends (...args: never[]) => unknown
 		? T
 		: T extends object
 			? {
-					[P in keyof T]: P extends K
-						? T[P] | Selection<T[P]>
-						: P extends "options"
-							? Lifted<T[P], K>
-							: T[P];
+					[P in keyof T]: P extends K ? T[P] | Selection<T[P]> : T[P];
 				}
 			: T;
 
@@ -266,13 +139,12 @@ export type Fielded<T, K extends string> = Datum<T> | Lifted<T, K>;
 function walk(
 	value: unknown,
 	keys: readonly string[],
-	nesting: string | undefined,
 	take: (found: Selection<unknown>) => unknown,
 ): unknown {
 	if (Array.isArray(value)) {
 		let changed = false;
 		const out = value.map((one) => {
-			const next = walk(one, keys, nesting, take);
+			const next = walk(one, keys, take);
 			if (next !== one) changed = true;
 			return next;
 		});
@@ -282,12 +154,7 @@ function walk(
 	let out: Record<string, unknown> | undefined;
 	for (const key of Object.keys(value)) {
 		const field = value[key];
-		const next =
-			keys.includes(key) && isSelection(field)
-				? take(field)
-				: key === nesting && Array.isArray(field)
-					? walk(field, keys, nesting, take)
-					: field;
+		const next = keys.includes(key) && isSelection(field) ? take(field) : field;
 		if (next !== field) {
 			out ??= { ...value };
 			out[key] = next;
@@ -302,26 +169,23 @@ const lifts = new WeakMap<object, Map<string, unknown>>();
 export function lift<T, K extends string>(
 	value: Fielded<T, K>,
 	keys: readonly K[],
-	nesting?: string,
 ): Datum<T>;
 export function lift<T, K extends string>(
 	value: Fielded<T, K> | undefined,
 	keys: readonly K[],
-	nesting?: string,
 ): Datum<T> | undefined;
 export function lift<T, K extends string>(
 	value: Fielded<T, K> | undefined,
 	keys: readonly K[],
-	nesting?: string,
 ): Datum<T> | undefined {
 	if (typeof value !== "object" || value === null || isSelection(value)) {
 		return value as Datum<T> | undefined;
 	}
-	const id = `${keys.join(",")}/${nesting ?? ""}`;
+	const id = keys.join(",");
 	const held = lifts.get(value)?.get(id);
 	if (held !== undefined) return held as Datum<T>;
 	const found: Selection<unknown>[] = [];
-	walk(value, keys, nesting, (one) => {
+	walk(value, keys, (one) => {
 		found.push(one);
 		return one;
 	});
@@ -330,7 +194,7 @@ export function lift<T, K extends string>(
 			? value
 			: select(found, (...values) => {
 					let at = 0;
-					return walk(value, keys, nesting, () => values[at++]);
+					return walk(value, keys, () => values[at++]);
 				});
 	const cache = lifts.get(value) ?? new Map<string, unknown>();
 	cache.set(id, made);
@@ -338,26 +202,12 @@ export function lift<T, K extends string>(
 	return made as Datum<T>;
 }
 
-export type DrawnPhase = "waiting" | "still" | "failed" | "missing";
+type DrawnPhase = "waiting" | "still" | "failed" | "missing";
 export type Drawn<T> =
 	| { readonly painted: false; readonly value: T }
 	| { readonly painted: true; readonly phase: DrawnPhase };
 
-export function paints(drawn: Drawn<unknown>): boolean {
-	return (
-		drawn.painted && (drawn.phase === "waiting" || drawn.phase === "still")
-	);
-}
-
-export function shownText(
-	drawn: Drawn<string | undefined>,
-): { painted: true } | { painted: false; text: string } | undefined {
-	if (paints(drawn)) return { painted: true };
-	if (drawn.painted || !drawn.value) return undefined;
-	return { painted: false, text: drawn.value };
-}
-
-export function isSelection(v: unknown): v is Selection<unknown> {
+function isSelection(v: unknown): v is Selection<unknown> {
 	return typeof v === "object" && v !== null && SELECTION in v;
 }
 
@@ -381,7 +231,7 @@ function selection<T>(
 	} satisfies Partial<Selection<T>>);
 }
 
-export type Page = { data: unknown[]; nextCursor: string | null };
+type Page = { data: unknown[]; nextCursor: string | null };
 type Pages = { pages: readonly Page[] };
 
 const isWindowState = (data: unknown): data is WindowState =>
@@ -405,11 +255,6 @@ function flatten(data: unknown): unknown {
 }
 
 const pages = (kind: QueryKind) => kind === "pages" || kind === "window";
-
-/** Whether two queries are one: a selection over a query holds only while the read still answers it. */
-export function sameQuery(a: unknown, b: unknown): boolean {
-	return stable([a ?? null]) === stable([b ?? null]);
-}
 
 /** One selection over several: `fn` takes each one's value in order, once every one has it. */
 export function select<const S extends readonly Selection<unknown>[], R>(
@@ -436,10 +281,6 @@ export function select<const S extends readonly Selection<unknown>[], R>(
 		},
 	);
 }
-
-export type SortSchema = Readonly<
-	Record<string, { readonly input: object | null } | undefined>
->;
 
 /** How a component observes a read: it `draws` it (its failure stands in a frame that holds the read), it `holds` it (the frame its failure stands in), or neither (a hook that answers its own state); `silent` observes without redrawing. */
 export interface Observed {
@@ -513,78 +354,11 @@ export function planSelections(values: readonly unknown[]): {
 	};
 }
 
-export function isQuery(v: unknown): v is Query<unknown> {
-	return isSelection(v) && v[SELECTION].reads[0] === v;
-}
-
-export function planFrame<S>(
-	selection: Selection<unknown> | undefined,
-	derive: (held: Held) => S,
-	query: (read: Query<unknown>) => { fetchMore?: boolean } | undefined,
-	enclosing: Holds,
-): {
-	queries: Observed[];
-	held: Query<unknown> | undefined;
-	extra: readonly Query<unknown>[];
-	combine: (results: readonly ReadAnswer[]) => S;
-} {
-	const plan = planSelections(selection === undefined ? [] : [selection]);
-	const [held, ...extra] = plan.painted.filter((r) => !enclosing.has(r.key));
-	return {
-		queries: plan.queries("holds"),
-		held,
-		extra,
-		combine: (results) => {
-			const reads = plan.reads.flatMap((r, i) => {
-				const result = results[i];
-				if (!plan.painted.includes(r) || !result) return [];
-				const forward = r.kind === "pages" && query(r)?.fetchMore === true;
-				const nextFailed =
-					forward && result.status === "error" && result.isRefetchError;
-				return [
-					{
-						read: r,
-						result: {
-							...result,
-							...(nextFailed && {
-								status: "success" as const,
-								isRefetchError: false,
-								error: null,
-							}),
-							streamed: r.kind === "stream",
-							hasNextPage: pages(r.kind) && moreOf(result.data),
-							fetchingMore: forward && result.fetchStatus === "fetching",
-						},
-						missing: r.missing,
-						held: r === held,
-					},
-				];
-			});
-			return derive({
-				...(selection !== undefined && {
-					drawn: {
-						...(plan.draw(results)[0] as Drawn<unknown>),
-						more: plan.painted.some(
-							(r) =>
-								pages(r.kind) && moreOf(results[plan.reads.indexOf(r)]?.data),
-						),
-					},
-				}),
-				reads,
-			});
-		},
-	};
-}
-
 export function pagesOf(v: unknown): Query<unknown> | undefined {
 	if (!isSelection(v)) return undefined;
 	const reads = v[SELECTION].reads;
 	const only = reads.length === 1 ? reads[0] : undefined;
 	return only && pages(only.kind) ? only : undefined;
-}
-
-export function windowOf(v: unknown): Query<unknown> | undefined {
-	return isQuery(v) && v.kind === "window" ? v : undefined;
 }
 
 export function readsOf(v: unknown): readonly Query<unknown>[] {
@@ -598,66 +372,6 @@ export function readKey(v: unknown): string | undefined {
 }
 
 export const dev = () => process.env.NODE_ENV !== "production";
-
-export type Holds = ReadonlySet<string>;
-
-export const NO_HOLDS: Holds = new Set();
-
-const interned = new Map<string, Holds>();
-const INTERNED_MAX = 256;
-
-export function holdsOf(
-	enclosing: Holds,
-	held: Query<unknown> | undefined,
-): Holds {
-	if (!held) return enclosing;
-	const keys = [...enclosing, held.key];
-	const id = keys.join("|");
-	let holds = interned.get(id);
-	if (!holds) {
-		if (interned.size >= INTERNED_MAX) interned.clear();
-		holds = new Set(keys);
-		interned.set(id, holds);
-	}
-	return holds;
-}
-
-export interface Flags {
-	take: (hash: string, id: string) => () => void;
-	flags: (hash: string, id: string) => boolean;
-	subscribe: (listener: () => void) => () => void;
-}
-
-export function createFlags(): Flags {
-	const held = new Map<string, string[]>();
-	const takers = createStore(held);
-	return {
-		take: (hash, id) => {
-			const list = held.get(hash) ?? [];
-			list.push(id);
-			held.set(hash, list);
-			takers.emit();
-			return () => {
-				const left = (held.get(hash) ?? []).filter((taker) => taker !== id);
-				if (left.length === 0) held.delete(hash);
-				else held.set(hash, left);
-				takers.emit();
-			};
-		},
-		flags: (hash, id) => held.get(hash)?.[0] === id,
-		subscribe: takers.subscribe,
-	};
-}
-
-export function holdReads(reads: readonly Query<unknown>[]): void {
-	if (!dev()) return;
-	const keys = reads.map((r) => r.key);
-	for (const key of keys.slice(1)) {
-		console.error(
-			`A frame holds one read, and this one has a second: ${keys[0]} and ${key}. Give each read its own Pane, Section, Sheet or Form, or use \`or\` for a read that only names or orders.`,
-		);
-	}
-}
 
 export function queryOf<T, Q = unknown>(
 	options: ReadOptions,
@@ -691,22 +405,4 @@ export interface More {
 	fetching: boolean;
 	failed: boolean;
 	fetch: () => Promise<unknown>;
-}
-
-export function fetchesMore(more: More, wanted: boolean): boolean {
-	return wanted && more.next && !more.fetching && !more.failed;
-}
-
-/** A window read's rows as a view can mount them. */
-export interface WindowView {
-	/** The rows the filter matches: the scroller's length. */
-	total: number;
-	/** Rows per page. */
-	size: number;
-	/** `total` long, the rows loaded in their places and holes elsewhere (read them by index, or `forEach` to skip the holes). */
-	rows: readonly unknown[];
-	/** These are the previous query's rows, kept drawn until the new query's first page lands. */
-	kept: boolean;
-	/** Loads the pages numbered (those not loaded, each once); rejects when one failed. */
-	ensure: (pages: readonly number[], again?: boolean) => Promise<void>;
 }

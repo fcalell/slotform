@@ -2,7 +2,7 @@ import { correction, generate } from "lean-qr";
 
 const QR_QUIET = 4;
 
-export interface QrModules {
+interface QrModules {
 	side: number;
 	path: string;
 }

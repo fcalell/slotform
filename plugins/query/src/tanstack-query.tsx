@@ -5,16 +5,13 @@ import type { AbilityTuple, MongoAbility } from "@casl/ability";
 import { type ClientConfig, createClient } from "@slotform/api/client";
 import type { ReadsMeta } from "@slotform/api/query-invalidation";
 import {
-	ability,
 	composeAbility,
 	orgRules,
 	type PackedRulesLike,
 	type RecordRules,
 } from "@slotform/query/ability-client";
 import {
-	guardDecision,
 	heldAct,
-	issues,
 	outcome,
 	type Reach,
 	refusal,
@@ -266,18 +263,11 @@ function useSend<I, O>(
 	return useMemo(
 		() =>
 			Object.assign(
-				async (input: I): Promise<O> => {
-					guardDecision(path);
-					return commands.send(
-						latest.current,
-						input,
-						{ urgent },
-						slot,
-					) as Promise<O>;
-				},
+				(input: I): Promise<O> =>
+					commands.send(latest.current, input, { urgent }, slot) as Promise<O>,
 				{ sent },
 			),
-		[commands, path, slot, sent, urgent],
+		[commands, slot, sent, urgent],
 	);
 }
 
@@ -361,18 +351,6 @@ function readPort(client: QueryClient, installations: Installations): ReadPort {
 		review: (mutation, input) => commandsOf(mutation).review(mutation, input),
 		send: (mutation, input, how) =>
 			commandsOf(mutation).send(mutation, input, how),
-		start(mutation, input, how) {
-			const slot: Slot = { current: undefined };
-			const sent = sendRead<unknown>(
-				["slotform", null, "send", mutation.path, crypto.randomUUID()],
-				slot,
-			);
-			commandsOf(mutation)
-				.send(mutation, input, how, slot)
-				.catch(() => undefined);
-			return sent;
-		},
-		submissionOf: (error) => attemptOf(error)?.submission,
 		check: (error) =>
 			installations.of(attemptOf(error)?.to.installation).commands.check(error),
 		outcome,
@@ -440,28 +418,9 @@ function readPort(client: QueryClient, installations: Installations): ReadPort {
 		act(onAct, how) {
 			return heldAct(client.getMutationCache(), onAct, how);
 		},
-		carry(children) {
-			return (
-				<QueryClientProvider client={client}>{children}</QueryClientProvider>
-			);
-		},
 		refusal,
 		retries,
 		repeats,
-		issues,
-		schemaOf(path) {
-			return SCHEMA[path];
-		},
-		may(organizationId, can) {
-			return ability(organizationId).select((rules) =>
-				rules.can(can[0], can[1]),
-			);
-		},
-		warm(route, params) {
-			if (!("preload" in route)) return;
-			const { preload } = route;
-			if (typeof preload === "function") preload(client, params);
-		},
 	};
 }
 

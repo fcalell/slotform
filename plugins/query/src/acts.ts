@@ -88,7 +88,6 @@ export const repeats = (error: unknown): boolean =>
 	repeatable.has(error) &&
 	retries(error);
 
-let deciding = false;
 let hearing: Submitting["held"];
 let started: { sends: number } | undefined;
 
@@ -105,28 +104,18 @@ export function countSend(): (error: object) => void {
 /** Who hears of a send made now being held: the host whose act or control is calling. */
 export const heldBy = (): Submitting["held"] => hearing;
 
-/** Throws where a confirmed act's `onAct` sends a mutation: what was confirmed reviewed no write. */
-export function guardDecision(operation: string): void {
-	if (deciding)
-		throw new Error(
-			`A confirmed act sent ${operation} from its onAct. Give the act \`send\`, so its confirmation reviews what is sent.`,
-		);
-}
-
 export function heldAct(
 	cache: MutationCache,
 	onAct: () => unknown,
-	{ confirmed = false, held }: Acted = {},
+	{ held }: Acted = {},
 ): unknown {
 	const seen = new Set(dev() ? cache.getAll() : []);
-	deciding = confirmed;
 	hearing = held;
 	started = { sends: 0 };
 	let result: unknown;
 	try {
 		result = onAct();
 	} finally {
-		deciding = false;
 		hearing = undefined;
 		started = undefined;
 	}

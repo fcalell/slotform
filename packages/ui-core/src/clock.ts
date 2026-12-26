@@ -10,26 +10,6 @@ export function trackTime(seconds: number): string {
 		: `${minutes}:${rest}`;
 }
 
-export interface PendingAttempt {
-	readonly start: number;
-	readonly end: number;
-	readonly from: number;
-}
-
-export function pendingShare(run: PendingAttempt, now: number): number {
-	if (now >= run.end || run.end <= run.start) return 1;
-	const through = Math.max(0, (now - run.start) / (run.end - run.start));
-	return run.from + (1 - run.from) * through;
-}
-
-export function pendingAttempt(
-	end: number,
-	now: number,
-	last?: PendingAttempt,
-): PendingAttempt {
-	return { start: now, end, from: last ? pendingShare(last, now) : 0 };
-}
-
 const CLOCK_TICK_MS = 1000;
 
 /** The one coarse clock every live pending bar and age reads: it ticks once a second while a reader holds it, each reader leaving once now passes its `until`, and stops when none is left. */

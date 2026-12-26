@@ -9,7 +9,7 @@ export interface Caller {
 	readonly generation: string;
 }
 
-/** What a task is bound to while it is open: its caller, the scope it acts in, the operation it sends, the record it is about and what it is for. A sheet docked or modal is one task. */
+/** What a task is bound to: its caller, the scope it acts in, the operation it sends, the record it is about and what it is for. */
 export interface TaskIdentity extends Caller {
 	readonly scope: ScopeIds;
 	/** The mutation the task sends, none where its host's acts send their own. */
@@ -31,27 +31,4 @@ export function taskKey(task: TaskIdentity): string {
 		task.subject,
 		task.purpose,
 	]);
-}
-
-/** Names the task while it is open: another generation of its caller is another task. */
-export function openTaskKey(task: TaskIdentity): string {
-	return stable([
-		task.generation,
-		task.scope,
-		task.operation,
-		task.subject,
-		task.purpose,
-		task.visit,
-	]);
-}
-
-export type KeptValue = string | boolean | readonly string[] | null;
-
-/** A form's unfinished edits as plain data an app may store: the task they belong to, the record's revision and the values they were made from, and each edited field's value, null for one left empty. `omitted` names the edited fields that are never kept: a secret, a picked file. */
-export interface KeptEdits {
-	readonly task: TaskIdentity;
-	readonly revision: string | undefined;
-	readonly base: Readonly<Record<string, KeptValue>>;
-	readonly edits: Readonly<Record<string, KeptValue>>;
-	readonly omitted: readonly string[];
 }

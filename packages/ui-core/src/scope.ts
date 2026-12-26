@@ -3,11 +3,6 @@ import { isPlain } from "./plain.ts";
 /** The ids a boundary registers: `{ organizationId }`, and under a project `{ organizationId, projectId }`. */
 export type ScopeIds = Readonly<Record<string, string>>;
 
-/** The part of `.slotform/schema.ts` the client reads here: each procedure by dotted path with the input key its scope adds (null when it has none). */
-export type ScopeSchema = Readonly<
-	Record<string, { readonly scope: string | null } | undefined>
->;
-
 /** The input with the scope `key` of `procedure` set from `ids`: only that key. An input that names another id than the boundary throws. */
 export function mergeScope(
 	ids: ScopeIds,

@@ -10,11 +10,11 @@ const BUILD = {
 };
 
 type Build = typeof BUILD;
-export type FormatterKind = keyof Build;
+type FormatterKind = keyof Build;
 
 const made = new Map<string, unknown>();
 
-export function formatterFor<K extends FormatterKind>(
+function formatterFor<K extends FormatterKind>(
 	kind: K,
 	lang?: string,
 	options?: Parameters<Build[K]>[1],
