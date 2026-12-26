@@ -183,9 +183,13 @@ function Body({
 					)}
 				</span>
 				<span
-					className={`relative top-px flex h-6 shrink-0 items-center gap-1 text-small tabular-nums ${tell ? TELLS[tell] : "text-ink-2"}`}
+					className={`relative top-px flex h-6 max-w-3/5 shrink-0 items-center gap-1 text-small tabular-nums ${tell ? TELLS[tell] : "text-ink-2"}`}
 				>
-					{fact}
+					{typeof fact === "string" ? (
+						<span className="min-w-0 truncate">{fact}</span>
+					) : (
+						fact
+					)}
 					{end}
 				</span>
 			</span>
