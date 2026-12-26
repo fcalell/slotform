@@ -25,5 +25,17 @@ export const Usual = () => (
 				["One year", "390 GB", "One year", "Nightly", "Monthly", "€4.00"],
 			]}
 		/>
+		<Table
+			head={["Way", "What speaks for it", "What speaks against it", "Costs"]}
+			rows={[
+				[
+					"A box in the hall",
+					"It is there at once, and nobody has to carry anything up the stairs.",
+					"It takes the place of the coats.",
+					"€120",
+				],
+				["A shelf", "It is cheap.", "It needs a wall that holds it.", "€45"],
+			]}
+		/>
 	</Sheet>
 );

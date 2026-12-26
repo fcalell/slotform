@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { FRAME, RULE } from "./frame.ts";
 
 export interface TableProps {
@@ -12,13 +12,25 @@ export interface TableProps {
 const HELD =
 	"sticky left-0 z-10 pr-3 pl-3 after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-3 after:bg-linear-to-r after:from-page after:to-transparent";
 
-const counts = (cell: ReactNode) =>
-	typeof cell === "number" || (typeof cell === "string" && /\d/.test(cell));
+const NUMBER = /^[^\p{L}\d]*\d/u;
 
-/** A small table inside a text. A column with numbers stands on the right, one with words on the left. It moves sideways where it has no room, and the names of the rows stay. */
+const textOf = (node: ReactNode): string => {
+	if (typeof node === "string" || typeof node === "number") return String(node);
+	if (Array.isArray(node)) return node.map(textOf).join("");
+	return isValidElement<{ children?: ReactNode }>(node)
+		? textOf(node.props.children)
+		: "";
+};
+
+const counts = (cells: readonly ReactNode[]) => {
+	const said = cells.map(textOf).filter(Boolean);
+	return said.filter((text) => NUMBER.test(text)).length * 2 > said.length;
+};
+
+/** A small table inside a text. A column of numbers stands on the right, one of words on the left. It moves sideways where it has no room, and the names of the rows stay. */
 export function Table({ head, rows, best }: TableProps) {
 	const sides = head.map((_, column) =>
-		column > 0 && rows.some((row) => counts(row[column]))
+		column > 0 && counts(rows.map((row) => row[column]))
 			? "text-right"
 			: "text-left",
 	);
@@ -42,7 +54,7 @@ export function Table({ head, rows, best }: TableProps) {
 					<tbody className="text-ink">
 						{rows.map((row, index) => {
 							const chosen = index === best;
-							const look = `h-10 whitespace-nowrap ${RULE} ${chosen ? "bg-surface" : "bg-page"}`;
+							const look = `h-10 py-2.5 align-top ${RULE} ${chosen ? "bg-surface" : "bg-page"}`;
 							return (
 								<tr key={index}>
 									{row.map((cell, column) =>
@@ -52,14 +64,24 @@ export function Table({ head, rows, best }: TableProps) {
 												scope="row"
 												className={`${look} ${HELD} text-left font-semibold ${chosen ? "after:from-surface" : ""}`}
 											>
-												{cell}
+												<span className="block w-max max-w-44 whitespace-normal">
+													{cell}
+												</span>
 											</th>
 										) : (
 											<td
 												key={column}
 												className={`${look} px-3 ${sides[column]} ${chosen ? "font-semibold" : ""}`}
 											>
-												{cell}
+												<span
+													className={
+														sides[column] === "text-left"
+															? "block w-max max-w-52 @min-[900px]/app:max-w-72 whitespace-normal"
+															: "whitespace-nowrap"
+													}
+												>
+													{cell}
+												</span>
 											</td>
 										),
 									)}
