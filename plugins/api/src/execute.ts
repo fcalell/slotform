@@ -417,19 +417,13 @@ export function createExecutor(
 	};
 
 	const discoverable = async (
-		name: string,
-		definition: OperationDefinition,
+		operations: readonly OperationInfo[],
 		context: Record<string, unknown>,
 		via: Via,
-	): Promise<boolean> => {
-		if (!exposedTo(definition, via)) return false;
-		if (!policy?.discover) return true;
-		return policy.discover({
-			operation: infoOf(name, definition),
-			context,
-			via,
-		});
-	};
+	): Promise<ReadonlySet<string>> =>
+		policy?.discover
+			? policy.discover({ operations, context, via })
+			: new Set(operations.map(({ name }) => name));
 
 	type Admission =
 		| { readonly outcome: Outcome }
@@ -452,7 +446,10 @@ export function createExecutor(
 			if (step.phase !== "caller") continue;
 			context = { ...context, ...(await step.run({ context, input: raw })) };
 		}
-		if (!(await discoverable(name, definition, context, via))) {
+		if (
+			!exposedTo(definition, via) ||
+			!(await discoverable([operation], context, via)).has(name)
+		) {
 			return { outcome: refusal("unknown", UNKNOWN_OPERATION) };
 		}
 		const given = request.revision ?? null;
@@ -796,7 +793,6 @@ export function createExecutor(
 				}),
 			),
 		async discover(context, via) {
-			const found: Discovered[] = [];
 			const identified = new Map<Step, Promise<Record<string, unknown>>>();
 			const identify = (step: Step) => {
 				let known = identified.get(step);
@@ -806,22 +802,37 @@ export function createExecutor(
 				}
 				return known;
 			};
-			for (const [name, definition] of everyDefinition()) {
-				if (!exposedTo(definition, via)) continue;
+			const exposed = everyDefinition().filter(([, definition]) =>
+				exposedTo(definition, via),
+			);
+			const callers: { steps: readonly Step[]; asked: OperationInfo[] }[] = [];
+			for (const [name, definition] of exposed) {
+				const steps = definition.steps.filter((step) => step.identifies);
+				const same = callers.find(
+					(one) =>
+						one.steps.length === steps.length &&
+						one.steps.every((step, at) => step === steps[at]),
+				);
+				const operation = infoOf(name, definition);
+				if (same) same.asked.push(operation);
+				else callers.push({ steps, asked: [operation] });
+			}
+			const known = new Set<string>();
+			for (const { steps, asked } of callers) {
 				let caller = context;
 				try {
-					for (const step of definition.steps) {
-						if (!step.identifies) continue;
+					for (const step of steps)
 						caller = { ...caller, ...(await identify(step)) };
-					}
-					if (!(await discoverable(name, definition, caller, via))) continue;
 				} catch {
 					continue;
 				}
-				const descriptor = readBy(via, definition);
-				if (descriptor) found.push({ name, descriptor });
+				for (const name of await discoverable(asked, caller, via))
+					known.add(name);
 			}
-			return found;
+			return exposed.flatMap(([name, definition]) => {
+				const descriptor = known.has(name) ? readBy(via, definition) : null;
+				return descriptor ? [{ name, descriptor }] : [];
+			});
 		},
 		async execute(name, input, request) {
 			const definition = definitionNamed(name);
