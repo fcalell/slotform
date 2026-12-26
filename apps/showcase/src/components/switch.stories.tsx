@@ -24,6 +24,16 @@ export const Usual = () => {
 					onChange={setOff}
 				/>
 			</Group>
+			<Group title="As a row that opens something">
+				<SwitchRow
+					icon="House"
+					title="House"
+					line="Lights, climate, doors and scenes"
+					on={on}
+					onChange={setOn}
+					onOpen={() => {}}
+				/>
+			</Group>
 			<Group title="At the end of a row">
 				<ControlRow icon="Lightbulb" title="Ceiling light">
 					<Switch label="Ceiling light" on={on} onChange={setOn} />
