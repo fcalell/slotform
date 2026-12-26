@@ -11,7 +11,7 @@ export interface Sent {
 /** What pressing an act does: a callback for a local effect, or a mutation it sends. */
 export type Command =
 	| {
-			/** Runs the act; a promise it returns holds the act pending until it settles. A rejection reads as its outcome and is never retried. */
+			/** Runs the act; a promise it returns holds the act pending until it settles. A rejection reads as its outcome, and Retry is offered only where the one mutation it sent as it was called did not run. */
 			onAct: () => unknown;
 			send?: never;
 	  }

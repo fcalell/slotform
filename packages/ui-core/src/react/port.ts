@@ -134,6 +134,8 @@ export interface ReadPort {
 	refusal: (error: unknown) => string | undefined;
 	/** Whether a failed act is worth running again as it stands. */
 	retries: (error: unknown) => boolean;
+	/** Whether an act's `onAct` is worth running again as it stands: the one mutation it sent as it was called did not run. */
+	repeats: (error: unknown) => boolean;
 	/** What the procedure's input schema refused in a rejection, each issue with the path of its value; none for any other failure. */
 	issues: (error: unknown) => readonly Issue[];
 	/** The procedure's entry in the generated schema by its dotted path, or undefined before the first `slotform generate`. */
@@ -207,6 +209,7 @@ const UNBOUND: ReadPort = {
 	carry: (children) => children,
 	refusal: () => undefined,
 	retries: () => false,
+	repeats: () => false,
 	issues: () => [],
 	schemaOf: (path) => unbound(`The schema of ${path}`),
 	may: (_organizationId, can) => unbound(`The ability to ${can.join(" ")}`),

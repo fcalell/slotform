@@ -18,6 +18,7 @@ import {
 	outcome,
 	type Reach,
 	refusal,
+	repeats,
 	retries,
 	watchActs,
 	whenReconciled,
@@ -436,6 +437,7 @@ function readPort(client: QueryClient, installations: Installations): ReadPort {
 		},
 		refusal,
 		retries,
+		repeats,
 		issues,
 		schemaOf(path) {
 			return SCHEMA[path];

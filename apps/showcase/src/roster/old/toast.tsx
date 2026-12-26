@@ -129,7 +129,7 @@ export const examples = {
 				const host = hostOf(loaded);
 				const retries = async () =>
 					(await host.ax()).filter(
-						(node) => node.role === "button" && node.name === "Retry",
+						(node) => node.role === "button" && node.name === "Try again",
 					).length;
 				const press = async (name: string) =>
 					userEvent.click(await canvas.findByRole("button", { name }));
@@ -145,7 +145,7 @@ export const examples = {
 					.find((toast) => within(toast).queryByText(/Purge cache/));
 				if (!purged) throw new Error("no toast for Purge cache");
 				await userEvent.click(
-					within(purged).getByRole("button", { name: "Retry" }),
+					within(purged).getByRole("button", { name: "Try again" }),
 				);
 				await waitFor(async () => expect(await retries()).toBe(1));
 				await expect(SENT).toEqual([

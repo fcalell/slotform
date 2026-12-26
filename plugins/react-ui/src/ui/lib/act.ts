@@ -20,7 +20,7 @@ import { dismiss, toast } from "./toast.ts";
 /** What pressing an act does: one of a callback, a mutation it sends or a sheet it opens. */
 export type Pressing =
 	| {
-			/** Runs the act; a promise it returns holds the act pending until it settles. Its rejection reads as its outcome and is never retried. */
+			/** Runs the act; a promise it returns holds the act pending until it settles. Its rejection reads as its outcome, and Retry is offered only where the one mutation it sent as it was called did not run. */
 			onAct: () => unknown;
 			send?: never;
 			sheet?: never;

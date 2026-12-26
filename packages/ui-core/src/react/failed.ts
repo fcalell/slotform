@@ -1,3 +1,4 @@
+import { Unreached } from "../acts.ts";
 import type { Words } from "../tokens.ts";
 import type { ActOutcome, ReadPort } from "./port.ts";
 
@@ -10,13 +11,14 @@ export function outcomeOf(
 	return port.outcome(error) ?? (sent ? "unknown" : undefined);
 }
 
-/** The sentence a failed act or save reads as, by what its outcome proves: a refusal in the server's words, a decision still owed, a write whose result could not be shown, a reply that was lost, or nothing applied. */
+/** The sentence a failed act or save reads as, by what its outcome proves: a refusal in the server's words, a decision still owed, a write whose result could not be shown, a reply that was lost, a send that never left, or nothing applied. */
 export function failedSentence(
 	port: ReadPort,
 	words: Words,
 	error: unknown,
 	sent = false,
 ): string {
+	if (error instanceof Unreached) return words.actUnsent;
 	switch (outcomeOf(port, error, sent)) {
 		case "refused":
 			return port.refusal(error) ?? words.actFailed;

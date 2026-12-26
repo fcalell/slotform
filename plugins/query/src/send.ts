@@ -32,7 +32,7 @@ import {
 	onlineManager,
 	type QueryClient,
 } from "@tanstack/react-query";
-import { guardReach, heldBy, mayHaveApplied } from "./acts.ts";
+import { countSend, guardReach, heldBy, mayHaveApplied } from "./acts.ts";
 import { type Callers, provesLeft } from "./caller.ts";
 import { createWriteQueue } from "./queue.ts";
 import { isStreamQuery, queryOptionsOf } from "./read.ts";
@@ -323,6 +323,7 @@ export function createCommands(
 				? crypto.randomUUID()
 				: standing(how.submission);
 		const held = how.held ?? heldBy();
+		const alone = countSend();
 		let discard = () => {};
 		const discarded = new Promise<never>((_, reject) => {
 			discard = () => {
@@ -408,6 +409,7 @@ export function createCommands(
 			const answered = appliedNothing(outcomeOf(error));
 			if (answered) spend(submission);
 			if (typeof error === "object" && error !== null) {
+				alone(error);
 				attempts.set(error, {
 					submission,
 					to: { scope, installation },

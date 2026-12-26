@@ -79,8 +79,28 @@ export function retries(error: unknown): boolean {
 	return outcome?.status === "failed";
 }
 
+const repeatable = new WeakSet<object>();
+
+/** Whether the callback that a failed send came from is worth calling again: that send was the only one it had started, and it did not run. */
+export const repeats = (error: unknown): boolean =>
+	typeof error === "object" &&
+	error !== null &&
+	repeatable.has(error) &&
+	retries(error);
+
 let deciding = false;
 let hearing: Submitting["held"];
+let started: { sends: number } | undefined;
+
+/** Counts a send among those the act calling now started; what it returns marks the send's rejection where it was the only one. */
+export function countSend(): (error: object) => void {
+	const act = started;
+	if (!act) return () => {};
+	act.sends += 1;
+	return (error) => {
+		if (act.sends === 1) repeatable.add(error);
+	};
+}
 
 /** Who hears of a send made now being held: the host whose act or control is calling. */
 export const heldBy = (): Submitting["held"] => hearing;
@@ -101,12 +121,14 @@ export function heldAct(
 	const seen = new Set(dev() ? cache.getAll() : []);
 	deciding = confirmed;
 	hearing = held;
+	started = { sends: 0 };
 	let result: unknown;
 	try {
 		result = onAct();
 	} finally {
 		deciding = false;
 		hearing = undefined;
+		started = undefined;
 	}
 	if (!dev() || isThenable(result)) return result;
 	for (const mutation of cache.getAll()) {

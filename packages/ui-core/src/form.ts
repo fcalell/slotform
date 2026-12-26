@@ -888,7 +888,7 @@ export function invalidReason(words: Words, label: string): string {
 	return filled(words.checkField, { label: inSentence(label) });
 }
 
-/** A server's sentence as a field's error: a span between backticks is a `{ code }` run, so a machine name the server words into a refusal (an issue's `message`, a procedure's own `BAD_REQUEST` message) stands boxed in the mono under the field, as V7 asks of a machine name inside a sentence: `"No package at \`apps/billing\`."`. */
+/** A server's sentence as a field's error: a span between backticks is a `{ code }` run, so a machine name the server words into a refusal (an issue's `message`, a procedure's own `BAD_REQUEST` message) stands boxed in the mono under the field: `"No package at \`apps/billing\`."`. */
 export function markedRuns(sentence: string): Run | Runs {
 	const pieces = sentence.split("`");
 	if (pieces.length < 3 || pieces.length % 2 === 0) return sentence;

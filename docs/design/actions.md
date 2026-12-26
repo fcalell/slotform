@@ -40,7 +40,7 @@ If a required confirmation cannot be shown, the action does not run and says why
 
 - **Unknown outcome:** offer a check of that submission where the app records them, otherwise say it may have gone through. Never offer a blind retry.
 - **Refused:** return to the action as it stands now, with its confirmation asked again.
-- **Proven not to have run:** offer Retry. An error that looks transient does not prove it.
+- **Proven not to have run:** offer to try again. An error that looks transient does not prove it. A callback is run again only where the one write it had started did not run, so nothing that applied is sent twice.
 - **A read that failed after a write:** ask the read again, never the write.
 
 ## Adaptive presentation

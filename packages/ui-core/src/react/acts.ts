@@ -95,9 +95,10 @@ const NO_INTENTS: readonly Intent<never>[] = [];
 
 export function useDraft<T>(
 	value: Datum<T>,
-	failed: (error: unknown) => void,
+	failed: (error: unknown, again: (() => void) | undefined) => void,
 	owned = false,
 	held?: Submitting["held"],
+	landed?: () => void,
 ): Draft<T> {
 	const port = usePort();
 	const [drawn] = useSelections([value] as const);
@@ -130,8 +131,10 @@ export function useDraft<T>(
 		setIntents((all) => [...all, { seq, key, value: next }]);
 		const reads = readsOf(value);
 		keepSave(saving, () => port.reconciled(reads, since), {
-			release: () =>
-				setIntents((all) => all.filter((intent) => intent.seq > seq)),
+			release: () => {
+				setIntents((all) => all.filter((intent) => intent.seq > seq));
+				if (seq === latest.current) landed?.();
+			},
 			rollback: (error) => {
 				setIntents((all) => all.filter((intent) => intent.seq !== seq));
 				drew(error);
@@ -140,7 +143,14 @@ export function useDraft<T>(
 					!(error instanceof CallerGone) &&
 					!isPlaced(error)
 				)
-					failed(error);
+					failed(
+						error,
+						port.repeats(error)
+							? () => {
+									if (seq === latest.current) void change(next, save);
+								}
+							: undefined,
+					);
 			},
 		});
 		return Promise.resolve(saving).then(
@@ -280,7 +290,7 @@ export interface Acting<K> {
 	holds: boolean;
 	/** That the attempt is held behind a write whose outcome is not known; else the latest attempt's failure, in words its outcome proves, why its confirmation could not be shown, or what its `report` said it left undone. */
 	line: string | undefined;
-	/** What the line offers: Retry sends the failed act again as the same submission, only where its outcome proves nothing applied and the act stands unchanged; Check asks what became of one whose outcome is unknown, and sends nothing; Discard drops one that is held. */
+	/** What the line offers: Retry runs the failed act again (a `send` as the same submission), only where its outcome proves nothing applied and the act stands unchanged or its host has left; Check asks what became of one whose outcome is unknown, and sends nothing; Discard drops one that is held. */
 	recover: Recovery | undefined;
 	/** Runs the act registered under the key; what it returns settles once a held attempt has. A key with no act, or a blocked one, runs nothing. */
 	press(key: K, given?: unknown): Promise<void> | undefined;
@@ -537,11 +547,13 @@ export function createActs(platform: ActPlatform): {
 					label: words.check,
 					run: () => hold(failure, check),
 				};
-			return failure.act.send !== undefined && port.retries(failure.error)
+			const again = failure.act.send ? port.retries : port.repeats;
+			return again(failure.error)
 				? {
 						label: words.retry,
 						run: () => {
-							if (stands(failure)) return attempt(failure);
+							const left = hosts.size === 0 && !failure.act.confirm;
+							if (left || stands(failure)) return attempt(failure);
 							setState({ epoch });
 							return undefined;
 						},
@@ -670,8 +682,12 @@ export function createActs(platform: ActPlatform): {
 		const own = useId();
 		const draft = useDraft(
 			value,
-			(error) =>
-				platform.toast(failedSentence(port, words, error), { tone: "failed" }),
+			(error, again) =>
+				platform.toast(failedSentence(port, words, error), {
+					tone: "failed",
+					id: own,
+					act: again && { label: words.retry, onAct: again },
+				}),
 			false,
 			(discard) => {
 				if (discard)
@@ -682,6 +698,7 @@ export function createActs(platform: ActPlatform): {
 					});
 				else platform.dismiss(own);
 			},
+			() => platform.dismiss(own),
 		);
 		const reason = endedReason(words, draft.endedBy);
 		const [saidUnder, setSaid] = useState<string>();

@@ -80,7 +80,7 @@ const said =
 	async ({ canvas, userEvent }: PlayContext) => {
 		await userEvent.click(canvas.getByRole("button", { name: "Send request" }));
 		await canvas.findByText(line);
-		const offered = canvas.queryByRole("button", { name: "Retry" });
+		const offered = canvas.queryByRole("button", { name: "Try again" });
 		if (!retry) {
 			await expect(offered).toBeNull();
 			return;
@@ -242,7 +242,7 @@ export const examples = {
 				await userEvent.click(canvas.getByRole("button", { name: "Redeploy" }));
 				await expect(await canvas.findByText(PARTLY_LINE)).toBeVisible();
 				await expect(
-					canvas.queryByRole("button", { name: "Retry" }),
+					canvas.queryByRole("button", { name: "Try again" }),
 				).toBeNull();
 				await expect(screen.queryByText("Redeployed.")).toBeNull();
 				await userEvent.click(canvas.getByRole("button", { name: "More" }));
@@ -254,7 +254,7 @@ export const examples = {
 				);
 				await expect(await canvas.findByText(PARTLY_LINE)).toBeVisible();
 				await expect(
-					canvas.queryByRole("button", { name: "Retry" }),
+					canvas.queryByRole("button", { name: "Try again" }),
 				).toBeNull();
 			},
 		},
@@ -478,7 +478,7 @@ export const examples = {
 				await userEvent.click(canvas.getByRole("button", { name: "Save" }));
 				await canvas.findByText(/didn't go through/);
 				await expect(
-					canvas.queryByRole("button", { name: "Retry" }),
+					canvas.queryByRole("button", { name: "Try again" }),
 				).toBeNull();
 			},
 		},
