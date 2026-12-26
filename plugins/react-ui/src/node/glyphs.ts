@@ -1,16 +1,36 @@
 import { fileURLToPath } from "node:url";
-import type { LucideIconData } from "lucide-react";
-import { dynamicIconImports as files } from "lucide-react/dynamic.mjs";
 import type { Plugin } from "vite";
 import { FILES } from "../ui/lib/glyph-files.ts";
+import { fetchGlyph } from "../ui/lib/glyphs/set.ts";
 
-const GLYPH = "\0slotform:glyph/";
+const MARK = "\0";
 const ASKED = "slotform:glyph/";
 const STORE = fileURLToPath(
 	new URL("../../src/ui/lib/glyph.ts", import.meta.url),
 );
 const SOURCE = /\.tsx?(\?|$)/;
 const NAMED = /"([A-Z][A-Za-z0-9]*)"/g;
+
+/** The code with an import of each icon that it names, or nothing where it names none. */
+export function withGlyphs(code: string): string | undefined {
+	const names = new Set(
+		[...code.matchAll(NAMED)].flatMap(([, name]) =>
+			name !== undefined && FILES.has(name) ? [name] : [],
+		),
+	);
+	if (names.size === 0) return undefined;
+	const carried = [...names].map(
+		(name) => `import ${JSON.stringify(ASKED + name)};`,
+	);
+	return `${code}\n${carried.join("\n")}\n`;
+}
+
+/** The module behind such an import, which hands the icon to the page. */
+export async function glyphModule(asked: string): Promise<string> {
+	const name = asked.slice(ASKED.length);
+	const data = await fetchGlyph(name as Parameters<typeof fetchGlyph>[0]);
+	return `import { addGlyph } from ${JSON.stringify(STORE)};\naddGlyph(${JSON.stringify(name)}, ${JSON.stringify(data)});\n`;
+}
 
 /** Every icon that the code names travels with it, so it is there in the first frame. */
 export function glyphsPlugin(): Plugin {
@@ -30,30 +50,16 @@ export function glyphsPlugin(): Plugin {
 		}),
 		resolveId(id) {
 			if (id.startsWith(ASKED))
-				return { id: `\0${id}`, moduleSideEffects: true };
+				return { id: MARK + id, moduleSideEffects: true };
 		},
-		async load(id) {
-			if (!id.startsWith(GLYPH)) return;
-			const name = id.slice(GLYPH.length);
-			const file = FILES.get(name);
-			if (!file) return;
-			const { __iconData } = (await files[file]()) as unknown as {
-				__iconData: LucideIconData;
-			};
-			return `import { addGlyph } from ${JSON.stringify(STORE)};\naddGlyph(${JSON.stringify(name)}, ${JSON.stringify(__iconData)});\n`;
+		load(id) {
+			if (id.startsWith(MARK + ASKED))
+				return glyphModule(id.slice(MARK.length));
 		},
-		transform(code, id) {
-			if (id.startsWith("\0") || !SOURCE.test(id)) return;
-			const names = new Set(
-				[...code.matchAll(NAMED)].flatMap(([, name]) =>
-					name !== undefined && FILES.has(name) ? [name] : [],
-				),
-			);
-			if (names.size === 0) return;
-			const carried = [...names].map(
-				(name) => `import ${JSON.stringify(ASKED + name)};`,
-			);
-			return { code: `${code}\n${carried.join("\n")}\n`, map: null };
+		transform(source, id) {
+			if (id.startsWith(MARK) || !SOURCE.test(id)) return;
+			const code = withGlyphs(source);
+			return code === undefined ? undefined : { code, map: null };
 		},
 	};
 }

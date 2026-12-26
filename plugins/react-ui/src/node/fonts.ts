@@ -127,11 +127,26 @@ function localSources(family: string): string {
 		.join(", ");
 }
 
+export function fallbackFaces(): string {
+	const byFamily = new Map(FONTS.map((font) => [font.family, font.fallback]));
+	return [...byFamily]
+		.map(
+			([family, fallback]) => `@font-face {
+	font-family: ${cssString(`${family} Fallback`)};
+	src: ${localSources(fallback.family)};
+	ascent-override: ${cssTokenValue(fallback.ascentOverride)};
+	descent-override: ${cssTokenValue(fallback.descentOverride)};
+	line-gap-override: ${cssTokenValue(fallback.lineGapOverride)};
+	size-adjust: ${cssTokenValue(fallback.sizeAdjust)};
+}`,
+		)
+		.join("\n");
+}
+
 function buildFontFaceCss(
 	fonts: Array<{ font: FontEntry; href: string }>,
 ): string {
 	const blocks: string[] = [];
-	const fallbacks = new Set<string>();
 	for (const { font, href } of fonts) {
 		blocks.push(`@font-face {
 	font-family: ${cssString(font.family)};
@@ -140,18 +155,8 @@ function buildFontFaceCss(
 	font-style: ${font.style};
 	font-display: swap;
 }`);
-		if (fallbacks.has(font.family)) continue;
-		fallbacks.add(font.family);
-		blocks.push(`@font-face {
-	font-family: ${cssString(`${font.family} Fallback`)};
-	src: ${localSources(font.fallback.family)};
-	ascent-override: ${cssTokenValue(font.fallback.ascentOverride)};
-	descent-override: ${cssTokenValue(font.fallback.descentOverride)};
-	line-gap-override: ${cssTokenValue(font.fallback.lineGapOverride)};
-	size-adjust: ${cssTokenValue(font.fallback.sizeAdjust)};
-}`);
 	}
-	return blocks.join("\n");
+	return [...blocks, fallbackFaces()].join("\n");
 }
 
 export function themeFontsPlugin(): Plugin {

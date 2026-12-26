@@ -3,6 +3,7 @@ import type { Offered } from "@slotform/ui-core/acts";
 import type { LinkAct } from "@slotform/ui-core/descriptors";
 import { TOAST_MS, type Tone } from "@slotform/ui-core/tokens";
 import type { Act } from "./act.ts";
+import { toastsOut } from "./toasts-out.ts";
 
 export interface ToastOptions {
 	/** How the act it reports ended (`done`, the default): its glyph in the tone's ink. */
@@ -28,14 +29,17 @@ export const toasts = Toast.createToastManager<ToastData>();
 
 /** Queues a toast: `sentence` is what happened (a sentence; wraps). */
 export function toast(sentence: string, options: ToastOptions = {}): void {
-	toasts.add({
-		id: options.id,
-		description: sentence,
-		data: { sentence, ...options },
-		onRemove: options.onGone,
-		priority: options.tone === "failed" ? "high" : "low",
-		timeout: options.stays || options.tone === "failed" ? 0 : TOAST_MS,
-	});
+	const out = toastsOut();
+	if (out) out(sentence);
+	else
+		toasts.add({
+			id: options.id,
+			description: sentence,
+			data: { sentence, ...options },
+			onRemove: options.onGone,
+			priority: options.tone === "failed" ? "high" : "low",
+			timeout: options.stays || options.tone === "failed" ? 0 : TOAST_MS,
+		});
 }
 
 /** Takes down the toast standing under this id, if one stands. */

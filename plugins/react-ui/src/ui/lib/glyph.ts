@@ -1,32 +1,33 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
 import { createStore } from "@slotform/ui-core/store";
 import type { LucideIconData } from "lucide-react";
-import { dynamicIconImports as files } from "lucide-react/dynamic.mjs";
 import { useEffect, useSyncExternalStore } from "react";
-import { FILES } from "./glyph-files.ts";
+import { fetchGlyph } from "#glyphs";
 
 const glyphs = createStore<ReadonlyMap<string, LucideIconData>>(new Map());
-const loading = new Map<IconName, Promise<void>>();
+const loading = new Map<IconName, Promise<LucideIconData | undefined>>();
 
 export const addGlyph = (name: string, data: LucideIconData): void => {
 	if (!glyphs.get().has(name))
 		glyphs.set(new Map(glyphs.get()).set(name, data));
 };
 
-function load(name: IconName): Promise<void> {
-	const file = FILES.get(name);
-	if (!file) return Promise.reject(new Error(`no Lucide glyph ${name}`));
-	let pending = loading.get(name);
-	if (!pending) {
-		pending = files[file]().then(
-			(module) =>
-				addGlyph(name, (module as { __iconData: LucideIconData }).__iconData),
-			() => {
-				loading.delete(name);
-			},
-		);
-		loading.set(name, pending);
-	}
+export async function loadGlyph(
+	name: IconName,
+): Promise<LucideIconData | undefined> {
+	const had = glyphs.get().get(name) ?? loading.get(name);
+	if (had) return had;
+	const pending = fetchGlyph(name).then(
+		(data) => {
+			addGlyph(name, data);
+			return data;
+		},
+		() => {
+			loading.delete(name);
+			return undefined;
+		},
+	);
+	loading.set(name, pending);
 	return pending;
 }
 
@@ -35,7 +36,7 @@ export function useGlyph(name: IconName): LucideIconData | undefined {
 		glyphs.get().get(name),
 	);
 	useEffect(() => {
-		if (!data) void load(name);
+		if (!data) void loadGlyph(name);
 	}, [name, data]);
 	return data;
 }

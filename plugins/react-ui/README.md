@@ -33,6 +33,10 @@ reactUi({ theme: { accent: 42, mode: "dark" } })
 
 Each component has its own subpath under `@slotform/react-ui/components/`, documented in its types.
 
+## A page that runs somebody else's code
+
+`Sandbox` draws a page that a server gives, in a frame that shares nothing with the app. The page inside uses the same components and calls `seal` from `@slotform/react-ui/lib/sealed`. The frame then wears the look of the app, is as high as what it draws, and is ended when it breaks, floods the app with messages or answers no more. `sealedDocument` from `@slotform/react-ui/node/document` builds the script and the style of such a page. It needs `esbuild` and `tailwindcss`. The server that gives the page also seals it, with its Content-Security-Policy. The server's page holds `SEALED_OPENING` from `@slotform/react-ui/node/opening` in the first `<script>` of all: it opens the line to the app, and it tells the app which presses are the person's, so `onOpen` can ask before it acts on a message.
+
 ## Guide
 
 [Screenshots with your own browser driver](./guide/web.md). Accessibility, acts and reads are in [`@slotform/ui-core`](../../packages/ui-core/README.md#guide).

@@ -19,10 +19,21 @@
 	"sideEffects": [
 		"**/*.css"
 	],
+	"imports": {
+		"#glyphs": {
+			"types": "./src/ui/lib/glyphs/asked.ts",
+			"sealed": "./src/ui/lib/glyphs/asked.ts",
+			"default": "./src/ui/lib/glyphs/set.ts"
+		}
+	},
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
+		},
+		"./node/document": {
+			"types": "./dist/node/document.d.ts",
+			"default": "./dist/node/document.js"
 		},
 		"./node/fonts": {
 			"types": "./dist/node/fonts.d.ts",
@@ -31,6 +42,10 @@
 		"./node/glyphs": {
 			"types": "./dist/node/glyphs.d.ts",
 			"default": "./dist/node/glyphs.js"
+		},
+		"./node/opening": {
+			"types": "./dist/node/opening.d.ts",
+			"default": "./dist/node/opening.js"
 		},
 		"./node/mode": {
 			"types": "./dist/node/mode.d.ts",
@@ -96,6 +111,7 @@
 		"./lib/moment": "./src/ui/lib/moment.ts",
 		"./lib/navigate": "./src/ui/lib/navigate.ts",
 		"./lib/not-found": "./src/ui/lib/not-found.tsx",
+		"./lib/sealed": "./src/ui/lib/sealed.tsx",
 		"./lib/toast": "./src/ui/lib/toast.ts"
 	},
 	"files": [
@@ -115,6 +131,7 @@
 	"peerDependencies": {
 		"@slotform/screens": "workspace:^",
 		"@tailwindcss/vite": "^4.3.5",
+		"esbuild": "^0.28.2",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"tailwindcss": "^4.3.5",
@@ -125,6 +142,9 @@
 			"optional": true
 		},
 		"@tailwindcss/vite": {
+			"optional": true
+		},
+		"esbuild": {
 			"optional": true
 		},
 		"tailwindcss": {
@@ -150,6 +170,7 @@
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
+		"esbuild": "^0.28.2",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"tailwindcss": "^4.3.5",
