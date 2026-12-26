@@ -5,7 +5,7 @@ import { PortalContainer } from "../../lib/portal.ts";
 import { IconButton } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Notices } from "../notices/index.tsx";
-import { PlacesMenu } from "../pane/index.tsx";
+import { PlaceDock, PlacesMenu } from "../pane/index.tsx";
 import { Stone } from "../stone/index.tsx";
 
 /** Whether the app draws the top of its own window, with the system's buttons over it. */
@@ -94,7 +94,7 @@ export interface ShellProps {
 	foot: readonly Place[];
 	/** The key of the place that is on screen. */
 	at: string;
-	/** What stands over the foot of the menu, such as a player. */
+	/** What stands over the foot of the menu, such as a player. Where the menu is a drawer it stands at the foot of each place too. */
 	dock?: ReactNode;
 	/** One `Panes`. */
 	children: ReactNode;
@@ -206,7 +206,7 @@ export function Shell({ children, ...navigation }: ShellProps) {
 					<div className="hidden w-58 shrink-0 @min-[900px]/app:block">
 						<Navigation {...navigation} />
 					</div>
-					{children}
+					<PlaceDock value={navigation.dock}>{children}</PlaceDock>
 				</div>
 				{openAt === route && <Drawer {...navigation} onClose={close} />}
 			</PlacesMenu>
@@ -233,8 +233,8 @@ function Column({
 export interface PanesProps {
 	/** The place's own content. It stays where it is. */
 	left: ReactNode;
-	/** What is opened. */
-	right: ReactNode;
+	/** What is opened. Without it the left one takes the whole width. */
+	right?: ReactNode;
 	/** The one that a window with room for one pane shows. */
 	front: "left" | "right";
 }
@@ -243,8 +243,10 @@ export interface PanesProps {
 export function Panes({ left, right, front }: PanesProps) {
 	return (
 		<>
-			<Column narrow={front === "left"}>{left}</Column>
-			<Column narrow={front === "right"}>{right}</Column>
+			<Column narrow={front === "left" || right === undefined}>{left}</Column>
+			{right !== undefined && (
+				<Column narrow={front === "right"}>{right}</Column>
+			)}
 		</>
 	);
 }

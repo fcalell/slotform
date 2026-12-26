@@ -8,6 +8,9 @@ import { Menu, type MenuItem } from "../menu/index.tsx";
 /** What opens the menu of places on a small window. The shell gives it. */
 export const PlacesMenu = createContext<(() => void) | undefined>(undefined);
 
+/** What the shell shows over the foot of its menu, such as a player. Where the menu is a drawer it stands at the foot of a place. */
+export const PlaceDock = createContext<ReactNode>(undefined);
+
 /** A conversation about what the pane shows, opened from its bar and drawn at its foot. */
 export interface PaneAsking {
 	/** The word on the button that opens it. */
@@ -293,7 +296,9 @@ export function Pane({
 	children,
 	...head
 }: PaneProps) {
-	const { name, title, search, wide, more = [] } = head;
+	const { name, title, search, wide, place, more = [] } = head;
+	const docked = use(PlaceDock);
+	const dock = place && (!foot || footWhen === "single") ? docked : undefined;
 	const ask = use(PaneAsk);
 	const end = use(PaneEnd);
 	const open = ask?.open ?? false;
@@ -310,8 +315,14 @@ export function Pane({
 				{removal.ask}
 			</Confirm>
 		) : (
-			foot
+			(dock || foot) && (
+				<>
+					{dock && <div className={WHEN.drawer}>{dock}</div>}
+					{foot}
+				</>
+			)
 		);
+	const when = foot ? footWhen : "drawer";
 	return (
 		<section
 			aria-label={title ?? name}
@@ -352,7 +363,7 @@ export function Pane({
 			</div>
 			{(under || open) && (
 				<footer
-					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${open || removing ? "" : WHEN[footWhen]}`}
+					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${open || removing ? "" : WHEN[when]}`}
 				>
 					{over}
 					<div

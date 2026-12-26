@@ -28,6 +28,8 @@ export interface IconProps {
 	size?: keyof typeof SIZES;
 	/** `strong` for a mark that says something by itself, such as a check. */
 	line?: keyof typeof LINES;
+	/** The shape is filled, such as the sign for pause. */
+	solid?: boolean;
 }
 
 /** One icon of the Lucide set. */
@@ -36,9 +38,10 @@ export function Icon({
 	tone,
 	size = "medium",
 	line = "thin",
+	solid,
 }: IconProps) {
 	const data = useGlyph(name);
-	const look = `shrink-0 ${SIZES[size]} ${tone ? TONES[tone] : ""}`;
+	const look = `shrink-0 ${SIZES[size]} ${tone ? TONES[tone] : ""} ${solid ? "fill-current" : ""}`;
 	if (!data) return <span aria-hidden className={look} />;
 	return (
 		<Glyph aria-hidden icon={data} className={look} strokeWidth={LINES[line]} />

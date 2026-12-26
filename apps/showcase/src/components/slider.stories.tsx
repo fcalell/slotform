@@ -10,12 +10,18 @@ export default {
 
 export const Usual = () => {
 	const [light, setLight] = useState(60);
+	const [shown, setShown] = useState(60);
 	const [at, setAt] = useState(0);
 	return (
 		<Sheet>
-			<Group title="Brightness">
+			<Group title="Brightness" note={`${shown}%`}>
 				<div className="flex">
-					<Slider label="Brightness" value={light} onChange={setLight} />
+					<Slider
+						label="Brightness"
+						value={light}
+						onMove={setShown}
+						onChange={setLight}
+					/>
 				</div>
 			</Group>
 			<Group title="At its start, up to 12">

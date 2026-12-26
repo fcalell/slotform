@@ -35,6 +35,17 @@ export const Usual = () => (
 				<Button narrow label="Open the handbook" href="/home" />
 			</div>
 		</Group>
+		<Group title="Several of one kind, one of them on">
+			<div className="grid grid-cols-3 gap-2">
+				<Button size="small" label="Good night" onAct={nothing} />
+				<Button size="small" pressed label="Film" onAct={nothing} />
+				<Button
+					size="small"
+					label="Everybody leaves for the day"
+					onAct={nothing}
+				/>
+			</div>
+		</Group>
 		<Group title="Words alone">
 			<StatusLine text="Moved to the archive.">
 				<TextButton label="Undo" onAct={nothing} />
@@ -54,6 +65,13 @@ export const Usual = () => (
 				/>
 				<IconButton icon="Mic" label="Speak" place="field" onAct={nothing} />
 				<IconButton icon="X" label="Dismiss" place="strip" onAct={nothing} />
+				<IconButton
+					icon="Pause"
+					solid
+					label="Pause"
+					place="line"
+					onAct={nothing}
+				/>
 			</div>
 		</Group>
 	</Sheet>

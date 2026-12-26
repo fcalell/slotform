@@ -6,13 +6,21 @@ import { Press, type Pressed } from "./press.tsx";
 const LOOKS = {
 	primary: "bg-act text-on-act hover:opacity-90",
 	secondary: "bg-surface text-ink hover:bg-pressed",
+	pressed: "bg-pressed text-ink",
 };
 
-const SIZES = { medium: "h-11", large: "h-12" };
+const SIZES = {
+	row: "h-9 text-small",
+	small: "h-11 text-small",
+	medium: "h-11 text-body",
+	large: "h-12 text-body",
+};
 
 export type ButtonProps = Pressed & {
-	/** `large` stands at the foot of a pane. */
+	/** `large` stands at the foot of a pane, `small` beside others of its kind, and `row` at the end of a row. */
 	size?: keyof typeof SIZES;
+	/** It is on. */
+	pressed?: boolean;
 	/** As wide as its words, in place of the full width of its place. */
 	narrow?: boolean;
 	/** Sends the form that it stands in. */
@@ -24,17 +32,27 @@ export function Button({
 	size = "medium",
 	narrow,
 	submits,
+	pressed,
 	...act
 }: ButtonProps) {
-	const look = act.primary ? "primary" : "secondary";
+	const look = act.primary
+		? "primary"
+		: pressed || size === "row"
+			? "pressed"
+			: "secondary";
 	return (
 		<Press
 			act={act}
 			submits={submits}
-			className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold text-body transition active:scale-[0.98] ${LOOKS[look]} ${SIZES[size]} ${narrow ? "justify-self-start px-4" : "px-3"}`}
+			pressed={pressed}
+			className={`inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition active:scale-[0.98] ${LOOKS[look]} ${SIZES[size]} ${narrow ? "justify-self-start px-4" : "px-3"}`}
 		>
 			{act.icon && <Icon name={act.icon} />}
-			{act.label}
+			{size === "small" ? (
+				<span className="truncate">{act.label}</span>
+			) : (
+				act.label
+			)}
 		</Press>
 	);
 }
@@ -59,10 +77,17 @@ export type IconButtonProps = Pressed & {
 	place?: keyof typeof PLACES;
 	/** What it opens is open. */
 	open?: boolean;
+	/** The icon is filled, such as the sign for pause. */
+	solid?: boolean;
 };
 
 /** A button with an icon alone. Its label is its name and shows on hover. */
-export function IconButton({ place = "pane", open, ...act }: IconButtonProps) {
+export function IconButton({
+	place = "pane",
+	open,
+	solid,
+	...act
+}: IconButtonProps) {
 	return (
 		<Press
 			act={act}
@@ -70,7 +95,7 @@ export function IconButton({ place = "pane", open, ...act }: IconButtonProps) {
 			expanded={open}
 			className={`inline-flex shrink-0 items-center justify-center rounded-xl transition hover:text-ink ${PLACES[place]} ${open ? "bg-surface text-ink" : "text-ink-2"}`}
 		>
-			<Icon name={act.icon} size={GLYPHS[place]} />
+			<Icon name={act.icon} size={GLYPHS[place]} solid={solid} />
 		</Press>
 	);
 }

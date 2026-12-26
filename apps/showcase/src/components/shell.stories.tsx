@@ -1,4 +1,8 @@
-import { Button, TextButton } from "@slotform/react-ui/components/button";
+import {
+	Button,
+	IconButton,
+	TextButton,
+} from "@slotform/react-ui/components/button";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Group, Row } from "@slotform/react-ui/components/row";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
@@ -16,7 +20,7 @@ const open = () => {};
 
 const LINES = Array.from({ length: 24 }, (_, index) => `Line ${index + 1}`);
 
-function Frame({ children }: { children?: ReactNode }) {
+function Frame({ dock, children }: { dock?: ReactNode; children?: ReactNode }) {
 	const [front, setFront] = useState<"left" | "right">("left");
 	return (
 		<Shell
@@ -41,6 +45,7 @@ function Frame({ children }: { children?: ReactNode }) {
 				},
 			]}
 			at="home"
+			dock={dock}
 		>
 			<Panes
 				front={front}
@@ -123,6 +128,45 @@ function Frame({ children }: { children?: ReactNode }) {
 }
 
 export const Usual = () => <Frame />;
+
+export const WithDock = () => (
+	<Frame
+		dock={
+			<div className="flex h-14 items-center gap-1 rounded-xl bg-surface pr-1.5 pl-3 @min-[900px]/app:bg-page">
+				<span className="min-w-0 flex-1 truncate font-medium text-ink text-small">
+					Small Rooms
+				</span>
+				<IconButton
+					icon="Pause"
+					solid
+					label="Pause"
+					place="line"
+					onAct={open}
+				/>
+			</div>
+		}
+	/>
+);
+
+export const OnePane = () => (
+	<Shell
+		brand={<span className="font-semibold text-lead">Showcase</span>}
+		places={[{ key: "home", label: "Home", icon: "House", href: "/" }]}
+		foot={[]}
+		at="home"
+	>
+		<Panes
+			front="left"
+			left={
+				<Pane place wide name="Home">
+					<Group title="Needs you">
+						<Row icon="FileText" title="Line 1" fact="Today" />
+					</Group>
+				</Pane>
+			}
+		/>
+	</Shell>
+);
 
 function Say() {
 	useEffect(() => {

@@ -1,4 +1,4 @@
-import { TextButton } from "@slotform/react-ui/components/button";
+import { Button, TextButton } from "@slotform/react-ui/components/button";
 import { Icon } from "@slotform/react-ui/components/icon";
 import { RowFailed, RowsLoading } from "@slotform/react-ui/components/loading";
 import { Progress, Working } from "@slotform/react-ui/components/progress";
@@ -129,6 +129,15 @@ export const WithControls = () => (
 			<ControlRow icon="Terminal" title="pnpm check" mono fact="2 min" />
 			<ControlRow icon="Laptop" title="Laptop" line="Used today at 09:01">
 				<TextButton label="Remove" onAct={open} />
+			</ControlRow>
+			<ControlRow
+				icon="Plug"
+				title="Car charger"
+				tag={<Tag name="Work" />}
+				fact="Not responding"
+				tell="bad"
+			>
+				<Button size="row" label="Try again" onAct={open} />
 			</ControlRow>
 		</Group>
 	</Sheet>

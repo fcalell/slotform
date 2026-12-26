@@ -217,6 +217,7 @@ export function Row({ next, ...row }: RowProps) {
 export function ControlRow({
 	icon,
 	title,
+	tag,
 	line,
 	fact,
 	mono,
@@ -227,7 +228,7 @@ export function ControlRow({
 	children,
 }: Pick<
 	RowProps,
-	"title" | "line" | "fact" | "weight" | "tell" | "chosen" | "onOpen"
+	"title" | "tag" | "line" | "fact" | "weight" | "tell" | "chosen" | "onOpen"
 > & {
 	icon?: Leading;
 	/** The title is a command or a path. */
@@ -240,10 +241,13 @@ export function ControlRow({
 		<>
 			{icon && <Slot>{leadingOf(icon)}</Slot>}
 			<span className="min-w-0 flex-1">
-				<span
-					className={`block truncate ${WEIGHTS[weight]} ${mono ? "font-mono text-small [word-spacing:0]" : ""}`}
-				>
-					{title}
+				<span className="flex items-center gap-2">
+					<span
+						className={`block truncate ${WEIGHTS[weight]} ${mono ? "font-mono text-small [word-spacing:0]" : ""}`}
+					>
+						{title}
+					</span>
+					{tag}
 				</span>
 				{line && (
 					<span className="wrap-anywhere line-clamp-2 text-pretty text-ink-2 text-small">
