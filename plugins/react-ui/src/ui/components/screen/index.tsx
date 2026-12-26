@@ -17,7 +17,7 @@ export function Screen({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-look="tv"
-			className="dark @container/app fixed inset-0 overflow-hidden bg-page px-14 pt-10 pb-7 font-sans text-ink antialiased"
+			className="dark fixed inset-0 overflow-hidden bg-page px-14 pt-10 pb-7 font-sans text-ink antialiased"
 		>
 			{children}
 		</div>
