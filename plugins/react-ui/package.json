@@ -59,6 +59,7 @@
 		"./components/order": "./src/ui/components/order/index.tsx",
 		"./components/pane": "./src/ui/components/pane/index.tsx",
 		"./components/pick": "./src/ui/components/pick/index.tsx",
+		"./components/preview": "./src/ui/components/preview/index.tsx",
 		"./components/progress": "./src/ui/components/progress/index.tsx",
 		"./components/prose": "./src/ui/components/prose/index.tsx",
 		"./components/qr": "./src/ui/components/qr/index.tsx",

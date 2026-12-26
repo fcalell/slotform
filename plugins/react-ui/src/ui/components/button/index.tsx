@@ -25,6 +25,8 @@ export type ButtonProps = Pressed & {
 	narrow?: boolean;
 	/** Sends the form that it stands in. */
 	submits?: boolean;
+	/** It shows more below itself: an arrow stands after its words. */
+	reveals?: boolean;
 };
 
 /** A button with words. `primary` is for the one act that a place is about. */
@@ -32,6 +34,7 @@ export function Button({
 	size = "medium",
 	narrow,
 	submits,
+	reveals,
 	pressed,
 	...act
 }: ButtonProps) {
@@ -53,6 +56,7 @@ export function Button({
 			) : (
 				act.label
 			)}
+			{reveals && <Icon name="ChevronDown" size="small" />}
 		</Press>
 	);
 }

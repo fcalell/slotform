@@ -39,6 +39,7 @@ export const Usual = () => (
 				<Button narrow label="Add a provider" onAct={nothing} />
 				<Button narrow primary icon="Plus" label="Add" onAct={nothing} />
 				<Button narrow label="Open the handbook" href="/home" />
+				<Button narrow reveals label="Show the whole page" onAct={nothing} />
 			</div>
 		</Group>
 		<Group title="Several of one kind, one of them on">
