@@ -1,7 +1,4 @@
-import {
-	AccentChoice,
-	ModeChoice,
-} from "@slotform/react-ui/components/look";
+import { AccentChoice, ModeChoice } from "@slotform/react-ui/components/look";
 import { useState } from "react";
 import { Sheet } from "./sheet.tsx";
 

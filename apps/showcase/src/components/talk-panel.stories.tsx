@@ -102,7 +102,7 @@ export const Answered = () => (
 );
 export const OverACanvas = () => (
 	<Asking said={["What happens to one that fails?"]}>
-		<CanvasPane name="Cards" title="Cards" back={{ onBack: nothing }}>
+		<CanvasPane alone name="Cards" title="Cards" back={{ onBack: nothing }}>
 			<Canvas label="Cards" board={{ width: 800, height: 400 }} start={1}>
 				{() => (
 					<div className="absolute top-20 left-20 rounded-2xl bg-surface p-5">

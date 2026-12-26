@@ -12,6 +12,8 @@ export const Usual = () => {
 	const [light, setLight] = useState(60);
 	const [shown, setShown] = useState(60);
 	const [at, setAt] = useState(0);
+	const [warm, setWarm] = useState(2700);
+	const [heat, setHeat] = useState(21.5);
 	return (
 		<Sheet>
 			<Group title="Brightness" note={`${shown}%`}>
@@ -27,6 +29,32 @@ export const Usual = () => {
 			<Group title="At its start, up to 12">
 				<div className="flex">
 					<Slider label="Volume" value={at} max={12} onChange={setAt} />
+				</div>
+			</Group>
+			<Group title="From 2,000 to 6,500, in steps of 100" note={`${warm} K`}>
+				<div className="flex">
+					<Slider
+						label="Warmth of the light"
+						min={2000}
+						max={6500}
+						step={100}
+						value={warm}
+						onMove={setWarm}
+						onChange={setWarm}
+					/>
+				</div>
+			</Group>
+			<Group title="From 5 to 30, in halves" note={`${heat}°`}>
+				<div className="flex">
+					<Slider
+						label="Target temperature"
+						min={5}
+						max={30}
+						step={0.5}
+						value={heat}
+						onMove={setHeat}
+						onChange={setHeat}
+					/>
 				</div>
 			</Group>
 		</Sheet>

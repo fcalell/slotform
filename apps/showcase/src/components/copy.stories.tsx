@@ -1,4 +1,8 @@
-import { ActBox, CopyBox, CopyButton } from "@slotform/react-ui/components/copy";
+import {
+	ActBox,
+	CopyBox,
+	CopyButton,
+} from "@slotform/react-ui/components/copy";
 import { Form, Setting } from "@slotform/react-ui/components/setting";
 import { Sheet } from "./sheet.tsx";
 
