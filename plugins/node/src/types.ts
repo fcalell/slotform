@@ -9,8 +9,19 @@ const nodeListenerSchema = z.object({
 
 export type NodeListenerOptions = z.output<typeof nodeListenerSchema>;
 
-export const nodeOptionsSchema = z
+const drainSchema = z.number().int().positive().default(10_000);
+
+const hostPackagesSchema = z
+	.array(z.string().regex(/^(@[^/\s]+\/)?[^@./\s][^/\s]*$/))
+	.default([]);
+
+const onPort = z
+	.never({ error: "needs a port, and `listen: false` opens none" })
+	.optional();
+
+const listeningSchema = z
 	.object({
+		listen: z.undefined().optional(),
 		port: z.number().int().min(1).max(65535).default(8788),
 		host: z.string().min(1).optional(),
 		listeners: z
@@ -29,9 +40,10 @@ export const nodeOptionsSchema = z
 					.int()
 					.positive()
 					.default(1024 * 1024),
-				drain: z.number().int().positive().default(10_000),
+				drain: drainSchema,
 			})
 			.prefault({}),
+		hostPackages: hostPackagesSchema,
 	})
 	.superRefine((options, ctx) => {
 		const ports = new Set([options.port]);
@@ -46,6 +58,27 @@ export const nodeOptionsSchema = z
 			ports.add(listener.port);
 		}
 	});
+
+const portlessSchema = z.object({
+	listen: z.literal(false),
+	port: onPort,
+	host: onPort,
+	listeners: onPort,
+	bounds: z
+		.object({
+			body: onPort,
+			streamed: onPort,
+			frame: onPort,
+			drain: drainSchema,
+		})
+		.prefault({}),
+	hostPackages: hostPackagesSchema,
+});
+
+export const nodeOptionsSchema = z.discriminatedUnion("listen", [
+	listeningSchema,
+	portlessSchema,
+]);
 
 export type NodeOptions = z.input<typeof nodeOptionsSchema>;
 export type NodeOptionsResolved = z.output<typeof nodeOptionsSchema>;
@@ -69,18 +102,27 @@ export interface BootCopy {
 	only?: (path: string) => boolean;
 }
 
-export type ServerBounds = NodeOptionsResolved["bounds"];
-
-export interface CodegenServerPayload {
+/** Where the server listens, and how much it takes from one request or socket frame. */
+export interface ServerListen {
 	port: number;
 	host: string | null;
-	origins: string[];
 	listeners: Record<string, NodeListenerOptions>;
-	bounds: ServerBounds;
+	body: number;
+	streamed: string[];
+	frame: number;
+}
+
+export interface CodegenServerPayload {
+	http:
+		| (ServerListen & {
+				origins: string[];
+				workerPaths: string[];
+				staticRoot: string | null;
+				clientHeaders: Record<string, string>;
+		  })
+		| null;
+	drain: number;
 	hasWorker: boolean;
-	workerPaths: string[];
-	staticRoot: string | null;
-	clientHeaders: Record<string, string>;
 	hasConsumerServices: boolean;
 	services: ServiceEntry[];
 	workerFile?: string;

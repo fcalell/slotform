@@ -22,10 +22,12 @@ interface BundleOptions {
 	entry: string;
 	outDir: string;
 	copies: readonly BootCopy[];
+	hostPackages: readonly string[];
 }
 
 export interface Bundled {
 	bins: string[];
+	host: string[];
 	native: Record<string, string>;
 }
 
@@ -90,8 +92,9 @@ function keepNative(
 	dir: string,
 	outDir: string,
 	kept: Record<string, string>,
+	hostPackages: ReadonlySet<string>,
 ): void {
-	if (name in kept) return;
+	if (name in kept || hostPackages.has(name)) return;
 	const manifest = readJson(join(dir, "package.json"));
 	kept[name] = manifest.version ?? "";
 	copyPackage(dir, join(outDir, "node_modules", name));
@@ -100,7 +103,7 @@ function keepNative(
 		...manifest.optionalDependencies,
 	})) {
 		const found = findPackage(needed, dir);
-		if (found) keepNative(needed, found, outDir, kept);
+		if (found) keepNative(needed, found, outDir, kept, hostPackages);
 	}
 }
 
@@ -169,6 +172,8 @@ async function buildInto(
 ): Promise<Bundled> {
 	const { cwd, entry } = options;
 
+	const hostPackages = new Set(options.hostPackages);
+	const fromHost = new Set<string>();
 	const natives = new Map<string, string>();
 	const checked = new Map<string, boolean>();
 	const operations = join(cwd, GENERATED_DIR, "operations.ts");
@@ -177,7 +182,10 @@ async function buildInto(
 	const workerName = (path: string) => {
 		let name = workers.get(path);
 		if (!name) {
-			const hash = createHash("sha1").update(path).digest("hex").slice(0, 8);
+			const hash = createHash("sha1")
+				.update(relative(cwd, path))
+				.digest("hex")
+				.slice(0, 8);
 			name = `${basename(path).replace(/\.[^.]+$/, "")}-${hash}`;
 			workers.set(path, name);
 		}
@@ -195,6 +203,10 @@ async function buildInto(
 					return undefined;
 				const name = PACKAGE_NAME.exec(args.path)?.[1];
 				if (!name) return undefined;
+				if (hostPackages.has(name)) {
+					fromHost.add(name);
+					return { path: args.path, external: true };
+				}
 				if (!checked.has(name)) {
 					const dir = findPackage(name, args.resolveDir);
 					const native = dir !== undefined && isNative(dir);
@@ -277,7 +289,8 @@ async function buildInto(
 	}
 
 	const native: Record<string, string> = {};
-	for (const [name, dir] of natives) keepNative(name, dir, outDir, native);
+	for (const [name, dir] of natives)
+		keepNative(name, dir, outDir, native, hostPackages);
 
 	for (const copy of options.copies) {
 		const from = join(cwd, copy.from);
@@ -293,6 +306,7 @@ async function buildInto(
 	}
 	return {
 		bins: bins.map((name) => name.replace(/\.m?ts$/, ".mjs")),
+		host: [...fromHost].sort(),
 		native,
 	};
 }

@@ -1,18 +1,21 @@
+import { Console } from "node:console";
 import { registerHooks } from "node:module";
-import { relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	createNodeServer,
 	type NodeServer,
 	type NodeServerOptions,
 } from "./create-node-server.ts";
+import type { HttpEntry } from "./http.ts";
 import { NodeStartError } from "./lifecycle.ts";
 import { isDev } from "./listeners.ts";
+import { consoleLog } from "./log.ts";
 import type { ServiceSpec } from "./service.ts";
 import type { NodeWorker } from "./worker.ts";
 
 export interface NodeServerBootOptions
-	extends Omit<NodeServerOptions, "worker" | "services" | "staticRoot"> {
+	extends Omit<NodeServerOptions, "http" | "worker" | "services"> {
+	/** Where the server listens: `serveHttp({ port })`. Left out, it opens no port. */
+	http?: HttpEntry;
 	workerModule?: URL | null;
 	operationsModule?: URL | null;
 	servicesModule?: URL | null;
@@ -21,27 +24,6 @@ export interface NodeServerBootOptions
 		services: (() => Promise<{ services: ServiceSpec[] }>) | null;
 	};
 	services?: NodeServerOptions["services"];
-	staticRoot?: string | null;
-	staticDir?: URL | null;
-}
-
-/** Where the server listens: the configured port and host, which the `PORT` and `HOST` env vars override when the process runs in production (a container or a process manager sets them, no rebuild). */
-export function listenOf(
-	configured: { port: number; host?: string },
-	env: NodeJS.ProcessEnv,
-): { port: number; host?: string } {
-	if (isDev(env)) return configured;
-	let { port, host } = configured;
-	const given = env.PORT?.trim();
-	if (given) {
-		port = Number(given);
-		if (!Number.isInteger(port) || port < 0 || port > 65535) {
-			throw new Error(`PORT is not a port number: ${JSON.stringify(given)}`);
-		}
-	}
-	const bind = env.HOST?.trim();
-	if (bind) host = bind;
-	return { port, host };
 }
 
 async function loadModules(
@@ -81,21 +63,16 @@ async function prepareNodeServer(
 	options: NodeServerBootOptions,
 ): Promise<NodeServer> {
 	const {
+		http,
 		workerModule,
 		operationsModule,
 		servicesModule,
 		modules,
-		staticDir,
-		staticRoot,
 		services,
+		log = consoleLog,
 		...rest
 	} = options;
-	let listen: { port: number; host?: string };
-	try {
-		listen = listenOf(rest, rest.env);
-	} catch (error) {
-		throw new NodeStartError("environment", "PORT", error);
-	}
+	const listen = http?.(rest.env);
 	let found: Awaited<ReturnType<typeof loadModules>>;
 	try {
 		found = await loadModules({
@@ -109,16 +86,14 @@ async function prepareNodeServer(
 	}
 	return createNodeServer({
 		...rest,
-		...listen,
-		staticRoot: staticDir
-			? relative(process.cwd(), fileURLToPath(staticDir)) || "."
-			: (staticRoot ?? null),
+		log,
+		http: listen?.({ worker: found.worker, log }),
 		worker: found.worker,
 		services: [...(services ?? []), found.services],
 	});
 }
 
-/** Starts a Node server in this process: validates the environment, binds every listener with admission closed, runs the boot prerequisites, starts the services, then admits work. A failure releases what was acquired and rejects with a `NodeStartError`; the caller owns the process. */
+/** Starts a Node server in this process: validates the environment, binds every listener it has with admission closed, runs the boot prerequisites, starts the services, then admits work. A failure releases what was acquired and rejects with a `NodeStartError`; the caller owns the process. */
 export async function startNodeServer(
 	options: NodeServerBootOptions,
 ): Promise<NodeServer> {
@@ -135,14 +110,15 @@ async function requireGeneration(root: string): Promise<void> {
 	completedGeneration(root);
 }
 
-/** Runs a Node server as the process: starts it, stops it once on SIGINT or SIGTERM (also during start), and exits with the outcome. */
+/** Runs a Node server as the process: starts it, stops it once on SIGINT or SIGTERM (also during start) or when nothing is left to keep the process alive, and exits with the outcome. A server that opens no port leaves standard output to the app: `console` writes to standard error. */
 export async function runNodeServer(
 	options: NodeServerBootOptions,
 ): Promise<void> {
-	const log = options.log ?? console;
+	if (!options.http) globalThis.console = new Console(process.stderr);
+	const log = options.log ?? consoleLog;
 	let server: NodeServer;
 	try {
-		if (options.staticDir !== undefined && isDev(options.env))
+		if (options.modules && isDev(options.env))
 			throw new Error(
 				"SLOTFORM_DEV is set: it marks local dev, which a built server never is. Unset it.",
 			);
@@ -173,6 +149,7 @@ export async function runNodeServer(
 		log.error(`slotform node: failed to start: ${messageOf(error)}`);
 		process.exit(1);
 	}
+	process.once("beforeExit", shutdown);
 }
 
 function messageOf(error: unknown): string {

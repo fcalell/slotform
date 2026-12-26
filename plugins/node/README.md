@@ -1,6 +1,6 @@
 # @slotform/node
 
-Runs a Slotform app as one long-running Node process: the API, the built web client, WebSocket channels and your background services. It is the alternative to `@slotform/cloudflare`.
+Runs a Slotform app as one long-running Node process: the API, the built web client, WebSocket channels and your background services. It can also run without a port, with the services alone. It is the alternative to `@slotform/cloudflare`.
 
 ## Install
 

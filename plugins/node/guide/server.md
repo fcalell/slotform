@@ -9,14 +9,28 @@ What the types, the hover hints and the errors do not say.
   address the server is bound to, gets `421`.
 - **`node({ host: "127.0.0.1" })` lets the local origins in `app.origins` count in production.** The `HOST` variable
   moves only the address, not that list.
-- **Run `slotform build` on the platform of the server.** `dist/server/` carries the build machine's
-  `better-sqlite3` binary.
+- **Run `slotform build` on the platform of the server,** unless the host brings the native packages.
+  `dist/server/` carries the build machine's `better-sqlite3` binary.
+- **A package named in `hostPackages` is left out of `dist/server/`,** so the output is the same on every machine. The
+  host installs it, at the version the app has, in a `node_modules` in the bundle's folder or one above it.
+  `NODE_PATH` does not count.
 - **The bundle applies the committed migrations to a SQLite file and runs no seed.** On PostgreSQL it only
   [checks them](../../db/guide/database.md#postgresql).
 - **Keep your own files out of `public/assets/`.** Everything there is cached for a year.
 - **A raw route that takes a large body names its path in `bounds.streamed`.** A body over `bounds.body` is refused
   before any route runs, and one sent without a length is read whole to count it. On a path named there neither
   happens: the route reads the body as it arrives and refuses what is too much.
+
+## Without a port
+
+`node({ listen: false })` runs the services and the boot tasks, and opens no port. The app is spoken to by a service,
+over standard input for example, which calls operations with `callAs`.
+
+- **Standard output belongs to the app.** The server's own lines and everything written with `console` go to standard
+  error.
+- **The process stops when nothing keeps it alive,** in the same order as on `SIGTERM`. A service that reads standard
+  input keeps it alive until the input ends.
+- **`http` and `ws` throw when a service reads them.**
 
 ## What the bundle can follow
 
