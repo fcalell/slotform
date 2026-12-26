@@ -539,7 +539,7 @@ export const TYPE_ROLES = [
 	"display",
 	"figure",
 	"old-title",
-	"heading",
+	"old-heading",
 	"old-body",
 	"meta",
 	"caption",
@@ -591,7 +591,7 @@ export const TYPE_SCALE: Record<TypeRole, TypeRoleSpec> = {
 		family: "sans",
 		tabular: false,
 	},
-	heading: {
+	"old-heading": {
 		size: 1,
 		leading: 1.5,
 		weight: "medium",

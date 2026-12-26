@@ -35,7 +35,7 @@ const LINE_BOX = matrix({
 			body: "text-old-body leading-old-body",
 			meta: "text-meta leading-meta",
 			title: "text-old-title leading-old-title",
-			heading: "text-heading leading-heading",
+			heading: "text-old-heading leading-old-heading",
 			code: "text-code leading-code",
 			figure: "text-figure leading-figure",
 			display: "text-display leading-display",

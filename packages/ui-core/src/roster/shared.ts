@@ -73,7 +73,7 @@ export const TEXT = matrix({
 				"text-figure leading-figure font-medium text-ink-body tabular-nums",
 			title:
 				"text-old-title leading-old-title tracking-old-title font-medium text-ink-body",
-			heading: "text-heading leading-heading font-medium text-ink-body",
+			heading: "text-old-heading leading-old-heading font-medium text-ink-body",
 			body: "text-old-body leading-old-body font-normal text-ink-body",
 			meta: "text-meta leading-meta font-normal text-ink-meta",
 			caption:

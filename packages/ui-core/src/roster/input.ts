@@ -48,7 +48,7 @@ export const TEXT_AREA_VALUE = "min-h-[calc(3*var(--spacing-line-body))]";
 export const OTP = "gap-gap";
 
 export const OTP_DIGIT =
-	"text-heading leading-heading font-medium text-ink-body font-mono";
+	"text-old-heading leading-old-heading font-medium text-ink-body font-mono";
 
 const FIELD_VALUE = matrix({
 	base: "",

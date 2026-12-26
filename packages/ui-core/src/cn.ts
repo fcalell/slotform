@@ -10,10 +10,12 @@ import {
 	WIDTHS,
 } from "./tokens.ts";
 
+const LOOK_TEXT = ["small", "body", "heading", "lead", "title"];
+
 const twMerge = extendTailwindMerge({
 	extend: {
 		theme: {
-			text: [...TYPE_ROLES],
+			text: [...TYPE_ROLES, ...LOOK_TEXT],
 			leading: [...TYPE_ROLES],
 			tracking: [...TRACKED_ROLES, LABEL_TRACKING_NAME],
 			radius: [...RADIUS_ROLES],
