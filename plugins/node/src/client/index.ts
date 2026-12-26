@@ -67,6 +67,8 @@ const BACKOFF_CAP_MS = 5000;
 export const CONNECT_TIMEOUT_MS = 4000;
 export const MIN_UPTIME_MS = 5000;
 export const PING_TIMEOUT_MS = 2000;
+export const QUIET_MS = 10_000;
+export const QUIET_PING_TIMEOUT_MS = 10_000;
 export const SEND_QUEUE_MAX = 100;
 
 function defaultUrl(): string {
@@ -116,6 +118,7 @@ export function createWsClient(
 	let connectTimer: ReturnType<typeof setTimeout> | undefined;
 	let uptimeTimer: ReturnType<typeof setTimeout> | undefined;
 	let pingTimer: ReturnType<typeof setTimeout> | undefined;
+	let quietTimer: ReturnType<typeof setTimeout> | undefined;
 	const queue: Array<{ ch: string | null; text: string }> = [];
 	const current = createStore<WsStatus | undefined>(undefined);
 	let answered: string | undefined;
@@ -192,12 +195,14 @@ export function createWsClient(
 				ws.send(JSON.stringify({ t: "sub", ch }));
 			}
 			for (const { text } of queue.splice(0)) ws.send(text);
+			heard();
 			notify("open");
 		});
 		ws.addEventListener("message", (event) => {
 			if (socket !== ws) return;
 			clearTimeout(pingTimer);
 			pingTimer = undefined;
+			heard();
 			dispatch(event.data);
 		});
 		ws.addEventListener("close", (event) => {
@@ -213,6 +218,7 @@ export function createWsClient(
 		clearTimeout(uptimeTimer);
 		clearTimeout(pingTimer);
 		pingTimer = undefined;
+		clearTimeout(quietTimer);
 		const old = socket;
 		socket = null;
 		old?.close();
@@ -224,14 +230,22 @@ export function createWsClient(
 		scheduleReconnect();
 	}
 
-	function probe(): void {
+	function probe(patience: number): void {
 		if (!socket || socket.readyState !== OPEN || pingTimer) return;
 		socket.send(JSON.stringify({ t: "ping" } satisfies ClientFrame));
-		pingTimer = setTimeout(lose, PING_TIMEOUT_MS);
+		pingTimer = setTimeout(lose, patience);
+	}
+
+	function heard(): void {
+		clearTimeout(quietTimer);
+		quietTimer = setTimeout(() => {
+			if (page.document?.visibilityState !== "hidden")
+				probe(QUIET_PING_TIMEOUT_MS);
+		}, QUIET_MS);
 	}
 
 	function wake(): void {
-		if (socket) probe();
+		if (socket) probe(PING_TIMEOUT_MS);
 		else if (reconnectTimer) reconnect();
 	}
 
@@ -387,6 +401,7 @@ export function createWsClient(
 			clearTimeout(connectTimer);
 			clearTimeout(uptimeTimer);
 			clearTimeout(pingTimer);
+			clearTimeout(quietTimer);
 			if (reconnectTimer) {
 				clearTimeout(reconnectTimer);
 				reconnectTimer = null;

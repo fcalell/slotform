@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useId } from "react";
 import { useHeld } from "../../lib/act.ts";
 import type { Mode } from "../../lib/look.ts";
 import { Icon } from "../icon/index.tsx";
@@ -61,6 +61,7 @@ export function ModeChoice({
 	/** The new mode shows while a promise that it returns is open, and goes back if it fails. */
 	onChange: (mode: Mode) => unknown;
 }) {
+	const group = useId();
 	const [now, hold] = useHeld(value);
 	return (
 		<Options title={title} columns="grid-cols-3">
@@ -70,7 +71,7 @@ export function ModeChoice({
 					<label key={mode} className="group cursor-pointer">
 						<input
 							type="radio"
-							name="mode"
+							name={group}
 							checked={chosen}
 							onChange={() => hold(mode, () => onChange(mode))}
 							className="sr-only"
@@ -105,6 +106,7 @@ export function AccentChoice({
 	/** The new accent shows while a promise that it returns is open, and goes back if it fails. */
 	onChange: (hue: number) => unknown;
 }) {
+	const group = useId();
 	const [now, hold] = useHeld(value);
 	return (
 		<Options title={title} columns="grid-cols-5">
@@ -114,7 +116,7 @@ export function AccentChoice({
 					<label key={name} className="group cursor-pointer">
 						<input
 							type="radio"
-							name="accent"
+							name={group}
 							checked={chosen}
 							onChange={() => hold(hue, () => onChange(hue))}
 							className="sr-only"
