@@ -59,7 +59,7 @@ export function Setting({
 		<div
 			className={`grid gap-x-4 gap-y-1 @min-[900px]/app:grid-cols-[min(9.5rem,30%)_minmax(0,1fr)] ${beside ? "grid-cols-[minmax(0,1fr)_auto] items-center" : "grid-cols-1"}`}
 		>
-			<span className="flex min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:min-h-9 [&>svg]:size-4.5 [&>svg]:shrink-0">
+			<span className="flex min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:min-h-9 @min-[900px]/app:self-start [&>svg]:size-4.5 [&>svg]:shrink-0">
 				{icon && leadingOf(icon)}
 				<span className="line-clamp-2 text-pretty leading-snug">{label}</span>
 			</span>
