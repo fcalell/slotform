@@ -272,18 +272,22 @@ export function createCommands(
 		);
 	};
 
-	const review = (mutation: Mutation, given: unknown): Review => {
-		const descriptor = schema[mutation.path];
+	const descriptorOf = ({ path }: Mutation) => {
+		const descriptor = schema[path];
 		if (!descriptor)
-			throw new Error(`${mutation.path} is not an operation of this app.`);
+			throw new Error(`${path} is not an operation of this app.`);
+		return descriptor;
+	};
+
+	const inScope = (mutation: Mutation, given: unknown): unknown => {
 		const { ids, lenient } = mutation.options as CommandOptions;
-		const input = mergeScope(
-			ids,
-			given,
-			mutation.path,
-			descriptor.scope,
-			lenient,
-		);
+		const { scope } = descriptorOf(mutation);
+		return mergeScope(ids, given, mutation.path, scope, lenient);
+	};
+
+	const review = (mutation: Mutation, given: unknown): Review => {
+		const descriptor = descriptorOf(mutation);
+		const input = inScope(mutation, given);
 		const scope = descriptor.scope
 			? {
 					key: descriptor.scope,
@@ -359,7 +363,7 @@ export function createCommands(
 			guardReach(client, installation);
 			let { input } = one;
 			if (how.prepare) {
-				input = await how.prepare(input);
+				input = inScope(mutation, await how.prepare(input));
 				current();
 			}
 			const revealed = revealSecrets(input);
