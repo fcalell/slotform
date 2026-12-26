@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FRAME, RULE } from "./frame.ts";
 
 export interface TableProps {
 	head: readonly ReactNode[];
@@ -8,41 +9,66 @@ export interface TableProps {
 	best?: number;
 }
 
-/** A small table inside a text. It moves sideways where it has no room. */
+const HELD =
+	"sticky left-0 z-10 pr-3 pl-3 after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-3 after:bg-linear-to-r after:from-page after:to-transparent";
+
+const counts = (cell: ReactNode) =>
+	typeof cell === "number" || (typeof cell === "string" && /\d/.test(cell));
+
+/** A small table inside a text. A column with numbers stands on the right, one with words on the left. It moves sideways where it has no room, and the names of the rows stay. */
 export function Table({ head, rows, best }: TableProps) {
+	const sides = head.map((_, column) =>
+		column > 0 && rows.some((row) => counts(row[column]))
+			? "text-right"
+			: "text-left",
+	);
 	return (
-		<div className="-mx-3 overflow-x-auto">
-			<table className="w-full text-small tabular-nums">
-				<thead>
-					<tr className="text-ink-3">
-						{head.map((name, column) => (
-							<th
-								key={column}
-								className={`whitespace-nowrap px-1.5 pb-1 font-normal first:pl-3 last:pr-3 ${column === 0 ? "text-left" : "text-right"}`}
-							>
-								{name}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{rows.map((row, index) => (
-						<tr
-							key={index}
-							className={index === best ? "bg-surface text-ink" : "text-ink-2"}
-						>
-							{row.map((cell, column) => (
-								<td
+		<div className={`relative overflow-hidden ${FRAME}`}>
+			<div className="overflow-x-auto">
+				<table className="w-full border-separate border-spacing-0 text-small tabular-nums">
+					<thead>
+						<tr className="text-ink-2">
+							{head.map((name, column) => (
+								<th
 									key={column}
-									className={`h-10 whitespace-nowrap px-1.5 first:rounded-l-xl first:pl-3 last:rounded-r-xl last:pr-3 ${column === 0 ? "font-semibold text-ink" : "text-right"}`}
+									scope="col"
+									className={`h-9 whitespace-nowrap bg-page px-3 font-normal ${sides[column]} ${column === 0 ? HELD : ""}`}
 								>
-									{cell}
-								</td>
+									{name}
+								</th>
 							))}
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody className="text-ink">
+						{rows.map((row, index) => {
+							const chosen = index === best;
+							const look = `h-10 whitespace-nowrap ${RULE} ${chosen ? "bg-surface" : "bg-page"}`;
+							return (
+								<tr key={index}>
+									{row.map((cell, column) =>
+										column === 0 ? (
+											<th
+												key={column}
+												scope="row"
+												className={`${look} ${HELD} text-left font-semibold ${chosen ? "after:from-surface" : ""}`}
+											>
+												{cell}
+											</th>
+										) : (
+											<td
+												key={column}
+												className={`${look} px-3 ${sides[column]} ${chosen ? "font-semibold" : ""}`}
+											>
+												{cell}
+											</td>
+										),
+									)}
+								</tr>
+							);
+						})}
+					</tbody>
+				</table>
+			</div>
 		</div>
 	);
 }

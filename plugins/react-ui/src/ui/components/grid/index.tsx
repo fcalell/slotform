@@ -6,6 +6,7 @@ import { CheckRow, TickBox } from "../check/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
 import { PickOne } from "../pick/index.tsx";
+import { FRAME, RULE } from "../table/frame.ts";
 import type { GridColumn, GridState } from "./state.ts";
 
 export { type GridColumn, type GridState, useGrid } from "./state.ts";
@@ -177,10 +178,15 @@ export function Grid<Item extends { id: string }>({
 			<div className="mb-3 @min-[640px]/grid:hidden">
 				<SortPick grid={grid} usual={usual} />
 			</div>
-			<div className="-mx-3 hidden overflow-x-auto @min-[640px]/grid:block">
-				<table aria-busy={waiting} className="w-full text-small tabular-nums">
+			<div
+				className={`hidden overflow-x-auto @min-[640px]/grid:block ${FRAME}`}
+			>
+				<table
+					aria-busy={waiting}
+					className="w-full border-separate border-spacing-0 text-small tabular-nums [&_tr:last-child>td:first-child]:rounded-bl-[calc(1rem-1px)] [&_tr:last-child>td:last-child]:rounded-br-[calc(1rem-1px)]"
+				>
 					<thead>
-						<tr className="text-ink-3">
+						<tr className="text-ink-2">
 							<th className="w-10 pl-3 text-left">
 								<TickBox
 									label="Choose every row here"
@@ -209,7 +215,7 @@ export function Grid<Item extends { id: string }>({
 												onClick={() =>
 													sortBy(by?.down ? undefined : { key, down: !!by })
 												}
-												className={`group inline-flex items-center gap-1 whitespace-nowrap rounded-md hover:text-ink ${end ? "flex-row-reverse" : ""} ${by ? "font-semibold text-ink" : ""}`}
+												className={`group inline-flex items-center gap-1 align-middle whitespace-nowrap rounded-md hover:text-ink ${end ? "flex-row-reverse" : ""} ${by ? "font-semibold text-ink" : ""}`}
 											>
 												{name}
 												<span
@@ -236,17 +242,17 @@ export function Grid<Item extends { id: string }>({
 						{waiting
 							? Array.from({ length: size }, (_, index) => (
 									<tr key={index} className="late">
-										<td className="h-11 pl-3">
+										<td className={`h-11 pl-3 ${RULE}`}>
 											<Blank className="size-4.5" />
 										</td>
 										{shown.map(({ key, end }) => (
-											<td key={key} className="px-2">
+											<td key={key} className={`px-2 ${RULE}`}>
 												<Blank
 													className={`h-3 ${end ? "ml-auto w-14" : index % 2 ? "w-24" : "w-32"}`}
 												/>
 											</td>
 										))}
-										<td />
+										<td className={RULE} />
 									</tr>
 								))
 							: rows.map((item) => {
@@ -266,16 +272,16 @@ export function Grid<Item extends { id: string }>({
 												)
 													onOpen(item.id);
 											}}
-											className={`cursor-pointer transition-colors ${on || current === item.id ? "bg-surface" : "hover:bg-surface/60"}`}
+											className={`cursor-pointer *:transition-colors ${on || current === item.id ? "*:bg-surface" : "hover:*:bg-surface/60"}`}
 										>
-											<td className="h-11 rounded-l-xl pl-3">
+											<td className={`h-11 pl-3 ${RULE}`}>
 												<TickBox
 													label={`Choose ${name}`}
 													on={on}
 													onChange={(next, range) => one(item.id, next, range)}
 												/>
 											</td>
-											<td className="px-2 text-body">
+											<td className={`px-2 text-body ${RULE}`}>
 												<button
 													type="button"
 													onClick={() => onOpen(item.id)}
@@ -292,12 +298,12 @@ export function Grid<Item extends { id: string }>({
 											{rest.map((column) => (
 												<td
 													key={column.key}
-													className={`max-w-56 truncate px-2 text-ink-2 ${column.end ? "text-right" : ""}`}
+													className={`max-w-56 truncate px-2 text-ink-2 ${RULE} ${column.end ? "text-right" : ""}`}
 												>
 													<Cell item={item} column={column} />
 												</td>
 											))}
-											<td className="rounded-r-xl pr-3 text-right">
+											<td className={`pr-3 text-right ${RULE}`}>
 												<Menu
 													label={`Actions for ${name}`}
 													items={actsOf(item)}
