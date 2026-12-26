@@ -345,7 +345,7 @@ export function Canvas({
 			<div className="absolute right-3 bottom-3 flex items-center gap-2 @min-[900px]/app:right-4 @min-[900px]/app:bottom-4">
 				{tools}
 				<div className="flex rounded-xl bg-page p-1 shadow-(--overlay)">
-					<span className="hidden @min-[900px]/app:flex">
+					<span className="hidden any-pointer-fine:flex">
 						<IconButton
 							icon="Minus"
 							label="Zoom out"
