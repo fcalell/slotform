@@ -5,7 +5,7 @@
 "@slotform/screens": minor
 ---
 
-Breaking: the components are new. Each one is imported by its own path, `@slotform/react-ui/components/<name>`: avatar, button, canvas, check, columns, composer, confirm, copy, dialog, diff, digits, embed, field, files, filters, form, grid, icon, loading, look, menu, notices, order, pane, pick, progress, prose, qr, row, sandbox, screen, search, segments, setting, shell, slider, stacked, stages, stats, stepper, stone, switch, table, tag, talk-panel, thread, tip, trace, tree, wave, week and writer. The earlier components are gone, with what only they used: the `roster`, `derive` and `emit` paths of `@slotform/ui-core` among them.
+Breaking: the components are new. Each one is imported by its own path, `@slotform/react-ui/components/<name>`: avatar, button, canvas, check, columns, composer, confirm, copy, days, dialog, diff, digits, embed, field, files, filters, form, grid, icon, loading, look, menu, notices, order, pane, pick, progress, prose, qr, row, sandbox, screen, search, segments, setting, shell, slider, stacked, stages, stats, stepper, stone, switch, table, tag, talk-panel, thread, tip, trace, tree, wave, week and writer. The earlier components are gone, with what only they used: the `roster`, `derive` and `emit` paths of `@slotform/ui-core` among them.
 
 Breaking: the theme has only an accent and a mode, `reactUi({ theme: { accent: 42, mode: "dark" } })`, both optional. `size`, `radius`, `edges`, `elevation`, `loading`, `hue` and `fonts` are gone, as are `data-density` and the class names of the earlier tokens. `words` takes the words the new components use.
 

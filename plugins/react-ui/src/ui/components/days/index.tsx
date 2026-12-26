@@ -1,0 +1,174 @@
+import { useEffect, useEffectEvent, useState } from "react";
+import {
+	dayAfter,
+	inMonth,
+	longDay,
+	mondayOf,
+	monthOf,
+	numberOf,
+	sameMonth,
+	weeksOf,
+} from "../../lib/days.ts";
+import { Opener } from "../../lib/opener.tsx";
+import { IconButton, TextButton } from "../button/index.tsx";
+import { Icon } from "../icon/index.tsx";
+
+const WEEK = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const NONE: ReadonlySet<string> = new Set();
+
+type Picking = {
+	/** The chosen day, such as `2027-05-13`. */
+	value: string;
+	/** The day that is today, written the same way. */
+	today: string;
+	onChange: (day: string) => void;
+};
+
+/** The days of a month, to choose one. */
+export function Days({
+	value,
+	today,
+	folds,
+	busy = NONE,
+	onSee,
+	onChange,
+}: Picking & {
+	/** It shows one week, and its title opens the whole month. */
+	folds?: boolean;
+	/** The days with a dot, such as those with an event. */
+	busy?: ReadonlySet<string>;
+	/** Hears which days are shown, to read what is on them: the first one and how many. */
+	onSee?: (from: string, days: number) => void;
+}) {
+	const [open, setOpen] = useState(!folds);
+	const [turned, setTurned] = useState<{ from: string; to: string }>();
+	const seen = turned?.from === value ? turned.to : value;
+	const weeks = open ? weeksOf(seen) : [mondayOf(seen)];
+	const from = weeks[0] ?? seen;
+	const count = weeks.length * 7;
+	const see = useEffectEvent((from: string, count: number) =>
+		onSee?.(from, count),
+	);
+	useEffect(() => see(from, count), [from, count]);
+	const turn = (by: number) =>
+		setTurned({
+			from: value,
+			to: open ? inMonth(seen, by) : dayAfter(seen, by * 7),
+		});
+	return (
+		<section aria-label="Days">
+			<div className="flex items-center text-ink-2">
+				{folds ? (
+					<button
+						type="button"
+						aria-expanded={open}
+						onClick={() => setOpen(!open)}
+						className="-ml-3 flex h-11 items-center gap-1 rounded-xl px-3 font-semibold text-body text-ink hover:bg-surface @min-[900px]/app:h-9"
+					>
+						{monthOf(seen)}
+						<span
+							className={`transition-transform ${open ? "rotate-180" : ""}`}
+						>
+							<Icon name="ChevronDown" size="small" line="strong" />
+						</span>
+					</button>
+				) : (
+					<span className="font-semibold text-body text-ink">
+						{monthOf(seen)}
+					</span>
+				)}
+				<span className="flex-1" />
+				{(value !== today || seen !== value) && (
+					<span className="mr-3">
+						<TextButton
+							label="Today"
+							onAct={() => {
+								setTurned(undefined);
+								onChange(today);
+							}}
+						/>
+					</span>
+				)}
+				<IconButton
+					icon="ChevronLeft"
+					label={open ? "The month before" : "The week before"}
+					onAct={() => turn(-1)}
+				/>
+				<span className="-mr-3 @min-[900px]/app:-mr-2">
+					<IconButton
+						icon="ChevronRight"
+						label={open ? "The month after" : "The week after"}
+						onAct={() => turn(1)}
+					/>
+				</span>
+			</div>
+			<div className="-mx-1 mt-1 grid grid-cols-7 text-center">
+				{WEEK.map((name) => (
+					<span key={name} aria-hidden className="py-1 text-ink-3 text-small">
+						{name}
+					</span>
+				))}
+				{weeks.flatMap((monday) =>
+					WEEK.map((_, index) => {
+						const day = dayAfter(monday, index);
+						const chosen = day === value;
+						return (
+							<button
+								key={day}
+								type="button"
+								aria-label={longDay(day)}
+								aria-pressed={chosen}
+								aria-current={day === today ? "date" : undefined}
+								onClick={() => onChange(day)}
+								className={`mx-auto flex size-11 flex-col items-center justify-center rounded-xl text-body tabular-nums transition-colors @min-[900px]/app:size-10 ${
+									chosen
+										? "bg-act font-semibold text-on-act"
+										: day === today
+											? "font-semibold text-stone-ink hover:bg-surface"
+											: open && !sameMonth(day, seen)
+												? "text-ink-3 hover:bg-surface"
+												: "text-ink hover:bg-surface"
+								}`}
+							>
+								<span className="leading-5">{numberOf(day)}</span>
+								<span
+									className={`size-1 rounded-full ${busy.has(day) ? (chosen ? "bg-on-act" : "bg-ink-3") : ""}`}
+								/>
+							</button>
+						);
+					}),
+				)}
+			</div>
+		</section>
+	);
+}
+
+/** A field that holds one day, and opens the month to choose another. */
+export function DayPick({
+	label,
+	wrong,
+	value,
+	today,
+	onChange,
+}: Picking & {
+	/** What it holds. Inside a `Setting` its label is taken. */
+	label?: string;
+	wrong?: boolean;
+}) {
+	return (
+		<Opener label={label} wrong={wrong} value={longDay(value)} opens="end">
+			{(close) => (
+				<span className="block p-4">
+					<Days
+						value={value}
+						today={today}
+						onChange={(day) => {
+							onChange(day);
+							close();
+						}}
+					/>
+				</span>
+			)}
+		</Opener>
+	);
+}

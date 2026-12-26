@@ -4,6 +4,7 @@ import {
 	WeekHead,
 	WeekHours,
 } from "@slotform/react-ui/components/week";
+import { useState } from "react";
 import { Sheet } from "./sheet.tsx";
 
 export default {
@@ -79,3 +80,44 @@ export const Usual = () => (
 		</div>
 	</Sheet>
 );
+
+export const Changed = () => {
+	const [events, setEvents] = useState(
+		EVENTS.map((event) => ({ ...event, moves: event.look === undefined })),
+	);
+	return (
+		<Sheet>
+			<div>
+				<WeekHead days={DAYS} events={events} />
+				<WeekHours
+					days={DAYS}
+					events={events}
+					now={at(9, 5)}
+					onNew={(day, from) =>
+						setEvents([
+							...events,
+							{
+								key: `new-${events.length}`,
+								title: "New event",
+								day,
+								from,
+								to: Math.min(at(24), from + 60),
+								moves: true,
+								href: "#new",
+							},
+						])
+					}
+					onMove={(key, day, from) =>
+						setEvents(
+							events.map((event) =>
+								event.key === key
+									? { ...event, day, from, to: from + event.to - event.from }
+									: event,
+							),
+						)
+					}
+				/>
+			</div>
+		</Sheet>
+	);
+};

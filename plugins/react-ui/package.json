@@ -41,6 +41,7 @@
 		"./components/composer": "./src/ui/components/composer/index.tsx",
 		"./components/confirm": "./src/ui/components/confirm/index.tsx",
 		"./components/copy": "./src/ui/components/copy/index.tsx",
+		"./components/days": "./src/ui/components/days/index.tsx",
 		"./components/dialog": "./src/ui/components/dialog/index.tsx",
 		"./components/diff": "./src/ui/components/diff/index.tsx",
 		"./components/digits": "./src/ui/components/digits/index.tsx",

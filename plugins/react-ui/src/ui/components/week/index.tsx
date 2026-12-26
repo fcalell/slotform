@@ -1,10 +1,20 @@
-import type { Ref } from "react";
+import {
+	type MouseEvent as Clicked,
+	type PointerEvent as Pressed,
+	type Ref,
+	useRef,
+	useState,
+} from "react";
 import { follow } from "../../lib/navigate.ts";
 
 const HOUR_PX = 52;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const LEAST_PX = 24;
 const ALL = 24 * 60;
+const STEP = 15;
+const HALF = 30;
+const MOVED_PX = 4;
+const NEW_AT = 9 * 60;
 
 const px = (minutes: number) => (minutes / 60) * HOUR_PX;
 
@@ -44,6 +54,8 @@ export interface WeekEvent {
 	/** What shows on hover, such as the title and the hours. */
 	tip?: string;
 	href: string;
+	/** The person can drag it to another time, where `WeekHours` has `onMove`. */
+	moves?: boolean;
 }
 
 const lookOf = ({ look = "plain" }: WeekEvent) => LOOKS[look];
@@ -81,6 +93,16 @@ function placed(events: readonly WeekEvent[]): readonly Placed[] {
 	close();
 	return done;
 }
+
+interface Drag {
+	key: string;
+	x: number;
+	y: number;
+	dx: number;
+	dy: number;
+}
+
+const isMoved = ({ dx, dy }: Drag) => Math.hypot(dx, dy) >= MOVED_PX;
 
 /** How far down a time of day stands in `WeekHours`, to open a pane at it. */
 export const weekOffset = (minutes: number): number => px(minutes);
@@ -144,12 +166,52 @@ export function WeekHours({
 	days,
 	events,
 	now,
+	onNew,
+	onMove,
 }: {
 	days: readonly WeekDay[];
 	events: readonly WeekEvent[];
 	/** The time now, in minutes. It is drawn on the day that is today. */
 	now: number;
+	/** A press in a free place, with the `key` of its day and the half hour in minutes. From the keyboard it is nine. */
+	onNew?: (day: string, at: number) => void;
+	/** An event was dragged with the mouse: its `key`, the `key` of its new day and its new start in minutes. */
+	onMove?: (key: string, day: string, from: number) => void;
 }) {
+	const column = useRef<HTMLElement>(null);
+	const moved = useRef(false);
+	const [drag, setDrag] = useState<Drag>();
+	const landing = (event: WeekEvent, { dx, dy }: Drag) => {
+		const width = column.current?.getBoundingClientRect().width || 1;
+		const at = days.findIndex(({ key }) => key === event.day);
+		const to = Math.min(
+			days.length - 1,
+			Math.max(0, at + Math.round(dx / width)),
+		);
+		return {
+			by: to - at,
+			day: days[to]?.key ?? event.day,
+			from: Math.min(
+				ALL - (event.to - event.from),
+				Math.max(
+					0,
+					event.from + Math.round(((dy / HOUR_PX) * 60) / STEP) * STEP,
+				),
+			),
+		};
+	};
+	const onDown = (event: WeekEvent) => (press: Pressed<HTMLElement>) => {
+		if (press.pointerType !== "mouse" || press.button !== 0) return;
+		if (!onMove || !event.moves) return;
+		press.currentTarget.setPointerCapture(press.pointerId);
+		const { clientX: x, clientY: y } = press;
+		setDrag({ key: event.key, x, y, dx: 0, dy: 0 });
+	};
+	const onOpen = (press: Clicked<HTMLAnchorElement>) => {
+		if (moved.current) press.preventDefault();
+		else follow(press);
+		moved.current = false;
+	};
 	return (
 		<div className="grid" style={columnsOf(days)}>
 			<div aria-hidden className="relative" style={{ height: px(ALL) }}>
@@ -163,30 +225,70 @@ export function WeekHours({
 					</span>
 				))}
 			</div>
-			{days.map(({ key, name, today }) => (
+			{days.map(({ key, name, today }, at) => (
 				<section
 					key={key}
 					aria-label={name}
+					ref={at === 0 ? column : undefined}
 					className="relative border-surface border-l"
 					style={{
 						backgroundImage: `repeating-linear-gradient(to bottom, var(--surface) 0 1px, transparent 1px ${HOUR_PX}px)`,
 					}}
 				>
+					{onNew && (
+						<button
+							type="button"
+							aria-label={`New event on ${name}`}
+							onClick={({ clientY, currentTarget, detail }) => {
+								const { top } = currentTarget.getBoundingClientRect();
+								const at = ((clientY - top) / HOUR_PX) * 60;
+								onNew(
+									key,
+									detail === 0 ? NEW_AT : Math.floor(at / HALF) * HALF,
+								);
+							}}
+							className="absolute inset-0 cursor-default rounded-none!"
+						/>
+					)}
 					{placed(events.filter(({ day, whole }) => day === key && !whole)).map(
 						({ event, lane, lanes }) => {
+							const dragged = drag?.key === event.key ? drag : undefined;
+							const lands = dragged && landing(event, dragged);
+							const lifted = dragged !== undefined && isMoved(dragged);
 							const long = event.to - event.from;
+							const from = lands?.from ?? event.from;
 							return (
 								<a
 									key={event.key}
 									href={event.href}
 									title={event.tip ?? event.title}
-									onClick={follow}
-									className={`absolute flex flex-col overflow-hidden rounded-lg px-1 py-1 text-left text-xs leading-4 transition-colors ${lookOf(event)}`}
+									draggable={false}
+									onClick={onOpen}
+									onPointerDown={onDown(event)}
+									onPointerMove={({ clientX, clientY }) =>
+										dragged &&
+										setDrag({
+											...dragged,
+											dx: clientX - dragged.x,
+											dy: clientY - dragged.y,
+										})
+									}
+									onPointerCancel={() => setDrag(undefined)}
+									onPointerUp={() => {
+										setDrag(undefined);
+										moved.current = lifted;
+										if (lands && (lands.by !== 0 || lands.from !== event.from))
+											onMove?.(event.key, lands.day, lands.from);
+									}}
+									className={`absolute flex flex-col overflow-hidden rounded-lg px-1 py-1 text-left text-xs leading-4 transition-colors ${lookOf(event)} ${lifted ? "z-10 cursor-grabbing shadow-(--overlay)" : ""}`}
 									style={{
-										top: px(event.from) + 1,
+										top: px(from) + 1,
 										height: Math.max(px(long) - 2, LEAST_PX),
 										left: `calc(${(lane / lanes) * 100}% + 1px)`,
 										width: `calc(${100 / lanes}% - 3px)`,
+										translate: lands
+											? `calc(${lands.by} * (${lanes * 100}% + ${lanes * 3}px))`
+											: undefined,
 									}}
 								>
 									<span
@@ -196,7 +298,7 @@ export function WeekHours({
 									</span>
 									{long > 60 && (
 										<span className="block truncate tabular-nums opacity-80">
-											{clock(event.from)}
+											{clock(from)}
 										</span>
 									)}
 								</a>
