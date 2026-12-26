@@ -150,12 +150,18 @@ export function FileButton({ file }: { file: SentFile }) {
 	);
 }
 
-const COLUMNS = ["", "", "grid-cols-2"];
+const COLUMNS = [
+	"",
+	"grid-cols-[minmax(0,8rem)]",
+	"grid-cols-[repeat(2,minmax(0,8rem))]",
+];
 
 /** Pictures side by side, up to three in a row. */
 export function Pictures({ files }: { files: readonly SentFile[] }) {
 	return (
-		<div className={`grid gap-1.5 ${COLUMNS[files.length] ?? "grid-cols-3"}`}>
+		<div
+			className={`grid gap-1.5 ${COLUMNS[files.length] ?? "grid-cols-[repeat(3,minmax(0,8rem))]"}`}
+		>
 			{files.map((file) => (
 				<Around
 					key={file.id}
@@ -167,13 +173,13 @@ export function Pictures({ files }: { files: readonly SentFile[] }) {
 						<span
 							role="img"
 							aria-label={file.name}
-							className="block aspect-square w-32 max-w-full rounded-xl bg-surface"
+							className="block aspect-square w-full rounded-xl bg-surface"
 						/>
 					) : (
 						<img
 							src={file.src}
 							alt={file.name}
-							className="block aspect-square w-full max-w-32 object-cover"
+							className="block aspect-square w-full object-cover"
 						/>
 					)}
 				</Around>
