@@ -123,7 +123,14 @@ function Around({
 	children: ReactNode;
 }) {
 	if (href === undefined && onOpen === undefined)
-		return <div className={className}>{children}</div>;
+		return (
+			<div
+				aria-current={current ? "true" : undefined}
+				className={`${className} ${current === true ? "bg-surface" : ""}`}
+			>
+				{children}
+			</div>
+		);
 	const look = `${className} ${current === true || chosen ? "bg-surface" : "hover:bg-surface"} ${current === "wide" ? "@min-[1120px]/app:bg-surface" : ""}`;
 	if (href !== undefined) {
 		const go: MouseEventHandler<HTMLAnchorElement> = (event) => {
