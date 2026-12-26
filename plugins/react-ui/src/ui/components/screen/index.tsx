@@ -2,7 +2,7 @@ import { type ReactNode, useLayoutEffect } from "react";
 import { Icon, type Leading } from "../icon/index.tsx";
 import { Stone } from "../stone/index.tsx";
 
-const DRAWN_FOR = "1.25vw";
+const DRAWN_FOR = "calc(100vw / 60)";
 
 /** A screen on a wall, such as a TV: dark, read from far away, and as large as the screen is. It holds one of the parts below. */
 export function Screen({ children }: { children: ReactNode }) {
