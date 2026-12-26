@@ -19,7 +19,7 @@ const NONE: ReadonlySet<string> = new Set();
 
 type Picking = {
 	/** The chosen day, such as `2027-05-13`. */
-	value: string;
+	value?: string;
 	/** The day that is today, written the same way. */
 	today: string;
 	onChange: (day: string) => void;
@@ -42,8 +42,11 @@ export function Days({
 	onSee?: (from: string, days: number) => void;
 }) {
 	const [open, setOpen] = useState(!folds);
-	const [turned, setTurned] = useState<{ from: string; to: string }>();
-	const seen = turned?.from === value ? turned.to : value;
+	const [turned, setTurned] = useState<{
+		from: string | undefined;
+		to: string;
+	}>();
+	const seen = turned && turned.from === value ? turned.to : (value ?? today);
 	const weeks = open ? weeksOf(seen) : [mondayOf(seen)];
 	const from = weeks[0] ?? seen;
 	const count = weeks.length * 7;
@@ -178,7 +181,7 @@ export function DayPick({
 			{(close) => (
 				<span className="block p-4">
 					<Days
-						value={value ?? today}
+						value={value}
 						today={today}
 						onChange={(day) => {
 							onChange(day);
