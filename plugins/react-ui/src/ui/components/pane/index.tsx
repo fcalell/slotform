@@ -8,7 +8,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { Act } from "../../lib/act.ts";
+import { type Act, useHeld } from "../../lib/act.ts";
 import { Actions, Button, IconButton, TextButton } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -84,8 +84,8 @@ export interface PaneProps {
 	subtitle?: string;
 	/** A `Tag` after the title. */
 	tag?: ReactNode;
-	/** The person can write a new name in the title. */
-	onRename?: (title: string) => void;
+	/** The person can write a new name in the title. The new name shows while a promise that it returns is open, and goes back if it fails. */
+	onRename?: (title: string) => unknown;
 	/** This is the first page of a place, so a small window shows the menu at its start. */
 	place?: boolean;
 	/** The mark of the app where the way back would stand, for a pane in a `Gate`. */
@@ -154,8 +154,9 @@ function Naming({
 	onRename,
 }: {
 	title: string;
-	onRename: (title: string) => void;
+	onRename: (title: string) => unknown;
 }) {
+	const [now, hold] = useHeld(title);
 	const [text, setText] = useState<string>();
 	return (
 		<h1>
@@ -163,12 +164,12 @@ function Naming({
 				rows={1}
 				aria-label="Name"
 				title="Rename"
-				value={text ?? title}
+				value={text ?? now}
 				spellCheck={false}
 				onChange={(event) => setText(event.target.value.replace(/\n/g, ""))}
 				onBlur={() => {
 					const next = text?.trim();
-					if (next && next !== title) onRename(next);
+					if (next && next !== now) hold(next, () => onRename(next));
 					setText(undefined);
 				}}
 				onKeyDown={(event) => {

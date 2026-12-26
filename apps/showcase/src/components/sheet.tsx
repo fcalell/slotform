@@ -15,3 +15,8 @@ export const wait = () => new Promise<never>(() => {});
 
 export const refuse = () =>
 	Promise.reject(new Error("The server did not answer."));
+
+export const refuseLate = () =>
+	new Promise<never>((_, reject) => {
+		setTimeout(() => reject(new Error("The server did not answer.")), 1500);
+	});

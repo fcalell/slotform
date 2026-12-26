@@ -6,7 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { useOneAct } from "../../lib/act.ts";
+import { useHeld, useOneAct } from "../../lib/act.ts";
 import { Off } from "../../lib/off.tsx";
 import { Actions, Button, IconButton } from "../button/index.tsx";
 import { TextBox, type TextBoxProps } from "../field/index.tsx";
@@ -64,7 +64,8 @@ export function Between({
 export interface Choosing {
 	options: readonly string[];
 	value?: string;
-	onChange: (value: string) => void;
+	/** The new word shows while a promise that it returns is open, and goes back if it fails. */
+	onChange: (value: string) => unknown;
 }
 
 const SIDE_BY_SIDE = 4;
@@ -131,8 +132,10 @@ export function ManySetting({
 	hint?: string;
 	options: readonly string[];
 	values: readonly string[];
-	onChange: (values: string[]) => void;
+	/** The new words show while a promise that it returns is open, and goes back if it fails. */
+	onChange: (values: string[]) => unknown;
 }) {
+	const [now, hold] = useHeld(values);
 	return (
 		<Setting label={label} hint={hint}>
 			<Pick
@@ -143,10 +146,13 @@ export function ManySetting({
 						? []
 						: [{ options: options.map((one) => ({ id: one, title: one })) }]
 				}
-				chosen={values}
-				value={values.join(", ") || undefined}
+				chosen={now}
+				value={now.join(", ") || undefined}
 				empty="None"
-				onPick={(one) => onChange(turned(options, values, one))}
+				onPick={(one) => {
+					const next = turned(options, now, one);
+					hold(next, () => onChange(next));
+				}}
 			/>
 		</Setting>
 	);
@@ -165,19 +171,24 @@ export function Weekdays({
 	days: readonly string[];
 	/** The whole name of a day. */
 	nameOf: (day: string) => string;
-	onChange: (days: string[]) => void;
+	/** The new days show while a promise that it returns is open, and goes back if it fails. */
+	onChange: (days: string[]) => unknown;
 }) {
+	const [now, hold] = useHeld(days);
 	return (
 		<div className="grid grid-cols-7 gap-1">
 			{week.map((day) => {
-				const on = days.includes(day);
+				const on = now.includes(day);
 				return (
 					<button
 						key={day}
 						type="button"
 						aria-pressed={on}
 						aria-label={nameOf(day)}
-						onClick={() => onChange(turned(week, days, day))}
+						onClick={() => {
+							const next = turned(week, now, day);
+							hold(next, () => onChange(next));
+						}}
 						className={`h-11 rounded-xl text-small transition-colors @min-[900px]/app:h-9 ${on ? "bg-act font-semibold text-on-act" : "bg-surface text-ink-2 hover:bg-pressed"}`}
 					>
 						{day}
@@ -201,17 +212,20 @@ export function TextList({
 	values: readonly string[];
 	placeholder?: string;
 	mono?: boolean;
-	onChange: (values: string[]) => void;
+	/** The new texts show while a promise that it returns is open, and goes back if it fails. */
+	onChange: (values: string[]) => unknown;
 }) {
+	const [now, hold] = useHeld(values);
 	const [text, setText] = useState("");
+	const save = (next: string[]) => hold(next, () => onChange(next));
 	return (
 		<div>
-			{values.map((value) => (
+			{now.map((value) => (
 				<ControlRow key={value} title={value} mono={mono}>
 					<IconButton
 						icon="X"
 						label={`Remove ${value}`}
-						onAct={() => onChange(values.filter((one) => one !== value))}
+						onAct={() => save(now.filter((one) => one !== value))}
 					/>
 				</ControlRow>
 			))}
@@ -219,7 +233,7 @@ export function TextList({
 				onSubmit={(event) => {
 					event.preventDefault();
 					if (!text) return;
-					if (!values.includes(text)) onChange([...values, text]);
+					if (!now.includes(text)) save([...now, text]);
 					setText("");
 				}}
 				className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"
@@ -503,14 +517,16 @@ export function ListRow({
 	fact?: string;
 	/** What stands under the texts. */
 	children?: ReactNode;
-	onChange: (values: string[]) => void;
+	/** The new texts show while a promise that it returns is open, and goes back if it fails. */
+	onChange: (values: string[]) => unknown;
 }) {
+	const [now, hold] = useHeld(values);
 	return (
 		<EditRow
 			icon={icon}
 			title={title}
-			line={values.join(", ") || undefined}
-			fact={fact ?? (values.length === 0 ? none : "")}
+			line={now.join(", ") || undefined}
+			fact={fact ?? (now.length === 0 ? none : "")}
 			tell={tell}
 		>
 			{() => (
@@ -520,8 +536,8 @@ export function ListRow({
 						mono
 						label={`Add to ${title}`}
 						placeholder={placeholder}
-						values={values}
-						onChange={onChange}
+						values={now}
+						onChange={(next) => hold(next, () => onChange(next))}
 					/>
 					{children}
 				</>

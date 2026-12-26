@@ -1,4 +1,5 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
+import { useHeld } from "../../lib/act.ts";
 import { useFolds } from "../../lib/folds.ts";
 import { follow } from "../../lib/navigate.ts";
 import { OptionList, useOptions } from "../../lib/options.tsx";
@@ -20,7 +21,7 @@ export interface Branch {
 export function Switcher({
 	label,
 	names,
-	now,
+	now: given,
 	onSwitch,
 }: {
 	/** What the list holds, for a screen reader. */
@@ -28,11 +29,13 @@ export function Switcher({
 	names: readonly { name: string; line: string }[];
 	/** The name of the one that is open. */
 	now: string;
-	onSwitch: (name: string) => void;
+	/** The new name shows while a promise that it returns is open, and goes back if it fails. */
+	onSwitch: (name: string) => unknown;
 }) {
+	const [now, hold] = useHeld(given);
 	const { open, setOpen, box } = usePopover();
 	const choose = (name: string) => {
-		onSwitch(name);
+		hold(name, () => onSwitch(name));
 		setOpen(false);
 	};
 	const list = useOptions({

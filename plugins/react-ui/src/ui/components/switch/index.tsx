@@ -1,4 +1,4 @@
-import { useHeldDraft } from "../../lib/act.ts";
+import { useHeld } from "../../lib/act.ts";
 import { type Leading, leadingOf } from "../icon/index.tsx";
 
 function Track({ on }: { on: boolean }) {
@@ -21,14 +21,8 @@ export interface SwitchProps {
 }
 
 function useSwitch({ on, onChange }: Pick<SwitchProps, "on" | "onChange">) {
-	const draft = useHeldDraft(on);
-	const now = draft.value === true;
-	return {
-		now,
-		press: () => {
-			void draft.change(!now, () => onChange(!now));
-		},
-	};
+	const [now, hold] = useHeld(on);
+	return { now, press: () => hold(!now, () => onChange(!now)) };
 }
 
 /** On or off, at the end of a row or beside a label. */

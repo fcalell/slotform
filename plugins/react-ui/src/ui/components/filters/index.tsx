@@ -8,7 +8,7 @@ export interface Filter {
 	label: string;
 	options: readonly string[];
 	value: string;
-	onChange: (value: string) => void;
+	onChange: (value: string) => unknown;
 }
 
 /** The filters of a list, behind one button. It stands in the bar of a pane or after its search. */

@@ -13,10 +13,13 @@ import {
 	TextSetting,
 	Weekdays,
 } from "@slotform/react-ui/components/form";
-import { Group } from "@slotform/react-ui/components/row";
+import { AccentChoice, ModeChoice } from "@slotform/react-ui/components/look";
+import { Notices } from "@slotform/react-ui/components/notices";
+import { Pick } from "@slotform/react-ui/components/pick";
+import { Choice, Group } from "@slotform/react-ui/components/row";
 import { Card, Part, Setting } from "@slotform/react-ui/components/setting";
 import { useState } from "react";
-import { Sheet } from "./sheet.tsx";
+import { refuseLate, Sheet } from "./sheet.tsx";
 
 export default {
 	title: "Components/Form",
@@ -169,5 +172,84 @@ export const Opened = () => (
 				</CardPart>
 			</EditCard>
 		</Group>
+	</Sheet>
+);
+
+export const Failing = () => (
+	<Sheet>
+		<Part title="Each goes back when the change fails">
+			<ChoiceSetting
+				label="Speed"
+				options={["Slow", "Usual", "Fast"]}
+				value="Usual"
+				onChange={refuseLate}
+			/>
+			<ChoiceSetting
+				label="Ends"
+				options={["In 1 hour", "Tonight at midnight", "When I stop it"]}
+				value="In 1 hour"
+				onChange={refuseLate}
+			/>
+			<Setting label="Room">
+				<Pick
+					label="Room"
+					icon="House"
+					value="Kitchen"
+					line="Ground floor"
+					groups={[
+						{
+							options: [
+								{ id: "kitchen", title: "Kitchen", line: "Ground floor" },
+								{ id: "study", title: "Study", line: "First floor" },
+							],
+						},
+					]}
+					chosen={["kitchen"]}
+					onPick={refuseLate}
+				/>
+			</Setting>
+			<ManySetting
+				label="May read"
+				options={["Mail", "Files", "Calendar"]}
+				values={["Mail"]}
+				onChange={refuseLate}
+			/>
+			<Setting label="Days">
+				<Weekdays
+					week={WEEK}
+					days={["Mo", "Tu"]}
+					nameOf={(day) => day}
+					onChange={refuseLate}
+				/>
+			</Setting>
+			<Setting label="Hosts">
+				<TextList mono values={["api.example.org"]} onChange={refuseLate} />
+			</Setting>
+			<Setting label="Name">
+				<TextBox value="Corner Shop" onSave={refuseLate} />
+			</Setting>
+		</Part>
+		<Group title="Send">
+			{["Now", "In the evening"].map((title) => (
+				<Choice
+					key={title}
+					name="send"
+					title={title}
+					chosen={title === "Now"}
+					onChoose={refuseLate}
+				/>
+			))}
+		</Group>
+		<ModeChoice title="Theme" value="light" accent={42} onChange={refuseLate} />
+		<AccentChoice
+			title="Accent"
+			accents={[
+				{ name: "Ember", hue: 42 },
+				{ name: "Lagoon", hue: 205 },
+			]}
+			value={42}
+			onChange={refuseLate}
+		/>
+		<Notices />
 	</Sheet>
 );

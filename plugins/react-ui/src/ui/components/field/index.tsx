@@ -6,6 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useHeld } from "../../lib/act.ts";
 import { chosenFiles, fileDrop } from "../../lib/drop.ts";
 import { attachedFrom } from "../../lib/picked.ts";
 import { IconButton } from "../button/index.tsx";
@@ -42,12 +43,13 @@ export interface TextBoxProps {
 	wrong?: (value: string) => string | undefined;
 	/** The value is wrong, and the reason stands elsewhere. */
 	bad?: boolean;
-	onSave: (value: string) => void;
+	/** The new text shows while a promise that it returns is open, and goes back if it fails. */
+	onSave: (value: string) => unknown;
 }
 
 function Box({
 	label,
-	value,
+	value: given,
 	placeholder,
 	mono,
 	long,
@@ -60,6 +62,7 @@ function Box({
 	className,
 	onSave,
 }: Omit<TextBoxProps, "strong"> & { className: string }) {
+	const [value, hold] = useHeld(given);
 	const [text, setText] = useState<string>();
 	const setting = useSetting();
 	const input = useRef<HTMLInputElement>(null);
@@ -90,7 +93,8 @@ function Box({
 				return;
 			}
 			if (error) return;
-			if (text !== undefined && text.trim() !== value) onSave(text.trim());
+			const next = text?.trim();
+			if (next !== undefined && next !== value) hold(next, () => onSave(next));
 			setText(undefined);
 		},
 		onKeyDown: (
@@ -278,20 +282,22 @@ export function FileBox({
 	label: string;
 	/** The file that is there now. */
 	name?: string;
-	onFile: (file: PickedFile) => void;
+	/** The name of the new file shows while a promise that it returns is open, and goes back if it fails. */
+	onFile: (file: PickedFile) => unknown;
 }) {
+	const [now, hold] = useHeld(name);
 	const input = useRef<HTMLInputElement>(null);
 	return (
 		<>
 			<ActBox
 				act={{
 					icon: "FileUp",
-					label: name ? "Replace" : "Choose file",
+					label: now ? "Replace" : "Choose file",
 					onAct: () => input.current?.click(),
 				}}
 			>
-				<span className={`block truncate ${name ? "" : "text-ink-3"}`}>
-					{name ?? "No file yet"}
+				<span className={`block truncate ${now ? "" : "text-ink-3"}`}>
+					{now ?? "No file yet"}
 				</span>
 			</ActBox>
 			<input
@@ -301,7 +307,7 @@ export function FileBox({
 				hidden
 				onChange={(event) => {
 					const [one] = chosenFiles(event);
-					if (one) onFile(attachedFrom(one));
+					if (one) hold(one.name, () => onFile(attachedFrom(one)));
 				}}
 			/>
 		</>

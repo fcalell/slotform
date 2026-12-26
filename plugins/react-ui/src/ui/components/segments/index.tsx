@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useHeldDraft } from "../../lib/act.ts";
+import { useHeld } from "../../lib/act.ts";
 import { rove } from "../../lib/rove.ts";
 
 /** One of a few choices that stand side by side. */
@@ -23,9 +23,10 @@ export function Segments<Value extends string>({
 	value: Value;
 	/** It floats over a canvas. */
 	raised?: boolean;
+	/** The new choice shows while a promise that it returns is open, and goes back if it fails. */
 	onChange: (value: Value) => unknown;
 }) {
-	const draft = useHeldDraft(value);
+	const [now, hold] = useHeld(value);
 	return (
 		<fieldset
 			aria-label={label}
@@ -33,7 +34,7 @@ export function Segments<Value extends string>({
 			className={`flex w-fit shrink-0 rounded-xl p-1 ${raised ? "bg-page shadow-(--overlay)" : "bg-surface"}`}
 		>
 			{options.map((option) => {
-				const chosen = option.value === draft.value;
+				const chosen = option.value === now;
 				return (
 					<button
 						key={option.value}
@@ -41,9 +42,7 @@ export function Segments<Value extends string>({
 						aria-label={option.name}
 						title={option.name}
 						aria-pressed={chosen}
-						onClick={() => {
-							void draft.change(option.value, () => onChange(option.value));
-						}}
+						onClick={() => hold(option.value, () => onChange(option.value))}
 						className={`reach relative flex h-9 min-w-10 ${raised ? "" : "@min-[900px]/app:h-7"} items-center justify-center whitespace-nowrap rounded-lg px-3 text-small transition-colors ${chosen ? `font-semibold text-ink ${raised ? "bg-surface" : "bg-page"}` : "text-ink-2 hover:text-ink"}`}
 					>
 						{option.label}

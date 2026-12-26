@@ -1,6 +1,6 @@
 # @slotform/ui-core
 
-The part of the Slotform design system that depends on no platform: acts, reads, forms, the words, the component descriptors, and the React bindings that several platforms share.
+The part of the Slotform design system that depends on no platform: acts, reads, the words, the component descriptors, and the React bindings that several platforms share.
 
 It draws nothing itself. The web components are in `@slotform/react-ui`, which depends on this package, and there is no native renderer. To import its subpaths directly:
 

@@ -6,6 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useChoice } from "../../lib/choice.ts";
 import { follow } from "../../lib/navigate.ts";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
 
@@ -360,25 +361,27 @@ export function Choice({
 	chosen: boolean;
 	/** More than one option of the set may be chosen. */
 	several?: boolean;
-	onChoose: () => void;
+	/** The option shows as chosen while a promise that it returns is open, and goes back if it fails. */
+	onChoose: () => unknown;
 }) {
+	const [now, choose] = useChoice(name, chosen, several ?? false);
 	return (
 		<label
-			className={`${LINE} @min-[900px]/app:py-2 cursor-pointer py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-stone ${chosen ? "bg-surface" : "hover:bg-surface"}`}
+			className={`${LINE} @min-[900px]/app:py-2 cursor-pointer py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-stone ${now ? "bg-surface" : "hover:bg-surface"}`}
 		>
 			<input
 				type={several ? "checkbox" : "radio"}
 				name={name}
-				checked={chosen}
-				onChange={onChoose}
+				checked={now}
+				onChange={() => choose(onChoose)}
 				className="sr-only"
 			/>
 			<Slot>
 				{several ? (
-					<Tick on={chosen} />
+					<Tick on={now} />
 				) : (
 					<span
-						className={`size-4.5 rounded-full ${chosen ? "border-[5.5px] border-act" : "border-[1.5px] border-ink-3"}`}
+						className={`size-4.5 rounded-full ${now ? "border-[5.5px] border-act" : "border-[1.5px] border-ink-3"}`}
 					/>
 				)}
 			</Slot>

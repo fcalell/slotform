@@ -10,11 +10,26 @@ import { dismiss, toast } from "./toast.ts";
 
 export type { Act };
 
-export const { useAct, useHeldDraft } = createActs({
+const { useAct, useHeldDraft } = createActs({
 	toast,
 	dismiss,
 	open: navigate,
 });
+
+export { useAct };
+
+/** What a control that saves at once shows, and how it saves. `hold(next, save)` calls `save` and shows `next` while a promise that `save` returns is open. If the promise fails, the control goes back to `value` and a notice says so. Where `save` returns no promise the control shows `value` alone. */
+export function useHeld<T>(
+	value: T,
+): readonly [now: T, hold: (next: T, save: () => unknown) => void] {
+	const draft = useHeldDraft(value);
+	return [
+		draft.painted ? value : draft.value,
+		(next, save) => {
+			void draft.change(next, save);
+		},
+	];
+}
 
 /** The owner of one act, which its control presses: `press(true)`. A function answers the act for what the press is given. */
 export function useOneAct(

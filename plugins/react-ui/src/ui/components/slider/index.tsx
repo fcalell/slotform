@@ -5,7 +5,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { useHeldDraft } from "../../lib/act.ts";
+import { useHeld } from "../../lib/act.ts";
 
 /** A value on a line from `min` to `max`. It takes the width that is left beside its neighbours. */
 export function Slider({
@@ -28,13 +28,13 @@ export function Slider({
 	/** The value that the person chose, once they let go. */
 	onChange: (value: number) => unknown;
 }) {
-	const draft = useHeldDraft(value);
+	const [now, hold] = useHeld(value);
 	const [moving, setMoving] = useState<number>();
 	const line = useRef<HTMLInputElement>(null);
-	const at = moving ?? draft.value ?? min;
+	const at = moving ?? now;
 	const letGo = useEffectEvent((next: number) => {
 		setMoving(undefined);
-		if (next !== draft.value) void draft.change(next, () => onChange(next));
+		if (next !== now) hold(next, () => onChange(next));
 	});
 	useEffect(() => {
 		const input = line.current;

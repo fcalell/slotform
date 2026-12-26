@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { useHeldDraft } from "../../lib/act.ts";
+import { useHeld } from "../../lib/act.ts";
 import { OptionList, useOptions } from "../../lib/options.tsx";
 import { usePopover } from "../../lib/popover.ts";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
@@ -48,9 +48,27 @@ type Picking = {
 	free?: (text: string) => string | undefined;
 	make?: { title: string; onMake: (text: string) => void };
 	none?: string;
-	onPick: (id: string) => void;
-	onFree?: (text: string) => void;
+	/** The new choice shows while a promise that it returns is open, and goes back if it fails. */
+	onPick: (id: string) => unknown;
+	onFree?: (text: string) => unknown;
 };
+
+function usePicking({ chosen, many, onPick, onFree }: Picking) {
+	const [now, hold] = useHeld(chosen);
+	const after = (one: string) => {
+		if (!many) return [one];
+		return now.includes(one) ? now.filter((old) => old !== one) : [...now, one];
+	};
+	return {
+		held: now === chosen ? undefined : now,
+		picking: {
+			chosen: now,
+			onPick: (id: string) => hold(after(id), () => onPick(id)),
+			onFree:
+				onFree && ((text: string) => hold(after(text), () => onFree(text))),
+		},
+	};
+}
 
 function Panel({
 	label,
@@ -290,18 +308,30 @@ export function Pick({
 	wrong?: boolean;
 	opens?: keyof typeof WIDTHS;
 }) {
+	const { held, picking: heard } = usePicking(picking);
+	const options = held?.map(
+		(id) =>
+			picking.groups
+				.flatMap(({ options }) => options)
+				.find((option) => option.id === id) ?? { id, title: id },
+	);
+	const [first]: readonly PickOption[] = options ?? [];
 	return (
 		<Opener
 			list
 			label={picking.label}
-			icon={icon}
-			value={value}
-			line={line}
+			icon={icon && (first?.icon ?? icon)}
+			value={
+				options
+					? options.map(({ title }) => title).join(", ") || undefined
+					: value
+			}
+			line={options ? line && first?.line : line}
 			empty={empty}
 			wrong={wrong}
 			opens={opens}
 		>
-			{(close) => <Panel {...picking} onClose={close} />}
+			{(close) => <Panel {...picking} {...heard} onClose={close} />}
 		</Opener>
 	);
 }
@@ -321,7 +351,8 @@ export function PickOne({
 	label: string;
 	options: readonly string[];
 	value?: string;
-	onChange: (value: string) => void;
+	/** The new word shows while a promise that it returns is open, and goes back if it fails. */
+	onChange: (value: string) => unknown;
 }) {
 	return (
 		<Pick
@@ -412,8 +443,7 @@ export function PickRow({
 	onChange: (value: string) => unknown;
 }) {
 	const all = options.map(optionOf);
-	const draft = useHeldDraft(value);
-	const now = draft.painted ? value : draft.value;
+	const [now, hold] = useHeld(value);
 	const chosen = all.find(({ id }) => id === now) ?? { id: now, title: now };
 	return (
 		<RowOpener {...row} fact={fact ? fact(chosen) : chosen.title}>
@@ -424,7 +454,7 @@ export function PickRow({
 					groups={[{ options: all }]}
 					chosen={[now]}
 					onPick={(next) => {
-						if (next !== now) void draft.change(next, () => onChange(next));
+						if (next !== now) hold(next, () => onChange(next));
 					}}
 					onClose={close}
 				/>
@@ -450,8 +480,7 @@ export function ManyRow({
 	onChange: (values: string[]) => unknown;
 }) {
 	const all = options.map(optionOf);
-	const draft = useHeldDraft(values);
-	const now = draft.painted ? values : draft.value;
+	const [now, hold] = useHeld(values);
 	const said = all.filter(({ id }) => now.includes(id));
 	return (
 		<RowOpener
@@ -475,7 +504,7 @@ export function ManyRow({
 							now,
 							one,
 						);
-						void draft.change(next, () => onChange(next));
+						hold(next, () => onChange(next));
 					}}
 					onClose={close}
 				/>
@@ -493,6 +522,7 @@ export function PickMore({
 	title: string;
 }) {
 	const { open, setOpen, box } = usePopover();
+	const { picking: heard } = usePicking(picking);
 	return (
 		<span ref={box} className="relative block">
 			<button
@@ -509,7 +539,7 @@ export function PickMore({
 			</button>
 			{open && (
 				<Drop label={picking.label} opens="full">
-					<Panel {...picking} onClose={() => setOpen(false)} />
+					<Panel {...picking} {...heard} onClose={() => setOpen(false)} />
 				</Drop>
 			)}
 		</span>

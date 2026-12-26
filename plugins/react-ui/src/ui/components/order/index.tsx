@@ -6,7 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { useHeldDraft } from "../../lib/act.ts";
+import { useHeld } from "../../lib/act.ts";
 import { Icon } from "../icon/index.tsx";
 
 const STEPS: Record<string, (at: number, last: number) => number> = {
@@ -31,36 +31,34 @@ export function Order({
 	onOrder: (ids: readonly string[]) => unknown;
 	children: (id: string) => ReactNode;
 }) {
-	const draft = useHeldDraft(ids);
+	const [now, hold] = useHeld(ids);
 	const [held, setHeld] = useState<{ id: string; order: readonly string[] }>();
 	const list = useRef<HTMLOListElement>(null);
-	const rows = held?.order ?? draft.value ?? ids;
-	const save = (order: readonly string[]) => {
-		void draft.change(order, () => onOrder(order));
-	};
+	const rows = held?.order ?? now;
+	const save = (order: readonly string[]) => hold(order, () => onOrder(order));
 	const heard = useRef({ held, was: rows, save });
 	useLayoutEffect(() => {
-		heard.current = { held, was: draft.value ?? ids, save };
+		heard.current = { held, was: now, save };
 	});
 	const holds = held !== undefined;
 	useEffect(() => {
 		if (!holds) return;
 		const onMove = (event: PointerEvent) => {
-			const now = heard.current.held;
-			if (!now) return;
-			const at = now.order.indexOf(now.id);
+			const moved = heard.current.held;
+			if (!moved) return;
+			const at = moved.order.indexOf(moved.id);
 			const above = [...(list.current?.children ?? [])].filter((row) => {
 				const { top, height } = row.getBoundingClientRect();
 				return top + height / 2 < event.clientY;
 			}).length;
 			const to = above > at ? above - 1 : above;
 			if (to !== at)
-				setHeld({ id: now.id, order: moveEntry(now.order, at, to) });
+				setHeld({ id: moved.id, order: moveEntry(moved.order, at, to) });
 		};
 		const onDrop = () => {
-			const { held: now, was, save } = heard.current;
+			const { held: moved, was, save } = heard.current;
 			setHeld(undefined);
-			if (now?.order.some((id, at) => id !== was[at])) save(now.order);
+			if (moved?.order.some((id, at) => id !== was[at])) save(moved.order);
 		};
 		const onCancel = () => setHeld(undefined);
 		const onKey = (event: KeyboardEvent) => {

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useHeld } from "../../lib/act.ts";
 import type { Mode } from "../../lib/look.ts";
 import { Icon } from "../icon/index.tsx";
 
@@ -57,19 +58,21 @@ export function ModeChoice({
 	value: Mode;
 	/** The hue that the small pages are drawn with. */
 	accent: number;
-	onChange: (mode: Mode) => void;
+	/** The new mode shows while a promise that it returns is open, and goes back if it fails. */
+	onChange: (mode: Mode) => unknown;
 }) {
+	const [now, hold] = useHeld(value);
 	return (
 		<Options title={title} columns="grid-cols-3">
 			{MODES.map(({ value: mode, label }) => {
-				const chosen = value === mode;
+				const chosen = now === mode;
 				return (
 					<label key={mode} className="group cursor-pointer">
 						<input
 							type="radio"
 							name="mode"
 							checked={chosen}
-							onChange={() => onChange(mode)}
+							onChange={() => hold(mode, () => onChange(mode))}
 							className="sr-only"
 						/>
 						<span className={`flex h-24 overflow-hidden ${ringed(chosen)}`}>
@@ -99,19 +102,21 @@ export function AccentChoice({
 	/** Up to five. */
 	accents: readonly { name: string; hue: number }[];
 	value: number;
-	onChange: (hue: number) => void;
+	/** The new accent shows while a promise that it returns is open, and goes back if it fails. */
+	onChange: (hue: number) => unknown;
 }) {
+	const [now, hold] = useHeld(value);
 	return (
 		<Options title={title} columns="grid-cols-5">
 			{accents.map(({ name, hue }) => {
-				const chosen = hue === value;
+				const chosen = hue === now;
 				return (
 					<label key={name} className="group cursor-pointer">
 						<input
 							type="radio"
 							name="accent"
 							checked={chosen}
-							onChange={() => onChange(hue)}
+							onChange={() => hold(hue, () => onChange(hue))}
 							className="sr-only"
 						/>
 						<span className={`flex justify-center ${ringed(chosen)}`}>

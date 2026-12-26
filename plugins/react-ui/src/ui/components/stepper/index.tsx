@@ -1,4 +1,4 @@
-import { useHeldDraft } from "../../lib/act.ts";
+import { useHeld } from "../../lib/act.ts";
 import { EndButton } from "../button/end.tsx";
 
 /** A number with a button on each side that changes it by one step. */
@@ -23,14 +23,11 @@ export function Stepper({
 	large?: boolean;
 	onChange: (value: number) => unknown;
 }) {
-	const draft = useHeldDraft(value);
-	const now = draft.value ?? value;
+	const [now, hold] = useHeld(value);
 	const look = large
 		? "size-12 bg-surface hover:bg-pressed"
 		: "size-11 hover:bg-pressed @min-[900px]/app:size-9";
-	const move = (to: number) => {
-		void draft.change(to, () => onChange(to));
-	};
+	const move = (to: number) => hold(to, () => onChange(to));
 	return (
 		<fieldset
 			aria-label={label}
