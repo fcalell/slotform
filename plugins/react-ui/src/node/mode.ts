@@ -20,7 +20,7 @@ export function modeScript(
 	const follow = defaultMode
 		? ""
 		: "try{var q=matchMedia('(prefers-color-scheme: dark)');q.addEventListener('change',function(e){var s;try{s=localStorage.getItem('theme')}catch(x){}if(s!=='light'&&s!=='dark')document.documentElement.classList.toggle('dark',e.matches);});}catch(e){}";
-	return `(function(){${loadingScript(loading)}try{var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=${fallback};if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}${follow}})();`;
+	return `(function(){${loadingScript(loading)}try{var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=${fallback};if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}try{var a=parseFloat(localStorage.getItem('accent'));if(isFinite(a))document.documentElement.style.setProperty('--accent',a);}catch(e){}${follow}})();`;
 }
 
 function loadingScript(loading: Loading): string {

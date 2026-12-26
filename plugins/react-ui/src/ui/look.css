@@ -49,7 +49,9 @@
 		word-spacing: 0.06em;
 	}
 
-	:root {
+	:root,
+	.light,
+	.dark {
 		--lean: clamp(-1, calc(cos((var(--accent) - 84) * 1deg) / 0.743), 1);
 		--grey-a: calc(-0.1045 * var(--lean));
 		--grey-b: calc(-0.9945 * var(--lean));
@@ -68,7 +70,9 @@
 		--text-title--line-height: 2.625rem;
 	}
 
-	:root {
+	:root,
+	.light,
+	.dark {
 		--ground: oklab(
 			0.945 calc(0.003 * var(--grey-a)) calc(0.003 * var(--grey-b))
 		);
