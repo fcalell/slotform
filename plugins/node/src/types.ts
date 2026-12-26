@@ -11,10 +11,6 @@ export type NodeListenerOptions = z.output<typeof nodeListenerSchema>;
 
 const drainSchema = z.number().int().positive().default(10_000);
 
-const hostPackagesSchema = z
-	.array(z.string().regex(/^(@[^/\s]+\/)?[^@./\s][^/\s]*$/))
-	.default([]);
-
 const onPort = z
 	.never({ error: "needs a port, and `listen: false` opens none" })
 	.optional();
@@ -43,7 +39,6 @@ const listeningSchema = z
 				drain: drainSchema,
 			})
 			.prefault({}),
-		hostPackages: hostPackagesSchema,
 	})
 	.superRefine((options, ctx) => {
 		const ports = new Set([options.port]);
@@ -72,7 +67,6 @@ const portlessSchema = z.object({
 			drain: drainSchema,
 		})
 		.prefault({}),
-	hostPackages: hostPackagesSchema,
 });
 
 export const nodeOptionsSchema = z.discriminatedUnion("listen", [

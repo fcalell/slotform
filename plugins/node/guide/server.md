@@ -9,11 +9,8 @@ What the types, the hover hints and the errors do not say.
   address the server is bound to, gets `421`.
 - **`node({ host: "127.0.0.1" })` lets the local origins in `app.origins` count in production.** The `HOST` variable
   moves only the address, not that list.
-- **Run `slotform build` on the platform of the server,** unless the host brings the native packages.
-  `dist/server/` carries the build machine's `better-sqlite3` binary.
-- **A package named in `hostPackages` is left out of `dist/server/`,** so the output is the same on every machine. The
-  host installs it, at the version the app has, in a `node_modules` in the bundle's folder or one above it.
-  `NODE_PATH` does not count.
+- **Run `slotform build` on the platform of the server if the app has a compiled package.** `dist/server/` carries the
+  build machine's binary of it. Without one, the output is the same on every machine.
 - **The bundle applies the committed migrations to a SQLite file and runs no seed.** On PostgreSQL it only
   [checks them](../../db/guide/database.md#postgresql).
 - **Keep your own files out of `public/assets/`.** Everything there is cached for a year.

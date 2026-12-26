@@ -68,11 +68,6 @@ const serverDrain = slot.value<number, NodeOptionsResolved>({
 	seed: (ctx) => ctx.options.bounds.drain,
 });
 
-const hostPackages = slot.list<string>({
-	source: SOURCE,
-	name: "hostPackages",
-});
-
 const bootEntries = slot.list<BootEntry>({
 	source: SOURCE,
 	name: "bootEntries",
@@ -233,15 +228,12 @@ export const node = plugin("node", {
 		services,
 		consumerServices,
 		bootEntries,
-		hostPackages,
 		serviceBarrelSource,
 		serverSource,
 		serverBundleSource,
 	},
 
 	contributes: (self) => [
-		self.slots.hostPackages.contribute(() => self.options.hostPackages),
-
 		api.slots.envType.contribute(
 			async (ctx): Promise<TsTypeRef | undefined> => {
 				const declared = await ctx.resolve(api.slots.env);
@@ -273,7 +265,6 @@ export const node = plugin("node", {
 			const copies = (await ctx.resolve(self.slots.bootEntries)).flatMap(
 				(entry) => entry.copy ?? [],
 			);
-			const provided = await ctx.resolve(self.slots.hostPackages);
 			return {
 				name: "node-bundle",
 				phase: "post" as const,
@@ -281,18 +272,16 @@ export const node = plugin("node", {
 					const entry = join(ctx.cwd, GENERATED_DIR, "server.bundle.ts");
 					writeFileSync(entry, source);
 					const outDir = join(ctx.cwd, bundleDir(staticRoot));
-					const { native, bins, host } = await bundleServer({
+					const { native, bins } = await bundleServer({
 						cwd: ctx.cwd,
 						entry,
 						outDir,
 						copies,
-						hostPackages: provided,
 					});
 					const kept = Object.keys(native);
 					ctx.log.success(
 						`Bundled the server into ${outDir.slice(ctx.cwd.length + 1)}/server.mjs` +
 							(kept.length > 0 ? ` (native: ${kept.join(", ")})` : "") +
-							(host.length > 0 ? `, from the host: ${host.join(", ")}` : "") +
 							(bins.length > 0 ? `, tools: ${bins.join(", ")}` : ""),
 					);
 				},

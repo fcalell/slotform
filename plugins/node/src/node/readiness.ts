@@ -26,7 +26,6 @@ export async function builtServerReadiness(input: {
 				entry,
 				outDir: join(dir, "built"),
 				copies: [],
-				hostPackages: [],
 			});
 		} finally {
 			rmSync(entry, { force: true });
