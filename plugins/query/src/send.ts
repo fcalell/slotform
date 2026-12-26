@@ -287,7 +287,9 @@ export function createCommands(
 		const scope = descriptor.scope
 			? {
 					key: descriptor.scope,
-					id: (input as Record<string, unknown>)[descriptor.scope],
+					id: (input as Record<string, unknown> | undefined)?.[
+						descriptor.scope
+					],
 				}
 			: null;
 		return {
