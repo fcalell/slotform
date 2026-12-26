@@ -1,0 +1,114 @@
+import { moveEntry } from "@slotform/ui-core/drag";
+import {
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { useHeldDraft } from "../../lib/act.ts";
+import { Icon } from "../icon/index.tsx";
+
+const STEPS: Record<string, (at: number, last: number) => number> = {
+	ArrowUp: (at) => Math.max(0, at - 1),
+	ArrowDown: (at, last) => Math.min(last, at + 1),
+	Home: () => 0,
+	End: (_, last) => last,
+};
+
+/** Rows that the person puts in order, by their handle or with the arrow keys on it. */
+export function Order({
+	label,
+	ids,
+	nameOf,
+	onOrder,
+	children,
+}: {
+	label: string;
+	ids: readonly string[];
+	nameOf: (id: string) => string;
+	/** Hears the new order once a row is let go. The rows go back if a promise that it returns fails. */
+	onOrder: (ids: readonly string[]) => unknown;
+	children: (id: string) => ReactNode;
+}) {
+	const draft = useHeldDraft(ids);
+	const [held, setHeld] = useState<{ id: string; order: readonly string[] }>();
+	const list = useRef<HTMLOListElement>(null);
+	const rows = held?.order ?? draft.value ?? ids;
+	const save = (order: readonly string[]) => {
+		void draft.change(order, () => onOrder(order));
+	};
+	const heard = useRef({ held, was: rows, save });
+	useLayoutEffect(() => {
+		heard.current = { held, was: draft.value ?? ids, save };
+	});
+	const holds = held !== undefined;
+	useEffect(() => {
+		if (!holds) return;
+		const onMove = (event: PointerEvent) => {
+			const now = heard.current.held;
+			if (!now) return;
+			const at = now.order.indexOf(now.id);
+			const above = [...(list.current?.children ?? [])].filter((row) => {
+				const { top, height } = row.getBoundingClientRect();
+				return top + height / 2 < event.clientY;
+			}).length;
+			const to = above > at ? above - 1 : above;
+			if (to !== at)
+				setHeld({ id: now.id, order: moveEntry(now.order, at, to) });
+		};
+		const onDrop = () => {
+			const { held: now, was, save } = heard.current;
+			setHeld(undefined);
+			if (now?.order.some((id, at) => id !== was[at])) save(now.order);
+		};
+		const onCancel = () => setHeld(undefined);
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			onCancel();
+		};
+		window.addEventListener("pointermove", onMove);
+		window.addEventListener("pointerup", onDrop);
+		window.addEventListener("pointercancel", onCancel);
+		window.addEventListener("keydown", onKey, true);
+		return () => {
+			window.removeEventListener("pointermove", onMove);
+			window.removeEventListener("pointerup", onDrop);
+			window.removeEventListener("pointercancel", onCancel);
+			window.removeEventListener("keydown", onKey, true);
+		};
+	}, [holds]);
+	return (
+		<ol ref={list} aria-label={label} className="-mx-3 grid">
+			{rows.map((id, index) => (
+				<li
+					key={id}
+					className={`flex items-center gap-2 rounded-xl pr-3 pl-1 transition-shadow ${held?.id === id ? "relative z-10 bg-page shadow-(--overlay)" : ""}`}
+				>
+					<button
+						type="button"
+						aria-label={`Move ${nameOf(id)}, place ${index + 1} of ${rows.length}`}
+						onPointerDown={(event) => {
+							if (event.button === 0) setHeld({ id, order: rows });
+						}}
+						onKeyDown={(event) => {
+							const to = STEPS[event.key]?.(index, rows.length - 1);
+							if (to === undefined || held) return;
+							event.preventDefault();
+							if (to !== index) save(moveEntry(rows, index, to));
+						}}
+						className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:text-ink active:cursor-grabbing @min-[900px]/app:h-10"
+					>
+						<Icon name="GripVertical" />
+					</button>
+					<span className="w-4 shrink-0 text-ink-3 text-small tabular-nums">
+						{index + 1}
+					</span>
+					<div className="min-w-0 flex-1">{children(id)}</div>
+				</li>
+			))}
+		</ol>
+	);
+}

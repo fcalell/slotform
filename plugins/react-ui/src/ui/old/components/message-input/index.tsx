@@ -35,7 +35,7 @@ import { ButtonBase } from "../button/base.tsx";
 import { ActFace } from "../button/face.tsx";
 import { Button } from "../button/index.tsx";
 import { BOX_HOVER_VALUE } from "../input/base.tsx";
-import { chosenFiles, fileDrop } from "../input/drop.ts";
+import { chosenFiles, fileDrop } from "../../../lib/drop.ts";
 import { Attachments } from "../message/attachments.tsx";
 
 const ROOT = "@container/composer flex flex-col w-full";

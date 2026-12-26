@@ -18,7 +18,7 @@ import { pickedFrom } from "../../../lib/picked.ts";
 import { Icon } from "../../atoms/icon/index.tsx";
 import { Button } from "../button/index.tsx";
 import { BOX, BOX_DISABLED, BOX_HOVER_VALUE } from "./base.tsx";
-import { chosenFiles, fileDrop } from "./drop.ts";
+import { chosenFiles, fileDrop } from "../../../lib/drop.ts";
 import type { FilePickProps } from "./index.tsx";
 import { useRefusal } from "./refusal.tsx";
 

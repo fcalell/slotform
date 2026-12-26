@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, use } from "react";
 import { type Leading, leadingOf } from "../icon/index.tsx";
+import { Switch, type SwitchProps } from "../switch/index.tsx";
 
 const FORM = "grid grid-cols-1 gap-4 @min-[900px]/app:gap-2";
 
@@ -76,4 +77,24 @@ export function Setting({
 			)}
 		</div>
 	);
+}
+
+/** A label with its switch. */
+export function SwitchSetting({
+	hint,
+	...control
+}: SwitchProps & { hint?: string }) {
+	return (
+		<Setting label={control.label} hint={hint} beside>
+			<Switch {...control} />
+		</Setting>
+	);
+}
+
+export const CARD =
+	"rounded-2xl p-3 shadow-[0_0_0_1px_color-mix(in_oklab,var(--ink)_12%,transparent)] @min-[900px]/app:p-4";
+
+/** Controls that belong together, with a line around them. */
+export function Card({ children }: { children: ReactNode }) {
+	return <div className={CARD}>{children}</div>;
 }

@@ -1,0 +1,540 @@
+import {
+	type ReactNode,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { useOneAct } from "../../lib/act.ts";
+import { Off } from "../../lib/off.tsx";
+import { Actions, Button, IconButton } from "../button/index.tsx";
+import { TextBox, type TextBoxProps } from "../field/index.tsx";
+import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
+import { Pick, PickOne } from "../pick/index.tsx";
+import { ControlRow, Row, type RowProps } from "../row/index.tsx";
+import { Segments } from "../segments/index.tsx";
+import { CARD, Form, Setting, useSetting } from "../setting/index.tsx";
+
+const turned = (
+	options: readonly string[],
+	values: readonly string[],
+	one: string,
+) =>
+	values.includes(one)
+		? values.filter((old) => old !== one)
+		: options.filter((old) => old === one || values.includes(old));
+
+type Written = Pick<
+	TextBoxProps,
+	"placeholder" | "value" | "mono" | "secret" | "unit" | "focus"
+>;
+
+/** A label with a text field. */
+export function TextSetting({
+	label,
+	hint,
+	wrong,
+	onChange,
+	...box
+}: Written & {
+	label: string;
+	hint?: string;
+	wrong?: string;
+	onChange: (value: string) => void;
+}) {
+	return (
+		<Setting label={label} hint={hint} wrong={wrong}>
+			<TextBox live {...box} onSave={onChange} />
+		</Setting>
+	);
+}
+
+/** Two fields with a word between them, such as a start and an end. */
+export function Between({
+	word = "to",
+	children: [from, to],
+}: {
+	word?: string;
+	children: [ReactNode, ReactNode];
+}) {
+	return (
+		<div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
+			{from}
+			<span className="flex h-11 items-center text-body text-ink-2 @min-[900px]/app:h-9">
+				{word}
+			</span>
+			{to}
+		</div>
+	);
+}
+
+/** One of a few words, and how it is heard. */
+export interface Choosing {
+	options: readonly string[];
+	value?: string;
+	onChange: (value: string) => void;
+}
+
+const SIDE_BY_SIDE = 4;
+const ROOM = 34;
+const EDGES = 3.5;
+
+/** One of a few words: side by side where they fit, or in a list. */
+export function OneOf({
+	label,
+	options,
+	value,
+	onChange,
+}: Choosing & {
+	/** Inside a `Setting` its label is taken. */
+	label?: string;
+}) {
+	const setting = useSetting();
+	const name = label ?? setting.label;
+	const short =
+		options.length > 1 &&
+		options.length <= SIDE_BY_SIDE &&
+		options.join("").length + options.length * EDGES <= ROOM;
+	if (!short)
+		return (
+			<PickOne
+				label={name}
+				options={options}
+				value={value}
+				onChange={onChange}
+			/>
+		);
+	return (
+		<Segments
+			label={name}
+			options={options.map((one) => ({ value: one, label: one }))}
+			value={value ?? ""}
+			onChange={onChange}
+		/>
+	);
+}
+
+/** A label with one of a few words. */
+export function ChoiceSetting({
+	label,
+	hint,
+	...choosing
+}: Choosing & { label: string; hint?: string }) {
+	return (
+		<Setting label={label} hint={hint}>
+			<OneOf {...choosing} />
+		</Setting>
+	);
+}
+
+/** A label with any number of a few words. */
+export function ManySetting({
+	label,
+	hint,
+	options,
+	values,
+	onChange,
+}: {
+	label: string;
+	hint?: string;
+	options: readonly string[];
+	values: readonly string[];
+	onChange: (values: string[]) => void;
+}) {
+	return (
+		<Setting label={label} hint={hint}>
+			<Pick
+				many
+				label={label}
+				groups={
+					options.length === 0
+						? []
+						: [{ options: options.map((one) => ({ id: one, title: one })) }]
+				}
+				chosen={values}
+				value={values.join(", ") || undefined}
+				empty="None"
+				onPick={(one) => onChange(turned(options, values, one))}
+			/>
+		</Setting>
+	);
+}
+
+/** The days of a week, of which any number is on. */
+export function Weekdays({
+	week,
+	days,
+	nameOf,
+	onChange,
+}: {
+	/** The seven days as they are drawn, such as "Mo". */
+	week: readonly string[];
+	/** Those that are on. */
+	days: readonly string[];
+	/** The whole name of a day. */
+	nameOf: (day: string) => string;
+	onChange: (days: string[]) => void;
+}) {
+	return (
+		<div className="grid grid-cols-7 gap-1">
+			{week.map((day) => {
+				const on = days.includes(day);
+				return (
+					<button
+						key={day}
+						type="button"
+						aria-pressed={on}
+						aria-label={nameOf(day)}
+						onClick={() => onChange(turned(week, days, day))}
+						className={`h-11 rounded-xl text-small transition-colors @min-[900px]/app:h-9 ${on ? "bg-act font-semibold text-on-act" : "bg-surface text-ink-2 hover:bg-pressed"}`}
+					>
+						{day}
+					</button>
+				);
+			})}
+		</div>
+	);
+}
+
+/** Texts that the person adds and removes, one in a row. */
+export function TextList({
+	label,
+	values,
+	placeholder,
+	mono,
+	onChange,
+}: {
+	/** Inside a `Setting` its label is taken. */
+	label?: string;
+	values: readonly string[];
+	placeholder?: string;
+	mono?: boolean;
+	onChange: (values: string[]) => void;
+}) {
+	const [text, setText] = useState("");
+	return (
+		<div>
+			{values.map((value) => (
+				<ControlRow key={value} title={value} mono={mono}>
+					<IconButton
+						icon="X"
+						label={`Remove ${value}`}
+						onAct={() => onChange(values.filter((one) => one !== value))}
+					/>
+				</ControlRow>
+			))}
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (!text) return;
+					if (!values.includes(text)) onChange([...values, text]);
+					setText("");
+				}}
+				className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"
+			>
+				<TextBox
+					live
+					label={label}
+					placeholder={placeholder}
+					mono={mono}
+					value={text}
+					onSave={setText}
+				/>
+				<span className="contents @min-[900px]/app:[&_button]:h-9!">
+					<Off when={text === ""}>
+						<Button narrow submits label="Add" onAct={() => {}} />
+					</Off>
+				</span>
+			</form>
+		</div>
+	);
+}
+
+/** A thing that is edited in the place of its row, with its controls inside. */
+export function EditCard({
+	icon,
+	title,
+	onClose,
+	children,
+}: {
+	icon: Leading;
+	title: string;
+	onClose: () => void;
+	children: ReactNode;
+}) {
+	const card = useRef<HTMLElement>(null);
+	const head = useRef<HTMLButtonElement>(null);
+	const id = useId();
+	useEffect(() => {
+		card.current?.scrollIntoView({ block: "nearest" });
+		if (document.activeElement === document.body)
+			head.current?.focus({ preventScroll: true });
+	}, []);
+	return (
+		<section
+			ref={card}
+			aria-labelledby={id}
+			className={`enter -mx-3 my-2 scroll-mt-16 scroll-mb-8 ${CARD} px-3! pt-0!`}
+		>
+			<button
+				ref={head}
+				type="button"
+				aria-expanded
+				onClick={onClose}
+				className="flex min-h-12 w-full items-center gap-3 text-left text-body text-ink"
+			>
+				<span className="flex w-4.5 shrink-0 justify-center text-ink-2">
+					{leadingOf(icon)}
+				</span>
+				<span id={id} className="min-w-0 flex-1 truncate font-semibold">
+					{title}
+				</span>
+				<span className="shrink-0 rotate-180 text-ink-2">
+					<Icon name="ChevronDown" size="small" line="strong" />
+				</span>
+			</button>
+			<Form>{children}</Form>
+		</section>
+	);
+}
+
+/** The end of a card, under a line. */
+export function CardPart({ children }: { children: ReactNode }) {
+	return <div className="mt-1 border-pressed border-t pt-3">{children}</div>;
+}
+
+/** A sentence at the start of a card. */
+export function CardNote({ children }: { children: ReactNode }) {
+	return (
+		<p className="-mt-1 mb-1 text-pretty text-ink-2 text-small">{children}</p>
+	);
+}
+
+/** A row that becomes a card in its place, where the person edits what it says. */
+export function EditRow({
+	icon,
+	title,
+	line,
+	fact,
+	weight,
+	tell,
+	children,
+}: Pick<RowProps, "icon" | "title" | "line" | "fact" | "weight" | "tell"> & {
+	children: (close: () => void) => ReactNode;
+}) {
+	const [open, setOpen] = useState(false);
+	const place = useRef<HTMLDivElement>(null);
+	const opened = useRef(false);
+	useLayoutEffect(() => {
+		if (opened.current && !open && document.activeElement === document.body)
+			place.current?.querySelector("button")?.focus({ preventScroll: true });
+		opened.current = open;
+	}, [open]);
+	const close = () => setOpen(false);
+	return (
+		<div ref={place} className="contents">
+			{open ? (
+				<EditCard icon={icon} title={title} onClose={close}>
+					{children(close)}
+				</EditCard>
+			) : (
+				<Row
+					icon={icon}
+					title={title}
+					line={line}
+					weight={weight}
+					tell={tell}
+					expanded={false}
+					fact={
+						<>
+							{fact}
+							<span className="-mr-1">
+								<Icon name="ChevronDown" size="small" line="strong" />
+							</span>
+						</>
+					}
+					onOpen={() => setOpen(true)}
+				/>
+			)}
+		</div>
+	);
+}
+
+/** The controls of a card that are saved together. */
+export function EditForm({
+	note,
+	no = "Cancel",
+	off,
+	onNo,
+	onSave,
+	children,
+}: {
+	note?: string;
+	/** What the first button says, where it does more than close the card. */
+	no?: string;
+	/** Nothing can be saved now: nothing was changed, or a field is wrong. */
+	off?: boolean;
+	onNo: () => void;
+	/** While a promise that it returns is open, the button waits. */
+	onSave: () => unknown;
+	children: ReactNode;
+}) {
+	const saver = useOneAct("toast", { label: "Save", onAct: onSave });
+	const waits = saver.pending !== undefined;
+	return (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				if (!off && !waits) saver.press(true);
+			}}
+		>
+			<Form>
+				{note && <CardNote>{note}</CardNote>}
+				{children}
+				<CardPart>
+					<Actions>
+						<Button label={no} onAct={onNo} />
+						<Off when={off === true || waits}>
+							<Button submits primary label="Save" onAct={() => {}} />
+						</Off>
+					</Actions>
+				</CardPart>
+			</Form>
+		</form>
+	);
+}
+
+type TextEdit = Omit<Written, "focus"> &
+	Pick<TextBoxProps, "long" | "wrong"> & {
+		note?: string;
+		/** While a promise that it returns is open, the card stays. */
+		onSave: (value: string) => unknown;
+	};
+
+function EditText({
+	title,
+	note,
+	value: before,
+	wrong,
+	onSave,
+	onClose,
+	...box
+}: TextEdit & { title: string; onClose: () => void }) {
+	const [value, setValue] = useState(before);
+	const error = value === before ? undefined : wrong?.(value);
+	return (
+		<EditForm
+			note={note}
+			off={value === before || error !== undefined}
+			onNo={onClose}
+			onSave={async () => {
+				await onSave(value);
+				onClose();
+			}}
+		>
+			<div>
+				<TextBox
+					live
+					focus
+					label={title}
+					value={value}
+					bad={error !== undefined}
+					onSave={setValue}
+					{...box}
+				/>
+				{error && (
+					<p role="status" className="mt-1 text-failed-ink text-small">
+						{error}
+					</p>
+				)}
+			</div>
+		</EditForm>
+	);
+}
+
+/** A row with one text, which is edited in its place. */
+export function TextRow({
+	icon,
+	title,
+	value,
+	long,
+	...edit
+}: TextEdit & { icon: Leading; title: string }) {
+	return (
+		<EditRow
+			icon={icon}
+			title={title}
+			line={long ? value : undefined}
+			fact={
+				long && value ? (
+					""
+				) : (
+					<span
+						className={`max-w-50 truncate ${edit.mono && value ? "font-mono [word-spacing:0]" : ""}`}
+					>
+						{value || "None"}
+					</span>
+				)
+			}
+		>
+			{(close) => (
+				<EditText
+					title={title}
+					value={value}
+					long={long}
+					onClose={close}
+					{...edit}
+				/>
+			)}
+		</EditRow>
+	);
+}
+
+/** A row with a few texts, which are added and removed in its place. */
+export function ListRow({
+	icon,
+	title,
+	note,
+	none,
+	placeholder,
+	values,
+	fact,
+	tell,
+	children,
+	onChange,
+}: Pick<RowProps, "icon" | "title" | "tell"> & {
+	note: string;
+	/** What the row says while there are none. */
+	none: string;
+	placeholder: string;
+	values: readonly string[];
+	fact?: string;
+	/** What stands under the texts. */
+	children?: ReactNode;
+	onChange: (values: string[]) => void;
+}) {
+	return (
+		<EditRow
+			icon={icon}
+			title={title}
+			line={values.join(", ") || undefined}
+			fact={fact ?? (values.length === 0 ? none : "")}
+			tell={tell}
+		>
+			{() => (
+				<>
+					<CardNote>{note}</CardNote>
+					<TextList
+						mono
+						label={`Add to ${title}`}
+						placeholder={placeholder}
+						values={values}
+						onChange={onChange}
+					/>
+					{children}
+				</>
+			)}
+		</EditRow>
+	);
+}

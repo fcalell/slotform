@@ -101,6 +101,8 @@ export interface RowProps {
 	/** What the row opens is on screen. `wide` shows it only beside a second pane. */
 	current?: boolean | "wide";
 	chosen?: boolean;
+	/** Whether what a press opens in the place of the row is open. */
+	expanded?: boolean;
 	/** The page that a press opens. */
 	href?: string;
 	/** What a press does. A row with neither `href` nor `onOpen` only informs. */
@@ -115,8 +117,7 @@ function Around({
 	expanded,
 	className,
 	children,
-}: Pick<RowProps, "href" | "onOpen" | "current" | "chosen"> & {
-	expanded?: boolean;
+}: Pick<RowProps, "href" | "onOpen" | "current" | "chosen" | "expanded"> & {
 	className: string;
 	children: ReactNode;
 }) {
