@@ -4,12 +4,20 @@ import { ControlRow, Group } from "@slotform/react-ui/components/row";
 import { seal } from "@slotform/react-ui/lib/sealed";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June"];
-const TOOLS = ["Drill", "Ladder", "Tent", "Saw", "Sander", "Jack", "Wrench"];
+const LIGHTS = [
+	"Bathroom",
+	"Bedroom",
+	"Garage",
+	"Garden",
+	"Hall",
+	"Kitchen",
+	"Porch",
+];
 
 seal(
 	<div className="grid gap-8">
 		<Columns
-			title="Lent in a month"
+			title="Hours on in a day"
 			columns={MONTHS.map((name, at) => ({
 				name,
 				short: name.slice(0, 3),
@@ -17,23 +25,23 @@ seal(
 			}))}
 			format={String}
 		/>
-		<Group title="Tools">
-			{TOOLS.map((tool) => (
-				<ControlRow key={tool} icon="Wrench" title={tool} fact="At home">
+		<Group title="Lights">
+			{LIGHTS.map((light) => (
+				<ControlRow key={light} icon="Lightbulb" title={light} fact="Off">
 					<Menu
-						label={`More for ${tool}`}
+						label={`More for ${light}`}
 						items={[
 							{
-								key: "lend",
-								icon: "HandHelping",
-								label: "Lend it",
+								key: "on",
+								icon: "Power",
+								label: "Turn on",
 								onAct: () => {},
 							},
 							{
-								key: "forget",
+								key: "remove",
 								icon: "Trash2",
-								label: "Forget it",
-								line: "It leaves the list.",
+								label: "Remove light",
+								line: "It leaves this room.",
 								onAct: () => {},
 							},
 						]}

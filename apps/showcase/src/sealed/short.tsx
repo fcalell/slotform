@@ -4,17 +4,17 @@ import { seal } from "@slotform/react-ui/lib/sealed";
 import { useState } from "react";
 
 function Short() {
-	const [lent, setLent] = useState(true);
+	const [on, setOn] = useState(true);
 	return (
-		<Group title="Drill">
+		<Group title="Living room">
 			<ControlRow
-				icon="Drill"
-				title={lent ? "Anna has it" : "At home"}
-				line="Since Monday"
+				icon="Lightbulb"
+				title="Ceiling light"
+				line={on ? "On since 18:20" : "Off"}
 			>
 				<TextButton
-					label={lent ? "It is back" : "Lend it"}
-					onAct={() => setLent(!lent)}
+					label={on ? "Turn off" : "Turn on"}
+					onAct={() => setOn(!on)}
 				/>
 			</ControlRow>
 		</Group>

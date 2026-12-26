@@ -32,9 +32,11 @@ function Page({ title, src }: { title: string; src: string }) {
 	);
 }
 
-export const Short = () => <Page title="Who has the drill" src={short} />;
+export const Short = () => (
+	<Page title="The light in the living room" src={short} />
+);
 
-export const Tall = () => <Page title="All that is lent" src={tall} />;
+export const Tall = () => <Page title="All lights" src={tall} />;
 
 export const Slow = () => (
 	<Page title="A page that never comes" src="data:text/html," />
