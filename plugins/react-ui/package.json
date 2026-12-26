@@ -70,6 +70,7 @@
 		"./components/prose": "./src/ui/components/prose/index.tsx",
 		"./components/qr": "./src/ui/components/qr/index.tsx",
 		"./components/row": "./src/ui/components/row/index.tsx",
+		"./components/sandbox": "./src/ui/components/sandbox/index.tsx",
 		"./components/search": "./src/ui/components/search/index.tsx",
 		"./components/segments": "./src/ui/components/segments/index.tsx",
 		"./components/setting": "./src/ui/components/setting/index.tsx",
