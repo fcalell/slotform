@@ -7,8 +7,7 @@
 			"outputs": [
 				".slotform/**",
 				"!.slotform/types/**",
-				"!.slotform/node_modules/**",
-				"stories/**"
+				"!.slotform/node_modules/**"
 			]
 		},
 		"check-types": {

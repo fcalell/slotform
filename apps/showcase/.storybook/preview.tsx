@@ -1,19 +1,20 @@
 import "../.slotform/app.css";
-import {
-	applyGlobals,
-	globalTypes,
-	initialGlobals,
-} from "@slotform/screens/globals";
 import type { Preview } from "@storybook/react-vite";
 import Providers from "../.slotform/virtual-providers.tsx";
-import { previewGlobals } from "../stories/globals.ts";
+
+const MODES = ["light", "dark"];
 
 const preview: Preview = {
-	initialGlobals: initialGlobals(previewGlobals),
-	globalTypes: globalTypes(previewGlobals),
+	initialGlobals: { mode: "light" },
+	globalTypes: {
+		mode: { toolbar: { title: "Mode", items: MODES, dynamicTitle: true } },
+	},
 	decorators: [
 		(Story, context) => {
-			applyGlobals(document.documentElement, previewGlobals, context.globals);
+			document.documentElement.classList.toggle(
+				"dark",
+				context.globals.mode === "dark",
+			);
 			return (
 				<Providers key={context.id}>
 					<Story />

@@ -4,13 +4,12 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"generate": "slotform generate && node .storybook/generate.ts",
+		"generate": "slotform generate",
 		"dev": "slotform dev",
 		"build": "slotform build",
 		"check-types": "tsc -b",
 		"storybook": "storybook dev -p 6006 --no-open --ci",
-		"test-screens": "slotform screens test",
-		"test-stories": "node .storybook-test/run.ts"
+		"test-screens": "slotform screens test"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.10.0",

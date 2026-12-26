@@ -1,10 +1,15 @@
-import { sqliteTable, text } from "@slotform/db/orm";
+import { user } from "@slotform/auth/schema";
+import { integer, sqliteTable, text } from "@slotform/db/orm";
 
 export * from "@slotform/auth/schema";
-export * from "@slotform/auth/schema/organization";
 
-export const plan = sqliteTable("plan", {
-	organizationId: text("organization_id").primaryKey(),
-	name: text("name", { enum: ["team", "business"] }).notNull(),
-	version: text("version").notNull(),
+export const project = sqliteTable("project", {
+	id: text("id").primaryKey(),
+	ownerId: text("owner_id")
+		.notNull()
+		.references(() => user.id, { onDelete: "cascade" }),
+	name: text("name").notNull(),
+	about: text("about").notNull(),
+	stage: text("stage", { enum: ["planned", "active", "done"] }).notNull(),
+	changedAt: integer("changed_at", { mode: "timestamp_ms" }).notNull(),
 });
