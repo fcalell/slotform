@@ -4,8 +4,8 @@ import { Icon } from "../icon/index.tsx";
 import { Press, type Pressed } from "./press.tsx";
 
 const LOOKS = {
-	primary: "bg-act text-on-act hover:opacity-90",
-	secondary: "bg-surface text-ink hover:bg-pressed",
+	primary: "bg-act text-on-act not-aria-disabled:hover:opacity-90",
+	secondary: "bg-surface text-ink not-aria-disabled:hover:bg-pressed",
 	pressed: "bg-pressed text-ink",
 };
 
@@ -45,7 +45,7 @@ export function Button({
 			act={act}
 			submits={submits}
 			pressed={pressed}
-			className={`inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition active:scale-[0.98] ${LOOKS[look]} ${SIZES[size]} ${narrow ? "justify-self-start px-4" : "px-3"}`}
+			className={`inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition not-aria-disabled:active:scale-[0.98] ${LOOKS[look]} ${SIZES[size]} ${narrow ? "justify-self-start px-4" : "px-3"}`}
 		>
 			{act.icon && <Icon name={act.icon} />}
 			{size === "small" ? (
