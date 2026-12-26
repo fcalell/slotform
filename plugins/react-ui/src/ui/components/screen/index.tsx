@@ -155,8 +155,11 @@ export function ScreenField({
 		<form
 			onSubmit={(event) => {
 				event.preventDefault();
-				const text = new FormData(event.currentTarget).get("text");
-				if (typeof text === "string" && text.trim()) onSend(text.trim());
+				const field = event.currentTarget.elements.namedItem("text");
+				if (!(field instanceof HTMLInputElement)) return;
+				const text = field.value.trim();
+				if (text) onSend(text);
+				else field.focus();
 			}}
 			className="grid gap-y-5 text-body"
 		>
