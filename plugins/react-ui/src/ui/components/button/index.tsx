@@ -146,7 +146,7 @@ export function Actions({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex flex-wrap items-center gap-2 *:flex-1 *:basis-[calc(50%-0.25rem)] *:only:ml-[calc(50%+0.25rem)] [&>.contents>*]:min-w-max [&>.contents>*]:flex-1 [&>.contents>*]:basis-[calc(50%-0.25rem)] [&>:not(p)]:min-w-max">
+		<div className="flex flex-wrap items-center gap-2 *:flex-1 *:basis-[calc(50%-0.25rem)] [&>:only-child:not(p)]:ml-[calc(50%+0.25rem)] [&>.contents>*]:min-w-max [&>.contents>*]:flex-1 [&>.contents>*]:basis-[calc(50%-0.25rem)] [&>:not(p)]:min-w-max">
 			{status && (
 				<p
 					role="status"
