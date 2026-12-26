@@ -38,7 +38,9 @@ export function FileLine({
 }) {
 	const { name, fact, src, at, wrong, onRetry } = file;
 	return (
-		<div className="flex min-h-11 items-center gap-3 pl-3 text-body">
+		<div
+			className={`flex min-h-11 items-center gap-3 pl-3 text-body ${onRemove ? "" : "pr-3"}`}
+		>
 			<span className="relative top-px flex h-6 w-4.5 shrink-0 items-center justify-center text-ink-2">
 				{wrong ? (
 					<Icon name="TriangleAlert" tone="failed" />
@@ -165,7 +167,7 @@ export function Pictures({ files }: { files: readonly SentFile[] }) {
 						<span
 							role="img"
 							aria-label={file.name}
-							className="block aspect-square w-32 max-w-full bg-surface"
+							className="block aspect-square w-32 max-w-full rounded-xl bg-surface"
 						/>
 					) : (
 						<img

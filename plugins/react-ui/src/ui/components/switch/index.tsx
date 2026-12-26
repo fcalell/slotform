@@ -41,7 +41,7 @@ export function Switch({ label, on, onChange }: SwitchProps) {
 			aria-label={label}
 			aria-checked={now}
 			onClick={press}
-			className="-m-2.5 rounded-xl p-2.5"
+			className="reach relative -m-2.5 rounded-xl p-2.5"
 		>
 			<Track on={now} />
 		</button>

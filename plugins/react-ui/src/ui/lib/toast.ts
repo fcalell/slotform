@@ -8,7 +8,7 @@ import type { Act } from "./act.ts";
 export interface ToastOptions {
 	/** How the act it reports ended (`done`, the default): its glyph in the tone's ink. */
 	tone?: Tone;
-	/** A route (`{ label, href }`, an anchor) or a retry; never an undo. Its `label` and `blocked` may be selections, or the whole act one: it paints while its read waits and stands blocked with the failed sentence once it ended. */
+	/** A route (`{ label, href }`, an anchor), a retry or an undo. Its `label` and `blocked` may be selections, or the whole act one: it paints while its read waits and stands blocked with the failed sentence once it ended. */
 	act?: Offered<Act | LinkAct>;
 	/** Called once the toast has left, however it went. */
 	onGone?: () => void;
@@ -34,6 +34,7 @@ export function toast(sentence: string, options: ToastOptions = {}): void {
 		description: sentence,
 		data: { sentence, ...options },
 		onRemove: options.onGone,
+		priority: options.tone === "failed" ? "high" : "low",
 		timeout: options.stays || options.tone === "failed" ? 0 : TOAST_MS,
 	});
 }

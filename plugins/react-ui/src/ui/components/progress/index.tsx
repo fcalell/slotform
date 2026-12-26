@@ -5,7 +5,7 @@ function Ring({ value, turns }: { value: number; turns?: boolean }) {
 	return (
 		<svg
 			viewBox="0 0 18 18"
-			className={`size-4.5 ${turns ? "animate-spin" : "-rotate-90"}`}
+			className={`size-4.5 ${turns ? "animate-[spin_1s_linear_infinite]" : "-rotate-90"}`}
 			aria-hidden
 		>
 			<circle

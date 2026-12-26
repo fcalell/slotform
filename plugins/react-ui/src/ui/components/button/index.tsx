@@ -10,7 +10,7 @@ const LOOKS = {
 };
 
 const SIZES = {
-	row: "h-9 text-small",
+	row: "relative reach h-9 text-small",
 	small: "h-11 text-small",
 	medium: "h-11 text-body",
 	large: "h-12 text-body",
@@ -61,7 +61,8 @@ const PLACES = {
 	pane: "size-11 @min-[900px]/app:size-9 hover:bg-surface",
 	field: "size-11 hover:bg-pressed",
 	line: "size-11 hover:bg-pressed @min-[900px]/app:size-9",
-	strip: "size-8 hover:bg-surface",
+	strip: "relative reach size-8 hover:bg-surface",
+	search: "relative reach size-9 hover:bg-pressed",
 };
 
 const GLYPHS = {
@@ -69,11 +70,20 @@ const GLYPHS = {
 	field: "large",
 	line: "medium",
 	strip: "small",
+	search: "small",
+} as const;
+
+const LINES = {
+	pane: "thin",
+	field: "thin",
+	line: "thin",
+	strip: "strong",
+	search: "strong",
 } as const;
 
 export type IconButtonProps = Pressed & {
 	icon: IconName;
-	/** What it stands in: a pane, a message field, a line on grey, or a thin strip. */
+	/** What it stands in: a pane, a message field, a line on grey, a thin strip, or a search field. */
 	place?: keyof typeof PLACES;
 	/** What it opens is open. */
 	open?: boolean;
@@ -95,7 +105,12 @@ export function IconButton({
 			expanded={open}
 			className={`inline-flex shrink-0 items-center justify-center rounded-xl transition hover:text-ink ${PLACES[place]} ${open ? "bg-surface text-ink" : "text-ink-2"}`}
 		>
-			<Icon name={act.icon} size={GLYPHS[place]} solid={solid} />
+			<Icon
+				name={act.icon}
+				size={GLYPHS[place]}
+				line={LINES[place]}
+				solid={solid}
+			/>
 		</Press>
 	);
 }

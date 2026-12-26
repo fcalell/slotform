@@ -360,7 +360,7 @@ export function Choice({
 }) {
 	return (
 		<label
-			className={`${LINE} cursor-pointer py-2 has-focus-visible:outline-2 has-focus-visible:outline-stone ${chosen ? "bg-surface" : "hover:bg-surface"}`}
+			className={`${LINE} @min-[900px]/app:py-2 cursor-pointer py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-stone ${chosen ? "bg-surface" : "hover:bg-surface"}`}
 		>
 			<input
 				type={several ? "checkbox" : "radio"}

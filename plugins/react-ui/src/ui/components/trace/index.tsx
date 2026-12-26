@@ -23,7 +23,7 @@ export function Trace({
 	const picked = Math.min(chosen ?? last, last);
 	const low = Math.min(...values);
 	const high = Math.max(...values);
-	const xOf = (index: number) => (index / last) * WIDTH;
+	const xOf = (index: number) => (index / (last || 1)) * WIDTH;
 	const yOf = (value: number) =>
 		HEIGHT - EDGE - ((value - low) / (high - low || 1)) * (HEIGHT - 2 * EDGE);
 	const shown = values[picked] ?? 0;
@@ -94,10 +94,7 @@ export function Trace({
 					/>
 				</div>
 				<div className="-my-1 flex h-26 flex-col justify-between text-right text-ink-2 text-small tabular-nums">
-					<span>
-						{high}
-						{unit}
-					</span>
+					<span>{high > low && `${high}${unit}`}</span>
 					<span>
 						{low}
 						{unit}

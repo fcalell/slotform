@@ -1,4 +1,13 @@
-import { createContext, type ReactNode, type Ref, use, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	type Ref,
+	use,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import type { Act } from "../../lib/act.ts";
 import { Actions, Button, IconButton, TextButton } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
@@ -222,7 +231,11 @@ function Head({
 					{views}
 					<div className="min-w-0 flex-1" />
 					{first}
-					{ask && <AskAction ask={ask} />}
+					{ask && (
+						<span data-ask className="contents">
+							<AskAction ask={ask} />
+						</span>
+					)}
 					{action}
 					{more.length > 0 && <Menu label="More" items={more} edge />}
 				</div>
@@ -273,16 +286,49 @@ export function Confirm({
 	children?: ReactNode;
 	onKeep: () => void;
 }) {
+	const box = useRef<HTMLFieldSetElement>(null);
+	useLayoutEffect(() => {
+		const from = document.activeElement;
+		box.current?.querySelector("button")?.focus({ preventScroll: true });
+		return () => {
+			if (from instanceof HTMLElement && from.isConnected) from.focus();
+		};
+	}, []);
 	return (
-		<div className="enter grid gap-3">
+		<fieldset
+			ref={box}
+			aria-label={text}
+			onKeyDown={(event) => {
+				if (event.key !== "Escape" || event.defaultPrevented) return;
+				event.stopPropagation();
+				onKeep();
+			}}
+			className="enter grid min-w-0 gap-3"
+		>
 			<p className="text-pretty text-body text-ink">{text}</p>
 			{children}
 			<Actions>
 				<Button size="large" label="Cancel" onAct={onKeep} />
 				<Button size="large" {...act} primary />
 			</Actions>
-		</div>
+		</fieldset>
 	);
+}
+
+const MORE = "[aria-haspopup=menu]";
+const ASK = "[data-ask] button";
+
+function useFocusBack(from: string | undefined) {
+	const pane = useRef<HTMLElement>(null);
+	useEffect(() => {
+		if (!from) return;
+		const root = pane.current;
+		return () => {
+			if (document.activeElement === document.body)
+				root?.querySelector<HTMLElement>(from)?.focus({ preventScroll: true });
+		};
+	}, [from]);
+	return pane;
 }
 
 /** One page: a bar with its acts, a title, its content, and a foot that stays in place while the content moves. */
@@ -304,6 +350,7 @@ export function Pane({
 	const open = ask?.open ?? false;
 	const whole = open && (ask?.whole ?? false);
 	const [removing, setRemoving] = useState(false);
+	const pane = useFocusBack(removing ? MORE : open ? ASK : undefined);
 	const column = wide ? "w-full" : COLUMN;
 	const under =
 		removing && removal ? (
@@ -325,6 +372,7 @@ export function Pane({
 	const when = foot ? footWhen : "drawer";
 	return (
 		<section
+			ref={pane}
 			aria-label={title ?? name}
 			className="flex h-full min-w-0 flex-col pt-[env(safe-area-inset-top)]"
 		>
@@ -405,8 +453,10 @@ export function CanvasPane({
 	...head
 }: CanvasPaneProps) {
 	const ask = use(PaneAsk);
+	const pane = useFocusBack(ask?.open ? ASK : undefined);
 	return (
 		<section
+			ref={pane}
 			aria-label={head.title ?? name}
 			className="relative flex h-full min-w-0 flex-col pt-[env(safe-area-inset-top)]"
 		>

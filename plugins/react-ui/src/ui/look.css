@@ -43,10 +43,18 @@
 		overflow-wrap: normal;
 	}
 
-	[data-look] * {
+	[data-look] *,
+	[data-look] *::before,
+	[data-look] *::after {
 		border-color: currentcolor;
-		text-wrap: wrap;
+	}
+
+	[data-look] * {
 		word-spacing: 0.06em;
+	}
+
+	[data-look] :is(h1, h2, h3, p) {
+		text-wrap: inherit;
 	}
 
 	:root,
@@ -231,6 +239,27 @@
 @keyframes breathe {
 	50% {
 		opacity: 0.35;
+	}
+}
+
+@utility reach {
+	@media (pointer: coarse) {
+		&::after {
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			width: max(100%, 2.75rem);
+			height: max(100%, 2.75rem);
+			content: "";
+			translate: -50% -50%;
+		}
+	}
+}
+
+@media (pointer: coarse) {
+	[data-look] :is(input, textarea).text-body,
+	[data-look] .text-body:has(+ textarea) {
+		font-size: 1rem;
 	}
 }
 

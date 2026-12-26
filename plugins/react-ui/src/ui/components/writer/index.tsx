@@ -189,7 +189,7 @@ export function Writer({
 						disabled={names.groups.length === 0}
 						onPointerDown={(event) => event.preventDefault()}
 						onClick={insert}
-						className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-ink-2 text-small transition-colors hover:bg-pressed hover:text-ink disabled:opacity-35"
+						className="reach relative flex h-9 items-center gap-2 rounded-lg px-2.5 text-ink-2 text-small transition-colors hover:bg-pressed hover:text-ink disabled:opacity-35"
 					>
 						<Icon name="AtSign" size="small" />
 						{names.groups.length === 0 ? names.none : names.insert}

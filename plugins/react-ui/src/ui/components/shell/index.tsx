@@ -1,5 +1,13 @@
+import { Dialog } from "@base-ui/react/dialog";
 import type { IconName } from "@slotform/ui-core/descriptors";
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	use,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { follow, useRoute } from "../../lib/navigate.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { IconButton } from "../button/index.tsx";
@@ -169,28 +177,31 @@ function Drawer({
 	onClose,
 	...navigation
 }: Omit<ShellProps, "children"> & { onClose: () => void }) {
+	const container = use(PortalContainer);
+	const box = useRef<HTMLDivElement>(null);
 	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") onClose();
+		const onResize = () => {
+			if (box.current?.offsetParent === null) onClose();
 		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
 	}, [onClose]);
 	return (
-		<div className="absolute inset-0 z-20 @min-[900px]/app:hidden">
-			<button
-				type="button"
-				aria-label="Close the menu"
-				onClick={onClose}
-				className="absolute inset-0 bg-black/40"
-			/>
-			<div className="enter absolute inset-y-0 left-0 w-72 rounded-r-3xl bg-ground shadow-2xl">
-				<Navigation {...navigation} />
-				<span className="absolute top-3 right-3">
-					<IconButton icon="X" label="Close" onAct={onClose} />
-				</span>
-			</div>
-		</div>
+		<Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+			<Dialog.Portal container={container}>
+				<Dialog.Backdrop className="absolute inset-0 z-20 bg-black/40 @min-[900px]/app:hidden" />
+				<Dialog.Popup
+					ref={box}
+					aria-label="Menu"
+					className="enter absolute inset-y-0 left-0 z-20 w-72 rounded-r-3xl bg-ground shadow-2xl outline-none @min-[900px]/app:hidden"
+				>
+					<Navigation {...navigation} />
+					<span className="absolute top-3 right-3">
+						<IconButton icon="X" label="Close" onAct={onClose} />
+					</span>
+				</Dialog.Popup>
+			</Dialog.Portal>
+		</Dialog.Root>
 	);
 }
 

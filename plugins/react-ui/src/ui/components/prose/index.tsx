@@ -1,6 +1,7 @@
 import { decodeHTML, keyed, safeHref } from "@slotform/ui-core/prose";
 import { lexer, type Token, type Tokens } from "marked";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo } from "react";
+import { useCopy } from "../../lib/copy.ts";
 import { follow } from "../../lib/navigate.ts";
 import { TextButton } from "../button/index.tsx";
 import { Tick } from "../row/index.tsx";
@@ -10,7 +11,7 @@ const LINK =
 	"font-semibold underline decoration-ink-3 underline-offset-3 hover:decoration-ink";
 
 function CodeBlock({ name, code }: { name: string; code: string }) {
-	const [copied, setCopied] = useState(false);
+	const [copied, copy] = useCopy();
 	return (
 		<figure className="rounded-xl bg-surface">
 			<figcaption className="flex h-11 items-center justify-between pr-4 pl-4 text-ink-2 text-small @min-[900px]/app:h-10">
@@ -18,9 +19,7 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
 				<TextButton
 					icon={copied ? "Check" : "Copy"}
 					label={copied ? "Copied" : "Copy"}
-					onAct={() =>
-						navigator.clipboard.writeText(code).then(() => setCopied(true))
-					}
+					onAct={() => copy(code)}
 				/>
 			</figcaption>
 			<pre className="overflow-x-auto px-4 pt-0.5 pb-4 font-mono text-small leading-6 [word-spacing:0]">

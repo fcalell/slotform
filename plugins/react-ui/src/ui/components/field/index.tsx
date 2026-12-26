@@ -189,12 +189,12 @@ export function OneTimeCode({
 }) {
 	const [focused, setFocused] = useState(false);
 	return (
-		<span className="relative block w-fit">
+		<span className="relative block w-fit max-w-full">
 			<span aria-hidden className="flex gap-2">
 				{Array.from({ length }, (_, index) => (
 					<span
 						key={index}
-						className={`flex h-13 w-11 items-center justify-center rounded-xl bg-surface font-semibold text-ink text-lead tabular-nums ${wrong ? "outline-2 outline-failed" : focused && index === Math.min(value.length, length - 1) ? "outline-2 outline-ink-3" : ""}`}
+						className={`flex h-13 w-11 min-w-0 items-center justify-center rounded-xl bg-surface font-semibold text-ink text-lead tabular-nums ${wrong ? "outline-2 outline-failed" : focused && index === Math.min(value.length, length - 1) ? "outline-2 outline-ink-3" : ""}`}
 					>
 						{value[index]}
 					</span>
@@ -326,7 +326,7 @@ export function Label({
 					type="button"
 					aria-label={`Remove ${text}`}
 					onClick={onRemove}
-					className="flex h-full w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 *:size-3.5! hover:bg-pressed hover:text-ink"
+					className="reach relative flex h-full w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 *:size-3.5! hover:bg-pressed hover:text-ink"
 				>
 					<Icon name="X" line="strong" />
 				</button>

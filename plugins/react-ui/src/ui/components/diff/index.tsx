@@ -44,14 +44,14 @@ export const Diff = memo(function Diff({
 	prose?: boolean;
 }) {
 	return (
-		<div className="grid gap-6">
+		<div className="grid grid-cols-1 gap-6">
 			{hunks.map((hunk, index) => {
 				const place = hunkContext(hunk);
 				const first = hunk.lines[0];
 				return (
 					<section key={hunkKey(hunk, index)}>
 						{place && (
-							<h2 className="mb-1.5 text-ink-3 text-small">
+							<h2 className="wrap-anywhere mb-1.5 text-ink-3 text-small">
 								{place}, line {first && numberOf(first)}
 							</h2>
 						)}

@@ -354,7 +354,7 @@ export function Canvas({
 					<Press
 						act={{ label: "Show all", onAct: showAll }}
 						named
-						className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-ink-2 transition hover:bg-surface hover:text-ink"
+						className="reach relative inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-ink-2 transition hover:bg-surface hover:text-ink"
 					>
 						<Icon name="Maximize" />
 					</Press>

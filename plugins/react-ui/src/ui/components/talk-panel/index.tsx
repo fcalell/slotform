@@ -43,14 +43,17 @@ export function TalkPanel({
 		<section
 			aria-label={`Conversation with ${who}`}
 			onKeyDown={(event) => {
-				if (event.key !== "Escape") return;
+				if (event.key !== "Escape" || event.defaultPrevented) return;
+				if (!event.currentTarget.contains(event.target as Node)) return;
 				event.stopPropagation();
 				onClose();
 			}}
 			className={`flex min-h-0 flex-col rounded-2xl bg-surface ${whole ? "flex-1" : ""}`}
 		>
 			<div className="flex h-12 shrink-0 items-center gap-3 pr-1.5 pl-4 text-small">
-				{leadingOf(icon)}
+				<span className="relative top-px flex h-6 w-4.5 shrink-0 items-center justify-center text-ink-2">
+					{leadingOf(icon)}
+				</span>
 				<h2 className="min-w-0 flex-1 truncate text-ink-2">
 					<span className="font-semibold text-ink">{who}</span>
 					{role && ` in ${role}`}

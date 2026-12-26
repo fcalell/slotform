@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useHeldDraft } from "../../lib/act.ts";
+import { rove } from "../../lib/rove.ts";
 
 /** One of a few choices that stand side by side. */
 export interface Segment<Value extends string> {
@@ -28,6 +29,7 @@ export function Segments<Value extends string>({
 	return (
 		<fieldset
 			aria-label={label}
+			onKeyDown={rove}
 			className={`flex w-fit shrink-0 rounded-xl p-1 ${raised ? "bg-page shadow-(--overlay)" : "bg-surface"}`}
 		>
 			{options.map((option) => {
@@ -42,7 +44,7 @@ export function Segments<Value extends string>({
 						onClick={() => {
 							void draft.change(option.value, () => onChange(option.value));
 						}}
-						className={`flex h-9 min-w-10 ${raised ? "" : "@min-[900px]/app:h-7"} items-center justify-center whitespace-nowrap rounded-lg px-3 text-small transition-colors ${chosen ? `font-semibold text-ink ${raised ? "bg-surface" : "bg-page"}` : "text-ink-2 hover:text-ink"}`}
+						className={`reach relative flex h-9 min-w-10 ${raised ? "" : "@min-[900px]/app:h-7"} items-center justify-center whitespace-nowrap rounded-lg px-3 text-small transition-colors ${chosen ? `font-semibold text-ink ${raised ? "bg-surface" : "bg-page"}` : "text-ink-2 hover:text-ink"}`}
 					>
 						{option.label}
 					</button>

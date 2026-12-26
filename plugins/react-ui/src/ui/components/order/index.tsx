@@ -99,7 +99,7 @@ export function Order({
 							event.preventDefault();
 							if (to !== index) save(moveEntry(rows, index, to));
 						}}
-						className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:text-ink active:cursor-grabbing @min-[900px]/app:h-10"
+						className="reach relative flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:text-ink active:cursor-grabbing @min-[900px]/app:h-10"
 					>
 						<Icon name="GripVertical" />
 					</button>

@@ -59,7 +59,7 @@ export function Wave({ label, peaks, length, at, low, onSeek }: WaveProps) {
 					event.preventDefault();
 					onSeek(to);
 				}}
-				className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+				className="absolute -top-1 left-0 h-[calc(100%+0.5rem)] w-full cursor-pointer opacity-0"
 			/>
 		</div>
 	);

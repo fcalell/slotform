@@ -22,7 +22,7 @@ export function TickBox({
 			onMouseDown={(event) => {
 				if (event.shiftKey) event.preventDefault();
 			}}
-			className="relative -m-3 inline-flex size-10.5 items-center justify-center rounded-xl align-middle has-disabled:opacity-35 has-focus-visible:outline-2 has-focus-visible:outline-stone"
+			className="reach relative -m-3 inline-flex size-10.5 items-center justify-center rounded-xl align-middle has-disabled:opacity-35 has-focus-visible:outline-2 has-focus-visible:outline-stone"
 		>
 			<input
 				ref={(box) => {

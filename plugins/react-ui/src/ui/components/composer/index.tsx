@@ -159,9 +159,9 @@ function Thumbnail({
 					type="button"
 					aria-label={`Remove ${name}`}
 					onClick={onRemove}
-					className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full bg-act text-on-act"
+					className="absolute -top-1.5 -right-1.5 reach flex size-6 items-center justify-center rounded-full bg-act text-on-act *:size-3.5!"
 				>
-					<Icon name="X" size="small" line="strong" />
+					<Icon name="X" line="strong" />
 				</button>
 			)}
 		</li>
@@ -350,7 +350,9 @@ export function Composer({
 						blocked={onStop ? undefined : "This cannot be stopped now."}
 						pending={stopper.pending !== undefined}
 						icon={
-							<span className="size-3.5 rounded-[2px] bg-current" aria-hidden />
+							<span className="*:size-3.5!">
+								<Icon name="Square" line="strong" solid />
+							</span>
 						}
 						onPress={() => stopper.press(true)}
 					/>

@@ -68,7 +68,9 @@ export function Switcher({
 				}}
 				className="flex h-12 w-full items-center gap-3 rounded-xl px-1.5 text-left transition-colors hover:bg-page/60"
 			>
-				<Avatar square name={now} />
+				<span aria-hidden className="flex">
+					<Avatar square name={now} />
+				</span>
 				<span className="min-w-0 flex-1 truncate font-semibold text-body text-ink">
 					{now}
 				</span>
@@ -132,7 +134,7 @@ function Level({
 									aria-label={`${open ? "Close" : "Open"} ${label}`}
 									aria-expanded={open}
 									onClick={() => choose(href, !open)}
-									className="-mr-1.5 flex size-7 shrink-0 items-center justify-center rounded-lg"
+									className="reach relative -mr-1.5 flex size-7 shrink-0 items-center justify-center rounded-lg"
 								>
 									<span
 										className={`transition-transform ${open ? "rotate-90" : ""}`}
