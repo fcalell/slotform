@@ -53,7 +53,7 @@ export function ScreenPage({
 			</header>
 			<div className="min-h-0 flex-1 overflow-hidden pt-9">
 				{aside ? (
-					<div className="-mb-9 h-full columns-2 gap-14 *:mb-9 *:break-inside-avoid [&_:is(h2,h3,h4)]:break-after-avoid">
+					<div className="-mb-9 h-full columns-2 gap-14 *:mb-9 [&_:is(h2,h3,h4)]:break-after-avoid [&_:is(p,li,a)]:break-inside-avoid">
 						{children}
 					</div>
 				) : (
