@@ -4,6 +4,7 @@ import { type ReactNode, useMemo } from "react";
 import { useCopy } from "../../lib/copy.ts";
 import { follow } from "../../lib/navigate.ts";
 import { TextButton } from "../button/index.tsx";
+import { Cited, CitedContext } from "../cite/index.tsx";
 import { Tick } from "../row/index.tsx";
 import { Table } from "../table/index.tsx";
 
@@ -77,7 +78,11 @@ function run(token: Token, key: string): ReactNode {
 		case "escape":
 			return token.text;
 		case "text":
-			return token.tokens ? inline(token.tokens, key) : decodeHTML(token.text);
+			return token.tokens ? (
+				inline(token.tokens, key)
+			) : (
+				<Cited key={key}>{decodeHTML(token.text)}</Cited>
+			);
 		default:
 			return token.raw;
 	}
@@ -186,11 +191,20 @@ function blocks(tokens: readonly Token[], parent: string): ReactNode[] {
 }
 
 /** Text in Markdown: headings, lists, quotes, code, tables and links. */
-export function Prose({ text }: { text: string }) {
+export function Prose({
+	text,
+	onCite,
+}: {
+	text: string;
+	/** Hears the number of a source, such as [2] in the text, when it is pressed. Without it the number stays as text. */
+	onCite?: (number: number) => void;
+}) {
 	const tokens = useMemo(() => lexer(text), [text]);
 	return (
-		<div className="grid grid-cols-1 gap-3 text-pretty text-body text-ink">
-			{blocks(tokens, "")}
-		</div>
+		<CitedContext value={onCite}>
+			<div className="grid grid-cols-1 gap-3 text-pretty text-body text-ink">
+				{blocks(tokens, "")}
+			</div>
+		</CitedContext>
 	);
 }

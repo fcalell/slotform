@@ -292,12 +292,15 @@ export function ControlRow({
 
 /** A row that opens in its place and shows more. */
 export function Fold({
+	opened = false,
 	children,
 	...row
 }: Pick<RowProps, "icon" | "title" | "line" | "fact" | "weight" | "tell"> & {
+	/** Whether it starts open. */
+	opened?: boolean;
 	children: ReactNode | ((close: () => void) => ReactNode);
 }) {
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(opened);
 	const inside = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (open) inside.current?.scrollIntoView({ block: "nearest" });
