@@ -22,7 +22,7 @@ import {
 	mergeNamespaces,
 } from "../execute.ts";
 import { isLocalOrigin } from "../lib/local-origin.ts";
-import type { McpDefinition } from "../mcp.ts";
+import type { McpServer } from "../mcp.ts";
 import { MCP_PATH } from "../mcp-path.ts";
 import type {
 	Adapter,
@@ -47,7 +47,6 @@ import {
 	SLOTFORM_SUBMISSION_HEADER,
 } from "../wire.ts";
 import { ipLimited, ORIGINS_VAR, refused } from "./guards.ts";
-import { createMcpEndpoint, createMcpRoute, serveMcp } from "./mcp.ts";
 import { requestLogger } from "./request-log.ts";
 
 export { type Credential, delegated, type Identity } from "../credential.ts";
@@ -228,7 +227,7 @@ export type HandlerMount = {
 	policy?: OperationPolicy<never>;
 	provided?: ProvidedOperations;
 } & (
-	| { mcp: McpDefinition; name: string; served?: true }
+	| { mcp: McpServer; name: string; served?: true }
 	| { mcp?: never; name?: never; served?: never }
 );
 
@@ -470,18 +469,7 @@ function createAppBuilder<
 				},
 			);
 
-			const mcp = mount?.mcp
-				? {
-						name: mount.name,
-						endpoint: createMcpEndpoint({
-							executor,
-							instructions: mount.mcp.instructions,
-							name: mount.name,
-						}),
-					}
-				: null;
-			const mcpRoute =
-				mcp && mount?.served ? createMcpRoute(mcp.endpoint) : null;
+			const mcp = mount?.mcp?.open({ executor, name: mount.name });
 
 			const wire: Record<string, unknown> = {};
 			for (const [name, definition] of executor.catalog) {
@@ -671,8 +659,8 @@ function createAppBuilder<
 				return refused("unknown", "No such operation", 404);
 			});
 
-			if (mcpRoute) {
-				app.post(MCP_PATH, (c) => mcpRoute(c, c.get("__slotformCtx")));
+			if (mcp && mount?.served) {
+				app.post(MCP_PATH, (c) => mcp.route(c, c.get("__slotformCtx")));
 				app.all(MCP_PATH, (c) => c.body(null, 405, { Allow: "POST" }));
 			}
 
@@ -758,7 +746,7 @@ function createAppBuilder<
 							"mcp: the app serves no MCP; add src/worker/mcp.ts",
 						);
 					}
-					return serveMcp(mcp.endpoint, request, {
+					return mcp.serve(request, {
 						base: await buildContext(options.env, {
 							httpRequest: request,
 							executionCtx: workersContext(options.ctx),
