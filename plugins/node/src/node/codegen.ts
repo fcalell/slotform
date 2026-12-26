@@ -140,6 +140,16 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 	}
 	properties.push(
 		{ key: "maxBody", value: { kind: "number", value: payload.bounds.body } },
+		{
+			key: "streamed",
+			value: {
+				kind: "array",
+				items: payload.bounds.streamed.map((path) => ({
+					kind: "string",
+					value: path,
+				})),
+			},
+		},
 		{ key: "maxFrame", value: { kind: "number", value: payload.bounds.frame } },
 		{ key: "drainMs", value: { kind: "number", value: payload.bounds.drain } },
 	);

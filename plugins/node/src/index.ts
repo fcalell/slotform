@@ -26,6 +26,7 @@ import {
 	type NodeOptions,
 	type NodeOptionsResolved,
 	nodeOptionsSchema,
+	type ServerBounds,
 	type ServiceEntry,
 } from "./types.ts";
 
@@ -73,10 +74,7 @@ const serviceBarrelSource = slot.derived({
 		inp.consumer === null ? null : generateServiceBarrel(ctx.cwd),
 });
 
-const serverBounds = slot.value<
-	{ body: number; frame: number; drain: number },
-	NodeOptionsResolved
->({
+const serverBounds = slot.value<ServerBounds, NodeOptionsResolved>({
 	source: SOURCE,
 	name: "serverBounds",
 	seed: (ctx) => ctx.options.bounds,

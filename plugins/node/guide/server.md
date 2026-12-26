@@ -14,6 +14,9 @@ What the types, the hover hints and the errors do not say.
 - **The bundle applies the committed migrations to a SQLite file and runs no seed.** On PostgreSQL it only
   [checks them](../../db/guide/database.md#postgresql).
 - **Keep your own files out of `public/assets/`.** Everything there is cached for a year.
+- **A raw route that takes a large body names its path in `bounds.streamed`.** A body over `bounds.body` is refused
+  before any route runs, and one sent without a length is read whole to count it. On a path named there neither
+  happens: the route reads the body as it arrives and refuses what is too much.
 
 ## What the bundle can follow
 

@@ -43,6 +43,7 @@ export interface NodeServerOptions {
 	origins?: string[];
 	listeners?: Record<string, NodeListenerOptions>;
 	maxBody?: number;
+	streamed?: readonly string[];
 	maxFrame?: number;
 	drainMs?: number;
 	worker: NodeWorker | null;
@@ -190,8 +191,13 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		return next();
 	});
 
-	if (options.maxBody !== undefined)
-		app.use("*", bodyLimit({ maxSize: options.maxBody }));
+	if (options.maxBody !== undefined) {
+		const streamed = new Set(options.streamed);
+		const bounded = bodyLimit({ maxSize: options.maxBody });
+		app.use("*", (c, next) =>
+			streamed.has(c.req.path) ? next() : bounded(c, next),
+		);
+	}
 
 	type MountHandler = (request: Request) => Response | Promise<Response>;
 	const mounts = new Map<string, MountHandler>();
