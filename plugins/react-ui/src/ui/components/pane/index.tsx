@@ -221,7 +221,7 @@ function Head({
 		<header
 			className={`@container/head relative z-10 shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:bg-linear-to-b after:from-page ${title ? "after:h-6" : "after:h-3"} ${EDGE}`}
 		>
-			<div className={wide ? "w-full" : COLUMN}>
+			<div className={`relative z-1 ${wide ? "w-full" : COLUMN}`}>
 				<div className="relative flex h-15 items-center gap-3 text-ink-2 text-small">
 					{place && openMenu && (
 						<Exit icon="Menu" label="Places" when="drawer" onAct={openMenu} />
