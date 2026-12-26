@@ -23,6 +23,7 @@ export const nodeOptionsSchema = z
 					.int()
 					.positive()
 					.default(16 * 1024 * 1024),
+				streamed: z.array(z.string().regex(/^\/[^?#]+$/)).default([]),
 				frame: z
 					.number()
 					.int()
@@ -30,7 +31,7 @@ export const nodeOptionsSchema = z
 					.default(1024 * 1024),
 				drain: z.number().int().positive().default(10_000),
 			})
-			.default({ body: 16 * 1024 * 1024, frame: 1024 * 1024, drain: 10_000 }),
+			.prefault({}),
 	})
 	.superRefine((options, ctx) => {
 		const ports = new Set([options.port]);
@@ -68,12 +69,14 @@ export interface BootCopy {
 	only?: (path: string) => boolean;
 }
 
+export type ServerBounds = NodeOptionsResolved["bounds"];
+
 export interface CodegenServerPayload {
 	port: number;
 	host: string | null;
 	origins: string[];
 	listeners: Record<string, NodeListenerOptions>;
-	bounds: { body: number; frame: number; drain: number };
+	bounds: ServerBounds;
 	hasWorker: boolean;
 	workerPaths: string[];
 	staticRoot: string | null;
