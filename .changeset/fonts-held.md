@@ -2,4 +2,4 @@
 "@slotform/react-ui": minor
 ---
 
-`heldFaces` from `@slotform/react-ui/node/fonts` gives the fonts of the look as rules that hold the files themselves, for a page that loads nothing.
+The style that `sealedDocument` builds holds the fonts of the look that the page uses, with their files inside. Allow `font-src data:` in the policy of the page. `adds` counts them too.

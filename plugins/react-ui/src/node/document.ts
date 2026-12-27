@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { build, type Plugin, transform } from "esbuild";
 import { compile } from "tailwindcss";
 import { LOOK_CSS } from "./codegen.ts";
-import { fallbackFaces } from "./fonts.ts";
+import { fallbackFaces, heldFaces } from "./fonts.ts";
 import { glyphModule, withGlyphs } from "./glyphs.ts";
 
 const STDIN = "<stdin>";
@@ -14,7 +14,7 @@ const TARGET = ["chrome123", "firefox128", "safari17.5"];
 export interface SealedDocument {
 	script: string;
 	style: string;
-	/** What each file of the source adds to the script, in bytes. */
+	/** What each file adds to the page, in bytes: the source with all that it imports, and the fonts. */
 	adds: Readonly<Record<string, number>>;
 }
 
@@ -70,7 +70,11 @@ const glyphs: Plugin = {
 	},
 };
 
-async function styleOf(script: string): Promise<string> {
+const MONO = ["code", "kbd", "pre", "samp"];
+
+async function styleOf(
+	script: string,
+): Promise<Pick<SealedDocument, "style" | "adds">> {
 	const require = createRequire(import.meta.url);
 	const base = dirname(require.resolve("@slotform/react-ui/globals.css"));
 	const { build: write } = await compile(LOOK_CSS.join("\n"), {
@@ -87,15 +91,26 @@ async function styleOf(script: string): Promise<string> {
 		},
 	});
 	const words = new Set(script.split(/[\s"'`]+/));
-	const { code } = await transform(`${fallbackFaces()}\n${write([...words])}`, {
-		loader: "css",
-		minify: true,
-		target: TARGET,
+	const rules = write([...words]);
+	const faces = heldFaces({
+		mono:
+			/\sfont-family: var\(--font-mono\)/.test(rules) ||
+			MONO.some((element) => words.has(element)),
+		italic: rules.includes("font-style: italic") || words.has("em"),
 	});
-	return code;
+	const { code } = await transform(
+		[...faces.map(({ rule }) => rule), fallbackFaces(), rules].join("\n"),
+		{ loader: "css", minify: true, target: TARGET },
+	);
+	return {
+		style: code,
+		adds: Object.fromEntries(
+			faces.map(({ file, rule }) => [file, rule.length]),
+		),
+	};
 }
 
-/** Builds a page for a `Sandbox`: its script with all that it imports, and the rules that its classes need. */
+/** Builds a page for a `Sandbox`: its script with all that it imports, and the rules that its classes need, with the fonts of the look inside. Its policy lets fonts load from `data:` alone. */
 export async function sealedDocument({
 	contents,
 	folder,
@@ -123,9 +138,10 @@ export async function sealedDocument({
 			file === STDIN ? [] : [[file, bytesInOutput] as const],
 		),
 	);
+	const worn = await styleOf(script);
 	return {
 		script,
-		style: await styleOf(script),
-		adds: Object.fromEntries(adds),
+		style: worn.style,
+		adds: { ...Object.fromEntries(adds), ...worn.adds },
 	};
 }

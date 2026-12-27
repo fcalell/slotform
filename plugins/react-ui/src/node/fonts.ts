@@ -151,14 +151,27 @@ const faceFrom = (font: FontEntry, href: string): string => `@font-face {
 	font-display: swap;
 }`;
 
-/** The fonts of the look as rules that hold the files themselves, for a page that loads nothing. */
-export const heldFaces = (): string =>
-	FONTS.map((font) =>
-		faceFrom(
-			font,
-			`data:font/woff2;base64,${readFileSync(resolveFontAbs(font), "base64")}`,
-		),
-	).join("\n");
+export function heldFaces({
+	mono,
+	italic,
+}: {
+	mono: boolean;
+	italic: boolean;
+}): Array<{ file: string; rule: string }> {
+	return FONTS.filter(
+		({ family, style }) =>
+			(mono || family === jakarta.family) && (italic || style === "normal"),
+	).map((font) => {
+		const file = resolveFontAbs(font);
+		return {
+			file,
+			rule: faceFrom(
+				font,
+				`data:font/woff2;base64,${readFileSync(file, "base64")}`,
+			),
+		};
+	});
+}
 
 export function themeFontsPlugin(): Plugin {
 	let config: ResolvedConfig;
