@@ -77,6 +77,27 @@ export function SliderRows({ children }: { children: ReactNode }) {
 	);
 }
 
+/** A thing in `SliderRows` that has something else at its end, such as a switch or a word. */
+export function EndRow({
+	icon,
+	title,
+	children,
+}: {
+	icon: Leading;
+	title: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="col-span-full grid min-h-10 grid-cols-subgrid items-center text-body">
+			<Slot>{leadingOf(icon)}</Slot>
+			<span className="truncate text-ink">{title}</span>
+			<span className="col-span-2 flex items-center gap-3 justify-self-end text-ink-2 text-small">
+				{children}
+			</span>
+		</div>
+	);
+}
+
 /** A thing in `SliderRows`: its name, its slider, and its value in words. */
 export function SliderRow({
 	icon,
