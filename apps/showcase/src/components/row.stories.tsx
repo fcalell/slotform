@@ -107,6 +107,19 @@ export const Searched = () => (
 				fact="12 May"
 				onOpen={open}
 			/>
+			<Row
+				icon="FileText"
+				title="Pump tariffs"
+				line="What a heat pump costs to run on each tariff."
+				find={(text) =>
+					[...text.matchAll(/pump|tariff/gi)].map(({ 0: word, index }) => ({
+						at: index,
+						length: word.length,
+					}))
+				}
+				fact="3 May"
+				onOpen={open}
+			/>
 		</Group>
 	</Sheet>
 );

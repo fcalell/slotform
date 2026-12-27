@@ -1,4 +1,5 @@
 import {
+	Fragment,
 	type MouseEventHandler,
 	type ReactNode,
 	type Ref,
@@ -69,16 +70,41 @@ export function Group({
 	);
 }
 
-function Marked({ text, find }: { text: string; find: string }) {
-	const at = find === "" ? -1 : text.toLowerCase().indexOf(find.toLowerCase());
-	if (at === -1) return text;
+/** A part of a text: where it starts, and how long it is. */
+export interface Place {
+	at: number;
+	length: number;
+}
+
+/** Says which parts of a text a search found, in their order and apart from each other. */
+export type Places = (text: string) => readonly Place[];
+
+const lettersOf =
+	(find: string): Places =>
+	(text) => {
+		const at =
+			find === "" ? -1 : text.toLowerCase().indexOf(find.toLowerCase());
+		return at === -1 ? [] : [{ at, length: find.length }];
+	};
+
+function Marked({ text, find }: { text: string; find: string | Places }) {
+	const places = (typeof find === "string" ? lettersOf(find) : find)(text);
+	const last = places.at(-1);
+	if (!last) return text;
 	return (
 		<>
-			{text.slice(0, at)}
-			<mark className="bg-transparent font-semibold text-ink">
-				{text.slice(at, at + find.length)}
-			</mark>
-			{text.slice(at + find.length)}
+			{places.map(({ at, length }, index) => {
+				const before = places[index - 1];
+				return (
+					<Fragment key={at}>
+						{text.slice(before ? before.at + before.length : 0, at)}
+						<mark className="bg-transparent font-semibold text-ink">
+							{text.slice(at, at + length)}
+						</mark>
+					</Fragment>
+				);
+			})}
+			{text.slice(last.at + last.length)}
 		</>
 	);
 }
@@ -90,8 +116,8 @@ export interface RowProps {
 	tag?: ReactNode;
 	/** One or two lines under the title. */
 	line?: string;
-	/** What the person searches for. It is marked in the title and the line. */
-	find?: string;
+	/** What the person searches for. It is marked in the title and the line. A search with rules of its own gives the places it found in a text instead of the words. */
+	find?: string | Places;
 	/** One fact at the end. A time says what it refers to. */
 	fact?: ReactNode;
 	weight?: Weight;
