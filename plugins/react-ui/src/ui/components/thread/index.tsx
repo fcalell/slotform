@@ -225,17 +225,29 @@ export function Said({
 export function Reply({
 	icon,
 	by,
+	answers,
 	children,
 }: {
 	/** The mark of who answers. */
 	icon: Leading;
 	/** Its name, where more than one can answer. */
 	by?: string;
+	/** What it answers and when that was asked, for an answer that comes after other messages. */
+	answers?: { text: string; at: string };
 	children: ReactNode;
 }) {
 	return (
-		<Note icon={icon} title={by}>
-			<div className="grid grid-cols-1 gap-3">{children}</div>
+		<Note icon={icon} title={answers ? undefined : by}>
+			<div className="grid grid-cols-1 gap-3">
+				{answers && (
+					<p className="-mb-2.5 flex min-w-0 gap-1 text-ink-3 text-small">
+						<span className="truncate">Answers “{answers.text}”</span>
+						<span className="shrink-0 tabular-nums">{answers.at}</span>
+					</p>
+				)}
+				{answers && by && <p className="-mb-3 font-semibold text-ink">{by}</p>}
+				{children}
+			</div>
 		</Note>
 	);
 }

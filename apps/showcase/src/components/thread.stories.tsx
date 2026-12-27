@@ -126,6 +126,18 @@ const MESSAGES: { key: string; draw: ReactNode }[] = [
 		),
 	},
 	{
+		key: "late",
+		draw: (
+			<Reply
+				icon="House"
+				by="House"
+				answers={{ text: "Which rooms were too warm last night?", at: "09:05" }}
+			>
+				<Prose text="The bedroom, from 01:00 to 04:30. The other rooms stayed below 21°." />
+			</Reply>
+		),
+	},
+	{
 		key: "stopped",
 		draw: (
 			<Note
