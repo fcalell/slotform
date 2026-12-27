@@ -32,9 +32,6 @@
             pkgs.tailwindcss-language-server # the web plugin's tailwind surface
           ];
 
-          # The Chrome `slotform screens` drives.
-          CHROME_PATH = pkgs.lib.getExe pkgs.chromium;
-
           shellHook = ''
             # Enable corepack so `pnpm` resolves to the repo-pinned version.
             # Anchored at the repo root: a shell entered from a subdirectory
