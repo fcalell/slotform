@@ -1,4 +1,4 @@
-import { Button, TextButton } from "@slotform/react-ui/components/button";
+import { Acts, Button, TextButton } from "@slotform/react-ui/components/button";
 import { Icon } from "@slotform/react-ui/components/icon";
 import { RowFailed, RowsLoading } from "@slotform/react-ui/components/loading";
 import { Progress, Working } from "@slotform/react-ui/components/progress";
@@ -223,8 +223,15 @@ export const Nothing = () => (
 			<Empty>No notes yet.</Empty>
 			<Under>What you write here is read by every agent.</Under>
 		</Group>
-		<Note icon="CloudAlert" title="The server does not answer">
+		<Note
+			icon="CloudAlert"
+			title="The server does not answer"
+			acts={<Button narrow label="Try again" onAct={open} />}
+		>
 			<p>It reconnects by itself. This is how things were at 08:52.</p>
 		</Note>
+		<Acts>
+			<Button narrow label="Show more" onAct={open} />
+		</Acts>
 	</Sheet>
 );

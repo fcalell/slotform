@@ -102,7 +102,9 @@ const MESSAGES: { key: string; draw: ReactNode }[] = [
 					next
 					onOpen={nothing}
 				/>
-				<TextButton first label="Undo" onAct={nothing} />
+				<span className="justify-self-end">
+					<TextButton label="Undo" onAct={nothing} />
+				</span>
 			</Reply>
 		),
 	},

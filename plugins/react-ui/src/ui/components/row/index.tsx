@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useChoice } from "../../lib/choice.ts";
 import { follow } from "../../lib/navigate.ts";
+import { Acts } from "../button/index.tsx";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
 
 const LINE =
@@ -327,11 +328,14 @@ export function ControlRow({
 /** A row that opens in its place and shows more. */
 export function Fold({
 	opened = false,
+	acts,
 	children,
 	...row
 }: Pick<RowProps, "icon" | "title" | "line" | "fact" | "weight" | "tell"> & {
 	/** Whether it starts open. */
 	opened?: boolean;
+	/** Its buttons, under what it shows. */
+	acts?: ReactNode;
 	children: ReactNode | ((close: () => void) => ReactNode);
 }) {
 	const [open, setOpen] = useState(opened);
@@ -361,6 +365,11 @@ export function Fold({
 					{typeof children === "function"
 						? children(() => setOpen(false))
 						: children}
+					{acts && (
+						<div className="mt-3">
+							<Acts>{acts}</Acts>
+						</div>
+					)}
 				</div>
 			)}
 		</div>
@@ -466,11 +475,14 @@ export function Tick({ on, some }: { on: boolean; some?: boolean }) {
 export function Note({
 	icon,
 	title,
+	acts,
 	ref,
 	children,
 }: {
 	icon: Leading;
 	title?: string;
+	/** Its buttons, under the words. */
+	acts?: ReactNode;
 	ref?: Ref<HTMLDivElement>;
 	children?: ReactNode;
 }) {
@@ -480,6 +492,11 @@ export function Note({
 			<div className="min-w-0 flex-1 text-pretty">
 				{title && <p className="font-semibold text-ink">{title}</p>}
 				{children}
+				{acts && (
+					<div className="mt-3">
+						<Acts>{acts}</Acts>
+					</div>
+				)}
 			</div>
 		</div>
 	);

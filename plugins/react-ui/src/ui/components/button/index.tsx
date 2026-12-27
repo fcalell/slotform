@@ -142,6 +142,11 @@ export function TextButton({ pressed, first, ...act }: TextButtonProps) {
 	);
 }
 
+/** The buttons under what a page says, such as "Try again" or "Show more", at the right end as the controls of a row are. */
+export function Acts({ children }: { children: ReactNode }) {
+	return <div className="flex flex-wrap justify-end gap-2">{children}</div>;
+}
+
 /** The buttons at the foot of a pane: two of one width, or one on the right with a status beside it. Words too long for a half put each button on its own line. */
 export function Actions({
 	status,
