@@ -6,7 +6,6 @@ import { cliSlots } from "./cli-slots.ts";
 import type { AnyCliPlugin } from "./create-plugin.ts";
 import { SlotformError } from "./errors.ts";
 import { PLUGIN_NAMES, pluginPackage } from "./first-party.ts";
-import { installRoot, installSlotform } from "./install.ts";
 import { pluginDependencies } from "./plugin-dependencies.ts";
 import {
 	type ChooseRequirement,
@@ -30,7 +29,7 @@ import {
 	readPackageJson,
 	type ScaffoldFile,
 } from "./scaffold.ts";
-import { slotformSpec } from "./slotform-packages.ts";
+import type { stagePackages } from "./stage.ts";
 
 export const DEFAULT_DOMAIN = "example.com";
 
@@ -51,11 +50,6 @@ export interface Amendment {
 	answers: Record<string, unknown>;
 }
 
-export interface PackageSource {
-	readonly dir: string;
-	install(packages: readonly string[]): void;
-}
-
 export interface Selection {
 	project: Project;
 	added: Candidate[];
@@ -63,48 +57,8 @@ export interface Selection {
 	displaced: ProjectPlugin[];
 }
 
-function manifestSpecs(
-	cwd: string,
-	packages: readonly string[],
-): Record<string, string> {
-	const pkg = readPackageJson(cwd);
-	const declared = (name: string) =>
-		["dependencies", "devDependencies"].some((field) => {
-			const deps = pkg[field];
-			return typeof deps === "object" && deps !== null && name in deps;
-		});
-	return Object.fromEntries(
-		packages
-			.filter((name) => !declared(name))
-			.map((name) => [
-				name,
-				name.startsWith("@slotform/") ? slotformSpec() : "latest",
-			]),
-	);
-}
-
-export function installPackages(
-	change: Change,
-	cwd: string,
-	packages: readonly string[],
-	env: NodeJS.ProcessEnv,
-): void {
-	const additions = manifestSpecs(cwd, packages);
-	if (Object.keys(additions).length > 0) {
-		change.write(
-			join(cwd, "package.json"),
-			packageJsonText(
-				patchedPackageJson(readPackageJson(cwd), { dependencies: additions }),
-			),
-		);
-	}
-	change.install(installRoot(cwd, env), [join(cwd, "package.json")], (write) =>
-		installSlotform(cwd, env, write),
-	);
-}
-
 export async function selectPlugins(opts: {
-	source: PackageSource;
+	source: ReturnType<typeof stagePackages>;
 	cwd: string;
 	config: string;
 	app: AppConfig;
@@ -121,7 +75,10 @@ export async function selectPlugins(opts: {
 	let asked = new Set<string>();
 
 	for (;;) {
-		opts.source.install(packages);
+		if (loaded.size === 0 || loaded.size !== packages.length) {
+			opts.source.install(packages);
+			loaded.clear();
+		}
 		for (const pkg of packages) {
 			if (!loaded.has(pkg)) {
 				loaded.set(pkg, await loadPluginPackage(pkg, opts.source.dir));
@@ -256,11 +213,9 @@ export async function planScaffold(
 	{
 		drop = [],
 		previous = new Set(),
-		packagesDir = project.root,
 	}: {
 		drop?: readonly string[];
 		previous?: ReadonlySet<string>;
-		packagesDir?: string;
 	} = {},
 ): Promise<ScaffoldPlan> {
 	const { graph, root } = project;
@@ -269,11 +224,7 @@ export async function planScaffold(
 		.map((p) => p.package);
 	const [scaffolds, dependencies, gitignore, fields] = await Promise.all([
 		graph.resolve(cliSlots.initScaffolds),
-		pluginDependencies(graph, packages, {
-			dir: root,
-			packagesDir,
-			env: project.env,
-		}),
+		pluginDependencies(project, packages),
 		graph.resolve(cliSlots.gitignore),
 		graph.resolve(cliSlots.packageJsonFields),
 	]);
@@ -284,10 +235,7 @@ export async function planScaffold(
 	const before = readFileSync(join(root, "package.json"), "utf8");
 	const current = readPackageJson(root);
 	const manifest = patchedPackageJson(current, {
-		dependencies: {
-			...manifestSpecs(root, packages),
-			...dependencies.dependencies,
-		},
+		dependencies: dependencies.dependencies,
 		devDependencies: dependencies.devDependencies,
 		fields,
 		drop,

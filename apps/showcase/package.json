@@ -12,10 +12,6 @@
 		"test-screens": "slotform screens test"
 	},
 	"dependencies": {
-		"@better-auth/api-key": "1.7.31",
-		"@better-auth/oauth-provider": "1.7.31",
-		"@better-auth/passkey": "1.7.31",
-		"@casl/ability": "^7.1.4",
 		"@slotform/api": "workspace:*",
 		"@slotform/auth": "workspace:*",
 		"@slotform/cloudflare": "workspace:*",
@@ -28,7 +24,6 @@
 		"@slotform/vite": "workspace:*",
 		"@tanstack/react-query": "^5.108.9",
 		"@tanstack/react-router": "^1.171.0",
-		"better-auth": "1.7.31",
 		"drizzle-orm": "^0.45.4",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
@@ -39,9 +34,6 @@
 		"@babel/core": "^7.29.21",
 		"@slotform/cli": "workspace:*",
 		"@slotform/typescript-config": "workspace:*",
-		"@orpc/client": "1.17.4",
-		"@orpc/server": "1.17.4",
-		"@orpc/standard-server-fetch": "1.17.4",
 		"@rolldown/plugin-babel": "^0.3.2",
 		"@storybook/addon-vitest": "^11.1.0",
 		"@storybook/react-vite": "^11.1.0",

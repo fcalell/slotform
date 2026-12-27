@@ -76,6 +76,7 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"dependencies": {
+		"@casl/ability": "^7.1.4",
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
 		"@slotform/react": "workspace:^",
@@ -83,7 +84,6 @@
 		"@slotform/ui-core": "workspace:^"
 	},
 	"peerDependencies": {
-		"@casl/ability": "^7.1.4",
 		"@tanstack/react-query": "^5.108.9",
 		"expo-network": "~58.0.6",
 		"react": "^19.3.1",
@@ -104,7 +104,6 @@
 		}
 	},
 	"devDependencies": {
-		"@casl/ability": "^7.1.4",
 		"@slotform/typescript-config": "workspace:^",
 		"@tanstack/react-query": "^5.108.9",
 		"@types/node": "^26.6.12",

@@ -49,6 +49,7 @@ What the types, the hover hints and the errors do not say.
 
 ## Device keys
 
+- **Use `hashDeviceKey` from `@slotform/auth/runtime`** to look up a key by its stored hash. This is not a substitute for verifying the key.
 - **A key can do everything its member can** through the app's operations. Give a machine a member of its own
   with a narrow role.
 - **Make one key per machine,** so revoking a lost one ends only it. The machine stores it like a password and

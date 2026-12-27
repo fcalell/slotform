@@ -39,12 +39,13 @@ export function slotformSpec(): string {
 	return `^${cliManifest.version}`;
 }
 
-export function slotformPluginSpecs(
+export function pluginSpecs(
 	packages: Iterable<string>,
 ): Record<string, string> {
 	return Object.fromEntries(
-		[...packages]
-			.filter(isSlotformPackage)
-			.map((name) => [name, slotformSpec()]),
+		[...packages].map((name) => [
+			name,
+			isSlotformPackage(name) ? slotformSpec() : "latest",
+		]),
 	);
 }

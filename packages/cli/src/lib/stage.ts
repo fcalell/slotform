@@ -1,7 +1,6 @@
 import {
 	existsSync,
 	mkdtempSync,
-	readFileSync,
 	realpathSync,
 	rmSync,
 	symlinkSync,
@@ -20,10 +19,10 @@ import {
 } from "./install.ts";
 import { type Manifest, readManifest } from "./manifest.ts";
 import { installedRoot } from "./package-info.ts";
-import type { PackageSource } from "./plugin-setup.ts";
+import { appClosureManifests, requiredPeers } from "./plugin-dependencies.ts";
 import type { Project } from "./project.ts";
 import { readBytes } from "./replace-file.ts";
-import { isSlotformPackage, slotformSpec } from "./slotform-packages.ts";
+import { isSlotformPackage, pluginSpecs } from "./slotform-packages.ts";
 
 const PNPM_FILES = [".npmrc", ".pnpmfile.cjs", ".pnpmfile.mjs"];
 const LOCAL_SPEC = /^(file|link):(.*)$/;
@@ -33,8 +32,10 @@ const declaredBy = (manifest: Manifest): Record<string, string> => ({
 	...manifest.dependencies,
 });
 
+type PackageHost = Pick<Project, "root" | "env" | "packages">;
+
 function heldPackages(
-	{ root, env, packages }: Project,
+	{ root, env, packages }: PackageHost,
 	declared: readonly string[],
 ): Map<string, string> {
 	const held = new Map(packages.map((node) => [node.name, node.root]));
@@ -70,11 +71,9 @@ function workspaceSettings(
 	return String(doc);
 }
 
-export function stagePackages(
-	project: Project,
-): PackageSource & { remove(): void } {
+export function stagePackages(project: PackageHost) {
 	const { root, env } = project;
-	const dir = realpathSync(mkdtempSync(join(tmpdir(), "slotform-add-")));
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "slotform-plugins-")));
 	const top = installRoot(root, env);
 	const declared = declaredBy(readManifest(join(root, "package.json")));
 	const held = heldPackages(project, Object.keys(declared));
@@ -87,26 +86,33 @@ export function stagePackages(
 			symlinkSync(join(top, file), join(dir, file));
 	writeFileSync(join(dir, WORKSPACE_YAML), workspaceSettings(top, links));
 
-	const specOf = (name: string): string =>
-		links[name] ??
-		declared[name] ??
-		(isSlotformPackage(name) ? slotformSpec() : "latest");
+	const manifest = join(dir, "package.json");
+	const install = (dependencies: Record<string, string>) => {
+		writeFileSync(
+			manifest,
+			`${JSON.stringify({ private: true, packageManager, dependencies })}\n`,
+		);
+		pnpmInstall(dir, ["--ignore-scripts", "--loglevel=error"], env);
+	};
+	const dependencies = Object.fromEntries(
+		Object.entries(links).filter(([name]) => Object.hasOwn(declared, name)),
+	);
 	return {
 		dir,
-		install(packages) {
-			const manifest = join(dir, "package.json");
-			const names = Object.keys(declared).filter((name) => held.has(name));
-			const next = `${JSON.stringify({
-				private: true,
-				packageManager,
-				dependencies: Object.fromEntries(
-					[...names, ...packages].map((name) => [name, specOf(name)]),
-				),
-			})}\n`;
-			if (existsSync(manifest) && readFileSync(manifest, "utf8") === next)
-				return;
-			writeFileSync(manifest, next);
-			pnpmInstall(dir, ["--ignore-scripts", "--loglevel=error"], env);
+		install(packages: readonly string[]) {
+			for (const [name, spec] of Object.entries(pluginSpecs(packages))) {
+				dependencies[name] = links[name] ?? declared[name] ?? spec;
+			}
+			install(dependencies);
+			const peers = requiredPeers(appClosureManifests(dir, packages), declared);
+			if (
+				Object.entries(peers).some(
+					([name, range]) => dependencies[name] !== range,
+				)
+			) {
+				Object.assign(dependencies, peers);
+				install(dependencies);
+			}
 		},
 		remove() {
 			rmSync(dir, { recursive: true, force: true });

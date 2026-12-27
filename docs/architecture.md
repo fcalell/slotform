@@ -6,6 +6,7 @@ The boundaries and trade-offs that are hard to see in the source.
 
 - **Values cross between plugins only through slots.** The CLI resolves the graph and does not know what a feature means. State shared any other way is invisible to the graph, so nothing orders it.
 - **Order never matters.** The CLI derives the plugins' order from what they require, never from the array in the config.
+- **Plugins own their implementation libraries.** A peer is a runtime or contract the app shares with a plugin. During init and add, the CLI reads manifests before importing plugins, installs missing required peers in a temporary project and validates the result. It keeps the app's existing choices rather than silently changing them.
 - **Optional integrations cost nothing.** A contribution to a plugin the app does not configure does nothing. A plugin reaches an optional one by a type-only import, so an app without it never installs it.
 - **Generated files belong to Slotform, scaffolds to the app.** A scaffold is created once. After that the CLI changes it only through the scaffold's own amendment, which adds what a new plugin needs.
 - **Generated output is whole or refused.** Files are staged and published together, and commands refuse an interrupted set, because half-written output looks like an application bug.

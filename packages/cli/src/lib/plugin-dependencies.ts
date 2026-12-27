@@ -1,46 +1,35 @@
 import { join } from "node:path";
-import { z } from "zod";
+import { minVersion, Range, validRange } from "semver";
 import { cliSlots } from "./cli-slots.ts";
-import type { Graph } from "./graph.ts";
+import { SlotformError } from "./errors.ts";
 import { namedSlotformPackages, slotformWorkspaceRoot } from "./install.ts";
-import { readManifest } from "./manifest.ts";
+import { type Manifest, readManifest } from "./manifest.ts";
 import { resolvePackages } from "./package-graph.ts";
-import { isSlotformPackage, slotformPluginSpecs } from "./slotform-packages.ts";
+import type { Project } from "./project.ts";
+import { isSlotformPackage, pluginSpecs } from "./slotform-packages.ts";
 
 interface PluginDependencies {
 	dependencies: Record<string, string>;
 	devDependencies: Record<string, string>;
 }
 
-const peerManifestSchema = z.object({
-	name: z.string(),
-	peerDependencies: z.record(z.string(), z.string()).optional(),
-	peerDependenciesMeta: z
-		.record(z.string(), z.object({ optional: z.boolean().optional() }))
-		.optional(),
-});
-
-type PeerManifest = z.infer<typeof peerManifestSchema>;
-
 export async function pluginDependencies(
-	graph: Graph,
-	packages: readonly string[],
-	{
-		dir,
-		packagesDir,
-		env,
-	}: { dir: string; packagesDir: string; env: NodeJS.ProcessEnv },
+	{ graph, packages, root, env }: Project,
+	added: readonly string[],
 ): Promise<PluginDependencies> {
 	const [deps, devDependencies] = await Promise.all([
 		graph.resolve(cliSlots.initDeps),
 		graph.resolve(cliSlots.initDevDeps),
 	]);
-	const peers = requiredPeers(appClosureManifests(packagesDir), {
-		...deps,
-		...devDependencies,
-	});
-	const dependencies = { ...peers, ...deps, ...slotformPluginSpecs(packages) };
-	if (slotformWorkspaceRoot(dir, env) === null) {
+	const peers = requiredPeers(
+		packages.filter((node) => node.required).map((node) => node.manifest),
+		{
+			...deps,
+			...devDependencies,
+		},
+	);
+	const dependencies = { ...peers, ...deps, ...pluginSpecs(added) };
+	if (slotformWorkspaceRoot(root, env) === null) {
 		return { dependencies, devDependencies };
 	}
 	return {
@@ -59,7 +48,7 @@ function inWorkspace(specs: Record<string, string>): Record<string, string> {
 }
 
 export function requiredPeers(
-	manifests: readonly PeerManifest[],
+	manifests: readonly Manifest[],
 	explicit: Readonly<Record<string, string>>,
 ): Record<string, string> {
 	const peers: Record<string, string> = {};
@@ -69,16 +58,39 @@ export function requiredPeers(
 		)) {
 			if (manifest.peerDependenciesMeta?.[name]?.optional) continue;
 			if (isSlotformPackage(name)) continue;
-			if (Object.hasOwn(explicit, name) || Object.hasOwn(peers, name)) continue;
-			peers[name] = range;
+			if (Object.hasOwn(explicit, name)) continue;
+			const prior = peers[name];
+			if (prior === undefined || prior === range) {
+				peers[name] = range;
+				continue;
+			}
+			const common = new Set<string>();
+			if (validRange(prior) && validRange(range)) {
+				for (const left of new Range(prior).set) {
+					for (const right of new Range(range).set) {
+						const both =
+							[...left, ...right]
+								.map((c) => c.value)
+								.join(" ")
+								.trim() || "*";
+						if (minVersion(both)) common.add(both);
+					}
+				}
+			}
+			if (common.size === 0)
+				throw new SlotformError(
+					`No shared version of ${name} satisfies ${prior} and ${range} (required by ${manifest.name}).`,
+					"PEER_CONFLICT",
+				);
+			peers[name] = [...common].join(" || ");
 		}
 	}
 	return peers;
 }
 
 export function droppedPeers(
-	manifests: readonly PeerManifest[],
-	remaining: readonly PeerManifest[],
+	manifests: readonly Manifest[],
+	remaining: readonly Manifest[],
 ): string[] {
 	const kept = requiredPeers(remaining, {});
 	return Object.keys(requiredPeers(manifests, {})).filter(
@@ -88,15 +100,15 @@ export function droppedPeers(
 
 export function appClosureManifests(
 	dir: string,
+	plugins: readonly string[],
 	without: readonly string[] = [],
-): PeerManifest[] {
+): Manifest[] {
 	const { nodes } = resolvePackages(
 		dir,
-		namedSlotformPackages(readManifest(join(dir, "package.json"))).filter(
-			(name) => !without.includes(name),
-		),
+		[
+			...namedSlotformPackages(readManifest(join(dir, "package.json"))),
+			...plugins.filter((name) => !name.startsWith(".")),
+		].filter((name) => !without.includes(name)),
 	);
-	return nodes
-		.filter((node) => node.required)
-		.map((node) => peerManifestSchema.parse(node.manifest));
+	return nodes.filter((node) => node.required).map((node) => node.manifest);
 }

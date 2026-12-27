@@ -18,11 +18,17 @@ import { cliManifest } from "../lib/manifest.ts";
 import {
 	applyScaffold,
 	DEFAULT_DOMAIN,
-	installPackages,
 	planScaffold,
 	selectPlugins,
 } from "../lib/plugin-setup.ts";
 import { ask, multi } from "../lib/prompt.ts";
+import {
+	packageJsonText,
+	patchedPackageJson,
+	readPackageJson,
+} from "../lib/scaffold.ts";
+import { slotformSpec } from "../lib/slotform-packages.ts";
+import { stagePackages } from "../lib/stage.ts";
 import { agentGuidance } from "../templates/agent-guidance.ts";
 import { biomeTemplate } from "../templates/biome.ts";
 import { editorconfigTemplate } from "../templates/editorconfig.ts";
@@ -90,8 +96,17 @@ export async function init(dir: string, options: InitOptions): Promise<void> {
 				(workspace) => packageJsonTemplate({ name: basename(dir), workspace }),
 				(path, content) => change.write(path, content),
 			);
+		} else {
+			const pkg = readPackageJson(dir);
+			const next = patchedPackageJson(pkg, {
+				devDependencies: { "@slotform/cli": slotformSpec() },
+			});
+			if (packageJsonText(pkg) !== packageJsonText(next))
+				change.write(manifestPath, packageJsonText(next));
 		}
-		installPackages(change, dir, ["@slotform/cli"], options.env);
+		change.install(installRoot(dir, options.env), [manifestPath], (write) =>
+			installSlotform(dir, options.env, write),
+		);
 		change.commit();
 	} catch (error) {
 		throw change.abandon(error, options.env);
@@ -125,13 +140,11 @@ export async function scaffold(
 			`The app installs @slotform/cli ${cliManifest.version}; it scaffolds instead of ${request.cli}.`,
 		);
 	}
+	const stage = stagePackages({ root: dir, env, packages: [] });
 	const change = Change.begin(dir, "init");
 	try {
 		const selection = await selectPlugins({
-			source: {
-				dir,
-				install: (packages) => installPackages(change, dir, packages, env),
-			},
+			source: stage,
 			cwd: dir,
 			config: join(dir, DEFAULT_CONFIG),
 			app: { name: request.name, domain: request.domain },
@@ -202,5 +215,7 @@ export async function scaffold(
 		change.commit();
 	} catch (error) {
 		throw change.abandon(error, env);
+	} finally {
+		stage.remove();
 	}
 }

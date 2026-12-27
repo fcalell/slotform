@@ -67,16 +67,18 @@ export function resolvePackages(
 	const nodes = [...byRoot.values()];
 	return {
 		nodes,
-		problems: [
-			...[...missing].map(([name, chain]) => ({
-				plugin: chain.at(-1) ?? APP,
-				message: `${name} is required and not installed`,
-				chain: [...chain, name],
-				fix: REINSTALL,
-			})),
-			...duplicates(dir, nodes),
-			...nodes.filter((node) => node.required).flatMap(peerProblems),
-		],
+		get problems() {
+			return [
+				...[...missing].map(([name, chain]) => ({
+					plugin: chain.at(-1) ?? APP,
+					message: `${name} is required and not installed`,
+					chain: [...chain, name],
+					fix: REINSTALL,
+				})),
+				...duplicates(dir, nodes),
+				...nodes.filter((node) => node.required).flatMap(peerProblems),
+			];
+		},
 	};
 }
 

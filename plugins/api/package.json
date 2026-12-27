@@ -50,6 +50,10 @@
 			"types": "./dist/wire.d.ts",
 			"default": "./dist/wire.js"
 		},
+		"./preview": {
+			"types": "./dist/preview.d.ts",
+			"default": "./dist/preview.js"
+		},
 		"./version-gate": {
 			"types": "./dist/worker/version-gate.d.ts",
 			"default": "./dist/worker/version-gate.js"
@@ -103,13 +107,14 @@
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
 		"@modelcontextprotocol/server": "2.6.0",
+		"@orpc/client": "^1.17.4",
+		"@orpc/server": "^1.17.4",
+		"@orpc/standard-server-fetch": "^1.17.4",
 		"slugify": "^1.6.9",
 		"ws": "^8.23.4"
 	},
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
-		"@orpc/client": "^1.17.4",
-		"@orpc/server": "^1.17.4",
 		"@types/node": "^26.6.12",
 		"drizzle-orm": "^0.45.4",
 		"hono": "^5.0.5",
@@ -117,8 +122,6 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"@orpc/client": "^1.17.4",
-		"@orpc/server": "^1.17.4",
 		"drizzle-orm": "^0.45.4",
 		"hono": "^5.0.5",
 		"zod": "^4.6.7"

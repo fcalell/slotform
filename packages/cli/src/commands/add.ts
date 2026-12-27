@@ -109,7 +109,6 @@ async function planAddition(current: Project, pkg: string) {
 						(s) => s.target,
 					),
 				),
-				packagesDir: stage.dir,
 			},
 		);
 		return {

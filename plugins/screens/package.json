@@ -72,8 +72,6 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
-		"@orpc/client": "^1.17.4",
-		"@orpc/server": "^1.17.4",
 		"@slotform/api": "workspace:^",
 		"@slotform/query": "workspace:^",
 		"@storybook/addon-vitest": "^11.1.0",
@@ -89,12 +87,6 @@
 		"vitest": "^5.1.2"
 	},
 	"peerDependenciesMeta": {
-		"@orpc/client": {
-			"optional": true
-		},
-		"@orpc/server": {
-			"optional": true
-		},
 		"@slotform/api": {
 			"optional": true
 		},
@@ -140,12 +132,9 @@
 		"@slotform/react": "workspace:^",
 		"@slotform/vite": "workspace:^",
 		"@slotform/ui-core": "workspace:^",
-		"ws": "^8.23.4",
-		"@orpc/standard-server-fetch": "^1.17.4"
+		"ws": "^8.23.4"
 	},
 	"devDependencies": {
-		"@orpc/client": "^1.17.4",
-		"@orpc/server": "^1.17.4",
 		"@slotform/api": "workspace:^",
 		"@slotform/query": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",

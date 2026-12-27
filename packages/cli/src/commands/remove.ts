@@ -86,9 +86,10 @@ export function droppedPackages(
 	const leaving = declared.filter(
 		(name) => !keptDeps.has(name) && !used.has(name),
 	);
+	const plugins = [...keptPackages, ...packages];
 	const peers = droppedPeers(
-		appClosureManifests(packagesDir),
-		appClosureManifests(packagesDir, [...packages, ...leaving]),
+		appClosureManifests(packagesDir, plugins),
+		appClosureManifests(packagesDir, plugins, [...packages, ...leaving]),
 	);
 	const candidates = [...new Set([...declared, ...peers])].filter(
 		(name) => !keptDeps.has(name) && !keptPackages.has(name),

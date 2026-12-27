@@ -100,6 +100,7 @@ const MCP_DISABLED_PATHS = [
 	"/oauth2/delete-consent",
 ];
 
+export { defaultKeyHasher as hashDeviceKey } from "@better-auth/api-key";
 export type { BetterAuthPlugin } from "better-auth";
 export {
 	APIError,
