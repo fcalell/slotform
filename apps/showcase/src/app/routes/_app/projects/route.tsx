@@ -63,7 +63,7 @@ function Projects() {
 											line={about}
 											fact={STAGES[stage]}
 											find={find}
-											current={id === projectId && "wide"}
+											current={id === projectId}
 											href={`/projects/${id}`}
 										/>
 									))}

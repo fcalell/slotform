@@ -21,12 +21,15 @@ export function Order({
 	label,
 	ids,
 	nameOf,
+	plain = false,
 	onOrder,
 	children,
 }: {
 	label: string;
 	ids: readonly string[];
 	nameOf: (id: string) => string;
+	/** The rows carry no number, for an order that only says what stands first. */
+	plain?: boolean;
 	/** Hears the new order once a row is let go. The rows go back if a promise that it returns fails. */
 	onOrder: (ids: readonly string[]) => unknown;
 	children: (id: string) => ReactNode;
@@ -101,9 +104,11 @@ export function Order({
 					>
 						<Icon name="GripVertical" />
 					</button>
-					<span className="w-4 shrink-0 text-ink-3 text-small tabular-nums">
-						{index + 1}
-					</span>
+					{!plain && (
+						<span className="w-4 shrink-0 text-ink-3 text-small tabular-nums">
+							{index + 1}
+						</span>
+					)}
 					<div className="min-w-0 flex-1">{children(id)}</div>
 				</li>
 			))}

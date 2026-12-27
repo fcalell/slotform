@@ -1,9 +1,11 @@
 import { Group } from "@slotform/react-ui/components/row";
 import {
+	EndRow,
 	Slider,
 	SliderRow,
 	SliderRows,
 } from "@slotform/react-ui/components/slider";
+import { Switch } from "@slotform/react-ui/components/switch";
 import { useState } from "react";
 import { Sheet } from "./sheet.tsx";
 
@@ -20,6 +22,7 @@ export const Usual = () => {
 	const [heat, setHeat] = useState(21.5);
 	const [lamp, setLamp] = useState(30);
 	const [blind, setBlind] = useState(0);
+	const [kettle, setKettle] = useState(true);
 	return (
 		<Sheet>
 			<Group title="Brightness" note={`${shown}%`}>
@@ -79,6 +82,13 @@ export const Usual = () => {
 						words={(value) => (value === 0 ? "Closed" : `${value}%`)}
 						onChange={setBlind}
 					/>
+					<EndRow icon="Plug" title="Kettle">
+						{kettle ? "On" : "Off"}
+						<Switch label="Kettle" on={kettle} onChange={setKettle} />
+					</EndRow>
+					<EndRow icon="Lamp" title="Desk lamp">
+						No longer there
+					</EndRow>
 				</SliderRows>
 			</Group>
 		</Sheet>

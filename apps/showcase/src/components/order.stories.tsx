@@ -1,4 +1,5 @@
 import { Order } from "@slotform/react-ui/components/order";
+import { Row } from "@slotform/react-ui/components/row";
 import { Part } from "@slotform/react-ui/components/setting";
 import { useState } from "react";
 import { Sheet } from "./sheet.tsx";
@@ -26,6 +27,17 @@ export const Usual = () => {
 					onOrder={setIds}
 				>
 					{(id) => <span className="text-body text-ink">{NAMES[id]}</span>}
+				</Order>
+			</Part>
+			<Part title="Without numbers">
+				<Order
+					plain
+					label="Order in the menu"
+					ids={ids}
+					nameOf={(id) => NAMES[id] ?? id}
+					onOrder={setIds}
+				>
+					{(id) => <Row icon="FileText" title={NAMES[id] ?? id} fact="Shown" />}
 				</Order>
 			</Part>
 		</Sheet>

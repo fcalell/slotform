@@ -126,8 +126,8 @@ export interface RowProps {
 	tell?: Tell;
 	/** The row goes to another page, and shows an arrow at its end. */
 	next?: boolean;
-	/** What the row opens is on screen. `wide` shows it only beside a second pane. */
-	current?: boolean | "wide";
+	/** What the row opens is on screen. */
+	current?: boolean;
 	chosen?: boolean;
 	/** Whether what a press opens in the place of the row is open. */
 	expanded?: boolean;
@@ -158,7 +158,7 @@ function Around({
 				{children}
 			</div>
 		);
-	const look = `${className} ${current === true || chosen ? "bg-surface" : "hover:bg-surface"} ${current === "wide" ? "@min-[1120px]/app:bg-surface" : ""}`;
+	const look = `${className} ${current || chosen ? "bg-surface" : "hover:bg-surface"}`;
 	if (href !== undefined) {
 		const go: MouseEventHandler<HTMLAnchorElement> = (event) => {
 			onOpen?.();

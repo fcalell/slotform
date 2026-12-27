@@ -88,7 +88,7 @@ function Frame({ dock, children }: { dock?: ReactNode; children?: ReactNode }) {
 				}
 				right={
 					<Pane
-						back={{ onBack: () => setFront("left") }}
+						back={{ onBack: () => setFront("left"), closes: true }}
 						title="Car insurance 2027"
 						subtitle="Two offers, one of them ends tonight"
 						tag={<Tag name="Work" />}

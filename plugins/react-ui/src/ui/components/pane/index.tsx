@@ -51,9 +51,10 @@ const WHEN = {
 	always: "",
 	drawer: "@min-[900px]/app:hidden",
 	single: "@min-[1120px]/app:hidden",
+	beside: "hidden @min-[1120px]/app:inline-flex",
 };
 
-/** When a part of a pane shows: always, only where the menu is a drawer, or only where one pane is on screen. */
+/** When a part of a pane shows: always, only where the menu is a drawer, only where one pane is on screen, or only where two stand side by side. */
 export type When = keyof typeof WHEN;
 
 /** The way back at the start of a pane's bar. */
@@ -61,6 +62,8 @@ export interface Back {
 	onBack: () => void;
 	/** Where it goes, in words. Without it the way back is an arrow alone. */
 	to?: string;
+	/** Going back closes this pane, so a cross stands there where another pane is beside it. */
+	closes?: boolean;
 	when?: When;
 }
 
@@ -127,16 +130,26 @@ function Exit({
 }) {
 	return (
 		<span
-			className={`-mx-3.25 inline-flex @min-[900px]/app:-mx-2.25 ${WHEN[when]}`}
+			className={`-mx-3.25 @min-[900px]/app:-mx-2.25 ${when === "beside" ? "" : "inline-flex"} ${WHEN[when]}`}
 		>
 			<IconButton icon={icon} label={label} onAct={onAct} />
 		</span>
 	);
 }
 
-function WayBack({ onBack, to, when = "always" }: Back) {
+function WayBack({ onBack, to, closes = false, when = "always" }: Back) {
 	if (!to)
-		return <Exit icon="ArrowLeft" label="Back" when={when} onAct={onBack} />;
+		return (
+			<>
+				<Exit
+					icon="ArrowLeft"
+					label="Back"
+					when={closes ? "single" : when}
+					onAct={onBack}
+				/>
+				{closes && <Exit icon="X" label="Close" when="beside" onAct={onBack} />}
+			</>
+		);
 	return (
 		<Press
 			act={{ label: `Back to ${to}`, onAct: onBack }}

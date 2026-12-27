@@ -226,7 +226,7 @@ export const MarkedAndLinked = () => (
 					</Pane>
 				}
 				right={
-					<Pane title="Short" back={{ onBack: nothing, when: "single" }}>
+					<Pane title="Short" back={{ onBack: nothing, closes: true }}>
 						{null}
 					</Pane>
 				}
