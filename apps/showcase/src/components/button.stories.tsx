@@ -24,6 +24,10 @@ export const Usual = () => (
 			</Actions>
 		</Group>
 		<Group title="One act, with a status">
+			<Actions question="The front door is locked. Unlock it?">
+				<Button size="large" label="Cancel" onAct={nothing} />
+				<Button size="large" primary label="Unlock" onAct={nothing} />
+			</Actions>
 			<Actions status="2 of 3 answered">
 				<Button size="large" primary label="Next" onAct={nothing} />
 			</Actions>

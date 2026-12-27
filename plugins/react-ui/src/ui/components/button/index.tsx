@@ -147,26 +147,34 @@ export function Acts({ children }: { children: ReactNode }) {
 	return <div className="flex flex-wrap justify-end gap-2">{children}</div>;
 }
 
-/** The buttons at the foot of a pane: two of one width, or one on the right with a status beside it. Words too long for a half put each button on its own line. */
+/** The buttons at the foot of a pane: two of one width, or one on the right, with a status above them. Words too long for a half put each button on its own line. */
 export function Actions({
 	status,
+	question,
 	children,
 }: {
-	/** A few words on the left, such as how much is filled in. */
+	/** A few words above the buttons, such as how much is filled in. */
 	status?: string;
+	/** What the buttons answer. It is larger than a status. */
+	question?: string;
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex flex-wrap items-center gap-2 *:flex-1 *:basis-[calc(50%-0.25rem)] [&>:only-child:not(p)]:ml-[calc(50%+0.25rem)] [&>.contents>*]:min-w-max [&>.contents>*]:flex-1 [&>.contents>*]:basis-[calc(50%-0.25rem)] [&>.contents>*]:px-2 [&>:not(p)]:min-w-max [&>:not(p)]:px-2">
+		<div className="grid gap-3">
+			{question && (
+				<p className="text-pretty text-right text-body text-ink">{question}</p>
+			)}
 			{status && (
 				<p
 					role="status"
-					className="text-pretty pr-2 text-ink text-small tabular-nums"
+					className="text-pretty text-right text-ink-2 text-small tabular-nums"
 				>
 					{status}
 				</p>
 			)}
-			{children}
+			<div className="flex flex-wrap gap-2 *:min-w-max *:flex-1 *:basis-[calc(50%-0.25rem)] *:px-2 *:only:ml-[calc(50%+0.25rem)] empty:hidden [&>.contents>*]:min-w-max [&>.contents>*]:flex-1 [&>.contents>*]:basis-[calc(50%-0.25rem)] [&>.contents>*]:px-2">
+				{children}
+			</div>
 		</div>
 	);
 }

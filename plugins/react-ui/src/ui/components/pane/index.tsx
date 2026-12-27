@@ -1,4 +1,5 @@
 import {
+	Children,
 	createContext,
 	type ReactNode,
 	type Ref,
@@ -297,9 +298,11 @@ export function Confirm({
 }: {
 	text: string;
 	act: Act;
+	/** What the question is about, such as a list. The question then stands over it. */
 	children?: ReactNode;
 	onKeep: () => void;
 }) {
+	const heads = Children.toArray(children).length > 0;
 	const box = useRef<HTMLFieldSetElement>(null);
 	useLayoutEffect(() => {
 		const from = document.activeElement;
@@ -319,9 +322,9 @@ export function Confirm({
 			}}
 			className="enter grid min-w-0 gap-3"
 		>
-			<p className="text-pretty text-body text-ink">{text}</p>
+			{heads && <p className="text-pretty text-body text-ink">{text}</p>}
 			{children}
-			<Actions>
+			<Actions question={heads ? undefined : text}>
 				<Button size="large" label="Cancel" onAct={onKeep} />
 				<Button size="large" {...act} primary />
 			</Actions>
