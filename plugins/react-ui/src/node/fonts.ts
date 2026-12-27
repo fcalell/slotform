@@ -143,21 +143,22 @@ export function fallbackFaces(): string {
 		.join("\n");
 }
 
-function buildFontFaceCss(
-	fonts: Array<{ font: FontEntry; href: string }>,
-): string {
-	const blocks: string[] = [];
-	for (const { font, href } of fonts) {
-		blocks.push(`@font-face {
+const faceFrom = (font: FontEntry, href: string): string => `@font-face {
 	font-family: ${cssString(font.family)};
 	src: ${cssUrl(href)} format("woff2");
 	font-weight: ${cssTokenValue(font.weight)};
 	font-style: ${font.style};
 	font-display: swap;
-}`);
-	}
-	return [...blocks, fallbackFaces()].join("\n");
-}
+}`;
+
+/** The fonts of the look as rules that hold the files themselves, for a page that loads nothing. */
+export const heldFaces = (): string =>
+	FONTS.map((font) =>
+		faceFrom(
+			font,
+			`data:font/woff2;base64,${readFileSync(resolveFontAbs(font), "base64")}`,
+		),
+	).join("\n");
 
 export function themeFontsPlugin(): Plugin {
 	let config: ResolvedConfig;
@@ -232,7 +233,10 @@ export function themeFontsPlugin(): Plugin {
 					tags.push({
 						tag: "style",
 						injectTo: "head",
-						children: buildFontFaceCss(resolved),
+						children: [
+							...resolved.map(({ font, href }) => faceFrom(font, href)),
+							fallbackFaces(),
+						].join("\n"),
 					});
 				}
 
