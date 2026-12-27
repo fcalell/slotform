@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Icon, type Leading } from "../icon/index.tsx";
 import { Stone } from "../stone/index.tsx";
 
@@ -24,6 +24,35 @@ export function Screen({ children }: { children: ReactNode }) {
 	);
 }
 
+const FITS = [1, 0.92, 0.85, 0.78, 0.7];
+const THIRD = 1.25;
+
+function fit(columns: HTMLElement) {
+	for (const zoom of FITS) {
+		columns.style.zoom = String(zoom);
+		if (columns.scrollWidth < columns.clientWidth * THIRD) return;
+	}
+}
+
+function TwoColumns({ children }: { children: ReactNode }) {
+	const columns = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const element = columns.current;
+		if (!element) return;
+		const observer = new ResizeObserver(() => fit(element));
+		for (const one of [element, ...element.children]) observer.observe(one);
+		return () => observer.disconnect();
+	});
+	return (
+		<div
+			ref={columns}
+			className="-mb-9 h-full columns-2 gap-14 *:mb-9 [&_:is(h2,h3,h4)]:break-after-avoid [&_:is(p,li,a,dl,section[aria-label],section:has(table))]:break-inside-avoid"
+		>
+			{children}
+		</div>
+	);
+}
+
 /** What the person put on the screen. Nobody can press anything in it. */
 export function ScreenPage({
 	title,
@@ -39,7 +68,7 @@ export function ScreenPage({
 	foot: string;
 	/** That the app waits for the person. What it waits for is not said on a screen that others see. */
 	call?: string;
-	/** The content stands in two columns. */
+	/** The content stands in two columns, and gets a little smaller where it has no room. */
 	aside?: boolean;
 	children: ReactNode;
 }) {
@@ -51,11 +80,9 @@ export function ScreenPage({
 					{clock}
 				</span>
 			</header>
-			<div className="min-h-0 flex-1 overflow-hidden pt-9">
+			<div className="-mx-3.5 min-h-0 flex-1 overflow-hidden px-3.5 pt-9">
 				{aside ? (
-					<div className="-mb-9 h-full columns-2 gap-14 *:mb-9 [&_:is(h2,h3,h4)]:break-after-avoid [&_:is(p,li,a)]:break-inside-avoid">
-						{children}
-					</div>
+					<TwoColumns>{children}</TwoColumns>
 				) : (
 					<div className="grid gap-9">{children}</div>
 				)}

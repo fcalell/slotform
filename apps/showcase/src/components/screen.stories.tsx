@@ -11,6 +11,9 @@ import {
 	ScreenPage,
 } from "@slotform/react-ui/components/screen";
 
+import { Stats } from "@slotform/react-ui/components/stats";
+import { Table } from "@slotform/react-ui/components/table";
+
 export default {
 	title: "Components/Screen",
 	parameters: { layout: "fullscreen" },
@@ -52,6 +55,33 @@ export const Page = () => (
 			<Note icon="Info" title="The tumble dryer used the most">
 				<p>It ran 31 times in April and 10 times in March.</p>
 			</Note>
+		</ScreenPage>
+	</Screen>
+);
+
+export const Full = () => (
+	<Screen>
+		<ScreenPage title="Electricity" clock="09:05" foot="Until 10:05" aside>
+			<Stats
+				stats={[
+					{ name: "April", value: "450 kWh" },
+					{ name: "Cost", value: "€135" },
+					{ name: "Against March", value: "+€21" },
+				]}
+			/>
+			<Used />
+			<Group title="April against March">
+				<Table
+					head={["Use", "March", "April", "Change"]}
+					rows={[
+						["Laundry", "56 kWh", "176 kWh", "+120"],
+						["Kitchen", "80 kWh", "82 kWh", "+2"],
+						["Everything else", "72 kWh", "72 kWh", "0"],
+						["Heating", "172 kWh", "120 kWh", "−52"],
+					]}
+					best={0}
+				/>
+			</Group>
 		</ScreenPage>
 	</Screen>
 );
