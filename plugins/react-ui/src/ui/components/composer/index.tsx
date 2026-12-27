@@ -1,4 +1,8 @@
-import type { IconName, PickedFile } from "@slotform/ui-core/descriptors";
+import type {
+	IconName,
+	LinkAct,
+	PickedFile,
+} from "@slotform/ui-core/descriptors";
 import {
 	type KeyboardEvent,
 	type ReactNode,
@@ -29,7 +33,7 @@ export function Strip({
 	children,
 }: {
 	icon?: IconName;
-	act?: Act;
+	act?: Act | LinkAct;
 	/** Takes the line away. */
 	onRemove?: () => void;
 	children: ReactNode;
