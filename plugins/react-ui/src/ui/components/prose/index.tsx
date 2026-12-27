@@ -202,7 +202,7 @@ export function Prose({
 	const tokens = useMemo(() => lexer(text), [text]);
 	return (
 		<CitedContext value={onCite}>
-			<div className="grid grid-cols-1 gap-3 text-pretty text-body text-ink">
+			<div className="flex flex-col gap-3 text-pretty text-body text-ink">
 				{blocks(tokens, "")}
 			</div>
 		</CitedContext>

@@ -2,6 +2,7 @@ import { Columns } from "@slotform/react-ui/components/columns";
 import { Digits } from "@slotform/react-ui/components/digits";
 import { Icon } from "@slotform/react-ui/components/icon";
 import { Working } from "@slotform/react-ui/components/progress";
+import { Prose } from "@slotform/react-ui/components/prose";
 import { Group, Note, Row } from "@slotform/react-ui/components/row";
 import {
 	Screen,
@@ -80,6 +81,61 @@ export const Full = () => (
 						["Heating", "172 kWh", "120 kWh", "−52"],
 					]}
 					best={0}
+				/>
+			</Group>
+		</ScreenPage>
+	</Screen>
+);
+
+const REPORT = `### The short answer
+
+A heat pump in a solid-wall house built before 1970 costs less to run than a gas boiler when the tariff is a heat pump tariff and the radiators were sized for a lower flow temperature. On the standard tariff the running cost is about equal.
+
+### What the installation needs
+
+The installer makes a survey of every room, because the heat loss of solid walls decides the size of the unit. A grant of several thousand pounds is paid to the installer, not to the owner, and takes the amount from the quote. The outdoor unit must stay under the noise limit at the nearest boundary, which in most gardens means a position at the side of the house, not at the back.
+
+### What argues against it
+
+A new gas boiler costs a third of a heat pump before the grant, and the difference is paid back in eleven years at the current prices, a figure that moves with the tariff.`;
+
+export const LongText = () => (
+	<Screen>
+		<ScreenPage
+			title="A heat pump in a solid-wall house"
+			clock="09:05"
+			foot="Until 10:05"
+			aside
+		>
+			<Group title="Report">
+				<Prose text={REPORT} />
+			</Group>
+			<Group title="Coverage">
+				<Prose text="Partial coverage: one source was not read and one was cut short. The report claims only what was read." />
+				<Row
+					icon="Globe"
+					title="pages.example/heat/boilers"
+					line="pages.example answered 404."
+				/>
+			</Group>
+			<Group title="Sources">
+				<Row
+					icon="Globe"
+					title="What a heat pump costs to run"
+					line="The running cost per kilowatt hour on each tariff, and the flow temperature the radiators need for the figure to hold"
+					fact="07:11"
+				/>
+				<Row
+					icon="Globe"
+					title="Installation guide"
+					line="Grant rules, noise limits and the survey"
+					fact="07:11"
+				/>
+				<Row
+					icon="Globe"
+					title="Noise limits for outdoor units"
+					line="Read in part"
+					fact="07:12"
 				/>
 			</Group>
 		</ScreenPage>
