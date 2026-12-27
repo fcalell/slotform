@@ -32,7 +32,8 @@ export type Weight = keyof typeof WEIGHTS;
 /** What a fact means: it presses, it went well, or it went wrong. */
 export type Tell = keyof typeof TELLS;
 
-function Slot({ children }: { children: ReactNode }) {
+/** The place of an icon at the start of a line, as wide in every row. */
+export function Slot({ children }: { children: ReactNode }) {
 	return (
 		<span className="relative top-px flex h-6 w-4.5 shrink-0 items-center justify-center text-ink-2">
 			{children}

@@ -108,6 +108,14 @@ const sayDone = () =>
 		act: { label: "Undo", onAct: nothing },
 	});
 
+const sayNeeds = () =>
+	toast("Ask the school about lunch", {
+		id: "needs",
+		tone: "attention",
+		stays: true,
+		act: { label: "Open", onAct: nothing },
+	});
+
 const sayLong = () =>
 	toast(
 		"The copy of the photos stopped after two hours, because the storage at home did not answer. Nothing was lost, and it goes on from there.",
@@ -132,5 +140,6 @@ const sayMany = () => {
 export const Usual = () => <Frame />;
 export const Failed = () => <Frame first={sayFailed} />;
 export const Done = () => <Frame first={sayDone} />;
+export const NeedsYou = () => <Frame first={sayNeeds} />;
 export const Long = () => <Frame first={sayLong} />;
 export const Several = () => <Frame first={sayMany} />;

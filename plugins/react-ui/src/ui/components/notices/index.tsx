@@ -7,6 +7,7 @@ import type { Act } from "../../lib/act.ts";
 import { type ToastData, toasts } from "../../lib/toast.ts";
 import { IconButton, TextButton } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
+import { Stone } from "../stone/index.tsx";
 
 const kindOf = ({ data }: Toast.Root.ToastObject<ToastData>) =>
 	data?.tone === "failed" ? "failed" : (data?.tone ?? "done");
@@ -14,6 +15,7 @@ const kindOf = ({ data }: Toast.Root.ToastObject<ToastData>) =>
 function Sign({ kind }: { kind: ReturnType<typeof kindOf> }) {
 	if (kind === "failed") return <Icon name="TriangleAlert" tone="failed" />;
 	if (kind === "done") return <Icon name="Check" tone="done" line="strong" />;
+	if (kind === "attention") return <Stone />;
 	return <Icon name="Info" />;
 }
 
