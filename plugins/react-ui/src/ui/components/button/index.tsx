@@ -142,28 +142,26 @@ export function TextButton({ pressed, first, ...act }: TextButtonProps) {
 	);
 }
 
-/** The buttons at the foot of a pane: two of one width, or one as wide as the pane. Words too long for a half put each button on its own line. */
+/** The buttons at the foot of a pane: two of one width, or one on the right with a status beside it. Words too long for a half put each button on its own line. */
 export function Actions({
 	status,
 	children,
 }: {
-	/** A few words above the buttons, such as how much is filled in. */
+	/** A few words on the left, such as how much is filled in. */
 	status?: string;
 	children: ReactNode;
 }) {
 	return (
-		<div className="grid grid-cols-1 gap-3">
+		<div className="flex flex-wrap items-center gap-2 *:flex-1 *:basis-[calc(50%-0.25rem)] [&>:only-child:not(p)]:ml-[calc(50%+0.25rem)] [&>.contents>*]:min-w-max [&>.contents>*]:flex-1 [&>.contents>*]:basis-[calc(50%-0.25rem)] [&>.contents>*]:px-2 [&>:not(p)]:min-w-max [&>:not(p)]:px-2">
 			{status && (
 				<p
 					role="status"
-					className="text-pretty text-ink-2 text-small tabular-nums"
+					className="text-pretty pr-2 text-ink text-small tabular-nums"
 				>
 					{status}
 				</p>
 			)}
-			<div className="flex flex-wrap gap-2 empty:hidden *:min-w-max *:flex-1 *:basis-[calc(50%-0.25rem)] *:px-2 [&>.contents>*]:min-w-max [&>.contents>*]:flex-1 [&>.contents>*]:basis-[calc(50%-0.25rem)] [&>.contents>*]:px-2">
-				{children}
-			</div>
+			{children}
 		</div>
 	);
 }
