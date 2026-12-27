@@ -1,7 +1,7 @@
 import { Menu as Control } from "@base-ui/react/menu";
 import type { IconName, Keyed, LinkAct } from "@slotform/ui-core/descriptors";
 import { useActs } from "@slotform/ui-core/react/acts";
-import { use } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { type Act, useAct } from "../../lib/act.ts";
 import { follow } from "../../lib/navigate.ts";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -48,6 +48,16 @@ function Inside({ item: { icon, label, line, blocked } }: { item: MenuItem }) {
 /** The acts that a place needs seldom, behind one button. */
 export function Menu({ label, items, opens = "down", edge }: MenuProps) {
 	const container = use(PortalContainer);
+	const [open, setOpen] = useState(false);
+	const trigger = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (!open || !trigger.current) return;
+		const observer = new ResizeObserver(([entry]) => {
+			if (entry?.target.getClientRects().length === 0) setOpen(false);
+		});
+		observer.observe(trigger.current);
+		return () => observer.disconnect();
+	}, [open]);
 	const acting = useAct<string>("toast");
 	useActs(
 		acting,
@@ -59,8 +69,9 @@ export function Menu({ label, items, opens = "down", edge }: MenuProps) {
 	);
 	return (
 		<span className={edge ? "-mr-3 @min-[900px]/app:-mr-2" : ""}>
-			<Control.Root modal={false}>
+			<Control.Root modal={false} open={open} onOpenChange={setOpen}>
 				<Control.Trigger
+					ref={trigger}
 					aria-label={label}
 					title={label}
 					className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 transition hover:bg-surface hover:text-ink data-popup-open:bg-surface data-popup-open:text-ink @min-[900px]/app:size-9"
