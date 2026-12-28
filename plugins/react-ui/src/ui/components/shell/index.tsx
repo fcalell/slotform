@@ -158,8 +158,8 @@ function Navigation({
 			<div className="flex h-11 items-center px-3 text-ink *:h-6 @min-[900px]/app:h-9">
 				{brand}
 			</div>
-			<div className="mt-4 grid gap-0.5">{lines(places)}</div>
-			<div className="grid min-h-0 content-start gap-0.5 overflow-y-auto">
+			<div className="mt-4 grid grid-cols-1 gap-0.5">{lines(places)}</div>
+			<div className="grid min-h-0 grid-cols-1 content-start gap-0.5 overflow-y-auto">
 				{groups.map(({ title, places }) => (
 					<Fragment key={title}>
 						<p className="mt-7 mb-1 px-3 text-ink-3 text-small">{title}</p>
@@ -169,7 +169,7 @@ function Navigation({
 			</div>
 			<div className="mt-auto grid grid-cols-1 gap-2 pt-2">
 				{dock}
-				<div className="grid gap-0.5">{lines(foot)}</div>
+				<div className="grid grid-cols-1 gap-0.5">{lines(foot)}</div>
 			</div>
 		</nav>
 	);
