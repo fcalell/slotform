@@ -2,6 +2,7 @@ import { IconButton } from "@slotform/react-ui/components/button";
 import {
 	ManyRow,
 	Pick,
+	PickFrom,
 	PickMore,
 	PickOne,
 	PickRow,
@@ -121,6 +122,65 @@ export const Adding = () => {
 					}
 				/>
 			</Part>
+		</Sheet>
+	);
+};
+
+const FILES = [
+	{ id: "plan", title: "Garden plan.pdf", fact: "1.2 MB", icon: "FileText" },
+	{ id: "list", title: "Plant list.csv", fact: "14 KB", icon: "FileText" },
+] as const;
+
+export const From = () => {
+	const [files, setFiles] = useState<readonly string[]>([]);
+	const [words, setWords] = useState("");
+	return (
+		<Sheet>
+			<Group title="Files">
+				<div className="flex h-96 justify-end">
+					<PickFrom
+						icon="Paperclip"
+						label="Attach"
+						sources={[
+							{
+								key: "device",
+								icon: "FolderOpen",
+								title: "From this device",
+								line: "Choose a file or a photo",
+								onAct: () => setFiles([]),
+							},
+							{
+								key: "library",
+								icon: "Library",
+								title: "From your Library",
+								line: "Choose files that you saved",
+								list: {
+									label: "From your Library",
+									find: "Search your files",
+									many: true,
+									groups: [
+										{
+											options: FILES.filter(({ title }) =>
+												title.toLowerCase().includes(words.toLowerCase()),
+											),
+										},
+									],
+									chosen: files,
+									onFind: setWords,
+									onPick: (id) =>
+										setFiles(
+											turned(
+												FILES.map((one) => one.id),
+												files,
+												id,
+											),
+										),
+								},
+							},
+						]}
+					/>
+				</div>
+			</Group>
 		</Sheet>
 	);
 };

@@ -1,9 +1,11 @@
-import { type ReactNode, useId, useState } from "react";
+import type { IconName } from "@slotform/ui-core/descriptors";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useHeld } from "../../lib/act.ts";
 import { Drop, Opener, type Opens, Slot } from "../../lib/opener.tsx";
 import { OptionList, useOptions } from "../../lib/options.tsx";
 import { usePopover } from "../../lib/popover.ts";
-import { Icon, type Leading } from "../icon/index.tsx";
+import { TextButton } from "../button/index.tsx";
+import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
 import { Row, type RowProps } from "../row/index.tsx";
 
 /** One thing to choose. */
@@ -37,6 +39,8 @@ type Picking = {
 	free?: (text: string) => string | undefined;
 	make?: { title: string; onMake: (text: string) => void };
 	none?: string;
+	/** Hears what is searched for. The groups are then the answer to it, and the list leaves out none of them. */
+	onFind?: (text: string) => void;
 	/** The new choice shows while a promise that it returns is open, and goes back if it fails. */
 	onPick: (id: string) => unknown;
 	onFree?: (text: string) => unknown;
@@ -69,17 +73,22 @@ function Panel({
 	free,
 	make,
 	none,
+	onFind,
 	onPick,
 	onFree,
 	onClose,
 }: Picking & { onClose: () => void }) {
 	const [text, setText] = useState("");
+	const search = (next: string) => {
+		setText(next);
+		onFind?.(next.trim());
+	};
 	const pick = (id: string) => {
 		onPick(id);
-		if (many) setText("");
+		if (many) search("");
 		else onClose();
 	};
-	const list = useOptions({ groups, find: text, onPick: pick });
+	const list = useOptions({ groups, find: onFind ? "" : text, onPick: pick });
 	const listed = useId();
 	const here = list.flat[list.now];
 	const lists = {
@@ -92,11 +101,11 @@ function Panel({
 	const own = said && onFree ? free?.(said) : undefined;
 	const use = () => {
 		onFree?.(said);
-		if (many) setText("");
+		if (many) search("");
 		else onClose();
 	};
 	const count = groups.reduce((sum, { options }) => sum + options.length, 0);
-	const searches = onFree !== undefined || count > FEW;
+	const searches = onFree !== undefined || onFind !== undefined || count > FEW;
 	return (
 		<div>
 			{note && (
@@ -118,7 +127,7 @@ function Panel({
 						placeholder={find}
 						value={text}
 						onChange={(event) => {
-							setText(event.target.value);
+							search(event.target.value);
 							list.setAt(0);
 						}}
 						onKeyDown={(event) => {
@@ -436,6 +445,110 @@ export function PickMore({
 			{open && (
 				<Drop label={picking.label} opens="full">
 					<Panel {...picking} {...heard} onClose={() => setOpen(false)} />
+				</Drop>
+			)}
+		</span>
+	);
+}
+
+/** One place that something comes from. It acts at once, or opens a list. */
+export interface PickSource {
+	key: string;
+	icon: Leading;
+	title: string;
+	line: string;
+	onAct?: () => unknown;
+	list?: Picking;
+}
+
+const focused = (item: HTMLElement | null) =>
+	item?.focus({ preventScroll: true });
+
+function SourceList({ list, onClose }: { list: Picking; onClose: () => void }) {
+	const { picking } = usePicking(list);
+	return <Panel {...list} {...picking} onClose={onClose} />;
+}
+
+/** A button that asks first where something comes from, such as this device or a library. */
+export function PickFrom({
+	icon,
+	label,
+	sources,
+}: {
+	icon: IconName;
+	label: string;
+	sources: readonly PickSource[];
+}) {
+	const { open, setOpen, box } = usePopover();
+	const [at, setAt] = useState<string>();
+	const menu = useRef<HTMLSpanElement>(null);
+	const list = sources.find(({ key }) => key === at)?.list;
+	const close = () => {
+		setOpen(false);
+		setAt(undefined);
+	};
+	const step = (by: number) => {
+		const items = [...(menu.current?.querySelectorAll("button") ?? [])];
+		const now = items.findIndex((item) => item.matches(":focus"));
+		items.at((now + by + items.length) % items.length)?.focus();
+	};
+	return (
+		<span ref={box} className="relative">
+			<TextButton
+				icon={icon}
+				label={label}
+				pressed={open}
+				onAct={() => {
+					setAt(undefined);
+					setOpen(!open);
+				}}
+			/>
+			{open && (
+				<Drop key={at} label={label} opens="end">
+					{list ? (
+						<SourceList list={list} onClose={close} />
+					) : (
+						<span
+							ref={menu}
+							role="menu"
+							aria-label={label}
+							tabIndex={-1}
+							className="block p-1.5"
+							onKeyDown={(event) => {
+								const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+								if (by === undefined) return;
+								event.preventDefault();
+								step(by);
+							}}
+						>
+							{sources.map(({ key, icon, title, line, onAct, list }, index) => (
+								<button
+									key={key}
+									ref={index === 0 ? focused : undefined}
+									type="button"
+									role="menuitem"
+									onClick={() => {
+										if (list) {
+											list.onFind?.("");
+											setAt(key);
+											return;
+										}
+										close();
+										onAct?.();
+									}}
+									className="flex w-full gap-3 rounded-xl px-3 py-2 text-left outline-none transition-colors hover:bg-surface focus-visible:bg-surface"
+								>
+									<Slot>{leadingOf(icon)}</Slot>
+									<span className="min-w-0 flex-1">
+										<span className="block text-body text-ink">{title}</span>
+										<span className="block text-pretty text-ink-2 text-small">
+											{line}
+										</span>
+									</span>
+								</button>
+							))}
+						</span>
+					)}
 				</Drop>
 			)}
 		</span>
