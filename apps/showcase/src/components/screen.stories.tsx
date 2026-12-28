@@ -49,13 +49,34 @@ export const Page = () => (
 			title="Electricity in April"
 			clock="09:05"
 			foot="Until 10:05"
-			call="Stead needs you"
+			call="The app needs you"
 			aside
 		>
 			<Used />
 			<Note icon="Info" title="The tumble dryer used the most">
 				<p>It ran 31 times in April and 10 times in March.</p>
 			</Note>
+		</ScreenPage>
+	</Screen>
+);
+
+const DAYS = Array.from({ length: 24 }, (_, at) => ({
+	name: `${at + 1} April`,
+	value: `${12 + ((at * 7) % 9)} kWh`,
+}));
+
+export const Long = () => (
+	<Screen>
+		<ScreenPage
+			title="Electricity, day by day"
+			clock="09:05"
+			foot="Until 10:05"
+		>
+			<Group title="April">
+				{DAYS.map(({ name, value }) => (
+					<Row key={name} icon="Zap" title={name} fact={value} />
+				))}
+			</Group>
 		</ScreenPage>
 	</Screen>
 );
@@ -168,7 +189,7 @@ export const ClockAndRows = () => (
 			day="Thursday 13 May"
 			mark={MARK}
 			foot="Nothing is shown here"
-			call="Stead needs you"
+			call="The app needs you"
 		>
 			<Group>
 				<Row icon="CloudRain" title="Rain" fact="From 14:00" />

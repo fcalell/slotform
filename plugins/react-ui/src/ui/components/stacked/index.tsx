@@ -6,6 +6,88 @@ const FILLS = ["bg-ink", "bg-ink-3", "bg-ink-3/45", "bg-ink-3/20"];
 const sum = (values: readonly number[]) =>
 	values.reduce((all, one) => all + one, 0);
 
+function Legend({
+	parts,
+}: {
+	parts: readonly { name: string; value: string; fill: string | undefined }[];
+}) {
+	return (
+		<dl className="grid">
+			{parts.map(({ name, value, fill }) => (
+				<div
+					key={name}
+					className="flex items-center gap-3 py-2.5 text-body @min-[900px]/app:py-2"
+				>
+					<dt className="flex min-w-0 flex-1 items-center gap-3 text-ink">
+						<span className="flex w-4.5 justify-center">
+							<span className={`size-3 rounded ${fill}`} />
+						</span>
+						{name}
+					</dt>
+					<dd className="text-ink-2 text-small tabular-nums">{value}</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+/** One share of a whole. */
+export interface Share {
+	name: string;
+	/** Its size, in the unit of the others. A share of zero is only in the list below the bar. */
+	value: number;
+}
+
+/** One bar of the shares of a whole, with their names and sizes below. */
+export function Shares({
+	title,
+	note,
+	parts,
+	format,
+}: {
+	title: string;
+	/** What stands across from the title, such as the size of the whole. */
+	note?: string;
+	/** The shares, up to 4. The last has the lightest fill, such as for what is free. */
+	parts: readonly Share[];
+	format: (value: number) => string;
+}) {
+	const whole = sum(parts.map(({ value }) => value));
+	const filled = parts.map((part, at) => ({
+		...part,
+		fill: at === parts.length - 1 ? FILLS.at(-1) : FILLS[at],
+	}));
+	return (
+		<section aria-label={title}>
+			<div className="flex justify-between text-ink-3 text-small">
+				<h2>{title}</h2>
+				{note && <span className="tabular-nums">{note}</span>}
+			</div>
+			<div
+				aria-hidden
+				className="mt-2.5 mb-1 flex h-3 gap-0.5 overflow-hidden rounded-full"
+			>
+				{filled
+					.filter(({ value }) => value > 0)
+					.map(({ name, value, fill }) => (
+						<span
+							key={name}
+							className={`min-w-1 ${fill}`}
+							style={{ flexGrow: value / whole, flexBasis: 0 }}
+						/>
+					))}
+			</div>
+			<Legend
+				parts={filled.map(({ name, value, fill }) => ({
+					name,
+					value: format(value),
+					fill,
+				}))}
+			/>
+		</section>
+	);
+}
+
 /** One column of a stacked chart. */
 export interface StackedColumn {
 	/** Its whole name, such as "Week of 12 April". */
@@ -85,21 +167,15 @@ export function Stacked({
 					</button>
 				))}
 			</div>
-			<dl className="mt-4 grid gap-1.5 text-small">
-				{parts.map((part, at) => (
-					<div key={part} className="flex items-center gap-3">
-						<dt className="flex min-w-0 flex-1 items-center gap-3 text-ink">
-							<span className="flex w-4.5 justify-center">
-								<span className={`size-3 rounded ${FILLS[at]}`} />
-							</span>
-							{part}
-						</dt>
-						<dd className="text-ink-2 tabular-nums">
-							{format(shown?.values[at] ?? 0)}
-						</dd>
-					</div>
-				))}
-			</dl>
+			<div className="mt-2">
+				<Legend
+					parts={parts.map((name, at) => ({
+						name,
+						value: format(shown?.values[at] ?? 0),
+						fill: FILLS[at],
+					}))}
+				/>
+			</div>
 		</section>
 	);
 }

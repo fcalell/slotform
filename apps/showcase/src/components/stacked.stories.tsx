@@ -1,4 +1,4 @@
-import { Stacked } from "@slotform/react-ui/components/stacked";
+import { Shares, Stacked } from "@slotform/react-ui/components/stacked";
 import { Sheet } from "./sheet.tsx";
 
 export default {
@@ -19,6 +19,69 @@ export const Usual = () => (
 				{ name: "This week", short: "Now", values: [4.6, 1.7, 0.8] },
 			]}
 			format={(value) => `€${value.toFixed(2)}`}
+		/>
+	</Sheet>
+);
+
+const gigabytes = (value: number) => `${value} GB`;
+
+export const SharesOfAWhole = () => (
+	<Sheet>
+		<Shares
+			title="Disk of the server"
+			note="512 GB"
+			parts={[
+				{ name: "Slipped", value: 11.7 },
+				{ name: "Other files", value: 288.3 },
+				{ name: "Free", value: 212 },
+			]}
+			format={gigabytes}
+		/>
+	</Sheet>
+);
+
+export const TinyShare = () => (
+	<Sheet>
+		<Shares
+			title="Disk of the server"
+			note="4096 GB"
+			parts={[
+				{ name: "Slipped", value: 0.2 },
+				{ name: "Other files", value: 1500.8 },
+				{ name: "Free", value: 2595 },
+			]}
+			format={gigabytes}
+		/>
+	</Sheet>
+);
+
+export const ZeroShare = () => (
+	<Sheet>
+		<Shares
+			title="Disk of the server"
+			note="512 GB"
+			parts={[
+				{ name: "Slipped", value: 11.7 },
+				{ name: "Other files", value: 500.3 },
+				{ name: "Free", value: 0 },
+			]}
+			format={gigabytes}
+		/>
+	</Sheet>
+);
+
+export const FourShares = () => (
+	<Sheet>
+		<Shares
+			title="Disk of the server"
+			note="512 GB"
+			parts={[
+				{ name: "Slipped", value: 11.7 },
+				{ name: "Backups", value: 96.3 },
+				{ name: "Other files", value: 192 },
+				{ name: "Free", value: 212 },
+			]}
+			format={gigabytes}
 		/>
 	</Sheet>
 );

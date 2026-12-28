@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { Icon, type Leading } from "../icon/index.tsx";
 import { Stone } from "../stone/index.tsx";
 
@@ -24,36 +24,15 @@ export function Screen({ children }: { children: ReactNode }) {
 	);
 }
 
-const FITS = [1, 0.92, 0.85, 0.78, 0.7];
-const THIRD = 1.25;
+const STEP = 0.6;
+const WAYS: Record<string, number> = {
+	ArrowDown: STEP,
+	ArrowUp: -STEP,
+	PageDown: STEP,
+	PageUp: -STEP,
+};
 
-function fit(columns: HTMLElement) {
-	for (const zoom of FITS) {
-		columns.style.zoom = String(zoom);
-		if (columns.scrollWidth < columns.clientWidth * THIRD) return;
-	}
-}
-
-function TwoColumns({ children }: { children: ReactNode }) {
-	const columns = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const element = columns.current;
-		if (!element) return;
-		const observer = new ResizeObserver(() => fit(element));
-		for (const one of [element, ...element.children]) observer.observe(one);
-		return () => observer.disconnect();
-	});
-	return (
-		<div
-			ref={columns}
-			className="-mb-9 h-full columns-2 gap-14 *:mb-9 [&_:is(h2,h3,h4)]:break-after-avoid [&_:is(p,li,a,dl,section[aria-label],section:has(table))]:break-inside-avoid"
-		>
-			{children}
-		</div>
-	);
-}
-
-/** What the person put on the screen. Nobody can press anything in it. */
+/** What the person put on the screen. Nobody can press anything in it. What has no room is reached with the arrows of the remote control. */
 export function ScreenPage({
 	title,
 	clock,
@@ -68,10 +47,23 @@ export function ScreenPage({
 	foot: string;
 	/** That the app waits for the person. What it waits for is not said on a screen that others see. */
 	call?: string;
-	/** The content stands in two columns, and gets a little smaller where it has no room. */
+	/** The content stands in two columns. */
 	aside?: boolean;
 	children: ReactNode;
 }) {
+	const page = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const onKey = ({ key }: KeyboardEvent) => {
+			const way = WAYS[key];
+			if (way && page.current)
+				page.current.scrollBy({
+					top: way * page.current.clientHeight,
+					behavior: "smooth",
+				});
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, []);
 	return (
 		<div inert className="flex h-full flex-col">
 			<header className="flex items-baseline justify-between gap-8">
@@ -80,14 +72,19 @@ export function ScreenPage({
 					{clock}
 				</span>
 			</header>
-			<div className="-mx-3.5 min-h-0 flex-1 overflow-hidden px-3.5 pt-9">
+			<div
+				ref={page}
+				className="[scrollbar-width:none] -mx-3.5 min-h-0 flex-1 overflow-y-auto px-3.5 pt-9 pb-9"
+			>
 				{aside ? (
-					<TwoColumns>{children}</TwoColumns>
+					<div className="-mb-9 columns-2 gap-14 *:mb-9 [&_:is(h2,h3,h4)]:break-after-avoid [&_:is(p,li,a,dl,section[aria-label],section:has(table))]:break-inside-avoid">
+						{children}
+					</div>
 				) : (
 					<div className="grid gap-9">{children}</div>
 				)}
 			</div>
-			<footer className="flex h-11 shrink-0 items-center justify-between gap-8 text-ink-3 text-small">
+			<footer className="relative flex h-11 shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-9 before:bg-linear-to-t before:from-page items-center justify-between gap-8 text-ink-3 text-small">
 				<span className="truncate">{foot}</span>
 				{call && <Call text={call} />}
 			</footer>

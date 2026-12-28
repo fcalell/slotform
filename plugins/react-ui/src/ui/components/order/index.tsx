@@ -7,6 +7,7 @@ import {
 	useState,
 } from "react";
 import { useHeld } from "../../lib/act.ts";
+import { type Lifted, placeOf, topOf, useGlide } from "../../lib/glide.ts";
 import { Icon } from "../icon/index.tsx";
 
 const STEPS: Record<string, (at: number, last: number) => number> = {
@@ -14,6 +15,11 @@ const STEPS: Record<string, (at: number, last: number) => number> = {
 	ArrowDown: (at, last) => Math.min(last, at + 1),
 	Home: () => 0,
 	End: (_, last) => last,
+};
+
+type Held = Omit<Lifted, "at"> & {
+	readonly id: string;
+	readonly order: readonly string[];
 };
 
 /** Rows that the person puts in order, by their handle or with the arrow keys on it. */
@@ -35,9 +41,10 @@ export function Order({
 	children: (id: string) => ReactNode;
 }) {
 	const [now, hold] = useHeld(ids);
-	const [held, setHeld] = useState<{ id: string; order: readonly string[] }>();
+	const [held, setHeld] = useState<Held>();
 	const list = useRef<HTMLOListElement>(null);
 	const rows = held?.order ?? now;
+	useGlide(list, held && { ...held, at: held.order.indexOf(held.id) });
 	const save = (order: readonly string[]) => hold(order, () => onOrder(order));
 	const heard = useRef({ held, was: rows, save });
 	useLayoutEffect(() => {
@@ -50,13 +57,16 @@ export function Order({
 			const moved = heard.current.held;
 			if (!moved) return;
 			const at = moved.order.indexOf(moved.id);
-			const above = [...(list.current?.children ?? [])].filter((row) => {
-				const { top, height } = row.getBoundingClientRect();
-				return top + height / 2 < event.clientY;
-			}).length;
-			const to = above > at ? above - 1 : above;
-			if (to !== at)
-				setHeld({ id: moved.id, order: moveEntry(moved.order, at, to) });
+			const to = placeOf(
+				[...(list.current?.children ?? [])] as HTMLElement[],
+				at,
+				moved.top + event.clientY - moved.from,
+			);
+			setHeld({
+				...moved,
+				y: event.clientY,
+				order: to === at ? moved.order : moveEntry(moved.order, at, to),
+			});
 		};
 		const onDrop = () => {
 			const { held: moved, was, save } = heard.current;
@@ -82,7 +92,7 @@ export function Order({
 		};
 	}, [holds]);
 	return (
-		<ol ref={list} aria-label={label} className="-mx-3 grid">
+		<ol ref={list} aria-label={label} className="relative -mx-3 grid">
 			{rows.map((id, index) => (
 				<li
 					key={id}
@@ -92,7 +102,16 @@ export function Order({
 						type="button"
 						aria-label={`Move ${nameOf(id)}, place ${index + 1} of ${rows.length}`}
 						onPointerDown={(event) => {
-							if (event.button === 0) setHeld({ id, order: rows });
+							const row = list.current?.children[index];
+							if (event.button !== 0 || !(row instanceof HTMLElement)) return;
+							const { clientY } = event;
+							setHeld({
+								id,
+								order: rows,
+								top: topOf(row),
+								from: clientY,
+								y: clientY,
+							});
 						}}
 						onKeyDown={(event) => {
 							const to = STEPS[event.key]?.(index, rows.length - 1);
