@@ -395,14 +395,15 @@ function currentAnswer<T>(
 }
 
 const sizes = new WeakMap<object, number>();
+const encoder = new TextEncoder();
 
 function sizeOf(chunk: unknown): number {
-	if (typeof chunk === "string") return chunk.length;
-	if (typeof chunk !== "object" || chunk === null) return 8;
-	const known = sizes.get(chunk);
+	if (typeof chunk === "string") return encoder.encode(chunk).byteLength;
+	const object = typeof chunk === "object" && chunk !== null;
+	const known = object ? sizes.get(chunk) : undefined;
 	if (known !== undefined) return known;
-	const size = JSON.stringify(chunk)?.length ?? 0;
-	sizes.set(chunk, size);
+	const size = encoder.encode(JSON.stringify(chunk)).byteLength;
+	if (object) sizes.set(chunk, size);
 	return size;
 }
 
@@ -416,7 +417,7 @@ export function latestChunks(
 	let from = all.length;
 	while (from > 0) {
 		bytes += sizeOf(all[from - 1]);
-		if (bytes > STREAM_BYTES && from < all.length) break;
+		if (bytes > STREAM_BYTES) break;
 		from--;
 	}
 	return from === 0 ? all : all.slice(from);
@@ -639,7 +640,7 @@ export function forgetObserved(client: QueryClient): () => void {
 					expiries.delete(query.queryHash);
 					if (query.state.dataUpdatedAt !== answered) return;
 					forget(query);
-					if (query.isActive()) void query.fetch();
+					if (query.isActive()) void query.fetch().catch(() => undefined);
 				},
 				Math.max(0, answered + maxAge - Date.now()),
 			),

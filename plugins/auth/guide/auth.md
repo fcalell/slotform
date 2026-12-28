@@ -4,6 +4,8 @@ What the types, the hover hints and the errors do not say.
 
 ## Accounts and sign-in
 
+- **`auth.session` always checks the session store.** A cookie can outlive a revoked session. Even an explicit
+  `disableCookieCache: false` does not let the cookie answer this operation.
 - **Never set `session.freshAge: 0`.** Any stolen cookie could then delete its account. When people without a
   password must be able to delete theirs, write `sendDeleteVerification`.
 - **Close sign-up with `signUp: "closed"`**, never with an early return in `sendOTP`, which leaves Google and

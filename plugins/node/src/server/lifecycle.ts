@@ -24,23 +24,16 @@ export interface Releases {
 	releaseAll(left: () => number): Promise<unknown[]>;
 }
 
-export function createReleases(late: (failure: unknown) => void): Releases {
+export function createReleases(): Releases {
 	const held: Array<{ name: string; release: Release }> = [];
 	let released = false;
 	return {
 		defer(name, release) {
-			if (!released) {
-				held.push({ name, release });
-				return;
-			}
-			Promise.resolve()
-				.then(() => release(0))
-				.catch((error: unknown) =>
-					late(new Error(`${name}: ${String(error)}`)),
-				);
+			if (released)
+				throw new Error(`${name}: cannot defer after the server stopped`);
+			held.push({ name, release });
 		},
 		async releaseAll(left) {
-			released = true;
 			const failures: unknown[] = [];
 			while (held.length > 0) {
 				const entry = held.pop();
@@ -56,6 +49,7 @@ export function createReleases(late: (failure: unknown) => void): Releases {
 					);
 				}
 			}
+			released = true;
 			return failures;
 		},
 	};

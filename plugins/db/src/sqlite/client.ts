@@ -1,10 +1,6 @@
-import {
-	createTableRelationsHelpers,
-	type ExtractTablesWithRelations,
-	extractTablesRelationalConfig,
-} from "drizzle-orm";
 import { BetterSQLiteSession } from "drizzle-orm/better-sqlite3/session";
 import { BaseSQLiteDatabase, SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
+import { pairClients, querySession, relations } from "../read-only.ts";
 import { SqliteConnection, type SqliteRun } from "./connection.ts";
 
 /** Drizzle over a SQLite file: every call answers at once, without a promise. */
@@ -70,15 +66,19 @@ function drizzle<TSchema extends Record<string, unknown>>(
 	fullSchema: TSchema,
 ): SqliteDatabase<TSchema> {
 	const dialect = new SQLiteSyncDialect();
-	const { tables, tableNamesMap } = extractTablesRelationalConfig<
-		ExtractTablesWithRelations<TSchema>
-	>(fullSchema, createTableRelationsHelpers);
-	const schema = { fullSchema, schema: tables, tableNamesMap };
-	return new BaseSQLiteDatabase(
-		"sync",
-		dialect,
-		new BetterSQLiteSession(sqlite, dialect, schema),
-		schema,
+	const schema = relations(fullSchema);
+	const Session = BetterSQLiteSession<TSchema, typeof schema.schema>;
+	const Database = BaseSQLiteDatabase<"sync", SqliteRun, TSchema>;
+	const writer = new Session(sqlite, dialect, schema);
+	const reader = new Session(sqlite.reader, dialect, schema);
+	return pairClients(
+		new Database("sync", dialect, writer, schema),
+		new Database(
+			"sync",
+			dialect,
+			querySession(reader, dialect, "authorizer").session,
+			schema,
+		),
 	);
 }
 

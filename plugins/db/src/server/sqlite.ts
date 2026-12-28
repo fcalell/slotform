@@ -1,15 +1,13 @@
 import { fileURLToPath } from "node:url";
 import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { defineService } from "@slotform/node/server";
-import { readOnly, WRITES } from "../read-only.ts";
+import { readingClient } from "../read-only.ts";
 import {
 	closeClients,
 	createClient,
 	type SqliteDatabase,
 } from "../sqlite/client.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
-
-const REFUSED = [...WRITES, "run", "transaction"];
 
 export default function dbRuntime<
 	TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -33,7 +31,7 @@ export default function dbRuntime<
 		context(env) {
 			return { db: createClient(file(env), schema) };
 		},
-		reading: ({ db }) => ({ db: readOnly(db, REFUSED) }),
+		reading: ({ db }) => ({ db: readingClient(db) }),
 	};
 }
 

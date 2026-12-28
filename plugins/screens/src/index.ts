@@ -240,7 +240,6 @@ export const screens = plugin("screens", {
 		"@storybook/react-vite": "^11.1.0",
 		"@vitest/browser": "^5.1.2",
 		msw: "^3.0.13",
-		"msw-storybook-addon": "^3.0.4",
 		storybook: "^11.1.0",
 		vitest: "^5.1.2",
 	},

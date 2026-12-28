@@ -3,6 +3,7 @@ import type { Query } from "@slotform/ui-core/read";
 import type { QueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import { PAUSE_AFTER, type WsClient } from "../client/index.ts";
+import { socketKey } from "../client/key.ts";
 import type { ChannelDef, MessageSchemas } from "../ws/index.ts";
 
 export type Fold<S extends MessageSchemas, T> = {
@@ -18,11 +19,14 @@ export function channelRead<
 	C extends MessageSchemas,
 	T,
 >(ws: WsClient, def: ChannelDef<S, C>, fold: Fold<S, T>): Query<T> {
-	const queryKey = ["ws", ws.destination, "channel", def.name];
 	return read<T>(
 		{
-			queryKey,
-			queryFn: ({ client, signal }) =>
+			queryKey: [
+				...socketKey(ws.installation, ws.destination),
+				"channel",
+				def.name,
+			],
+			queryFn: ({ client, signal, queryKey }) =>
 				new Promise<T>((settle, fail) => {
 					const query = () =>
 						client.getQueryCache().find({ queryKey, exact: true });

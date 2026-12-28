@@ -12,6 +12,7 @@ import {
 	type Failed,
 	type OperationDescriptor,
 	type Outcome,
+	type Refusal,
 	RefusalError,
 	type RefusalReason,
 	type Refused,
@@ -21,7 +22,10 @@ import {
 interface Wire {
 	decode(request: Request): Promise<unknown>;
 	reply(output: unknown, versioned: boolean): Response;
-	replyError(error: ORPCError<string, unknown>): Response;
+	replyError(
+		error: ORPCError<string, unknown>,
+		outcome: Refused | Failed,
+	): Response;
 	replyFrames(frames: AsyncIterable<StreamFrame>): Response;
 }
 
@@ -42,8 +46,8 @@ const rpcWire: Wire = {
 				undefined as never,
 			),
 		),
-	replyError: (error) =>
-		toFetchResponse(codec.encode(outcomeOfError(error), undefined as never)),
+	replyError: (_, outcome) =>
+		toFetchResponse(codec.encode(outcome, undefined as never)),
 	replyFrames: (frames) =>
 		toFetchResponse(
 			codec.encode(frames[Symbol.asyncIterator](), undefined as never),
@@ -56,9 +60,15 @@ async function* framesOf(
 	const run = crypto.randomUUID();
 	let at = 0;
 	yield { status: "opened", run, at };
-	for await (const chunk of chunks) {
-		at += 1;
-		yield { status: "chunk", run, at, chunk };
+	try {
+		for await (const chunk of chunks) {
+			at += 1;
+			yield { status: "chunk", run, at, chunk };
+		}
+	} catch (error) {
+		const failure = previewFailure(error);
+		yield failure ? failed(failure).outcome : { status: "failed" };
+		return;
 	}
 	yield { status: "ended", run, at };
 }
@@ -73,6 +83,7 @@ const REASONS: Partial<Record<string, RefusalReason>> = {
 	FORBIDDEN: "forbidden",
 	UNAUTHORIZED: "unauthenticated",
 	TOO_MANY_REQUESTS: "limited",
+	CONFLICT: "conflict",
 };
 
 const CODES: Record<RefusalReason, string> = {
@@ -87,14 +98,15 @@ const CODES: Record<RefusalReason, string> = {
 	refused: "BAD_REQUEST",
 };
 
-function outcomeOfError(error: ORPCError<string, unknown>): Refused | Failed {
-	const reason = REASONS[error.code];
-	return reason
-		? {
-				status: "refused",
-				refusal: { reason, message: error.message, issues: [] },
-			}
+function failed({ code, message, status, refusal }: PreviewFailure) {
+	const error = new ORPCError(code, { status, message });
+	const reason = REASONS[code];
+	const original =
+		refusal ?? (reason && { reason, message: error.message, issues: [] });
+	const outcome: Refused | Failed = original
+		? { status: "refused", refusal: original }
 		: { status: "failed" };
+	return { error, outcome };
 }
 
 const jsonWire: Wire = {
@@ -104,9 +116,13 @@ const jsonWire: Wire = {
 		return Object.fromEntries(new URL(request.url).searchParams);
 	},
 	reply: (output) => Response.json(output ?? null),
-	replyError: (error) =>
+	replyError: (error, outcome) =>
 		Response.json(
-			{ code: error.code, message: error.message },
+			{
+				code: error.code,
+				message: error.message,
+				...(outcome.status === "refused" && { refusal: outcome.refusal }),
+			},
 			{ status: error.status },
 		),
 	replyFrames: (frames) =>
@@ -127,12 +143,14 @@ interface PreviewFailure {
 	code: string;
 	status?: number;
 	message?: string;
+	refusal?: Refusal;
 }
 
 /** Read the failure thrown by a fixture, or null for an unexpected error. */
 export function previewFailure(error: unknown): PreviewFailure | null {
 	if (error instanceof RefusalError) {
-		return { code: CODES[error.refusal.reason], message: error.message };
+		const { refusal } = error;
+		return { code: CODES[refusal.reason], message: refusal.message, refusal };
 	}
 	if (
 		error instanceof Error &&
@@ -173,11 +191,11 @@ export function previewTransport(
 				throw new TypeError("A stream fixture must return an iterable.");
 			return wire.replyFrames(framesOf(output));
 		},
-		fail({ code, status, message }: PreviewFailure): Response {
-			const error = new ORPCError(code, { status, message });
+		fail(failure: PreviewFailure): Response {
+			const { error, outcome } = failed(failure);
 			return operation?.stream
-				? wire.replyFrames(single(outcomeOfError(error)))
-				: wire.replyError(error);
+				? wire.replyFrames(single(outcome))
+				: wire.replyError(error, outcome);
 		},
 	};
 }

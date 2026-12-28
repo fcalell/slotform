@@ -1,6 +1,9 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import { log } from "@clack/prompts";
+import { parse } from "yaml";
 import { z } from "zod";
 import { pnpmWorkspaceTemplate } from "../templates/pnpm-workspace.ts";
 import { ChildLaunchError, runChild } from "./child.ts";
@@ -69,6 +72,56 @@ export function pnpmInstall(
 	env: NodeJS.ProcessEnv,
 ): void {
 	runPnpm(cwd, ["install", ...args], env, "inherit");
+}
+
+const workspaceSchema = z.object({
+	overrides: z.record(z.string(), z.unknown()).nullish(),
+});
+
+function hasDirectoryOverride(root: string): boolean {
+	const yaml = readBytes(join(root, WORKSPACE_YAML));
+	if (yaml === null) return false;
+	const { overrides } = workspaceSchema.parse(parse(yaml.toString()) ?? {});
+	return Object.values(overrides ?? {}).some((spec) => {
+		if (typeof spec !== "string") return false;
+		const path = /^(?:file|link):(.+)$/.exec(spec)?.[1];
+		return (
+			path !== undefined &&
+			statSync(resolve(root, path), { throwIfNoEntry: false })?.isDirectory()
+		);
+	});
+}
+
+export function restoreInstall(
+	root: string,
+	env: NodeJS.ProcessEnv,
+	kept: readonly string[] = [],
+): void {
+	const path = join(root, LOCKFILE);
+	const before = readBytes(path);
+	const keepLock = kept.includes(path);
+	const reconcile =
+		!keepLock &&
+		kept.some(
+			(file) =>
+				file === join(root, WORKSPACE_YAML) ||
+				basename(file) === "package.json",
+		);
+	let flag = "--frozen-lockfile";
+	if (before === null) flag = "--no-lockfile";
+	else if (reconcile || (!keepLock && hasDirectoryOverride(root)))
+		flag = "--no-frozen-lockfile";
+	pnpmInstall(root, [flag], env);
+	const after = readBytes(path);
+	if (isDeepStrictEqual(before, after)) return;
+	if (reconcile && before !== null && after !== null) {
+		log.info(`Updated ${LOCKFILE} for the dependency files you kept.`);
+		return;
+	}
+	throw new SlotformError(
+		`${LOCKFILE} changed while restoring dependencies. Review it before recovering.`,
+		"INSTALL_FAILED",
+	);
 }
 
 const projectsSchema = z.array(z.looseObject({ path: z.string() }));

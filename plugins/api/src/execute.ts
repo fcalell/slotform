@@ -685,14 +685,16 @@ export function createExecutor(
 		raw: unknown,
 		request: CallRequest,
 	): AsyncGenerator<StreamFrame, void, undefined> {
+		if (request.signal?.aborted) return;
 		const resume = request.resume ?? null;
 		let admitted: Admission;
 		try {
 			admitted = await admit(name, definition, raw, request);
 		} catch (error) {
-			yield failure(name, error);
+			if (!request.signal?.aborted) yield failure(name, error);
 			return;
 		}
+		if (request.signal?.aborted) return;
 		if ("outcome" in admitted) {
 			const { outcome } = admitted;
 			yield outcome.status === "refused" ? outcome : { status: "failed" };
@@ -709,6 +711,7 @@ export function createExecutor(
 		const stop = () => controller.abort();
 		request.signal?.addEventListener("abort", stop, { once: true });
 		try {
+			if (request.signal?.aborted) return;
 			let chunks: unknown;
 			try {
 				chunks = definition.handler({
@@ -720,9 +723,10 @@ export function createExecutor(
 					...(definition.resumable ? { run, after: at } : {}),
 				});
 			} catch (error) {
-				yield failure(name, error);
+				if (!controller.signal.aborted) yield failure(name, error);
 				return;
 			}
+			if (controller.signal.aborted) return;
 			if (!isAsyncIterable(chunks)) {
 				console.error(
 					`[api] ${name} streams, but its handler returned no async iterable: write it as \`async function*\``,
@@ -731,8 +735,10 @@ export function createExecutor(
 				return;
 			}
 			yield { status: "opened", run, at };
+			if (controller.signal.aborted) return;
 			try {
 				for await (const chunk of chunks) {
+					if (controller.signal.aborted) return;
 					const disclosed = await disclose(
 						definition,
 						operation,
@@ -740,6 +746,7 @@ export function createExecutor(
 						request.via,
 						chunk,
 					);
+					if (controller.signal.aborted) return;
 					if (disclosed.status !== "done") {
 						yield disclosed.status === "refused"
 							? disclosed
@@ -748,9 +755,11 @@ export function createExecutor(
 					}
 					at += 1;
 					yield { status: "chunk", run, at, chunk: disclosed.result };
+					if (controller.signal.aborted) return;
 				}
 				if (!controller.signal.aborted) yield { status: "ended", run, at };
 			} catch (error) {
+				if (controller.signal.aborted) return;
 				yield resume && error instanceof UnresumableError
 					? { status: "unresumable" }
 					: failure(name, error);

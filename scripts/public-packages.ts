@@ -9,11 +9,11 @@ export interface PublicPackage {
 
 export const ROOT = resolve(import.meta.dirname, "..");
 
-export function publicPackages(): PublicPackage[] {
+export function publicPackages(root = ROOT): PublicPackage[] {
 	return ["packages", "plugins"].flatMap((group) =>
-		readdirSync(join(ROOT, group)).flatMap((name) => {
+		readdirSync(join(root, group)).flatMap((name) => {
 			const dir = `./${group}/${name}`;
-			const path = join(ROOT, dir, "package.json");
+			const path = join(root, dir, "package.json");
 			if (!existsSync(path)) return [];
 			const manifest = JSON.parse(readFileSync(path, "utf8")) as {
 				name: string;

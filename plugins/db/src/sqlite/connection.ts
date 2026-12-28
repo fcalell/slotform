@@ -1,4 +1,5 @@
 import {
+	constants,
 	DatabaseSync,
 	type SQLInputValue,
 	type StatementSync,
@@ -114,15 +115,16 @@ function rows<T>(
 	statement: StatementSync,
 	arrays: boolean,
 	read: (row: object) => unknown,
+	execute: typeof named,
 ): Rows<T> {
 	return {
 		all(...params) {
 			statement.setReturnArrays(arrays);
-			return named(() => statement.all(...params)).map(read) as T[];
+			return execute(() => statement.all(...params)).map(read) as T[];
 		},
 		get(...params) {
 			statement.setReturnArrays(arrays);
-			const row = named(() => statement.get(...params));
+			const row = execute(() => statement.get(...params));
 			return row === undefined ? undefined : (read(row) as T);
 		},
 	};
@@ -134,6 +136,25 @@ type Transaction<A extends unknown[], R> = ((...args: A) => R) &
 	Record<Behavior, (...args: A) => R>;
 
 const SAVEPOINT = '"slotform"';
+
+const READ_ACTIONS = new Set([
+	constants.SQLITE_SELECT,
+	constants.SQLITE_READ,
+	constants.SQLITE_FUNCTION,
+	constants.SQLITE_RECURSIVE,
+]);
+
+const authorize = (
+	action: number,
+	name: string | null,
+	value: string | null,
+) =>
+	READ_ACTIONS.has(action) ||
+	(action === constants.SQLITE_PRAGMA &&
+		name === "data_version" &&
+		value === null)
+		? constants.SQLITE_OK
+		: constants.SQLITE_DENY;
 
 /** One connection to a SQLite file over Node's own SQLite, with the calls Drizzle's session makes: a statement's `raw()` reads rows as arrays, a blob is a `Buffer`, an error's `code` is SQLite's own name for it (`SQLITE_CONSTRAINT_UNIQUE`), and a transaction inside another is a savepoint. Foreign keys are enforced, and a write waits five seconds for another's lock. */
 export class SqliteConnection {
@@ -154,11 +175,27 @@ export class SqliteConnection {
 	}
 
 	prepare<T>(sql: string): Statement<T> {
-		const statement = named(() => this.#db.prepare(sql));
+		return this.#statement(sql, named);
+	}
+
+	readonly reader = {
+		prepare: <T>(sql: string): Statement<T> =>
+			this.#statement(sql, (run) => {
+				this.#db.setAuthorizer(authorize);
+				try {
+					return named(run);
+				} finally {
+					this.#db.setAuthorizer(null);
+				}
+			}),
+	};
+
+	#statement<T>(sql: string, execute: typeof named): Statement<T> {
+		const statement = execute(() => this.#db.prepare(sql));
 		return {
-			...rows<T>(statement, false, record),
-			run: (...params) => named(() => statement.run(...params)) as SqliteRun,
-			raw: () => rows<unknown[]>(statement, true, list),
+			...rows<T>(statement, false, record, execute),
+			run: (...params) => execute(() => statement.run(...params)) as SqliteRun,
+			raw: () => rows<unknown[]>(statement, true, list, execute),
 		};
 	}
 

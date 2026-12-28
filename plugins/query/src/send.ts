@@ -27,7 +27,6 @@ import {
 	hashKey,
 	type Mutation as Kept,
 	type MutationState,
-	notifyManager,
 	onlineManager,
 	type QueryClient,
 } from "@tanstack/react-query";
@@ -155,7 +154,6 @@ export function createCommands(
 	installation: string | undefined,
 ): Commands {
 	const mutations = client.getMutationCache();
-	const reads = client.getQueryCache();
 	const successors = new Map<string, string>();
 	const queue = createWriteQueue();
 	const doubts = new Map<string, Doubt>();
@@ -177,9 +175,7 @@ export function createCommands(
 		installation,
 	});
 	const settle = (doubt: Doubt) => {
-		if (!doubts.delete(doubt.submission)) return false;
-		doubt.release();
-		return true;
+		if (doubts.delete(doubt.submission)) doubt.release();
 	};
 	const doubtOf = (
 		submission: string,
@@ -188,28 +184,13 @@ export function createCommands(
 	) => {
 		const change = changeOf(one);
 		if (change.writes.length === 0) return;
-		const meets = readsMeet(change);
-		const asked = new WeakSet<object>();
-		const free = queue.doubt(change);
-		const stop = reads.subscribe((event) => {
-			if (event.type !== "updated" || !meets(event.query)) return;
-			if (isStreamQuery(event.query)) return;
-			const { action, query } = event;
-			if (action.type === "fetch") asked.add(query);
-			else if (action.type === "success" && !action.manual && asked.has(query))
-				notifyManager.schedule(() => queueMicrotask(() => settle(doubt)));
-		});
-		const doubt: Doubt = {
+		doubts.set(submission, {
 			submission,
 			change,
 			review: one,
 			acknowledged,
-			release() {
-				stop();
-				free();
-			},
-		};
-		doubts.set(submission, doubt);
+			release: queue.doubt(change),
+		});
 	};
 	const answered = async <T>(read: Selection<T>): Promise<T | undefined> => {
 		const plan = planSelections([read]);
@@ -250,7 +231,7 @@ export function createCommands(
 		const applied = found.status === "done" || found.status === "applied";
 		const revision = found.status === "done" ? found.revision : undefined;
 		const versioned = schema[doubt.review.operation]?.revisionField !== null;
-		const told = !applied || !versioned || revision !== undefined;
+		const told = !applied || !versioned || Boolean(revision);
 		if (told) {
 			if (applied)
 				doubt.acknowledged?.(

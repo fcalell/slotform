@@ -10,6 +10,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { prepareRelease, proveRelease } from "./prepare-release.ts";
 import { publicPackages, ROOT } from "./public-packages.ts";
 
 interface Artifact {
@@ -75,14 +76,6 @@ function required(command: string, args: string[]): string {
 	if (value === undefined)
 		stop(`${command} ${args.join(" ")} failed: stopping rather than guessing`);
 	return value;
-}
-
-function version(): string {
-	const versions = new Set(publicPackages().map((p) => p.version));
-	const [only] = versions;
-	if (versions.size !== 1 || only === undefined)
-		stop(`the public packages are at ${[...versions].join(", ")}`);
-	return only;
 }
 
 function integrityOf(file: string): string {
@@ -170,41 +163,15 @@ function publishOrder(names: readonly string[]): string[] {
 	return order;
 }
 
-const ALLOWED_VERSION_CHANGES = [
-	/^(packages|plugins)\/[^/]+\/(package\.json|CHANGELOG\.md)$/,
-	/^\.changeset\/[^/]+\.md$/,
-	/^pnpm-lock\.yaml$/,
-];
-
-function versionCommit(tag: string): void {
-	const status = spawnSync("git", ["status", "--porcelain", "-uall"], {
-		cwd: ROOT,
-		encoding: "utf8",
-	});
-	if (status.status !== 0)
-		stop("git status failed: stopping rather than guessing");
-	const changed = status.stdout
-		.split("\n")
-		.filter(Boolean)
-		.map((line) => line.slice(3));
-	const unexpected = changed.filter(
-		(path) => !ALLOWED_VERSION_CHANGES.some((rule) => rule.test(path)),
-	);
-	if (unexpected.length > 0)
-		stop(
-			`changeset version changed files a version commit never holds: ${unexpected.join(", ")}`,
-		);
-	run("git", ["add", "-A", "--", ...changed]);
-	run("git", ["commit", "-m", `chore: release ${tag}`]);
-}
-
 function prove(at: string, revision: string): ReleaseRecord {
 	step("Prove");
 	rmSync(RELEASE_DIR, { recursive: true, force: true });
-	run("pnpm", ["turbo", "run", "build"]);
-	run("pnpm", ["check"]);
 	const check = join(RELEASE_DIR, "check");
-	run("node", ["scripts/release-check.ts", "--no-build", "--out", check]);
+	try {
+		proveRelease(ROOT, at, ["--out", check]);
+	} catch (error) {
+		stop(String(error));
+	}
 	if (required("git", ["status", "--porcelain"]) !== "")
 		stop(
 			"the proof changed tracked files: the revision is not what was proven",
@@ -280,27 +247,18 @@ if (record !== undefined) {
 			`the recorded release holds ${recorded.join(", ")}, the public packages are ${names.join(", ")}`,
 		);
 } else {
-	step("Install");
-	run("pnpm", ["install", "--frozen-lockfile"]);
-	step("Version");
-	const pending = readdirSync(join(ROOT, ".changeset")).filter(
-		(file) => file.endsWith(".md") && file !== "README.md",
-	);
-	const major = pending.filter((file) =>
-		/^"[^"]+":\s*major\s*$/m.test(
-			readFileSync(join(ROOT, ".changeset", file), "utf8"),
-		),
-	);
-	if (version().startsWith("0.") && major.length > 0)
-		stop(
-			`on 0.x a breaking change bumps the minor (README.md#the-version-rule), and these changesets declare major: ${major.join(", ")}`,
-		);
-	if (pending.length > 0) {
-		unversion = head;
-		run("pnpm", ["changeset", "version"]);
-		versionCommit(`v${version()}`);
+	step("Prepare");
+	let at: string;
+	try {
+		const candidate = prepareRelease(ROOT, () => {
+			unversion = head;
+		});
+		at = candidate.at;
+		if (candidate.pending)
+			run("git", ["commit", "-m", `chore: release v${at}`]);
+	} catch (error) {
+		stop(String(error));
 	}
-	const at = version();
 	const states = await registryStates(names, at);
 	const unknown = [...states].flatMap(([name, s]) =>
 		s.kind === "unknown" ? [`  ${name}: ${s.reason}`] : [],

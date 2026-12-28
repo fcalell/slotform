@@ -115,7 +115,7 @@ const COMMANDS: Record<string, CoreCommand> = {
 	recover: {
 		usage: "slotform recover [--keep | --force]",
 		summary: "Undo an interrupted add, remove, init, link or unlink",
-		help: "Put back the files an interrupted command changed. A file with content the command\n  has no record of writing is left and named: --keep keeps it as it is, --force puts\n  the original back over it.",
+		help: "Restore files and dependencies. --keep retains conflicting edits. Keeping dependency\n  edits may update the lockfile unless you kept the lockfile itself. If installation fails,\n  fix the cause and retry without flags. --force restores all originals for the pending\n  change, discarding even edits previously kept.",
 		options: { keep: { type: "boolean" }, force: { type: "boolean" } },
 		positionals: { min: 0, max: 0 },
 		run: async ({ values }) => {
@@ -183,7 +183,8 @@ const COMMANDS: Record<string, CoreCommand> = {
 	},
 	unlink: {
 		usage: "slotform unlink",
-		summary: "Install Slotform from the lockfile again",
+		summary: "Restore the pre-link files and dependencies",
+		help: "Restore the original manifests and workspace settings, then reinstall without\n  changing the saved lockfile or creating one if there was none.",
 		positionals: { min: 0, max: 0 },
 		run: async () => {
 			const { unlink } = await import("./commands/link.ts");

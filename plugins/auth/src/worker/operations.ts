@@ -234,11 +234,11 @@ export function sessionOperations(ops: AuthOperations) {
 				z.object({ disableCookieCache: z.boolean().optional() }).optional(),
 			)
 			.output(SESSION_VIEW)
-			.run(({ input, context }) =>
+			.run(({ context }) =>
 				callAuth(context, (options) =>
 					context.auth.api.getSession({
 						...options,
-						query: { disableCookieCache: input?.disableCookieCache },
+						query: { disableCookieCache: true },
 					}),
 				),
 			),

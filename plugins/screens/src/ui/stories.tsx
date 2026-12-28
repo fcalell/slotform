@@ -14,6 +14,7 @@ import {
 	createRouter,
 	RouterProvider,
 } from "@tanstack/react-router";
+import { HttpNetworkFrame, WebSocketNetworkFrame } from "msw/experimental";
 import { useState } from "react";
 import type { ScreenState } from "./answers.ts";
 import type { StoryHost } from "./host.ts";
@@ -25,6 +26,42 @@ type Story = { state: ScreenState; params: Record<string, string> };
 const searchOverride = (
 	import.meta as { env?: Record<string, string | undefined> }
 ).env?.SLOTFORM_SCREENS_SEARCH;
+
+const answered = parts.flatMap((part) => part.answers ?? []);
+
+function mustBeMocked(url: string): boolean {
+	const target = new URL(url);
+	if (target.origin !== location.origin) return true;
+	return answered.some(
+		(prefix) =>
+			target.pathname === prefix || target.pathname.startsWith(`${prefix}/`),
+	);
+}
+
+function frameUrl(frame: unknown): string | null {
+	if (frame instanceof HttpNetworkFrame) return frame.data.request.url;
+	if (frame instanceof WebSocketNetworkFrame)
+		return frame.data.connection.client.url.href;
+	return null;
+}
+
+async function startWorker() {
+	const { setupWorker } = await import("msw/browser");
+	const worker = setupWorker();
+	await worker.start({
+		quiet: true,
+		serviceWorker: { url: "/mockServiceWorker.js" },
+		async onUnhandledFrame({ frame, defaults }) {
+			const url = frameUrl(frame);
+			if (url !== null && !mustBeMocked(url)) return;
+			await defaults.error();
+			throw new Error(`Unanswered call: ${url ?? frame.protocol}`);
+		},
+	});
+	return worker;
+}
+
+let starting: ReturnType<typeof startWorker> | undefined;
 
 function routerAt(routeId: string) {
 	const probe = createRouter({
@@ -67,24 +104,28 @@ export function screenStory(
 		state,
 		params: paramsFor(routeId, fixtures?.params ?? {}),
 	};
+	const storyHandlers = [
+		...handlers,
+		...parts.flatMap(
+			(part) =>
+				part.handlers?.({
+					...story,
+					procedures: fixtures?.procedures,
+					plugins: pluginFixtures,
+				}) ?? [],
+		),
+	];
 	return {
 		globals,
-		parameters: {
-			layout: "fullscreen",
-			msw: {
-				handlers: [
-					...handlers,
-					...parts.flatMap(
-						(part) =>
-							part.handlers?.({
-								...story,
-								procedures: fixtures?.procedures,
-								plugins: pluginFixtures,
-							}) ?? [],
-					),
-				],
+		parameters: { layout: "fullscreen" },
+		loaders: [
+			async () => {
+				starting ??= startWorker();
+				const worker = await starting;
+				worker.resetHandlers();
+				worker.use(...storyHandlers);
 			},
-		},
+		],
 		render: () => <Screen routeId={routeId} story={story} />,
 		...(play && {
 			play: ({ canvasElement, loaded }) => {

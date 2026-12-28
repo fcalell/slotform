@@ -50,12 +50,11 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		throw new Error(
 			`Two services are named "${twice.name}"; name each service once.`,
 		);
-	const releases = createReleases((failure) =>
-		log.error(`slotform node: release failed: ${String(failure)}`),
-	);
+	const releases = createReleases();
 	const stopping = new AbortController();
 	const drainBounds: Array<() => number> = [];
 
+	let starting: Promise<void> | undefined;
 	let started: Promise<void> | undefined;
 	let stopped: Promise<void> | undefined;
 
@@ -65,12 +64,37 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 			: Math.max(...drainBounds.map((of) => of()));
 	}
 
-	async function teardown(drain: boolean): Promise<unknown[]> {
+	async function teardown(drain: boolean): Promise<void> {
+		const failures: unknown[] = [];
+		const began = Date.now();
 		stopping.abort();
-		const bound = drain ? drainBound() : 0;
-		const deadline = Date.now() + bound;
-		await http?.close(bound);
-		return releases.releaseAll(() => Math.max(0, deadline - Date.now()));
+		let deadline = began;
+		if (drain) {
+			try {
+				deadline += drainBound();
+			} catch (error) {
+				failures.push(error);
+			}
+		}
+		const left = () => Math.max(0, deadline - Date.now());
+		await starting?.catch(() => undefined);
+		try {
+			await http?.close(left());
+		} catch (error) {
+			failures.push(error);
+		}
+		failures.push(...(await releases.releaseAll(left)));
+		if (failures.length > 0) {
+			throw new AggregateError(failures, "slotform node: stop failed");
+		}
+	}
+
+	function shutdown(drain: boolean): Promise<void> {
+		if (stopped) return stopped;
+		const { promise, resolve } = Promise.withResolvers<void>();
+		stopped = promise;
+		resolve(teardown(drain));
+		return promise;
 	}
 
 	function listening(name: string, part: "http" | "ws"): HttpServer {
@@ -160,26 +184,23 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 	}
 
 	function start(): Promise<void> {
-		started ??= bringUp().catch(async (error: unknown) => {
-			const failures = await teardown(false);
-			for (const failure of failures) {
-				log.error(`slotform node: release failed: ${String(failure)}`);
+		if (started) return started;
+		starting = Promise.resolve().then(bringUp);
+		started = starting.catch(async (cause: unknown) => {
+			try {
+				await shutdown(false);
+			} catch (error) {
+				const failures: unknown[] =
+					error instanceof AggregateError ? error.errors : [error];
+				for (const failure of failures)
+					log.error(`slotform node: release failed: ${String(failure)}`);
 			}
-			throw error;
+			throw cause;
 		});
 		return started;
 	}
 
-	function stop(): Promise<void> {
-		stopped ??= (async () => {
-			const failures = await teardown(true);
-			if (started) await started.catch(() => undefined);
-			if (failures.length > 0) {
-				throw new AggregateError(failures, "slotform node: stop failed");
-			}
-		})();
-		return stopped;
-	}
+	const stop = () => shutdown(true);
 
 	return { start, stop };
 }

@@ -85,10 +85,14 @@ export interface WsHub {
 	retire(loss: AuthorityLoss): void;
 }
 
+interface Membership {
+	ready: Promise<void>;
+	leaving: Promise<void> | null;
+}
 interface RegisteredChannel {
 	def: ChannelDef;
 	handlers: ChannelHandlers<MessageSchemas, MessageSchemas>;
-	sockets: Set<HubSocket>;
+	sockets: Map<HubSocket, Membership>;
 }
 
 interface WsHubInternal {
@@ -198,6 +202,7 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		registered: RegisteredChannel,
 		socket: HubSocket,
 		caller: HubCaller,
+		member: Membership,
 	): ChannelConnection<MessageSchemas> {
 		return {
 			id: idOf(socket),
@@ -205,6 +210,7 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 				return caller.session;
 			},
 			send(type, payload) {
+				if (registered.sockets.get(socket) !== member || member.leaving) return;
 				const schema = registered.def.server[type];
 				if (!schema) {
 					throw new Error(
@@ -226,11 +232,19 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		frame: string,
 	): void {
 		const caller = open.get(socket);
-		if (!caller) return;
+		const member = registered.sockets.get(socket);
+		if (!caller || !member || member.leaving) return;
 		const { receives } = registered.handlers;
-		if (receives && !receives(connectionFor(registered, socket, caller))) {
-			unsubscribe(registered, socket, caller);
-			return;
+		if (receives) {
+			try {
+				if (!receives(connectionFor(registered, socket, caller, member))) {
+					void unsubscribe(registered, socket, caller);
+					return;
+				}
+			} catch (error) {
+				void unsubscribe(registered, socket, caller);
+				throw error;
+			}
 		}
 		deliver(socket, frame);
 	}
@@ -243,7 +257,7 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 			const registered: RegisteredChannel = {
 				def: def as ChannelDef,
 				handlers: handlers as ChannelHandlers<MessageSchemas, MessageSchemas>,
-				sockets: new Set(),
+				sockets: new Map(),
 			};
 			channels.set(def.name, registered);
 			return {
@@ -255,7 +269,7 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 						);
 					}
 					const frame = frameFor(def.name, type, schema.parse(payload));
-					for (const socket of [...registered.sockets]) {
+					for (const socket of [...registered.sockets.keys()]) {
 						if (socket.readyState === OPEN)
 							deliverOn(registered, socket, frame);
 					}
@@ -273,17 +287,23 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		registered: RegisteredChannel,
 		socket: HubSocket,
 		caller: HubCaller,
-	): void {
-		if (!registered.sockets.delete(socket)) return;
-		void Promise.resolve(
-			registered.handlers.onUnsubscribe?.(
-				connectionFor(registered, socket, caller),
-			),
-		).catch((error) => {
-			log.error(
-				`ws channel ${registered.def.name}: onUnsubscribe failed: ${String(error)}`,
-			);
+	): Promise<void> | undefined {
+		const member = registered.sockets.get(socket);
+		if (!member) return;
+		member.leaving ??= member.ready.then(async () => {
+			try {
+				await registered.handlers.onUnsubscribe?.(
+					connectionFor(registered, socket, caller, member),
+				);
+			} catch (error) {
+				log.error(
+					`ws channel ${registered.def.name}: onUnsubscribe failed: ${String(error)}`,
+				);
+			} finally {
+				registered.sockets.delete(socket);
+			}
 		});
+		return member.leaving;
 	}
 
 	function dropSocket(socket: HubSocket): void {
@@ -291,7 +311,7 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 		if (!caller) return;
 		open.delete(socket);
 		for (const registered of channels.values()) {
-			unsubscribe(registered, socket, caller);
+			void unsubscribe(registered, socket, caller);
 		}
 	}
 
@@ -324,25 +344,38 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 			return;
 		}
 		if (frame.t === "sub") {
+			const previous = registered.sockets.get(socket);
+			if (previous) {
+				if (!previous.leaving) return;
+				await previous.leaving;
+				if (!current(socket)) return;
+			}
 			try {
 				if (!(await stillAuthorized(socket))) return;
 			} catch (error) {
 				cut(socket);
 				throw error;
 			}
-			const conn = connectionFor(registered, socket, caller);
+			const { promise, resolve } = Promise.withResolvers<void>();
+			const member: Membership = { ready: promise, leaving: null };
+			const conn = connectionFor(registered, socket, caller, member);
 			if (registered.handlers.admit && !(await registered.handlers.admit(conn)))
 				return;
 			if (!current(socket)) return;
-			registered.sockets.add(socket);
-			await registered.handlers.onSubscribe?.(conn);
+			registered.sockets.set(socket, member);
+			try {
+				await registered.handlers.onSubscribe?.(conn);
+			} catch (error) {
+				void unsubscribe(registered, socket, caller);
+				throw error;
+			} finally {
+				resolve();
+			}
 			return;
 		}
-		if (frame.t === "unsub") {
-			unsubscribe(registered, socket, caller);
-			return;
-		}
-		if (!registered.sockets.has(socket)) {
+		if (frame.t === "unsub") return unsubscribe(registered, socket, caller);
+		const member = registered.sockets.get(socket);
+		if (!member || member.leaving) {
 			log.error(
 				`ws channel ${frame.ch}: dropped "${frame.type}" from a connection that has not joined`,
 			);
@@ -363,7 +396,10 @@ export function createWsHub(log: ServiceLogger): WsHubInternal {
 			);
 			return;
 		}
-		await handler(payload.data, connectionFor(registered, socket, caller));
+		await handler(
+			payload.data,
+			connectionFor(registered, socket, caller, member),
+		);
 	}
 
 	const unread = new WeakMap<HubSocket, number>();

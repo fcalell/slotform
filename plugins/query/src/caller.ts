@@ -142,15 +142,30 @@ export function createCallers(
 		void client.resetQueries(notSession);
 	};
 
+	const refreshSession = async () => {
+		const pending = new Set(
+			queries.findAll({
+				predicate: (query) =>
+					isSession(query) && query.state.fetchStatus !== "idle",
+			}),
+		);
+		await client.cancelQueries({ predicate: isSession });
+		await Promise.all(
+			queries.findAll({ predicate: isSession }).map((query) => {
+				query.invalidate();
+				if (query.isDisabled() && !pending.has(query)) return undefined;
+				const fresh = query.fetch().catch(() => {});
+				return query.state.fetchStatus === "paused" ? undefined : fresh;
+			}),
+		);
+	};
+
 	const refused = () => {
 		if (typeof session !== "string") return;
 		session = undefined;
 		principal = undefined;
 		retire();
-		void client.invalidateQueries({
-			predicate: isSession,
-			refetchType: "all",
-		});
+		void refreshSession();
 	};
 
 	const leave = (scope: ScopeOfCall, failed?: CachedQuery) => {
@@ -231,10 +246,7 @@ export function createCallers(
 		});
 		const recheck = async () => {
 			const before = retired;
-			await client.invalidateQueries({
-				predicate: isSession,
-				refetchType: "all",
-			});
+			await refreshSession();
 			if (retired === before) await client.invalidateQueries(notSession);
 		};
 		const lost: Told = (whose) => {

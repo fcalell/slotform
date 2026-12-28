@@ -14,6 +14,9 @@ What the types, the command help and the errors do not say. To drop or rename an
 
 ## D1
 
+- **Use Drizzle read builders in a query.** Selects, relational reads, counts and batches of reads made
+  by that query's client work. Raw calls and batches from another client do not. This checks how a
+  statement was built, not the SQL inside it. Only use trusted SQL fragments.
 - **A change to a column can delete rows of other tables.** SQLite changes most columns by copying the table and
   dropping the old one, and D1 keeps foreign keys on meanwhile. Every `ON DELETE CASCADE` that points at the
   table then runs. `slotform db generate` names those tables: save their rows in a custom migration before it, and
@@ -21,6 +24,8 @@ What the types, the command help and the errors do not say. To drop or rename an
 
 ## A SQLite file
 
+- **A query can read with raw SQL.** SQLite checks the statement when it is prepared and when it runs.
+  Writes, transactions and pragmas belong in a mutation.
 - **Copy the file only while the server is stopped,** or use SQLite's own backup. Recent writes sit in the
   `-wal` file beside it.
 - **Read an integer past 2^53 as text,** with `cast(… as text)`. As a number, the read throws.

@@ -275,10 +275,7 @@ export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 			if (original === null) change.remove(path);
 			else change.write(path, Buffer.from(original, "base64"));
 		}
-		const locked = existsSync(join(root, LOCKFILE));
-		change.install(root, [], () =>
-			pnpmInstall(root, locked ? ["--frozen-lockfile"] : [], env),
-		);
+		change.reinstall(env);
 		change.remove(recordPath(root));
 		clearOptimizerCaches(projects);
 		change.commit();
@@ -287,9 +284,7 @@ export function unlink(cwd: string, env: NodeJS.ProcessEnv): void {
 	}
 	rmSync(linkBackup(root), { recursive: true, force: true });
 	dropEmptyGenerated([...new Set([root, ...projects])]);
-	log.success(
-		"Unlinked; every app of the install root installs from its lockfile.",
-	);
+	log.success("Unlinked; restored the pre-link files and dependencies.");
 }
 
 export function linkState(

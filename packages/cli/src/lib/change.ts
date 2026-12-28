@@ -12,7 +12,7 @@ import { sha256 } from "./digest.ts";
 import { isErrno } from "./errno.ts";
 import { SlotformError } from "./errors.ts";
 import { GENERATED_DIR } from "./generated-dir.ts";
-import { LOCKFILE, pnpmInstall, WORKSPACE_YAML } from "./install.ts";
+import { LOCKFILE, restoreInstall, WORKSPACE_YAML } from "./install.ts";
 import { holderOf, tryHold } from "./lock.ts";
 import {
 	clearStage,
@@ -26,6 +26,7 @@ import { readBytes, replaceFile } from "./replace-file.ts";
 const entrySchema = z.object({
 	original: z.string().nullable(),
 	installed: z.array(z.string().nullable()),
+	kept: z.string().nullable().optional(),
 });
 
 const journalSchema = z.object({
@@ -52,6 +53,11 @@ const digestOf = (bytes: Buffer | null) =>
 function readJournal(root: string): Journal | null {
 	const raw = readBytes(journalPath(root));
 	return raw === null ? null : journalSchema.parse(JSON.parse(raw.toString()));
+}
+
+function saveJournal(root: string, journal: Journal): void {
+	const path = journalPath(root);
+	replaceFile(path, JSON.stringify(journal), `${path}.next`);
 }
 
 function changedRoots(dir: string): string[] {
@@ -141,11 +147,7 @@ export class Change {
 	}
 
 	private save(): void {
-		replaceFile(
-			journalPath(this.root),
-			JSON.stringify(this.journal),
-			`${journalPath(this.root)}.next`,
-		);
+		saveJournal(this.root, this.journal);
 	}
 
 	private track(path: string): Entry {
@@ -234,10 +236,20 @@ export class Change {
 		return entry?.installed.at(-1) ?? null;
 	}
 
+	reinstall(env: NodeJS.ProcessEnv): void {
+		this.journal.installRoot = this.root;
+		this.save();
+		restoreInstall(this.root, env);
+	}
+
 	generate(run: () => void): void {
 		const { files } = readLedger(this.root);
-		for (const path of [OUTPUTS_FILE, ...Object.keys(files)]) {
-			this.track(join(this.root, path));
+		this.track(join(this.root, OUTPUTS_FILE));
+		for (const [path, owned] of Object.entries(files)) {
+			const file = join(this.root, path);
+			const entry = this.track(file);
+			const bytes = readBytes(file);
+			if (bytes !== null && owns(owned, bytes)) entry.installed.push(null);
 		}
 		this.journal.generated = true;
 		this.save();
@@ -281,14 +293,15 @@ function unfinished(
 	return [
 		...(left.length > 0
 			? [
-					`\`slotform ${label}\` is undone except for ${left.join(", ")}: ${left.length === 1 ? "it holds" : "they hold"} content it has no record of writing, so ${left.length === 1 ? "it stays" : "they stay"} as ${left.length === 1 ? "it is" : "they are"}. Run \`slotform recover --keep\` to keep ${left.length === 1 ? "that" : "those"}, or \`slotform recover --force\` to put the original${left.length === 1 ? "" : "s"} back over ${left.length === 1 ? "it" : "them"}.`,
+					`\`slotform ${label}\` left unrecognized edits or deletions untouched: ${left.join(", ")}. Run \`slotform recover --keep\` to keep those changes.`,
 				]
 			: []),
 		...(reinstall !== null
 			? [
-					`The files are back, but node_modules is not: ${reinstall} Fix that, then run \`slotform recover\` again.`,
+					`Dependency restoration failed: ${reinstall} Fix that, then run \`slotform recover\` again.`,
 				]
 			: []),
+		"Alternatively, `slotform recover --force` restores all originals for the pending change, discarding even edits previously kept.",
 	].join("\n");
 }
 
@@ -328,47 +341,62 @@ function restore(
 	resolution: Resolution,
 ): Restored {
 	const left: string[] = [];
+	const kept: string[] = [];
 	const ledger = join(root, OUTPUTS_FILE);
 	const generated = journal.generated ? readLedger(root).files : {};
-	const files = new Map(Object.entries(journal.files));
 	for (const path of Object.keys(generated)) {
 		const file = join(root, path);
-		if (!files.has(file)) files.set(file, { original: null, installed: [] });
+		journal.files[file] ??= { original: null, installed: [] };
 	}
-	files.delete(ledger);
 	if (journal.generated) clearStage(root);
 
 	const putBack = (path: string, original: string | null) => {
 		if (original === null) rmSync(path, { force: true });
 		else replaceFile(path, Buffer.from(original, "base64"), stagedPath(root));
 	};
-	for (const [path, entry] of files) {
+	for (const [path, entry] of Object.entries(journal.files)) {
+		if (path === ledger) continue;
 		const now = readBytes(path);
+		if (
+			resolution !== "restore" &&
+			entry.kept !== undefined &&
+			entry.kept === digestOf(now)
+		) {
+			kept.push(path);
+			continue;
+		}
 		const known =
-			now === null ||
-			isKnown(entry, now) ||
-			owns(generated[relative(root, path)], now);
-		if (!known && resolution !== "restore") {
+			entry.kept === undefined &&
+			(isKnown(entry, now) ||
+				(now !== null && owns(generated[relative(root, path)], now)));
+		if (!known && resolution === "report") {
 			left.push(relative(root, path) || path);
 			continue;
 		}
+		if (!known && resolution === "keep") {
+			entry.kept = digestOf(now);
+			kept.push(path);
+			continue;
+		}
 		putBack(path, entry.original);
+		delete entry.kept;
+		entry.installed = [];
 	}
+	saveJournal(root, journal);
 	const outputs = journal.files[ledger];
 	if (outputs) putBack(ledger, outputs.original);
 	for (const dir of journal.dirs) pruneEmpty(dir);
 
-	if (
-		journal.installRoot === null ||
-		(left.length > 0 && resolution === "report")
-	) {
+	if (kept.length > 0) {
+		log.info(
+			`Kept as they are: ${kept.map((path) => relative(root, path)).join(", ")}`,
+		);
+	}
+	if (journal.installRoot === null || left.length > 0) {
 		return { left, reinstall: null };
 	}
-	const { installRoot } = journal;
-	const lockfile = join(installRoot, LOCKFILE);
-	const frozen = left.length === 0 && existsSync(lockfile);
 	try {
-		pnpmInstall(installRoot, frozen ? ["--frozen-lockfile"] : [], env);
+		restoreInstall(journal.installRoot, env, kept);
 		return { left, reinstall: null };
 	} catch (error) {
 		return {
@@ -399,20 +427,13 @@ async function recoverRoot(
 				idle();
 			}
 		})();
-		if (resolution === "report" && (left.length > 0 || reinstall !== null)) {
+		if (left.length > 0 || reinstall !== null) {
 			throw new SlotformError(
 				unfinished(journal.label, left, reinstall),
 				"CHANGE_INCOMPLETE",
 			);
 		}
 		settle(root);
-		if (left.length > 0) log.info(`Kept as they are: ${left.join(", ")}`);
-		if (reinstall !== null) {
-			throw new SlotformError(
-				`The files are settled, but node_modules is not: ${reinstall} Run \`pnpm install\` once that is fixed.`,
-				"INSTALL_FAILED",
-			);
-		}
 		log.success(`Undid the interrupted \`slotform ${journal.label}\`.`);
 	} finally {
 		release();

@@ -7,6 +7,8 @@ import type { z } from "zod";
 import type { ChannelDef, ClientFrame, MessageSchemas } from "../ws/index.ts";
 import { AUTHORITY_LOST, serverFrameSchema } from "../ws/index.ts";
 
+import { socketKey } from "./key.ts";
+
 export const PAUSE_AFTER = 2000;
 
 export type WsStatus = "connecting" | "open" | "closed";
@@ -307,13 +309,12 @@ export function createWsClient(
 
 	const connection = read<Connection>(
 		{
-			queryKey: ["ws", url, "connection"],
-			queryFn: ({ client, signal }) =>
+			queryKey: [...socketKey(installation, url), "connection"],
+			queryFn: ({ client, signal, queryKey }) =>
 				new Promise<Connection>((settle) => {
-					const key = ["ws", url, "connection"];
 					let timer: ReturnType<typeof setTimeout> | undefined;
 					const write = (state: Connection["state"]) =>
-						client.setQueryData<Connection>(key, { state, answered });
+						client.setQueryData<Connection>(queryKey, { state, answered });
 					const watch = () => {
 						const status = current.get();
 						if (status === undefined) return;
@@ -323,7 +324,7 @@ export function createWsClient(
 							write("open");
 							return;
 						}
-						if (client.getQueryData<Connection>(key)?.state !== "lost") {
+						if (client.getQueryData<Connection>(queryKey)?.state !== "lost") {
 							write("connecting");
 						}
 						timer ??= setTimeout(() => write("lost"), PAUSE_AFTER);
@@ -334,7 +335,7 @@ export function createWsClient(
 					signal.addEventListener("abort", () => {
 						clearTimeout(timer);
 						unwatch();
-						settle(client.getQueryData<Connection>(key) as Connection);
+						settle(client.getQueryData<Connection>(queryKey) as Connection);
 					});
 				}),
 			staleTime: Number.POSITIVE_INFINITY,
@@ -356,9 +357,10 @@ export function createWsClient(
 				def: def as ChannelDef,
 				handlers: handlers as SubscriptionHandlers<MessageSchemas>,
 			};
+			const first = !channelsOf().has(def.name);
 			subscriptions.add(live);
 			if (socket && socket.readyState === OPEN) {
-				sendFrame({ t: "sub", ch: def.name });
+				if (first) sendFrame({ t: "sub", ch: def.name });
 				handlers.onStatus?.("open");
 			} else if (!socket && !reconnectTimer && !closed) {
 				connect();

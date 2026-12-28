@@ -133,9 +133,11 @@ Every public package carries one version, and a release publishes all of them or
 
 ### Release
 
-`pnpm release`, on `master` with a clean tree, is the whole release: it versions, proves the packages, publishes the proven files, verifies them on the registry, then tags and pushes. npm asks for the one-time password. The proof needs a PostgreSQL server: set `SLOTFORM_RELEASE_POSTGRES` to a URL whose role has `CREATEDB`. It stops at the first step it cannot settle and says why. Run it again to resume: it reads what the registry and origin hold.
+`pnpm release`, on `master` with a clean tree, is the whole release: it versions, proves the packages, publishes the proven files, verifies them on the registry, then tags and pushes. npm asks for the one-time password. The proof needs Chrome or Chromium on `PATH` or its executable in `CHROME_PATH`. It also needs a PostgreSQL server: set `SLOTFORM_RELEASE_POSTGRES` to a URL whose role has `CREATEDB`. It stops at the first step it cannot settle and says why. Run it again to resume: it reads what the registry and origin hold.
 
-`pnpm release:check` alone proves the packages in real consumers without publishing. It needs the same server and fails without one, unless `--skip-postgres` leaves that consumer out. `--only <consumers>` is for diagnosis and proves nothing.
+`pnpm release:check` rehearses a clean, committed revision in a disposable local clone. It installs from the frozen lockfile, applies pending changesets, builds and checks the candidate, then proves its tarballs in real consumers. With no pending changesets it checks the current version. It does not publish, tag, push or create a release record. Set the same PostgreSQL URL or pass `--skip-postgres` for incomplete coverage.
+
+Use `--only static,node` to diagnose selected consumers in the current checkout, even with uncommitted changes. `--no-build` diagnoses the current checkout using existing build output. Neither rehearses a release. Use `--out <directory>` for logs and tarballs in a new or empty directory and `--keep` to retain consumer dependencies.
 
 ### After publishing
 
