@@ -2,6 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import type { IconName } from "@slotform/ui-core/descriptors";
 import {
 	createContext,
+	Fragment,
 	type ReactNode,
 	use,
 	useEffect,
@@ -98,7 +99,7 @@ export interface ShellProps {
 	/** The app's name as a drawing, in the color of the text. */
 	brand: ReactNode;
 	places: readonly Place[];
-	group?: PlaceGroup;
+	groups?: readonly PlaceGroup[];
 	/** The places at the foot of the menu, such as the settings. */
 	foot: readonly Place[];
 	/** The key of the place that is on screen. */
@@ -143,7 +144,7 @@ function PlaceLine({
 function Navigation({
 	brand,
 	places,
-	group,
+	groups = [],
 	foot,
 	at,
 	dock,
@@ -158,14 +159,14 @@ function Navigation({
 				{brand}
 			</div>
 			<div className="mt-4 grid gap-0.5">{lines(places)}</div>
-			{group && (
-				<>
-					<p className="mt-7 mb-1 px-3 text-ink-3 text-small">{group.title}</p>
-					<div className="grid min-h-0 content-start gap-0.5 overflow-y-auto">
-						{lines(group.places)}
-					</div>
-				</>
-			)}
+			<div className="grid min-h-0 content-start gap-0.5 overflow-y-auto">
+				{groups.map(({ title, places }) => (
+					<Fragment key={title}>
+						<p className="mt-7 mb-1 px-3 text-ink-3 text-small">{title}</p>
+						{lines(places)}
+					</Fragment>
+				))}
+			</div>
 			<div className="mt-auto grid grid-cols-1 gap-2 pt-2">
 				{dock}
 				<div className="grid gap-0.5">{lines(foot)}</div>

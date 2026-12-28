@@ -55,8 +55,7 @@ const WHEN = {
 	beside: "hidden @min-[1120px]/app:inline-flex",
 };
 
-/** When a part of a pane shows: always, only where the menu is a drawer, only where one pane is on screen, or only where two stand side by side. */
-export type When = keyof typeof WHEN;
+type When = keyof typeof WHEN;
 
 /** The way back at the start of a pane's bar. */
 export interface Back {
@@ -65,7 +64,6 @@ export interface Back {
 	to?: string;
 	/** Going back closes this pane, so a cross stands there where another pane is beside it. */
 	closes?: boolean;
-	when?: When;
 }
 
 /** What removes the thing of the pane. It stands last in the menu, and is confirmed at the foot of the pane. */
@@ -109,7 +107,8 @@ export interface PaneProps {
 	/** One line under the title, such as the filter in use. */
 	tools?: ReactNode;
 	foot?: ReactNode;
-	footWhen?: When;
+	/** What the shell docks, such as a player, stands over this foot on a small window. Without it the foot takes its place. */
+	docked?: boolean;
 	/** Something that floats over the end of the content. */
 	over?: ReactNode;
 	/** The content takes the full width, such as a canvas. */
@@ -139,14 +138,14 @@ function Exit({
 	);
 }
 
-function WayBack({ onBack, to, closes = false, when = "always" }: Back) {
+function WayBack({ onBack, to, closes = false }: Back) {
 	if (!to)
 		return (
 			<>
 				<Exit
 					icon="ArrowLeft"
 					label="Back"
-					when={closes ? "single" : when}
+					when={closes ? "single" : "always"}
 					onAct={onBack}
 				/>
 				{closes && <Exit icon="X" label="Close" when="beside" onAct={onBack} />}
@@ -156,7 +155,7 @@ function WayBack({ onBack, to, closes = false, when = "always" }: Back) {
 		<Press
 			act={{ label: `Back to ${to}`, onAct: onBack }}
 			named
-			className={`-mx-3 flex h-11 min-w-0 items-center gap-2 rounded-xl px-3 font-semibold transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:-mx-2.25 @min-[900px]/app:h-9 @min-[900px]/app:px-2.25 ${WHEN[when]}`}
+			className="-mx-3 flex h-11 min-w-0 items-center gap-2 rounded-xl px-3 font-semibold transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:-mx-2.25 @min-[900px]/app:h-9 @min-[900px]/app:px-2.25"
 		>
 			<Icon name="ArrowLeft" />
 			<span className="truncate">{to}</span>
@@ -353,7 +352,7 @@ function useFocusBack(from: string | undefined) {
 export function Pane({
 	removal,
 	foot,
-	footWhen = "always",
+	docked = false,
 	over,
 	scroller,
 	onScroll,
@@ -361,8 +360,8 @@ export function Pane({
 	...head
 }: PaneProps) {
 	const { name, title, search, wide, place, more = [] } = head;
-	const docked = use(PlaceDock);
-	const dock = place && (!foot || footWhen === "single") ? docked : undefined;
+	const docking = use(PlaceDock);
+	const dock = place && (!foot || docked) ? docking : undefined;
 	const ask = use(PaneAsk);
 	const end = use(PaneEnd);
 	const open = ask?.open ?? false;
@@ -387,7 +386,6 @@ export function Pane({
 				</>
 			)
 		);
-	const when = foot ? footWhen : "drawer";
 	return (
 		<section
 			ref={pane}
@@ -429,7 +427,7 @@ export function Pane({
 			</div>
 			{(under || open) && (
 				<footer
-					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${open || removing ? "" : WHEN[when]}`}
+					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${open || removing || foot ? "" : WHEN.drawer}`}
 				>
 					{over}
 					<div
@@ -447,7 +445,7 @@ export interface CanvasPaneProps
 	extends Omit<
 		PaneProps,
 		| "removal"
-		| "footWhen"
+		| "docked"
 		| "over"
 		| "wide"
 		| "scroller"

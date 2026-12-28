@@ -29,13 +29,26 @@ function Frame({ dock, children }: { dock?: ReactNode; children?: ReactNode }) {
 				{ key: "home", label: "Home", icon: "House", href: "/", waiting: 5 },
 				{ key: "library", label: "Library", icon: "Library", href: "/library" },
 			]}
-			group={{
-				title: "Domains",
-				places: [
-					{ key: "mail", label: "Mail", icon: "Mail", href: "/mail" },
-					{ key: "code", label: "Code", icon: "CodeXml", href: "/code" },
-				],
-			}}
+			groups={[
+				{
+					title: "Domains",
+					places: [
+						{ key: "mail", label: "Mail", icon: "Mail", href: "/mail" },
+						{ key: "code", label: "Code", icon: "CodeXml", href: "/code" },
+					],
+				},
+				{
+					title: "Views",
+					places: [
+						{
+							key: "unread",
+							label: "Unread from work",
+							icon: "Mail",
+							href: "/unread",
+						},
+					],
+				},
+			]}
 			foot={[
 				{
 					key: "settings",
