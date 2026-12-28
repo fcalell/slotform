@@ -66,7 +66,7 @@ export function ScreenPage({
 	}, []);
 	return (
 		<div inert className="flex h-full flex-col">
-			<header className="flex items-baseline justify-between gap-8">
+			<header className="relative z-10 flex items-baseline justify-between gap-8 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-9 after:bg-linear-to-b after:from-page">
 				<h1 className="truncate font-semibold text-title">{title}</h1>
 				<span className="shrink-0 text-ink-2 text-lead tabular-nums">
 					{clock}
