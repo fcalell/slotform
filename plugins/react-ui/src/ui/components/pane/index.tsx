@@ -85,7 +85,8 @@ export interface PaneProps {
 	/** What the pane is, for a screen reader. A title says it by itself. */
 	name?: string;
 	title?: string;
-	subtitle?: string;
+	/** A line under the title. A `TextLink` may stand in it. */
+	subtitle?: ReactNode;
 	/** A `Tag` after the title. */
 	tag?: ReactNode;
 	/** The person can write a new name in the title. The new name shows while a promise that it returns is open, and goes back if it fails. */

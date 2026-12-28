@@ -7,9 +7,7 @@ import { TextButton } from "../button/index.tsx";
 import { Cited, CitedContext } from "../cite/index.tsx";
 import { Tick } from "../row/index.tsx";
 import { Table } from "../table/index.tsx";
-
-const LINK =
-	"font-semibold underline decoration-ink-3 underline-offset-3 hover:decoration-ink";
+import { LINK } from "../text-link/look.ts";
 
 function CodeBlock({ name, code }: { name: string; code: string }) {
 	const [copied, copy] = useCopy();

@@ -20,6 +20,7 @@ import { Search } from "@slotform/react-ui/components/search";
 import { Segments } from "@slotform/react-ui/components/segments";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import { Tag } from "@slotform/react-ui/components/tag";
+import { TextLink } from "@slotform/react-ui/components/text-link";
 import { type ReactNode, useState } from "react";
 import { refuse, Sheet } from "./sheet.tsx";
 
@@ -137,6 +138,24 @@ function Listed() {
 }
 
 export const Usual = () => <Frame left={<Listed />} right={<Renamed />} />;
+
+export const LinkInTheSubtitle = () => (
+	<Frame
+		left={
+			<Pane
+				title="The last crossing"
+				subtitle={
+					<>
+						<TextLink label="Tidewater" href="/" />, season 2, episode 3, 52
+						min.
+					</>
+				}
+			>
+				{CONTENT}
+			</Pane>
+		}
+	/>
+);
 
 export const Opened = () => <Frame left={<Renamed />} right={<Listed />} />;
 
