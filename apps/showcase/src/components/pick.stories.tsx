@@ -137,7 +137,7 @@ export const From = () => {
 	return (
 		<Sheet>
 			<Group title="Files">
-				<div className="flex h-96 justify-end">
+				<div className="flex h-96 items-start justify-end">
 					<PickFrom
 						icon="Paperclip"
 						label="Attach"
