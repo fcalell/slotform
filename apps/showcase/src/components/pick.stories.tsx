@@ -1,11 +1,11 @@
-import { IconButton } from "@slotform/react-ui/components/button";
+import { ButtonIcon } from "@slotform/react-ui/components/button";
 import {
-	ManyRow,
 	Pick,
 	PickFrom,
 	PickMore,
 	PickOne,
-	PickRow,
+	SelectRow,
+	SelectRowMulti,
 	turned,
 } from "@slotform/react-ui/components/pick";
 import { ControlRow, Group } from "@slotform/react-ui/components/row";
@@ -60,7 +60,7 @@ export const Rows = () => {
 	return (
 		<Sheet>
 			<Group title="In a row">
-				<PickRow
+				<SelectRow
 					icon="Clock"
 					title="Kept for"
 					line="Anything older is deleted."
@@ -69,7 +69,7 @@ export const Rows = () => {
 					value={keep}
 					onChange={setKeep}
 				/>
-				<ManyRow
+				<SelectRowMulti
 					icon="Eye"
 					title="Shows"
 					options={[
@@ -97,7 +97,7 @@ export const Adding = () => {
 				{ROOMS.filter(({ id }) => rooms.includes(id)).map(
 					({ id, title, icon }) => (
 						<ControlRow key={id} icon={icon} title={title}>
-							<IconButton
+							<ButtonIcon
 								icon="X"
 								label={`Remove ${title}`}
 								onAct={() => setRooms(rooms.filter((one) => one !== id))}

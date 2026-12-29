@@ -1,8 +1,8 @@
-import { Toast } from "@base-ui/react/toast";
 import type { Offered } from "@slotform/ui-core/acts";
 import type { LinkAct } from "@slotform/ui-core/descriptors";
-import { TOAST_MS, type Tone } from "@slotform/ui-core/tokens";
+import type { Tone } from "@slotform/ui-core/tokens";
 import type { Act } from "./act.ts";
+import { close, notices, post } from "./notices.ts";
 import { toastsOut } from "./toasts-out.ts";
 
 export interface ToastOptions {
@@ -25,24 +25,15 @@ export interface ToastData extends ToastOptions {
 	sentence: string;
 }
 
-export const toasts = Toast.createToastManager<ToastData>();
-
 /** Queues a toast: `sentence` is what happened (a sentence; wraps). */
 export function toast(sentence: string, options: ToastOptions = {}): void {
 	const out = toastsOut();
 	if (out) out(sentence);
-	else
-		toasts.add({
-			id: options.id,
-			description: sentence,
-			data: { sentence, ...options },
-			onRemove: options.onGone,
-			priority: options.tone === "failed" ? "high" : "low",
-			timeout: options.stays || options.tone === "failed" ? 0 : TOAST_MS,
-		});
+	else post({ ...options, sentence });
 }
 
 /** Takes down the toast standing under this id, if one stands. */
 export function dismiss(id: string): void {
-	toasts.close(id);
+	const entry = notices.get().find((one) => one.data.id === id);
+	if (entry) close(entry);
 }

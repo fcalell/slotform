@@ -101,6 +101,10 @@
 			"types": "./dist/react/acts.d.ts",
 			"default": "./dist/react/acts.js"
 		},
+		"./react/form": {
+			"types": "./dist/react/form.d.ts",
+			"default": "./dist/react/form.js"
+		},
 		"./react/task": {
 			"types": "./dist/react/task.d.ts",
 			"default": "./dist/react/task.js"
@@ -141,6 +145,7 @@
 		"icon-name": "node scripts/icon-name.ts"
 	},
 	"dependencies": {
+		"@tanstack/react-form": "1.33.6",
 		"diff": "^9.0.0",
 		"entities": "^9.0.0",
 		"lean-qr": "2.7.4"

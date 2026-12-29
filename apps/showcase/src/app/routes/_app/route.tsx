@@ -7,6 +7,7 @@ import {
 	Navigate,
 	Outlet,
 	useLocation,
+	useRouter,
 } from "@tanstack/react-router";
 import { Mark } from "../../components/mark.tsx";
 import { api } from "../../lib/api.ts";
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/_app")({
 const SESSION = api.auth.session.query();
 
 function App() {
+	const router = useRouter();
 	const { status, data, refreshing } = useQuery(SESSION);
 	const refresh = useRefresh();
 	const at = useLocation({ select: ({ pathname }) => pathname.split("/")[1] });
@@ -38,12 +40,17 @@ function App() {
 		<Shell
 			brand={<Mark />}
 			places={[
-				{ key: "home", label: "Home", icon: "House", href: "/home" },
+				{
+					key: "home",
+					label: "Home",
+					icon: "House",
+					href: router.buildLocation({ to: "/home" }).href,
+				},
 				{
 					key: "projects",
 					label: "Projects",
 					icon: "Folder",
-					href: "/projects",
+					href: router.buildLocation({ to: "/projects" }).href,
 				},
 			]}
 			foot={[]}

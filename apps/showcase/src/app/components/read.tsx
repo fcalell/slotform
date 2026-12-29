@@ -1,8 +1,8 @@
 import { useQuery, useRefresh } from "@slotform/query/tanstack-query";
 import {
 	Loading,
+	LoadingRows,
 	RowFailed,
-	RowsLoading,
 } from "@slotform/react-ui/components/loading";
 import type { Selection } from "@slotform/ui-core/read";
 import type { ReactNode } from "react";
@@ -25,7 +25,7 @@ export function Read<T>({
 		);
 	return (
 		<Loading>
-			<RowsLoading rows={4} />
+			<LoadingRows rows={4} />
 		</Loading>
 	);
 }

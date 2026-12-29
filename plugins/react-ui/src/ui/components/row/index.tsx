@@ -1,46 +1,25 @@
+import { Checkbox } from "@ui-sdk/react/checkbox";
 import {
-	Fragment,
-	type MouseEventHandler,
-	type ReactNode,
-	type Ref,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
-import { useChoice } from "../../lib/choice.ts";
-import { follow } from "../../lib/navigate.ts";
-import { Acts } from "../button/index.tsx";
+	Collapsible,
+	CollapsiblePanel,
+	CollapsibleTrigger,
+	createCollapsibleController,
+} from "@ui-sdk/react/collapsible";
+import { Radio, RadioGroup as Radios } from "@ui-sdk/react/radio";
+import { type ReactNode, type Ref, useId, useState } from "react";
+import { useHeld } from "../../lib/act.ts";
+import { Follow } from "../../lib/navigate.ts";
+import { ActionsInline } from "../button/index.tsx";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
 
-const LINE =
-	"-mx-3 flex w-[calc(100%+1.5rem)] gap-3 rounded-xl px-3 text-left text-body transition-colors";
+import { Body, LINE, ROW, Slot, TELLS, WEIGHTS } from "./body.tsx";
 
-const WEIGHTS = {
-	strong: "font-semibold text-ink",
-	plain: "text-ink",
-	quiet: "text-ink-2",
-};
-
-const TELLS = {
-	pressing: "font-semibold text-stone-ink",
-	good: "text-done-ink",
-	bad: "font-semibold text-failed-ink",
-};
-
+export { Slot };
 /** How much a row says: something to do now, a thing to open, or something that can wait. */
 export type Weight = keyof typeof WEIGHTS;
 
 /** What a fact means: it presses, it went well, or it went wrong. */
 export type Tell = keyof typeof TELLS;
-
-/** The place of an icon at the start of a line, as wide in every row. */
-export function Slot({ children }: { children: ReactNode }) {
-	return (
-		<span className="relative top-px flex h-6 w-4.5 shrink-0 items-center justify-center text-ink-2">
-			{children}
-		</span>
-	);
-}
 
 /** Rows under one quiet title. Without a title it is the first group of a page. */
 export function Group({
@@ -81,36 +60,6 @@ export interface Place {
 /** Says which parts of a text a search found, in their order and apart from each other. */
 export type Places = (text: string) => readonly Place[];
 
-const lettersOf =
-	(find: string): Places =>
-	(text) => {
-		const at =
-			find === "" ? -1 : text.toLowerCase().indexOf(find.toLowerCase());
-		return at === -1 ? [] : [{ at, length: find.length }];
-	};
-
-function Marked({ text, find }: { text: string; find: string | Places }) {
-	const places = (typeof find === "string" ? lettersOf(find) : find)(text);
-	const last = places.at(-1);
-	if (!last) return text;
-	return (
-		<>
-			{places.map(({ at, length }, index) => {
-				const before = places[index - 1];
-				return (
-					<Fragment key={at}>
-						{text.slice(before ? before.at + before.length : 0, at)}
-						<mark className="bg-transparent font-semibold text-ink">
-							{text.slice(at, at + length)}
-						</mark>
-					</Fragment>
-				);
-			})}
-			{text.slice(last.at + last.length)}
-		</>
-	);
-}
-
 export interface RowProps {
 	icon: Leading;
 	title: string;
@@ -138,44 +87,51 @@ export interface RowProps {
 	onOpen?: () => void;
 }
 
-function Around({
+/** One thing in a list: an icon, a title and one fact. */
+export function Row({
 	href,
 	onOpen,
 	current,
 	chosen,
 	expanded,
-	className,
-	children,
-}: Pick<RowProps, "href" | "onOpen" | "current" | "chosen" | "expanded"> & {
-	className: string;
-	children: ReactNode;
-}) {
+	next,
+	...row
+}: RowProps) {
+	const body = (
+		<Body
+			{...row}
+			end={
+				next && (
+					<span className="-mr-1.5">
+						<Icon name="ChevronRight" line="strong" />
+					</span>
+				)
+			}
+		/>
+	);
 	if (href === undefined && onOpen === undefined)
 		return (
 			<div
 				aria-current={current ? "true" : undefined}
-				className={`${className} ${current === true ? "bg-surface" : ""}`}
+				className={`${ROW} ${current ? "bg-surface" : ""}`}
 			>
-				{children}
+				{body}
 			</div>
 		);
-	const look = `${className} ${current || chosen ? "bg-surface" : "hover:bg-surface"}`;
-	if (href !== undefined) {
-		const go: MouseEventHandler<HTMLAnchorElement> = (event) => {
-			onOpen?.();
-			follow(event);
-		};
+	const look = `${ROW} ${current || chosen ? "bg-surface" : "hover:bg-surface"}`;
+	if (href !== undefined)
 		return (
-			<a
-				href={href}
-				aria-current={current ? "true" : undefined}
-				onClick={go}
-				className={look}
-			>
-				{children}
-			</a>
+			<Follow>
+				<a
+					href={href}
+					onClick={onOpen}
+					aria-current={current ? "true" : undefined}
+					className={look}
+				>
+					{body}
+				</a>
+			</Follow>
 		);
-	}
 	return (
 		<button
 			type="button"
@@ -185,71 +141,8 @@ function Around({
 			aria-expanded={expanded}
 			className={look}
 		>
-			{children}
+			{body}
 		</button>
-	);
-}
-
-function Body({
-	icon,
-	title,
-	tag,
-	line,
-	find = "",
-	fact,
-	weight = "plain",
-	tell,
-	end,
-}: Omit<RowProps, "next"> & { end?: ReactNode }) {
-	return (
-		<>
-			<Slot>{leadingOf(icon)}</Slot>
-			<span className="flex min-w-0 flex-1 items-start gap-3">
-				<span className="min-w-0 flex-1">
-					<span className="flex items-center gap-2">
-						<span className={`truncate ${WEIGHTS[weight]}`}>
-							<Marked text={title} find={find} />
-						</span>
-						{tag}
-					</span>
-					{line && (
-						<span className="wrap-anywhere line-clamp-2 text-pretty text-ink-2 text-small">
-							<Marked text={line} find={find} />
-						</span>
-					)}
-				</span>
-				<span
-					className={`relative top-px flex h-6 max-w-3/5 shrink-0 items-center gap-1 text-small tabular-nums ${tell ? TELLS[tell] : "text-ink-2"}`}
-				>
-					{typeof fact === "string" ? (
-						<span className="min-w-0 truncate">{fact}</span>
-					) : (
-						fact
-					)}
-					{end}
-				</span>
-			</span>
-		</>
-	);
-}
-
-const ROW = `${LINE} min-h-11 items-start py-2.5 @min-[900px]/app:min-h-10 @min-[900px]/app:py-2`;
-
-/** One thing in a list: an icon, a title and one fact. */
-export function Row({ next, ...row }: RowProps) {
-	return (
-		<Around {...row} className={ROW}>
-			<Body
-				{...row}
-				end={
-					next && (
-						<span className="-mr-1.5">
-							<Icon name="ChevronRight" line="strong" />
-						</span>
-					)
-				}
-			/>
-		</Around>
 	);
 }
 
@@ -325,6 +218,10 @@ export function ControlRow({
 	);
 }
 
+function revealFold(inside: HTMLDivElement | null) {
+	inside?.scrollIntoView({ block: "nearest" });
+}
+
 /** A row that opens in its place and shows more. */
 export function Fold({
 	opened = false,
@@ -338,41 +235,43 @@ export function Fold({
 	acts?: ReactNode;
 	children: ReactNode | ((close: () => void) => ReactNode);
 }) {
-	const [open, setOpen] = useState(opened);
-	const inside = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (open) inside.current?.scrollIntoView({ block: "nearest" });
-	}, [open]);
+	const [controller] = useState(createCollapsibleController);
 	return (
-		<div>
-			<Around className={ROW} expanded={open} onOpen={() => setOpen(!open)}>
-				<Body
-					{...row}
-					end={
-						<span
-							className={`-mr-1 transition-transform ${open ? "rotate-180" : ""}`}
-						>
-							<Icon name="ChevronDown" size="small" line="strong" />
-						</span>
-					}
-				/>
-			</Around>
-			{open && (
-				<div
-					ref={inside}
-					className="enter scroll-my-8 pt-1 pb-3 pl-7.5 text-ink-2 text-small"
-				>
-					{typeof children === "function"
-						? children(() => setOpen(false))
-						: children}
-					{acts && (
-						<div className="mt-3">
-							<Acts>{acts}</Acts>
-						</div>
+		<Collapsible defaultOpen={opened} controller={controller}>
+			{({ open }) => (
+				<>
+					<CollapsibleTrigger className={`${ROW} hover:bg-surface`}>
+						<Body
+							{...row}
+							end={
+								<span
+									className={`-mr-1 transition-transform ${open ? "rotate-180" : ""}`}
+								>
+									<Icon name="ChevronDown" size="small" line="strong" />
+								</span>
+							}
+						/>
+					</CollapsibleTrigger>
+					{open && (
+						<CollapsiblePanel>
+							<div
+								ref={revealFold}
+								className="enter scroll-my-8 pt-1 pb-3 pl-7.5 text-ink-2 text-small"
+							>
+								{typeof children === "function"
+									? children(() => controller.close())
+									: children}
+								{acts && (
+									<div className="mt-3">
+										<ActionsInline>{acts}</ActionsInline>
+									</div>
+								)}
+							</div>
+						</CollapsiblePanel>
 					)}
-				</div>
+				</>
 			)}
-		</div>
+		</Collapsible>
 	);
 }
 
@@ -387,62 +286,122 @@ export function Lines({ lines }: { lines: readonly string[] }) {
 	);
 }
 
-/** One option of a set, of which the person chooses one or several. */
+type RadioProps = {
+	type: "radio";
+	value: string;
+};
+
+/** One selection across all its Choice rows, even in different sections. */
+export function RadioGroup<Value extends string>({
+	label,
+	value,
+	onChange,
+	children,
+}: {
+	/** The accessible name of the set. */
+	label: string;
+	/** The selected value, or undefined when nothing is selected. */
+	value: Value | undefined;
+	/** The new selection shows until its save settles. Pass undefined for read-only review. */
+	onChange: ((value: Value) => unknown) | undefined;
+	/** Spread getRadioProps(value) onto each Choice. */
+	children: (getRadioProps: (value: Value) => RadioProps) => ReactNode;
+}) {
+	const name = useId();
+	const [now, hold] = useHeld(value);
+	const getRadioProps = (value: Value): RadioProps => ({
+		type: "radio",
+		value,
+	});
+	return (
+		<Radios<Value>
+			aria-label={label}
+			name={name}
+			value={now ?? null}
+			readOnly={!onChange}
+			onValueChange={(next, { reason }) => {
+				if (reason !== "item-press" && reason !== "list-navigation") return;
+				if (onChange && next !== null) hold(next, () => onChange(next));
+			}}
+			className="grid grid-cols-1 has-[>section]:gap-[inherit]"
+		>
+			{children(getRadioProps)}
+		</Radios>
+	);
+}
+
+type CheckboxProps = {
+	/** A checkbox is independent of every other row. */
+	type: "checkbox";
+	/** Whether the box is checked. */
+	checked: boolean;
+	/** The new state shows until its save settles. Pass undefined for read-only review. */
+	onChange: ((checked: boolean) => unknown) | undefined;
+};
+
+const CHOICE = `${LINE} group/choice py-2.5 hover:bg-surface aria-checked:bg-surface @min-[900px]/app:py-2`;
+
+function CheckboxChoice({
+	checked,
+	onChange,
+	children,
+}: CheckboxProps & { children: ReactNode }) {
+	const [now, hold] = useHeld(checked);
+	return (
+		<Checkbox
+			checked={now}
+			readOnly={!onChange}
+			onCheckedChange={(next, { reason }) => {
+				if (reason === "press" && onChange && typeof next === "boolean")
+					hold(next, () => onChange(next));
+			}}
+			className={CHOICE}
+		>
+			<Slot>
+				<Tick on={now} />
+			</Slot>
+			{children}
+		</Checkbox>
+	);
+}
+
+/** A radio bound by RadioGroup, or an independent checkbox. */
 export function Choice({
-	name,
 	title,
 	detail,
-	value,
+	fact,
 	weight = "strong",
-	chosen,
-	several,
-	onChoose,
-}: {
-	/** The same for every option of the set. */
-	name: string;
+	...control
+}: (RadioProps | CheckboxProps) & {
+	/** The visible name of the option. */
 	title: string;
+	/** A line below the name. */
 	detail?: string;
-	value?: ReactNode;
+	/** A fact at the end of the name's line. */
+	fact?: ReactNode;
+	/** The emphasis of the name. */
 	weight?: Weight;
-	chosen: boolean;
-	/** More than one option of the set may be chosen. */
-	several?: boolean;
-	/** The option shows as chosen while a promise that it returns is open, and goes back if it fails. */
-	onChoose: () => unknown;
 }) {
-	const [now, choose] = useChoice(name, chosen, several ?? false);
-	return (
-		<label
-			className={`${LINE} @min-[900px]/app:py-2 cursor-pointer py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-stone ${now ? "bg-surface" : "hover:bg-surface"}`}
-		>
-			<input
-				type={several ? "checkbox" : "radio"}
-				name={name}
-				checked={now}
-				onChange={() => choose(onChoose)}
-				className="sr-only"
-			/>
-			<Slot>
-				{several ? (
-					<Tick on={now} />
-				) : (
-					<span
-						className={`size-4.5 rounded-full ${now ? "border-[5.5px] border-act" : "border-[1.5px] border-ink-3"}`}
-					/>
-				)}
-			</Slot>
-			<span className="min-w-0 flex-1">
-				<span className="flex items-baseline gap-3">
-					<span className={`min-w-0 flex-1 truncate ${WEIGHTS[weight]}`}>
-						{title}
-					</span>
-					<span className="shrink-0 text-ink tabular-nums">{value}</span>
+	const words = (
+		<span className="min-w-0 flex-1">
+			<span className="flex items-baseline gap-3">
+				<span className={`min-w-0 flex-1 truncate ${WEIGHTS[weight]}`}>
+					{title}
 				</span>
-				{detail && (
-					<span className="block text-ink-2 text-small">{detail}</span>
-				)}
+				<span className="shrink-0 text-ink tabular-nums">{fact}</span>
 			</span>
-		</label>
+			{detail && <span className="block text-ink-2 text-small">{detail}</span>}
+		</span>
+	);
+	if (control.type === "checkbox")
+		return <CheckboxChoice {...control}>{words}</CheckboxChoice>;
+	return (
+		<Radio value={control.value} className={CHOICE}>
+			<Slot>
+				<span className="size-4.5 rounded-full border-[1.5px] border-ink-3 group-aria-checked/choice:border-[5.5px] group-aria-checked/choice:border-act" />
+			</Slot>
+			{words}
+		</Radio>
 	);
 }
 
@@ -494,7 +453,7 @@ export function Note({
 				{children}
 				{acts && (
 					<div className="mt-3">
-						<Acts>{acts}</Acts>
+						<ActionsInline>{acts}</ActionsInline>
 					</div>
 				)}
 			</div>

@@ -1,9 +1,9 @@
 import { Actions, Button } from "@slotform/react-ui/components/button";
 import {
 	ChosenLine,
-	ColumnsPick,
 	Grid,
 	type GridColumn,
+	GridColumnPicker,
 	useGrid,
 } from "@slotform/react-ui/components/grid";
 import { Pane } from "@slotform/react-ui/components/pane";
@@ -122,7 +122,7 @@ function Bills({
 						}}
 					/>
 				}
-				filter={<ColumnsPick grid={grid} />}
+				filter={<GridColumnPicker grid={grid} />}
 				foot={
 					chosen.length > 0 && (
 						<>

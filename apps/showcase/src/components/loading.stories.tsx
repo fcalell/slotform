@@ -1,9 +1,9 @@
 import {
 	Loading,
+	LoadingRows,
+	LoadingTalk,
+	LoadingText,
 	RowFailed,
-	RowsLoading,
-	TalkLoading,
-	TextLoading,
 } from "@slotform/react-ui/components/loading";
 import { Group } from "@slotform/react-ui/components/row";
 import { refuse, Sheet, wait } from "./sheet.tsx";
@@ -16,16 +16,16 @@ export default {
 export const Usual = () => (
 	<Sheet>
 		<Loading>
-			<TextLoading />
-			<RowsLoading rows={2} />
-			<RowsLoading title="Steps" rows={6} />
+			<LoadingText />
+			<LoadingRows rows={2} />
+			<LoadingRows title="Steps" rows={6} />
 		</Loading>
 	</Sheet>
 );
 
 export const Conversation = () => (
 	<Sheet>
-		<TalkLoading />
+		<LoadingTalk />
 	</Sheet>
 );
 

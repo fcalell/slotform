@@ -1,7 +1,8 @@
+import { isComposing } from "@ui-sdk/core";
 import { Component, type ReactNode, Suspense, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { glyphCame } from "./glyphs/asked.ts";
-import { PortalContainer } from "./portal.ts";
+import { Measure, type Panel, PortalContainer } from "./portal.ts";
 import {
 	type Face,
 	openLine,
@@ -11,7 +12,6 @@ import {
 } from "./sealed-line.ts";
 import { sendToasts } from "./toasts-out.ts";
 
-const OVER = "[role=menu],[role=listbox],[role=dialog],[role=alertdialog]";
 const ROOM = 16;
 
 const hex = (byte: number) => byte.toString(16).padStart(2, "0");
@@ -39,35 +39,75 @@ clip.append(app);
 
 let height = -1;
 
-function below(over: Element): number {
-	const { bottom, height } = over.getBoundingClientRect();
-	if (!over.closest("[data-base-ui-portal]")) return bottom + ROOM;
-	const opener = page.querySelector("[data-popup-open]");
-	const from = opener?.getBoundingClientRect().bottom ?? ROOM;
-	return from + height + ROOM;
+const panels = new Map<HTMLElement, Panel>();
+let frame: number | undefined;
+
+function topOf(element: HTMLElement): number {
+	const panel = panels.get(element);
+	const rect =
+		panel?.anchor?.() ?? panel?.trigger.current?.getBoundingClientRect();
+	if (!rect) return ROOM;
+	const parent = panel?.parent?.current;
+	const origin = parent
+		? topOf(parent) - parent.getBoundingClientRect().top
+		: window.scrollY;
+	return origin + rect.y + rect.height + ROOM;
 }
 
 function measure(): void {
-	const over = [...page.querySelectorAll(OVER)].map(below);
-	const next = Math.ceil(Math.max(inside.offsetHeight, ...over));
+	frame = undefined;
+	let bottom = inside.offsetHeight;
+	for (const el of panels.keys()) {
+		if (!el.isConnected || !el.getClientRects().length) continue;
+		bottom = Math.max(bottom, topOf(el) + el.offsetHeight + ROOM);
+	}
+	const next = Math.ceil(bottom);
 	if (next === height) return;
 	height = next;
 	tell({ height });
 }
 
+function schedule() {
+	frame ??= requestAnimationFrame(measure);
+}
+
+function observe(el: HTMLElement, panel: Panel) {
+	panels.set(el, panel);
+	const sizes = new ResizeObserver(schedule);
+	sizes.observe(el);
+	const trigger = panel.trigger.current;
+	if (trigger) sizes.observe(trigger);
+	schedule();
+	return () => {
+		sizes.disconnect();
+		panels.delete(el);
+		schedule();
+	};
+}
+
 function Drawn({ children }: { children: ReactNode }) {
 	useLayoutEffect(() => {
 		measure();
-		const sizes = new ResizeObserver(measure);
+		const sizes = new ResizeObserver(schedule);
 		sizes.observe(inside);
-		const changes = new MutationObserver(measure);
-		changes.observe(page, { childList: true, subtree: true });
+		const changes = new MutationObserver(schedule);
+		changes.observe(page, {
+			childList: true,
+			subtree: true,
+			characterData: true,
+		});
+		window.addEventListener("scroll", schedule, true);
+		document.addEventListener("selectionchange", schedule);
 		return () => {
 			sizes.disconnect();
 			changes.disconnect();
+			window.removeEventListener("scroll", schedule, true);
+			document.removeEventListener("selectionchange", schedule);
+			if (frame !== undefined) cancelAnimationFrame(frame);
+			frame = undefined;
 		};
 	}, []);
-	return children;
+	return <Measure value={observe}>{children}</Measure>;
 }
 
 const failed = () => tell({ failed: true });
@@ -110,8 +150,13 @@ export function seal(
 	addEventListener("error", ({ error }) => {
 		if (error && height < 0) failed();
 	});
-	addEventListener("keydown", ({ key, defaultPrevented }) => {
-		if (key === "Escape" && !defaultPrevented) tell({ leaves: true });
+	addEventListener("keydown", (event) => {
+		if (
+			event.key === "Escape" &&
+			!event.defaultPrevented &&
+			!isComposing(event)
+		)
+			tell({ leaves: true });
 	});
 	const heard = (told: Told): void => {
 		if ("look" in told) wear(told.look);

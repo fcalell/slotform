@@ -111,6 +111,7 @@ export function screensPlugin(options: ScreensPluginOptions): Plugin {
 		config: (config) => ({
 			optimizeDeps: {
 				include: [
+					...options.entryImports,
 					...options.routerBindings.map((binding) => binding.source),
 					...options.handlerModules,
 					...options.fixtureModules,

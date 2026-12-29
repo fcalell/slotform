@@ -1,6 +1,6 @@
 import type { Peaks } from "./descriptors.ts";
 
-const SEEK = { step: 5, fine: 1, page: 30 } as const;
+const SEEK = { arrow: 1, shiftArrow: 5, page: 30 } as const;
 
 interface Columns {
 	low: Float32Array;
@@ -41,7 +41,7 @@ export function seekKey(
 	at: number,
 	duration: number,
 ): number | undefined {
-	const step = shift ? SEEK.fine : SEEK.step;
+	const step = shift ? SEEK.shiftArrow : SEEK.arrow;
 	switch (key) {
 		case "ArrowLeft":
 		case "ArrowDown":

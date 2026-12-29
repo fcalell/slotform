@@ -3,17 +3,26 @@ import type {
 	LinkAct,
 	PickedFile,
 } from "@slotform/ui-core/descriptors";
+import { isComposing, matchesShortcut } from "@ui-sdk/core";
+import {
+	FileInput,
+	FileInputDropzone,
+	FileInputTrigger,
+} from "@ui-sdk/react/file-input";
 import {
 	type KeyboardEvent,
 	type ReactNode,
+	useCallback,
 	useEffect,
+	useEffectEvent,
 	useLayoutEffect,
 	useRef,
 } from "react";
 import { type Act, useOneAct } from "../../lib/act.ts";
-import { attachedFrom } from "../../lib/picked.ts";
+import { takeFiles } from "../../lib/drop.ts";
 import { toast } from "../../lib/toast.ts";
-import { IconButton, TextButton } from "../button/index.tsx";
+import { ButtonIcon, ButtonText } from "../button/index.tsx";
+import { iconButton } from "../button/press.tsx";
 import { type FileItem, FileLine } from "../files/index.tsx";
 import { Icon } from "../icon/index.tsx";
 
@@ -26,7 +35,7 @@ export interface TextPlace {
 }
 
 /** One line over the message field, such as whom the message goes to. */
-export function Strip({
+export function ComposerStrip({
 	icon,
 	act,
 	onRemove,
@@ -44,11 +53,11 @@ export function Strip({
 			<span className="min-w-0 flex-1 text-pretty py-1.5">{children}</span>
 			{act && (
 				<span className="mr-3">
-					<TextButton {...act} />
+					<ButtonText {...act} />
 				</span>
 			)}
 			{onRemove && (
-				<IconButton icon="X" label="Dismiss" place="strip" onAct={onRemove} />
+				<ButtonIcon icon="X" label="Dismiss" place="strip" onAct={onRemove} />
 			)}
 		</div>
 	);
@@ -69,7 +78,7 @@ export interface ComposerProps {
 	label: string;
 	value: string;
 	onChange: (value: string) => void;
-	/** `Strip`s over the text. */
+	/** `ComposerStrip` elements above the text. */
 	strips?: ReactNode;
 	files?: readonly FileItem[];
 	/** Hears the files that the person picks, pastes or drops. */
@@ -89,10 +98,19 @@ export interface ComposerProps {
 	onPlace?: (place: TextPlace) => void;
 }
 
+function textPlace(text: HTMLTextAreaElement): TextPlace {
+	return {
+		start: text.selectionStart,
+		end: text.selectionEnd,
+		scroll: text.scrollTop,
+		focused: text.ownerDocument.activeElement === text,
+	};
+}
+
 const sends = (event: KeyboardEvent) =>
-	event.key === "Enter" &&
-	(event.metaKey || event.ctrlKey) &&
-	!event.nativeEvent.isComposing;
+	!event.defaultPrevented &&
+	!isComposing(event) &&
+	matchesShortcut(event.nativeEvent, "Control+Enter Meta+Enter");
 
 const BARS = [0.45, 0.9, 0.6, 1, 0.5];
 
@@ -117,6 +135,14 @@ function Hearing() {
 	);
 }
 
+function roundAction(blocked: string | undefined, press: () => void) {
+	return {
+		blocked,
+		onPress: () =>
+			blocked === undefined ? press() : toast(blocked, { tone: "idle" }),
+	};
+}
+
 function Round({
 	icon,
 	label,
@@ -138,9 +164,7 @@ function Round({
 			aria-description={blocked}
 			aria-disabled={blocked !== undefined || pending || undefined}
 			aria-busy={pending || undefined}
-			onClick={() =>
-				blocked === undefined ? onPress() : toast(blocked, { tone: "idle" })
-			}
+			onClick={onPress}
 			className={`inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-act text-on-act ${blocked !== undefined || pending ? "opacity-35" : ""}`}
 		>
 			{icon}
@@ -163,7 +187,7 @@ function Thumbnail({
 					type="button"
 					aria-label={`Remove ${name}`}
 					onClick={onRemove}
-					className="absolute -top-1.5 -right-1.5 reach flex size-6 items-center justify-center rounded-full bg-act text-on-act *:size-3.5!"
+					className="absolute -top-1.5 -right-1.5 z-1 reach flex size-6 items-center justify-center rounded-full bg-act text-on-act *:size-3.5!"
 				>
 					<Icon name="X" line="strong" />
 				</button>
@@ -191,31 +215,28 @@ export function Composer({
 	onPlace,
 }: ComposerProps) {
 	const field = useRef<HTMLTextAreaElement>(null);
-	const chooser = useRef<HTMLInputElement>(null);
 	const placed = useRef(place);
-	const held = useRef(false);
-	const heard = useRef(onPlace);
-	useLayoutEffect(() => {
-		heard.current = onPlace;
-	});
-	useLayoutEffect(() => {
-		const text = field.current;
-		const at = placed.current;
+	const bind = useCallback((text: HTMLTextAreaElement | null) => {
+		field.current = text;
 		if (!text) return;
+		const at = placed.current;
 		if (at) {
 			text.setSelectionRange(at.start, at.end);
 			text.scrollTop = at.scroll;
-			if (at.focused && document.activeElement === document.body)
+			const doc = text.ownerDocument;
+			if (at.focused && doc.activeElement === doc.body)
 				text.focus({ preventScroll: true });
 		}
-		return () =>
-			heard.current?.({
-				start: text.selectionStart,
-				end: text.selectionEnd,
-				scroll: text.scrollTop,
-				focused: held.current,
-			});
+		return () => {
+			placed.current = textPlace(text);
+			field.current = null;
+		};
 	}, []);
+	const remember = useEffectEvent(() => {
+		const text = field.current;
+		if (text) onPlace?.(textPlace(text));
+	});
+	useLayoutEffect(() => () => remember(), []);
 	useEffect(() => {
 		if (focus) field.current?.focus();
 	}, [focus]);
@@ -231,34 +252,25 @@ export function Composer({
 		: files.some(({ wrong }) => wrong !== undefined)
 			? "Remove the files that did not upload."
 			: undefined;
-	const stops = blocked ?? waits;
-	const send = () => {
-		if (ready && stops === undefined && sender.pending === undefined)
-			sender.press(true);
-	};
-	const take = (list: FileList) => {
-		if (list.length > 0) onAttach?.(Array.from(list, attachedFrom));
-	};
+	const listens = voice?.heard !== undefined;
+	const reason = ready ? (blocked ?? waits) : "Write something first.";
+	const send =
+		!listens && (ready || !(working || voice))
+			? roundAction(reason, () => {
+					if (sender.pending === undefined) sender.press(true);
+				})
+			: undefined;
+	const stop = roundAction(
+		onStop ? undefined : "This cannot be stopped now.",
+		() => stopper.press(true),
+	);
 	const pictures = files.filter(
 		({ src, at, wrong }) => src && at === undefined && !wrong,
 	);
 	const others = files.filter((file) => !pictures.includes(file));
 	const remove = (id: string) => onDetach && (() => onDetach(id));
-	const listens = voice?.heard !== undefined;
-	return (
+	const content = (
 		<div className="rounded-xl bg-surface p-0.5 focus-within:outline-2 focus-within:outline-ink-3">
-			{onAttach && (
-				<input
-					ref={chooser}
-					type="file"
-					multiple
-					hidden
-					onChange={(event) => {
-						if (event.target.files) take(event.target.files);
-						event.target.value = "";
-					}}
-				/>
-			)}
 			{strips}
 			{others.length > 0 && (
 				<ul>
@@ -270,7 +282,7 @@ export function Composer({
 				</ul>
 			)}
 			{pictures.length > 0 && (
-				<ul className="flex flex-wrap gap-2 p-2">
+				<ul className="isolate flex flex-wrap gap-2 p-2">
 					{pictures.map((file) => (
 						<Thumbnail key={file.id} file={file} onRemove={remove(file.id)} />
 					))}
@@ -278,7 +290,7 @@ export function Composer({
 			)}
 			<div className="flex items-end">
 				{listens ? (
-					<IconButton
+					<ButtonIcon
 						icon="X"
 						label="Cancel"
 						place="field"
@@ -286,16 +298,15 @@ export function Composer({
 					/>
 				) : (
 					onAttach && (
-						<IconButton
-							icon="Plus"
-							label="Attach a file"
-							place="field"
-							onAct={() => chooser.current?.click()}
+						<FileInputTrigger
+							{...iconButton("Plus", "field")}
+							aria-label="Attach a file"
+							title="Attach a file"
 						/>
 					)
 				)}
 				<textarea
-					ref={field}
+					ref={bind}
 					aria-label={label}
 					placeholder={listens ? "Listening" : label}
 					rows={1}
@@ -305,26 +316,18 @@ export function Composer({
 					}
 					onChange={(event) => onChange(event.target.value)}
 					onKeyDown={(event) => {
-						if (!sends(event)) return;
+						if (!send || !sends(event)) return;
 						event.preventDefault();
-						send();
+						if (!event.repeat) send.onPress();
 					}}
-					onFocus={() => {
-						held.current = true;
-					}}
-					onBlur={(event) => {
-						if (event.relatedTarget !== null) held.current = false;
-					}}
-					onPaste={(event) => {
-						const { files: pasted } = event.clipboardData;
+					onPasteCapture={(event) => {
+						const data = event.clipboardData;
 						if (
-							!onAttach ||
-							pasted.length === 0 ||
-							event.clipboardData.getData("text/plain") !== ""
+							onAttach &&
+							data.files.length &&
+							data.getData("text/plain") !== ""
 						)
-							return;
-						event.preventDefault();
-						take(pasted);
+							event.stopPropagation();
 					}}
 					className={`field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base text-ink outline-none placeholder:text-ink-3 ${onAttach || listens ? "px-1" : "px-3"}`}
 				/>
@@ -340,28 +343,26 @@ export function Composer({
 							}}
 						/>
 					</>
-				) : ready || !(working || voice) ? (
+				) : send ? (
 					<Round
 						label="Send"
-						blocked={ready ? stops : "Write something first."}
+						{...send}
 						pending={sender.pending !== undefined}
 						icon={<Icon name="ArrowUp" size="large" line="strong" />}
-						onPress={send}
 					/>
 				) : working ? (
 					<Round
 						label="Stop"
-						blocked={onStop ? undefined : "This cannot be stopped now."}
+						{...stop}
 						pending={stopper.pending !== undefined}
 						icon={
 							<span className="*:size-3.5!">
 								<Icon name="Square" line="strong" solid />
 							</span>
 						}
-						onPress={() => stopper.press(true)}
 					/>
 				) : (
-					<IconButton
+					<ButtonIcon
 						icon="Mic"
 						label="Speak"
 						place="field"
@@ -370,6 +371,16 @@ export function Composer({
 				)}
 			</div>
 		</div>
+	);
+	if (!onAttach) return content;
+	return (
+		<FileInput
+			multiple
+			onValueChange={takeFiles(onAttach)}
+			className="contents"
+		>
+			<FileInputDropzone className="contents">{content}</FileInputDropzone>
+		</FileInput>
 	);
 }
 

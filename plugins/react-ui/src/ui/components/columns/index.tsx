@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { rove } from "../../lib/rove.ts";
+import { Rove } from "../../lib/rove.ts";
 
 /** One column of a chart. */
 export interface Column {
@@ -44,39 +44,37 @@ export function Columns({
 					</span>
 				)}
 			</div>
-			<div
-				role="toolbar"
-				aria-label={title}
-				onKeyDown={rove}
-				className="mt-3 flex"
-			>
-				{columns.map(({ name, short, value }, index) => (
-					<button
-						key={name}
-						type="button"
-						aria-label={`${name}, ${format(value)}`}
-						aria-pressed={index === picked}
-						tabIndex={index === picked ? 0 : -1}
-						onClick={() => setChosen(index)}
-						onPointerEnter={() => setChosen(index)}
-						onFocus={() => setChosen(index)}
-						className="flex min-w-0 flex-1 flex-col rounded-lg"
-					>
-						<span
-							className={`flex w-full items-end justify-center border-pressed border-b ${tall ? "h-52" : "h-24"}`}
+			<div role="toolbar" aria-label={title} className="mt-3 flex">
+				<Rove.Root>
+					{columns.map(({ name, short, value }, index) => (
+						<Rove.Item
+							value={name}
+							preferred={index === picked}
+							key={name}
+							type="button"
+							aria-label={`${name}, ${format(value)}`}
+							aria-pressed={index === picked}
+							onClick={() => setChosen(index)}
+							onPointerEnter={() => setChosen(index)}
+							onFocus={() => setChosen(index)}
+							className="flex min-w-0 flex-1 flex-col rounded-lg"
 						>
 							<span
-								className={`w-3/5 max-w-6 rounded-t transition-colors ${index === picked ? "bg-ink" : "bg-ink-3"}`}
-								style={{ height: `${(value / highest) * 100}%` }}
-							/>
-						</span>
-						<span
-							className={`flex w-full justify-center pt-1.5 text-small ${index === picked ? "font-semibold text-ink" : "text-ink-2"}`}
-						>
-							{(last - index) % every === 0 ? short : "\u00a0"}
-						</span>
-					</button>
-				))}
+								className={`flex w-full items-end justify-center border-pressed border-b ${tall ? "h-52" : "h-24"}`}
+							>
+								<span
+									className={`w-3/5 max-w-6 rounded-t transition-colors ${index === picked ? "bg-ink" : "bg-ink-3"}`}
+									style={{ height: `${(value / highest) * 100}%` }}
+								/>
+							</span>
+							<span
+								className={`flex w-full justify-center pt-1.5 text-small ${index === picked ? "font-semibold text-ink" : "text-ink-2"}`}
+							>
+								{(last - index) % every === 0 ? short : "\u00a0"}
+							</span>
+						</Rove.Item>
+					))}
+				</Rove.Root>
 			</div>
 		</section>
 	);

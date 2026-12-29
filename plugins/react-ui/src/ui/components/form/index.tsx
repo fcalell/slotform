@@ -1,14 +1,7 @@
-import {
-	type ReactNode,
-	useEffect,
-	useId,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useHeld, useOneAct } from "../../lib/act.ts";
 import { Off } from "../../lib/off.tsx";
-import { Actions, Button, IconButton } from "../button/index.tsx";
+import { Actions, Button, ButtonIcon } from "../button/index.tsx";
 import { TextBox, type TextBoxProps } from "../field/index.tsx";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
 import { Pick, PickOne, turned } from "../pick/index.tsx";
@@ -108,7 +101,7 @@ export function OneOf({
 }
 
 /** A label with one of a few words. */
-export function ChoiceSetting({
+export function SelectSetting({
 	label,
 	hint,
 	...choosing
@@ -121,7 +114,7 @@ export function ChoiceSetting({
 }
 
 /** A label with any number of a few words. */
-export function ManySetting({
+export function SelectSettingMulti({
 	label,
 	hint,
 	options,
@@ -199,41 +192,69 @@ export function Weekdays({
 	);
 }
 
-/** Texts that the person adds and removes, one in a row. */
-export function TextList({
-	label,
-	values,
-	placeholder,
-	mono,
-	onChange,
-}: {
+type Texts = {
+	values: readonly string[];
+	/** Saves a whole list. Another change waits for settlement, but typing stays available. */
+	onChange: (values: string[]) => unknown;
+};
+
+function useTextList({ values, onChange }: Texts) {
+	const [list, hold] = useHeld({ values, pending: false });
+	const save = (next: string[]) => {
+		if (!list.pending)
+			hold({ values: next, pending: true }, () => onChange(next));
+	};
+	return { ...list, save };
+}
+
+type ListField = {
 	/** Inside a `Setting` its label is taken. */
 	label?: string;
-	values: readonly string[];
 	placeholder?: string;
 	mono?: boolean;
-	/** The new texts show while a promise that it returns is open, and goes back if it fails. */
-	onChange: (values: string[]) => unknown;
-}) {
-	const [now, hold] = useHeld(values);
+};
+
+/** Texts that the person adds and removes, one in a row. */
+export function TextList({ values, onChange, ...field }: Texts & ListField) {
+	const list = useTextList({ values, onChange });
+	return <ListEditor {...field} {...list} />;
+}
+
+function ListEditor({
+	label,
+	placeholder,
+	mono,
+	values,
+	pending,
+	save,
+}: ListField & ReturnType<typeof useTextList>) {
+	const form = useRef<HTMLFormElement>(null);
 	const [text, setText] = useState("");
-	const save = (next: string[]) => hold(next, () => onChange(next));
+	const focus = () =>
+		form.current?.querySelector("input")?.focus({ preventScroll: true });
 	return (
 		<div>
-			{now.map((value) => (
+			{values.map((value) => (
 				<ControlRow key={value} title={value} mono={mono}>
-					<IconButton
-						icon="X"
-						label={`Remove ${value}`}
-						onAct={() => save(now.filter((one) => one !== value))}
-					/>
+					<Off when={pending}>
+						<ButtonIcon
+							icon="X"
+							label={`Remove ${value}`}
+							onAct={() => {
+								focus();
+								save(values.filter((one) => one !== value));
+							}}
+						/>
+					</Off>
 				</ControlRow>
 			))}
 			<form
+				ref={form}
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (!text) return;
-					if (!now.includes(text)) save([...now, text]);
+					if (pending || !text) return;
+					focus();
+					if (!values.includes(text)) save([...values, text]);
 					setText("");
 				}}
 				className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"
@@ -247,13 +268,23 @@ export function TextList({
 					onSave={setText}
 				/>
 				<span className="contents @min-[900px]/app:[&_button]:h-9!">
-					<Off when={text === ""}>
+					<Off when={pending || text === ""}>
 						<Button narrow submits label="Add" onAct={() => {}} />
 					</Off>
 				</span>
 			</form>
 		</div>
 	);
+}
+
+function focusButton(container: HTMLElement | null) {
+	if (container && document.activeElement === document.body)
+		container.querySelector("button")?.focus({ preventScroll: true });
+}
+
+function revealCard(card: HTMLElement | null) {
+	card?.scrollIntoView({ block: "nearest" });
+	focusButton(card);
 }
 
 /** A thing that is edited in the place of its row, with its controls inside. */
@@ -268,26 +299,18 @@ export function EditCard({
 	onClose: () => void;
 	children: ReactNode;
 }) {
-	const card = useRef<HTMLElement>(null);
-	const head = useRef<HTMLButtonElement>(null);
 	const id = useId();
-	useEffect(() => {
-		card.current?.scrollIntoView({ block: "nearest" });
-		if (document.activeElement === document.body)
-			head.current?.focus({ preventScroll: true });
-	}, []);
 	return (
 		<section
-			ref={card}
+			ref={revealCard}
 			aria-labelledby={id}
 			className={`enter -mx-3 my-2 scroll-mt-16 scroll-mb-8 ${CARD} px-3! pt-0!`}
 		>
 			<button
-				ref={head}
 				type="button"
 				aria-expanded
 				onClick={onClose}
-				className="flex min-h-12 w-full items-center gap-3 text-left text-body text-ink"
+				className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 text-left text-body text-ink focus-visible:-outline-offset-4"
 			>
 				<span className="flex w-4.5 shrink-0 justify-center text-ink-2">
 					{leadingOf(icon)}
@@ -324,22 +347,28 @@ export function EditRow({
 	fact,
 	weight,
 	tell,
+	focus = false,
 	children,
 }: Pick<RowProps, "icon" | "title" | "line" | "fact" | "weight" | "tell"> & {
+	/** Open the row when a field inside requests focus. */
+	focus?: boolean;
 	children: (close: () => void) => ReactNode;
 }) {
-	const [open, setOpen] = useState(false);
-	const place = useRef<HTMLDivElement>(null);
-	const opened = useRef(false);
-	useLayoutEffect(() => {
-		if (opened.current && !open && document.activeElement === document.body)
-			place.current?.querySelector("button")?.focus({ preventScroll: true });
-		opened.current = open;
-	}, [open]);
-	const close = () => setOpen(false);
+	const [state, setState] = useState<"initial" | "open" | "closed">(
+		focus ? "open" : "initial",
+	);
+	const [previous, setPrevious] = useState(focus);
+	if (focus !== previous) {
+		setPrevious(focus);
+		if (focus) setState("open");
+	}
+	const close = () => setState("closed");
 	return (
-		<div ref={place} className="contents">
-			{open ? (
+		<div
+			ref={state === "closed" ? focusButton : undefined}
+			className="contents"
+		>
+			{state === "open" ? (
 				<EditCard icon={icon} title={title} onClose={close}>
 					{children(close)}
 				</EditCard>
@@ -359,7 +388,7 @@ export function EditRow({
 							</span>
 						</>
 					}
-					onOpen={() => setOpen(true)}
+					onOpen={() => setState("open")}
 				/>
 			)}
 		</div>
@@ -413,8 +442,8 @@ export function EditForm({
 type TextEdit = Omit<Written, "focus"> &
 	Pick<TextBoxProps, "long" | "wrong"> & {
 		note?: string;
-		/** While a promise that it returns is open, the card stays. */
-		onSave: (value: string) => unknown;
+		/** The callback from when editing began receives the submitted and initial text. The card stays open while saving. */
+		onSave: (value: string, initial: string) => unknown;
 	};
 
 function EditText({
@@ -426,15 +455,16 @@ function EditText({
 	onClose,
 	...box
 }: TextEdit & { title: string; onClose: () => void }) {
-	const [value, setValue] = useState(before);
-	const error = value === before ? undefined : wrong?.(value);
+	const [{ initial, save }] = useState({ initial: before, save: onSave });
+	const [value, setValue] = useState(initial);
+	const error = value === initial ? undefined : wrong?.(value);
 	return (
 		<EditForm
 			note={note}
-			off={value === before || error !== undefined}
+			off={value === initial || error !== undefined}
 			onNo={onClose}
 			onSave={async () => {
-				await onSave(value);
+				await save(value, initial);
 				onClose();
 			}}
 		>
@@ -508,19 +538,18 @@ export function ListRow({
 	tell,
 	children,
 	onChange,
-}: Pick<RowProps, "icon" | "title" | "tell"> & {
-	note: string;
-	/** What the row says while there are none. */
-	none: string;
-	placeholder: string;
-	values: readonly string[];
-	fact?: string;
-	/** What stands under the texts. */
-	children?: ReactNode;
-	/** The new texts show while a promise that it returns is open, and goes back if it fails. */
-	onChange: (values: string[]) => unknown;
-}) {
-	const [now, hold] = useHeld(values);
+}: Pick<RowProps, "icon" | "title" | "tell"> &
+	Texts & {
+		note: string;
+		/** What the row says while there are none. */
+		none: string;
+		placeholder: string;
+		fact?: string;
+		/** What stands under the texts. */
+		children?: ReactNode;
+	}) {
+	const list = useTextList({ values, onChange });
+	const now = list.values;
 	return (
 		<EditRow
 			icon={icon}
@@ -532,12 +561,11 @@ export function ListRow({
 			{() => (
 				<>
 					<CardNote>{note}</CardNote>
-					<TextList
+					<ListEditor
 						mono
 						label={`Add to ${title}`}
 						placeholder={placeholder}
-						values={now}
-						onChange={(next) => hold(next, () => onChange(next))}
+						{...list}
 					/>
 					{children}
 				</>

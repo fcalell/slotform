@@ -2,8 +2,8 @@ import { decodeHTML, keyed, safeHref } from "@slotform/ui-core/prose";
 import { lexer, type Token, type Tokens } from "marked";
 import { type ReactNode, useMemo } from "react";
 import { useCopy } from "../../lib/copy.ts";
-import { follow } from "../../lib/navigate.ts";
-import { TextButton } from "../button/index.tsx";
+import { Follow } from "../../lib/navigate.ts";
+import { ButtonText } from "../button/index.tsx";
 import { Cited, CitedContext } from "../cite/index.tsx";
 import { Tick } from "../row/index.tsx";
 import { Table } from "../table/index.tsx";
@@ -15,7 +15,7 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
 		<figure className="rounded-xl bg-surface">
 			<figcaption className="flex h-11 items-center justify-between pr-4 pl-4 text-ink-2 text-small @min-[900px]/app:h-10">
 				<span className="truncate font-mono [word-spacing:0]">{name}</span>
-				<TextButton
+				<ButtonText
 					icon={copied ? "Check" : "Copy"}
 					label={copied ? "Copied" : "Copy"}
 					onAct={() => copy(code)}
@@ -31,9 +31,11 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
 function Go({ href, children }: { href: string; children: ReactNode }) {
 	if (href.startsWith("/"))
 		return (
-			<a href={href} onClick={follow} className={LINK}>
-				{children}
-			</a>
+			<Follow>
+				<a href={href} className={LINK}>
+					{children}
+				</a>
+			</Follow>
 		);
 	return (
 		<a href={href} target="_blank" rel="noreferrer" className={LINK}>

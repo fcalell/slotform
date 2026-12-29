@@ -1,11 +1,5 @@
-import {
-	type ReactNode,
-	useCallback,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
-import { Button, TextButton } from "../button/index.tsx";
+import { type ReactNode, useCallback, useRef, useState } from "react";
+import { Button, ButtonText } from "../button/index.tsx";
 import { FileButton, Pictures, type SentFile } from "../files/index.tsx";
 import { Icon, type Leading } from "../icon/index.tsx";
 import { Note } from "../row/index.tsx";
@@ -47,10 +41,6 @@ export function useReading({
 	const box = useRef<HTMLDivElement>(null);
 	const opening = useRef(reading === "latest" ? undefined : reading);
 	const atEnd = useRef(opening.current === undefined);
-	const heard = useRef(onReading);
-	useLayoutEffect(() => {
-		heard.current = onReading;
-	});
 	const [behind, setBehind] = useState(false);
 	const toEnd = (behavior: ScrollBehavior) => {
 		opening.current = undefined;
@@ -101,18 +91,31 @@ export function useReading({
 				element.scrollHeight - element.scrollTop - element.clientHeight;
 			atEnd.current = left <= 1;
 			setBehind(left > FAR);
-			if (!heard.current) return;
-			if (atEnd.current) return heard.current("latest");
+			if (!onReading) return;
+			if (atEnd.current) return onReading("latest");
+			const rows =
+				element.querySelector("[data-message]")?.parentElement?.children;
+			if (!rows) return;
 			const top = element.getBoundingClientRect().top;
-			for (const message of element.querySelectorAll("[data-message]")) {
-				const { top: start, bottom } = message.getBoundingClientRect();
-				if (bottom <= top) continue;
-				heard.current({
-					key: message.getAttribute("data-message") ?? "",
-					offset: top - start,
-				});
-				return;
+			let start = 0;
+			let end = rows.length;
+			let visible: Reading | undefined;
+			while (start < end) {
+				const middle = Math.floor((start + end) / 2);
+				const row = rows[middle];
+				const key = row?.getAttribute("data-message");
+				if (!row || key == null) {
+					end = middle;
+					continue;
+				}
+				const bounds = row.getBoundingClientRect();
+				if (bounds.bottom <= top) start = middle + 1;
+				else {
+					end = middle;
+					visible = { key, offset: top - bounds.top };
+				}
 			}
+			if (visible) onReading(visible);
 		},
 		over: behind && <ToLatest onClick={() => toEnd("smooth")} />,
 		toLatest: () => toEnd("instant"),
@@ -210,7 +213,7 @@ export function Said({
 						{state === "failed" ? "Not sent" : "Not known if this was sent"}
 					</span>
 					{onAgain && (
-						<TextButton
+						<ButtonText
 							label={state === "failed" ? "Try again" : "Write it again"}
 							onAct={onAgain}
 						/>

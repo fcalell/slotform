@@ -1,19 +1,10 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { registerShortcut } from "@ui-sdk/core/shortcuts";
+import type { ReactNode } from "react";
 import { Icon, type Leading } from "../icon/index.tsx";
 import { Stone } from "../stone/index.tsx";
 
-const DRAWN_FOR = "calc(100vw / 60)";
-
 /** A screen on a wall, such as a TV: dark, read from far away, and as large as the screen is. It holds one of the parts below. */
 export function Screen({ children }: { children: ReactNode }) {
-	useLayoutEffect(() => {
-		const { style } = document.documentElement;
-		const before = style.fontSize;
-		style.fontSize = DRAWN_FOR;
-		return () => {
-			style.fontSize = before;
-		};
-	}, []);
 	return (
 		<div
 			data-look="tv"
@@ -25,12 +16,19 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 const STEP = 0.6;
-const WAYS: Record<string, number> = {
-	ArrowDown: STEP,
-	ArrowUp: -STEP,
-	PageDown: STEP,
-	PageUp: -STEP,
-};
+
+function scrollKeys(page: HTMLDivElement | null) {
+	if (!page) return;
+	const scroll = (by: number) => () =>
+		page.scrollBy({ top: by * page.clientHeight, behavior: "smooth" });
+	const options = { layer: page, repeat: true };
+	const down = registerShortcut("ArrowDown PageDown", scroll(STEP), options);
+	const up = registerShortcut("ArrowUp PageUp", scroll(-STEP), options);
+	return () => {
+		down();
+		up();
+	};
+}
 
 /** What the person put on the screen. Nobody can press anything in it. What has no room is reached with the arrows of the remote control. */
 export function ScreenPage({
@@ -51,19 +49,6 @@ export function ScreenPage({
 	aside?: boolean;
 	children: ReactNode;
 }) {
-	const page = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const onKey = ({ key }: KeyboardEvent) => {
-			const way = WAYS[key];
-			if (way && page.current)
-				page.current.scrollBy({
-					top: way * page.current.clientHeight,
-					behavior: "smooth",
-				});
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, []);
 	return (
 		<div inert className="flex h-full flex-col">
 			<header className="relative z-10 flex items-baseline justify-between gap-8 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-9 after:bg-linear-to-b after:from-page">
@@ -73,7 +58,7 @@ export function ScreenPage({
 				</span>
 			</header>
 			<div
-				ref={page}
+				ref={scrollKeys}
 				className="[scrollbar-width:none] -mx-3.5 min-h-0 flex-1 overflow-y-auto px-3.5 pt-9 pb-9"
 			>
 				{aside ? (

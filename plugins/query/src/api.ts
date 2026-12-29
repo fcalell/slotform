@@ -45,7 +45,7 @@ type StreamNode<I, O> = {
 };
 
 type MutationNode<I, O> = {
-	/** The mutation bound for `useMutation` and a `Form`'s `act`. */
+	/** The mutation bound for `useMutation`, an act's `send` or `useForm`. */
 	mutation(): Mutation<I, O>;
 };
 

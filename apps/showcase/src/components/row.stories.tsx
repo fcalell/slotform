@@ -1,6 +1,10 @@
-import { Acts, Button, TextButton } from "@slotform/react-ui/components/button";
+import {
+	ActionsInline,
+	Button,
+	ButtonText,
+} from "@slotform/react-ui/components/button";
 import { Icon } from "@slotform/react-ui/components/icon";
-import { RowFailed, RowsLoading } from "@slotform/react-ui/components/loading";
+import { LoadingRows, RowFailed } from "@slotform/react-ui/components/loading";
 import { Progress, Working } from "@slotform/react-ui/components/progress";
 import {
 	Choice,
@@ -10,6 +14,7 @@ import {
 	Group,
 	Lines,
 	Note,
+	RadioGroup,
 	Row,
 	Under,
 } from "@slotform/react-ui/components/row";
@@ -141,7 +146,7 @@ export const WithControls = () => (
 		<Group title="Commands">
 			<ControlRow icon="Terminal" title="pnpm check" mono fact="2 min" />
 			<ControlRow icon="Laptop" title="Laptop" line="Used today at 09:01">
-				<TextButton label="Remove" onAct={open} />
+				<ButtonText label="Remove" onAct={open} />
 			</ControlRow>
 			<ControlRow
 				icon="Plug"
@@ -162,37 +167,38 @@ export const Choices = () => {
 	return (
 		<Sheet>
 			<Group title="One of them">
-				{["Ten days", "One week", "Something else"].map((title, index) => (
-					<Choice
-						key={title}
-						name="length"
-						title={title}
-						detail={index === 2 ? undefined : "About €2,600."}
-						value={
-							index === 0 && (
-								<span className="text-ink-2 text-small">Recommended</span>
-							)
-						}
-						weight="plain"
-						chosen={one === title}
-						onChoose={() => setOne(title)}
-					/>
-				))}
+				<RadioGroup label="One of them" value={one} onChange={setOne}>
+					{(getRadioProps) =>
+						["Ten days", "One week", "Something else"].map((title, index) => (
+							<Choice
+								key={title}
+								{...getRadioProps(title)}
+								title={title}
+								detail={index === 2 ? undefined : "About €2,600."}
+								fact={
+									index === 0 && (
+										<span className="text-ink-2 text-small">Recommended</span>
+									)
+								}
+								weight="plain"
+							/>
+						))
+					}
+				</RadioGroup>
 			</Group>
 			<Group title="One or more">
 				{["The sea close by", "Quiet"].map((title) => (
 					<Choice
 						key={title}
-						several
-						name="wishes"
+						type="checkbox"
 						title={title}
 						weight="plain"
-						chosen={some.includes(title)}
-						onChoose={() =>
+						checked={some.includes(title)}
+						onChange={(checked) =>
 							setSome(
-								some.includes(title)
-									? some.filter((other) => other !== title)
-									: [...some, title],
+								checked
+									? [...some, title]
+									: some.filter((other) => other !== title),
 							)
 						}
 					/>
@@ -204,8 +210,8 @@ export const Choices = () => {
 
 export const Loading = () => (
 	<Sheet>
-		<RowsLoading rows={4} />
-		<RowsLoading title="Needs you" rows={6} />
+		<LoadingRows rows={4} />
+		<LoadingRows title="Needs you" rows={6} />
 	</Sheet>
 );
 
@@ -230,8 +236,8 @@ export const Nothing = () => (
 		>
 			<p>It reconnects by itself. This is how things were at 08:52.</p>
 		</Note>
-		<Acts>
+		<ActionsInline>
 			<Button narrow label="Show more" onAct={open} />
-		</Acts>
+		</ActionsInline>
 	</Sheet>
 );

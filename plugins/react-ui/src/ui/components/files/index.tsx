@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { follow } from "../../lib/navigate.ts";
-import { IconButton, TextButton } from "../button/index.tsx";
+import { Follow } from "../../lib/navigate.ts";
+import { ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Progress } from "../progress/index.tsx";
 
@@ -37,10 +37,11 @@ export function FileLine({
 	onRemove?: () => void;
 }) {
 	const { name, fact, src, at, wrong, onRetry } = file;
+	const retry = wrong && onRetry;
+	const detail =
+		wrong ?? (at === undefined ? fact : `${Math.round(at * 100)}% of ${fact}`);
 	return (
-		<div
-			className={`flex min-h-11 items-center gap-3 pl-3 text-body ${onRemove ? "" : "pr-3"}`}
-		>
+		<div className="flex min-h-11 flex-wrap items-center gap-x-3 px-3 text-body">
 			<span className="relative top-px flex h-6 w-4.5 shrink-0 items-center justify-center text-ink-2">
 				{wrong ? (
 					<Icon name="TriangleAlert" tone="failed" />
@@ -50,25 +51,32 @@ export function FileLine({
 					<Progress value={at} />
 				)}
 			</span>
-			<span className="min-w-0 flex-1 truncate text-ink">{name}</span>
-			<span
-				className={`shrink-0 text-small tabular-nums ${wrong ? "text-failed-ink" : "text-ink-2"}`}
-			>
-				{wrong ??
-					(at === undefined ? fact : `${Math.round(at * 100)}% of ${fact}`)}
-			</span>
-			{wrong && onRetry && (
-				<span className="mr-3">
-					<TextButton label="Try again" onAct={onRetry} />
+			<span className="flex min-w-0 flex-[1_1_12ch] flex-wrap items-center gap-x-3 py-1.5">
+				<span className="min-w-0 flex-[1_1_10ch] truncate text-ink">
+					{name}
 				</span>
-			)}
-			{onRemove && (
-				<IconButton
-					icon="X"
-					label={`Remove ${name}`}
-					place="line"
-					onAct={onRemove}
-				/>
+				<span
+					className={`wrap-anywhere text-small tabular-nums ${wrong ? "text-failed-ink" : "text-ink-2"}`}
+				>
+					{detail}
+				</span>
+			</span>
+			{(retry || onRemove) && (
+				<span className="ml-auto -mr-3 flex items-center gap-3">
+					{retry && (
+						<span className="mr-3">
+							<ButtonText label="Try again" onAct={retry} />
+						</span>
+					)}
+					{onRemove && (
+						<ButtonIcon
+							icon="X"
+							label={`Remove ${name}`}
+							place="line"
+							onAct={onRemove}
+						/>
+					)}
+				</span>
 			)}
 		</div>
 	);
@@ -117,9 +125,11 @@ function Around({
 	const label = named ? `Open ${name}` : undefined;
 	if (href !== undefined)
 		return (
-			<a href={href} aria-label={label} onClick={follow} className={className}>
-				{children}
-			</a>
+			<Follow>
+				<a href={href} aria-label={label} className={className}>
+					{children}
+				</a>
+			</Follow>
 		);
 	if (onOpen)
 		return (

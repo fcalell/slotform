@@ -1,11 +1,11 @@
 import {
 	Actions,
 	Button,
-	IconButton,
+	ButtonIcon,
+	ButtonText,
 	StatusLine,
-	TextButton,
 } from "@slotform/react-ui/components/button";
-import { CheckRow } from "@slotform/react-ui/components/check";
+import { CheckboxRow } from "@slotform/react-ui/components/check";
 import { Filters } from "@slotform/react-ui/components/filters";
 import {
 	CanvasPane,
@@ -73,8 +73,8 @@ function Renamed() {
 			subtitle="Two offers, one of them ends tonight"
 			tag={<Tag name="Work" />}
 			back={{ to: "Library", onBack: nothing }}
-			first={<TextButton label="Save" onAct={nothing} />}
-			action={<IconButton icon="Settings" label="Settings" onAct={nothing} />}
+			first={<ButtonText label="Save" onAct={nothing} />}
+			action={<ButtonIcon icon="Settings" label="Settings" onAct={nothing} />}
 			more={MORE}
 			foot={
 				<Actions status="2 of 3 answered">
@@ -127,7 +127,7 @@ function Listed() {
 			tools={
 				kind !== "All kinds" && (
 					<StatusLine text={kind}>
-						<TextButton label="Clear" onAct={() => setKind("All kinds")} />
+						<ButtonText label="Clear" onAct={() => setKind("All kinds")} />
 					</StatusLine>
 				)
 			}
@@ -171,7 +171,7 @@ function Removable() {
 				line: "Remove it for everyone.",
 				text: "The document is deleted. This cannot be undone.",
 				ask: (
-					<CheckRow
+					<CheckboxRow
 						title="Delete its notes too"
 						on={notes}
 						onChange={setNotes}
@@ -266,7 +266,7 @@ export const OverACanvas = () => (
 				notice={
 					<div className="rounded-xl bg-page px-4 shadow-(--overlay)">
 						<StatusLine text="Two screens changed.">
-							<TextButton label="Show" onAct={nothing} />
+							<ButtonText label="Show" onAct={nothing} />
 						</StatusLine>
 					</div>
 				}

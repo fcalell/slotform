@@ -8,7 +8,7 @@ import {
 	type SealedLook,
 	type Told,
 } from "../../lib/sealed-line.ts";
-import { Loading, RowsLoading } from "../loading/index.tsx";
+import { Loading, LoadingRows } from "../loading/index.tsx";
 
 const TICK = 2000;
 const TICKS_SILENT = 3;
@@ -97,8 +97,7 @@ function Frame({
 		const tell = (told: Told) => port.postMessage(told);
 		const end = () => {
 			if (ended) return;
-			ended = true;
-			port.close();
+			disconnect();
 			element.remove();
 			onEnd();
 		};
@@ -183,8 +182,10 @@ function Frame({
 		widths.observe(app);
 		element.addEventListener("load", load);
 		window.addEventListener("message", opened);
-		return () => {
+		const disconnect = () => {
+			if (ended) return;
 			ended = true;
+			pressedAt = Number.NEGATIVE_INFINITY;
 			port.close();
 			clearInterval(second);
 			clearInterval(pulse);
@@ -193,12 +194,13 @@ function Frame({
 			element.removeEventListener("load", load);
 			window.removeEventListener("message", opened);
 		};
+		return disconnect;
 	}, []);
 	return (
 		<div className="relative">
 			{!drawn && (
 				<Loading>
-					<RowsLoading rows={3} />
+					<LoadingRows rows={3} />
 				</Loading>
 			)}
 			<iframe
@@ -229,7 +231,7 @@ export function Sandbox(props: { title: string; src: string } & SandboxHears) {
 	if (waits > 0)
 		return (
 			<Loading>
-				<RowsLoading rows={3} />
+				<LoadingRows rows={3} />
 			</Loading>
 		);
 	return <Frame key={props.src} {...props} />;

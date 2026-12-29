@@ -20,6 +20,7 @@ CREATE INDEX `account_userId_idx` ON `account` (`user_id`);
 --> statement-breakpoint
 CREATE TABLE `project` (
 	`id` text PRIMARY KEY NOT NULL,
+	`revision` text NOT NULL,
 	`owner_id` text NOT NULL,
 	`name` text NOT NULL,
 	`about` text NOT NULL,

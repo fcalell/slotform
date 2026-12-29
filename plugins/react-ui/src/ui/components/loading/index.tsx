@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TextButton } from "../button/index.tsx";
+import { ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { ControlRow, Group } from "../row/index.tsx";
 
@@ -21,7 +21,7 @@ export function Loading({ children }: { children: ReactNode }) {
 }
 
 /** Grey rows, as high as the rows that come. */
-export function RowsLoading({
+export function LoadingRows({
 	title,
 	rows,
 }: {
@@ -48,7 +48,7 @@ export function RowsLoading({
 }
 
 /** Grey lines, for text that comes. */
-export function TextLoading() {
+export function LoadingText() {
 	return (
 		<div className="grid gap-3 py-1">
 			<Blank className="h-3.5 w-full" />
@@ -59,7 +59,7 @@ export function TextLoading() {
 }
 
 /** Grey messages, for a conversation that comes. */
-export function TalkLoading() {
+export function LoadingTalk() {
 	return (
 		<Loading>
 			{["w-1/2", "w-2/3"].map((width) => (
@@ -68,7 +68,7 @@ export function TalkLoading() {
 					<div className="flex gap-3">
 						<Blank className="size-4.5 shrink-0" />
 						<div className="flex-1">
-							<TextLoading />
+							<LoadingText />
 						</div>
 					</div>
 				</div>
@@ -94,7 +94,7 @@ export function RowFailed({
 			title={title}
 			line={line}
 		>
-			<TextButton label="Try again" onAct={onRetry} />
+			<ButtonText label="Try again" onAct={onRetry} />
 		</ControlRow>
 	);
 }

@@ -1,15 +1,22 @@
 import { scriptHash } from "@slotform/vite/csp";
 import type { Plugin } from "vite";
 import type { ThemeMode } from "../types.ts";
+import { ACCENT, colorScheme, TURN } from "../ui/lib/theme.ts";
 
 export function modeScript(mode: ThemeMode): string {
-	const fallback = mode
-		? JSON.stringify(mode)
-		: "matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'";
-	const follow = mode
-		? ""
-		: "try{var q=matchMedia('(prefers-color-scheme: dark)');q.addEventListener('change',function(e){var s;try{s=localStorage.getItem('theme')}catch(x){}if(s!=='light'&&s!=='dark')document.documentElement.classList.toggle('dark',e.matches);});}catch(e){}";
-	return `(function(){try{var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=${fallback};if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}try{var a=parseFloat(localStorage.getItem('accent'));if(isFinite(a))document.documentElement.style.setProperty('--accent',a);}catch(e){}${follow}})();`;
+	const scheme = colorScheme(mode);
+	return `(() => {
+	const root = document.documentElement;
+	root.dataset.defaultMode = ${JSON.stringify(scheme.defaultValue)};
+	let mode;
+	try { mode = localStorage.getItem(${JSON.stringify(scheme.storage?.id)}); } catch {}
+	if (!${JSON.stringify(scheme.values)}.includes(mode)) mode = root.dataset.defaultMode;
+	root.classList.toggle("dark", mode === "dark" || (mode === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+	try {
+		const accent = JSON.parse(localStorage.getItem("${ACCENT}"));
+		if (typeof accent === "number" && accent >= 0 && accent < ${TURN}) root.style.setProperty("--accent", String(accent));
+	} catch {}
+})();`;
 }
 
 export function modeScriptPolicy(mode: ThemeMode): string {

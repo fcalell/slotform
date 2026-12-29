@@ -1,4 +1,4 @@
-import { IconButton } from "../button/index.tsx";
+import { ButtonIcon } from "../button/index.tsx";
 
 /** A page that something made, shown in a frame that can run nothing and reach nothing. */
 export function Embed({
@@ -24,7 +24,7 @@ export function Embed({
 			/>
 			{onOpen && (
 				<span className="absolute top-2 right-2 rounded-xl bg-page shadow-(--overlay)">
-					<IconButton icon="Maximize2" label={`Open ${title}`} onAct={onOpen} />
+					<ButtonIcon icon="Maximize2" label={`Open ${title}`} onAct={onOpen} />
 				</span>
 			)}
 		</figure>

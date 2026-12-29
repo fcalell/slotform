@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { rove } from "../../lib/rove.ts";
+import { Rove } from "../../lib/rove.ts";
 
 const FILLS = ["bg-ink", "bg-ink-3", "bg-ink-3/45", "bg-ink-3/20"];
 
@@ -129,43 +129,41 @@ export function Stacked({
 					</span>
 				)}
 			</div>
-			<div
-				role="toolbar"
-				aria-label={title}
-				onKeyDown={rove}
-				className="mt-3 flex"
-			>
-				{columns.map(({ name, short, values }, index) => (
-					<button
-						key={name}
-						type="button"
-						aria-pressed={index === picked}
-						aria-label={`${name}, ${values.map((value, at) => `${parts[at]} ${format(value)}`).join(", ")}`}
-						tabIndex={index === picked ? 0 : -1}
-						onClick={() => setChosen(index)}
-						onPointerEnter={() => setChosen(index)}
-						onFocus={() => setChosen(index)}
-						className="min-w-0 flex-1 rounded-lg"
-					>
-						<span className="flex h-40 flex-col items-center justify-end gap-0.5 border-pressed border-b">
-							{values
-								.map((value, at) => ({ value, at }))
-								.toReversed()
-								.map(({ value, at }) => (
-									<span
-										key={at}
-										className={`w-3/5 max-w-6 transition-opacity first:rounded-t ${FILLS[at]} ${index === picked ? "" : "opacity-60"}`}
-										style={{ height: `${(value / highest) * 92}%` }}
-									/>
-								))}
-						</span>
-						<span
-							className={`block pt-1.5 text-center text-small ${index === picked ? "font-semibold text-ink" : "text-ink-2"}`}
+			<div role="toolbar" aria-label={title} className="mt-3 flex">
+				<Rove.Root>
+					{columns.map(({ name, short, values }, index) => (
+						<Rove.Item
+							value={name}
+							preferred={index === picked}
+							key={name}
+							type="button"
+							aria-pressed={index === picked}
+							aria-label={`${name}, ${values.map((value, at) => `${parts[at]} ${format(value)}`).join(", ")}`}
+							onClick={() => setChosen(index)}
+							onPointerEnter={() => setChosen(index)}
+							onFocus={() => setChosen(index)}
+							className="min-w-0 flex-1 rounded-lg"
 						>
-							{short}
-						</span>
-					</button>
-				))}
+							<span className="flex h-40 flex-col items-center justify-end gap-0.5 border-pressed border-b">
+								{values
+									.map((value, at) => ({ value, at }))
+									.toReversed()
+									.map(({ value, at }) => (
+										<span
+											key={at}
+											className={`w-3/5 max-w-6 transition-opacity first:rounded-t ${FILLS[at]} ${index === picked ? "" : "opacity-60"}`}
+											style={{ height: `${(value / highest) * 92}%` }}
+										/>
+									))}
+							</span>
+							<span
+								className={`block pt-1.5 text-center text-small ${index === picked ? "font-semibold text-ink" : "text-ink-2"}`}
+							>
+								{short}
+							</span>
+						</Rove.Item>
+					))}
+				</Rove.Root>
 			</div>
 			<div className="mt-2">
 				<Legend

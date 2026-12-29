@@ -17,7 +17,8 @@
 	},
 	"type": "module",
 	"sideEffects": [
-		"**/*.css"
+		"**/*.css",
+		"./src/ui/lib/look.ts"
 	],
 	"imports": {
 		"#glyphs": {
@@ -113,7 +114,7 @@
 		"./lib/look": "./src/ui/lib/look.ts",
 		"./lib/moment": "./src/ui/lib/moment.ts",
 		"./lib/navigate": "./src/ui/lib/navigate.ts",
-		"./lib/not-found": "./src/ui/lib/not-found.tsx",
+		"./lib/router": "./src/ui/lib/router.tsx",
 		"./lib/sealed": "./src/ui/lib/sealed.tsx",
 		"./lib/toast": "./src/ui/lib/toast.ts"
 	},
@@ -134,6 +135,7 @@
 	"peerDependencies": {
 		"@slotform/screens": "workspace:^",
 		"@tailwindcss/vite": "^4.3.5",
+		"@tanstack/react-router": "^1.171.0",
 		"esbuild": "^0.28.2",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
@@ -147,6 +149,9 @@
 		"@tailwindcss/vite": {
 			"optional": true
 		},
+		"@tanstack/react-router": {
+			"optional": true
+		},
 		"esbuild": {
 			"optional": true
 		},
@@ -155,13 +160,14 @@
 		}
 	},
 	"dependencies": {
-		"@base-ui/react": "^1.10.0",
 		"@fontsource-variable/plus-jakarta-sans": "^5.3.1",
 		"@fontsource/ibm-plex-mono": "^5.3.2",
 		"@slotform/cli": "workspace:^",
 		"@slotform/react": "workspace:^",
 		"@slotform/ui-core": "workspace:^",
 		"@slotform/vite": "workspace:^",
+		"@ui-sdk/core": "0.1.0-beta.26",
+		"@ui-sdk/react": "0.1.0-beta.26",
 		"lucide": "^1.95.0",
 		"lucide-react": "^1.95.0",
 		"marked": "^18.4.4"
@@ -170,6 +176,7 @@
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@tailwindcss/vite": "^4.3.5",
+		"@tanstack/react-router": "^1.171.0",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",

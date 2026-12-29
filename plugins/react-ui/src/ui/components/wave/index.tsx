@@ -1,6 +1,7 @@
 import { trackTime } from "@slotform/ui-core/clock";
 import type { Peaks } from "@slotform/ui-core/descriptors";
 import { columns, seekKey } from "@slotform/ui-core/waveform";
+import { fractionOf } from "@ui-sdk/core/number";
 import { useMemo } from "react";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -33,6 +34,8 @@ export function Wave({ label, peaks, length, at, low, onSeek }: WaveProps) {
 			Math.max(value, -(under[index] ?? 0)),
 		);
 	}, [peaks, low]);
+	const range = { min: 0, max: length };
+	const played = fractionOf(at, range);
 	return (
 		<div
 			className={`relative flex min-w-0 flex-1 items-center gap-px rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-stone ${low ? "h-9" : "h-24"}`}
@@ -40,7 +43,7 @@ export function Wave({ label, peaks, length, at, low, onSeek }: WaveProps) {
 			{bars.map((bar, index) => (
 				<span
 					key={index}
-					className={`min-w-0 flex-1 rounded-full ${(index + 0.5) / bars.length <= at / length ? "bg-ink" : "bg-ink-3/45"}`}
+					className={`min-w-0 flex-1 rounded-full ${(index + 0.5) / bars.length <= played ? "bg-ink" : "bg-ink-3/45"}`}
 					style={{ height: `${Math.max(6, bar * 100)}%` }}
 				/>
 			))}
@@ -48,8 +51,7 @@ export function Wave({ label, peaks, length, at, low, onSeek }: WaveProps) {
 				type="range"
 				aria-label={label}
 				aria-valuetext={trackTime(at)}
-				min={0}
-				max={length}
+				{...range}
 				value={at}
 				onChange={(event) => onSeek(event.target.valueAsNumber)}
 				onKeyDown={(event) => {

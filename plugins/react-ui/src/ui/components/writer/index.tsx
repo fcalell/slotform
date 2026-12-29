@@ -1,13 +1,24 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import { OptionList, useOptions } from "../../lib/options.tsx";
-import { usePopover } from "../../lib/popover.ts";
+import {
+	createTriggerMenuController,
+	TriggerMenu,
+	TriggerMenuContent,
+	TriggerMenuGroup,
+	TriggerMenuGroupLabel,
+	TriggerMenuInput,
+	TriggerMenuItem,
+	TriggerMenuList,
+	TriggerMenuStatus,
+	textFieldAdapter,
+} from "@ui-sdk/react/trigger-menu";
+import { type ComponentProps, useCallback, useState } from "react";
+import { choiceKey, OPTION, Option, ranked } from "../../lib/options.tsx";
+import { usePanel } from "../../lib/portal.ts";
 import { Icon } from "../icon/index.tsx";
 import type { PickGroup } from "../pick/index.tsx";
 import { useSetting } from "../setting/index.tsx";
 
 const BOX =
 	"[grid-area:1/1] min-w-0 whitespace-pre-wrap break-words px-3 pt-2.5 text-body";
-const LEAST = 300;
 
 /** A run of the text: a plain one, a name that stands for something, or a name that no longer does. */
 export interface Piece {
@@ -65,122 +76,86 @@ export function Writer({
 	wrong,
 	onChange,
 }: WriterProps) {
-	const { open, setOpen, box } = usePopover();
-	const [from, setFrom] = useState(0);
-	const [spot, setSpot] = useState({ x: 0, y: 0 });
-	const [caret, setCaret] = useState(0);
-	const area = useRef<HTMLTextAreaElement>(null);
-	const mark = useRef<HTMLSpanElement>(null);
-	const wanted = useRef<number>(undefined);
-	const own = useId();
+	const [controller] = useState(createTriggerMenuController);
+	const anchor = useCallback(
+		(area: HTMLTextAreaElement) => {
+			const match = controller.getMatch();
+			if (match) return textFieldAdapter(area).rectAt(match.start) ?? undefined;
+		},
+		[controller],
+	);
+	const {
+		trigger: area,
+		ref,
+		container,
+	} = usePanel<HTMLTextAreaElement>(anchor);
 	const setting = useSetting();
-	useLayoutEffect(() => {
-		if (focus) area.current?.focus({ preventScroll: true });
-	}, [focus]);
-	useLayoutEffect(() => {
-		const at = wanted.current;
-		if (at === undefined) return;
-		wanted.current = undefined;
-		area.current?.focus();
-		area.current?.setSelectionRange(at, at);
-	});
+	const [from, setFrom] = useState<number>();
+	const bind = useCallback(
+		(input: HTMLTextAreaElement | null) => {
+			area.current = input;
+			if (focus) input?.focus({ preventScroll: true });
+		},
+		[area, focus],
+	);
 	const pieces = (names?.piecesOf ?? WHOLE)(value);
-	const find = open ? value.slice(from + 1, caret) : "";
-	const put = (text: string, at: number) => {
-		wanted.current = at;
-		setCaret(at);
-		onChange(text);
-	};
-	const pick = (id: string) => {
-		const name = names?.labelOf(id);
-		if (name === undefined) return;
-		const after = value.slice(caret);
-		const said = `@${name}${/^[\s.,:;!?)]/.test(after) ? "" : " "}`;
-		put(value.slice(0, from) + said + after, from + said.length);
-		setOpen(false);
-	};
-	const list = useOptions({ groups: names?.groups ?? [], find, onPick: pick });
-	const shows = open && (list.flat.length > 0 || find === "");
-	const here = shows ? list.flat[list.now] : undefined;
-	useLayoutEffect(() => {
-		if (!open || !mark.current || !box.current) return;
-		const { offsetLeft, offsetTop, offsetHeight } = mark.current;
-		setSpot({
-			x: Math.max(0, Math.min(offsetLeft, box.current.clientWidth - LEAST)),
-			y: offsetTop + offsetHeight + 4,
-		});
-	}, [open, box]);
-	const watch = (text: string, at: number) => {
-		setCaret(at);
-		const begun = text.slice(0, at).match(/(?:^|[\s(“"])@([^@\n]{0,30})$/);
-		if (!begun || !names) {
-			setOpen(false);
-			return;
-		}
-		setFrom(at - (begun[1] ?? "").length - 1);
-		list.setAt(0);
-		setOpen(true);
-	};
 	const insert = () => {
-		const at = area.current?.selectionStart ?? value.length;
-		const before = value.slice(0, at);
-		const said = /(^|[\s(“"])$/.test(before) ? "@" : " @";
-		put(before + said + value.slice(at), at + said.length);
-		setFrom(at + said.length - 1);
-		list.setAt(0);
-		setOpen(true);
+		const target = area.current;
+		if (!target) return;
+		target.focus();
+		const at = target.selectionStart;
+		if (!/(^|[\s(“"])$/.test(value.slice(0, at))) controller.insert(" ");
+		void controller.open({ trigger: "@" });
 	};
-	return (
-		<span ref={box} className="relative block">
+	const field = {
+		ref: bind,
+		"aria-label": label ?? setting.label,
+		"aria-invalid": wrong ?? setting.wrong,
+		placeholder,
+		value,
+		spellCheck: !mono && !names,
+		onChange: (event) => onChange(event.currentTarget.value),
+		className: `${BOX} resize-none overflow-hidden bg-transparent text-transparent caret-ink outline-none selection:bg-ink/15 placeholder:text-ink-3`,
+	} satisfies ComponentProps<"textarea">;
+	const input = names ? (
+		<TriggerMenuInput
+			{...field}
+			render={({ onKeyDown, ...props }: ComponentProps<"textarea">) => (
+				<textarea
+					{...props}
+					onKeyDown={(event) => {
+						if (choiceKey(event.nativeEvent)) onKeyDown?.(event);
+					}}
+				/>
+			)}
+		/>
+	) : (
+		<textarea {...field} />
+	);
+	const content = (
+		<span className="relative block">
 			<span
 				className={`${names ? "pb-11" : "pb-2.5"} grid rounded-xl bg-surface text-ink focus-within:outline-2 ${short ? "min-h-24" : "min-h-48"} ${mono ? "font-mono [&_*]:[word-spacing:0]" : ""} ${(wrong ?? setting.wrong) ? "outline-2 outline-failed" : "focus-within:outline-ink-3"}`}
 			>
 				<span aria-hidden className={`${BOX} pointer-events-none`}>
 					{pieces.map(({ at, text, to, lost }) => {
-						const inside = open && from >= at && from < at + text.length;
-						const shown = inside ? (
-							<>
-								{text.slice(0, from - at)}
-								<span ref={mark} />
-								{text.slice(from - at)}
-							</>
-						) : (
-							text
-						);
+						const inside =
+							from !== undefined && from >= at && from < at + text.length;
 						return to || (lost && !inside) ? (
 							<span
 								key={at}
 								className={`rounded-md ${to ? "bg-pressed text-ink shadow-[0_0_0_3px_var(--pressed)]" : "text-failed-ink underline decoration-2 underline-offset-4"}`}
 							>
-								{shown}
+								{text}
 							</span>
 						) : (
-							<span key={at}>{shown}</span>
+							<span key={at}>{text}</span>
 						);
 					})}
 					{"\u200b"}
 				</span>
-				<textarea
-					ref={area}
-					aria-label={label ?? setting.label}
-					aria-invalid={wrong ?? setting.wrong}
-					aria-autocomplete={names ? "list" : undefined}
-					aria-controls={shows ? own : undefined}
-					aria-activedescendant={here && `${own}-${here.id}`}
-					placeholder={placeholder}
-					value={value}
-					spellCheck={!mono && !names}
-					onChange={(event) => {
-						const { value: text, selectionStart } = event.target;
-						onChange(text);
-						watch(text, selectionStart);
-					}}
-					onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-					onKeyDown={(event) => {
-						if (shows && !event.nativeEvent.isComposing) list.onKey(event);
-					}}
-					className={`${BOX} resize-none overflow-hidden bg-transparent text-transparent caret-ink outline-none selection:bg-ink/15 placeholder:text-ink-3`}
-				/>
+
+				{input}
 			</span>
 			{names && (
 				<span className="absolute bottom-1.5 left-1.5 flex items-center gap-2">
@@ -196,20 +171,81 @@ export function Writer({
 					</button>
 				</span>
 			)}
-			{shows && (
-				<span
-					className="enter absolute z-30 block max-h-80 w-88 max-w-full overflow-y-auto rounded-2xl bg-page p-1.5 shadow-(--overlay)"
-					style={{ left: spot.x, top: spot.y }}
-				>
-					<OptionList
-						id={own}
-						label={names?.label ?? ""}
-						list={list}
-						chosen={[]}
-						onPick={pick}
-					/>
-				</span>
-			)}
 		</span>
+	);
+	if (!names) return content;
+	return (
+		<TriggerMenu
+			controller={controller}
+			container={container}
+			triggers={[
+				{
+					char: "@",
+					boundary: "anywhere",
+					spaces: true,
+					pattern: /[^@\n]/,
+					maxLength: 30,
+					filter: false,
+				},
+			]}
+			onOpenChange={(open, details) => {
+				const match = controller.getMatch();
+				if (
+					open &&
+					match &&
+					!/(^|[\s(“"])$/.test(area.current?.value.slice(0, match.start) ?? "")
+				) {
+					details.cancel();
+					return;
+				}
+				setFrom(open ? match?.start : undefined);
+			}}
+			onSelect={(id, details) => {
+				const name = names.labelOf(id);
+				if (name === undefined) {
+					details.preventDefault();
+					return;
+				}
+				const after = value.slice(details.match.end);
+				details.insert(`@${name}${/^[\s.,:;!?)]/.test(after) ? "" : " "}`);
+			}}
+		>
+			{content}
+			<TriggerMenuContent
+				ref={ref}
+				sideOffset={4}
+				className="enter z-30 max-h-80 w-88 max-w-(--available-width) overflow-y-auto rounded-2xl bg-page p-1.5 shadow-(--overlay)"
+			>
+				<TriggerMenuList aria-label={names.label}>
+					{({ query }) => {
+						const groups = ranked(names.groups, query);
+						const first = groups
+							.flatMap((group) => group.options)
+							.find((one) => !one.locked);
+						return groups.map(({ title, options }) => (
+							<TriggerMenuGroup key={title ?? ""} className="not-first:mt-2">
+								{title && (
+									<TriggerMenuGroupLabel className="px-3 pt-1 pb-0.5 text-ink-3 text-small">
+										{title}
+									</TriggerMenuGroupLabel>
+								)}
+								{options.map((one) => (
+									<TriggerMenuItem
+										key={`${one === first}:${one.id}`}
+										value={one.id}
+										label={one.title}
+										disabled={one.locked}
+										className={OPTION}
+									>
+										<Option one={one} />
+									</TriggerMenuItem>
+								))}
+							</TriggerMenuGroup>
+						));
+					}}
+				</TriggerMenuList>
+			</TriggerMenuContent>
+			<TriggerMenuStatus className="sr-only" />
+		</TriggerMenu>
 	);
 }

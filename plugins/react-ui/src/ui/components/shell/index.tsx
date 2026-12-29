@@ -1,18 +1,17 @@
-import { Dialog } from "@base-ui/react/dialog";
 import type { IconName } from "@slotform/ui-core/descriptors";
+import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/react/dialog";
 import {
 	createContext,
 	Fragment,
 	type ReactNode,
 	use,
-	useEffect,
-	useRef,
+	useCallback,
 	useState,
 } from "react";
-import { follow, useRoute } from "../../lib/navigate.ts";
+import { Follow, useRoute } from "../../lib/navigate.ts";
 import { InPanes } from "../../lib/panes.ts";
 import { PortalContainer } from "../../lib/portal.ts";
-import { IconButton } from "../button/index.tsx";
+import { ButtonIcon } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Notices } from "../notices/index.tsx";
 import { PlaceDock, PlacesMenu } from "../pane/index.tsx";
@@ -118,26 +117,27 @@ function PlaceLine({
 	current: boolean;
 }) {
 	return (
-		<a
-			href={href}
-			onClick={follow}
-			aria-current={current ? "page" : undefined}
-			className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-body transition @min-[900px]/app:h-9 @min-[900px]/app:text-[0.875rem] ${
-				current
-					? "bg-page text-ink"
-					: "text-ink-2 hover:bg-page/60 hover:text-ink"
-			}`}
-		>
-			<Icon name={icon} />
-			<span className="min-w-0 flex-1 truncate">{label}</span>
-			{waiting > 0 && (
-				<span className="flex items-center gap-1.5 font-semibold text-ink text-small tabular-nums">
-					<Stone />
-					{waiting}
-					<span className="sr-only">waiting for you</span>
-				</span>
-			)}
-		</a>
+		<Follow>
+			<a
+				href={href}
+				aria-current={current ? "page" : undefined}
+				className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-body transition @min-[900px]/app:h-9 @min-[900px]/app:text-[0.875rem] ${
+					current
+						? "bg-page text-ink"
+						: "text-ink-2 hover:bg-page/60 hover:text-ink"
+				}`}
+			>
+				<Icon name={icon} />
+				<span className="min-w-0 flex-1 truncate">{label}</span>
+				{waiting > 0 && (
+					<span className="flex items-center gap-1.5 font-semibold text-ink text-small tabular-nums">
+						<Stone />
+						{waiting}
+						<span className="sr-only">waiting for you</span>
+					</span>
+				)}
+			</a>
+		</Follow>
 	);
 }
 
@@ -180,30 +180,25 @@ function Drawer({
 	...navigation
 }: Omit<ShellProps, "children"> & { onClose: () => void }) {
 	const container = use(PortalContainer);
-	const box = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const onResize = () => {
-			if (box.current?.offsetParent === null) onClose();
-		};
-		window.addEventListener("resize", onResize);
-		return () => window.removeEventListener("resize", onResize);
-	}, [onClose]);
 	return (
-		<Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-			<Dialog.Portal container={container}>
-				<Dialog.Backdrop className="absolute inset-0 z-20 bg-black/40 @min-[900px]/app:hidden" />
-				<Dialog.Popup
-					ref={box}
-					aria-label="Menu"
-					className="enter absolute inset-y-0 left-0 z-20 w-72 rounded-r-3xl bg-ground shadow-2xl outline-none @min-[900px]/app:hidden"
-				>
-					<Navigation {...navigation} />
-					<span className="absolute top-3 right-3">
-						<IconButton icon="X" label="Close" onAct={onClose} />
-					</span>
-				</Dialog.Popup>
-			</Dialog.Portal>
-		</Dialog.Root>
+		<Dialog
+			container={container}
+			open
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+		>
+			<DialogBackdrop className="fixed inset-0 z-20 bg-black/40 @min-[900px]/app:hidden" />
+			<DialogContent
+				aria-label="Menu"
+				className="enter fixed inset-y-0 left-0 z-20 w-72 rounded-r-3xl bg-ground shadow-2xl outline-none @min-[900px]/app:hidden"
+			>
+				<Navigation {...navigation} />
+				<span className="absolute top-3 right-3">
+					<ButtonIcon icon="X" label="Close" onAct={onClose} />
+				</span>
+			</DialogContent>
+		</Dialog>
 	);
 }
 
@@ -211,17 +206,30 @@ function Drawer({
 export function Shell({ children, ...navigation }: ShellProps) {
 	const route = useRoute();
 	const [openAt, setOpenAt] = useState<string>();
+	const open = openAt === route;
 	const close = () => setOpenAt(undefined);
+	if (openAt !== undefined && !open) close();
+	const desktop = useCallback((nav: HTMLDivElement | null) => {
+		if (!nav) return;
+		const observer = new ResizeObserver(() => {
+			if (nav.getClientRects().length) setOpenAt(undefined);
+		});
+		observer.observe(nav);
+		return () => observer.disconnect();
+	}, []);
 	return (
 		<Stage>
 			<PlacesMenu value={() => setOpenAt(route)}>
 				<div className="flex h-full @min-[900px]/app:gap-2 @min-[900px]/app:bg-ground @min-[900px]/app:p-2">
-					<div className="hidden w-58 shrink-0 @min-[900px]/app:block">
+					<div
+						ref={open ? desktop : undefined}
+						className="hidden w-58 shrink-0 @min-[900px]/app:block"
+					>
 						<Navigation {...navigation} />
 					</div>
 					<PlaceDock value={navigation.dock}>{children}</PlaceDock>
 				</div>
-				{openAt === route && <Drawer {...navigation} onClose={close} />}
+				{open && <Drawer {...navigation} onClose={close} />}
 			</PlacesMenu>
 		</Stage>
 	);

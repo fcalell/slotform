@@ -1,5 +1,8 @@
-import { usePopover } from "../../lib/popover.ts";
-import { Actions, Button, IconButton } from "../button/index.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { useState } from "react";
+import { Parent, usePanel } from "../../lib/portal.ts";
+import { Actions, Button } from "../button/index.tsx";
+import { iconButton } from "../button/press.tsx";
 import { PickOne } from "../pick/index.tsx";
 import { Form, Setting } from "../setting/index.tsx";
 
@@ -25,26 +28,36 @@ export function Filters({
 	found: string;
 	onClear: () => void;
 }) {
-	const { open, setOpen, box } = usePopover();
+	const [bar, setBar] = useState<HTMLElement | null>(null);
+	const open = bar !== null;
+	const { trigger, ref, container, panel } = usePanel();
+	const setOpen = (next: boolean) => {
+		const row = trigger.current?.parentElement?.offsetParent;
+		setBar(next && row instanceof HTMLElement ? row : null);
+	};
+	const label = used > 0 ? `Filters, ${used} in use` : "Filters";
 	return (
-		<span ref={box}>
+		<Popover open={open} onOpenChange={setOpen} container={container}>
 			<span className="relative inline-flex">
-				<IconButton
-					icon="SlidersHorizontal"
-					label={used > 0 ? `Filters, ${used} in use` : "Filters"}
-					open={open || used > 0}
-					onAct={() => setOpen(!open)}
+				<PopoverTrigger
+					ref={trigger}
+					aria-label={label}
+					title={label}
+					{...iconButton("SlidersHorizontal", "pane", open || used > 0)}
 				/>
 				{used > 0 && (
 					<span className="pointer-events-none absolute top-2.5 right-2.5 size-2 rounded-full bg-act outline-2 outline-surface @min-[900px]/app:top-1.5 @min-[900px]/app:right-1.5" />
 				)}
 			</span>
-			{open && (
-				<div
-					role="dialog"
-					aria-label="Filters"
-					className="enter absolute top-full right-0 z-20 grid w-full max-w-104 gap-4 rounded-2xl bg-page p-4 shadow-(--overlay)"
-				>
+			<PopoverContent
+				ref={ref}
+				anchor={bar}
+				align="end"
+				sideOffset={0}
+				aria-label="Filters"
+				className="enter z-20 grid w-(--anchor-width) max-w-104 gap-4 rounded-2xl bg-page p-4 shadow-(--overlay)"
+			>
+				<Parent value={panel}>
 					<Form>
 						{choices.map((choice) => (
 							<Setting key={choice.label} label={choice.label}>
@@ -60,8 +73,8 @@ export function Filters({
 						/>
 						<Button label={found} primary onAct={() => setOpen(false)} />
 					</Actions>
-				</div>
-			)}
-		</span>
+				</Parent>
+			</PopoverContent>
+		</Popover>
 	);
 }

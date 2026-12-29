@@ -1,4 +1,8 @@
-import { mutation, query } from "virtual:slotform-operations";
+import {
+	mutation,
+	query,
+	type WorkerContext,
+} from "virtual:slotform-operations";
 import { refuse } from "@slotform/api/operation";
 import { z } from "@slotform/api/schema";
 import { and, desc, eq } from "@slotform/db/orm";
@@ -10,12 +14,27 @@ const written = z.object({
 	stage: z.enum(["planned", "active", "done"]),
 });
 
-const shown = written.extend({ id: z.string(), changedAt: z.date() });
-
 const of = z.object({ id: z.string() });
+const observed = of.extend({ revision: z.string().min(1) });
+const shown = written.extend({ ...observed.shape, changedAt: z.date() });
 
 const missing = () =>
 	refuse("The project does not exist.", { reason: "missing" });
+
+const owned = (id: string, owner: string) =>
+	and(eq(project.id, id), eq(project.ownerId, owner));
+
+async function changed(db: WorkerContext["db"], id: string, owner: string) {
+	const [exists] = await db
+		.select({ id: project.id })
+		.from(project)
+		.where(owned(id, owner));
+	return exists
+		? refuse("The project changed. Review it before saving or deleting.", {
+				reason: "conflict",
+			})
+		: missing();
+}
 
 export const projects = {
 	list: query({ expose: { client: true }, auth: true, reads: ["project"] })
@@ -40,9 +59,7 @@ export const projects = {
 			const [found] = await context.db
 				.select()
 				.from(project)
-				.where(
-					and(eq(project.id, input.id), eq(project.ownerId, context.user.id)),
-				);
+				.where(owned(input.id, context.user.id));
 			if (!found) throw missing();
 			return found;
 		}),
@@ -58,6 +75,7 @@ export const projects = {
 			await context.db.insert(project).values({
 				id,
 				ownerId: context.user.id,
+				revision: crypto.randomUUID(),
 				name: "New project",
 				about: "",
 				stage: "planned",
@@ -71,15 +89,22 @@ export const projects = {
 		auth: true,
 		writes: ["project"],
 		records: { project: "id" },
+		revisionField: "revision",
 	})
-		.input(written.extend(of.shape))
-		.run(async ({ input: { id, ...values }, context }) => {
-			const saved = await context.db
+		.input(written.extend(observed.shape))
+		.output(shown)
+		.run(async ({ input: { id, revision, ...values }, context, committed }) => {
+			const [saved] = await context.db
 				.update(project)
-				.set({ ...values, changedAt: new Date() })
-				.where(and(eq(project.id, id), eq(project.ownerId, context.user.id)))
-				.returning({ id: project.id });
-			if (saved.length === 0) throw missing();
+				.set({
+					...values,
+					revision: crypto.randomUUID(),
+					changedAt: new Date(),
+				})
+				.where(and(owned(id, context.user.id), eq(project.revision, revision)))
+				.returning();
+			if (!saved) throw await changed(context.db, id, context.user.id);
+			return committed(saved, saved.revision);
 		}),
 
 	remove: mutation({
@@ -87,15 +112,15 @@ export const projects = {
 		auth: true,
 		writes: ["project"],
 		records: { project: "id" },
+		revisionField: "revision",
 	})
-		.input(of)
-		.run(async ({ input, context }) => {
-			const removed = await context.db
+		.input(observed)
+		.run(async ({ input: { id, revision }, context, committed }) => {
+			const [removed] = await context.db
 				.delete(project)
-				.where(
-					and(eq(project.id, input.id), eq(project.ownerId, context.user.id)),
-				)
-				.returning({ id: project.id });
-			if (removed.length === 0) throw missing();
+				.where(and(owned(id, context.user.id), eq(project.revision, revision)))
+				.returning({ revision: project.revision });
+			if (!removed) throw await changed(context.db, id, context.user.id);
+			return committed(undefined, removed.revision);
 		}),
 };

@@ -1,6 +1,10 @@
+import { linkOptions } from "@tanstack/react-router";
 import type { AppRouter } from "../../../.slotform/worker";
 
 export type Project = AppRouter["projects"]["get"]["__output"];
+
+export const projectLink = (projectId: Project["id"]) =>
+	linkOptions({ to: "/projects/$projectId", params: { projectId } });
 
 export const STAGES = {
 	planned: "Planned",

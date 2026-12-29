@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { Radio, RadioGroup } from "@ui-sdk/react/radio";
+import type { CSSProperties, ReactNode } from "react";
 import { useHeld } from "../../lib/act.ts";
 import type { Mode } from "../../lib/look.ts";
 import { Icon } from "../icon/index.tsx";
@@ -9,25 +10,60 @@ const MODES: readonly { value: Mode; label: string }[] = [
 	{ value: "dark", label: "Dark" },
 ];
 
-function Options({
+function Options<Value extends string | number>({
 	title,
 	columns,
+	caption,
+	options,
+	value,
+	onChange,
 	children,
 }: {
 	title: string;
 	columns: string;
-	children: ReactNode;
+	caption: string;
+	options: readonly { label: string; value: Value }[];
+	value: Value;
+	onChange: (value: Value) => unknown;
+	children: (value: Value, chosen: boolean) => ReactNode;
 }) {
+	const [now, hold] = useHeld(value);
 	return (
-		<fieldset>
+		<RadioGroup
+			render={<fieldset />}
+			value={String(now)}
+			onValueChange={(next, { reason }) => {
+				if (reason !== "item-press" && reason !== "list-navigation") return;
+				const option = options.find((item) => String(item.value) === next);
+				if (option) hold(option.value, () => onChange(option.value));
+			}}
+		>
 			<legend className="mb-3 text-ink-3 text-small">{title}</legend>
-			<div className={`grid gap-3 ${columns}`}>{children}</div>
-		</fieldset>
+			<div className={`grid gap-3 ${columns}`}>
+				{options.map(({ label, value }) => {
+					const chosen = now === value;
+					return (
+						<Radio
+							key={value}
+							value={String(value)}
+							className="group min-w-0 outline-none"
+						>
+							{children(value, chosen)}
+							<span
+								className={`mt-2.5 block text-center ${caption} ${chosen ? "font-semibold text-ink" : "text-ink-2"}`}
+							>
+								{label}
+							</span>
+						</Radio>
+					);
+				})}
+			</div>
+		</RadioGroup>
 	);
 }
 
 const ringed = (chosen: boolean) =>
-	`rounded-xl outline-2 outline-offset-2 group-has-focus-visible:outline-stone ${chosen ? "outline-act" : "outline-transparent"}`;
+	`rounded-xl outline-2 outline-offset-2 group-focus-visible:outline-stone ${chosen ? "outline-act" : "outline-transparent"}`;
 
 function Sample({ mode, accent }: { mode: "light" | "dark"; accent: number }) {
 	return (
@@ -61,33 +97,21 @@ export function ModeChoice({
 	/** The new mode shows while a promise that it returns is open, and goes back if it fails. */
 	onChange: (mode: Mode) => unknown;
 }) {
-	const group = useId();
-	const [now, hold] = useHeld(value);
 	return (
-		<Options title={title} columns="grid-cols-3">
-			{MODES.map(({ value: mode, label }) => {
-				const chosen = now === mode;
-				return (
-					<label key={mode} className="group cursor-pointer">
-						<input
-							type="radio"
-							name={group}
-							checked={chosen}
-							onChange={() => hold(mode, () => onChange(mode))}
-							className="sr-only"
-						/>
-						<span className={`flex h-24 overflow-hidden ${ringed(chosen)}`}>
-							{mode !== "dark" && <Sample mode="light" accent={accent} />}
-							{mode !== "light" && <Sample mode="dark" accent={accent} />}
-						</span>
-						<span
-							className={`mt-2.5 block text-center text-body ${chosen ? "font-semibold text-ink" : "text-ink-2"}`}
-						>
-							{label}
-						</span>
-					</label>
-				);
-			})}
+		<Options
+			title={title}
+			columns="grid-cols-3"
+			caption="text-body"
+			options={MODES}
+			value={value}
+			onChange={onChange}
+		>
+			{(mode, chosen) => (
+				<span className={`flex h-24 overflow-hidden ${ringed(chosen)}`}>
+					{mode !== "dark" && <Sample mode="light" accent={accent} />}
+					{mode !== "light" && <Sample mode="dark" accent={accent} />}
+				</span>
+			)}
 		</Options>
 	);
 }
@@ -106,43 +130,32 @@ export function AccentChoice({
 	/** The new accent shows while a promise that it returns is open, and goes back if it fails. */
 	onChange: (hue: number) => unknown;
 }) {
-	const group = useId();
-	const [now, hold] = useHeld(value);
+	const options = accents.map(({ name, hue }) => ({ label: name, value: hue }));
 	return (
-		<Options title={title} columns="grid-cols-5">
-			{accents.map(({ name, hue }) => {
-				const chosen = hue === now;
-				return (
-					<label key={name} className="group cursor-pointer">
-						<input
-							type="radio"
-							name={group}
-							checked={chosen}
-							onChange={() => hold(hue, () => onChange(hue))}
-							className="sr-only"
-						/>
-						<span className={`flex justify-center ${ringed(chosen)}`}>
-							<span
-								style={{ ["--accent" as keyof CSSProperties]: hue }}
-								className="light flex h-11 w-full items-center justify-center rounded-xl bg-stone text-page [.dark_&]:hidden"
-							>
-								{chosen && <Icon name="Check" size="large" line="strong" />}
-							</span>
-							<span
-								style={{ ["--accent" as keyof CSSProperties]: hue }}
-								className="dark hidden h-11 w-full items-center justify-center rounded-xl bg-stone text-page [.dark_&]:flex"
-							>
-								{chosen && <Icon name="Check" size="large" line="strong" />}
-							</span>
-						</span>
-						<span
-							className={`mt-2.5 block truncate text-center text-small ${chosen ? "font-semibold text-ink" : "text-ink-2"}`}
-						>
-							{name}
-						</span>
-					</label>
-				);
-			})}
+		<Options
+			title={title}
+			columns="grid-cols-5"
+			caption="truncate text-small"
+			options={options}
+			value={value}
+			onChange={onChange}
+		>
+			{(hue, chosen) => (
+				<span className={`flex justify-center ${ringed(chosen)}`}>
+					<span
+						style={{ ["--accent" as keyof CSSProperties]: hue }}
+						className="light flex h-11 w-full items-center justify-center rounded-xl bg-stone text-page [.dark_&]:hidden"
+					>
+						{chosen && <Icon name="Check" size="large" line="strong" />}
+					</span>
+					<span
+						style={{ ["--accent" as keyof CSSProperties]: hue }}
+						className="dark hidden h-11 w-full items-center justify-center rounded-xl bg-stone text-page [.dark_&]:flex"
+					>
+						{chosen && <Icon name="Check" size="large" line="strong" />}
+					</span>
+				</span>
+			)}
 		</Options>
 	);
 }

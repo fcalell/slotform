@@ -1,15 +1,27 @@
 import type { PickedFile } from "@slotform/ui-core/descriptors";
+import { isComposing } from "@ui-sdk/core";
+import {
+	createFileInputController,
+	FileInput,
+	FileInputDropzone,
+	FileInputTrigger,
+} from "@ui-sdk/react/file-input";
+import { OTPInput, OTPInputSlot } from "@ui-sdk/react/otp-input";
+import {
+	PasswordInput,
+	PasswordInputControl,
+	PasswordInputToggle,
+} from "@ui-sdk/react/password-input";
 import {
 	type ChangeEvent,
 	type KeyboardEvent,
-	useLayoutEffect,
+	useId,
 	useRef,
 	useState,
 } from "react";
 import { useHeld } from "../../lib/act.ts";
-import { chosenFiles, fileDrop } from "../../lib/drop.ts";
-import { attachedFrom } from "../../lib/picked.ts";
-import { IconButton } from "../button/index.tsx";
+import { takeFiles } from "../../lib/drop.ts";
+import { iconButton } from "../button/press.tsx";
 import { ActBox } from "../copy/index.tsx";
 import { type FileItem, FileLine } from "../files/index.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -47,7 +59,12 @@ export interface TextBoxProps {
 	onSave: (value: string) => unknown;
 }
 
-function Box({
+function focusField(field: HTMLInputElement | HTMLTextAreaElement | null) {
+	field?.focus({ preventScroll: true });
+}
+
+/** A field for one text. */
+export function TextBox({
 	label,
 	value: given,
 	placeholder,
@@ -59,32 +76,31 @@ function Box({
 	focus,
 	wrong,
 	bad,
-	className,
+	strong,
 	onSave,
-}: Omit<TextBoxProps, "strong"> & { className: string }) {
+}: TextBoxProps) {
 	const [value, hold] = useHeld(given);
 	const [text, setText] = useState<string>();
 	const setting = useSetting();
-	const input = useRef<HTMLInputElement>(null);
-	const area = useRef<HTMLTextAreaElement>(null);
 	const left = useRef(false);
-	useLayoutEffect(() => {
-		if (focus) (input.current ?? area.current)?.focus({ preventScroll: true });
-	}, [focus]);
-	const error = text === undefined ? undefined : wrong?.(text.trim());
+	const errorId = useId();
+	const normalize = (raw: string) => (secret ? raw : raw.trim());
+	const next = text === undefined ? undefined : normalize(text);
+	const error = next === undefined ? undefined : wrong?.(next);
 	const failed = error !== undefined || (bad ?? setting.wrong);
 	const field = {
-		"aria-label": label ?? setting.label,
+		ref: focus ? focusField : undefined,
+		"aria-label": label,
+		"aria-describedby": error ? errorId : undefined,
 		"aria-invalid": failed,
 		placeholder,
-		value:
-			text !== undefined && (!live || text.trim() === value) ? text : value,
+		value: text !== undefined && (!live || next === value) ? text : value,
 		spellCheck: !mono,
 		onChange: ({
 			target,
 		}: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
 			setText(target.value);
-			if (live) onSave(target.value.trim());
+			if (live) onSave(normalize(target.value));
 		},
 		onBlur: () => {
 			if (left.current) {
@@ -93,29 +109,28 @@ function Box({
 				return;
 			}
 			if (error) return;
-			const next = text?.trim();
 			if (next !== undefined && next !== value) hold(next, () => onSave(next));
 			setText(undefined);
 		},
 		onKeyDown: (
 			event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
 		) => {
-			if (event.nativeEvent.isComposing) return;
+			if (event.defaultPrevented || isComposing(event)) return;
 			if (event.key === "Escape" && !live && text !== undefined) {
 				event.stopPropagation();
 				left.current = true;
 				event.currentTarget.blur();
 				return;
 			}
-			if (event.key !== "Enter") return;
-			if (live && !long) {
+			if (event.key !== "Enter" || long) return;
+			if (live) {
 				setText(undefined);
 				return;
 			}
 			event.preventDefault();
 			event.currentTarget.blur();
 		},
-		className: `${CONTROL} ${unit ? "pl-7! tabular-nums" : ""} ${long ? LONG : ""} ${mono ? "font-mono [word-spacing:0]" : ""} ${failed ? "outline-2! outline-failed!" : ""} ${className}`,
+		className: `${CONTROL} ${unit ? "pl-7! tabular-nums" : ""} ${long ? LONG : ""} ${mono ? "font-mono [word-spacing:0]" : ""} ${failed ? "outline-2! outline-failed!" : ""} ${strong ? "font-semibold" : ""}`,
 	};
 	return (
 		<span className="relative block min-w-0">
@@ -125,27 +140,25 @@ function Box({
 				</span>
 			)}
 			{long ? (
-				<textarea ref={area} {...field} />
+				<textarea {...field} />
 			) : (
 				<input
-					ref={input}
 					type={secret ? "password" : "text"}
 					inputMode={unit ? "decimal" : undefined}
 					{...field}
 				/>
 			)}
 			{error && (
-				<span className="mt-1 block text-failed-ink text-small" role="status">
+				<span
+					id={errorId}
+					className="mt-1 block text-failed-ink text-small"
+					role="status"
+				>
 					{error}
 				</span>
 			)}
 		</span>
 	);
-}
-
-/** A field for one text. */
-export function TextBox({ strong, ...box }: TextBoxProps) {
-	return <Box {...box} className={strong ? "font-semibold" : ""} />;
 }
 
 /** A secret, with a button that shows it. */
@@ -156,24 +169,32 @@ export function Password({
 	value: string;
 	onChange: (value: string) => void;
 }) {
-	const [shown, setShown] = useState(false);
+	const setting = useSetting();
 	return (
-		<span className="relative block">
-			<Box
-				live
-				secret={!shown}
-				value={value}
-				onSave={onChange}
-				className="pr-11!"
-			/>
-			<span className="absolute top-0 right-0">
-				<IconButton
-					icon={shown ? "EyeOff" : "Eye"}
-					label={shown ? "Hide the password" : "Show the password"}
-					onAct={() => setShown(!shown)}
-				/>
-			</span>
-		</span>
+		<PasswordInput
+			value={value}
+			onValueChange={(raw) => onChange(raw)}
+			className="relative block"
+		>
+			{({ visible }) => {
+				const label = visible ? "Hide the password" : "Show the password";
+				return (
+					<>
+						<PasswordInputControl
+							aria-label={setting.label ? undefined : "Password"}
+							className={`${CONTROL} pr-11! ${setting.wrong ? "outline-2! outline-failed!" : ""}`}
+						/>
+						<span className="absolute top-0 right-0">
+							<PasswordInputToggle
+								{...iconButton(visible ? "EyeOff" : "Eye", "field")}
+								aria-label={label}
+								title={label}
+							/>
+						</span>
+					</>
+				);
+			}}
+		</PasswordInput>
 	);
 }
 
@@ -191,33 +212,25 @@ export function OneTimeCode({
 	wrong?: boolean;
 	onChange: (value: string) => void;
 }) {
-	const [focused, setFocused] = useState(false);
+	const setting = useSetting();
+	const failed = wrong ?? setting.wrong;
 	return (
-		<span className="relative block w-fit max-w-full">
-			<span aria-hidden className="flex gap-2">
-				{Array.from({ length }, (_, index) => (
-					<span
-						key={index}
-						className={`flex h-13 w-11 min-w-0 items-center justify-center rounded-xl bg-surface font-semibold text-ink text-lead tabular-nums ${wrong ? "outline-2 outline-failed" : focused && index === Math.min(value.length, length - 1) ? "outline-2 outline-ink-3" : ""}`}
-					>
-						{value[index]}
-					</span>
-				))}
-			</span>
-			<input
-				aria-label={label}
-				aria-invalid={wrong}
-				inputMode="numeric"
-				autoComplete="one-time-code"
-				value={value}
-				onFocus={() => setFocused(true)}
-				onBlur={() => setFocused(false)}
-				onChange={(event) =>
-					onChange(event.target.value.replace(/\D/g, "").slice(0, length))
-				}
-				className="absolute inset-0 cursor-text opacity-0"
-			/>
-		</span>
+		<OTPInput
+			aria-label={label}
+			aria-invalid={failed}
+			maxLength={length}
+			value={value}
+			onValueChange={(code) => onChange(code)}
+			className="flex w-fit max-w-full gap-2"
+		>
+			{Array.from({ length }, (_, index) => (
+				<OTPInputSlot
+					key={index}
+					index={index}
+					className={`flex h-13 w-11 min-w-0 items-center justify-center rounded-xl bg-surface font-semibold text-ink text-lead tabular-nums ${failed ? "outline-2 outline-failed" : "data-active:outline-2 data-active:outline-ink-3"}`}
+				/>
+			))}
+		</OTPInput>
 	);
 }
 
@@ -236,9 +249,7 @@ export function FileField({
 	onFile: (file: PickedFile) => void;
 	onRemove: () => void;
 }) {
-	const [over, setOver] = useState(false);
-	const input = useRef<HTMLInputElement>(null);
-	const take = (one: File | undefined) => one && onFile(attachedFrom(one));
+	const setting = useSetting();
 	if (file)
 		return (
 			<div className="rounded-xl bg-surface">
@@ -246,30 +257,30 @@ export function FileField({
 			</div>
 		);
 	return (
-		<>
-			<button
-				type="button"
-				onClick={() => input.current?.click()}
-				{...fileDrop(setOver, (files) => take(files[0]))}
-				className={`relative flex w-full flex-col items-center gap-1 rounded-xl bg-surface px-4 py-6 text-body transition-colors hover:bg-pressed ${over ? "bg-pressed outline-2 outline-ink" : ""}`}
-			>
-				<span className="sr-only">{label}. </span>
-				<span className="mb-1 text-ink-2">
-					<Icon name="Upload" size="large" />
-				</span>
-				<span className="font-semibold text-ink">
-					{over ? "Drop it here" : "Choose a file, or drop it here"}
-				</span>
-				<span className="text-ink-2 text-small">{limit}</span>
-			</button>
-			<input
-				ref={input}
-				type="file"
-				aria-label={label}
-				hidden
-				onChange={(event) => take(chosenFiles(event)[0])}
-			/>
-		</>
+		<FileInput
+			onValueChange={takeFiles(([one]) => {
+				if (one) onFile(one);
+			})}
+		>
+			<FileInputDropzone>
+				{({ dragging: over }) => (
+					<FileInputTrigger
+						className={`relative flex w-full flex-col items-center gap-1 rounded-xl bg-surface px-4 py-6 text-body transition-colors hover:bg-pressed ${over ? "bg-pressed outline-2 outline-ink" : ""}`}
+					>
+						{label !== setting.label && (
+							<span className="sr-only">{label}. </span>
+						)}
+						<span className="mb-1 text-ink-2">
+							<Icon name="Upload" size="large" />
+						</span>
+						<span className="font-semibold text-ink">
+							{over ? "Drop it here" : "Choose a file, or drop it here"}
+						</span>
+						<span className="text-ink-2 text-small">{limit}</span>
+					</FileInputTrigger>
+				)}
+			</FileInputDropzone>
+		</FileInput>
 	);
 }
 
@@ -286,31 +297,30 @@ export function FileBox({
 	onFile: (file: PickedFile) => unknown;
 }) {
 	const [now, hold] = useHeld(name);
-	const input = useRef<HTMLInputElement>(null);
+	const [chooser] = useState(createFileInputController);
 	return (
-		<>
+		<FileInput
+			controller={chooser}
+			role="group"
+			aria-label={label}
+			onValueChange={takeFiles(([one]) => {
+				if (one) hold(one.name, () => onFile(one));
+			})}
+		>
 			<ActBox
 				act={{
 					icon: "FileUp",
 					label: now ? "Replace" : "Choose file",
-					onAct: () => input.current?.click(),
+					onAct: () => {
+						chooser.open();
+					},
 				}}
 			>
 				<span className={`block truncate ${now ? "" : "text-ink-3"}`}>
 					{now ?? "No file yet"}
 				</span>
 			</ActBox>
-			<input
-				ref={input}
-				type="file"
-				aria-label={label}
-				hidden
-				onChange={(event) => {
-					const [one] = chosenFiles(event);
-					if (one) hold(one.name, () => onFile(attachedFrom(one)));
-				}}
-			/>
-		</>
+		</FileInput>
 	);
 }
 

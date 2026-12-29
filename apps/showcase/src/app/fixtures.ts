@@ -1,11 +1,12 @@
 import { refuse } from "@slotform/api/operation";
 import { defineFixtures } from "@slotform/screens/fixtures";
 import type { AppRouter } from "../../.slotform/worker";
-import type { Project } from "./lib/stages.ts";
+import type { Project } from "./lib/projects.ts";
 
 const PROJECTS: Project[] = [
 	{
 		id: "website",
+		revision: "website-1",
 		name: "Website",
 		about: "The new site, with the shop and the opening hours.",
 		stage: "active",
@@ -13,6 +14,7 @@ const PROJECTS: Project[] = [
 	},
 	{
 		id: "handbook",
+		revision: "handbook-1",
 		name: "Handbook",
 		about: "How each machine in the workshop is used.",
 		stage: "active",
@@ -20,6 +22,7 @@ const PROJECTS: Project[] = [
 	},
 	{
 		id: "move",
+		revision: "move-1",
 		name: "Move to the new office",
 		about: "",
 		stage: "planned",
@@ -27,6 +30,7 @@ const PROJECTS: Project[] = [
 	},
 	{
 		id: "report",
+		revision: "report-1",
 		name: "Yearly report",
 		about: "The numbers of last year, for the members.",
 		stage: "done",
@@ -45,7 +49,11 @@ export default defineFixtures<AppRouter>(
 				return found;
 			},
 			create: () => ({ id: "website" }),
-			save: () => null,
+			save: (input) => ({
+				...input,
+				changedAt: new Date(),
+				revision: crypto.randomUUID(),
+			}),
 			remove: () => null,
 		},
 	},

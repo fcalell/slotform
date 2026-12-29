@@ -1,17 +1,8 @@
+import { Switch as Control, SwitchThumb } from "@ui-sdk/react/switch";
+import type { ReactNode } from "react";
 import { useHeld } from "../../lib/act.ts";
 import { type Leading, leadingOf } from "../icon/index.tsx";
-
-function Track({ on }: { on: boolean }) {
-	return (
-		<span
-			className={`flex h-5.5 w-9.5 shrink-0 rounded-full p-0.5 transition-colors ${on ? "bg-act" : "bg-ink-3"}`}
-		>
-			<span
-				className={`size-4.5 rounded-full bg-page transition-transform ${on ? "translate-x-4" : ""}`}
-			/>
-		</span>
-	);
-}
+import { Slot } from "../row/body.tsx";
 
 export interface SwitchProps {
 	label: string;
@@ -20,25 +11,43 @@ export interface SwitchProps {
 	onChange: (on: boolean) => unknown;
 }
 
-function useSwitch({ on, onChange }: Pick<SwitchProps, "on" | "onChange">) {
+function Track({
+	label,
+	on,
+	onChange,
+	className,
+	children,
+}: Omit<SwitchProps, "label"> & {
+	label?: string;
+	className: string;
+	children?: ReactNode;
+}) {
 	const [now, hold] = useHeld(on);
-	return { now, press: () => hold(!now, () => onChange(!now)) };
+	return (
+		<Control
+			aria-label={label}
+			checked={now}
+			onCheckedChange={(next, { reason }) => {
+				if (reason === "press") hold(next, () => onChange(next));
+			}}
+			className={className}
+		>
+			{children}
+			<span
+				className={`flex h-5.5 w-9.5 shrink-0 rounded-full p-0.5 transition-colors ${now ? "bg-act" : "bg-ink-3"}`}
+			>
+				<SwitchThumb
+					className={`size-4.5 rounded-full bg-page transition-transform ${now ? "translate-x-4" : ""}`}
+				/>
+			</span>
+		</Control>
+	);
 }
 
 /** On or off, at the end of a row or beside a label. */
-export function Switch({ label, on, onChange }: SwitchProps) {
-	const { now, press } = useSwitch({ on, onChange });
+export function Switch(props: SwitchProps) {
 	return (
-		<button
-			type="button"
-			role="switch"
-			aria-label={label}
-			aria-checked={now}
-			onClick={press}
-			className="reach relative -m-2.5 rounded-xl p-2.5"
-		>
-			<Track on={now} />
-		</button>
+		<Track {...props} className="reach relative -m-2.5 rounded-xl p-2.5" />
 	);
 }
 
@@ -57,15 +66,12 @@ export function SwitchRow({
 	/** What a press on the row does, beside the switch. */
 	onOpen?: () => void;
 }) {
-	const { now, press } = useSwitch({ on, onChange });
 	const at = line ? "items-start py-2.5 @min-[900px]/app:py-2" : "items-center";
 	const look =
 		"-mx-3 flex min-h-11 rounded-xl text-body text-ink transition-colors hover:bg-surface @min-[900px]/app:min-h-10";
 	const said = (
 		<>
-			<span className="relative top-px flex h-6 w-4.5 shrink-0 items-center justify-center text-ink-2">
-				{leadingOf(icon)}
-			</span>
+			<Slot>{leadingOf(icon)}</Slot>
 			<span className="min-w-0 flex-1">
 				<span className="block truncate">{title}</span>
 				{line && (
@@ -92,15 +98,12 @@ export function SwitchRow({
 			</div>
 		);
 	return (
-		<button
-			type="button"
-			role="switch"
-			aria-checked={now}
-			onClick={press}
+		<Track
+			on={on}
+			onChange={onChange}
 			className={`w-[calc(100%+1.5rem)] gap-3 px-3 text-left ${look} ${at}`}
 		>
 			{said}
-			<Track on={now} />
-		</button>
+		</Track>
 	);
 }

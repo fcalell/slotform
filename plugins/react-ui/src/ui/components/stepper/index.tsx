@@ -1,3 +1,4 @@
+import { maxOnGrid, stepValue } from "@ui-sdk/core/number";
 import { useHeld } from "../../lib/act.ts";
 import { EndButton } from "../button/end.tsx";
 
@@ -16,7 +17,9 @@ export function Stepper({
 	label: string;
 	value: number;
 	min: number;
+	/** The upper bound. Raise stops at the last full step from min. */
 	max: number;
+	/** The spacing between values starting at min. An off-grid value moves to the next grid point in the chosen direction. */
 	step: number;
 	unit: string;
 	/** It is what the page is about. */
@@ -24,10 +27,14 @@ export function Stepper({
 	onChange: (value: number) => unknown;
 }) {
 	const [now, hold] = useHeld(value);
+	const range = { min, max, step };
 	const look = large
 		? "size-12 bg-surface hover:bg-pressed"
 		: "size-11 hover:bg-pressed @min-[900px]/app:size-9";
-	const move = (to: number) => hold(to, () => onChange(to));
+	const move = (direction: -1 | 1) => {
+		const next = stepValue(now, direction, range);
+		hold(next, () => onChange(next));
+	};
 	return (
 		<fieldset
 			aria-label={label}
@@ -37,7 +44,7 @@ export function Stepper({
 				icon="Minus"
 				label={`Lower ${label}`}
 				ended={now <= min}
-				onPress={() => move(now - step)}
+				onPress={() => move(-1)}
 				className={look}
 			/>
 			<output
@@ -49,8 +56,8 @@ export function Stepper({
 			<EndButton
 				icon="Plus"
 				label={`Raise ${label}`}
-				ended={now >= max}
-				onPress={() => move(now + step)}
+				ended={now >= maxOnGrid(range)}
+				onPress={() => move(1)}
 				className={look}
 			/>
 		</fieldset>

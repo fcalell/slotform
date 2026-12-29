@@ -5,6 +5,7 @@ export * from "@slotform/auth/schema";
 
 export const project = sqliteTable("project", {
 	id: text("id").primaryKey(),
+	revision: text("revision").notNull(),
 	ownerId: text("owner_id")
 		.notNull()
 		.references(() => user.id, { onDelete: "cascade" }),

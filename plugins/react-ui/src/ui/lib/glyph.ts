@@ -1,7 +1,7 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
 import { createStore } from "@slotform/ui-core/store";
 import type { LucideIconData } from "lucide-react";
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { fetchGlyph } from "#glyphs";
 
 const glyphs = createStore<ReadonlyMap<string, LucideIconData>>(new Map());
@@ -32,11 +32,12 @@ export async function loadGlyph(
 }
 
 export function useGlyph(name: IconName): LucideIconData | undefined {
-	const data = useSyncExternalStore(glyphs.subscribe, () =>
-		glyphs.get().get(name),
+	const subscribe = useCallback(
+		(listener: () => void) => {
+			if (!glyphs.get().has(name)) void loadGlyph(name);
+			return glyphs.subscribe(listener);
+		},
+		[name],
 	);
-	useEffect(() => {
-		if (!data) void loadGlyph(name);
-	}, [name, data]);
-	return data;
+	return useSyncExternalStore(subscribe, () => glyphs.get().get(name));
 }

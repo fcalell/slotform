@@ -1,13 +1,13 @@
-import { TextButton } from "@slotform/react-ui/components/button";
+import { ButtonText } from "@slotform/react-ui/components/button";
 import {
 	Composer,
-	Strip,
+	ComposerStrip,
 	type Voice,
 } from "@slotform/react-ui/components/composer";
 import type { FileItem } from "@slotform/react-ui/components/files";
 import { DropHere } from "@slotform/react-ui/components/files";
 import { Icon } from "@slotform/react-ui/components/icon";
-import { TalkLoading } from "@slotform/react-ui/components/loading";
+import { LoadingTalk } from "@slotform/react-ui/components/loading";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Working } from "@slotform/react-ui/components/progress";
 import { Prose } from "@slotform/react-ui/components/prose";
@@ -103,7 +103,7 @@ const MESSAGES: { key: string; draw: ReactNode }[] = [
 					onOpen={nothing}
 				/>
 				<span className="justify-self-end">
-					<TextButton label="Undo" onAct={nothing} />
+					<ButtonText label="Undo" onAct={nothing} />
 				</span>
 			</Reply>
 		),
@@ -306,13 +306,15 @@ export const WithLines = () => (
 		items={MESSAGES.slice(0, 2)}
 		strips={
 			<>
-				<Strip icon="CloudOff">You are offline. Reconnect to send.</Strip>
-				<Strip act={{ label: "Undo", onAct: nothing }}>
+				<ComposerStrip icon="CloudOff">
+					You are offline. Reconnect to send.
+				</ComposerStrip>
+				<ComposerStrip act={{ label: "Undo", onAct: nothing }}>
 					Moved to your archive.
-				</Strip>
-				<Strip onRemove={nothing}>
+				</ComposerStrip>
+				<ComposerStrip onRemove={nothing}>
 					About <span className="font-semibold text-ink">Car insurance</span>
-				</Strip>
+				</ComposerStrip>
 			</>
 		}
 	/>
@@ -325,4 +327,4 @@ export const Listening = () => (
 	/>
 );
 
-export const Loading = () => <Talk body={<TalkLoading />} />;
+export const Loading = () => <Talk body={<LoadingTalk />} />;

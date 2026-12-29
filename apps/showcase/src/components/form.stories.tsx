@@ -3,11 +3,11 @@ import {
 	Between,
 	CardNote,
 	CardPart,
-	ChoiceSetting,
 	EditCard,
 	EditRow,
 	ListRow,
-	ManySetting,
+	SelectSetting,
+	SelectSettingMulti,
 	TextList,
 	TextRow,
 	TextSetting,
@@ -16,7 +16,7 @@ import {
 import { AccentChoice, ModeChoice } from "@slotform/react-ui/components/look";
 import { Notices } from "@slotform/react-ui/components/notices";
 import { Pick } from "@slotform/react-ui/components/pick";
-import { Choice, Group } from "@slotform/react-ui/components/row";
+import { Choice, Group, RadioGroup } from "@slotform/react-ui/components/row";
 import { Card, Part, Setting } from "@slotform/react-ui/components/setting";
 import { useState } from "react";
 import { refuseLate, Sheet } from "./sheet.tsx";
@@ -53,20 +53,20 @@ export const Usual = () => {
 					wrong="Write an amount, such as 40 or 12.50."
 					onChange={nothing}
 				/>
-				<ChoiceSetting
+				<SelectSetting
 					label="Speed"
 					options={["Slow", "Usual", "Fast"]}
 					value={speed}
 					onChange={setSpeed}
 				/>
-				<ChoiceSetting
+				<SelectSetting
 					label="Ends"
 					hint="More words than fit side by side."
 					options={["In 1 hour", "Tonight at midnight", "When I stop it"]}
 					value={ends}
 					onChange={setEnds}
 				/>
-				<ManySetting
+				<SelectSettingMulti
 					label="May read"
 					options={["Mail", "Files", "Calendar"]}
 					values={many}
@@ -178,13 +178,13 @@ export const Opened = () => (
 export const Failing = () => (
 	<Sheet>
 		<Part title="Each goes back when the change fails">
-			<ChoiceSetting
+			<SelectSetting
 				label="Speed"
 				options={["Slow", "Usual", "Fast"]}
 				value="Usual"
 				onChange={refuseLate}
 			/>
-			<ChoiceSetting
+			<SelectSetting
 				label="Ends"
 				options={["In 1 hour", "Tonight at midnight", "When I stop it"]}
 				value="In 1 hour"
@@ -208,7 +208,7 @@ export const Failing = () => (
 					onPick={refuseLate}
 				/>
 			</Setting>
-			<ManySetting
+			<SelectSettingMulti
 				label="May read"
 				options={["Mail", "Files", "Calendar"]}
 				values={["Mail"]}
@@ -230,15 +230,13 @@ export const Failing = () => (
 			</Setting>
 		</Part>
 		<Group title="Send">
-			{["Now", "In the evening"].map((title) => (
-				<Choice
-					key={title}
-					name="send"
-					title={title}
-					chosen={title === "Now"}
-					onChoose={refuseLate}
-				/>
-			))}
+			<RadioGroup<string> label="Send" value="Now" onChange={refuseLate}>
+				{(getRadioProps) =>
+					["Now", "In the evening"].map((title) => (
+						<Choice key={title} title={title} {...getRadioProps(title)} />
+					))
+				}
+			</RadioGroup>
 		</Group>
 		<ModeChoice title="Theme" value="light" accent={42} onChange={refuseLate} />
 		<AccentChoice

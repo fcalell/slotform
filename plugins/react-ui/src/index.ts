@@ -180,20 +180,20 @@ export const reactUi = plugin("react-ui", {
 		react.slots.entryImports.contribute(
 			(): TsImportSpec => ({ source: "./app.css", sideEffect: true }),
 		),
+		react.slots.entryImports.contribute(
+			(): TsImportSpec => ({
+				source: "@slotform/react-ui/lib/look",
+				sideEffect: true,
+			}),
+		),
 		react.slots.routerBindings.contribute(
-			async (ctx): Promise<TsImportSpec[] | undefined> => {
+			async (ctx): Promise<TsImportSpec | undefined> => {
 				if ((await ctx.resolve(react.slots.routesDir)) === null)
 					return undefined;
-				return [
-					{
-						source: "@slotform/react-ui/lib/navigate",
-						named: ["bindRouter"],
-					},
-					{
-						source: "@slotform/react-ui/lib/not-found",
-						named: ["bindNotFound"],
-					},
-				];
+				return {
+					source: "@slotform/react-ui/lib/router",
+					named: ["bindRouter"],
+				};
 			},
 		),
 		slotsOf<typeof screens>("screens").previewGlobals.contribute(

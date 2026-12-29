@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useHeld } from "../../lib/act.ts";
-import { rove } from "../../lib/rove.ts";
+import { Rove } from "../../lib/rove.ts";
 
 /** One of a few choices that stand side by side. */
 export interface Segment<Value extends string> {
@@ -30,25 +30,28 @@ export function Segments<Value extends string>({
 	return (
 		<fieldset
 			aria-label={label}
-			onKeyDown={rove}
 			className={`flex w-fit shrink-0 rounded-xl p-1 ${raised ? "bg-page shadow-(--overlay)" : "bg-surface"}`}
 		>
-			{options.map((option) => {
-				const chosen = option.value === now;
-				return (
-					<button
-						key={option.value}
-						type="button"
-						aria-label={option.name}
-						title={option.name}
-						aria-pressed={chosen}
-						onClick={() => hold(option.value, () => onChange(option.value))}
-						className={`reach relative flex h-9 min-w-10 ${raised ? "" : "@min-[900px]/app:h-7"} items-center justify-center whitespace-nowrap rounded-lg px-3 text-small transition-colors ${chosen ? `font-semibold text-ink ${raised ? "bg-surface" : "bg-page"}` : "text-ink-2 hover:text-ink"}`}
-					>
-						{option.label}
-					</button>
-				);
-			})}
+			<Rove.Root>
+				{options.map((option) => {
+					const chosen = option.value === now;
+					return (
+						<Rove.Item
+							value={option.value}
+							preferred={chosen}
+							key={option.value}
+							type="button"
+							aria-label={option.name}
+							title={option.name}
+							aria-pressed={chosen}
+							onClick={() => hold(option.value, () => onChange(option.value))}
+							className={`reach relative flex h-9 min-w-10 ${raised ? "" : "@min-[900px]/app:h-7"} items-center justify-center whitespace-nowrap rounded-lg px-3 text-small transition-colors ${chosen ? `font-semibold text-ink ${raised ? "bg-surface" : "bg-page"}` : "text-ink-2 hover:text-ink"}`}
+						>
+							{option.label}
+						</Rove.Item>
+					);
+				})}
+			</Rove.Root>
 		</fieldset>
 	);
 }

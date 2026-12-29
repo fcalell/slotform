@@ -1,21 +1,26 @@
 import { useMutation } from "@slotform/query/tanstack-query";
-import { TextButton } from "@slotform/react-ui/components/button";
+import { ButtonText } from "@slotform/react-ui/components/button";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Empty, Group, Row } from "@slotform/react-ui/components/row";
 import { Search } from "@slotform/react-ui/components/search";
 import { Panes } from "@slotform/react-ui/components/shell";
-import { navigate } from "@slotform/react-ui/lib/navigate";
-import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Outlet,
+	useParams,
+	useRouter,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { Read } from "../../../components/read.tsx";
 import { api } from "../../../lib/api.ts";
-import { STAGES } from "../../../lib/stages.ts";
+import { projectLink, STAGES } from "../../../lib/projects.ts";
 
 export const Route = createFileRoute("/_app/projects")({
 	component: Projects,
 });
 
 function Projects() {
+	const router = useRouter();
 	const { projectId } = useParams({ strict: false });
 	const create = useMutation(api.projects.create.mutation());
 	const [find, setFind] = useState("");
@@ -28,12 +33,12 @@ function Projects() {
 					place
 					title="Projects"
 					action={
-						<TextButton
+						<ButtonText
 							icon="Plus"
 							label="New project"
 							onAct={async () => {
 								const { id } = await create();
-								await navigate(`/projects/${id}`);
+								await router.navigate(projectLink(id));
 							}}
 						/>
 					}
@@ -64,7 +69,7 @@ function Projects() {
 											fact={STAGES[stage]}
 											find={find}
 											current={id === projectId}
-											href={`/projects/${id}`}
+											href={router.buildLocation(projectLink(id)).href}
 										/>
 									))}
 								</Group>

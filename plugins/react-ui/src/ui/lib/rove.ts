@@ -1,19 +1,40 @@
-import type { KeyboardEvent } from "react";
+import { createRovingFocus, definePrimitive } from "@ui-sdk/core";
+import { createParts } from "@ui-sdk/react/primitive";
 
-const STEPS: Record<string, (at: number, last: number) => number> = {
-	ArrowLeft: (at) => at - 1,
-	ArrowRight: (at) => at + 1,
-	Home: () => 0,
-	End: (_, last) => last,
-};
-
-export function rove(event: KeyboardEvent<HTMLElement>): void {
-	const step = STEPS[event.key];
-	if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
-	const buttons = [...event.currentTarget.querySelectorAll("button")];
-	const at = buttons.indexOf(event.target as HTMLButtonElement);
-	const next = buttons[step(at, buttons.length - 1)];
-	if (!next) return;
-	event.preventDefault();
-	next.focus();
+interface Item {
+	value: string;
+	preferred?: boolean;
 }
+
+const roving = definePrimitive({
+	name: "rove",
+	options: { vertical: "boolean" },
+	state: (_: { vertical?: boolean }): { stop: string | null } => ({
+		stop: null,
+	}),
+	api: (context) =>
+		createRovingFocus(context, {
+			slot: "item",
+			key: "stop",
+			orientation: () =>
+				context.options().vertical ? "vertical" : "horizontal",
+			loop: () => context.options().vertical ?? false,
+			remember: false,
+			preferred: ({ props }: { props: Item }) => props.preferred ?? false,
+			claims: (_, { props }) => props.preferred ?? true,
+		}),
+	slots: (slot) => ({
+		item: slot<Item>({
+			props: { value: "string", preferred: "boolean" },
+			bind: (el, part) => part.api.bind(el, part),
+			attrs: (state, item) => ({ tabindex: item.api.tabIndex(state, item) }),
+			on: {
+				keydown: (event, { el, api }) => {
+					if (el) api.keydown(event, el);
+				},
+			},
+		}),
+	}),
+});
+
+export const Rove = createParts(roving, { item: "button" });

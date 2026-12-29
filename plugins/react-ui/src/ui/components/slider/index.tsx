@@ -1,8 +1,15 @@
 import {
-	type CSSProperties,
+	createSliderController,
+	Slider as Range,
+	SliderControl,
+	SliderIndicator,
+	SliderThumb,
+	SliderTrack,
+} from "@ui-sdk/react/slider";
+import {
+	type ReactElement,
 	type ReactNode,
-	useEffect,
-	useEffectEvent,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -14,11 +21,11 @@ import { Slot } from "../row/index.tsx";
 export function Slider({
 	label,
 	value,
-	min = 0,
-	max = 100,
-	step = 1,
-	onMove,
+	min,
+	max,
+	step,
 	onChange,
+	children,
 }: {
 	label: string;
 	value: number;
@@ -26,46 +33,68 @@ export function Slider({
 	min?: number;
 	max?: number;
 	step?: number;
-	/** Follows the handle while the person moves it. */
-	onMove?: (value: number) => void;
-	/** The value that the person chose, once they let go. */
+	/** Saves a changed value once per gesture or keyboard adjustment. */
 	onChange: (value: number) => unknown;
+	/** Place the control beside a label drawn from the same live value. */
+	children?: (slider: { value: number; control: ReactElement }) => ReactNode;
 }) {
 	const [now, hold] = useHeld(value);
-	const [moving, setMoving] = useState<number>();
-	const line = useRef<HTMLInputElement>(null);
-	const at = moving ?? now;
-	const letGo = useEffectEvent((next: number) => {
-		setMoving(undefined);
-		if (next !== now) hold(next, () => onChange(next));
-	});
-	useEffect(() => {
-		const input = line.current;
-		if (!input) return;
-		const settle = () => letGo(input.valueAsNumber);
-		input.addEventListener("change", settle);
-		return () => input.removeEventListener("change", settle);
-	}, []);
-	return (
-		<input
-			ref={line}
-			type="range"
-			aria-label={label}
+	const [controller] = useState(createSliderController<number>);
+	const [preview, setPreview] = useState<number>();
+	const start = useRef(now);
+	const settled = preview === undefined ? now : undefined;
+	useLayoutEffect(() => {
+		if (settled !== undefined && controller.getValue() !== settled)
+			controller.setValue(settled);
+	}, [controller, settled]);
+	const control = (
+		<Range<number>
 			min={min}
 			max={max}
 			step={step}
-			value={at}
-			onChange={(event) => {
-				const next = event.target.valueAsNumber;
-				setMoving(next);
-				onMove?.(next);
+			thumbAlignment="edge"
+			controller={controller}
+			defaultValue={now}
+			onValueChange={(next, details) => {
+				if (
+					details.reason === "imperative" ||
+					details.reason === "accessibility-adjust"
+				)
+					return;
+				if (details.reason === "reset" || details.reason === "restore")
+					return details.cancel();
+				if (details.reason === "step-key" && preview === undefined)
+					start.current = now;
+				if (next === start.current && preview === undefined)
+					return details.cancel();
+				setPreview(next === start.current ? undefined : next);
 			}}
-			style={{
-				["--at" as keyof CSSProperties]: `${((at - min) / (max - min)) * 100}%`,
+			onValueCommit={(next, { event }) => {
+				setPreview(undefined);
+				if (event?.type === "pointercancel") controller.setValue(now);
+				else if (next !== now) hold(next, () => onChange(next));
 			}}
-			className="slider min-w-0 flex-1"
-		/>
+			className="w-full min-w-0 flex-1 has-focus-visible:outline-2 has-focus-visible:outline-stone has-focus-visible:outline-offset-2"
+		>
+			<SliderControl
+				onPointerDownCapture={() => {
+					start.current = now;
+				}}
+				className="flex h-11 cursor-pointer items-center"
+			>
+				<SliderTrack className="h-1.5 w-full rounded-full bg-pressed">
+					<SliderIndicator className="rounded-l-full bg-ink" />
+					<SliderThumb
+						aria-label={label}
+						className="grid size-5 place-items-center rounded-full bg-ink"
+					>
+						<span className="size-2.5 rounded-full bg-page" />
+					</SliderThumb>
+				</SliderTrack>
+			</SliderControl>
+		</Range>
 	);
+	return children ? children({ value: preview ?? now, control }) : control;
 }
 
 /** Things with one value each, one under the other, so that their names and sliders line up. */
@@ -117,29 +146,18 @@ export function SliderRow({
 	step?: number;
 	onChange: (value: number) => unknown;
 }) {
-	const [moving, setMoving] = useState<number>();
 	return (
-		<div className="col-span-full grid min-h-10 grid-cols-subgrid items-center text-body">
-			<Slot>{leadingOf(icon)}</Slot>
-			<span className="truncate text-ink">{title}</span>
-			<div className="flex">
-				<Slider
-					{...range}
-					label={title}
-					value={value}
-					onMove={setMoving}
-					onChange={async (next) => {
-						try {
-							await onChange(next);
-						} finally {
-							setMoving(undefined);
-						}
-					}}
-				/>
-			</div>
-			<span className="relative top-px w-12 shrink-0 text-right text-ink-2 text-small tabular-nums">
-				{words(moving ?? value)}
-			</span>
-		</div>
+		<Slider {...range} label={title} value={value} onChange={onChange}>
+			{({ value, control }) => (
+				<div className="col-span-full grid min-h-10 grid-cols-subgrid items-center text-body">
+					<Slot>{leadingOf(icon)}</Slot>
+					<span className="truncate text-ink">{title}</span>
+					{control}
+					<span className="relative top-px w-12 shrink-0 text-right text-ink-2 text-small tabular-nums">
+						{words(value)}
+					</span>
+				</div>
+			)}
+		</Slider>
 	);
 }

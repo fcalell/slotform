@@ -6,6 +6,9 @@ What the types and the hover hints do not say. How screens draw them is in
 - **`useAbility` denies everything while its rules load.** A sentence such as "you may not do this" would flash.
   To tell the two apart, use the `ability(…)` selection in the act's `blocked`.
 - **An ability only hides controls.** The operation's own `can` is what refuses.
+- **Keep the record revision with the draft.** The queue orders this caller's writes, not another tab's.
+  A refresh cannot authorize a replacement. Advance the base only from the editor's own acknowledged write,
+  retaining any edits made while it was waiting.
 - **Create `src/app/submission-status.ts` to let people check a write whose outcome is unknown.** Its default
   export is a `SubmissionStatus` that reads the app's own record of the submission where it was sent, and `slotform generate` passes
   it to the provider. On a phone, pass it as `status`. Refreshing a list or record does not prove what happened

@@ -2,7 +2,7 @@ import {
 	Composer,
 	ComposerButton,
 	type ComposerProps,
-	Strip,
+	ComposerStrip,
 } from "@slotform/react-ui/components/composer";
 import type { FileItem } from "@slotform/react-ui/components/files";
 import { Group } from "@slotform/react-ui/components/row";
@@ -98,14 +98,16 @@ export const States = () => (
 				blocked="You are offline."
 				strips={
 					<>
-						<Strip icon="CloudOff">You are offline. Reconnect to send.</Strip>
-						<Strip act={{ label: "Undo", onAct: nothing }}>
+						<ComposerStrip icon="CloudOff">
+							You are offline. Reconnect to send.
+						</ComposerStrip>
+						<ComposerStrip act={{ label: "Undo", onAct: nothing }}>
 							Moved to your archive.
-						</Strip>
-						<Strip onRemove={nothing}>
+						</ComposerStrip>
+						<ComposerStrip onRemove={nothing}>
 							About{" "}
 							<span className="font-semibold text-ink">Car insurance</span>
-						</Strip>
+						</ComposerStrip>
 					</>
 				}
 			/>

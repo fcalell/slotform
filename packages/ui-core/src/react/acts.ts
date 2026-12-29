@@ -25,7 +25,7 @@ import {
 import { pressStands } from "../reason.ts";
 import type { Tone } from "../tokens.ts";
 import { failedSentence } from "./failed.ts";
-import { type SendHow, type Submitting, usePort } from "./port.ts";
+import { type SendHow, usePort } from "./port.ts";
 import { useDrawsFailure, useSelections } from "./read.ts";
 import { useWords } from "./words.ts";
 
@@ -75,67 +75,110 @@ function draftFor<T>(
 
 interface Intent<T> extends Kept<T> {
 	seq: number;
+	member: string | undefined;
 }
 
 const NO_INTENTS: readonly Intent<never>[] = [];
 
-function useDraft<T>(
-	value: Datum<T>,
-	failed: (error: unknown, again: (() => void) | undefined) => void,
-	held: Submitting["held"],
-	landed: () => void,
-): Draft<T> {
+function useIntents<T>(platform: ActPlatform, source: unknown) {
 	const port = usePort();
-	const [drawn] = useSelections([value] as const);
-	const key = readKey(value);
-	const [kept, setKept] = useState<Kept<T> | null>(null);
+	const words = useWords();
+	const own = useId();
+	const key = readKey(source);
 	const [intents, setIntents] = useState<readonly Intent<T>[]>(NO_INTENTS);
-	const latest = useRef(0);
-	const liveKept = draftFor(kept, key);
-	if (kept && !liveKept) setKept(null);
+	const sequence = useRef(0);
+	const [latest] = useState(
+		() => new Map<string | undefined, { seq: number; pending: boolean }>(),
+	);
 	if (intents.some((intent) => intent.key !== key)) {
 		setIntents(intents.filter((intent) => intent.key === key));
 	}
-	const live = intents.findLast((intent) => intent.key === key) ?? liveKept;
-	const change = (next: T, save?: () => unknown): Promise<void> | undefined => {
-		const seq = ++latest.current;
+	const change = (
+		next: T,
+		save?: () => unknown,
+		member?: string,
+	): Promise<void> | undefined => {
+		if (member !== undefined && latest.get(member)?.pending) return;
+		const id = member === undefined ? own : `${own}:${member}`;
+		const seq = ++sequence.current;
+		const current = () => latest.get(member)?.seq === seq;
 		const since = Date.now();
-		const saving = save && port.act(save, { held });
+		const saving =
+			save &&
+			port.act(save, {
+				held: (discard) => {
+					if (discard)
+						platform.toast(words.actHeld, {
+							id,
+							act: { label: words.discard, onAct: discard },
+							stays: true,
+						});
+					else platform.dismiss(id);
+				},
+			});
 		if (!isThenable(saving)) {
-			setIntents(NO_INTENTS);
-			if (key !== undefined) setKept({ key, value: next });
+			latest.delete(member);
+			if (member === undefined) setIntents(NO_INTENTS);
 			return undefined;
 		}
-		setKept(null);
-		setIntents((all) => [...all, { seq, key, value: next }]);
-		const reads = readsOf(value);
+		latest.set(member, { seq, pending: true });
+		setIntents((all) => [...all, { seq, key, member, value: next }]);
+		const reads = readsOf(source);
 		keepSave(saving, () => port.reconciled(reads, since), {
 			release: () => {
-				setIntents((all) => all.filter((intent) => intent.seq > seq));
-				if (seq === latest.current) landed();
+				setIntents((all) =>
+					all.filter((intent) => intent.member !== member || intent.seq > seq),
+				);
+				if (current()) {
+					latest.delete(member);
+					platform.dismiss(id);
+				}
 			},
 			rollback: (error) => {
 				setIntents((all) => all.filter((intent) => intent.seq !== seq));
 				drew(error);
-				if (
-					seq === latest.current &&
-					!(error instanceof CallerGone) &&
-					!isPlaced(error)
-				)
-					failed(
-						error,
-						port.repeats(error)
-							? () => {
-									if (seq === latest.current) void change(next, save);
-								}
-							: undefined,
-					);
+				if (!current()) return;
+				latest.delete(member);
+				if (error instanceof CallerGone || isPlaced(error)) return;
+				const retry = port.repeats(error);
+				if (retry) latest.set(member, { seq, pending: false });
+				platform.toast(failedSentence(port, words, error), {
+					tone: "failed",
+					id,
+					act: retry
+						? {
+								label: words.retry,
+								onAct: () => {
+									if (current()) void change(next, save, member);
+								},
+							}
+						: undefined,
+					onGone: () => {
+						if (current()) latest.delete(member);
+					},
+				});
 			},
 		});
 		return Promise.resolve(saving).then(
 			() => undefined,
 			() => undefined,
 		);
+	};
+	return { key, intents, change };
+}
+
+function useDraft<T>(platform: ActPlatform, value: Datum<T>): Draft<T> {
+	const [drawn] = useSelections([value] as const);
+	const { key, intents, change: hold } = useIntents<T>(platform, value);
+	const [kept, setKept] = useState<Kept<T> | null>(null);
+	const liveKept = draftFor(kept, key);
+	if (kept && !liveKept) setKept(null);
+	const live = intents.findLast((intent) => intent.key === key) ?? liveKept;
+	const change = (next: T, save?: () => unknown) => {
+		const saving = hold(next, save);
+		if (saving) setKept(null);
+		else if (key !== undefined) setKept({ key, value: next });
+		return saving;
 	};
 	const endedBy =
 		!live && drawn.painted && isEnded(drawn.phase) ? drawn.phase : undefined;
@@ -248,10 +291,19 @@ export function useActs<K>(
 	useLayoutEffect(() => () => unregister(host), [unregister, host]);
 }
 
-/** The act hooks over a platform's toast and route opening: `useAct`, the owner of a host's acts, and `useHeldDraft`, a bare control's draft. */
+/** The act hooks over a platform's toast and route opening, for a host's acts, whole-value drafts and individual choices. */
 export function createActs(platform: ActPlatform): {
 	useAct: <K = true>(where: "line" | "toast") => Acting<K>;
 	useHeldDraft: <T>(value: Datum<T>) => Draft<T>;
+	/** Holds the chosen IDs until each save settles, independently by ID for multiple selection. */
+	useHeldSet: (
+		chosen: readonly string[],
+		multiple: boolean,
+	) => {
+		value: readonly string[];
+		pending: ReadonlySet<string>;
+		change: (id: string, save: () => unknown) => void;
+	};
 } {
 	function useAct<K = true>(where: "line" | "toast"): Acting<K> {
 		const port = usePort();
@@ -486,28 +538,8 @@ export function createActs(platform: ActPlatform): {
 	}
 
 	function useHeldDraft<T>(value: Datum<T>): Draft<T> {
-		const port = usePort();
 		const words = useWords();
-		const own = useId();
-		const draft = useDraft(
-			value,
-			(error, again) =>
-				platform.toast(failedSentence(port, words, error), {
-					tone: "failed",
-					id: own,
-					act: again && { label: words.retry, onAct: again },
-				}),
-			(discard) => {
-				if (discard)
-					platform.toast(words.actHeld, {
-						id: own,
-						act: { label: words.discard, onAct: discard },
-						stays: true,
-					});
-				else platform.dismiss(own);
-			},
-			() => platform.dismiss(own),
-		);
+		const draft = useDraft(platform, value);
 		const reason = endedReason(words, draft.endedBy);
 		const [saidUnder, setSaid] = useState<string>();
 		const said = pressStands(reason, saidUnder);
@@ -521,7 +553,37 @@ export function createActs(platform: ActPlatform): {
 		});
 	}
 
-	return { useAct, useHeldDraft };
+	function useHeldSet(chosen: readonly string[], multiple: boolean) {
+		const { intents, change } = useIntents<{ id: string; on: boolean }>(
+			platform,
+			chosen,
+		);
+		const pending = new Set<string>();
+		let value = chosen;
+		if (intents.length > 0) {
+			const selected = new Set(chosen);
+			for (const {
+				member,
+				value: { id, on },
+			} of intents) {
+				if (member === undefined) selected.clear();
+				else pending.add(member);
+				if (on) selected.add(id);
+				else selected.delete(id);
+			}
+			value = [...selected];
+		}
+		return {
+			value,
+			pending,
+			change: (id: string, save: () => unknown) => {
+				const on = !multiple || !chosen.includes(id);
+				void change({ id, on }, save, multiple ? id : undefined);
+			},
+		};
+	}
+
+	return { useAct, useHeldDraft, useHeldSet };
 }
 
 /** A host's act as a region takes it (a constant, a selection of it, or a constant whose `label` or `blocked` is a selection), as it draws: `offerOf` over its read, whose failure the host draws. */

@@ -6,20 +6,23 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Note } from "@slotform/react-ui/components/row";
 import { Segments } from "@slotform/react-ui/components/segments";
 import { Form, Setting } from "@slotform/react-ui/components/setting";
-import { navigate } from "@slotform/react-ui/lib/navigate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Read } from "../../../components/read.tsx";
 import { api } from "../../../lib/api.ts";
-import { type Project, STAGE_OPTIONS, STAGES } from "../../../lib/stages.ts";
+import { type Project, STAGE_OPTIONS, STAGES } from "../../../lib/projects.ts";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
 	component: Opened,
 });
 
-const back = { onBack: () => void navigate("/projects"), to: "Projects" };
+function useBack() {
+	const navigate = Route.useNavigate();
+	return { onBack: () => navigate({ to: "/projects" }), to: "Projects" };
+}
 
 function Opened() {
+	const back = useBack();
 	const { projectId } = Route.useParams();
 	const project = api.projects.get.query({ id: projectId });
 	const { status, data } = useQuery(project);
@@ -43,27 +46,39 @@ function Opened() {
 }
 
 function Record({ project }: { project: Project }) {
+	const back = useBack();
 	const save = useMutation(api.projects.save.mutation());
 	const remove = useMutation(api.projects.remove.mutation());
-	const [edits, setEdits] = useState<Partial<Project>>({});
-	const { id, name, about, stage } = { ...project, ...edits };
-	const edit = (change: Partial<Project>) => setEdits({ ...edits, ...change });
+	const [draft, setDraft] = useState<{ base: Project; content: Project }>();
+	const base = draft?.base ?? project;
+	const { id, revision } = base;
+	const { name, about, stage } = draft?.content ?? project;
+	const edit = (change: Partial<Pick<Project, "name" | "about" | "stage">>) =>
+		setDraft((current) => ({
+			base: current?.base ?? project,
+			content: { ...(current?.content ?? project), ...change },
+		}));
 	const same =
-		name === project.name && about === project.about && stage === project.stage;
+		name === base.name && about === base.about && stage === base.stage;
 	return (
 		<Pane
 			back={back}
-			title={project.name}
-			subtitle={STAGES[project.stage]}
+			title={base.name}
+			subtitle={STAGES[base.stage]}
 			removal={{
+				revision: project.revision,
+				blocked:
+					project.revision === revision
+						? undefined
+						: "The project changed. Open it again before deleting.",
 				label: "Delete",
 				line: "Remove it for good.",
-				text: `"${project.name}" is deleted. This cannot be undone.`,
+				text: `"${base.name}" is deleted. This cannot be undone.`,
 				act: {
 					label: "Delete",
 					onAct: async () => {
-						await remove({ id });
-						await navigate("/projects");
+						await remove({ id, revision });
+						await back.onBack();
 					},
 					done: "The project was deleted.",
 				},
@@ -83,8 +98,19 @@ function Record({ project }: { project: Project }) {
 						}
 						done="The project was saved."
 						onAct={async () => {
-							await save({ id, name, about, stage });
-							setEdits({});
+							const saved = await save({ id, revision, name, about, stage });
+							setDraft((current) => {
+								if (!current || current.base.revision !== revision)
+									return current;
+								const { content } = current;
+								if (
+									name === content.name &&
+									about === content.about &&
+									stage === content.stage
+								)
+									return undefined;
+								return { base: saved, content };
+							});
 						}}
 					/>
 				</Actions>

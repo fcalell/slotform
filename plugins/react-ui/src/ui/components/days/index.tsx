@@ -1,3 +1,4 @@
+import { Calendar, CalendarDay, CalendarGrid } from "@ui-sdk/react/calendar";
 import { useEffect, useEffectEvent, useState } from "react";
 import {
 	dayAfter,
@@ -11,7 +12,7 @@ import {
 	weeksOf,
 } from "../../lib/days.ts";
 import { Opener } from "../../lib/opener.tsx";
-import { Button, IconButton, TextButton } from "../button/index.tsx";
+import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 
 const WEEK = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -60,7 +61,26 @@ export function Days({
 			to: open ? inMonth(seen, by) : dayAfter(seen, by * 7),
 		});
 	return (
-		<section aria-label="Days">
+		<Calendar
+			render={<section />}
+			aria-label="Days"
+			locale="en-GB"
+			weekStartsOn={1}
+			today={today}
+			month={seen.slice(0, 7)}
+			value={value ?? null}
+			deselectable
+			onValueChange={(next, details) => {
+				if (typeof next === "string") onChange(next);
+				else if (next === null && value) {
+					details.cancel();
+					onChange(value);
+				}
+			}}
+			onFocusedChange={(day, { reason }) => {
+				if (reason === "list-navigation") setTurned({ from: value, to: day });
+			}}
+		>
 			<div className="flex items-center text-ink-2">
 				{folds ? (
 					<button
@@ -84,7 +104,7 @@ export function Days({
 				<span className="flex-1" />
 				{(value !== today || seen !== value) && (
 					<span className="mr-3">
-						<TextButton
+						<ButtonText
 							label="Today"
 							onAct={() => {
 								setTurned(undefined);
@@ -93,57 +113,67 @@ export function Days({
 						/>
 					</span>
 				)}
-				<IconButton
+				<ButtonIcon
 					icon="ChevronLeft"
 					label={open ? "The month before" : "The week before"}
 					onAct={() => turn(-1)}
 				/>
 				<span className="-mr-3 @min-[900px]/app:-mr-2">
-					<IconButton
+					<ButtonIcon
 						icon="ChevronRight"
 						label={open ? "The month after" : "The week after"}
 						onAct={() => turn(1)}
 					/>
 				</span>
 			</div>
-			<div className="-mx-1 mt-1 grid grid-cols-7 text-center">
-				{WEEK.map((name) => (
-					<span key={name} aria-hidden className="py-1 text-ink-3 text-small">
-						{name}
-					</span>
-				))}
-				{weeks.flatMap((monday) =>
-					WEEK.map((_, index) => {
-						const day = dayAfter(monday, index);
-						const chosen = day === value;
-						return (
-							<button
-								key={day}
-								type="button"
-								aria-label={longDay(day)}
-								aria-pressed={chosen}
-								aria-current={day === today ? "date" : undefined}
-								onClick={() => onChange(day)}
-								className={`mx-auto flex size-11 flex-col items-center justify-center rounded-xl text-body tabular-nums transition-colors @min-[900px]/app:size-10 ${
-									chosen
-										? "bg-act font-semibold text-on-act"
-										: day === today
-											? "font-semibold text-stone-ink hover:bg-surface"
-											: open && !sameMonth(day, seen)
-												? "text-ink-3 hover:bg-surface"
-												: "text-ink hover:bg-surface"
-								}`}
+			<CalendarGrid className="-mx-1 mt-1 block text-center">
+				<thead className="block">
+					<tr className="grid grid-cols-7">
+						{WEEK.map((name) => (
+							<th
+								key={name}
+								scope="col"
+								className="py-1 font-normal text-ink-3 text-small"
 							>
-								<span className="leading-5">{numberOf(day)}</span>
-								<span
-									className={`size-1 rounded-full ${busy.has(day) ? (chosen ? "bg-on-act" : "bg-ink-3") : ""}`}
-								/>
-							</button>
-						);
-					}),
-				)}
-			</div>
-		</section>
+								{name}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody className="block">
+					{weeks.map((monday) => (
+						<tr key={monday} className="grid grid-cols-7">
+							{WEEK.map((_, index) => {
+								const day = dayAfter(monday, index);
+								const chosen = day === value;
+								return (
+									<CalendarDay
+										key={day}
+										value={day}
+										aria-label={longDay(day)}
+										aria-selected={chosen}
+										className={`mx-auto flex size-11 cursor-pointer flex-col items-center justify-center rounded-xl text-body tabular-nums transition-colors @min-[900px]/app:size-10 ${
+											chosen
+												? "bg-act font-semibold text-on-act"
+												: day === today
+													? "font-semibold text-stone-ink hover:bg-surface"
+													: open && !sameMonth(day, seen)
+														? "text-ink-3 hover:bg-surface"
+														: "text-ink hover:bg-surface"
+										}`}
+									>
+										<span className="leading-5">{numberOf(day)}</span>
+										<span
+											className={`size-1 rounded-full ${busy.has(day) ? (chosen ? "bg-on-act" : "bg-ink-3") : ""}`}
+										/>
+									</CalendarDay>
+								);
+							})}
+						</tr>
+					))}
+				</tbody>
+			</CalendarGrid>
+		</Calendar>
 	);
 }
 

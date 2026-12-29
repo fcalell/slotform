@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { IconButton } from "../button/index.tsx";
+import { ButtonIcon } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 
 /** A search field. It stands in a row of its own under a pane's bar. */
@@ -29,7 +29,7 @@ export function Search({
 				className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3"
 			/>
 			{value && (
-				<IconButton
+				<ButtonIcon
 					icon="X"
 					label="Empty the search"
 					place="search"

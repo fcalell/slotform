@@ -1,3 +1,9 @@
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@ui-sdk/react/field";
 import { createContext, type ReactNode, use } from "react";
 import { type Leading, leadingOf } from "../icon/index.tsx";
 import { Switch, type SwitchProps } from "../switch/index.tsx";
@@ -55,27 +61,29 @@ export function Setting({
 	children: ReactNode;
 }) {
 	const under = wrong ?? hint;
+	const Message = wrong === undefined ? FieldDescription : FieldError;
 	return (
-		<div
+		<Field
+			invalid={wrong !== undefined}
 			className={`grid gap-x-4 gap-y-1 @min-[900px]/app:grid-cols-[min(9.5rem,30%)_minmax(0,1fr)] ${beside ? "grid-cols-[minmax(0,1fr)_auto] items-center" : "grid-cols-1"}`}
 		>
-			<span className="flex min-h-6 min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:min-h-9 @min-[900px]/app:self-start [&>svg]:size-4.5 [&>svg]:shrink-0">
+			<FieldLabel className="flex min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:h-9 [&>svg]:size-4.5 [&>svg]:shrink-0">
 				{icon && leadingOf(icon)}
-				<span className="line-clamp-2 text-pretty leading-snug">{label}</span>
-			</span>
+				<span className="truncate">{label}</span>
+			</FieldLabel>
 			<div
 				className={`min-w-0 ${beside ? "flex h-11 items-center @min-[900px]/app:h-9" : ""}`}
 			>
 				<Named value={{ label, wrong: wrong !== undefined }}>{children}</Named>
 			</div>
 			{under && (
-				<p
+				<Message
 					className={`text-pretty text-small @min-[900px]/app:col-start-2 @min-[900px]/app:mb-1.5 ${beside ? "col-span-2 @min-[900px]/app:col-span-1" : ""} ${wrong ? "text-failed-ink" : "text-ink-2"}`}
 				>
 					{under}
-				</p>
+				</Message>
 			)}
-		</div>
+		</Field>
 	);
 }
 

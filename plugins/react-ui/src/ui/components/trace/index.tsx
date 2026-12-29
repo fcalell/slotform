@@ -1,3 +1,4 @@
+import { fractionOf, valueAt } from "@ui-sdk/core/number";
 import { useState } from "react";
 
 const WIDTH = 100;
@@ -23,9 +24,11 @@ export function Trace({
 	const picked = Math.min(chosen ?? last, last);
 	const low = Math.min(...values);
 	const high = Math.max(...values);
-	const xOf = (index: number) => (index / (last || 1)) * WIDTH;
+	const samples = { min: 0, max: last };
+	const readings = { min: low, max: high };
+	const xOf = (index: number) => fractionOf(index, samples) * WIDTH;
 	const yOf = (value: number) =>
-		HEIGHT - EDGE - ((value - low) / (high - low || 1)) * (HEIGHT - 2 * EDGE);
+		HEIGHT - EDGE - fractionOf(value, readings) * (HEIGHT - 2 * EDGE);
 	const shown = values[picked] ?? 0;
 	const marks = [0, Math.round(last / 2), last];
 	return (
@@ -79,15 +82,14 @@ export function Trace({
 						type="range"
 						aria-label={title}
 						aria-valuetext={`${nameOf(picked)}, ${shown}${unit}`}
-						min={0}
-						max={last}
+						{...samples}
 						value={picked}
 						onChange={(event) => setChosen(event.target.valueAsNumber)}
 						onPointerMove={(event) => {
-							const { left, width } =
+							const { left, right } =
 								event.currentTarget.getBoundingClientRect();
-							const at = Math.round(((event.clientX - left) / width) * last);
-							setChosen(Math.max(0, Math.min(last, at)));
+							const at = fractionOf(event.clientX, { min: left, max: right });
+							setChosen(Math.round(valueAt(at, samples)));
 						}}
 						onPointerLeave={() => setChosen(undefined)}
 						className="absolute inset-0 h-full w-full cursor-crosshair opacity-0"

@@ -1,4 +1,4 @@
-import { CheckRow, TickBox } from "@slotform/react-ui/components/check";
+import { Checkbox, CheckboxRow } from "@slotform/react-ui/components/check";
 import { Group } from "@slotform/react-ui/components/row";
 import { Part } from "@slotform/react-ui/components/setting";
 import { useState } from "react";
@@ -19,20 +19,20 @@ export const Usual = () => {
 	return (
 		<Sheet>
 			<Part title="Several choices" rows>
-				<CheckRow
+				<CheckboxRow
 					title="Orders"
 					line="New, changed and sent"
 					{...check("orders")}
 				/>
-				<CheckRow title="Returns" {...check("returns")} />
-				<CheckRow title="Payments" disabled {...check("payments")} />
+				<CheckboxRow title="Returns" {...check("returns")} />
+				<CheckboxRow title="Payments" disabled {...check("payments")} />
 			</Part>
 			<Group title="Boxes alone">
 				<div className="flex gap-8 p-3">
-					<TickBox label="Off" {...check("off")} />
-					<TickBox label="On" {...check("orders")} />
-					<TickBox label="Some" some {...check("some")} />
-					<TickBox label="Cannot be chosen" disabled {...check("no")} />
+					<Checkbox label="Off" {...check("off")} />
+					<Checkbox label="On" {...check("orders")} />
+					<Checkbox label="Some" some {...check("some")} />
+					<Checkbox label="Cannot be chosen" disabled {...check("no")} />
 				</div>
 			</Group>
 		</Sheet>

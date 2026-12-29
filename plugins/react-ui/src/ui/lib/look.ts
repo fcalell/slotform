@@ -1,11 +1,10 @@
+import type { ColorSchemeValue } from "@ui-sdk/core";
 import { useSyncExternalStore } from "react";
-import { saveChoice, savedChoice, subscribeSaved } from "./saved.ts";
-
-const DARK = "(prefers-color-scheme: dark)";
-const MODES = ["system", "light", "dark"] as const;
+import { readSaved, savedChoice } from "./saved.ts";
+import { ACCENT, colorScheme, hue } from "./theme.ts";
 
 /** Light, dark, or what the system of the device says. */
-export type Mode = (typeof MODES)[number];
+export type Mode = ColorSchemeValue;
 
 /** The look that the person chose on this device. */
 export interface Look {
@@ -16,34 +15,44 @@ export interface Look {
 	onAccent: (accent: number) => void;
 }
 
-const modeNow = (): Mode =>
-	MODES.find((mode) => mode === savedChoice("theme")) ?? "system";
+const root =
+	typeof document === "undefined" ? undefined : document.documentElement;
+const fallback = root?.dataset.defaultMode;
+const scheme = colorScheme(
+	fallback === "dark" || fallback === "light" ? fallback : undefined,
+);
+const accentChoice = savedChoice(ACCENT);
 
-const accentNow = (): number => {
-	const saved = Number.parseFloat(savedChoice("accent") ?? "");
-	return Number.isFinite(saved)
-		? saved
-		: Number.parseFloat(
-				getComputedStyle(document.documentElement).getPropertyValue("--accent"),
-			);
-};
+const savedAccent = () => readSaved(accentChoice.get(), hue);
 
-function onMode(mode: Mode): void {
-	saveChoice("theme", mode);
-	document.documentElement.classList.toggle(
-		"dark",
-		mode === "dark" || (mode === "system" && matchMedia(DARK).matches),
-	);
+if (root && !Object.hasOwn(window, "sealed")) {
+	const applyMode = () =>
+		root.classList.toggle("dark", scheme.get().resolved === "dark");
+	const applyAccent = () => {
+		const accent = savedAccent();
+		if (accent === undefined) root.style.removeProperty("--accent");
+		else root.style.setProperty("--accent", String(accent));
+	};
+	scheme.subscribe(applyMode);
+	accentChoice.subscribe(applyAccent);
+	applyMode();
+	applyAccent();
 }
 
 function onAccent(accent: number): void {
-	saveChoice("accent", String(accent));
-	document.documentElement.style.setProperty("--accent", String(accent));
+	if (hue.safeParse(accent).success) accentChoice.set(String(accent));
 }
+
+const modeNow = () => scheme.get().value;
+const accentNow = () =>
+	savedAccent() ??
+	Number(
+		getComputedStyle(document.documentElement).getPropertyValue("--accent"),
+	);
 
 /** Reads and changes the look of the app on this device. The page starts with it the next time. */
 export function useLook(): Look {
-	const mode = useSyncExternalStore(subscribeSaved, modeNow);
-	const accent = useSyncExternalStore(subscribeSaved, accentNow);
-	return { mode, accent, onMode, onAccent };
+	const mode = useSyncExternalStore(scheme.subscribe, modeNow);
+	const accent = useSyncExternalStore(accentChoice.subscribe, accentNow);
+	return { mode, accent, onMode: scheme.set, onAccent };
 }

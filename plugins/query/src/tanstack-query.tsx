@@ -12,6 +12,8 @@ import {
 } from "@slotform/query/ability-client";
 import {
 	heldAct,
+	heldBy,
+	issues,
 	outcome,
 	type Reach,
 	refusal,
@@ -418,6 +420,8 @@ function readPort(client: QueryClient, installations: Installations): ReadPort {
 		act(onAct, how) {
 			return heldAct(client.getMutationCache(), onAct, how);
 		},
+		heldBy,
+		issues,
 		refusal,
 		retries,
 		repeats,

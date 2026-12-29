@@ -1,5 +1,6 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { IconButton } from "../button/index.tsx";
+import { isComposing } from "@ui-sdk/core";
+import { type ReactNode, useCallback } from "react";
+import { ButtonIcon } from "../button/index.tsx";
 import { type Leading, leadingOf } from "../icon/index.tsx";
 
 export interface TalkPanelProps {
@@ -34,17 +35,24 @@ export function TalkPanel({
 	composer,
 	children,
 }: TalkPanelProps) {
-	const list = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const box = list.current;
-		if (count) box?.scrollTo({ top: box.scrollHeight });
-	}, [count]);
+	const list = useCallback(
+		(box: HTMLDivElement | null) => {
+			if (count && box) box.scrollTop = box.scrollHeight;
+		},
+		[count],
+	);
 	return (
 		<section
 			aria-label={`Conversation with ${who}`}
 			onKeyDown={(event) => {
-				if (event.key !== "Escape" || event.defaultPrevented) return;
-				if (!event.currentTarget.contains(event.target as Node)) return;
+				if (
+					event.key !== "Escape" ||
+					event.defaultPrevented ||
+					isComposing(event)
+				)
+					return;
+				if (!(event.target instanceof Node)) return;
+				if (!event.currentTarget.contains(event.target)) return;
 				event.stopPropagation();
 				onClose();
 			}}
@@ -61,13 +69,13 @@ export function TalkPanel({
 				<span className="inset flex">
 					{menu}
 					{children && (
-						<IconButton
+						<ButtonIcon
 							icon={whole ? "Minimize2" : "Maximize2"}
 							label={whole ? "Make it smaller" : "Fill the pane"}
 							onAct={() => onWhole(!whole)}
 						/>
 					)}
-					<IconButton icon="X" label="Close" onAct={onClose} />
+					<ButtonIcon icon="X" label="Close" onAct={onClose} />
 				</span>
 			</div>
 			{children && (

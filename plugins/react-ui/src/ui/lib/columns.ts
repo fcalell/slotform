@@ -1,39 +1,19 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
-import {
-	type ColumnChoice,
-	columnsKey,
-	type Hideable,
-	parseColumnChoice,
-	visibleColumns,
-} from "./column-choice.ts";
-import { saveChoice, savedChoice, subscribeSaved } from "./saved.ts";
+import { useMemo } from "react";
+import { columnsKey, type Hideable, visibleColumns } from "./column-choice.ts";
+import { useChoices } from "./saved.ts";
 
-/** The columns a table stands with: what its consumer declared (`hidden`) under what the viewer chose, which `toggle` changes, `reset` clears and the browser keeps (the table's `label` names the choice, else its columns' keys do). */
 export function useColumns<C extends Hideable>(
 	columns: readonly C[],
 	label: string | undefined,
 ): {
 	shown: readonly C[];
-	choice: ColumnChoice;
 	toggle: (key: string, on: boolean) => void;
-	reset: () => void;
 } {
-	const key = columnsKey(columns, label);
-	const raw = useSyncExternalStore(
-		subscribeSaved,
-		() => savedChoice(key),
-		() => null,
-	);
-	const choice = useMemo(() => parseColumnChoice(raw), [raw]);
+	const names = useMemo(() => columns.map(({ key }) => key), [columns]);
+	const { chosen, choose } = useChoices(columnsKey(columns, label), names);
 	const shown = useMemo(
-		() => visibleColumns(columns, choice),
-		[columns, choice],
+		() => visibleColumns(columns, chosen),
+		[columns, chosen],
 	);
-	const toggle = useCallback(
-		(column: string, on: boolean) =>
-			saveChoice(key, JSON.stringify({ ...choice, [column]: on })),
-		[key, choice],
-	);
-	const reset = useCallback(() => saveChoice(key, "{}"), [key]);
-	return { shown, choice, toggle, reset };
+	return { shown, toggle: choose };
 }

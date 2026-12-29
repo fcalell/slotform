@@ -10,19 +10,22 @@ import { dismiss, toast } from "./toast.ts";
 
 export type { Act };
 
-const { useAct, useHeldDraft } = createActs({
+const acts = createActs({
 	toast,
 	dismiss,
 	open: navigate,
 });
 
-export { useAct };
+export const { useAct } = acts;
+
+/** Call `change(id, save)` to hold a choice until its save settles, independently by ID for multiple selection. */
+export const useHeldSet = acts.useHeldSet;
 
 /** What a control that saves at once shows, and how it saves. `hold(next, save)` calls `save` and shows `next` while a promise that `save` returns is open. If the promise fails, the control goes back to `value` and a notice says so. Where `save` returns no promise the control shows `value` alone. */
 export function useHeld<T>(
 	value: T,
 ): readonly [now: T, hold: (next: T, save: () => unknown) => void] {
-	const draft = useHeldDraft(value);
+	const draft = acts.useHeldDraft(value);
 	return [
 		draft.painted ? value : draft.value,
 		(next, save) => {

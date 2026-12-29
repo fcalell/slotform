@@ -1,4 +1,4 @@
-import { TextButton } from "../button/index.tsx";
+import { ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Working } from "../progress/index.tsx";
 import { ControlRow, Row } from "../row/index.tsx";
@@ -27,7 +27,7 @@ export function Prove({
 				title="Not confirmed"
 				line={kept}
 			>
-				<TextButton label="Try again" onAct={onAgain} />
+				<ButtonText label="Try again" onAct={onAgain} />
 			</ControlRow>
 		);
 	return by === "phone" ? (

@@ -1,7 +1,13 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
 import type { ReactNode } from "react";
 import { Icon } from "../icon/index.tsx";
-import { Press, type Pressed } from "./press.tsx";
+import {
+	type ButtonPlace,
+	iconButton,
+	Press,
+	type Pressed,
+	textButton,
+} from "./press.tsx";
 
 const LOOKS = {
 	primary: "bg-act text-on-act not-aria-disabled:hover:opacity-90",
@@ -61,34 +67,10 @@ export function Button({
 	);
 }
 
-const PLACES = {
-	pane: "size-11 @min-[900px]/app:size-9 hover:bg-surface",
-	field: "size-11 hover:bg-pressed",
-	line: "size-11 hover:bg-pressed @min-[900px]/app:size-9",
-	strip: "relative reach size-8 hover:bg-surface",
-	search: "relative reach size-9 hover:bg-pressed",
-};
-
-const GLYPHS = {
-	pane: "medium",
-	field: "large",
-	line: "medium",
-	strip: "small",
-	search: "small",
-} as const;
-
-const LINES = {
-	pane: "thin",
-	field: "thin",
-	line: "thin",
-	strip: "strong",
-	search: "strong",
-} as const;
-
-export type IconButtonProps = Pressed & {
+export type ButtonIconProps = Pressed & {
 	icon: IconName;
 	/** What it stands in: a pane, a message field, a line on grey, a thin strip, or a search field. */
-	place?: keyof typeof PLACES;
+	place?: ButtonPlace;
 	/** What it opens is open. */
 	open?: boolean;
 	/** The icon is filled, such as the sign for pause. */
@@ -96,30 +78,23 @@ export type IconButtonProps = Pressed & {
 };
 
 /** A button with an icon alone. Its label is its name and shows on hover. */
-export function IconButton({
+export function ButtonIcon({
 	place = "pane",
 	open,
 	solid,
 	...act
-}: IconButtonProps) {
+}: ButtonIconProps) {
 	return (
 		<Press
 			act={act}
 			named
 			expanded={open}
-			className={`inline-flex shrink-0 items-center justify-center rounded-xl transition hover:text-ink ${PLACES[place]} ${open ? "bg-surface text-ink" : "text-ink-2"}`}
-		>
-			<Icon
-				name={act.icon}
-				size={GLYPHS[place]}
-				line={LINES[place]}
-				solid={solid}
-			/>
-		</Press>
+			{...iconButton(act.icon, place, open, solid)}
+		/>
 	);
 }
 
-export type TextButtonProps = Pressed & {
+export type ButtonTextProps = Pressed & {
 	/** It is on, or what it opens is open. */
 	pressed?: boolean;
 	/** It starts a line, in place of ending one. */
@@ -127,23 +102,14 @@ export type TextButtonProps = Pressed & {
 };
 
 /** A button that is words alone, at the end of a line. */
-export function TextButton({ pressed, first, ...act }: TextButtonProps) {
+export function ButtonText({ pressed, first, ...act }: ButtonTextProps) {
 	return (
-		<Press
-			act={act}
-			pressed={pressed}
-			className={`flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 font-semibold text-small transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:h-9 ${first ? "-mx-3 justify-self-start" : "-mr-3"} ${pressed ? "bg-surface text-ink" : "text-ink-2"}`}
-		>
-			{act.icon && <Icon name={act.icon} />}
-			<span className={act.icon ? "@max-[339px]/head:sr-only" : undefined}>
-				{act.label}
-			</span>
-		</Press>
+		<Press act={act} pressed={pressed} {...textButton(act, pressed, first)} />
 	);
 }
 
 /** The buttons under what a page says, such as "Try again" or "Show more", at the right end as the controls of a row are. */
-export function Acts({ children }: { children: ReactNode }) {
+export function ActionsInline({ children }: { children: ReactNode }) {
 	return <div className="flex flex-wrap justify-end gap-2">{children}</div>;
 }
 

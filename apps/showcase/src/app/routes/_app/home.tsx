@@ -2,15 +2,17 @@ import { useMutation, useQuery } from "@slotform/query/tanstack-query";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Empty, Group, Row } from "@slotform/react-ui/components/row";
 import { Panes } from "@slotform/react-ui/components/shell";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Read } from "../../components/read.tsx";
 import { api } from "../../lib/api.ts";
+import { projectLink } from "../../lib/projects.ts";
 
 export const Route = createFileRoute("/_app/home")({
 	component: Home,
 });
 
 function Home() {
+	const router = useRouter();
 	const session = useQuery(api.auth.session.query());
 	const signOut = useMutation(api.auth.signOut.mutation());
 	return (
@@ -43,7 +45,7 @@ function Home() {
 											icon="Folder"
 											title={name}
 											line={about}
-											href={`/projects/${id}`}
+											href={router.buildLocation(projectLink(id)).href}
 										/>
 									))}
 								</Group>

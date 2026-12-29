@@ -32,6 +32,10 @@ code generator and pulls Node into the worker.
   caller may read.
 - **A versioned record that may not exist yet** is written with `insert … on conflict do nothing`. An upsert
   would overwrite the row someone else just made.
+- **The operation revision describes its contract, not the record.** For a replacement, declare one target
+  in `records` and name the required input string with `revisionField`. Check the observed revision in the
+  same update or delete as the target and owner. Refuse a changed record with `conflict`. Return
+  `committed(result, revision)` with the revision from that conditional write, never from a later read.
 - **A selection's read and its mutation build their filter with one function.** Otherwise the person approves a
   count of other rows than the ones acted on.
 

@@ -1,0 +1,213 @@
+import { useSelector, useForm as useTanStackForm } from "@tanstack/react-form";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { type Issue, placed, Withdrawn } from "../acts.ts";
+import type { Mutation } from "../form.ts";
+import { stable } from "../plain.ts";
+import { type Submitting, usePort } from "./port.ts";
+
+/** Send the reviewed input through the current act, passing the answering act's listener when resuming after confirmation. */
+export type FormSend = <I, O>(
+	mutation: Mutation<I, O>,
+	input: NoInfer<I>,
+	held?: Submitting["held"],
+) => Promise<O>;
+
+type Field<T> = keyof T & string;
+
+interface FormOptions<T extends object, P extends object> {
+	/** Initial non-sensitive fields. Name every field at mount, even if its value is undefined. */
+	defaultValues: T;
+	/** Fields held only in React, never given to the form library. */
+	privateValues?: P & Record<keyof T & keyof P, never>;
+	/** First reason the ordinary fields cannot be submitted, rechecked together on change. */
+	validate?: (values: Readonly<T>) => string | undefined;
+	/** The non-sensitive destination or subject whose change invalidates a submission. */
+	subject?: unknown;
+	/** Map an operation issue to an active control, or return nothing to leave it to the act. Defaults to exact field names. */
+	mapIssue?: (
+		issue: Issue,
+		error: unknown,
+		values: Readonly<T>,
+	) => { field: Field<T & P>; message: string } | undefined;
+}
+
+interface SubmitOptions {
+	/** A reason from private inputs or external data, after the draft validates. */
+	blocked?: string;
+	/** Run the workflow for this press, using send for the reviewed mutation. */
+	onSubmit: (context: { send: FormSend }) => unknown;
+}
+
+interface FormState<T> {
+	/** Current ordinary and private values. */
+	values: Readonly<T>;
+	/** Apply related edits together and invalidate any other fields' dependent errors. */
+	setValues: (patch: Partial<T>, clearErrors?: readonly Field<T>[]) => void;
+	/** Bind one controlled field, including the first refused field's focus request. */
+	getFieldProps: <K extends Field<T>>(
+		name: K,
+	) => {
+		value: T[K];
+		onChange: (value: T[K]) => void;
+		wrong: string | undefined;
+		focus: boolean;
+	};
+	/** Bind the submission to a Slotform act, which owns pending and recovery. */
+	getSubmitProps: (options: SubmitOptions) => {
+		subject: string;
+		blocked: string | undefined;
+		onAct: () => Promise<void>;
+	};
+}
+
+/** Edit a typed draft. Spread getFieldProps(name) on controls and getSubmitProps({ onSubmit }) on the submitting act. */
+export function useForm<
+	T extends object,
+	P extends object = Record<never, never>,
+>({
+	defaultValues,
+	privateValues,
+	validate,
+	subject,
+	mapIssue,
+}: FormOptions<T, P>): FormState<T & P> {
+	type Values = T & P;
+	const port = usePort();
+	const caller = port.useCaller(null).generation;
+	const identity = stable([caller, subject]);
+	const [initial] = useState(defaultValues);
+	const check = ({ value }: { value: T }) => validate?.(value);
+	const form = useTanStackForm({
+		defaultValues: initial,
+		validators: { onMount: check, onChange: check },
+	});
+	const fields = useSelector(form.store, (state) => state.values);
+	const invalid = useSelector(form.store, (state) => state.errors[0]);
+	const [secrets, setSecrets] = useState<P | undefined>(privateValues);
+	const values = Object.assign({}, fields, secrets);
+	const [errors, setErrors] = useState(() => new Map<string, string>());
+	const [focus, setFocus] = useState<string>();
+	const [revision, setRevision] = useState(0);
+	const token = `${useId()}:${revision}`;
+	const live = useRef<string | undefined>(undefined);
+	useLayoutEffect(() => {
+		live.current = token;
+		return () => {
+			live.current = undefined;
+		};
+	}, [token]);
+	const [previous, setPrevious] = useState(identity);
+	if (previous !== identity) {
+		setPrevious(identity);
+		setRevision(revision + 1);
+		setErrors(new Map());
+		setFocus(undefined);
+	}
+
+	const setValues: FormState<Values>["setValues"] = (
+		patch,
+		clearErrors = [],
+	) => {
+		const hidden: Record<string, unknown> = {};
+		const update = form.setFieldValue as (
+			key: string,
+			value: unknown,
+			options: { dontValidate: true },
+		) => void;
+		let edited = false;
+		live.current = undefined;
+		setRevision((value) => value + 1);
+		for (const [key, value] of Object.entries<unknown>(patch)) {
+			if (secrets && Object.hasOwn(secrets, key)) hidden[key] = value;
+			else if (Object.hasOwn(initial, key)) {
+				update(key, () => value, { dontValidate: true });
+				edited = true;
+			} else throw new Error(`Unknown form field: ${key}`);
+		}
+		if (edited) void form.validate("change");
+		if (Object.keys(hidden).length)
+			setSecrets((before) => before && { ...before, ...hidden });
+		setFocus(undefined);
+		setErrors((before) => {
+			if (!before.size) return before;
+			const after = new Map(before);
+			for (const name of [...Object.keys(patch), ...clearErrors])
+				after.delete(name);
+			return after;
+		});
+	};
+
+	const getSubmitProps = ({ blocked, onSubmit }: SubmitOptions) => {
+		const reason = typeof invalid === "string" ? invalid : blocked;
+		const stands = () =>
+			live.current === token &&
+			port.generation(null) === caller &&
+			reason === undefined;
+		const onAct = async () => {
+			if (!stands() || validate?.(fields) !== undefined) throw new Withdrawn();
+			setErrors(new Map());
+			setFocus(undefined);
+			const held = port.heldBy();
+			const fail = (error: unknown): never => {
+				if (!stands()) throw error;
+				const found = new Map<string, string>();
+				let complete = true;
+				for (const issue of port.issues(error)) {
+					const [name] = issue.path;
+					let mapped: { field: string; message: string } | undefined;
+					if (mapIssue) mapped = mapIssue(issue, error, fields);
+					else if (
+						issue.path.length === 1 &&
+						typeof name === "string" &&
+						Object.hasOwn(values, name)
+					)
+						mapped = { field: name, message: issue.message };
+					if (!mapped) complete = false;
+					else if (!found.has(mapped.field))
+						found.set(mapped.field, mapped.message);
+				}
+				if (found.size) {
+					if (complete) placed(error);
+					setErrors(found);
+					setFocus(found.keys().next().value);
+				}
+				throw error;
+			};
+			let started = false;
+			const send: FormSend = async <I, O>(
+				mutation: Mutation<I, O>,
+				input: I,
+				listener = held,
+			) => {
+				if (!stands()) throw new Withdrawn();
+				started = true;
+				return port
+					.send(mutation, input, { stands, held: listener })
+					.catch(fail) as Promise<O>;
+			};
+			try {
+				await onSubmit({ send });
+			} catch (error) {
+				if (!started) fail(error);
+				throw error;
+			}
+		};
+		return { subject: token, blocked: reason, onAct };
+	};
+
+	return {
+		values,
+		setValues,
+		getFieldProps: (name) => ({
+			value: values[name],
+			onChange: (value) => {
+				const patch: Partial<Values> = {};
+				patch[name] = value;
+				setValues(patch);
+			},
+			wrong: errors.get(name),
+			focus: focus === name,
+		}),
+		getSubmitProps,
+	};
+}

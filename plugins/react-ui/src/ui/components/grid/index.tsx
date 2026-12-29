@@ -1,8 +1,11 @@
+import { isComposing, matchesShortcut } from "@ui-sdk/core";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { type KeyboardEvent, useRef } from "react";
-import { usePopover } from "../../lib/popover.ts";
+import { Parent, usePanel } from "../../lib/portal.ts";
 import { EndButton } from "../button/end.tsx";
-import { IconButton, StatusLine, TextButton } from "../button/index.tsx";
-import { CheckRow, TickBox } from "../check/index.tsx";
+import { ButtonIcon, ButtonText, StatusLine } from "../button/index.tsx";
+import { iconButton } from "../button/press.tsx";
+import { Checkbox, CheckboxRow } from "../check/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
 import { PickOne } from "../pick/index.tsx";
@@ -35,36 +38,37 @@ function Cell<Item>({
 }
 
 /** The columns that a `Grid` shows, behind one button. It stands after the search of a pane. */
-export function ColumnsPick<Item>({ grid }: { grid: GridState<Item> }) {
-	const { open, setOpen, box } = usePopover();
+export function GridColumnPicker<Item>({ grid }: { grid: GridState<Item> }) {
+	const { trigger, ref, container, panel } = usePanel();
 	return (
-		<span ref={box} className="relative">
-			<IconButton
-				icon="Columns3"
-				label="Columns"
-				open={open}
-				onAct={() => setOpen(!open)}
+		<Popover container={container}>
+			<PopoverTrigger
+				ref={trigger}
+				aria-label="Columns"
+				title="Columns"
+				{...iconButton("Columns3")}
 			/>
-			{open && (
-				<div
-					role="dialog"
-					aria-label="Columns"
-					className="enter absolute top-full right-0 z-20 mt-1 grid w-60 rounded-2xl bg-page px-4.5 py-1.5 shadow-(--overlay)"
-				>
+			<PopoverContent
+				ref={ref}
+				align="end"
+				sideOffset={4}
+				aria-label="Columns"
+				className="enter z-20 grid w-60 rounded-2xl bg-page px-4.5 py-1.5 shadow-(--overlay)"
+			>
+				<Parent value={panel}>
 					{grid.columns.slice(1).map(({ key, name }) => (
-						<CheckRow
+						<CheckboxRow
 							key={key}
 							title={name}
 							on={grid.shown.some((one) => one.key === key)}
 							onChange={(on) => grid.toggle(key, on)}
 						/>
 					))}
-				</div>
-			)}
-		</span>
+				</Parent>
+			</PopoverContent>
+		</Popover>
 	);
 }
-
 function SortPick<Item>({
 	grid: { columns, sort, sortBy },
 	usual,
@@ -89,7 +93,7 @@ function SortPick<Item>({
 				/>
 			</div>
 			{sort && (
-				<IconButton
+				<ButtonIcon
 					icon={sort.down ? "ArrowDown" : "ArrowUp"}
 					label={sort.down ? "Highest first" : "Lowest first"}
 					onAct={() => sortBy({ ...sort, down: !sort.down })}
@@ -102,10 +106,21 @@ function SortPick<Item>({
 const walk = (event: KeyboardEvent<HTMLElement>) => {
 	const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
 	const { target } = event;
-	if (!by || !(target instanceof Element) || target.ariaHasPopup) return;
+	if (
+		!by ||
+		event.defaultPrevented ||
+		isComposing(event) ||
+		!matchesShortcut(event.nativeEvent, event.key) ||
+		!(target instanceof Element) ||
+		target.ariaHasPopup
+	)
+		return;
 	const row = target.closest("tr, li");
 	const next = by > 0 ? row?.nextElementSibling : row?.previousElementSibling;
-	const kind = target.matches("input") ? "input" : "button";
+	const kind =
+		target.role === "checkbox"
+			? "[role=checkbox]"
+			: "button:not([role=checkbox])";
 	const control = next?.querySelector<HTMLElement>(kind);
 	if (!control) return;
 	event.preventDefault();
@@ -188,7 +203,7 @@ export function Grid<Item extends { id: string }>({
 					<thead>
 						<tr className="text-ink-2">
 							<th className="w-10 pl-3 text-left">
-								<TickBox
+								<Checkbox
 									label="Choose every row here"
 									on={every}
 									some={some}
@@ -275,7 +290,7 @@ export function Grid<Item extends { id: string }>({
 											className={`cursor-pointer *:transition-colors ${on || current === item.id ? "*:bg-surface" : "hover:*:bg-surface/60"}`}
 										>
 											<td className={`h-11 pl-3 ${RULE}`}>
-												<TickBox
+												<Checkbox
 													label={`Choose ${name}`}
 													on={on}
 													onChange={(next, range) => one(item.id, next, range)}
@@ -327,7 +342,7 @@ export function Grid<Item extends { id: string }>({
 							className={`flex items-start gap-3 rounded-xl px-3 py-2.5 text-body ${on || current === item.id ? "bg-surface" : ""}`}
 						>
 							<span className="flex h-6 items-center">
-								<TickBox
+								<Checkbox
 									label={`Choose ${name}`}
 									on={on}
 									onChange={(next, range) => one(item.id, next, range)}
@@ -410,9 +425,9 @@ export function ChosenLine({
 	return (
 		<StatusLine text={`${chosen} of ${total} chosen`}>
 			{chosen < total && (
-				<TextButton label={`Choose all ${total}`} onAct={onAll} />
+				<ButtonText label={`Choose all ${total}`} onAct={onAll} />
 			)}
-			<TextButton label="Clear" onAct={onNone} />
+			<ButtonText label="Clear" onAct={onNone} />
 		</StatusLine>
 	);
 }

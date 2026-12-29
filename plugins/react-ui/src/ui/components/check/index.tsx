@@ -1,8 +1,10 @@
+import { Checkbox as SdkCheckbox } from "@ui-sdk/react/checkbox";
 import { useHeld } from "../../lib/act.ts";
+import { ROW } from "../row/body.tsx";
 import { Tick } from "../row/index.tsx";
 
 /** A check box alone, such as at the start of a table's row. */
-export function TickBox({
+export function Checkbox({
 	label,
 	on,
 	some,
@@ -19,34 +21,28 @@ export function TickBox({
 }) {
 	const [now, hold] = useHeld(on);
 	return (
-		<label
+		<SdkCheckbox
+			aria-label={label}
+			checked={some ? "indeterminate" : now}
+			disabled={disabled}
+			onCheckedChange={(next, { reason, event }) => {
+				if (reason !== "press" || typeof next !== "boolean") return;
+				const checked = some ? !now : next;
+				const range = event instanceof MouseEvent && event.shiftKey;
+				hold(checked, () => onChange(checked, range));
+			}}
 			onMouseDown={(event) => {
 				if (event.shiftKey) event.preventDefault();
 			}}
-			className="reach relative -m-3 inline-flex size-10.5 items-center justify-center rounded-xl align-middle has-disabled:opacity-35 has-focus-visible:outline-2 has-focus-visible:outline-stone"
+			className="reach relative -m-3 inline-flex size-10.5 items-center justify-center rounded-xl align-middle disabled:opacity-35"
 		>
-			<input
-				ref={(box) => {
-					if (box) box.indeterminate = some ?? false;
-				}}
-				type="checkbox"
-				aria-label={label}
-				checked={now}
-				disabled={disabled}
-				onChange={({ target: { checked }, nativeEvent }) => {
-					const range =
-						nativeEvent instanceof MouseEvent && nativeEvent.shiftKey;
-					hold(checked, () => onChange(checked, range));
-				}}
-				className="sr-only"
-			/>
 			<Tick on={now} some={some} />
-		</label>
+		</SdkCheckbox>
 	);
 }
 
 /** A check box with its words, as a row. */
-export function CheckRow({
+export function CheckboxRow({
 	title,
 	line,
 	on,
@@ -62,14 +58,15 @@ export function CheckRow({
 }) {
 	const [now, hold] = useHeld(on);
 	return (
-		<label className="relative -mx-3 flex min-h-11 items-start gap-3 rounded-xl px-3 py-2.5 text-left text-body transition-colors hover:bg-surface has-disabled:pointer-events-none has-disabled:opacity-35 has-focus-visible:outline-2 has-focus-visible:outline-stone @min-[900px]/app:min-h-10 @min-[900px]/app:py-2">
-			<input
-				type="checkbox"
-				checked={now}
-				disabled={disabled}
-				onChange={() => hold(!now, () => onChange(!now))}
-				className="sr-only"
-			/>
+		<SdkCheckbox
+			checked={now}
+			disabled={disabled}
+			onCheckedChange={(next, { reason }) => {
+				if (reason === "press" && typeof next === "boolean")
+					hold(next, () => onChange(next));
+			}}
+			className={`${ROW} relative hover:bg-surface disabled:pointer-events-none disabled:opacity-35`}
+		>
 			<span className="flex h-6 items-center">
 				<Tick on={now} />
 			</span>
@@ -81,6 +78,6 @@ export function CheckRow({
 					</span>
 				)}
 			</span>
-		</label>
+		</SdkCheckbox>
 	);
 }

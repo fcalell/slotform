@@ -1,4 +1,9 @@
-import { type ReactNode, useState } from "react";
+import {
+	Collapsible,
+	CollapsiblePanel,
+	CollapsibleTrigger,
+} from "@ui-sdk/react/collapsible";
+import type { ReactNode } from "react";
 import { Icon } from "../icon/index.tsx";
 import { FRAME, RULE } from "../table/frame.ts";
 
@@ -25,34 +30,39 @@ export function Accordion({
 	onOpen,
 	children,
 }: AccordionProps) {
-	const [open, setOpen] = useState(opened);
-	const press = () => {
-		setOpen(!open);
-		if (!open) onOpen?.();
-	};
 	return (
-		<section className={`overflow-hidden ${FRAME}`}>
-			<button
-				type="button"
-				aria-expanded={open}
-				onClick={press}
-				className="flex h-12 w-full items-center gap-3 px-3.25 text-left text-body transition-colors hover:bg-surface @min-[900px]/app:h-11"
-			>
-				<span
-					className={`min-w-0 flex-1 truncate font-semibold ${quiet ? "text-ink-2" : "text-ink"}`}
-				>
-					{title}
-				</span>
-				<span className="flex shrink-0 items-center gap-1.5 text-ink-2 text-small">
-					{fact}
-					<span
-						className={`-mr-1 transition-transform ${open ? "rotate-180" : ""}`}
-					>
-						<Icon name="ChevronDown" size="small" line="strong" />
-					</span>
-				</span>
-			</button>
-			{open && <div className={`enter px-3.25 py-1.5 ${RULE}`}>{children}</div>}
-		</section>
+		<Collapsible
+			render={<section />}
+			defaultOpen={opened}
+			onOpenChange={(open) => {
+				if (open) onOpen?.();
+			}}
+			className={`overflow-hidden ${FRAME}`}
+		>
+			{({ open }) => (
+				<>
+					<CollapsibleTrigger className="flex h-12 w-full items-center gap-3 px-3.25 text-left text-body transition-colors hover:bg-surface @min-[900px]/app:h-11">
+						<span
+							className={`min-w-0 flex-1 truncate font-semibold ${quiet ? "text-ink-2" : "text-ink"}`}
+						>
+							{title}
+						</span>
+						<span className="flex shrink-0 items-center gap-1.5 text-ink-2 text-small">
+							{fact}
+							<span
+								className={`-mr-1 transition-transform ${open ? "rotate-180" : ""}`}
+							>
+								<Icon name="ChevronDown" size="small" line="strong" />
+							</span>
+						</span>
+					</CollapsibleTrigger>
+					{open && (
+						<CollapsiblePanel>
+							<div className={`enter px-3.25 py-1.5 ${RULE}`}>{children}</div>
+						</CollapsiblePanel>
+					)}
+				</>
+			)}
+		</Collapsible>
 	);
 }

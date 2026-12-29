@@ -1,9 +1,9 @@
 import {
 	Actions,
 	Button,
-	IconButton,
+	ButtonIcon,
+	ButtonText,
 	StatusLine,
-	TextButton,
 } from "@slotform/react-ui/components/button";
 import { Group } from "@slotform/react-ui/components/row";
 import { refuse, Sheet, wait } from "./sheet.tsx";
@@ -59,24 +59,24 @@ export const Usual = () => (
 		</Group>
 		<Group title="Words alone">
 			<StatusLine text="Moved to the archive.">
-				<TextButton label="Undo" onAct={nothing} />
+				<ButtonText label="Undo" onAct={nothing} />
 			</StatusLine>
 			<StatusLine text="Ask is open.">
-				<TextButton icon="MessageCircle" label="Ask" pressed onAct={nothing} />
+				<ButtonText icon="MessageCircle" label="Ask" pressed onAct={nothing} />
 			</StatusLine>
 		</Group>
 		<Group title="Icons">
 			<div className="flex items-center gap-2">
-				<IconButton icon="Plus" label="Add" onAct={nothing} />
-				<IconButton
+				<ButtonIcon icon="Plus" label="Add" onAct={nothing} />
+				<ButtonIcon
 					icon="SlidersHorizontal"
 					label="Filters"
 					onAct={nothing}
 					open
 				/>
-				<IconButton icon="Mic" label="Speak" place="field" onAct={nothing} />
-				<IconButton icon="X" label="Dismiss" place="strip" onAct={nothing} />
-				<IconButton
+				<ButtonIcon icon="Mic" label="Speak" place="field" onAct={nothing} />
+				<ButtonIcon icon="X" label="Dismiss" place="strip" onAct={nothing} />
+				<ButtonIcon
 					icon="Pause"
 					solid
 					label="Pause"
@@ -101,13 +101,13 @@ export const Blocked = () => (
 			/>
 		</Actions>
 		<div className="flex gap-2">
-			<IconButton
+			<ButtonIcon
 				icon="Trash2"
 				label="Delete"
 				blocked="Only its owner can delete it."
 				onAct={nothing}
 			/>
-			<TextButton label="Undo" blocked="It is too late." onAct={nothing} />
+			<ButtonText label="Undo" blocked="It is too late." onAct={nothing} />
 		</div>
 	</Sheet>
 );

@@ -2,8 +2,8 @@ import { Accordion } from "@slotform/react-ui/components/accordion";
 import { Icon } from "@slotform/react-ui/components/icon";
 import {
 	Loading,
+	LoadingRows,
 	RowFailed,
-	RowsLoading,
 } from "@slotform/react-ui/components/loading";
 import { Group, Row } from "@slotform/react-ui/components/row";
 import { type ReactNode, useState } from "react";
@@ -79,7 +79,7 @@ function Late() {
 				EPISODES
 			) : (
 				<Loading>
-					<RowsLoading rows={3} />
+					<LoadingRows rows={3} />
 				</Loading>
 			)}
 		</Accordion>

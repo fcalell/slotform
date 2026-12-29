@@ -1,15 +1,16 @@
 import { createStore } from "@slotform/ui-core/store";
+import { renderElement } from "@ui-sdk/react/primitive";
 import {
 	createContext,
 	type MouseEvent,
 	use,
 	useSyncExternalStore,
 } from "react";
+import { type Anchor, RouteLink } from "./links.ts";
 import { NOOP } from "./noop.ts";
 
 interface InPlaceRouter {
 	navigate(options: { href: string }): unknown;
-	preloadRoute(options: { href: string }): unknown;
 	subscribe(event: "onResolved", listener: () => void): () => void;
 	state: {
 		location: { href: string };
@@ -33,30 +34,8 @@ const changes = createStore(undefined, {
 	},
 });
 
-const INTENT_DELAY = 50;
-let intent: ReturnType<typeof setTimeout> | undefined;
-let listening = false;
-
-function wantsRoute(event: Event): void {
-	clearTimeout(intent);
-	intent = undefined;
-	const link =
-		event.target instanceof Element ? event.target.closest("a[href]") : null;
-	const href = link?.getAttribute("href");
-	if (!href || !isRoute(href) || href === drawn()) return;
-	intent = setTimeout(() => {
-		intent = undefined;
-		bound?.preloadRoute({ href });
-	}, INTENT_DELAY);
-}
-
 export function bindRouter(router: InPlaceRouter): void {
 	bound = router;
-	if (!listening) {
-		listening = true;
-		document.addEventListener("pointerover", wantsRoute);
-		document.addEventListener("focusin", wantsRoute);
-	}
 	unbind?.();
 	unbind = router.subscribe("onResolved", changes.emit);
 	changes.emit();
@@ -90,12 +69,30 @@ export async function navigate(route: string): Promise<void> {
 	else location.assign(route);
 }
 
-export function follow(event: MouseEvent<HTMLAnchorElement>): void {
-	if (!bound || event.defaultPrevented) return;
-	if (event.button !== 0) return;
+function openBound(event: MouseEvent<HTMLAnchorElement>): void {
+	if (event.defaultPrevented || event.button !== 0) return;
 	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-	const href = event.currentTarget.getAttribute("href");
-	if (href === null || !isRoute(href)) return;
+	const anchor = event.currentTarget;
+	if (anchor.target && anchor.target !== "_self") return;
+	const href = anchor.getAttribute("href");
+	if (!href || !isRoute(href)) return;
 	event.preventDefault();
-	navigate(href);
+	void navigate(href);
+}
+
+/** Wrap one anchor to follow internal routes in place and preload them on intent in a routed app. */
+export function Follow({ children }: { children: Anchor }) {
+	const link = use(RouteLink);
+	const { href, download, target } = children.props;
+	if (
+		!href ||
+		!isRoute(href) ||
+		(download !== undefined && download !== false) ||
+		(target && target !== "_self")
+	)
+		return children;
+	if (link) return link(children, href);
+	return bound
+		? renderElement("a", { onClick: openBound }, children)
+		: children;
 }

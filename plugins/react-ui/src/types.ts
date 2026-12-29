@@ -1,9 +1,10 @@
 import { wordsSchema } from "@slotform/ui-core/schema";
 import { z } from "zod";
+import { hue } from "./ui/lib/theme.ts";
 
 export const themeSchema = z.strictObject({
 	/** The hue of the accent, in degrees. */
-	accent: z.number().min(0).lt(360).optional(),
+	accent: z.optional(hue),
 	/** The mode of a person who has chosen none; without it, the one of their system. */
 	mode: z.enum(["light", "dark"]).optional(),
 });

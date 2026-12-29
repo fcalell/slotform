@@ -1,5 +1,5 @@
 import { createContext, createElement, type ReactNode, use } from "react";
-import { CallerGone, Unreached, Withdrawn } from "../acts.ts";
+import { CallerGone, type Issue, Unreached, Withdrawn } from "../acts.ts";
 import type { Mutation } from "../form.ts";
 import {
 	type More,
@@ -116,6 +116,10 @@ export interface ReadPort {
 	outcome: (error: unknown) => ActOutcome | undefined;
 	/** Calls an act's `onAct` and returns what it returns; in dev, names a mutation the call started and returned no promise for. */
 	act: (onAct: () => unknown, how?: Acted) => unknown;
+	/** The current act's listener for a held write, captured before awaiting a prerequisite. */
+	heldBy: () => Submitting["held"];
+	/** Input issues in the server's order, empty unless the operation refused the input. */
+	issues: (error: unknown) => readonly Issue[];
 	/** The sentence a failed act's rejection reads as when the server worded it for the viewer; undefined for every other failure. */
 	refusal: (error: unknown) => string | undefined;
 	/** Whether a failed act is worth running again as it stands. */
@@ -181,6 +185,8 @@ const UNBOUND: ReadPort = {
 	check: () => undefined,
 	outcome: (error) => (neverSent(error) ? "failed" : undefined),
 	act: (onAct) => onAct(),
+	heldBy: () => undefined,
+	issues: () => [],
 	refusal: () => undefined,
 	retries: () => false,
 	repeats: () => false,

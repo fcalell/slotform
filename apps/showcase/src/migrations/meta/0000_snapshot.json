@@ -136,6 +136,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "revision": {
+          "name": "revision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "owner_id": {
           "name": "owner_id",
           "type": "text",
@@ -437,6 +444,6 @@
   "internal": {
     "indexes": {}
   },
-  "id": "c4390504-9ff0-4410-98c7-5b422415f5f2",
+  "id": "769f8337-6e01-4c7b-a3f5-dc46f76bcd14",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

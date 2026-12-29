@@ -1,9 +1,10 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
+import { useMemo } from "react";
 import { useHeld } from "../../lib/act.ts";
-import { useFolds } from "../../lib/folds.ts";
-import { follow } from "../../lib/navigate.ts";
-import { OptionList, useOptions } from "../../lib/options.tsx";
-import { usePopover } from "../../lib/popover.ts";
+import { Follow } from "../../lib/navigate.ts";
+import { Drop } from "../../lib/opener.tsx";
+import { Choices, OptionList } from "../../lib/options.tsx";
+import { useChoices } from "../../lib/saved.ts";
 import { Avatar } from "../avatar/index.tsx";
 import { Icon } from "../icon/index.tsx";
 
@@ -33,65 +34,50 @@ export function Switcher({
 	onSwitch: (name: string) => unknown;
 }) {
 	const [now, hold] = useHeld(given);
-	const { open, setOpen, box } = usePopover();
-	const choose = (name: string) => {
-		hold(name, () => onSwitch(name));
-		setOpen(false);
-	};
-	const list = useOptions({
-		groups: [
-			{
-				options: names.map(({ name, line }) => ({
-					id: name,
-					title: name,
-					line,
-				})),
-			},
-		],
-		find: "",
-		onPick: choose,
-	});
+	const rows = names.map(({ name, line }) => ({ id: name, title: name, line }));
+	const chosen = [now];
 	return (
-		<span ref={box} className="relative block">
-			<button
-				type="button"
-				aria-haspopup="listbox"
-				aria-expanded={open}
-				onClick={() => {
-					list.setAt(
-						Math.max(
-							0,
-							names.findIndex(({ name }) => name === now),
-						),
-					);
-					setOpen(!open);
-				}}
-				onKeyDown={(event) => {
-					if (open) list.onKey(event);
-				}}
-				className="flex h-12 w-full items-center gap-3 rounded-xl px-1.5 text-left transition-colors hover:bg-page/60"
-			>
-				<span aria-hidden className="flex">
-					<Avatar square name={now} />
-				</span>
-				<span className="min-w-0 flex-1 truncate font-semibold text-body text-ink">
-					{now}
-				</span>
-				<span className="mr-1.5 text-ink-2">
-					<Icon name="ChevronsUpDown" size="small" />
-				</span>
-			</button>
-			{open && (
-				<div className="enter absolute top-full left-0 z-20 mt-1 w-72 rounded-2xl bg-page p-1.5 shadow-(--overlay)">
-					<OptionList
-						label={label}
-						list={list}
-						chosen={[now]}
-						onPick={choose}
-					/>
-				</div>
+		<Drop
+			label={label}
+			opens="switcher"
+			button={() => ({
+				className:
+					"flex h-12 w-full items-center gap-3 rounded-xl px-1.5 text-left transition-colors hover:bg-page/60",
+				children: (
+					<>
+						<span aria-hidden className="flex">
+							<Avatar square name={now} />
+						</span>
+						<span className="min-w-0 flex-1 truncate font-semibold text-body text-ink">
+							{now}
+						</span>
+						<span className="mr-1.5 text-ink-2">
+							<Icon name="ChevronsUpDown" size="small" />
+						</span>
+					</>
+				),
+			})}
+		>
+			{(close) => (
+				<Choices.Root
+					initial={now}
+					rows={rows}
+					chosen={chosen}
+					onPick={(name) => {
+						hold(name, () => onSwitch(name));
+						close();
+					}}
+				>
+					<div className="max-h-80 overflow-y-auto p-1.5">
+						<OptionList
+							label={label}
+							groups={[{ options: rows }]}
+							chosen={chosen}
+						/>
+					</div>
+				</Choices.Root>
 			)}
-		</span>
+		</Drop>
 	);
 }
 
@@ -104,7 +90,11 @@ function Level({
 	at: string;
 	depth: number;
 }) {
-	const { chosen, choose } = useFolds();
+	const names = useMemo(
+		() => branches.flatMap(({ href, children }) => (children ? [href] : [])),
+		[branches],
+	);
+	const { chosen, choose } = useChoices("slotform:places:open", names);
 	return (
 		<ul className="grid gap-0.5">
 			{branches.map(({ key, label, icon, href, count, children }) => {
@@ -117,20 +107,21 @@ function Level({
 								paddingLeft: `${0.75 + (depth && 0.75 + depth * 1.125)}rem`,
 							}}
 						>
-							<a
-								href={href}
-								onClick={follow}
-								aria-current={at === key ? "page" : undefined}
-								className="flex h-full min-w-0 flex-1 items-center gap-3 text-left font-medium"
-							>
-								{icon && <Icon name={icon} />}
-								<span className="min-w-0 flex-1 truncate">{label}</span>
-								{count !== undefined && (
-									<span className="text-ink-3 text-small tabular-nums">
-										{count}
-									</span>
-								)}
-							</a>
+							<Follow>
+								<a
+									href={href}
+									aria-current={at === key ? "page" : undefined}
+									className="flex h-full min-w-0 flex-1 items-center gap-3 text-left font-medium"
+								>
+									{icon && <Icon name={icon} />}
+									<span className="min-w-0 flex-1 truncate">{label}</span>
+									{count !== undefined && (
+										<span className="text-ink-3 text-small tabular-nums">
+											{count}
+										</span>
+									)}
+								</a>
+							</Follow>
 							{children && (
 								<button
 									type="button"

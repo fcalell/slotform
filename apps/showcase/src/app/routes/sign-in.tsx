@@ -6,7 +6,6 @@ import { Pane } from "@slotform/react-ui/components/pane";
 import { Form, Setting } from "@slotform/react-ui/components/setting";
 import { Gate } from "@slotform/react-ui/components/shell";
 import { useOneAct } from "@slotform/react-ui/lib/act";
-import { navigate } from "@slotform/react-ui/lib/navigate";
 import { createFileRoute } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { Mark } from "../components/mark.tsx";
@@ -70,6 +69,7 @@ function Step({
 }
 
 function SignIn() {
+	const navigate = Route.useNavigate();
 	const sendCode = useMutation(api.auth.signIn.sendOtp.mutation());
 	const verify = useMutation(api.auth.signIn.verifyOtp.mutation());
 	const [email, setEmail] = useState("");
@@ -99,7 +99,7 @@ function SignIn() {
 					}
 					onNext={async () => {
 						await verify({ email, otp: code });
-						await navigate("/home");
+						await navigate({ to: "/home" });
 					}}
 				>
 					<Setting label="Code">

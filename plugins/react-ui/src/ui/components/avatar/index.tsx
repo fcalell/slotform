@@ -1,4 +1,8 @@
-import { useState } from "react";
+import {
+	AvatarFallback,
+	AvatarImage,
+	Avatar as Picture,
+} from "@ui-sdk/react/avatar";
 
 const SIZES = {
 	small: "size-6 text-[0.625rem]",
@@ -29,19 +33,26 @@ export interface AvatarProps {
 
 /** A person as a picture or as initials. */
 export function Avatar({ name, src, size = "medium", square }: AvatarProps) {
-	const [failed, setFailed] = useState<string>();
 	const shape = `inline-flex shrink-0 items-center justify-center font-semibold ${square ? "rounded-lg" : "rounded-full"} ${SIZES[size]}`;
-	return src && src !== failed ? (
-		<img
-			src={src}
-			alt={name}
-			onError={() => setFailed(src)}
-			className={`${shape} object-cover`}
-		/>
-	) : (
-		<span role="img" aria-label={name} className={`${shape} ${fillOf(name)}`}>
-			{initials(name)}
-		</span>
+	return (
+		<Picture
+			role="img"
+			aria-label={name}
+			className={`${shape} overflow-hidden`}
+		>
+			{src && (
+				<AvatarImage src={src} alt="" className="size-full object-cover" />
+			)}
+			<AvatarFallback
+				className={({ loadingStatus }) =>
+					src && loadingStatus !== "error"
+						? "hidden"
+						: `flex size-full items-center justify-center ${fillOf(name)}`
+				}
+			>
+				{initials(name)}
+			</AvatarFallback>
+		</Picture>
 	);
 }
 

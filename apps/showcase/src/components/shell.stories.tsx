@@ -1,7 +1,7 @@
 import {
 	Button,
-	IconButton,
-	TextButton,
+	ButtonIcon,
+	ButtonText,
 } from "@slotform/react-ui/components/button";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Group, Row } from "@slotform/react-ui/components/row";
@@ -106,7 +106,7 @@ function Frame({ dock, children }: { dock?: ReactNode; children?: ReactNode }) {
 						subtitle="Two offers, one of them ends tonight"
 						tag={<Tag name="Work" />}
 						action={
-							<TextButton icon="MessageCircle" label="Ask" onAct={open} />
+							<ButtonText icon="MessageCircle" label="Ask" onAct={open} />
 						}
 						removal={{
 							label: "Delete",
@@ -149,7 +149,7 @@ export const WithDock = () => (
 				<span className="min-w-0 flex-1 truncate font-medium text-ink text-small">
 					Small Rooms
 				</span>
-				<IconButton
+				<ButtonIcon
 					icon="Pause"
 					solid
 					label="Pause"

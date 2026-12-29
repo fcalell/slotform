@@ -1,3 +1,4 @@
+import { isComposing } from "@ui-sdk/core";
 import {
 	Children,
 	createContext,
@@ -5,12 +6,11 @@ import {
 	type Ref,
 	use,
 	useEffect,
-	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
 import { type Act, useHeld } from "../../lib/act.ts";
-import { Actions, Button, IconButton, TextButton } from "../button/index.tsx";
+import { Actions, Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
@@ -68,6 +68,8 @@ export interface Back {
 
 /** What removes the thing of the pane. It stands last in the menu, and is confirmed at the foot of the pane. */
 export interface Removal {
+	/** Changing this version of the removal target closes an open confirmation. */
+	revision?: string;
 	label: string;
 	line: string;
 	icon?: MenuItem["icon"];
@@ -133,7 +135,7 @@ function Exit({
 		<span
 			className={`-mx-3.25 @min-[900px]/app:-mx-2.25 ${when === "beside" ? "" : "inline-flex"} ${WHEN[when]}`}
 		>
-			<IconButton icon={icon} label={label} onAct={onAct} />
+			<ButtonIcon icon={icon} label={label} onAct={onAct} />
 		</span>
 	);
 }
@@ -172,6 +174,7 @@ function Naming({
 }) {
 	const [now, hold] = useHeld(title);
 	const [text, setText] = useState<string>();
+	const left = useRef(false);
 	return (
 		<h1>
 			<textarea
@@ -183,11 +186,19 @@ function Naming({
 				onChange={(event) => setText(event.target.value.replace(/\n/g, ""))}
 				onBlur={() => {
 					const next = text?.trim();
-					if (next && next !== now) hold(next, () => onRename(next));
+					if (!left.current && next && next !== now)
+						hold(next, () => onRename(next));
+					left.current = false;
 					setText(undefined);
 				}}
 				onKeyDown={(event) => {
-					if (event.key === "Enter") event.currentTarget.blur();
+					if (event.defaultPrevented || isComposing(event)) return;
+					if (event.key === "Escape" && text !== undefined) {
+						event.stopPropagation();
+						left.current = true;
+					} else if (event.key !== "Enter") return;
+					event.preventDefault();
+					event.currentTarget.blur();
 				}}
 				className={`-mx-2 field-sizing-content block min-w-32 max-w-[calc(100%+1rem)] resize-none rounded-lg bg-transparent px-2 outline-none transition-colors hover:bg-surface focus:bg-surface ${TITLE}`}
 			/>
@@ -197,7 +208,7 @@ function Naming({
 
 function AskAction({ ask }: { ask: PaneAsking }) {
 	return (
-		<TextButton
+		<ButtonText
 			icon="MessageCircle"
 			label={ask.label}
 			pressed={ask.open}
@@ -289,6 +300,19 @@ function Head({
 	);
 }
 
+function focusQuestion(box: HTMLFieldSetElement | null) {
+	if (!box) return;
+	const owner = box.ownerDocument;
+	const from = owner.activeElement;
+	box.lastElementChild?.querySelector("button")?.focus({ preventScroll: true });
+	return () => {
+		const active = owner.activeElement;
+		if (active !== owner.body && !box.contains(active)) return;
+		if (from instanceof HTMLElement && from.isConnected)
+			from.focus({ preventScroll: true });
+	};
+}
+
 /** The question before something that cannot be undone, at the foot of its pane. */
 export function Confirm({
 	text,
@@ -303,20 +327,17 @@ export function Confirm({
 	onKeep: () => void;
 }) {
 	const heads = Children.toArray(children).length > 0;
-	const box = useRef<HTMLFieldSetElement>(null);
-	useLayoutEffect(() => {
-		const from = document.activeElement;
-		box.current?.querySelector("button")?.focus({ preventScroll: true });
-		return () => {
-			if (from instanceof HTMLElement && from.isConnected) from.focus();
-		};
-	}, []);
 	return (
 		<fieldset
-			ref={box}
+			ref={focusQuestion}
 			aria-label={text}
 			onKeyDown={(event) => {
-				if (event.key !== "Escape" || event.defaultPrevented) return;
+				if (
+					event.key !== "Escape" ||
+					event.defaultPrevented ||
+					isComposing(event)
+				)
+					return;
 				event.stopPropagation();
 				onKeep();
 			}}
@@ -366,7 +387,10 @@ export function Pane({
 	const end = use(PaneEnd);
 	const open = ask?.open ?? false;
 	const whole = open && (ask?.whole ?? false);
-	const [removing, setRemoving] = useState(false);
+	const [reviewed, setReviewed] = useState<string | null>();
+	const removing = reviewed !== undefined;
+	if (removing && (!removal || reviewed !== (removal.revision ?? null)))
+		setReviewed(undefined);
 	const pane = useFocusBack(removing ? MORE : open ? ASK : undefined);
 	const column = wide ? "w-full" : COLUMN;
 	const under =
@@ -374,7 +398,7 @@ export function Pane({
 			<Confirm
 				text={removal.text}
 				act={removal.act}
-				onKeep={() => setRemoving(false)}
+				onKeep={() => setReviewed(undefined)}
 			>
 				{removal.ask}
 			</Confirm>
@@ -406,7 +430,7 @@ export function Pane({
 									blocked: removal.blocked,
 									onAct: () => {
 										ask?.onClose();
-										setRemoving(true);
+										setReviewed(removal.revision ?? null);
 									},
 								},
 							]
