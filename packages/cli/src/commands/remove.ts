@@ -238,7 +238,7 @@ export async function remove(
 			[join(cwd, "package.json")],
 			(write) => installSlotform(cwd, env, write),
 		);
-		change.generate(() => regenerateFresh(configPath, cwd, env));
+		change.generate(cwd, () => regenerateFresh(configPath, cwd, env));
 		change.commit();
 	} catch (error) {
 		throw change.abandon(error, env);

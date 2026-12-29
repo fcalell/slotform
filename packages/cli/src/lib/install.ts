@@ -1,20 +1,25 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { log } from "@clack/prompts";
-import { parse } from "yaml";
+import { valid } from "semver";
+import { isSeq, parse, parseDocument } from "yaml";
 import { z } from "zod";
 import { pnpmWorkspaceTemplate } from "../templates/pnpm-workspace.ts";
+import type { Change } from "./change.ts";
 import { ChildLaunchError, runChild } from "./child.ts";
 import { isErrno } from "./errno.ts";
 import { SlotformError } from "./errors.ts";
 import { GENERATED_DIR } from "./generated-dir.ts";
-import { type Manifest, readManifest } from "./manifest.ts";
+import { cliManifest, type Manifest, readManifest } from "./manifest.ts";
+import { resolvePackages } from "./package-graph.ts";
+import { approveShown } from "./prompt.ts";
 import { readBytes } from "./replace-file.ts";
 import {
 	isSlotformPackage,
 	type SlotformPackage,
+	slotformSpec,
 } from "./slotform-packages.ts";
 
 const CLI_DIR = fileURLToPath(new URL("../..", import.meta.url));
@@ -41,23 +46,74 @@ export function installSlotform(
 	write: (path: string, content: string, before: string | null) => void,
 ): void {
 	assertUnlinked(cwd, env);
-	const workspace = slotformWorkspaceRoot(cwd, env);
-	if (workspace) {
+	const root = installRoot(cwd, env);
+	if (slotformWorkspaceRoot(cwd, env) !== null) {
 		const path = join(cwd, "package.json");
 		const before = readFileSync(path, "utf8");
 		const pkg = readManifest(path);
-		const next = JSON.stringify(toWorkspaceSpecs(pkg), null, "\t");
-		if (next !== JSON.stringify(pkg, null, "\t")) {
-			write(path, `${next}\n`, before);
-		}
-		pnpmInstall(workspace, [], env);
-		return;
+		const next = withSlotformSpecs(pkg, () => "workspace:*");
+		if (
+			!isDeepStrictEqual(next.dependencies, pkg.dependencies) ||
+			!isDeepStrictEqual(next.devDependencies, pkg.devDependencies)
+		)
+			write(path, `${JSON.stringify(next, null, "\t")}\n`, before);
+	} else {
+		const path = join(root, WORKSPACE_YAML);
+		const before = readBytes(path)?.toString() ?? null;
+		const next = pnpmWorkspaceTemplate(before);
+		if (next !== before) write(path, next, before);
 	}
-	const root = installRoot(cwd, env);
-	const path = join(root, WORKSPACE_YAML);
-	const before = readBytes(path)?.toString() ?? null;
-	write(path, pnpmWorkspaceTemplate(before), before);
 	pnpmInstall(root, [], env);
+	workspaceRelease(root, env);
+}
+
+function workspaceRelease(
+	root: string,
+	env: NodeJS.ProcessEnv,
+): string | undefined {
+	const releases = new Map<string, string>();
+	for (const dir of listedProjects(root, env)) {
+		const path = join(dir, "package.json");
+		if (!existsSync(path)) continue;
+		const pkg = readManifest(path);
+		const names = namedSlotformPackages(pkg);
+		const { nodes } = resolvePackages(dir, names);
+		const record = (name: string, version: string | null | undefined) => {
+			if (version && !releases.has(version))
+				releases.set(
+					version,
+					`${relative(root, dir) || "."} installs ${name}@${version}`,
+				);
+		};
+		for (const { name, manifest } of nodes) record(name, manifest.version);
+		for (const name of names) {
+			if (!nodes.some((node) => node.name === name))
+				record(
+					name,
+					valid(pkg.dependencies?.[name] ?? pkg.devDependencies?.[name]),
+				);
+		}
+	}
+	if (releases.size > 1)
+		throw new SlotformError(
+			`The workspace needs one Slotform release: ${[...releases.values()].join("; ")}. Update the Slotform packages together.`,
+			"RELEASE_CONFLICT",
+		);
+	return releases.keys().next().value;
+}
+
+export function dependencySpec(dir: string, env: NodeJS.ProcessEnv): string {
+	const root = workspaceRoot(dir);
+	const yaml = readBytes(join(root, WORKSPACE_YAML));
+	if (yaml === null) return slotformSpec();
+	if (slotformWorkspaceRoot(root, env) !== null) return "workspace:*";
+	if (
+		root === realpathSync(dir) &&
+		!parseDocument(yaml.toString()).has("packages") &&
+		listedProjects(root, env).length === 1
+	)
+		return slotformSpec();
+	return workspaceRelease(root, env) ?? cliManifest.version;
 }
 
 export function namedSlotformPackages(pkg: Manifest): SlotformPackage[] {
@@ -97,6 +153,11 @@ export function restoreInstall(
 	env: NodeJS.ProcessEnv,
 	kept: readonly string[] = [],
 ): void {
+	if (
+		!existsSync(join(root, "package.json")) &&
+		!existsSync(join(root, WORKSPACE_YAML))
+	)
+		return;
 	const path = join(root, LOCKFILE);
 	const before = readBytes(path);
 	const keepLock = kept.includes(path);
@@ -107,11 +168,17 @@ export function restoreInstall(
 				file === join(root, WORKSPACE_YAML) ||
 				basename(file) === "package.json",
 		);
-	let flag = "--frozen-lockfile";
-	if (before === null) flag = "--no-lockfile";
-	else if (reconcile || (!keepLock && hasDirectoryOverride(root)))
-		flag = "--no-frozen-lockfile";
-	pnpmInstall(root, [flag], env);
+	const bootOnly = before !== null && /(?:^|\n)---\s*$/.test(before.toString());
+	if (before === null || bootOnly) {
+		pnpmInstall(root, ["--no-lockfile"], withoutManagerPin(env));
+	} else {
+		const update = reconcile || (!keepLock && hasDirectoryOverride(root));
+		pnpmInstall(
+			root,
+			[update ? "--no-frozen-lockfile" : "--frozen-lockfile"],
+			env,
+		);
+	}
 	const after = readBytes(path);
 	if (isDeepStrictEqual(before, after)) return;
 	if (reconcile && before !== null && after !== null) {
@@ -126,6 +193,10 @@ export function restoreInstall(
 
 const projectsSchema = z.array(z.looseObject({ path: z.string() }));
 
+function withoutManagerPin(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return { ...env, pnpm_config_pm_on_fail: "ignore" };
+}
+
 export function workspaceProjects(
 	root: string,
 	env: NodeJS.ProcessEnv,
@@ -133,7 +204,7 @@ export function workspaceProjects(
 	const listing = runPnpm(
 		root,
 		["ls", "--recursive", "--depth", "-1", "--json"],
-		env,
+		withoutManagerPin(env),
 		"pipe",
 	);
 	return projectsSchema.parse(JSON.parse(listing)).map(({ path }) => path);
@@ -166,27 +237,28 @@ function runPnpm(
 	}
 }
 
+export function rewriteSpecs(
+	deps: Record<string, string>,
+	spec: (name: SlotformPackage) => string,
+): Record<string, string> {
+	return Object.fromEntries(
+		Object.entries(deps).map(([name, current]) => [
+			name,
+			isSlotformPackage(name) ? spec(name) : current,
+		]),
+	);
+}
+
 export function withSlotformSpecs(
 	pkg: Manifest,
 	spec: (name: SlotformPackage) => string,
 ): Manifest {
-	const rewrite = (deps?: Record<string, string>) =>
-		deps &&
-		Object.fromEntries(
-			Object.entries(deps).map(([name, current]) => [
-				name,
-				isSlotformPackage(name) ? spec(name) : current,
-			]),
-		);
 	return {
 		...pkg,
-		dependencies: rewrite(pkg.dependencies),
-		devDependencies: rewrite(pkg.devDependencies),
+		dependencies: pkg.dependencies && rewriteSpecs(pkg.dependencies, spec),
+		devDependencies:
+			pkg.devDependencies && rewriteSpecs(pkg.devDependencies, spec),
 	};
-}
-
-export function toWorkspaceSpecs(pkg: Manifest): Manifest {
-	return withSlotformSpecs(pkg, () => "workspace:*");
 }
 
 export const toPosix = (path: string): string => path.split(sep).join("/");
@@ -206,42 +278,69 @@ function listedProjects(
 	return projects;
 }
 
-function workspaceOf(dir: string, env: NodeJS.ProcessEnv): string | null {
+export function workspaceRoot(dir: string): string {
 	const target = realpathSync(dir);
 	let root = target;
 	while (!existsSync(join(root, WORKSPACE_YAML))) {
 		const parent = dirname(root);
-		if (parent === root) return null;
+		if (parent === root) return target;
 		root = parent;
 	}
-	return listedProjects(root, env).includes(target) ? root : null;
+	return root;
 }
 
-export function installRoot(cwd: string, env: NodeJS.ProcessEnv): string {
-	return workspaceOf(cwd, env) ?? realpathSync(cwd);
+export function installRoot(dir: string, env: NodeJS.ProcessEnv): string {
+	const root = workspaceRoot(dir);
+	const target = realpathSync(dir);
+	if (target !== root && !listedProjects(root, env).includes(target))
+		throw new SlotformError(
+			`Add ${relative(root, target)} to packages in ${join(root, WORKSPACE_YAML)} before running this command.`,
+			"NOT_WORKSPACE_MEMBER",
+		);
+	return root;
 }
 
 export function slotformWorkspaceRoot(
 	dir: string,
 	env: NodeJS.ProcessEnv,
 ): string | null {
-	const root = workspaceOf(dir, env);
-	return root !== null &&
+	const root = installRoot(dir, env);
+	return existsSync(join(root, WORKSPACE_YAML)) &&
 		listedProjects(root, env).includes(realpathSync(CLI_DIR))
 		? root
 		: null;
 }
 
-export function writeMemberManifest(
+export async function registerMember(
 	dir: string,
 	env: NodeJS.ProcessEnv,
-	render: (workspace: boolean) => string,
-	write: (path: string, content: string) => void,
-): boolean {
-	const path = join(dir, "package.json");
-	write(path, render(false));
-	listings.clear();
-	const workspace = slotformWorkspaceRoot(dir, env) !== null;
-	if (workspace) write(path, render(true));
-	return workspace;
+	change: Change,
+): Promise<void> {
+	const root = workspaceRoot(dir);
+	const target = realpathSync(dir);
+	if (root === target) return;
+	listings.delete(root);
+	if (listedProjects(root, env).includes(target)) return;
+	const path = join(root, WORKSPACE_YAML);
+	const member = toPosix(relative(root, target));
+	const before = readFileSync(path, "utf8");
+	const doc = parseDocument(before);
+	const packages = doc.get("packages", true);
+	if (
+		(packages !== undefined && !isSeq(packages)) ||
+		/[!{}*?[\]()+|\\]/.test(member)
+	)
+		throw new SlotformError(
+			`Register ${member} in ${path} by hand before running this command.`,
+			"NOT_WORKSPACE_MEMBER",
+		);
+	await approveShown(`Add ${member} to packages in ${path}?`, {
+		yes: false,
+		unattended: `Add ${member} to packages in ${path} before running this command without a terminal.`,
+	});
+	if (packages === undefined) doc.set("packages", [member]);
+	else packages.add(member);
+	change.write(path, String(doc), before);
+	listings.delete(root);
+	installRoot(dir, env);
 }

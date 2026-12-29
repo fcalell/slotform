@@ -17,7 +17,7 @@ import {
 	WORKSPACE_YAML,
 	workspaceProjects,
 } from "./install.ts";
-import { type Manifest, readManifest } from "./manifest.ts";
+import { cliManifest, type Manifest, readManifest } from "./manifest.ts";
 import { installedRoot } from "./package-info.ts";
 import { appClosureManifests, requiredPeers } from "./plugin-dependencies.ts";
 import type { Project } from "./project.ts";
@@ -80,7 +80,10 @@ export function stagePackages(project: PackageHost) {
 	const links = Object.fromEntries(
 		[...held].map(([name, path]) => [name, `link:${path}`]),
 	);
-	const { packageManager } = readManifest(join(top, "package.json"));
+	const manifestPath = join(top, "package.json");
+	const packageManager = existsSync(manifestPath)
+		? readManifest(manifestPath).packageManager
+		: undefined;
 	for (const file of PNPM_FILES)
 		if (existsSync(join(top, file)))
 			symlinkSync(join(top, file), join(dir, file));
@@ -100,7 +103,9 @@ export function stagePackages(project: PackageHost) {
 	return {
 		dir,
 		install(packages: readonly string[]) {
-			for (const [name, spec] of Object.entries(pluginSpecs(packages))) {
+			for (const [name, spec] of Object.entries(
+				pluginSpecs(packages, cliManifest.version),
+			)) {
 				dependencies[name] = links[name] ?? declared[name] ?? spec;
 			}
 			install(dependencies);

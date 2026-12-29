@@ -9,10 +9,11 @@ import { SlotformError } from "../lib/errors.ts";
 import { PLUGIN_NAMES, pluginPackage } from "../lib/first-party.ts";
 import { formatWritten } from "../lib/format.ts";
 import {
+	dependencySpec,
 	installRoot,
 	installSlotform,
-	slotformWorkspaceRoot,
-	writeMemberManifest,
+	registerMember,
+	workspaceRoot,
 } from "../lib/install.ts";
 import { cliManifest } from "../lib/manifest.ts";
 import {
@@ -27,7 +28,6 @@ import {
 	patchedPackageJson,
 	readPackageJson,
 } from "../lib/scaffold.ts";
-import { slotformSpec } from "../lib/slotform-packages.ts";
 import { stagePackages } from "../lib/stage.ts";
 import { agentGuidance } from "../templates/agent-guidance.ts";
 import { biomeTemplate } from "../templates/biome.ts";
@@ -46,6 +46,21 @@ interface InitOptions {
 	name?: string;
 	dirGiven: boolean;
 	env: NodeJS.ProcessEnv;
+}
+
+function tooling(dir: string) {
+	const root = workspaceRoot(dir);
+	const workspace = root !== realpathSync(dir);
+	const biome = workspace
+		? ["biome.json", "biome.jsonc"]
+				.map((name) => join(root, name))
+				.find((path) => existsSync(path))
+		: undefined;
+	return {
+		workspace,
+		biome,
+		editor: workspace && existsSync(join(root, ".editorconfig")),
+	};
 }
 
 export async function init(dir: string, options: InitOptions): Promise<void> {
@@ -89,37 +104,45 @@ export async function init(dir: string, options: InitOptions): Promise<void> {
 	const manifestPath = join(dir, "package.json");
 	const change = Change.begin(dir, "init");
 	try {
+		const spec = dependencySpec(dir, options.env);
 		if (!existsSync(manifestPath)) {
-			writeMemberManifest(
-				dir,
-				options.env,
-				(workspace) => packageJsonTemplate({ name: basename(dir), workspace }),
-				(path, content) => change.write(path, content),
+			const { workspace, biome } = tooling(dir);
+			change.write(
+				manifestPath,
+				packageJsonTemplate({
+					name: basename(dir),
+					spec,
+					workspace,
+					rootBiome: biome !== undefined,
+				}),
+				null,
 			);
 		} else {
 			const pkg = readPackageJson(dir);
 			const next = patchedPackageJson(pkg, {
-				devDependencies: { "@slotform/cli": slotformSpec() },
+				devDependencies: { "@slotform/cli": spec },
 			});
 			if (packageJsonText(pkg) !== packageJsonText(next))
 				change.write(manifestPath, packageJsonText(next));
 		}
+		await registerMember(dir, options.env, change);
 		change.install(installRoot(dir, options.env), [manifestPath], (write) =>
 			installSlotform(dir, options.env, write),
+		);
+		const installedCli = createRequire(manifestPath).resolve("@slotform/cli");
+		const installed = (await import(
+			new URL("./commands/init.js", pathToFileURL(installedCli)).href
+		)) as typeof import("./init.ts");
+		await installed.scaffold(
+			dir,
+			{ name: appName, domain, picked, cli: cliManifest.version, tty },
+			options.env,
+			change,
 		);
 		change.commit();
 	} catch (error) {
 		throw change.abandon(error, options.env);
 	}
-	const installedCli = createRequire(manifestPath).resolve("@slotform/cli");
-	const installed = (await import(
-		new URL("./commands/init.js", pathToFileURL(installedCli)).href
-	)) as typeof import("./init.ts");
-	await installed.scaffold(
-		dir,
-		{ name: appName, domain, picked, cli: cliManifest.version, tty },
-		options.env,
-	);
 	note("slotform dev", "Next steps");
 	outro("Done!");
 }
@@ -134,6 +157,7 @@ export async function scaffold(
 		tty: boolean;
 	},
 	env: NodeJS.ProcessEnv,
+	change: Change,
 ): Promise<void> {
 	if (request.cli !== cliManifest.version) {
 		log.warn(
@@ -141,7 +165,6 @@ export async function scaffold(
 		);
 	}
 	const stage = stagePackages({ root: dir, env, packages: [] });
-	const change = Change.begin(dir, "init");
 	try {
 		const selection = await selectPlugins({
 			source: stage,
@@ -164,21 +187,19 @@ export async function scaffold(
 				answers: candidate?.answers ?? {},
 			};
 		});
-		const workspaceRoot = slotformWorkspaceRoot(dir, env);
+		const { biome, editor } = tooling(dir);
 		const base: Array<[string, string]> = [
 			[".gitignore", gitignoreTemplate()],
 			[
 				"biome.json",
 				biomeTemplate({
 					rootConfig:
-						workspaceRoot === null
+						biome === undefined
 							? null
-							: relative(realpathSync(dir), join(workspaceRoot, "biome.json"))
-									.split(sep)
-									.join("/"),
+							: relative(realpathSync(dir), biome).split(sep).join("/"),
 				}),
 			],
-			...(workspaceRoot
+			...(editor
 				? []
 				: [[".editorconfig", editorconfigTemplate()] as [string, string]]),
 			[
@@ -207,14 +228,11 @@ export async function scaffold(
 			[join(dir, "package.json")],
 			(write) => installSlotform(dir, env, write),
 		);
-		change.generate(() => regenerateFresh(DEFAULT_CONFIG, dir, env));
+		change.generate(dir, () => regenerateFresh(DEFAULT_CONFIG, dir, env));
 		change.rewrite(
 			written.map((path) => join(dir, path)),
 			() => formatWritten(dir, written, env),
 		);
-		change.commit();
-	} catch (error) {
-		throw change.abandon(error, env);
 	} finally {
 		stage.remove();
 	}

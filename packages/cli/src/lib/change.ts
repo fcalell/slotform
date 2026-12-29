@@ -11,8 +11,13 @@ import { z } from "zod";
 import { sha256 } from "./digest.ts";
 import { isErrno } from "./errno.ts";
 import { SlotformError } from "./errors.ts";
-import { GENERATED_DIR } from "./generated-dir.ts";
-import { LOCKFILE, restoreInstall, WORKSPACE_YAML } from "./install.ts";
+import { CHANGE_LOCK, GENERATED_DIR } from "./generated-dir.ts";
+import {
+	LOCKFILE,
+	restoreInstall,
+	WORKSPACE_YAML,
+	workspaceRoot,
+} from "./install.ts";
 import { holderOf, tryHold } from "./lock.ts";
 import {
 	clearStage,
@@ -32,7 +37,7 @@ const entrySchema = z.object({
 const journalSchema = z.object({
 	label: z.string(),
 	installRoot: z.string().nullable(),
-	generated: z.boolean(),
+	generated: z.string().nullable(),
 	files: z.record(z.string(), entrySchema),
 	dirs: z.array(z.string()),
 });
@@ -44,7 +49,7 @@ export type Resolution = "report" | "keep" | "restore";
 
 const changeDir = (root: string) => join(root, GENERATED_DIR, "change");
 const journalPath = (root: string) => join(changeDir(root), "journal.json");
-const lockPath = (root: string) => join(changeDir(root), "lock");
+const lockPath = (root: string) => join(root, CHANGE_LOCK);
 const stagedPath = (root: string) => join(changeDir(root), "staged");
 
 const digestOf = (bytes: Buffer | null) =>
@@ -126,14 +131,15 @@ export class Change {
 		this.journal = {
 			label,
 			installRoot: null,
-			generated: false,
+			generated: null,
 			files: {},
 			dirs: [],
 		};
 	}
 
-	static begin(root: string, label: string): Change {
-		for (const pending of pendingChanges(root)) refuse(pending);
+	static begin(dir: string, label: string): Change {
+		const root = workspaceRoot(dir);
+		for (const pending of pendingChanges(dir)) refuse(pending);
 		const release = tryHold(lockPath(root));
 		if (release === null) {
 			throw new SlotformError(
@@ -141,9 +147,15 @@ export class Change {
 				"CHANGE_RUNNING",
 			);
 		}
-		const change = new Change(root, label, release);
-		change.save();
-		return change;
+		try {
+			for (const pending of pendingChanges(dir)) refuse(pending);
+			const change = new Change(root, label, release);
+			change.save();
+			return change;
+		} catch (error) {
+			release();
+			throw error;
+		}
 	}
 
 	private save(): void {
@@ -242,16 +254,16 @@ export class Change {
 		restoreInstall(this.root, env);
 	}
 
-	generate(run: () => void): void {
-		const { files } = readLedger(this.root);
-		this.track(join(this.root, OUTPUTS_FILE));
+	generate(app: string, run: () => void): void {
+		const { files } = readLedger(app);
+		this.track(join(app, OUTPUTS_FILE));
 		for (const [path, owned] of Object.entries(files)) {
-			const file = join(this.root, path);
+			const file = join(app, path);
 			const entry = this.track(file);
 			const bytes = readBytes(file);
 			if (bytes !== null && owns(owned, bytes)) entry.installed.push(null);
 		}
-		this.journal.generated = true;
+		this.journal.generated = app;
 		this.save();
 		run();
 	}
@@ -279,10 +291,6 @@ export class Change {
 function settle(root: string): void {
 	rmSync(journalPath(root), { force: true });
 	rmSync(changeDir(root), { recursive: true, force: true });
-	const generated = join(root, GENERATED_DIR);
-	if (existsSync(generated) && readdirSync(generated).length === 0) {
-		rmdirSync(generated);
-	}
 }
 
 function unfinished(
@@ -342,13 +350,14 @@ function restore(
 ): Restored {
 	const left: string[] = [];
 	const kept: string[] = [];
-	const ledger = join(root, OUTPUTS_FILE);
-	const generated = journal.generated ? readLedger(root).files : {};
+	const app = journal.generated ?? root;
+	const ledger = join(app, OUTPUTS_FILE);
+	const generated = journal.generated ? readLedger(app).files : {};
 	for (const path of Object.keys(generated)) {
-		const file = join(root, path);
+		const file = join(app, path);
 		journal.files[file] ??= { original: null, installed: [] };
 	}
-	if (journal.generated) clearStage(root);
+	if (journal.generated) clearStage(app);
 
 	const putBack = (path: string, original: string | null) => {
 		if (original === null) rmSync(path, { force: true });
@@ -368,7 +377,7 @@ function restore(
 		const known =
 			entry.kept === undefined &&
 			(isKnown(entry, now) ||
-				(now !== null && owns(generated[relative(root, path)], now)));
+				(now !== null && owns(generated[relative(app, path)], now)));
 		if (!known && resolution === "report") {
 			left.push(relative(root, path) || path);
 			continue;
@@ -419,7 +428,7 @@ async function recoverRoot(
 		return;
 	}
 	try {
-		const idle = await holdGenerate(root);
+		const idle = await holdGenerate(journal.generated ?? root);
 		const { left, reinstall } = (() => {
 			try {
 				return restore(root, journal, env, resolution);

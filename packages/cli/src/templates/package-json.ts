@@ -3,18 +3,21 @@ import { PACKAGE_MANAGER, slotformSpec } from "../lib/slotform-packages.ts";
 
 interface PackageJsonOptions {
 	name: string;
+	spec?: string;
 	workspace: boolean;
+	rootBiome?: boolean;
 }
 
 export function packageJsonTemplate(options: PackageJsonOptions): string {
+	const spec = options.spec ?? slotformSpec();
 	const devDeps: Record<string, string> = {
-		"@slotform/cli": slotformSpec(),
-		"@slotform/typescript-config": slotformSpec(),
+		"@slotform/cli": spec,
+		"@slotform/typescript-config": spec,
 		typescript: TYPESCRIPT_SPEC,
 		"ts-morph": TS_MORPH_SPEC,
 	};
-	if (!options.workspace) {
-		devDeps["@slotform/biome-config"] = slotformSpec();
+	if (!options.rootBiome) {
+		devDeps["@slotform/biome-config"] = spec;
 		devDeps["@biomejs/biome"] = BIOME_SPEC;
 	}
 
@@ -33,7 +36,7 @@ export function packageJsonTemplate(options: PackageJsonOptions): string {
 		deploy: "slotform deploy",
 		"check-types": "tsc -b",
 	};
-	if (!options.workspace) {
+	if (!options.rootBiome) {
 		scripts.lint = "biome check --write --unsafe";
 		scripts.check = "pnpm check-types && biome check";
 	}

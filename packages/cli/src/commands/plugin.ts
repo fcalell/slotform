@@ -1,16 +1,17 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { log, outro } from "@clack/prompts";
+import { Change } from "../lib/change.ts";
 import { SlotformError } from "../lib/errors.ts";
 import {
-	slotformWorkspaceRoot,
-	toWorkspaceSpecs,
-	writeMemberManifest,
+	assertUnlinked,
+	dependencySpec,
+	registerMember,
+	workspaceRoot,
 } from "../lib/install.ts";
 import { TYPES_NODE_SPEC, TYPESCRIPT_SPEC } from "../lib/manifest.ts";
 import { toCamelCase } from "../lib/naming.ts";
-import { writeIfMissingString } from "../lib/scaffold.ts";
-import { PACKAGE_MANAGER, slotformSpec } from "../lib/slotform-packages.ts";
+import { PACKAGE_MANAGER } from "../lib/slotform-packages.ts";
 import { pnpmWorkspaceTemplate } from "../templates/pnpm-workspace.ts";
 
 interface InitPluginOptions {
@@ -67,28 +68,32 @@ export async function initPlugin(options: InitPluginOptions): Promise<void> {
 		? resolve(options.dir)
 		: resolve(process.cwd(), "plugins", name);
 
-	if (!existsSync(targetDir)) {
-		mkdirSync(targetDir, { recursive: true });
-	}
+	mkdirSync(targetDir, { recursive: true });
 	const created: string[] = [];
-	const hasManifest = existsSync(join(targetDir, "package.json"));
-	const workspace = hasManifest
-		? slotformWorkspaceRoot(targetDir, options.env) !== null
-		: writeMemberManifest(
-				targetDir,
-				options.env,
-				(member) =>
-					pluginPackageJsonTemplate({ packageName, workspace: member }),
-				writeFileSync,
-			);
-	if (!hasManifest) created.push("package.json");
-	for (const [path, content] of pluginFiles({
-		name,
-		packageName,
-		workspace,
-	})) {
-		if (writeIfMissingString(join(targetDir, path), content))
-			created.push(path);
+	const change = Change.begin(targetDir, "plugin init");
+	try {
+		const workspace = workspaceRoot(targetDir) !== realpathSync(targetDir);
+		const manifest = join(targetDir, "package.json");
+		const spec = dependencySpec(targetDir, options.env);
+		if (
+			change.create(
+				manifest,
+				pluginPackageJsonTemplate({ packageName, workspace, spec }),
+			)
+		)
+			created.push("package.json");
+		await registerMember(targetDir, options.env, change);
+		assertUnlinked(targetDir, options.env);
+		for (const [path, content] of pluginFiles({
+			name,
+			packageName,
+			workspace,
+		})) {
+			if (change.create(join(targetDir, path), content)) created.push(path);
+		}
+		change.commit();
+	} catch (error) {
+		throw change.abandon(error, options.env);
 	}
 
 	if (created.length === 0) {
@@ -115,6 +120,7 @@ function toPascalCase(name: string): string {
 interface PluginPackageJsonOptions {
 	packageName: string;
 	workspace: boolean;
+	spec: string;
 }
 
 function pluginPackageJsonTemplate(options: PluginPackageJsonOptions): string {
@@ -141,17 +147,16 @@ function pluginPackageJsonTemplate(options: PluginPackageJsonOptions): string {
 			check: "pnpm check-types && biome check",
 		},
 		dependencies: {
-			"@slotform/cli": slotformSpec(),
+			"@slotform/cli": options.spec,
 		},
 		devDependencies: {
-			"@slotform/typescript-config": slotformSpec(),
+			"@slotform/typescript-config": options.spec,
 			"@types/node": TYPES_NODE_SPEC,
 			typescript: TYPESCRIPT_SPEC,
 		},
 	};
 
-	const manifest = options.workspace ? toWorkspaceSpecs(pkg) : pkg;
-	return `${JSON.stringify(manifest, null, "\t")}\n`;
+	return `${JSON.stringify(pkg, null, "\t")}\n`;
 }
 
 function pluginTsconfigTemplate(): string {

@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { GeneratedFile } from "../specs.ts";
 import { sha256 } from "./digest.ts";
 import { SlotformError } from "./errors.ts";
-import { GENERATED_DIR } from "./generated-dir.ts";
+import { CHANGE_LOCK, GENERATED_DIR } from "./generated-dir.ts";
 import { leaves } from "./inside-project.ts";
 import { holderOf, tryHold } from "./lock.ts";
 import { moveInto, readBytes, replaceFile } from "./replace-file.ts";
@@ -23,6 +23,7 @@ const RESERVED = [
 	"node_modules",
 	".git",
 	OUTPUTS_FILE,
+	CHANGE_LOCK,
 	STAGE,
 	LOCK,
 	`${GENERATED_DIR}/link`,

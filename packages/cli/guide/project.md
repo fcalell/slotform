@@ -9,7 +9,12 @@ What the CLI's help and errors do not say.
   at two projects, so `tsc --noEmit` checks nothing there and passes.
 - **In a fresh clone, run `slotform generate` first.** Types, lint rules and the page index live in
   `.slotform/`, which Git ignores.
-- **Update every Slotform package at once** with `pnpm update "@slotform/*"`.
+- **In a pnpm workspace, run commands in the app you want to change.** Each app owns its config, generated
+  files, build and deployment. Include app and plugin directories in the workspace before unattended
+  setup. In a terminal, setup asks before registering a missing directory.
+- **Update every Slotform package together.** Standalone apps use `pnpm update "@slotform/*"`. In a
+  workspace, new Slotform dependencies pin the shared release. Update the pins across members together.
+  Linking and installation affect the whole workspace. Run recovery from the root or any member.
 - **Never commit a linked app.** `slotform link <checkout>` rewrites `package.json`, `pnpm-workspace.yaml` and
   the lockfile until `slotform unlink`. Run `slotform link` again after each build of the checkout: the app has
   a copy.

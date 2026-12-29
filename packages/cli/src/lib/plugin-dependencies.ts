@@ -2,7 +2,11 @@ import { join } from "node:path";
 import { minVersion, Range, validRange } from "semver";
 import { cliSlots } from "./cli-slots.ts";
 import { SlotformError } from "./errors.ts";
-import { namedSlotformPackages, slotformWorkspaceRoot } from "./install.ts";
+import {
+	dependencySpec,
+	namedSlotformPackages,
+	rewriteSpecs,
+} from "./install.ts";
 import { type Manifest, readManifest } from "./manifest.ts";
 import { resolvePackages } from "./package-graph.ts";
 import type { Project } from "./project.ts";
@@ -28,23 +32,15 @@ export async function pluginDependencies(
 			...devDependencies,
 		},
 	);
-	const dependencies = { ...peers, ...deps, ...pluginSpecs(added) };
-	if (slotformWorkspaceRoot(root, env) === null) {
-		return { dependencies, devDependencies };
-	}
+	const source = dependencySpec(root, env);
 	return {
-		dependencies: inWorkspace(dependencies),
-		devDependencies: inWorkspace(devDependencies),
+		dependencies: {
+			...peers,
+			...rewriteSpecs(deps, () => source),
+			...pluginSpecs(added, source),
+		},
+		devDependencies: rewriteSpecs(devDependencies, () => source),
 	};
-}
-
-function inWorkspace(specs: Record<string, string>): Record<string, string> {
-	return Object.fromEntries(
-		Object.entries(specs).map(([name, spec]) => [
-			name,
-			isSlotformPackage(name) ? "workspace:*" : spec,
-		]),
-	);
 }
 
 export function requiredPeers(

@@ -1,22 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { log } from "@clack/prompts";
+import { join } from "node:path";
 import type { ScaffoldSpec } from "../ast/index.ts";
 import { gitignoreTemplate } from "../templates/gitignore.ts";
 import { SlotformError } from "./errors.ts";
 import { insideProject } from "./inside-project.ts";
 import { isRecord } from "./is-record.ts";
-
-export function writeIfMissingString(path: string, content: string): boolean {
-	if (existsSync(path)) {
-		log.info(`${path} already exists, skipping`);
-		return false;
-	}
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, content);
-	return true;
-}
 
 export interface ScaffoldFile {
 	target: string;

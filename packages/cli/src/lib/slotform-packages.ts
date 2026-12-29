@@ -41,11 +41,12 @@ export function slotformSpec(): string {
 
 export function pluginSpecs(
 	packages: Iterable<string>,
+	source: string,
 ): Record<string, string> {
 	return Object.fromEntries(
 		[...packages].map((name) => [
 			name,
-			isSlotformPackage(name) ? slotformSpec() : "latest",
+			isSlotformPackage(name) ? source : "latest",
 		]),
 	);
 }
