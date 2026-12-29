@@ -15,6 +15,9 @@ export interface Look {
 	onAccent: (accent: number) => void;
 }
 
+declare const __SLOTFORM_DEFAULT_MODE__: Mode;
+declare const __SLOTFORM_DEFAULT_ACCENT__: number;
+
 const root =
 	typeof document === "undefined" ? undefined : document.documentElement;
 const fallback = root?.dataset.defaultMode;
@@ -52,7 +55,15 @@ const accentNow = () =>
 
 /** Reads and changes the look of the app on this device. The page starts with it the next time. */
 export function useLook(): Look {
-	const mode = useSyncExternalStore(scheme.subscribe, modeNow);
-	const accent = useSyncExternalStore(accentChoice.subscribe, accentNow);
+	const mode = useSyncExternalStore(
+		scheme.subscribe,
+		modeNow,
+		() => __SLOTFORM_DEFAULT_MODE__,
+	);
+	const accent = useSyncExternalStore(
+		accentChoice.subscribe,
+		accentNow,
+		() => __SLOTFORM_DEFAULT_ACCENT__,
+	);
 	return { mode, accent, onMode: scheme.set, onAccent };
 }

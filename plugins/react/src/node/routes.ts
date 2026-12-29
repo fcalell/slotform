@@ -49,15 +49,26 @@ export async function generateRouteTree(
 	return written.get(tree)?.content ?? readFile(tree, "utf8");
 }
 
-export const ROUTES_DTS = `import type { createRouter } from "@tanstack/react-router";
+export function routesDts(isStatic: boolean): string {
+	return `import type { createRouter } from "@tanstack/react-router";
 import type { routeTree } from "./routeTree.gen.ts";
 
-declare module "@tanstack/react-router" {
+declare module "@tanstack/react-router" {${
+		isStatic
+			? `
+	interface StaticDataRouteOption {
+		/** Concrete URL paths to emit for this parameterized route. */
+		staticPaths?: readonly string[];
+	}
+`
+			: ""
+	}
 	interface Register {
-		router: ReturnType<typeof createRouter<typeof routeTree>>;
+		router: ReturnType<typeof createRouter<typeof routeTree${isStatic ? ', "always"' : ""}>>;
 	}
 }
 `;
+}
 
 type GeneratorModule = typeof import("@tanstack/router-generator");
 

@@ -26,6 +26,10 @@
 			"types": "./dist/node/router-plugin.d.ts",
 			"default": "./dist/node/router-plugin.js"
 		},
+		"./node/static": {
+			"types": "./dist/node/static.d.ts",
+			"default": "./dist/node/static.js"
+		},
 		"./node/refresh": {
 			"types": "./dist/node/refresh.d.ts",
 			"default": "./dist/node/refresh.js"

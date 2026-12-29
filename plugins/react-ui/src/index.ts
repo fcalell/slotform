@@ -113,7 +113,12 @@ export const reactUi = plugin("react-ui", {
 			(): TsExpression => ({
 				kind: "call",
 				callee: { kind: "identifier", name: "themeModePlugin" },
-				args: Object.values(literalToProps({ mode: self.options.theme?.mode })),
+				args: Object.values(
+					literalToProps({
+						mode: self.options.theme?.mode,
+						accent: self.options.theme?.accent,
+					}),
+				),
 			}),
 		),
 		vite.slots.clientHeaders.contribute(() => ({

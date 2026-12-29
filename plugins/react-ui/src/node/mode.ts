@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { scriptHash } from "@slotform/vite/csp";
 import type { Plugin } from "vite";
 import type { ThemeMode } from "../types.ts";
-import { ACCENT, colorScheme, TURN } from "../ui/lib/theme.ts";
+import { ACCENT, colorScheme, hue, TURN } from "../ui/lib/theme.ts";
 
 export function modeScript(mode: ThemeMode): string {
 	const scheme = colorScheme(mode);
@@ -23,9 +24,23 @@ export function modeScriptPolicy(mode: ThemeMode): string {
 	return `script-src 'self' ${scriptHash(modeScript(mode))}`;
 }
 
-export function themeModePlugin(mode?: ThemeMode): Plugin {
+export function themeModePlugin(mode?: ThemeMode, accent?: number): Plugin {
+	const tokens = readFileSync(
+		new URL("../../src/ui/look.css", import.meta.url),
+		"utf8",
+	);
+	const defaultAccent =
+		accent ?? hue.parse(Number(/--accent:\s*([^;]+);/.exec(tokens)?.[1]));
 	return {
 		name: "slotform:theme-mode",
+		config: () => ({
+			define: {
+				__SLOTFORM_DEFAULT_MODE__: JSON.stringify(
+					colorScheme(mode).defaultValue,
+				),
+				__SLOTFORM_DEFAULT_ACCENT__: JSON.stringify(defaultAccent),
+			},
+		}),
 		transformIndexHtml: {
 			order: "post",
 			handler: () => [

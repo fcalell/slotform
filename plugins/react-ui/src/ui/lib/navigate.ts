@@ -55,7 +55,7 @@ export function useRoute(): string {
 	const own = useSyncExternalStore(
 		listed === undefined ? changes.subscribe : unheard,
 		drawn,
-		() => "/",
+		() => bound?.state.location.href ?? "/",
 	);
 	return listed ?? own;
 }

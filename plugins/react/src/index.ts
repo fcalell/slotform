@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { ContributionCtx } from "@slotform/cli";
 import { GENERATED_DIR, plugin, slot } from "@slotform/cli";
 import {
@@ -18,13 +19,14 @@ import {
 	aggregateEntry,
 	aggregateProviders,
 	rootRoute,
+	routerMount,
 } from "./node/codegen.ts";
 import { routerPluginFor } from "./node/router-plugin.ts";
 import {
 	generateRouteTree,
 	ROUTE_TREE,
-	ROUTES_DTS,
 	routerPaths,
+	routesDts,
 	topLevelSegments,
 } from "./node/routes.ts";
 import {
@@ -173,7 +175,8 @@ const routesDtsSource = slot.derived({
 	source: SOURCE,
 	name: "routesDtsSource",
 	inputs: { dir: routesDir },
-	compute: (inp): string | null => (inp.dir === null ? null : ROUTES_DTS),
+	compute: (inp, ctx: ContributionCtx<ReactOptions>): string | null =>
+		inp.dir === null ? null : routesDts(ctx.options.rendering === "static"),
 });
 
 const topLevelRoutes = slot.derived({
@@ -266,6 +269,22 @@ export const react = plugin("react", {
 			async (ctx): Promise<AppPlugin | undefined> =>
 				(await ctx.resolve(self.slots.routerPlugin)) ?? undefined,
 		),
+		vite.slots.appPlugins.contribute((ctx): AppPlugin | undefined => {
+			if (self.options.rendering !== "static") return undefined;
+			return {
+				imports: [
+					{
+						source: "@slotform/react/node/static",
+						named: ["staticSitePlugin"],
+					},
+				],
+				call: {
+					kind: "call",
+					callee: { kind: "identifier", name: "staticSitePlugin" },
+					args: [{ kind: "string", value: ctx.app.domain }],
+				},
+			};
+		}),
 		vite.slots.appPlugins.contribute(
 			(): AppPlugin => ({
 				call: {
@@ -370,49 +389,12 @@ export const react = plugin("react", {
 					return undefined;
 				const bindings = await ctx.resolve(self.slots.routerBindings);
 				const context = await ctx.resolve(self.slots.routerContext);
-				const calls = bindings.flatMap((spec) =>
-					"named" in spec
-						? spec.named.map(
-								(n) => `${typeof n === "string" ? n : n.alias}(router);`,
-							)
-						: [],
-				);
-				return {
-					imports: [
-						...bindings,
-						{ source: "react", named: ["StrictMode"] },
-						{ source: "react-dom/client", named: ["createRoot"] },
-						...(context
-							? [{ source: context.source, named: [context.name] }]
-							: []),
-						{
-							source: "@tanstack/react-router",
-							named: ["createRouter", "RouterProvider"],
-						},
-						{ source: "./routeTree.gen.ts", named: ["routeTree"] },
-						{ source: "virtual:slotform-providers", default: "Providers" },
-					],
-					body: [
-						"const router = createRouter({",
-						"\trouteTree,",
-						"\tdefaultPreloadStaleTime: 0,",
-						"\tcontext: undefined as never,",
-						"});",
-						...calls,
-						"",
-						"function App() {",
-						`\treturn <RouterProvider router={router}${context ? ` context={${context.name}()}` : ""} />;`,
-						"}",
-						"",
-						'createRoot(document.getElementById("app") as HTMLElement).render(',
-						"\t<StrictMode>",
-						"\t\t<Providers>",
-						"\t\t\t<App />",
-						"\t\t</Providers>",
-						"\t</StrictMode>,",
-						");",
-					].join("\n"),
-				};
+				return routerMount({
+					bindings,
+					context,
+					options: self.options,
+					appName: ctx.app.name,
+				});
 			},
 		),
 
@@ -425,15 +407,17 @@ export const react = plugin("react", {
 				value: self.options.lang ?? "en",
 			}),
 		),
-		self.slots.htmlHead.contribute(
-			(ctx): HtmlInjection => ({
-				kind: "title",
-				value: self.options.title ?? ctx.app.name,
-			}),
+		self.slots.htmlHead.contribute((ctx): HtmlInjection | undefined =>
+			self.options.rendering === "static"
+				? undefined
+				: {
+						kind: "title",
+						value: self.options.title ?? ctx.app.name,
+					},
 		),
 		self.slots.htmlHead.contribute((): HtmlInjection | undefined => {
 			const { description } = self.options;
-			if (!description) return undefined;
+			if (!description || self.options.rendering === "static") return undefined;
 			return { kind: "meta", name: "description", content: description };
 		}),
 		self.slots.htmlHead.contribute((): HtmlInjection | undefined => {
@@ -458,6 +442,13 @@ export const react = plugin("react", {
 			},
 		),
 
+		cliSlots.artifactFiles.contribute(async (ctx) => {
+			if (self.options.rendering !== "static") return undefined;
+			return {
+				path: `${GENERATED_DIR}/static.tsx`,
+				content: await readFile(ctx.template("static.tsx"), "utf8"),
+			};
+		}),
 		emitArtifact(`${GENERATED_DIR}/entry.tsx`, self.slots.entrySource),
 		emitArtifact(`${GENERATED_DIR}/index.html`, self.slots.htmlSource),
 		emitArtifact(

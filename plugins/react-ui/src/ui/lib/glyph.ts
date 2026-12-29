@@ -39,5 +39,6 @@ export function useGlyph(name: IconName): LucideIconData | undefined {
 		},
 		[name],
 	);
-	return useSyncExternalStore(subscribe, () => glyphs.get().get(name));
+	const read = () => glyphs.get().get(name);
+	return useSyncExternalStore(subscribe, read, read);
 }
