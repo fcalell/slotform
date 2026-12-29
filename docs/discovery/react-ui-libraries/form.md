@@ -13,12 +13,18 @@ The [inventory](findings.md#tanstack-form-centralize-the-editing-contract-in-slo
 | Delayed and queued work | Two rapid presses sent once. Editing only the password invalidated a pending send and prevented a late refusal from overwriting the new draft. Switching destination away and back invalidated a deferred callback. |
 | Shared hook, simulated recovery | A single unreachable send kept the held-write listener and allowed Retry. Failure after a successful send propagated without a second send. |
 
-**Dropped HTTP reply.** The real [client](../../../plugins/api/src/client.ts#L217) and [Query queue](../../../plugins/query/src/send.ts#L214) called a loopback endpoint, not Slipped. Offline sent nothing and allowed Retry. Invalid input was refused without Retry. Storing an unversioned submission in memory then closing the socket produced `unknown`, never a retry. Each run recorded one original POST. Unrelated writes passed.
+**Closed socket.** The real [client](../../../plugins/api/src/client.ts#L217) and [Query queue](../../../plugins/query/src/send.ts#L270) called a loopback endpoint, not Slipped. Offline sent nothing and allowed Retry. Invalid input was refused without Retry. Storing an unversioned submission in memory then closing the socket produced `unknown`, never a retry. Each run recorded one original POST. Unrelated writes passed.
 
 - With a status callback, Check proved the change applied. The same proof when another write waited or on reconnect released that write once.
 - Without one, Check was absent. The overlapping write stayed held across reconnect. Discard withdrew it without sending.
 
-**Slipped, source review only.** The [provider generator](../../../plugins/query/src/index.ts#L32) found no `src/app/submission-status.ts` in the server package. Its generated provider had no status callback. The separate draft check in `src/app/lib/kept/keep.tsx:47` does not settle Query’s queue.
+**Slipped, Chrome and local Lights.** In Add a connection, Chrome withheld successful replies from the [form](../../../packages/ui-core/src/react/form.ts#L229) after the real fixture server answered. The socket stayed open. The [generated provider](../../../plugins/query/src/index.ts#L32) used Slipped’s receipt reader (`packages/server/src/app/submission-status.ts:7`).
+
+- After a lost confirmation question, pressing Connect on the unchanged draft checked the original submission in its space. Nothing had applied. Only the next press requested a new question.
+- After a lost save reply, Check reported the change applied. Pressing Connect again reused that proof without another save or follow-up probe. The server listed one connection.
+- Editing the name started a new draft. After another lost question, an overlapping submission checked that nothing had applied before showing the new name’s question.
+
+**Limit:** A receipt proves one submission, not the whole workflow. When Slipped opens a request with text and sends files separately, the first receipt cannot prove the files arrived (`packages/server/src/worker/routes/conversations.ts:172–181`).
 
 ## Sharing validation
 
