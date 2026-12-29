@@ -1,4 +1,7 @@
+import { Composer } from "@slotform/react-ui/components/composer";
+import { Pane } from "@slotform/react-ui/components/pane";
 import { Prose } from "@slotform/react-ui/components/prose";
+import { useState } from "react";
 import { Sheet } from "./sheet.tsx";
 
 export default {
@@ -54,3 +57,45 @@ export const OneLine = () => (
 		<Prose text="Get the Nordvik 6. It fits the space, and it is the quietest of the three." />
 	</Sheet>
 );
+
+const LINKS = `Turn on snapshots on the storage, and keep them for 30 days.
+
+- How long to keep them is compared in [a test of four plans](https://www.backup-tests.example/snapshots).
+- The steps for your model should be in [the handbook of the maker](https://help.hillside-nas.example/guides/snapshots?lang=en). Pressing it asks first.
+- An address alone: https://example.org/plans`;
+
+function AskedFirst() {
+	const [text, setText] = useState("");
+	return (
+		<div
+			data-look=""
+			className="@container/app h-dvh bg-page font-sans text-ink antialiased"
+		>
+			<Pane
+				name="Chat"
+				foot={
+					<Composer
+						label="Ask anything"
+						value={text}
+						onChange={setText}
+						onSend={() => setText("")}
+					/>
+				}
+			>
+				<Prose
+					text={LINKS}
+					askLink={(href) =>
+						href.includes("hillside")
+							? {
+									text: "The assistant wrote this address itself. Open it?",
+									note: "It stood in nothing that it read. The page may not exist, or belong to somebody else.",
+								}
+							: undefined
+					}
+				/>
+			</Pane>
+		</div>
+	);
+}
+
+export const ALinkAsksFirst = () => <AskedFirst />;

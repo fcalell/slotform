@@ -1,13 +1,30 @@
 import { decodeHTML, keyed, safeHref } from "@slotform/ui-core/prose";
-import { lexer, type Token, type Tokens } from "marked";
-import { type ReactNode, useMemo } from "react";
+import { lexer, type Token, type Tokens, walkTokens } from "marked";
+import {
+	createContext,
+	type MouseEvent,
+	type ReactNode,
+	use,
+	useMemo,
+} from "react";
 import { useCopy } from "../../lib/copy.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { ButtonText } from "../button/index.tsx";
 import { Cited, CitedContext } from "../cite/index.tsx";
+import {
+	type LinkQuestion,
+	partsOf,
+	useAskLink,
+} from "../pane/link-question.tsx";
 import { Tick } from "../row/index.tsx";
 import { Table } from "../table/index.tsx";
 import { LINK } from "../text-link/look.ts";
+
+export type { LinkQuestion };
+
+type AskLink = (href: string) => LinkQuestion | undefined;
+
+const AskLinkContext = createContext<AskLink | undefined>(undefined);
 
 function CodeBlock({ name, code }: { name: string; code: string }) {
 	const [copied, copy] = useCopy();
@@ -28,7 +45,56 @@ function CodeBlock({ name, code }: { name: string; code: string }) {
 	);
 }
 
-function Go({ href, children }: { href: string; children: ReactNode }) {
+function Outside({
+	href,
+	words,
+	children,
+}: {
+	href: string;
+	words: string;
+	children: ReactNode;
+}) {
+	const questionOf = use(AskLinkContext);
+	const ask = useAskLink();
+	const onPress = (event: MouseEvent<HTMLAnchorElement>) => {
+		if (event.button > 1) return;
+		const question = questionOf?.(href);
+		if (!question || !ask) return;
+		event.preventDefault();
+		ask({ ...question, href, link: event.currentTarget });
+	};
+	const site = partsOf(href)?.site;
+	return (
+		<>
+			<a
+				href={href}
+				target="_blank"
+				rel="noreferrer"
+				onClick={onPress}
+				onAuxClick={onPress}
+				className={`scroll-mb-10 ${LINK}`}
+			>
+				{children}
+			</a>
+			{site && words !== site && words !== href && (
+				<>
+					{" "}
+					<span className="wrap-anywhere text-ink-2 text-small">{site}</span>
+				</>
+			)}
+		</>
+	);
+}
+
+function Go({
+	href,
+	words,
+	children,
+}: {
+	href: string;
+	words: string;
+	children: ReactNode;
+}) {
 	if (href.startsWith("/"))
 		return (
 			<Follow>
@@ -38,9 +104,9 @@ function Go({ href, children }: { href: string; children: ReactNode }) {
 			</Follow>
 		);
 	return (
-		<a href={href} target="_blank" rel="noreferrer" className={LINK}>
+		<Outside href={href} words={words}>
 			{children}
-		</a>
+		</Outside>
 	);
 }
 
@@ -65,7 +131,7 @@ function run(token: Token, key: string): ReactNode {
 			const href = safeHref(token.href);
 			const words = inline(token.tokens, key);
 			return href ? (
-				<Go key={key} href={href}>
+				<Go key={key} href={href} words={token.text}>
 					{words}
 				</Go>
 			) : (
@@ -190,21 +256,36 @@ function blocks(tokens: readonly Token[], parent: string): ReactNode[] {
 	});
 }
 
-/** Text in Markdown: headings, lists, quotes, code, tables and links. */
+/** The addresses outside the app that the links of a text go to. */
+export function linksIn(text: string): string[] {
+	const found = new Set<string>();
+	walkTokens(lexer(text), (token) => {
+		const href = token.type === "link" ? safeHref(token.href) : undefined;
+		if (href && partsOf(href)) found.add(href);
+	});
+	return [...found];
+}
+
+/** Text in Markdown: headings, lists, quotes, code, tables and links. A link that leaves the app shows its site after its words. */
 export function Prose({
 	text,
+	askLink,
 	onCite,
 }: {
 	text: string;
+	/** What is asked before a link opens. A link without a question opens at once. The question stands at the foot of the `Pane` or the `TalkPanel` that holds the text. */
+	askLink?: AskLink;
 	/** Hears the number of a source, such as [2] in the text, when it is pressed. Without it the number stays as text. */
 	onCite?: (number: number) => void;
 }) {
 	const tokens = useMemo(() => lexer(text), [text]);
 	return (
-		<CitedContext value={onCite}>
-			<div className="flex flex-col gap-3 text-pretty text-body text-ink">
-				{blocks(tokens, "")}
-			</div>
-		</CitedContext>
+		<AskLinkContext value={askLink}>
+			<CitedContext value={onCite}>
+				<div className="flex flex-col gap-3 text-pretty text-body text-ink">
+					{blocks(tokens, "")}
+				</div>
+			</CitedContext>
+		</AskLinkContext>
 	);
 }

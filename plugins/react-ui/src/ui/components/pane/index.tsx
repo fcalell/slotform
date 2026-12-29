@@ -1,6 +1,5 @@
 import { isComposing } from "@ui-sdk/core";
 import {
-	Children,
 	createContext,
 	type ReactNode,
 	type Ref,
@@ -10,10 +9,14 @@ import {
 	useState,
 } from "react";
 import { type Act, useHeld } from "../../lib/act.ts";
-import { Actions, Button, ButtonIcon, ButtonText } from "../button/index.tsx";
+import { ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
+import { Confirm } from "./confirm.tsx";
+import { useLinkQuestion } from "./link-question.tsx";
+
+export { Confirm };
 
 /** What opens the menu of places on a small window. The shell gives it. */
 export const PlacesMenu = createContext<(() => void) | undefined>(undefined);
@@ -300,59 +303,6 @@ function Head({
 	);
 }
 
-function focusQuestion(box: HTMLFieldSetElement | null) {
-	if (!box) return;
-	const owner = box.ownerDocument;
-	const from = owner.activeElement;
-	box.lastElementChild?.querySelector("button")?.focus({ preventScroll: true });
-	return () => {
-		const active = owner.activeElement;
-		if (active !== owner.body && !box.contains(active)) return;
-		if (from instanceof HTMLElement && from.isConnected)
-			from.focus({ preventScroll: true });
-	};
-}
-
-/** The question before something that cannot be undone, at the foot of its pane. */
-export function Confirm({
-	text,
-	act,
-	children,
-	onKeep,
-}: {
-	text: string;
-	act: Act;
-	/** What the question is about, such as a list. The question then stands over it. */
-	children?: ReactNode;
-	onKeep: () => void;
-}) {
-	const heads = Children.toArray(children).length > 0;
-	return (
-		<fieldset
-			ref={focusQuestion}
-			aria-label={text}
-			onKeyDown={(event) => {
-				if (
-					event.key !== "Escape" ||
-					event.defaultPrevented ||
-					isComposing(event)
-				)
-					return;
-				event.stopPropagation();
-				onKeep();
-			}}
-			className="enter grid min-w-0 gap-3"
-		>
-			{heads && <p className="text-pretty text-body text-ink">{text}</p>}
-			{children}
-			<Actions question={heads ? undefined : text}>
-				<Button size="large" label="Cancel" onAct={onKeep} />
-				<Button size="large" {...act} primary />
-			</Actions>
-		</fieldset>
-	);
-}
-
 const MORE = "[aria-haspopup=menu]";
 const ASK = "[data-ask] button";
 
@@ -392,6 +342,7 @@ export function Pane({
 	if (removing && (!removal || reviewed !== (removal.revision ?? null)))
 		setReviewed(undefined);
 	const pane = useFocusBack(removing ? MORE : open ? ASK : undefined);
+	const link = useLinkQuestion();
 	const column = wide ? "w-full" : COLUMN;
 	const under =
 		removing && removal ? (
@@ -430,6 +381,7 @@ export function Pane({
 									blocked: removal.blocked,
 									onAct: () => {
 										ask?.onClose();
+										link.close();
 										setReviewed(removal.revision ?? null);
 									},
 								},
@@ -445,19 +397,19 @@ export function Pane({
 				<div
 					className={`grid grid-cols-1 gap-6 @min-[900px]/app:gap-8 ${column}`}
 				>
-					{children}
+					{link.within(children)}
 					{end}
 				</div>
 			</div>
-			{(under || open) && (
+			{(link.question || under || open) && (
 				<footer
-					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${open || removing || foot ? "" : WHEN.drawer}`}
+					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${link.question || open || removing || foot ? "" : WHEN.drawer}`}
 				>
 					{over}
 					<div
 						className={`flex min-h-0 flex-col gap-2 ${whole ? "flex-1" : ""} ${column}`}
 					>
-						{open ? ask?.panel : under}
+						{link.question ?? (open ? ask?.panel : under)}
 					</div>
 				</footer>
 			)}

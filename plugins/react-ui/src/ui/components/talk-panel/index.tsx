@@ -2,6 +2,7 @@ import { isComposing } from "@ui-sdk/core";
 import { type ReactNode, useCallback } from "react";
 import { ButtonIcon } from "../button/index.tsx";
 import { type Leading, leadingOf } from "../icon/index.tsx";
+import { useLinkQuestion } from "../pane/link-question.tsx";
 
 export interface TalkPanelProps {
 	icon: Leading;
@@ -35,6 +36,7 @@ export function TalkPanel({
 	composer,
 	children,
 }: TalkPanelProps) {
+	const link = useLinkQuestion();
 	const list = useCallback(
 		(box: HTMLDivElement | null) => {
 			if (count && box) box.scrollTop = box.scrollHeight;
@@ -83,11 +85,16 @@ export function TalkPanel({
 					ref={list}
 					className={`inset min-h-0 overflow-y-auto px-4 pt-1 pb-4 ${whole ? "flex-1" : ""}`}
 				>
-					{children}
+					{link.within(children)}
 				</div>
 			)}
 			{whole && !children && <div className="flex-1" />}
-			<div className="inset p-1.5 pt-0">{composer}</div>
+			{link.question && (
+				<div className="inset shrink-0 p-4 pt-2">{link.question}</div>
+			)}
+			<div hidden={!!link.question} className="inset p-1.5 pt-0">
+				{composer}
+			</div>
 		</section>
 	);
 }
