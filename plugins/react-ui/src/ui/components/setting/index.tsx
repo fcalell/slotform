@@ -67,9 +67,9 @@ export function Setting({
 			invalid={wrong !== undefined}
 			className={`grid gap-x-4 gap-y-1 @min-[900px]/app:grid-cols-[min(9.5rem,30%)_minmax(0,1fr)] ${beside ? "grid-cols-[minmax(0,1fr)_auto] items-center" : "grid-cols-1"}`}
 		>
-			<FieldLabel className="flex min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:h-9 [&>svg]:size-4.5 [&>svg]:shrink-0">
+			<FieldLabel className="flex min-h-6 min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:min-h-9 @min-[900px]/app:self-start [&>svg]:size-4.5 [&>svg]:shrink-0">
 				{icon && leadingOf(icon)}
-				<span className="truncate">{label}</span>
+				<span className="line-clamp-2 text-pretty leading-snug">{label}</span>
 			</FieldLabel>
 			<div
 				className={`min-w-0 ${beside ? "flex h-11 items-center @min-[900px]/app:h-9" : ""}`}
