@@ -421,6 +421,7 @@ export interface CanvasPaneProps
 	extends Omit<
 		PaneProps,
 		| "removal"
+		| "foot"
 		| "docked"
 		| "over"
 		| "wide"
@@ -435,12 +436,11 @@ export interface CanvasPaneProps
 	children: ReactNode;
 }
 
-/** A page whose content is a canvas that takes all the space. */
+/** A page whose content is a canvas that takes all the space. Its acts stand in the bar, so that the canvas keeps its size. */
 export function CanvasPane({
 	name,
 	alone,
 	notice,
-	foot,
 	children,
 	...head
 }: CanvasPaneProps) {
@@ -461,13 +461,6 @@ export function CanvasPane({
 					</div>
 				)}
 			</div>
-			{foot && !ask?.open && (
-				<footer
-					className={`shrink-0 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] ${EDGE}`}
-				>
-					{foot}
-				</footer>
-			)}
 			{ask?.open && (
 				<div
 					className={`absolute inset-x-5 @min-[900px]/app:inset-x-7 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 flex flex-col rounded-2xl shadow-(--overlay) ${alone ? "@min-[900px]/app:right-auto @min-[900px]/app:left-7 @min-[900px]/app:w-[calc(50%-2.125rem)]" : ""} ${ask.whole ? "h-[calc(100%-6rem)]" : "max-h-1/2"}`}

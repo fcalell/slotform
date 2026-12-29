@@ -270,10 +270,8 @@ export const OverACanvas = () => (
 						</StatusLine>
 					</div>
 				}
-				foot={
-					<Actions>
-						<Button size="large" primary label="Approve" onAct={nothing} />
-					</Actions>
+				first={
+					<Button size="row" narrow primary label="Approve" onAct={nothing} />
 				}
 			>
 				<div className="h-full bg-surface" />
