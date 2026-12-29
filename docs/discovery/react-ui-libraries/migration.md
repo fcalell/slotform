@@ -220,6 +220,23 @@ In Chrome, a named icon drew immediately. Two icons and a tag shared one catalog
 
 In a separate disposable build, omitting `output` and `summary` cut initial JavaScript by 648.7 KiB raw and 46.5 KiB gzip. This estimate predates the [generated client metadata comparison](form.md#distribution). [MCP](../../../plugins/api/src/worker/mcp.ts#L42) and other worker adapters still receive full descriptors.
 
+### Slipped navigation: before intent-based loading
+
+After the [client metadata change](form.md#distribution), the entry and preloads total 36 files (467.8 KiB gzip), direct Today 68 (548.2 KiB). Slipped’s `bringRest` still starts after two seconds. Warming all 159 distinct page modules reaches 389 files (1,285.3 KiB). These are production JavaScript graphs, not network measurements.
+
+| Additional imports from Today | Files | Gzip KiB |
+| --- | ---: | ---: |
+| Settings | 6 | 7.1 |
+| Settings → Connections → Add | 16 | 35.4 |
+| Chat | 12 | 65.8 |
+| Today → Item | 80 | 228.0 |
+| Same destination again | 0 | 0 |
+| Full warm-up | 321 | 737.0 |
+
+In Chrome on an isolated `/$` memory route, the installed TanStack Router and [Follow](../../../plugins/react-ui/src/ui/lib/router.tsx#L36) triggered preloading on hover, focus and touch start. Quick leave or blur cancelled pending intent. Tab then Enter navigated. The encoded `href` preserved path boundaries that `_splat` lost. Awaiting a speculative import held a click on the previous route.
+
+**Proposal:** start the addressed page imports without waiting. Keep the registry in the frame, outside the entry. Slipped’s service worker caches requested assets, not API answers. An already-open offline session may lack an unvisited pane. Desktop reads packaged assets locally, so the saving there is work avoided, not network traffic.
+
 ## Before release
 
 - Verify [rollback, stale search and repeated attachment requests](#nested-pickers-and-overlapping-saves) with live data. Disposable checks cannot establish third-party behavior or cover arbitrary forwarded operations.
