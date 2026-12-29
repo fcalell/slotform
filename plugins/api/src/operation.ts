@@ -158,6 +158,26 @@ export interface OperationDescriptor {
 	readonly revisionField: string | null;
 }
 
+/** The metadata generated for a client operation, including the input schema only for queries. */
+export type ClientDescriptor = Pick<
+	OperationDescriptor,
+	| "scope"
+	| "paging"
+	| "stream"
+	| "resumable"
+	| "reads"
+	| "writes"
+	| "records"
+	| "lifetime"
+	| "maxAge"
+	| "revisionField"
+	| "revision"
+> &
+	(
+		| { readonly kind: "query"; readonly input: OperationDescriptor["input"] }
+		| { readonly kind: "mutation" }
+	);
+
 /** The descriptor of an operation exposed to the adapter `A`, as that adapter reads it: `expose` holds its own options and names no other adapter. */
 export type ExposedDescriptor<A extends Adapter> = OperationDescriptor & {
 	readonly expose: { readonly [K in A]: Adapters[K] };

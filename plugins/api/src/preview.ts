@@ -9,6 +9,7 @@ import {
 	toStandardLazyRequest,
 } from "@orpc/standard-server-fetch";
 import {
+	type ClientDescriptor,
 	type Failed,
 	type OperationDescriptor,
 	type Outcome,
@@ -179,7 +180,7 @@ function isStream(
 /** Decode preview requests and encode fixture results for an RPC or JSON route. */
 export function previewTransport(
 	rpc: boolean,
-	operation: OperationDescriptor | undefined,
+	operation: ClientDescriptor | OperationDescriptor | undefined,
 ) {
 	const wire = rpc ? rpcWire : jsonWire;
 	return {

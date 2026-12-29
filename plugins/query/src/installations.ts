@@ -1,4 +1,4 @@
-import type { OperationDescriptor } from "@slotform/api/operation";
+import type { ClientConfig } from "@slotform/api/client";
 import type { Destination } from "@slotform/ui-core/react/task";
 import type { Query, QueryClient } from "@tanstack/react-query";
 import { type Callers, createCallers } from "./caller.ts";
@@ -25,7 +25,7 @@ export interface Installations {
 export function createInstallations(
 	client: QueryClient,
 	to: Destination,
-	schema: Readonly<Record<string, OperationDescriptor>>,
+	schema: ClientConfig["schema"],
 	status: () => SubmissionStatus | undefined,
 ): Installations {
 	const queries = client.getQueryCache();

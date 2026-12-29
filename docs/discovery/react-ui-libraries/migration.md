@@ -218,7 +218,7 @@ The preloaded glyphs chunk still registers 258 icons but fell from 92.7 to 23.2 
 
 In Chrome, a named icon drew immediately. Two icons and a tag shared one catalog request and one shape request for the same dynamic name. Remounting fetched neither. An unknown name and a forced shape download failure left placeholders without unhandled errors. A [sealed page](../../../plugins/react-ui/src/ui/lib/glyphs/asked.ts) drew its named icon, then received the dynamic shape from the host without bundling the catalog.
 
-In a separate disposable build, omitting `output` and `summary` from the browser’s [operation descriptors](../../../plugins/api/src/node/schema-source.ts#L43) cut initial JavaScript by 648.7 KiB raw and 46.5 KiB gzip. This measures size only. Verify the client contract before changing it and preserve the full descriptors for [MCP](../../../plugins/api/src/worker/mcp.ts#L42) and other consumers.
+In a separate disposable build, omitting `output` and `summary` cut initial JavaScript by 648.7 KiB raw and 46.5 KiB gzip. This estimate predates the [generated client metadata comparison](form.md#distribution). [MCP](../../../plugins/api/src/worker/mcp.ts#L42) and other worker adapters still receive full descriptors.
 
 ## Before release
 

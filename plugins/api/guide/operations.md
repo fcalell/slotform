@@ -81,6 +81,13 @@ shows how.
 - **A changed option is not a changed contract.** The options are not part of the revision, so read them again when the
   app starts again.
 
+## Generated clients
+
+- **`SCHEMA` is for making calls, not for rendering forms.** It carries operation metadata and query input
+  schemas, not mutation inputs, outputs or decisions. Share browser-safe validation rules with an editor
+  directly. For a full descriptor use discovery, or `worker.exposed` in a trusted adapter. The generated
+  revision still covers the full contract.
+
 ## Clients outside the app
 
 - **An app that uses another app's server** (`api({ server })`) needs its own origin in that server's

@@ -1,6 +1,7 @@
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type {
+	ClientDescriptor,
 	OperationDescriptor,
 	Outcome,
 	StreamChunk,
@@ -77,8 +78,8 @@ export function getRegisteredApiClient(): unknown {
 }
 
 export interface ClientConfig {
-	/** The app's operation descriptors (`SCHEMA` from `virtual:slotform-schema`): each call's method, and the revision a submission carries. */
-	schema: Readonly<Record<string, OperationDescriptor>>;
+	/** Pass the app's generated `SCHEMA` from `virtual:slotform-schema` or full operation descriptors keyed by dotted name. */
+	schema: Readonly<Record<string, ClientDescriptor | OperationDescriptor>>;
 	/** The RPC endpoint (`/rpc` by default). */
 	url?: string | (() => string);
 	fetch?: typeof globalThis.fetch;

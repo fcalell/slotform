@@ -1,10 +1,11 @@
 import {
 	type CallContext,
+	type ClientConfig,
 	isMissing,
 	OutcomeError,
 	outcomeOf,
 } from "@slotform/api/client";
-import type { OperationDescriptor, Outcome } from "@slotform/api/operation";
+import type { Outcome } from "@slotform/api/operation";
 import {
 	type Change,
 	readsMeet,
@@ -149,7 +150,7 @@ interface Doubt {
 export function createCommands(
 	client: QueryClient,
 	callers: Callers,
-	schema: Readonly<Record<string, OperationDescriptor>>,
+	schema: ClientConfig["schema"],
 	status: () => SubmissionStatus | undefined,
 	installation: string | undefined,
 ): Commands {

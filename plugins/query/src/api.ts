@@ -1,7 +1,7 @@
-import type { CallContext } from "@slotform/api/client";
+import type { CallContext, ClientConfig } from "@slotform/api/client";
 import type { PaginatedResult } from "@slotform/api/lib/cursor";
 import type { WindowResult } from "@slotform/api/lib/window";
-import type { OperationDescriptor, StreamChunk } from "@slotform/api/operation";
+import type { StreamChunk } from "@slotform/api/operation";
 import { recordsOf } from "@slotform/api/query-invalidation";
 import type {
 	ClientExposed,
@@ -77,7 +77,12 @@ type Call = (
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-function guardKey(name: string, descriptor: OperationDescriptor): void {
+type QueryDescriptor = Exclude<
+	ClientConfig["schema"][string],
+	{ kind: "mutation" }
+>;
+
+function guardKey(name: string, descriptor: QueryDescriptor): void {
 	const properties = (descriptor.input as { properties?: unknown } | null)
 		?.properties as Record<string, { writeOnly?: unknown }> | undefined;
 	for (const [key, one] of Object.entries(properties ?? {})) {
@@ -88,9 +93,7 @@ function guardKey(name: string, descriptor: OperationDescriptor): void {
 	}
 }
 
-function sortColumns(
-	descriptor: OperationDescriptor,
-): readonly string[] | null {
+function sortColumns(descriptor: QueryDescriptor): readonly string[] | null {
 	const properties = (descriptor.input as { properties?: unknown } | null)
 		?.properties as
 		| Record<string, { properties?: Record<string, { enum?: unknown }> }>
@@ -117,7 +120,7 @@ function rowsOf(
 
 function queryOf(
 	name: string,
-	descriptor: OperationDescriptor,
+	descriptor: QueryDescriptor,
 	call: Call,
 	to: Binding,
 	given: unknown,
@@ -243,7 +246,7 @@ function mutationOf(
 
 function nodeAt(
 	client: unknown,
-	schema: Readonly<Record<string, OperationDescriptor>>,
+	schema: ClientConfig["schema"],
 	to: Binding,
 	path: readonly string[],
 ): object {
@@ -277,7 +280,7 @@ function nodeAt(
 /** The client's operations bound to a scope and an installation. */
 export function apiOf<T>(
 	client: unknown,
-	schema: Readonly<Record<string, OperationDescriptor>>,
+	schema: ClientConfig["schema"],
 	to: Binding,
 ): Api<T> {
 	return nodeAt(client, schema, to, []) as Api<T>;
