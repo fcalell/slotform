@@ -1,7 +1,15 @@
 import type { EnvSpec } from "@slotform/api/types";
+import type { ClientRouting } from "@slotform/vite";
 import { z } from "zod";
 
-export const cloudflareOptionsSchema = z.object({}).optional();
+export const cloudflareOptionsSchema = z
+	.object({
+		/** Attach the app domain as a Cloudflare Custom Domain on production deploys. */
+		customDomain: z.boolean().optional(),
+	})
+	.optional();
+
+export type CloudflareOptions = z.infer<typeof cloudflareOptionsSchema>;
 
 export type WranglerBindingSpec =
 	| {
@@ -36,7 +44,8 @@ export interface CodegenWranglerPayload {
 	secrets: EnvSpec[];
 	compatibilityDate: string;
 	compatibilityFlags: string[];
-	clientDir: string | null;
+	client: { directory: string; routing: ClientRouting } | null;
+	customDomain?: string;
 	routePrefixes: string[];
 	worker: WorkerHandlers | null;
 	serve?: ServeConfig;

@@ -7,6 +7,7 @@ import {
 	type TomlValue,
 } from "@slotform/cli/ast";
 import { parse as parseToml } from "smol-toml";
+import { z } from "zod";
 import type { CodegenWranglerPayload, WranglerBindingSpec } from "../types.ts";
 
 const FRAMEWORK_MANAGED = new Set<string>([
@@ -60,6 +61,14 @@ export function aggregateWrangler(opts: {
 	rejectFrameworkManagedSections(consumerParsed);
 	const consumerR2 = extractConsumerR2(consumerParsed);
 	const consumerRoutes = extractConsumerRoutes(consumerParsed);
+	if (opts.payload.customDomain !== undefined) {
+		if (consumerParsed.route !== undefined)
+			throw new Error(
+				"Use [[routes]] instead of route in wrangler.toml to add routes alongside the app domain.",
+			);
+		const domain = z.hostname().parse(opts.payload.customDomain);
+		consumerRoutes.push({ pattern: domain, custom_domain: true });
+	}
 	const consumerQueues = extractConsumerQueues(consumerParsed);
 	assertTriggersMatchHandler(
 		consumerParsed,
@@ -110,7 +119,7 @@ export function aggregateWrangler(opts: {
 	}
 	if (root.main === undefined) {
 		if (opts.payload.worker !== null) root.main = "worker.ts";
-		else if (opts.payload.clientDir === null && !opts.payload.serve) {
+		else if (opts.payload.client === null && !opts.payload.serve) {
 			throw new Error(
 				"Cloudflare has nothing to serve: configure api() without `server` for a worker (a client of another app's server owns none), vite() for a client, or set `main` in wrangler.toml.",
 			);
@@ -144,7 +153,12 @@ export function aggregateWrangler(opts: {
 		].sort();
 		root.assets = {
 			directory: assetsDir,
-			not_found_handling: "single-page-application",
+			...(opts.payload.client?.routing === "static"
+				? {
+						html_handling: "force-trailing-slash",
+						not_found_handling: "404-page",
+					}
+				: { not_found_handling: "single-page-application" }),
 			...(runWorkerFirst.length > 0 && { run_worker_first: runWorkerFirst }),
 		};
 	}
@@ -184,8 +198,8 @@ export function aggregateWrangler(opts: {
 
 function assetsDirectory(payload: CodegenWranglerPayload): string | null {
 	if (payload.serve) return payload.serve.clientDir;
-	if (payload.clientDir === null) return null;
-	return posix.join("..", posix.normalize(payload.clientDir));
+	if (payload.client === null) return null;
+	return posix.join("..", posix.normalize(payload.client.directory));
 }
 
 function parseConsumerWrangler(

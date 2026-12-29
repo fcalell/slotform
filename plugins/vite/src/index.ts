@@ -115,6 +115,15 @@ const outDir = slot.value<string | null>({
 	seed: () => null,
 });
 
+/** How a host should resolve requests for the built web client. */
+export type ClientRouting = "client" | "static";
+
+const clientRouting = slot.value<ClientRouting>({
+	source: SOURCE,
+	name: "clientRouting",
+	seed: () => "client",
+});
+
 const clientHeaders = slot.map<string>({
 	source: SOURCE,
 	name: "clientHeaders",
@@ -180,6 +189,7 @@ export const vite = plugin("vite", {
 		serverProxy,
 		fsAllow,
 		watchIgnored,
+		clientRouting,
 		clientHeaders,
 		viteConfig,
 	},

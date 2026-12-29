@@ -260,6 +260,7 @@ export const react = plugin("react", {
 	},
 
 	contributes: (self) => [
+		vite.slots.clientRouting.contribute(() => self.options.rendering),
 		vite.slots.configImports.contribute((): TsImportSpec[] => [
 			{ source: "@vitejs/plugin-react", default: "react" },
 			{ source: "@vitejs/plugin-react", named: ["reactCompilerPreset"] },

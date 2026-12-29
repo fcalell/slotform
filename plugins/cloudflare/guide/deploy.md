@@ -1,12 +1,18 @@
 # Cloudflare
 
+## Static sites
+
+With `react({ rendering: "static" })`, Workers serves the directory indexes and returns a 404 for a missing page. Supply `public/404.html` for a custom error page. A client-rendered app still falls back to its home page.
+
+Use `cloudflare({ customDomain: true })` to attach `app.domain` to the production deployment. The zone must be in the deploying account. Do not repeat that hostname in `wrangler.toml`. Named environments declare their own routes. Without this option, only your Wrangler configuration sets routes.
+
 ## Before the first deploy
 
 These steps need a person with access to the account.
 
 1. Sign in with `pnpm exec wrangler login`, or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If the login
    reaches several accounts, put `account_id` in the root `wrangler.toml`.
-2. Create the database with `slotform db create`, and put its id in `db({ databaseId })`.
+2. If the app uses D1, create the database with `slotform db create`, and put its id in `db({ databaseId })`.
 3. If the app has `src/worker/queue.ts`, create the queue under the name `.slotform/wrangler.toml` gives it:
    `pnpm exec wrangler queues create <name>`.
 4. Set each name listed under `[secrets]` in `.slotform/wrangler.toml`:

@@ -29,6 +29,8 @@ import {
 import { assertEnvName, declaresDevVar } from "./node/dev-vars.ts";
 import { builtWorkerReadiness } from "./node/readiness.ts";
 import {
+	type CloudflareOptions,
+	type CodegenWranglerPayload,
 	cloudflareOptionsSchema,
 	type ServeConfig,
 	type WorkerHandlers,
@@ -121,8 +123,13 @@ type WranglerInputs = {
 const viteSlots = slotsOf<typeof vite>("vite");
 const screensSlots = slotsOf<typeof screens>("screens");
 
-async function clientDirOf(ctx: ContributionCtx): Promise<string | null> {
-	return ctx.has("vite") ? ctx.resolve(viteSlots.outDir) : null;
+async function clientOf(
+	ctx: ContributionCtx,
+): Promise<CodegenWranglerPayload["client"]> {
+	if (!ctx.has("vite")) return null;
+	const directory = await ctx.resolve(viteSlots.outDir);
+	if (directory === null) return null;
+	return { directory, routing: await ctx.resolve(viteSlots.clientRouting) };
 }
 
 async function consumerWrangler(ctx: ContributionCtx): Promise<string | null> {
@@ -133,10 +140,10 @@ async function consumerWrangler(ctx: ContributionCtx): Promise<string | null> {
 
 function renderWrangler(
 	inp: WranglerInputs,
-	ctx: ContributionCtx,
+	ctx: ContributionCtx<CloudflareOptions>,
 	consumer: string | null,
-	serve: ServeConfig | undefined,
-	clientDir: string | null,
+	client: CodegenWranglerPayload["client"],
+	serve?: ServeConfig,
 ): string {
 	return aggregateWrangler({
 		consumerWrangler: consumer,
@@ -145,7 +152,9 @@ function renderWrangler(
 			secrets: inp.served.env,
 			compatibilityDate: inp.compatibilityDate,
 			compatibilityFlags: inp.compatibilityFlags,
-			clientDir,
+			client,
+			customDomain:
+				!serve && ctx.options?.customDomain ? ctx.app.domain : undefined,
 			routePrefixes: inp.served.routePrefixes,
 			worker: inp.served.worker,
 			serve,
@@ -159,25 +168,19 @@ const wranglerToml = slot.derived({
 	source: SOURCE,
 	name: "wranglerToml",
 	inputs: wranglerInputs,
-	compute: async (inp, ctx) =>
-		renderWrangler(
-			inp,
-			ctx,
-			await consumerWrangler(ctx),
-			undefined,
-			await clientDirOf(ctx),
-		),
+	compute: async (inp, ctx: ContributionCtx<CloudflareOptions>) =>
+		renderWrangler(inp, ctx, await consumerWrangler(ctx), await clientOf(ctx)),
 });
 
 const serveWranglerToml = slot.derived({
 	source: SOURCE,
 	name: "serveWranglerToml",
 	inputs: wranglerInputs,
-	compute: async (inp, ctx) => {
+	compute: async (inp, ctx: ContributionCtx<CloudflareOptions>) => {
 		const consumer = await consumerWrangler(ctx);
-		const clientDir = await clientDirOf(ctx);
+		const client = await clientOf(ctx);
 		return (serve: ServeConfig) =>
-			renderWrangler(inp, ctx, consumer, serve, clientDir);
+			renderWrangler(inp, ctx, consumer, client, serve);
 	},
 });
 
@@ -408,7 +411,13 @@ export const cloudflare = plugin("cloudflare", {
 			return {
 				plugin: "cloudflare",
 				review: async (target) => {
-					if (target.environment === null) return undefined;
+					if (target.environment === null) {
+						if (!self.options?.customDomain) return undefined;
+						return {
+							description: "Attach the app domain to the production deployment",
+							items: [{ label: ctx.app.domain }],
+						};
+					}
 					if (declared.includes(target.environment)) {
 						const unbound = unboundIn(wrangler, target.environment);
 						if (unbound.length === 0) return undefined;
@@ -449,8 +458,8 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		cliSlots.buildSteps.contribute(async (ctx) => {
-			const clientDir = await clientDirOf(ctx);
-			if (clientDir === null) return undefined;
+			const client = await clientOf(ctx);
+			if (client === null) return undefined;
 			const headers = await ctx.resolve(viteSlots.clientHeaders);
 			const names = Object.keys(headers).sort();
 			if (names.length === 0) return undefined;
@@ -458,7 +467,7 @@ export const cloudflare = plugin("cloudflare", {
 				name: "client-headers",
 				phase: "post" as const,
 				run: async () => {
-					const file = join(ctx.cwd, clientDir, "_headers");
+					const file = join(ctx.cwd, client.directory, "_headers");
 					if (existsSync(file)) {
 						throw new Error(
 							"public/_headers is refused: Slotform writes the web client's _headers from vite's clientHeaders slot, and Cloudflare joins a header two rules set. Remove public/_headers.",
@@ -471,9 +480,9 @@ export const cloudflare = plugin("cloudflare", {
 		}),
 
 		cliSlots.postWrite.contribute((ctx) => async () => {
-			const clientDir = await clientDirOf(ctx);
-			if (clientDir !== null) {
-				mkdirSync(join(ctx.cwd, clientDir), { recursive: true });
+			const client = await clientOf(ctx);
+			if (client !== null) {
+				mkdirSync(join(ctx.cwd, client.directory), { recursive: true });
 			}
 			return [];
 		}),
