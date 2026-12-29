@@ -212,7 +212,7 @@ Vite 8.4.5 production JavaScript, gzip KiB. Compared clean Slipped `d236e992a` a
 
 The initial graph grew from 25 to 36 files. **Raw** attribution estimates are from before catalog deferral, not the final build. Disposable source-map builds matched every emitted JS file after normalizing filename hashes. UI SDK Core and React contributed 264.3 KiB to the entry versus Base UI and Floating UI at 148.4 KiB. TanStack Router with history (67.8 KiB) and Query (37.0 KiB) barely changed. The generated schema accounted for 884.3 KiB of the shared servers chunk.
 
-Only Add a connection, mail server and mail sign-in import the [shared Form chunk](form.md) (13.5 KiB gzip). It is absent from Today, but Slipped’s `bringRest` starts loading all 159 distinct registered page modules after two seconds. Completing that warm-up from Today adds 319 files and 733.1 KiB gzip, including Form once.
+Only Add a connection, mail server and mail sign-in imported the [shared Form chunk](form.md) (13.5 KiB gzip). It was absent from Today, but Slipped’s `bringRest` started loading all 159 distinct registered page modules after two seconds. Completing that warm-up from Today added 319 files and 733.1 KiB gzip, including Form once.
 
 The preloaded glyphs chunk still registers 258 icons but fell from 92.7 to 23.2 KiB gzip. The [catalog](../../../plugins/react-ui/src/ui/lib/glyphs/set.ts) for 2,204 distinct lazy chunks costs 69.6 KiB gzip only on the first miss, before the shape loads. Even the warm graph excludes it. Deferral alone saved 69.5 KiB in a disposable build. The final entry fell 69.0 KiB including layout and mail changes.
 
@@ -220,9 +220,11 @@ In Chrome, a named icon drew immediately. Two icons and a tag shared one catalog
 
 In a separate disposable build, omitting `output` and `summary` cut initial JavaScript by 648.7 KiB raw and 46.5 KiB gzip. This estimate predates the [generated client metadata comparison](form.md#distribution). [MCP](../../../plugins/api/src/worker/mcp.ts#L42) and other worker adapters still receive full descriptors.
 
-### Slipped navigation: before intent-based loading
+### Slipped navigation on intent
 
-After the [client metadata change](form.md#distribution), the entry and preloads total 36 files (467.8 KiB gzip), direct Today 68 (548.2 KiB). Slipped’s `bringRest` still starts after two seconds. Warming all 159 distinct page modules reaches 389 files (1,285.3 KiB). These are production JavaScript graphs, not network measurements.
+TanStack Router handles intent through [Follow](../../../plugins/react-ui/src/ui/lib/router.tsx#L36). Slipped’s `/$` loader uses the encoded address to start imports for the destination and its panes without waiting. It neither mounts the pages nor starts their server reads. No timer loads the remaining pages.
+
+The production loader and component share one chunk. Grouping them avoided extra chunks and kept the registry outside the entry. Compared with the [metadata build](form.md#distribution), the entry stayed at 36 files (467.8 KiB gzip), the frame at 54 (526.7 KiB) and direct Today at 68 (548.4 KiB, up 176 gzip bytes). Idle Today previously reached 389 files (1,285.3 KiB) after warm-up. It now avoids 321 files and 736.9 KiB. These are JavaScript dependency graphs, not network measurements.
 
 | Additional imports from Today | Files | Gzip KiB |
 | --- | ---: | ---: |
@@ -231,11 +233,10 @@ After the [client metadata change](form.md#distribution), the entry and preloads
 | Chat | 12 | 65.8 |
 | Today → Item | 80 | 228.0 |
 | Same destination again | 0 | 0 |
-| Full warm-up | 321 | 737.0 |
 
-In Chrome on an isolated `/$` memory route, the installed TanStack Router and [Follow](../../../plugins/react-ui/src/ui/lib/router.tsx#L36) triggered preloading on hover, focus and touch start. Quick leave or blur cancelled pending intent. Tab then Enter navigated. The encoded `href` preserved path boundaries that `_splat` lost. Awaiting a speculative import held a click on the previous route.
+The Chrome comparison covered the initial intent loader, before grouping, with real controls, memory history and mocked destination imports and hooks. Hover, focus and touch start preloaded the selected pages. Quick leave or blur cancelled pending intent. A click navigated without waiting for a slow import. Try again recovered a failed import in its pane without reloading. A local memory router using TanStack’s lazy wrappers confirmed that the grouped loader reused pending imports, retried failed preloads and did not block navigation.
 
-**Proposal:** start the addressed page imports without waiting. Keep the registry in the frame, outside the entry. Slipped’s service worker caches requested assets, not API answers. An already-open offline session may lack an unvisited pane. Desktop reads packaged assets locally, so the saving there is work avoided, not network traffic.
+An unvisited pane may take longer to open or be unavailable offline. Slipped’s service worker caches requested assets, not API answers. Desktop reads packaged assets locally, so it avoids work rather than network traffic.
 
 ## Before release
 

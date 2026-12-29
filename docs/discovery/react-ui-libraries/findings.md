@@ -202,7 +202,7 @@ These are synthetic mounts, not page timings. The larger case is not a product r
 
 **Host boundary.** Browser bundles of the affected components contained no Router modules in standalone or sealed mode. In Chrome, Slipped’s sealed piece runner sent the page and decoded parameters to its parent over the message port, leaving the document in place. In a routed tree, brief hover and focus cancelled preloads, menu selection closed the menu and navigated, and moving a calendar event with the keyboard did not navigate.
 
-Preloading a catch-all route did not render the nested destination until navigation. Slipped resolves its main pages inside that route and warms their modules separately. Router intent can warm a distinct route or start its loader, not those nested imports or component queries.
+A catch-all route cannot infer which nested pages a link needs. See [Slipped navigation on intent](migration.md#slipped-navigation-on-intent) for the loader boundary and measured cost.
 
 ## Defects found in the baseline
 
