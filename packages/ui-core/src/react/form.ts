@@ -4,6 +4,7 @@ import { type Issue, placed, Withdrawn } from "../acts.ts";
 import type { Mutation } from "../form.ts";
 import { stable } from "../plain.ts";
 import { type Submitting, usePort } from "./port.ts";
+import { useWords } from "./words.ts";
 
 /** Send the reviewed input through the current act, passing the answering act's listener when resuming after confirmation. */
 export type FormSend = <I, O>(
@@ -76,6 +77,7 @@ export function useForm<
 }: FormOptions<T, P>): FormState<T & P> {
 	type Values = T & P;
 	const port = usePort();
+	const words = useWords();
 	const caller = port.useCaller(null).generation;
 	const identity = stable([caller, subject]);
 	const [initial] = useState(defaultValues);
@@ -98,13 +100,23 @@ export function useForm<
 	const [focus, setFocus] = useState<string>();
 	const [revision, setRevision] = useState(0);
 	const token = `${useId()}:${revision}`;
-	const live = useRef<string | undefined>(undefined);
+	const [stop, setStop] = useState<{
+		token: string;
+		reason: "actUnknown" | "actApplied";
+	}>();
+	const stopped = stop?.token === token ? words[stop.reason] : undefined;
+	const live = useRef<{
+		token: string;
+		pending: Promise<unknown> | undefined;
+		recover: (() => Promise<never>) | undefined;
+	}>(undefined);
 	useLayoutEffect(() => {
-		live.current = token;
+		if (stopped !== undefined) return;
+		live.current = { token, pending: undefined, recover: undefined };
 		return () => {
 			live.current = undefined;
 		};
-	}, [token]);
+	}, [token, stopped]);
 	const [previous, setPrevious] = useState(identity);
 	if (previous !== identity) {
 		setPrevious(identity);
@@ -148,19 +160,49 @@ export function useForm<
 
 	const getSubmitProps = ({ blocked, onSubmit }: SubmitOptions) => {
 		const reason =
-			typeof invalid === "string" ? invalid : (issues?.[0]?.message ?? blocked);
+			stopped ??
+			(typeof invalid === "string"
+				? invalid
+				: (issues?.[0]?.message ?? blocked));
 		const stands = () =>
-			live.current === token &&
+			live.current?.token === token &&
 			port.generation(null) === caller &&
 			reason === undefined;
 		const onAct = async () => {
-			if (!stands() || check({ value: fields }) !== undefined)
+			const draft = live.current;
+			if (!draft || !stands() || check({ value: fields }) !== undefined)
 				throw new Withdrawn();
+			if (draft.pending) {
+				await draft.pending;
+				return;
+			}
 			setErrors(new Map());
 			setFocus(undefined);
 			const held = port.heldBy();
+			const hold = async <R>(work: Promise<R>) => {
+				draft.pending = work;
+				try {
+					return await work;
+				} finally {
+					draft.pending = undefined;
+				}
+			};
+			let started = draft.recover !== undefined;
 			const fail = (error: unknown): never => {
 				if (!stands()) throw error;
+				const outcome = started && port.outcome(error);
+				if (outcome === "unknown" || outcome === "applied") {
+					draft.recover = outcome === "unknown" ? port.check(error) : undefined;
+					if (!draft.recover) {
+						live.current = undefined;
+						setStop({
+							token,
+							reason: outcome === "unknown" ? "actUnknown" : "actApplied",
+						});
+					}
+					throw error;
+				}
+				if (outcome) draft.recover = undefined;
 				const found = new Map<string, string>();
 				let complete = true;
 				for (const issue of port.issues(error)) {
@@ -184,23 +226,28 @@ export function useForm<
 				}
 				throw error;
 			};
-			let started = false;
+			if (draft.recover) return hold(draft.recover().catch(fail));
+			let submitting = true;
 			const send: FormSend = async <I, O>(
 				mutation: Mutation<I, O>,
 				input: I,
 				listener = held,
 			) => {
-				if (!stands()) throw new Withdrawn();
+				if (!stands() || draft.recover || (!submitting && draft.pending))
+					throw new Withdrawn();
 				started = true;
-				return port
+				const sent = port
 					.send(mutation, input, { stands, held: listener })
 					.catch(fail) as Promise<O>;
+				return submitting ? sent : hold(sent);
 			};
 			try {
-				await onSubmit({ send });
+				await hold(Promise.resolve(onSubmit({ send })));
 			} catch (error) {
 				if (!started) fail(error);
 				throw error;
+			} finally {
+				submitting = false;
 			}
 		};
 		return { subject: token, blocked: reason, onAct };
