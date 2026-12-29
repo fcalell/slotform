@@ -11,7 +11,14 @@ The [inventory](findings.md#tanstack-form-centralize-the-editing-contract-in-slo
 | Slipped, mail setup | A valid address produced server guesses. IMAP to POP changed the incoming host and port. After manual edits, switching back kept the custom host but replaced the port with the protocol default. |
 | Shared hook, real controls with simulated outcomes | A refused field inside a never-opened row was revealed and focused. Closing kept the error in the summary. Resubmitting reopened and focused the field. |
 | Delayed and queued work | Two rapid presses sent once. Editing only the password invalidated a pending send and prevented a late refusal from overwriting the new draft. Switching destination away and back invalidated a deferred callback. |
-| Recovery | A single immediate unreachable send kept the held-write listener and was eligible for Retry. A lost response was not. A failure after a successful send propagated without a second send. These were synthetic outcomes, not a dropped response from a live server. |
+| Shared hook, simulated recovery | A single unreachable send kept the held-write listener and allowed Retry. Failure after a successful send propagated without a second send. |
+
+**Dropped HTTP reply.** The real [client](../../../plugins/api/src/client.ts#L217) and [Query queue](../../../plugins/query/src/send.ts#L214) called a loopback endpoint, not Slipped. Offline sent nothing and allowed Retry. Invalid input was refused without Retry. Storing an unversioned submission in memory then closing the socket produced `unknown`, never a retry. Each run recorded one original POST. Unrelated writes passed.
+
+- With a status callback, Check proved the change applied. The same proof when another write waited or on reconnect released that write once.
+- Without one, Check was absent. The overlapping write stayed held across reconnect. Discard withdrew it without sending.
+
+**Slipped, source review only.** The [provider generator](../../../plugins/query/src/index.ts#L32) found no `src/app/submission-status.ts` in the server package. Its generated provider had no status callback. The separate draft check in `src/app/lib/kept/keep.tsx:47` does not settle Query’s queue.
 
 ## Sharing validation
 
