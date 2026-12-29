@@ -20,16 +20,51 @@ const open = () => {};
 
 const LINES = Array.from({ length: 24 }, (_, index) => `Line ${index + 1}`);
 
-function Frame({ dock, children }: { dock?: ReactNode; children?: ReactNode }) {
+function Frame({
+	at = "home",
+	dock,
+	children,
+}: {
+	at?: string;
+	dock?: ReactNode;
+	children?: ReactNode;
+}) {
 	const [front, setFront] = useState<"left" | "right">("left");
 	return (
 		<Shell
 			brand={<span className="font-semibold text-lead">Showcase</span>}
 			places={[
 				{ key: "home", label: "Home", icon: "House", href: "/", waiting: 5 },
-				{ key: "library", label: "Library", icon: "Library", href: "/library" },
+				{ key: "chat", label: "Chat", icon: "MessageCircle", href: "/chat" },
 			]}
 			groups={[
+				{
+					title: "Library",
+					icon: "LibraryBig",
+					places: [
+						{
+							key: "documents",
+							label: "Documents",
+							icon: "FileText",
+							href: "/documents",
+						},
+						{ key: "memory", label: "Memory", icon: "Brain", href: "/memory" },
+					],
+				},
+				{
+					title: "Studio",
+					icon: "PencilRuler",
+					places: [
+						{
+							key: "workflows",
+							label: "Workflows",
+							icon: "Workflow",
+							href: "/workflows",
+							waiting: 2,
+						},
+						{ key: "agents", label: "Agents", icon: "Bot", href: "/agents" },
+					],
+				},
 				{
 					title: "Domains",
 					places: [
@@ -57,7 +92,7 @@ function Frame({ dock, children }: { dock?: ReactNode; children?: ReactNode }) {
 					href: "/settings",
 				},
 			]}
-			at="home"
+			at={at}
 			dock={dock}
 		>
 			<Panes
@@ -141,6 +176,8 @@ function Frame({ dock, children }: { dock?: ReactNode; children?: ReactNode }) {
 }
 
 export const Usual = () => <Frame />;
+
+export const InALevel = () => <Frame at="memory" />;
 
 export const WithDock = () => (
 	<Frame

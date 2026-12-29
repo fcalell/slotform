@@ -1,16 +1,23 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
+import {
+	Collapsible,
+	CollapsiblePanel,
+	CollapsibleTrigger,
+} from "@ui-sdk/react/collapsible";
 import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/react/dialog";
 import {
 	createContext,
-	Fragment,
 	type ReactNode,
 	use,
 	useCallback,
+	useLayoutEffect,
+	useMemo,
 	useState,
 } from "react";
 import { Follow, useRoute } from "../../lib/navigate.ts";
 import { InPanes } from "../../lib/panes.ts";
 import { PortalContainer } from "../../lib/portal.ts";
+import { useChoices } from "../../lib/saved.ts";
 import { ButtonIcon } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Notices } from "../notices/index.tsx";
@@ -88,9 +95,11 @@ export interface Place {
 	waiting?: number;
 }
 
-/** Places under one title, such as the parts of the app that the person turned on. */
+/** Places under one title that folds. The menu remembers on the device which ones are folded, and opens the one that holds the place on screen. */
 export interface PlaceGroup {
 	title: string;
+	/** Makes the title a line like a place, with its places set in under it. It starts folded, where a group without an icon starts open. */
+	icon?: IconName;
 	places: readonly Place[];
 }
 
@@ -109,35 +118,111 @@ export interface ShellProps {
 	children: ReactNode;
 }
 
+const LINE =
+	"flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-body transition @min-[900px]/app:h-9 @min-[900px]/app:text-[0.875rem]";
+const HEADING =
+	"mt-5 mb-0.5 flex h-7 w-full items-center gap-1.5 rounded-xl px-3 text-left text-small transition-colors";
+const CURRENT = "bg-page text-ink";
+const HOVERED = "hover:bg-page/60 hover:text-ink";
+
+function Waiting({ count }: { count: number }) {
+	if (count === 0) return null;
+	return (
+		<span className="flex items-center gap-1.5 font-semibold text-ink text-small tabular-nums">
+			<Stone />
+			{count}
+			<span className="sr-only">waiting for you</span>
+		</span>
+	);
+}
+
 function PlaceLine({
 	place: { label, icon, href, waiting = 0 },
 	current,
+	bare,
 }: {
 	place: Place;
 	current: boolean;
+	bare?: boolean;
 }) {
 	return (
 		<Follow>
 			<a
 				href={href}
 				aria-current={current ? "page" : undefined}
-				className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-body transition @min-[900px]/app:h-9 @min-[900px]/app:text-[0.875rem] ${
-					current
-						? "bg-page text-ink"
-						: "text-ink-2 hover:bg-page/60 hover:text-ink"
-				}`}
+				className={`${LINE} ${current ? CURRENT : `text-ink-2 ${HOVERED}`}`}
 			>
-				<Icon name={icon} />
+				{!bare && <Icon name={icon} />}
 				<span className="min-w-0 flex-1 truncate">{label}</span>
-				{waiting > 0 && (
-					<span className="flex items-center gap-1.5 font-semibold text-ink text-small tabular-nums">
-						<Stone />
-						{waiting}
-						<span className="sr-only">waiting for you</span>
-					</span>
-				)}
+				<Waiting count={waiting} />
 			</a>
 		</Follow>
+	);
+}
+
+function Level({
+	group: { title, icon, places },
+	at,
+}: {
+	group: PlaceGroup;
+	at: string;
+}) {
+	const names = useMemo(() => [title], [title]);
+	const { chosen, choose } = useChoices("menu", names);
+	const open = chosen[title] ?? icon === undefined;
+	const holds = places.some(({ key }) => key === at);
+	useLayoutEffect(() => {
+		if (holds) choose(title, true);
+	}, [holds, title, choose]);
+	const hidden = open
+		? 0
+		: places.reduce((sum, { waiting = 0 }) => sum + waiting, 0);
+	const lit = holds && !open;
+	const quiet = icon ? "text-ink-2" : "text-ink-3";
+	const chevron = (
+		<span
+			className={`flex shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
+		>
+			<Icon name="ChevronDown" size="small" line="strong" />
+		</span>
+	);
+	return (
+		<Collapsible
+			open={open}
+			onOpenChange={(next) => choose(title, next)}
+			className="grid grid-cols-1 gap-0.5"
+		>
+			<CollapsibleTrigger
+				aria-current={lit ? "true" : undefined}
+				className={`${icon ? LINE : HEADING} ${lit ? CURRENT : `${quiet} ${HOVERED}`}`}
+			>
+				{icon && <Icon name={icon} />}
+				<span className={icon ? "min-w-0 flex-1 truncate" : "min-w-0 truncate"}>
+					{title}
+				</span>
+				{icon && <Waiting count={hidden} />}
+				{chevron}
+				{!icon && (
+					<span className="ml-auto">
+						<Waiting count={hidden} />
+					</span>
+				)}
+			</CollapsibleTrigger>
+			{open && (
+				<CollapsiblePanel
+					className={`grid grid-cols-1 gap-0.5 ${icon ? "pl-7.5" : ""}`}
+				>
+					{places.map((place) => (
+						<PlaceLine
+							key={place.key}
+							place={place}
+							current={place.key === at}
+							bare={icon !== undefined}
+						/>
+					))}
+				</CollapsiblePanel>
+			)}
+		</Collapsible>
 	);
 }
 
@@ -159,12 +244,9 @@ function Navigation({
 				{brand}
 			</div>
 			<div className="mt-4 grid grid-cols-1 gap-0.5">{lines(places)}</div>
-			<div className="grid min-h-0 grid-cols-1 content-start gap-0.5 overflow-y-auto">
-				{groups.map(({ title, places }) => (
-					<Fragment key={title}>
-						<p className="mt-7 mb-1 px-3 text-ink-3 text-small">{title}</p>
-						{lines(places)}
-					</Fragment>
+			<div className="mt-0.5 grid min-h-0 grid-cols-1 content-start gap-0.5 overflow-y-auto">
+				{groups.map((group) => (
+					<Level key={group.title} group={group} at={at} />
 				))}
 			</div>
 			<div className="mt-auto grid grid-cols-1 gap-2 pt-2">
