@@ -210,6 +210,49 @@ export const Removing = () => (
 	/>
 );
 
+function Edited() {
+	const [editing, setEditing] = useState(false);
+	const stop = () => setEditing(false);
+	return (
+		<Pane
+			title="House rules"
+			subtitle="Changed yesterday"
+			back={{ onBack: nothing, closes: true }}
+			action={
+				<ButtonText icon="Pencil" label="Edit" onAct={() => setEditing(true)} />
+			}
+			more={MORE}
+			editing={
+				editing
+					? { onCancel: stop, act: { label: "Save", onAct: stop } }
+					: undefined
+			}
+		>
+			{CONTENT}
+		</Pane>
+	);
+}
+
+export const Edit = () => <Frame left={<Listed />} right={<Edited />} />;
+
+export const BeingEdited = () => (
+	<Frame
+		left={<Listed />}
+		right={
+			<Pane
+				title="House rules"
+				back={{ onBack: nothing, closes: true }}
+				editing={{
+					onCancel: nothing,
+					act: { label: "Save", onAct: nothing, blocked: "Nothing changed." },
+				}}
+			>
+				{CONTENT}
+			</Pane>
+		}
+	/>
+);
+
 export const TheQuestion = () => (
 	<Sheet>
 		<Confirm

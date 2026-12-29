@@ -9,7 +9,7 @@ import {
 	useState,
 } from "react";
 import { type Act, useHeld } from "../../lib/act.ts";
-import { ButtonIcon, ButtonText } from "../button/index.tsx";
+import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
@@ -84,6 +84,13 @@ export interface Removal {
 	blocked?: string;
 }
 
+/** What the pane shows is being changed. Cancel and the act that saves take the place of every other act of the bar. */
+export interface Editing {
+	onCancel: () => void;
+	/** Saves the change, such as "Save". */
+	act: Act;
+}
+
 export interface PaneProps {
 	/** What the pane is, for a screen reader. A title says it by itself. */
 	name?: string;
@@ -103,6 +110,7 @@ export interface PaneProps {
 	views?: ReactNode;
 	/** The act that the page is about, such as Save. It stands before Ask. */
 	first?: ReactNode;
+	editing?: Editing;
 	/** The acts at the end of the bar. */
 	action?: ReactNode;
 	more?: readonly MenuItem[];
@@ -230,6 +238,7 @@ function Head({
 	back,
 	views,
 	first,
+	editing,
 	action,
 	more = [],
 	search,
@@ -259,14 +268,23 @@ function Head({
 					{brand && <span className="text-ink [&_svg]:h-6">{brand}</span>}
 					{views}
 					<div className="min-w-0 flex-1" />
-					{first}
-					{ask && (
-						<span data-ask className="contents">
-							<AskAction ask={ask} />
-						</span>
+					{editing ? (
+						<>
+							<ButtonText label="Cancel" onAct={editing.onCancel} />
+							<Button size="row" narrow {...editing.act} primary />
+						</>
+					) : (
+						<>
+							{first}
+							{ask && (
+								<span data-ask className="contents">
+									<AskAction ask={ask} />
+								</span>
+							)}
+							{action}
+							{more.length > 0 && <Menu label="More" items={more} edge />}
+						</>
 					)}
-					{action}
-					{more.length > 0 && <Menu label="More" items={more} edge />}
 				</div>
 				{title &&
 					(onRename ? (
@@ -330,16 +348,19 @@ export function Pane({
 	children,
 	...head
 }: PaneProps) {
-	const { name, title, search, wide, place, more = [] } = head;
+	const { name, title, search, wide, place, editing, more = [] } = head;
 	const docking = use(PlaceDock);
 	const dock = place && (!foot || docked) ? docking : undefined;
 	const ask = use(PaneAsk);
 	const end = use(PaneEnd);
-	const open = ask?.open ?? false;
+	const open = !editing && (ask?.open ?? false);
 	const whole = open && (ask?.whole ?? false);
 	const [reviewed, setReviewed] = useState<string | null>();
 	const removing = reviewed !== undefined;
-	if (removing && (!removal || reviewed !== (removal.revision ?? null)))
+	if (
+		removing &&
+		(editing || !removal || reviewed !== (removal.revision ?? null))
+	)
 		setReviewed(undefined);
 	const pane = useFocusBack(removing ? MORE : open ? ASK : undefined);
 	const link = useLinkQuestion();
@@ -423,6 +444,7 @@ export interface CanvasPaneProps
 		| "removal"
 		| "foot"
 		| "docked"
+		| "editing"
 		| "over"
 		| "wide"
 		| "scroller"
