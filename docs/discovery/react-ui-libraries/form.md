@@ -24,7 +24,11 @@ The [inventory](findings.md#tanstack-form-centralize-the-editing-contract-in-slo
 - After a lost save reply, Check reported the change applied. Pressing Connect again reused that proof without another save or follow-up probe. The server listed one connection.
 - Editing the name started a new draft. After another lost question, an overlapping submission checked that nothing had applied before showing the new name’s question.
 
-**Limit:** A receipt proves one submission, not the whole workflow. When Slipped opens a request with text and sends files separately, the first receipt cannot prove the files arrived (`packages/server/src/worker/routes/conversations.ts:172–181`).
+**Slipped Chat, two Chrome tabs and a private fixture.** A blank message uploaded nothing. Refusing the second upload left the draft editable and sent no message. After a deliberate retry with the reply withheld, the fixture recorded one applied submission and one targeted run with the text and both filenames. The earlier staged file remained unclaimed (`packages/server/src/app/talk/message.ts:197`, `packages/server/src/conversations.ts:2433`).
+
+Both tabs kept an unresolved draft locked, even after reload. Check could clear it across tabs without resending. If the result stayed unknown, confirmed discard removed only the local draft. It did not cancel delivery or release the [write queue](../../../plugins/query/src/send.ts#L360). An overlapping send was withdrawn before dispatch and stayed editable. A receipt proves acceptance, not delivery to a provider.
+
+**Reopening a domain request.** Text and staged file IDs now travel in one submission (`packages/server/src/conversations.ts:2309`). Pairing a valid file with a missing ID started no run and left the valid file unclaimed. Replaying a successful submission after losing the reply produced one run and one opening note pinned to its step (`packages/server/src/requests.ts:601`, `packages/server/src/workflows/steps/notes.ts:63`). Pinning does not prove the step read it.
 
 ## Sharing validation
 
