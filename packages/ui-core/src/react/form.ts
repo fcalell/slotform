@@ -13,14 +13,17 @@ export type FormSend = <I, O>(
 ) => Promise<O>;
 
 type Field<T> = keyof T & string;
+type FieldIssue<T> = { field: Field<T>; message: string };
 
 interface FormOptions<T extends object, P extends object> {
 	/** Initial non-sensitive fields. Name every field at mount, even if its value is undefined. */
 	defaultValues: T;
 	/** Fields held only in React, never given to the form library. */
 	privateValues?: P & Record<keyof T & keyof P, never>;
-	/** First reason the ordinary fields cannot be submitted, rechecked together on change. */
-	validate?: (values: Readonly<T>) => string | undefined;
+	/** Return a blocking reason or ordered ordinary-field issues. The first issue blocks submission and each edited field shows its first message. */
+	validate?: (
+		values: Readonly<T>,
+	) => string | readonly FieldIssue<T>[] | undefined;
 	/** The non-sensitive destination or subject whose change invalidates a submission. */
 	subject?: unknown;
 	/** Map an operation issue to an active control, or return nothing to leave it to the act. Defaults to exact field names. */
@@ -28,7 +31,7 @@ interface FormOptions<T extends object, P extends object> {
 		issue: Issue,
 		error: unknown,
 		values: Readonly<T>,
-	) => { field: Field<T & P>; message: string } | undefined;
+	) => FieldIssue<T & P> | undefined;
 }
 
 interface SubmitOptions {
@@ -76,13 +79,19 @@ export function useForm<
 	const caller = port.useCaller(null).generation;
 	const identity = stable([caller, subject]);
 	const [initial] = useState(defaultValues);
-	const check = ({ value }: { value: T }) => validate?.(value);
+	const check = ({ value }: { value: T }) => {
+		const result = validate?.(value);
+		return typeof result === "string" || result?.length ? result : undefined;
+	};
 	const form = useTanStackForm({
 		defaultValues: initial,
 		validators: { onMount: check, onChange: check },
 	});
 	const fields = useSelector(form.store, (state) => state.values);
 	const invalid = useSelector(form.store, (state) => state.errors[0]);
+	const meta: Readonly<Record<string, { isTouched: boolean } | undefined>> =
+		useSelector(form.store, (state) => state.fieldMeta);
+	const issues = typeof invalid === "string" ? undefined : invalid;
 	const [secrets, setSecrets] = useState<P | undefined>(privateValues);
 	const values = Object.assign({}, fields, secrets);
 	const [errors, setErrors] = useState(() => new Map<string, string>());
@@ -138,13 +147,15 @@ export function useForm<
 	};
 
 	const getSubmitProps = ({ blocked, onSubmit }: SubmitOptions) => {
-		const reason = typeof invalid === "string" ? invalid : blocked;
+		const reason =
+			typeof invalid === "string" ? invalid : (issues?.[0]?.message ?? blocked);
 		const stands = () =>
 			live.current === token &&
 			port.generation(null) === caller &&
 			reason === undefined;
 		const onAct = async () => {
-			if (!stands() || validate?.(fields) !== undefined) throw new Withdrawn();
+			if (!stands() || check({ value: fields }) !== undefined)
+				throw new Withdrawn();
 			setErrors(new Map());
 			setFocus(undefined);
 			const held = port.heldBy();
@@ -205,7 +216,11 @@ export function useForm<
 				patch[name] = value;
 				setValues(patch);
 			},
-			wrong: errors.get(name),
+			wrong:
+				errors.get(name) ??
+				(meta[name]?.isTouched
+					? issues?.find((issue) => issue.field === name)?.message
+					: undefined),
 			focus: focus === name,
 		}),
 		getSubmitProps,
