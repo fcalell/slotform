@@ -110,7 +110,6 @@ const appliedNothing = (outcome: Outcome | null | undefined): boolean =>
 interface Attempt {
 	readonly submission: string;
 	readonly to: SentTo;
-	readonly again: () => Promise<unknown>;
 }
 
 const attempts = new WeakMap<object, Attempt>();
@@ -119,11 +118,11 @@ const attempts = new WeakMap<object, Attempt>();
 export const attemptOf = (error: unknown): Attempt | undefined =>
 	typeof error === "object" && error !== null ? attempts.get(error) : undefined;
 
-/** The read of the app's own record of a submission, asked where it was sent: the outcome it proves, undefined where it has none. */
+/** Return a read of the submission at its original destination, or undefined for an unsupported destination. The read yields undefined when no outcome is proven. */
 export type SubmissionStatus = (
 	submission: string,
 	to: SentTo,
-) => Selection<Outcome | undefined>;
+) => Selection<Outcome | undefined> | undefined;
 
 export interface Commands {
 	review(mutation: Mutation, input: unknown): Review;
@@ -139,11 +138,21 @@ export interface Commands {
 }
 
 interface Doubt {
+	readonly key: string;
 	readonly submission: string;
+	readonly generation: string;
 	readonly change: Change;
-	readonly review: Review;
-	readonly acknowledged: Submitting["acknowledged"];
-	release(): void;
+	readonly versioned: boolean;
+	acknowledged: Submitting["acknowledged"];
+	retries?: WeakMap<Check, NotRun["again"]>;
+	asking?: Promise<OutcomeError["outcome"] | undefined>;
+	proof?: OutcomeError["outcome"];
+	release?: () => void;
+}
+
+interface Check {
+	readonly attempt: Attempt;
+	readonly doubt: Doubt;
 }
 
 /** The one path a write to one installation takes: reviewed against the boundary's scope, queued behind the caller's earlier writes, held while one it depends on may have applied, checked again as its turn comes, sent under its submission, and settled once the reads it wrote to stand refreshed. */
@@ -158,7 +167,7 @@ export function createCommands(
 	const successors = new Map<string, string>();
 	const queue = createWriteQueue();
 	const doubts = new Map<string, Doubt>();
-	const asking = new Map<string, Promise<Outcome | undefined>>();
+	const pending = new WeakMap<object, Check>();
 
 	const standing = (submission: string): string => {
 		const next = successors.get(submission);
@@ -175,23 +184,37 @@ export function createCommands(
 		scope: one.scope,
 		installation,
 	});
-	const settle = (doubt: Doubt) => {
-		if (doubts.delete(doubt.submission)) doubt.release();
-	};
+	const currentCaller = (doubt: Doubt) =>
+		callers.of(doubt.change.scope ?? null).generation === doubt.generation;
 	const doubtOf = (
 		submission: string,
-		one: Review,
+		change: Change,
+		{ generation, operation }: Review,
 		acknowledged: Submitting["acknowledged"],
-	) => {
-		const change = changeOf(one);
-		if (change.writes.length === 0) return;
-		doubts.set(submission, {
+	): Doubt => {
+		const key = hashKey([generation, change.scope, submission]);
+		const known = doubts.get(key);
+		if (known) return known;
+		const doubt: Doubt = {
+			key,
 			submission,
+			generation,
 			change,
-			review: one,
+			versioned: schema[operation]?.revisionField !== null,
 			acknowledged,
-			release: queue.doubt(change),
-		});
+			retries: new WeakMap(),
+		};
+		if (change.writes.length && currentCaller(doubt)) {
+			doubt.release = queue.doubt(change);
+			doubts.set(key, doubt);
+		}
+		return doubt;
+	};
+	const settle = (doubt: Doubt) => {
+		if (doubts.get(doubt.key) === doubt) doubts.delete(doubt.key);
+		doubt.release?.();
+		delete doubt.release;
+		doubt.acknowledged = undefined;
 	};
 	const answered = async <T>(read: Selection<T>): Promise<T | undefined> => {
 		const plan = planSelections([read]);
@@ -210,30 +233,30 @@ export function createCommands(
 		const [drawn] = plan.draw(answers);
 		return drawn?.painted === false ? (drawn.value as T) : undefined;
 	};
-	const askStatus = (submission: string, scope: ScopeOfCall | null) => {
-		const ask = status();
-		if (!ask) return Promise.resolve(undefined);
-		const known = asking.get(submission);
-		if (known) return known;
-		const asked = answered(ask(submission, { scope, installation }))
-			.then(
-				(found) => (found?.status === "unknown" ? undefined : found),
-				() => undefined,
-			)
-			.finally(() => asking.delete(submission));
-		asking.set(submission, asked);
-		return asked;
+	const statusOf = (doubt: Doubt) => {
+		if (!currentCaller(doubt)) return;
+		try {
+			return status()?.(doubt.submission, {
+				scope: doubt.change.scope ?? null,
+				installation,
+			});
+		} catch {
+			return undefined;
+		}
 	};
-	const prove = async (submission: string, scope: ScopeOfCall | null) => {
-		const found = await askStatus(submission, scope);
-		if (appliedNothing(found)) spend(submission);
-		const doubt = doubts.get(submission);
-		if (!found || !doubt) return found;
+	const resolve = (
+		doubt: Doubt,
+		found: Outcome | undefined,
+	): OutcomeError["outcome"] | undefined => {
+		if (!found || found.status === "unknown" || !currentCaller(doubt)) return;
 		const applied = found.status === "done" || found.status === "applied";
 		const revision = found.status === "done" ? found.revision : undefined;
-		const versioned = schema[doubt.review.operation]?.revisionField !== null;
-		const told = !applied || !versioned || Boolean(revision);
-		if (told) {
+		const proof: OutcomeError["outcome"] =
+			found.status === "done" ? { status: "applied" } : found;
+		if (applied) delete doubt.retries;
+		else spend(doubt.submission);
+		if (!applied || !doubt.versioned || revision) {
+			doubt.proof = proof;
 			if (applied)
 				doubt.acknowledged?.(
 					found.status === "done" ? found.result : undefined,
@@ -241,12 +264,27 @@ export function createCommands(
 				);
 			settle(doubt);
 		}
-		if (applied) void refresh(doubt.review);
-		return found;
+		if (applied) void refresh(doubt.change);
+		return proof;
+	};
+	const prove = async (doubt: Doubt) => {
+		if (doubt.proof) return doubt.proof;
+		if (doubt.asking) return doubt.asking;
+		const read = statusOf(doubt);
+		if (!read) return;
+		doubt.asking = answered(read)
+			.then(
+				(found) => resolve(doubt, found),
+				() => undefined,
+			)
+			.finally(() => {
+				delete doubt.asking;
+			});
+		return doubt.asking;
 	};
 	const look = (doubt: Doubt) => {
 		const meets = readsMeet(doubt.change);
-		void prove(doubt.submission, doubt.review.scope);
+		void prove(doubt);
 		void client.refetchQueries(
 			{ predicate: (query) => meets(query) && !isStreamQuery(query) },
 			{ cancelRefetch: false },
@@ -287,8 +325,7 @@ export function createCommands(
 		};
 	};
 
-	const refresh = async (one: Review) => {
-		const change = changeOf(one);
+	const refresh = async (change: Change) => {
 		if (change.writes.length === 0) return;
 		const meets = readsMeet(change);
 		void client.invalidateQueries({
@@ -301,12 +338,14 @@ export function createCommands(
 
 	const send: Commands["send"] = async (mutation, given, how = {}, slot) => {
 		const one = review(mutation, given);
+		const change = changeOf(one);
 		const { scope, generation } = one;
 		const { call } = mutation.options as CommandOptions;
 		const submission =
 			how.submission === undefined
 				? crypto.randomUUID()
 				: standing(how.submission);
+		const attempt = { submission, to: { scope, installation } };
 		const held = how.held ?? heldBy();
 		const alone = countSend();
 		let discard = () => {};
@@ -320,7 +359,7 @@ export function createCommands(
 		discarded.catch(() => undefined);
 		const place = how.urgent
 			? undefined
-			: queue.join(changeOf(one), (is) => {
+			: queue.join(change, (is) => {
 					held?.(is ? discard : undefined);
 					if (is) for (const doubt of doubts.values()) look(doubt);
 				});
@@ -367,8 +406,16 @@ export function createCommands(
 				try {
 					return await run();
 				} catch (error) {
-					if (outcomeOf(error)?.status === "unknown")
-						doubtOf(submission, one, how.acknowledged);
+					if (
+						sent &&
+						error instanceof OutcomeError &&
+						error.outcome.status === "unknown"
+					) {
+						const doubt = doubtOf(submission, change, one, how.acknowledged);
+						const check = { attempt, doubt };
+						doubt.retries?.set(check, again);
+						pending.set(error, check);
+					}
 					throw error;
 				} finally {
 					place?.leave();
@@ -387,18 +434,16 @@ export function createCommands(
 				installation,
 				targets: one.targets,
 			});
-			await Promise.race([refresh(one), left]);
+			await Promise.race([refresh(change), left]);
 			return output;
 		} catch (error) {
-			const answered = appliedNothing(outcomeOf(error));
+			const outcome = outcomeOf(error);
+			if (!sent && outcome?.status === "unknown") throw error;
+			const answered = appliedNothing(outcome);
 			if (answered) spend(submission);
 			if (typeof error === "object" && error !== null) {
 				alone(error);
-				attempts.set(error, {
-					submission,
-					to: { scope, installation },
-					again,
-				});
+				attempts.set(error, attempt);
 				if (!(error instanceof CallerGone) && (answered || !sent))
 					notRuns.set(error, {
 						because: sent ? "answered" : "unsent",
@@ -407,7 +452,7 @@ export function createCommands(
 			}
 			if (!(error instanceof CallerGone)) {
 				if (scope && provesLeft(error, scope)) callers.left(scope);
-				else if (sent && mayHaveApplied(error)) void refresh(one);
+				else if (sent && mayHaveApplied(error)) void refresh(change);
 			}
 			throw error;
 		} finally {
@@ -419,18 +464,25 @@ export function createCommands(
 		review,
 		send,
 		check(error) {
-			const attempt = attemptOf(error);
-			if (!status() || !attempt || outcomeOf(error)?.status !== "unknown")
+			if (typeof error !== "object" || error === null) return undefined;
+			const check = pending.get(error);
+			if (!check) return undefined;
+			const { attempt, doubt } = check;
+			if (!currentCaller(doubt) || (!doubt.proof && !statusOf(doubt)))
 				return undefined;
 			return async () => {
-				const found = await prove(attempt.submission, attempt.to.scope);
-				if (found === undefined || found.status === "unknown") throw error;
-				const proved = new OutcomeError(
-					found.status === "done" ? { status: "applied" } : found,
-				);
+				if (!currentCaller(doubt)) throw new CallerGone();
+				const found = await prove(doubt);
+				if (!currentCaller(doubt)) throw new CallerGone();
+				const proved = new OutcomeError(found ?? { status: "unknown" });
 				attempts.set(proved, attempt);
-				if (appliedNothing(found))
-					notRuns.set(proved, { because: "answered", again: attempt.again });
+				if (!found) {
+					pending.set(proved, check);
+					throw proved;
+				}
+				const again = doubt.retries?.get(check);
+				if (again && appliedNothing(found))
+					notRuns.set(proved, { because: "answered", again });
 				throw proved;
 			};
 		},
@@ -440,8 +492,9 @@ export function createCommands(
 			});
 			const stopCallers = callers.subscribe(() => {
 				for (const doubt of [...doubts.values()]) {
-					const { scope, generation } = doubt.review;
-					if (callers.of(scope).generation !== generation) settle(doubt);
+					if (currentCaller(doubt)) continue;
+					delete doubt.retries;
+					settle(doubt);
 				}
 			});
 			return () => {

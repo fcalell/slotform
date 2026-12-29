@@ -11,10 +11,15 @@ What the types and the hover hints do not say. How screens draw them is in
   retaining any edits made while it was waiting.
 - **Create `src/app/submission-status.ts` to let people check a write whose outcome is unknown.** Its default
   export is a `SubmissionStatus` that reads the app's own record of the submission where it was sent, and `slotform generate` passes
-  it to the provider. On a phone, pass it as `status`. Refreshing a list or record does not prove what happened
+  it to the provider. On a phone, pass it as `status`. Return `undefined` for an installation or scope you cannot
+  check. For a supported destination, return a selection that yields `undefined` while the outcome is unknown.
+  Check and reconnect share the same proof and never resend the write. Refreshing a list or record does not prove what happened
   to a submission. A refusal, failure or decision releases the writes waiting on it. Success does too, but a
   versioned write needs the revision it produced. Without that proof the caller can discard waiting writes,
   not send them. Unrelated writes continue.
+- **Repeat only with proof.** `attemptOf(error)` identifies the submission and destination. Only
+  `notRun(error)?.again()` can repeat it, including with the error from a Check proving nothing applied.
+  The queue keeps record identifiers, not the draft. Keep a retryable error only as long as you need the original input.
 - **An app that speaks to several installations of its server names each one.** Give the same `installation` to its
   `createApi`, its `createWsClient` and its `invalidateForWrites`. One left out reads and refreshes the page's own.
 - **A stream read keeps the latest whole chunks that fit both 10,000 chunks and 4 MiB.** Strings count as
