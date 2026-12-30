@@ -96,7 +96,7 @@ export interface ComposerProps {
 	/** Hears the files that the person picks, pastes or drops. */
 	onAttach?: (files: readonly PickedFile[]) => void;
 	onDetach?: (id: string) => void;
-	/** An answer is being made. With an empty field, Stop stands where Send stands. */
+	/** An answer is being made. With an empty field, Stop stands at its end. */
 	working?: boolean;
 	onSend: () => unknown;
 	onStop?: () => unknown;
@@ -367,17 +367,6 @@ export function Composer({
 						pending={sender.pending !== undefined}
 						icon={<Icon name="ArrowUp" size="large" line="strong" />}
 					/>
-				) : working ? (
-					<Round
-						label="Stop"
-						{...stop}
-						pending={stopper.pending !== undefined}
-						icon={
-							<span className="*:size-3.5!">
-								<Icon name="Square" line="strong" solid />
-							</span>
-						}
-					/>
 				) : (
 					<>
 						{dictation && (
@@ -394,6 +383,18 @@ export function Composer({
 								label="Talk"
 								place="field"
 								onAct={talk.onStart}
+							/>
+						)}
+						{working && (
+							<Round
+								label="Stop"
+								{...stop}
+								pending={stopper.pending !== undefined}
+								icon={
+									<span className="*:size-3.5!">
+										<Icon name="Square" line="strong" solid />
+									</span>
+								}
 							/>
 						)}
 					</>
