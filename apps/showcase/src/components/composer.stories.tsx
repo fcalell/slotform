@@ -18,7 +18,9 @@ const nothing = () => {};
 
 const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#8fae7e"/></svg>')}`;
 
-const VOICE = { onListen: nothing, onKeep: nothing, onCancel: nothing };
+const DICTATES = { onListen: nothing, onKeep: nothing, onCancel: nothing };
+const TALKS = { onStart: nothing, onMute: nothing, onEnd: nothing };
+const VOICE = { dictation: DICTATES, talk: TALKS };
 
 const FILES: FileItem[] = [
 	{ id: "1", name: "quote-nordvik.pdf", fact: "1.2 MB" },
@@ -53,14 +55,17 @@ function Written({
 
 export const Usual = () => (
 	<Sheet>
-		<Group title="Empty, and it can listen">
-			<Written voice={VOICE} />
+		<Group title="Empty, to write, dictate or talk">
+			<Written {...VOICE} />
+		</Group>
+		<Group title="Dictation alone">
+			<Written dictation={DICTATES} />
 		</Group>
 		<Group title="Text alone">
 			<Written onAttach={undefined} />
 		</Group>
 		<Group title="With text">
-			<Written start="Move the dentist to next week" voice={VOICE} />
+			<Written start="Move the dentist to next week" {...VOICE} />
 		</Group>
 		<Group title="A long text">
 			<Written
@@ -69,14 +74,46 @@ export const Usual = () => (
 				)}
 			/>
 		</Group>
-		<Group title="It listens">
-			<Written voice={{ ...VOICE, heard: "Move the dentist" }} />
+		<Group title="Dictating">
+			<Written dictation={{ ...DICTATES, heard: "Move the dentist" }} />
 		</Group>
 		<Group title="Before it is opened">
 			<div className="grid gap-2">
 				<ComposerButton label="Ask" voice onOpen={nothing} />
 				<ComposerButton label="Ask about this" onOpen={nothing} />
 			</div>
+		</Group>
+	</Sheet>
+);
+
+const STATES = [
+	["starting", "The talk starts"],
+	["listening", "It waits for words"],
+	["hearing", "The person speaks"],
+	["thinking", "The answer is being made"],
+	["speaking", "The answer is spoken"],
+	["muted", "The microphone is off"],
+] as const;
+
+export const Talking = () => (
+	<Sheet>
+		{STATES.map(([state, title]) => (
+			<Group key={state} title={title}>
+				<Written
+					{...VOICE}
+					talk={{ ...TALKS, state, muted: state === "muted" }}
+				/>
+			</Group>
+		))}
+		<Group title="Spoken while the microphone is off">
+			<Written {...VOICE} talk={{ ...TALKS, state: "speaking", muted: true }} />
+		</Group>
+		<Group title="Written during a talk">
+			<Written
+				{...VOICE}
+				start="Only in June"
+				talk={{ ...TALKS, state: "listening" }}
+			/>
 		</Group>
 	</Sheet>
 );

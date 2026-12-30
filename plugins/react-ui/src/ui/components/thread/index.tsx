@@ -168,6 +168,8 @@ export interface SaidProps {
 	about?: string;
 	/** A few words under it, such as where it was said. */
 	under?: string;
+	/** The person is still speaking, and the words may change. */
+	live?: boolean;
 	/** It was not sent, or the answer to the send was lost. */
 	state?: "failed" | "unknown";
 	/** Sends it again, or puts its text back in the field. */
@@ -180,6 +182,7 @@ export function Said({
 	files = [],
 	about,
 	under,
+	live,
 	state,
 	onAgain,
 }: SaidProps) {
@@ -193,7 +196,9 @@ export function Said({
 			))}
 			{about && <p className="px-1 text-ink-3 text-small">About {about}</p>}
 			{text && (
-				<p className="whitespace-pre-line rounded-2xl bg-surface px-4 py-2.5 text-body text-ink [overflow-wrap:anywhere]">
+				<p
+					className={`whitespace-pre-line rounded-2xl bg-surface px-4 py-2.5 text-body [overflow-wrap:anywhere] ${live ? "text-ink-2" : "text-ink"}`}
+				>
 					{text}
 				</p>
 			)}
@@ -220,6 +225,45 @@ export function Said({
 					)}
 				</p>
 			)}
+		</div>
+	);
+}
+
+/** What an assistant said aloud. */
+export function Aloud({
+	text,
+	heard,
+	beside,
+}: {
+	text: string;
+	/** How many characters the person heard before they cut it off. Without it they heard all of it. */
+	heard?: number;
+	/** The written answer stands under it, which says more. */
+	beside?: boolean;
+}) {
+	const cut = heard !== undefined && heard < text.length;
+	const words = cut ? (
+		<>
+			{text.slice(0, heard)}
+			<span className="text-ink-3">{text.slice(heard)}</span>
+		</>
+	) : (
+		text
+	);
+	return (
+		<div>
+			{beside ? (
+				<p className="flex gap-1.5 text-ink-2 text-small">
+					<span className="mt-0.5 shrink-0">
+						<Icon name="Volume2" size="small" />
+					</span>
+					<span className="sr-only">Said aloud:</span>
+					<span>{words}</span>
+				</p>
+			) : (
+				<p className="text-ink">{words}</p>
+			)}
+			{cut && <p className="text-ink-3 text-small">Interrupted</p>}
 		</div>
 	);
 }

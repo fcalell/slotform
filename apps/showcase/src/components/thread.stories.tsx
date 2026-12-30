@@ -2,7 +2,8 @@ import { ButtonText } from "@slotform/react-ui/components/button";
 import {
 	Composer,
 	ComposerStrip,
-	type Voice,
+	type Dictation,
+	type Talk as Spoken,
 } from "@slotform/react-ui/components/composer";
 import type { FileItem } from "@slotform/react-ui/components/files";
 import { DropHere } from "@slotform/react-ui/components/files";
@@ -14,6 +15,7 @@ import { Prose } from "@slotform/react-ui/components/prose";
 import { Fold, Lines, Note, Row } from "@slotform/react-ui/components/row";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import {
+	Aloud,
 	Answers,
 	Day,
 	type Reading,
@@ -178,7 +180,8 @@ function Talk({
 	files,
 	strips,
 	working,
-	voice,
+	dictation,
+	talk,
 	body,
 	start = "",
 	over,
@@ -188,7 +191,8 @@ function Talk({
 	files?: readonly FileItem[];
 	strips?: ReactNode;
 	working?: boolean;
-	voice?: Voice;
+	dictation?: Dictation;
+	talk?: Spoken;
 	body?: ReactNode;
 	start?: string;
 	over?: ReactNode;
@@ -221,7 +225,8 @@ function Talk({
 									files={files}
 									strips={strips}
 									working={working}
-									voice={voice}
+									dictation={dictation}
+									talk={talk}
 									onAttach={nothing}
 									onDetach={nothing}
 									onSend={() => setText("")}
@@ -255,12 +260,14 @@ function Talk({
 	);
 }
 
-const SPEAKS = { onListen: nothing, onKeep: nothing, onCancel: nothing };
+const DICTATES = { onListen: nothing, onKeep: nothing, onCancel: nothing };
+const TALKS = { onStart: nothing, onMute: nothing, onEnd: nothing };
+const VOICE = { dictation: DICTATES, talk: TALKS };
 
-export const Usual = () => <Talk voice={SPEAKS} />;
+export const Usual = () => <Talk {...VOICE} />;
 
 export const ReadEarlier = () => (
-	<Talk reading={{ key: "file", offset: 0 }} voice={SPEAKS} />
+	<Talk reading={{ key: "file", offset: 0 }} {...VOICE} />
 );
 
 export const Answering = () => <Talk items={MESSAGES.slice(0, 2)} working />;
@@ -323,8 +330,45 @@ export const WithLines = () => (
 export const Listening = () => (
 	<Talk
 		items={MESSAGES.slice(0, 2)}
-		voice={{ ...SPEAKS, heard: "Move the dentist to next week" }}
+		dictation={{ ...DICTATES, heard: "Move the dentist to next week" }}
 	/>
+);
+
+const ALOUD: typeof MESSAGES = [
+	{
+		key: "talk",
+		draw: <Day first text="Today, 09:05, by voice on Phone" />,
+	},
+	{ key: "asked", draw: <Said text="Which of the three should I take?" /> },
+	{
+		key: "told",
+		draw: (
+			<Reply icon={MARK}>
+				<Aloud
+					beside
+					text="Take the Nordvik 6. It costs a little more, and it is much quieter."
+				/>
+				<Prose text="The Nordvik 6 fits the cupboard and is the quietest of the three. The Halden S is €500 cheaper, but at 44 dB you would hear it in the bedroom." />
+			</Reply>
+		),
+	},
+	{ key: "next", draw: <Said text="What is on today?" /> },
+	{
+		key: "cut",
+		draw: (
+			<Reply icon={MARK}>
+				<Aloud
+					heard={39}
+					text="Rain from two, the dentist at half past two, and dinner at Ana’s."
+				/>
+			</Reply>
+		),
+	},
+	{ key: "live", draw: <Said live text="And tomorrow, is there" /> },
+];
+
+export const TalkingAloud = () => (
+	<Talk items={ALOUD} talk={{ ...TALKS, state: "hearing" }} />
 );
 
 export const Loading = () => <Talk body={<LoadingTalk />} />;

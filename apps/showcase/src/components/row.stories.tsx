@@ -1,6 +1,7 @@
 import {
 	ActionsInline,
 	Button,
+	ButtonIcon,
 	ButtonText,
 } from "@slotform/react-ui/components/button";
 import { Icon } from "@slotform/react-ui/components/icon";
@@ -181,6 +182,29 @@ export const Choices = () => {
 									)
 								}
 								weight="plain"
+							/>
+						))
+					}
+				</RadioGroup>
+			</Group>
+			<Group title="With a sample to play">
+				<RadioGroup<string> label="A voice" value="Alba" onChange={open}>
+					{(getRadioProps) =>
+						["Alba", "Jean"].map((title) => (
+							<Choice
+								key={title}
+								{...getRadioProps(title)}
+								title={title}
+								weight="plain"
+								beside={
+									<ButtonIcon
+										icon="Play"
+										solid
+										label={`Listen to ${title}`}
+										place="line"
+										onAct={open}
+									/>
+								}
 							/>
 						))
 					}

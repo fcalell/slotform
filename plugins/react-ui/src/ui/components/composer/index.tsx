@@ -21,10 +21,11 @@ import {
 import { type Act, useOneAct } from "../../lib/act.ts";
 import { takeFiles } from "../../lib/drop.ts";
 import { toast } from "../../lib/toast.ts";
-import { ButtonIcon, ButtonText } from "../button/index.tsx";
+import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { iconButton } from "../button/press.tsx";
 import { type FileItem, FileLine } from "../files/index.tsx";
 import { Icon } from "../icon/index.tsx";
+import { Sound, TALK_WORDS, type TalkState } from "../sound/index.tsx";
 
 /** Where the text stood: its selection, how far it was scrolled, and whether it had the focus. */
 export interface TextPlace {
@@ -64,13 +65,24 @@ export function ComposerStrip({
 }
 
 /** Speech that becomes text in the field. */
-export interface Voice {
+export interface Dictation {
 	/** What was heard so far. Without it nobody is listening. */
 	heard?: string;
 	onListen: () => unknown;
 	/** Keeps what was heard. */
 	onKeep: () => void;
 	onCancel: () => void;
+}
+
+/** A talk aloud, for which the field shows how it goes. */
+export interface Talk {
+	/** How the talk goes. Without it there is none. */
+	state?: TalkState;
+	/** The microphone is off. The other side can still speak. */
+	muted?: boolean;
+	onStart: () => unknown;
+	onMute: () => void;
+	onEnd: () => unknown;
 }
 
 export interface ComposerProps {
@@ -90,7 +102,8 @@ export interface ComposerProps {
 	onStop?: () => unknown;
 	/** Why nothing can be sent now. */
 	blocked?: string;
-	voice?: Voice;
+	dictation?: Dictation;
+	talk?: Talk;
 	/** A new number moves the focus to the field. */
 	focus?: number;
 	/** Where the text stood when the field was last on screen, as `onPlace` said it. */
@@ -111,29 +124,6 @@ const sends = (event: KeyboardEvent) =>
 	!event.defaultPrevented &&
 	!isComposing(event) &&
 	matchesShortcut(event.nativeEvent, "Control+Enter Meta+Enter");
-
-const BARS = [0.45, 0.9, 0.6, 1, 0.5];
-
-function Hearing() {
-	return (
-		<span
-			role="status"
-			aria-label="Listening"
-			className="flex h-11 shrink-0 items-center gap-0.75 px-2"
-		>
-			{BARS.map((height, index) => (
-				<span
-					key={index}
-					className="hears w-0.75 rounded-full bg-live"
-					style={{
-						height: `${height * 1.125}rem`,
-						animationDelay: `${index * -170}ms`,
-					}}
-				/>
-			))}
-		</span>
-	);
-}
 
 function roundAction(blocked: string | undefined, press: () => void) {
 	return {
@@ -196,7 +186,7 @@ function Thumbnail({
 	);
 }
 
-/** The field in which a message is written: its files, its text, and one button that sends, stops or listens. Enter starts a new line, and Command or Control with Enter sends. */
+/** The field in which a message is written: its files, its text, and one button that sends or stops. While it is empty the person can dictate into it, or talk. Enter starts a new line, and Command or Control with Enter sends. */
 export function Composer({
 	label,
 	value,
@@ -209,7 +199,8 @@ export function Composer({
 	onSend,
 	onStop,
 	blocked,
-	voice,
+	dictation,
+	talk,
 	focus,
 	place,
 	onPlace,
@@ -252,10 +243,11 @@ export function Composer({
 		: files.some(({ wrong }) => wrong !== undefined)
 			? "Remove the files that did not upload."
 			: undefined;
-	const listens = voice?.heard !== undefined;
+	const listens = dictation?.heard !== undefined;
+	const talking = talk?.state;
 	const reason = ready ? (blocked ?? waits) : "Write something first.";
 	const send =
-		!listens && (ready || !(working || voice))
+		!listens && (ready || !(working || dictation || talk))
 			? roundAction(reason, () => {
 					if (sender.pending === undefined) sender.press(true);
 				})
@@ -294,7 +286,7 @@ export function Composer({
 						icon="X"
 						label="Cancel"
 						place="field"
-						onAct={voice.onCancel}
+						onAct={dictation.onCancel}
 					/>
 				) : (
 					onAttach && (
@@ -308,11 +300,13 @@ export function Composer({
 				<textarea
 					ref={bind}
 					aria-label={label}
-					placeholder={listens ? "Listening" : label}
+					placeholder={
+						listens ? "Listening" : talking ? TALK_WORDS[talking] : label
+					}
 					rows={1}
 					readOnly={listens}
 					value={
-						listens ? [value, voice.heard].filter(Boolean).join(" ") : value
+						listens ? [value, dictation.heard].filter(Boolean).join(" ") : value
 					}
 					onChange={(event) => onChange(event.target.value)}
 					onKeyDown={(event) => {
@@ -333,15 +327,38 @@ export function Composer({
 				/>
 				{listens ? (
 					<>
-						<Hearing />
+						<Sound state="hearing" />
 						<Round
 							label="Done"
 							icon={<Icon name="Check" size="large" line="strong" />}
 							onPress={() => {
-								voice.onKeep();
+								dictation.onKeep();
 								field.current?.focus();
 							}}
 						/>
+					</>
+				) : talk && talking ? (
+					<>
+						{ready ? (
+							<ButtonIcon
+								icon="ArrowUp"
+								label="Send"
+								place="field"
+								blocked={reason}
+								onAct={onSend}
+							/>
+						) : (
+							<>
+								<Sound state={talking} />
+								<ButtonIcon
+									icon={talk.muted ? "MicOff" : "Mic"}
+									label={talk.muted ? "Unmute" : "Mute"}
+									place="field"
+									onAct={talk.onMute}
+								/>
+							</>
+						)}
+						<Button label="End" primary narrow urgent onAct={talk.onEnd} />
 					</>
 				) : send ? (
 					<Round
@@ -362,12 +379,24 @@ export function Composer({
 						}
 					/>
 				) : (
-					<ButtonIcon
-						icon="Mic"
-						label="Speak"
-						place="field"
-						onAct={() => voice?.onListen()}
-					/>
+					<>
+						{dictation && (
+							<ButtonIcon
+								icon="Mic"
+								label="Dictate"
+								place="field"
+								onAct={dictation.onListen}
+							/>
+						)}
+						{talk && (
+							<ButtonIcon
+								icon="AudioLines"
+								label="Talk"
+								place="field"
+								onAct={talk.onStart}
+							/>
+						)}
+					</>
 				)}
 			</div>
 		</div>

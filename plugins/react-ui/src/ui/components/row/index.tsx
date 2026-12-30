@@ -289,6 +289,8 @@ export function Lines({ lines }: { lines: readonly string[] }) {
 type RadioProps = {
 	type: "radio";
 	value: string;
+	/** A `ButtonIcon` at the end of the row, which does not choose, such as one that plays a sample. */
+	beside?: ReactNode;
 };
 
 /** One selection across all its Choice rows, even in different sections. */
@@ -396,12 +398,22 @@ export function Choice({
 	if (control.type === "checkbox")
 		return <CheckboxChoice {...control}>{words}</CheckboxChoice>;
 	return (
-		<Radio value={control.value} className={CHOICE}>
-			<Slot>
-				<span className="size-4.5 rounded-full border-[1.5px] border-ink-3 group-aria-checked/choice:border-[5.5px] group-aria-checked/choice:border-act" />
-			</Slot>
-			{words}
-		</Radio>
+		<div className="relative grid grid-cols-1">
+			<Radio
+				value={control.value}
+				className={`${CHOICE} ${control.beside ? "pr-14" : ""}`}
+			>
+				<Slot>
+					<span className="size-4.5 rounded-full border-[1.5px] border-ink-3 group-aria-checked/choice:border-[5.5px] group-aria-checked/choice:border-act" />
+				</Slot>
+				{words}
+			</Radio>
+			{control.beside && (
+				<span className="absolute inset-y-0 -right-2.5 flex items-center">
+					{control.beside}
+				</span>
+			)}
+		</div>
 	);
 }
 
