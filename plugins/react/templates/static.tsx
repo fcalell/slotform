@@ -45,6 +45,7 @@ export async function render(url: string, routeId: string) {
 				</body>
 			</html>,
 			{
+				progressiveChunkSize: Number.POSITIVE_INFINITY,
 				onError(error) {
 					throw error;
 				},
