@@ -1,4 +1,9 @@
-import { createViewport, definePrimitive, type Viewport } from "@ui-sdk/core";
+import {
+	createViewport,
+	definePrimitive,
+	isComposing,
+	type Viewport,
+} from "@ui-sdk/core";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import {
 	type FocusEvent,
@@ -237,6 +242,7 @@ export function Canvas({
 			return;
 		if (
 			event.defaultPrevented ||
+			isComposing(event) ||
 			event.altKey ||
 			event.ctrlKey ||
 			event.metaKey
