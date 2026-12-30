@@ -24,7 +24,7 @@ import {
 } from "../read.ts";
 import { pressStands } from "../reason.ts";
 import type { Tone } from "../tokens.ts";
-import { failedSentence } from "./failed.ts";
+import { failedSentence, recoveringDraft } from "./failed.ts";
 import { type SendHow, usePort } from "./port.ts";
 import { useDrawsFailure, useSelections } from "./read.ts";
 import { useWords } from "./words.ts";
@@ -278,7 +278,10 @@ interface Attempted<K> {
 
 interface Failure<K> extends Attempted<K> {
 	error: unknown;
+	check: (() => Promise<never>) | undefined;
 }
+
+const NO_RECEIPT = Symbol();
 
 /** Registers a host's acts, by their stable keys, with their owner after every render. */
 export function useActs<K>(
@@ -319,6 +322,9 @@ export function createActs(platform: ActPlatform): {
 		const [hosts] = useState(
 			() => new Map<string, ReadonlyMap<K, Registered>>(),
 		);
+		const [uncertain] = useState(
+			() => new Map<K, Pick<Failure<K>, "terms" | "submission" | "check">>(),
+		);
 		const live = useRef(epoch);
 		const latest = useRef(0);
 		const waiting = useRef<{ one: Attempted<K>; discard: () => void }>(
@@ -354,6 +360,7 @@ export function createActs(platform: ActPlatform): {
 			one.caller !== live.current || one.caller !== port.generation(null);
 
 		useLayoutEffect(() => {
+			if (live.current !== epoch) uncertain.clear();
 			live.current = epoch;
 		});
 		const register = useCallback(
@@ -365,18 +372,22 @@ export function createActs(platform: ActPlatform): {
 								throw new Error(
 									`Two acts of one owner share the key "${String(key)}".`,
 								);
+				for (const key of hosts.get(host)?.keys() ?? [])
+					if (!acts.has(key)) uncertain.delete(key);
 				hosts.set(host, acts);
 			},
-			[hosts],
+			[hosts, uncertain],
 		);
 		const unregister = useCallback(
 			(host: string) => {
+				for (const key of hosts.get(host)?.keys() ?? []) uncertain.delete(key);
 				hosts.delete(host);
 			},
-			[hosts],
+			[hosts, uncertain],
 		);
 
 		const sentence = ({ act, error }: Failure<K>) => {
+			if (error === NO_RECEIPT) return words.actUnknown;
 			if (error instanceof Withdrawn) return words.actChanged;
 			return failedSentence(port, words, error, act.send !== undefined);
 		};
@@ -418,29 +429,57 @@ export function createActs(platform: ActPlatform): {
 		};
 
 		const recoveryOf = (failure: Failure<K>): Recovery | undefined => {
-			const check = port.check(failure.error);
+			const { check } = failure;
 			if (check)
 				return {
 					label: words.check,
-					run: () => hold(failure, check),
+					run: () => {
+						const prior = uncertain.get(failure.key);
+						if (
+							ended(failure) ||
+							(prior && prior.submission !== failure.submission)
+						)
+							return undefined;
+						return hold(failure, check);
+					},
 				};
 			const again = failure.act.send ? port.retries : port.repeats;
 			return again(failure.error)
 				? {
 						label: words.retry,
 						run: () => {
-							if (hosts.size === 0 || stands(failure))
-								return hold(failure, () => work(failure));
+							if (hosts.size === 0 || stands(failure)) return hold(failure);
 							setState({ epoch });
 							return undefined;
 						},
 					}
 				: undefined;
 		};
-		const failed = (failure: Failure<K>): Failure<K> | undefined => {
-			const { error } = failure;
+		const failed = (
+			one: Attempted<K>,
+			error: unknown,
+			checking: boolean,
+		): Failure<K> | undefined => {
 			drew(error);
 			if (isPlaced(error) || error instanceof CallerGone) return undefined;
+			const { key, terms, submission } = one;
+			const check = port.check(error);
+			const outcome = port.outcome(error);
+			if (outcome === "unknown") {
+				if (
+					!checking &&
+					!(
+						typeof error === "object" &&
+						error !== null &&
+						recoveringDraft.has(error)
+					) &&
+					[...hosts.values()].some((acts) => acts.has(key))
+				)
+					uncertain.set(key, { terms, submission, check });
+			} else if (outcome && uncertain.get(key)?.submission === submission) {
+				uncertain.delete(key);
+			}
+			const failure = { ...one, error, check };
 			if (where === "line") return failure;
 			const recover = recoveryOf(failure);
 			platform.toast(sentence(failure), {
@@ -455,7 +494,7 @@ export function createActs(platform: ActPlatform): {
 
 		const hold = (
 			one: Attempted<K>,
-			run: () => unknown,
+			check?: () => Promise<never>,
 		): Promise<void> | undefined => {
 			if (occupied.current === one.caller) return undefined;
 			occupied.current = one.caller;
@@ -467,7 +506,9 @@ export function createActs(platform: ActPlatform): {
 				setState({ epoch: one.caller, failure });
 			};
 			const reject = (error: unknown) =>
-				settle(ended(one) ? undefined : failed({ ...one, error }));
+				settle(
+					ended(one) ? undefined : failed(one, error, check !== undefined),
+				);
 			const succeed = () => {
 				if (where === "toast" && !ended(one))
 					platform.dismiss(toastOf(one.key));
@@ -475,7 +516,7 @@ export function createActs(platform: ActPlatform): {
 			};
 			let result: unknown;
 			try {
-				result = run();
+				result = check ? check() : work(one);
 			} catch (error) {
 				reject(error);
 				return undefined;
@@ -497,26 +538,28 @@ export function createActs(platform: ActPlatform): {
 				if (where === "toast") sayHeld(back.one, back.discard);
 				return undefined;
 			}
-			if (failure?.key === key) {
-				const check = port.check(failure.error);
-				if (check) return hold(failure, check);
-			}
 			const one = {
 				key,
 				given,
 				act: found.send ? { ...found, send: { ...found.send } } : found,
-				terms: "",
 				caller: epoch,
-				submission: crypto.randomUUID(),
 			};
 			let terms: string;
 			try {
 				terms = termsOf(found);
 			} catch (error) {
-				return hold(one, () => Promise.reject(error));
+				return hold(
+					{ ...one, terms: "", submission: crypto.randomUUID() },
+					() => Promise.reject(error),
+				);
 			}
-			const fixed = { ...one, terms };
-			return hold(fixed, () => work(fixed));
+			const prior = uncertain.get(key);
+			if (prior?.terms === terms)
+				return hold(
+					{ ...one, terms, submission: prior.submission },
+					prior.check ?? (() => Promise.reject(NO_RECEIPT)),
+				);
+			return hold({ ...one, terms, submission: crypto.randomUUID() });
 		};
 		return {
 			pending,

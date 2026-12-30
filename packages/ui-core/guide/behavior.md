@@ -4,6 +4,7 @@ The traps that the types, the hover hints and the errors do not show.
 
 - **Do not catch a rejection inside `onAct`.** A caught rejection resolves, so the act counts as done: its
   `done` is toasted and its `to` is followed. Let it reject, and the act's host shows the reason.
+- **A repeated command checks a lost reply first.** While the same command stays mounted, dismissing the notice does not clear uncertainty. Repeating the command or choosing Check asks about the original submission. Without proof, neither sends again. After either shows a definite outcome, the next press is a new command. A `send` includes its input in this comparison. Give an `onAct` callback a non-secret `subject` that changes with its target or terms. Otherwise a press with changed inputs can still check the previous submission.
 - **`or` hides a failure.** Use it for what only enriches (a name, a badge, an order). On the content
   itself, a failed read would look like an empty one.
 

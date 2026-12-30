@@ -18,7 +18,9 @@ The [inventory](findings.md#tanstack-form-centralize-the-editing-contract-in-slo
 - With a status callback, Check proved the change applied. The same proof when another write waited or on reconnect released that write once.
 - Without one, Check was absent. The overlapping write stayed held across reconnect. Discard withdrew it without sending.
 
-**Slipped, Chrome and local Lights.** In Add a connection, Chrome withheld successful replies from the [form](../../../packages/ui-core/src/react/form.ts#L229) after the real fixture server answered. The socket stayed open. The [generated provider](../../../plugins/query/src/index.ts#L32) used Slipped’s receipt reader (`packages/server/src/app/submission-status.ts:7`).
+**Standalone commands and drafts, Chrome.** A typed Button, a Button returning a mutation promise and a shared form used the same Query mutation with a simulated transport. All showed a refusal. After a lost reply, repeating the [command](../../../packages/ui-core/src/react/acts.ts#L556) or choosing Check left one POST, even with a delayed or inconclusive answer. Dismissing the notice, reconnecting or omitting the status reader never queued a duplicate. A new press after proof sent a fresh command. An unchanged form instead reused the proof on Submit and stayed blocked if applied. Changed inputs, callback subjects, edited drafts and separate Menu keys were distinct.
+
+**Slipped, Chrome and local Lights.** In Add a connection, Chrome withheld successful replies from the [form](../../../packages/ui-core/src/react/form.ts#L232) after the real fixture server answered. The socket stayed open. The [generated provider](../../../plugins/query/src/index.ts#L32) used Slipped’s receipt reader (`packages/server/src/app/submission-status.ts:7`).
 
 - After a lost confirmation question, pressing Connect on the unchanged draft checked the original submission in its space. Nothing had applied. Only the next press requested a new question.
 - After a lost save reply, Check reported the change applied. Pressing Connect again reused that proof without another save or follow-up probe. The server listed one connection.

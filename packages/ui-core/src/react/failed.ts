@@ -2,6 +2,8 @@ import { Unreached } from "../acts.ts";
 import type { Words } from "../words.ts";
 import type { ActOutcome, ReadPort } from "./port.ts";
 
+export const recoveringDraft = new WeakSet<object>();
+
 function outcomeOf(
 	port: ReadPort,
 	error: unknown,

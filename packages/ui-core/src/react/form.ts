@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { type Issue, placed, Withdrawn } from "../acts.ts";
 import type { Mutation } from "../form.ts";
 import { stable } from "../plain.ts";
+import { recoveringDraft } from "./failed.ts";
 import { type Submitting, usePort } from "./port.ts";
 import { useWords } from "./words.ts";
 
@@ -193,6 +194,8 @@ export function useForm<
 				const outcome = started && port.outcome(error);
 				if (outcome === "unknown" || outcome === "applied") {
 					draft.recover = outcome === "unknown" ? port.check(error) : undefined;
+					if (draft.recover && typeof error === "object" && error !== null)
+						recoveringDraft.add(error);
 					if (!draft.recover) {
 						live.current = undefined;
 						setStop({
