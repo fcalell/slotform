@@ -1,13 +1,15 @@
 # @slotform/typescript-config
 
-Shared TypeScript configuration presets for the `slotform` framework.
+TypeScript presets for Slotform projects. The CLI selects the app presets for you.
 
-## Install
+For a separate Vite client, install `@slotform/typescript-config` as a development dependency and extend the web preset in `tsconfig.json`:
 
-```bash
-pnpm add -D @slotform/typescript-config
+```json
+{
+  "extends": "@slotform/typescript-config/web-vite.json"
+}
 ```
 
-## License
+Compare the [base](base.json), [Node](node-tsx.json), [web](web-vite.json) and [build](build.json) presets.
 
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

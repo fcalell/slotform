@@ -1,15 +1,11 @@
-# Changesets
+# Slotform changesets
 
-Every `@slotform/*` package is versioned in lockstep (`fixed` in `config.json`), so one changeset
-bumps them all together.
+Run `pnpm changeset` for a user-facing change. Select the affected packages and describe what changes for an app developer. The [version rule](../README.md#the-version-rule) applies to the whole release. The showcase is private.
 
-Add a changeset with your change:
+## Release checks
 
-```bash
-pnpm changeset
-```
+`pnpm release:check` rehearses a committed revision in a disposable clone. It builds and checks the candidate, then installs its tarballs in example projects. It never publishes.
 
-`pnpm release` applies the pending changesets, proves and publishes
-(see [publishing](../README.md#publishing)).
+The full check needs Chrome or Chromium on `PATH` or in `CHROME_PATH`, and a `SLOTFORM_RELEASE_POSTGRES` URL for a role with `CREATEDB`. A run with `--skip-postgres`, `--only` or `--no-build` is not a full rehearsal.
 
-The private app (`showcase`) is never versioned or published: changesets leaves a private package alone.
+**Only the owner runs `pnpm release`.** It publishes to npm, tags the release and pushes. Follow the [registry check](../README.md#after-publishing) after publication.

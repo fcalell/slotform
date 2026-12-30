@@ -1,19 +1,11 @@
 # @slotform/api
 
-The API of a Slotform app. The app defines each operation once, and the plugin generates the worker, the typed client, the command line and the MCP tools from it. Hono, oRPC and Zod run inside, and the app imports none of them.
+Define queries and mutations once for a typed client, a command line or MCP tools. Each operation chooses its callers. Hono handles HTTP and oRPC connects the client.
 
-## Install
-
-```bash
-slotform add api
+```sh
+pnpm exec slotform add api
 ```
 
-It needs `cloudflare()` or `node()` beside it, unless the app uses another app's server. The subpaths are the `exports` of `package.json`, each documented in its types.
+Choose Node.js or Cloudflare Workers to host the API, or connect to another app's server. Start with [an operation](guide/operations.md).
 
-## Guide
-
-[Operations and the worker](./guide/operations.md): the files it picks up by name, and the traps.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

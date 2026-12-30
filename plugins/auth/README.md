@@ -1,19 +1,11 @@
 # @slotform/auth
 
-Sign-in for a Slotform app, on Better Auth: email codes and links, Google, Apple, passkeys, organizations with roles, scopes, device keys and MCP connections.
+Add sign-in and organization membership to a Slotform API with Better Auth. Use the same access rules for browser sessions and device keys.
 
-## Install
-
-```bash
-slotform add auth
+```sh
+pnpm exec slotform add auth
 ```
 
-It needs `api()` and `db()` beside it. The subpaths are the `exports` of `package.json`, each documented in its types.
+Requires the API and database plugins. [Choose a sign-in method and configure delivery](guide/auth.md) before deploying.
 
-## Guide
-
-[Auth](./guide/auth.md): security consequences, the pages the app builds, and the traps.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

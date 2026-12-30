@@ -1,20 +1,11 @@
 # @slotform/expo
 
-The phone app of a Slotform project, on Expo and React Native. It generates the Metro and app configuration, the entry and the route types, and connects the app to the same server as the web. It has no component library.
+Build an Expo client for a Slotform API. Slotform generates Metro configuration, the entry point and route types. You choose the React Native components.
 
-## Install
-
-```bash
-slotform add expo
+```sh
+pnpm exec slotform add expo
 ```
 
-The subpaths are the `exports` of `package.json`, each documented in its types.
+[Connect a phone to the server](guide/phone.md) or [run a headless Android emulator](guide/emulator.md).
 
-## Guide
-
-- [The phone app](./guide/phone.md): the server, sign-in, builds and old versions.
-- [An Android emulator](./guide/emulator.md): running the app on one without a screen.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

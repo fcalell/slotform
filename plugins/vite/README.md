@@ -1,15 +1,11 @@
 # @slotform/vite
 
-Runs Vite for the plugins that need it. It writes the Vite configuration from what they contribute, serves the app in dev and builds the client. The build fails when the client holds a secret of the server.
+Run a Vite dev server and build the web client. Slotform plugins contribute to a single Vite configuration, so the app doesn't have to keep their settings in sync.
 
-## Install
-
-```bash
-slotform add vite
+```sh
+pnpm exec slotform add vite
 ```
 
-List it beside `react()`. The traps of the web app are in [`@slotform/react`](../react/guide/web-app.md).
+Building a React app? [The React plugin](../react/guide/web-app.md) uses this plugin for development and production builds.
 
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

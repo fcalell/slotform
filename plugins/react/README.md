@@ -1,19 +1,11 @@
 # @slotform/react
 
-The web app of a Slotform project: React on Vite with the React Compiler, routes from files, and the generated HTML page. Components are in `@slotform/react-ui`.
+Build a React app on Vite with file-based TanStack Router routes and the React Compiler. Start with a client-rendered app or generate HTML for a static host.
 
-## Install
-
-```bash
-slotform add react
+```sh
+pnpm exec slotform add react
 ```
 
-It needs `vite()` beside it.
+Add a route under `src/app/routes/`. See [web routing and static builds](guide/web-app.md). For components, add [React UI](../react-ui).
 
-## Guide
-
-[The web app](./guide/web-app.md): the traps.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

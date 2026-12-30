@@ -1,53 +1,55 @@
 # Slotform architecture
 
-The boundaries and trade-offs that are hard to see in the source.
+An application owns its business rules. Plugins own integrations. The CLI connects them without knowing what a database, router or sign-in method does. A new option belongs in the application only when it expresses a choice the framework cannot infer.
 
-## Plugins and the CLI
+## Plugin boundaries
 
-- **Values cross between plugins only through slots.** The CLI resolves the graph and does not know what a feature means. State shared any other way is invisible to the graph, so nothing orders it.
-- **Order never matters.** The CLI derives the plugins' order from what they require, never from the array in the config.
-- **Plugins own their implementation libraries.** A peer is a runtime or contract the app shares with a plugin. During init and add, the CLI reads manifests before importing plugins, installs missing required peers in a temporary project and validates the result. It keeps the app's existing choices rather than silently changing them.
-- **Optional integrations cost nothing.** A contribution to a plugin the app does not configure does nothing. A plugin reaches an optional one by a type-only import, so an app without it never installs it.
-- **Generated files belong to Slotform, scaffolds to the app.** A scaffold is created once. After that the CLI changes it only through the scaffold's own amendment, which adds what a new plugin needs.
-- **Generated output is whole or refused.** Files are staged and published together, and commands refuse an interrupted set, because half-written output looks like an application bug.
-- **A linked checkout and a packaged install fail differently.** A linked app can hold two copies of one plugin, and then a contribution never reaches its reader. Only a packed install shows a file missing from a package. The release check runs both.
+A plugin publishes typed slots. Other plugins contribute values or derive new ones from them. The graph orders those dependencies, irrespective of configuration order. Passing a value through shared state would hide the dependency from that graph. Bundled and external plugins use the same contract.
+
+A plugin owns its implementation libraries. Peers are runtimes or contracts shared with the app. Setup reads manifests before importing plugins and resolves missing required peers in a temporary project. Optional integrations use type-only imports and contribute nothing if the receiving plugin is absent.
+
+A duplicate plugin installation can split a slot from its contributors. A linked checkout can also hide files missing from a tarball. These are different failures, which is why the release check exercises both.
+
+## Generated and owned files
+
+Slotform stages generated files as a set and refuses to use an interrupted generation. A partial set can otherwise look like an application bug. The guide index resolves pages from installed packages so that people and coding agents see advice for the versions actually in use.
+
+A scaffold belongs to the app from creation. Later additions change it only through the scaffold's own amendment. This distinction lets developers edit a route without protecting their work from each regeneration.
 
 ## Targets
 
-- **Workers and Node share contracts, not lifetimes.** A Worker has no live hub and reads authority on each request. A Node process holds connections, so it also has to end them.
-- **On Node, listening is a part the server is given.** Services, boot tasks and the ordered stop do not know whether there is a port, so an app without one keeps all three. What needs a port fails by name.
-- **The target is chosen at generation.** Generated code has no branch on it, and an app loads one database driver.
-- **SQLite is Node's own.** No compiled package reaches an app, so its build is the same on every machine. The cost is a small connection of ours under Drizzle's session, until Slotform moves to a Drizzle that drives `node:sqlite` itself. drizzle-kit reads a database through that connection too.
-- **A PostgreSQL server never changes its schema to start.** It compares migrations and refuses, so the app's role needs no right to alter tables. A SQLite file has one owner, and the server migrates it at boot.
-- **On the phone the app owns its components and its answer to an outdated build.** Slotform generates the configuration, the route types and the entry, and has no native component library.
+Generation selects the runtime and database driver. Sharing a server contract doesn't imply sharing its lifetime. A Worker checks access on each request. A Node process also owns live connections and must close them when access expires. Revocation is local to the process that observed it, so other processes periodically recheck their sockets.
+
+Listening is optional on Node. A process using standard input still gets service startup and orderly shutdown. Features that require a port reject that configuration rather than silently starting a listener.
+
+SQLite has a single file owner and migrates at startup. Slotform connects Drizzle to Node's built-in SQLite to avoid shipping native binaries. A PostgreSQL application role need not alter tables: the server checks migrations at startup but never applies them.
+
+Expo and web clients can use the same API. The native app owns its components and how it responds to an outdated build. A client-reported build number is not evidence of authority.
 
 ## Operations
 
-- **One executor runs every call,** whether it comes from the client, MCP, the CLI, an adapter a plugin adds or the server itself, so policy, validation and outcomes cannot differ by path. The cost is one shared set of outcomes: an error specific to a transport is not part of the contract.
-- **An adapter reads only its own exposure.** The descriptor it gets holds its options and names no other adapter, so what one plugin declares never reaches another plugin's callers.
-- **A call names the contract it was made against.** If the operation changed since, the call is refused as stale instead of being guessed at.
-- **A versioned write returns the revision its own statement made.** A revision read back afterwards could belong to someone else's write.
-- **A query's database handle refuses writes.** A write through any other handle is the app's to prevent.
+An operation defines one result. Each adapter sees only its own exposure settings. The typed client, MCP tools, command line and direct server calls use the same executor for validation, policy and outcomes. Transport failures don't get their own business semantics.
 
-## Identity and access
+Three checks answer different questions:
 
-- **Identity comes only from the presented credential,** past Better Auth's cookie cache, which can outlive a revoked session.
-- **Limits are decided inside the write.** The device limit and an organization's last owner are conditions of the statement or its transaction, so they hold across processes and isolates.
-- **Lost access is announced only in the process that ended it.** A Node server therefore also rechecks its open sockets on a timer, and another server's socket closes at the next check, not at once.
-- **A build runs the built worker** to ask whether every sign-in method can deliver its messages. This costs seconds on each build and stops a deploy that nobody could sign in to.
+- **Contract:** does the caller still mean the same operation? A stale contract is refused.
+- **Record:** is this still the version the caller edited? Check ownership and revision in the write itself. Return the revision that statement produced, since a later read could see another writer.
+- **Selection:** are these still the rows the person reviewed? The server evaluates the filter, including rows outside the visible page. Review is never authorization.
 
-## Reads and scope
+A query's database handle rejects writes. Other handles are the application's responsibility. Identity comes from checking the credential, not a cached session cookie. Limits such as the last owner of an organization must hold inside the write across processes. A build checks message delivery configuration against the built worker, before a broken sign-in path reaches users.
 
-- **The route sets the scope, and each call carries it in its input,** so it is also part of the cache key. A visible route or a cached answer is never an authorization check.
-- **UI core knows no query library.** Its hooks observe through a port that the query plugin implements, so the library can be replaced in one place. The cost is a contract both sides must keep.
-- **Declared reads and writes drive refresh.** A mutation refreshes the queries its writes meet. The client never writes a mutation's result into a query, so the server stays the one source of what changed.
-- **The client's answers belong to one caller.** When the session, the account or the authority changes, every answer and waiting write goes with it. An app that speaks to several installations at once has one caller on each, and only that one's go.
-- **A cursor is a row's id.** The next page reads that row again under the caller's own filter, so no value the caller may not read leaves the server.
+## Reads and writes
+
+Scope travels in the operation input and therefore in the cache key. Neither a route nor a cached answer grants access. A cursor names a row that the server reads again under the caller's filter. A change of session or authority discards that caller's cached answers and queued writes, not those of another installation.
+
+The UI observes reads through a small interface implemented by the query plugin. Declared writes invalidate matching reads. A mutation result doesn't replace a server query, which may have its own ordering, filters and permissions.
+
+One press creates one submission. If a reply is lost, the write may have happened. Hold dependent writes and check the submission where possible. Retry only when there is evidence that nothing ran. If the write committed but fetching its result failed, repeat the read alone.
 
 ## Interface
 
-- **An act is a descriptor and a component draws it.** A row, a menu and a button take the same act, so its host can place it, fold it and say its outcome.
-- **An act's attempt belongs to its host, under the act's key.** Pending work and a failure survive reordering and folding into a menu.
-- **An act asks nothing.** The app draws what has to be asked as a component, which reads its own data, and the act in it runs when it is pressed.
-- **A selection can stand for a query, not only the rows on screen.** The server counts its members, and the act is refused when they are no longer the ones reviewed.
-- **No whole-view transitions.** They block input while a snapshot animates.
+The host renders an action descriptor and owns the pending state and failure under its key. Moving an action into an overflow menu must not start a second attempt. An interaction that needs input lives in a component, not inside the action.
+
+A draft belongs to its caller, scope, operation, subject and purpose, not its position on screen. Changing layout must not discard it or rebase it onto newer data. Changing authority is different: work that no longer has permission cannot survive the switch.
+
+Keyboard focus and permission to activate are separate. A blocked choice may need focus to explain the block. The same constraint limits virtualization: removing a row can lose focus, disclosure state and browser search. Pausing an on-screen notice cannot extend a server deadline. See the [accessibility requirements](../packages/ui-core/guide/accessibility.md).

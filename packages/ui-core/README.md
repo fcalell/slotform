@@ -1,20 +1,11 @@
 # @slotform/ui-core
 
-The part of the Slotform design system that depends on no platform: acts, reads, the words, the component descriptors, and the React bindings that several platforms share.
+Share action descriptions, data bindings and interface text across renderers. This package defines behavior without drawing controls. For ready-to-use web components, start with [React UI](../../plugins/react-ui).
 
-It draws nothing itself. The web components are in `@slotform/react-ui`, which depends on this package, and there is no native renderer. To import its subpaths directly:
-
-```bash
+```sh
 pnpm add @slotform/ui-core
 ```
 
-The subpaths are the `exports` of `package.json`, each documented in its types.
+[Actions and reads](guide/behavior.md) · [Accessibility requirements](guide/accessibility.md)
 
-## Guide
-
-- [Accessibility](./guide/accessibility.md): what every component and screen must meet.
-- [Acts and reads](./guide/behavior.md): the traps the types do not show.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

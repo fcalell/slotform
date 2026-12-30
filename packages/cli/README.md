@@ -1,20 +1,15 @@
 # @slotform/cli
 
-The `slotform` command and the plugin system under it. It creates an app, adds and removes plugins, generates the files in `.slotform/`, and runs dev, build and deploy.
+Create a TypeScript app and connect Slotform plugins. Start with React and Vite on Node.js 24.14 or later:
 
-## Install
-
-```bash
-pnpm add -D @slotform/cli
-pnpm exec slotform init my-app
+```sh
+pnpm dlx @slotform/cli init my-app --plugins vite,react,react-ui
+cd my-app
+pnpm dev
 ```
 
-`slotform --help` lists the commands, those of the app's plugins included. The subpaths are the `exports` of `package.json`, each documented in its types.
+Edit `src/app/routes/index.tsx` to change the welcome page. In the project, `pnpm exec slotform --help` includes the commands your plugins provide.
 
-## Guide
+[Working with an existing project](guide/project.md)
 
-[The project](./guide/project.md): the config, a fresh clone, updates, and what to do when something in Slotform is missing or broken.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

@@ -1,19 +1,11 @@
 # @slotform/cloudflare
 
-Runs a Slotform app on Cloudflare Workers. It is the alternative to `@slotform/node`.
+Deploy a Slotform app to Cloudflare Workers. The plugin assembles Wrangler configuration from the services your app uses.
 
-## Install
-
-```bash
-slotform add cloudflare
+```sh
+pnpm exec slotform add cloudflare
 ```
 
-It generates the wrangler configuration from what the other plugins need, and runs `wrangler` for dev and deploy. Your own settings go in a root `wrangler.toml`.
+Put account-specific settings in the project's `wrangler.toml`. See [first deployment](guide/deploy.md) for credentials, bindings and routes.
 
-## Guide
-
-[Cloudflare](./guide/deploy.md): the steps before the first deploy, and the traps.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

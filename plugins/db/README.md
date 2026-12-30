@@ -1,20 +1,11 @@
 # @slotform/db
 
-The database of a Slotform app, on Drizzle: Cloudflare D1, a SQLite file or PostgreSQL. It gives each operation a client, and adds the `slotform db` commands for migrations and seeds.
+Use Drizzle in your API handlers with Cloudflare D1, SQLite or PostgreSQL. Slotform gives each operation a database client and manages migrations through the CLI.
 
-## Install
-
-```bash
-slotform add db
+```sh
+pnpm exec slotform add db
 ```
 
-It needs `api()` beside it. The subpaths are the `exports` of `package.json`, each documented in its types.
+[Choose a database](guide/database.md). Before dropping or renaming a column, read [how to avoid data loss](guide/destructive-change.md).
 
-## Guide
-
-- [The database](./guide/database.md): the traps of each database.
-- [A destructive change](./guide/destructive-change.md): the order in which to drop or rename.
-
-## License
-
-MIT
+[Slotform](https://github.com/fcalell/slotform#readme) · [MIT license](https://github.com/fcalell/slotform/blob/master/LICENSE)

@@ -1,7 +1,14 @@
-# Roadmap
+# Slotform roadmap
 
-- **Targets on real devices.** Get the same behavior in a generated Expo client, a linked checkout and a packaged app. Which parts of a phone app still need device-specific work?
-- **Building with an agent.** Let an agent find the supported path locally, get a useful diagnostic on misuse and hand a person a result to review. Which gaps need a default or a type rather than a guide?
-- **Accessibility on devices.** Check each control with a screen reader, by touch and with an input method. Which controls behave differently there?
-- **Native experience.** Preserve interaction quality on the phone. What can be shared with the web model, and what needs device-specific behavior?
-- **Design critique.** Make a repeatable visual review available on demand. Which evidence should a reviewer receive and which judgments need the owner?
+## Before release
+
+- **Package verification.** Run the full release rehearsal on a clean revision. Verify a fresh Worker deployment and an upgrade with a remote D1 binding. Local and targeted checks cannot establish those paths.
+- **Interaction under load.** Verify that a failed save cannot overwrite a newer choice, old search results stay out of a new search and repeated attachment requests do not duplicate work. Which failures appear only with a real service?
+- **Device coverage.** Compare generated Expo clients, linked projects and packaged installs. Check touch targets, scrolling, pen input, autofill, keyboard undo, input methods and screen readers on real devices. Where does behavior differ?
+
+## Open questions
+
+- **Native interaction.** Which parts of the web interaction model transfer to a phone, and which belong to the native app?
+- **Building with an agent.** Where do developers and coding agents still need prose to avoid a mistake? Can a default, type or diagnostic remove that need?
+- **Visual review.** What evidence would make a repeatable comparison useful, and which judgments require the designer?
+- **Documentation site.** Help a developer go from a first route to a deployed app. How should the site present the guides for each release alongside examples and reference drawn from code?
