@@ -13,6 +13,7 @@ import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
+import { type Running, RunningLink } from "../running/index.tsx";
 import { Confirm } from "./confirm.tsx";
 import { useLinkQuestion } from "./link-question.tsx";
 
@@ -23,6 +24,12 @@ export const PlacesMenu = createContext<(() => void) | undefined>(undefined);
 
 /** What the shell shows over the foot of its menu, such as a player. Where the menu is a drawer it stands at the foot of a place. */
 export const PlaceDock = createContext<ReactNode>(undefined);
+
+/** What runs elsewhere and the place that holds it. The shell gives it, and a small window shows it in the bar of every pane but that place. */
+export const PlaceRunning = createContext<
+	| { running: Running; href: string; label: string; current: boolean }
+	| undefined
+>(undefined);
 
 /** A conversation about what the pane shows, opened from its bar and drawn at its foot. */
 export interface PaneAsking {
@@ -249,6 +256,7 @@ function Head({
 	const openMenu = use(PlacesMenu);
 	const ask = use(PaneAsk);
 	const mark = use(PaneMark);
+	const runs = use(PlaceRunning);
 	const after = (
 		<>
 			{tag}
@@ -265,6 +273,13 @@ function Head({
 						<Exit icon="Menu" label="Places" when="drawer" onAct={openMenu} />
 					)}
 					{back && <WayBack {...back} />}
+					{runs && !(place && runs.current) && (
+						<RunningLink
+							running={runs.running}
+							href={runs.href}
+							label={runs.label}
+						/>
+					)}
 					{brand && <span className="text-ink [&_svg]:h-6">{brand}</span>}
 					{views}
 					<div className="min-w-0 flex-1" />

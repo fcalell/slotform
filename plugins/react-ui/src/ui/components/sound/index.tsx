@@ -1,6 +1,12 @@
-/** What happens in a talk: the person is awaited or heard, or the other side thinks or speaks. */
+/** What happens in a talk: the person is awaited or heard, or the other side thinks, speaks, or works on something while it listens. */
 export type TalkState =
-	"starting" | "listening" | "hearing" | "thinking" | "speaking" | "muted";
+	| "starting"
+	| "listening"
+	| "hearing"
+	| "thinking"
+	| "speaking"
+	| "working"
+	| "muted";
 
 export const TALK_WORDS: Record<TalkState, string> = {
 	starting: "Starting",
@@ -8,6 +14,7 @@ export const TALK_WORDS: Record<TalkState, string> = {
 	hearing: "Listening",
 	thinking: "Thinking",
 	speaking: "Talking",
+	working: "Working",
 	muted: "Muted",
 };
 

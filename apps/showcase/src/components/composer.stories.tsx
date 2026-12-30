@@ -6,6 +6,7 @@ import {
 } from "@slotform/react-ui/components/composer";
 import type { FileItem } from "@slotform/react-ui/components/files";
 import { Group } from "@slotform/react-ui/components/row";
+import { RunningStrip } from "@slotform/react-ui/components/running";
 import { useState } from "react";
 import { refuse, Sheet, wait } from "./sheet.tsx";
 
@@ -92,6 +93,7 @@ const STATES = [
 	["hearing", "The person speaks"],
 	["thinking", "The answer is being made"],
 	["speaking", "The answer is spoken"],
+	["working", "Something is worked on while it listens"],
 	["muted", "The microphone is off"],
 ] as const;
 
@@ -107,6 +109,23 @@ export const Talking = () => (
 		))}
 		<Group title="Spoken while the microphone is off">
 			<Written {...VOICE} talk={{ ...TALKS, state: "speaking", muted: true }} />
+		</Group>
+		<Group title="The talk is on another device">
+			<Written
+				dictation={DICTATES}
+				strips={
+					<RunningStrip
+						running={{
+							icon: "Speaker",
+							name: "Kitchen",
+							title: "Listening in the kitchen",
+						}}
+						state="Listening"
+						end={{ label: "End", onAct: TALKS.onEnd }}
+						here={{ label: "Talk here", onAct: TALKS.onStart }}
+					/>
+				}
+			/>
 		</Group>
 		<Group title="Written during a talk">
 			<Written

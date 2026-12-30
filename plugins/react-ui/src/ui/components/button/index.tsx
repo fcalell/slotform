@@ -13,17 +13,19 @@ const LOOKS = {
 	primary: "bg-act text-on-act not-aria-disabled:hover:opacity-90",
 	secondary: "bg-surface text-ink not-aria-disabled:hover:bg-pressed",
 	pressed: "bg-pressed text-ink",
+	raised: "bg-page text-ink not-aria-disabled:hover:bg-pressed",
 };
 
 const SIZES = {
 	row: "relative reach h-9 text-small",
+	strip: "relative reach h-10 text-small",
 	small: "h-11 text-small",
 	medium: "h-11 text-body",
 	large: "h-12 text-body",
 };
 
 export type ButtonProps = Pressed & {
-	/** `large` stands at the foot of a pane, `small` beside others of its kind, and `row` at the end of a row. */
+	/** `large` stands at the foot of a pane, `small` beside others of its kind, `row` at the end of a row, and `strip` on the grey of a message field. */
 	size?: keyof typeof SIZES;
 	/** It is on. */
 	pressed?: boolean;
@@ -48,7 +50,9 @@ export function Button({
 		? "primary"
 		: pressed || size === "row"
 			? "pressed"
-			: "secondary";
+			: size === "strip"
+				? "raised"
+				: "secondary";
 	return (
 		<Press
 			act={act}

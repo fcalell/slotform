@@ -21,7 +21,8 @@ import { useChoices } from "../../lib/saved.ts";
 import { ButtonIcon } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Notices } from "../notices/index.tsx";
-import { PlaceDock, PlacesMenu } from "../pane/index.tsx";
+import { PlaceDock, PlaceRunning, PlacesMenu } from "../pane/index.tsx";
+import { type Running, RunningMark } from "../running/index.tsx";
 import { Stone } from "../stone/index.tsx";
 
 /** Whether the app draws the top of its own window, with the system's buttons over it. */
@@ -93,6 +94,8 @@ export interface Place {
 	href: string;
 	/** How many things wait for the person there. */
 	waiting?: number;
+	/** What runs elsewhere and is opened from this place. */
+	running?: Running;
 }
 
 /** Places under one title that folds. The menu remembers on the device which ones are folded, and opens the one that holds the place on screen. */
@@ -137,7 +140,7 @@ function Waiting({ count }: { count: number }) {
 }
 
 function PlaceLine({
-	place: { label, icon, href, waiting = 0 },
+	place: { label, icon, href, waiting = 0, running },
 	current,
 	bare,
 }: {
@@ -154,6 +157,11 @@ function PlaceLine({
 			>
 				{!bare && <Icon name={icon} />}
 				<span className="min-w-0 flex-1 truncate">{label}</span>
+				{running && (
+					<span className="flex min-w-0 max-w-25">
+						<RunningMark running={running} />
+					</span>
+				)}
 				<Waiting count={waiting} />
 			</a>
 		</Follow>
@@ -289,6 +297,10 @@ export function Shell({ children, ...navigation }: ShellProps) {
 	const route = useRoute();
 	const [openAt, setOpenAt] = useState<string>();
 	const open = openAt === route;
+	const { places, groups = [], at } = navigation;
+	const holder = [...places, ...groups.flatMap(({ places }) => places)].find(
+		({ running }) => running,
+	);
 	const close = () => setOpenAt(undefined);
 	if (openAt !== undefined && !open) close();
 	const desktop = useCallback((nav: HTMLDivElement | null) => {
@@ -309,7 +321,18 @@ export function Shell({ children, ...navigation }: ShellProps) {
 					>
 						<Navigation {...navigation} />
 					</div>
-					<PlaceDock value={navigation.dock}>{children}</PlaceDock>
+					<PlaceRunning
+						value={
+							holder?.running && {
+								running: holder.running,
+								href: holder.href,
+								label: holder.label,
+								current: holder.key === at,
+							}
+						}
+					>
+						<PlaceDock value={navigation.dock}>{children}</PlaceDock>
+					</PlaceRunning>
 				</div>
 				{open && <Drawer {...navigation} onClose={close} />}
 			</PlacesMenu>

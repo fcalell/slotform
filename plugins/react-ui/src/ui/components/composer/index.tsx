@@ -81,7 +81,8 @@ export interface Talk {
 	/** The microphone is off. The other side can still speak. */
 	muted?: boolean;
 	onStart: () => unknown;
-	onMute: () => void;
+	/** Without it the microphone cannot be turned off here, such as in a talk that another program of this device hears. */
+	onMute?: () => void;
 	onEnd: () => unknown;
 }
 
@@ -350,12 +351,14 @@ export function Composer({
 						) : (
 							<>
 								<Sound state={talking} />
-								<ButtonIcon
-									icon={talk.muted ? "MicOff" : "Mic"}
-									label={talk.muted ? "Unmute" : "Mute"}
-									place="field"
-									onAct={talk.onMute}
-								/>
+								{talk.onMute && (
+									<ButtonIcon
+										icon={talk.muted ? "MicOff" : "Mic"}
+										label={talk.muted ? "Unmute" : "Mute"}
+										place="field"
+										onAct={talk.onMute}
+									/>
+								)}
 							</>
 						)}
 						<Button label="End" primary narrow urgent onAct={talk.onEnd} />

@@ -5,6 +5,7 @@ import {
 } from "@slotform/react-ui/components/button";
 import { Pane } from "@slotform/react-ui/components/pane";
 import { Group, Row } from "@slotform/react-ui/components/row";
+import type { Running } from "@slotform/react-ui/components/running";
 import { Panes, Shell } from "@slotform/react-ui/components/shell";
 import { Tag } from "@slotform/react-ui/components/tag";
 import { toast } from "@slotform/react-ui/lib/toast";
@@ -23,10 +24,12 @@ const LINES = Array.from({ length: 24 }, (_, index) => `Line ${index + 1}`);
 function Frame({
 	at = "home",
 	dock,
+	running,
 	children,
 }: {
 	at?: string;
 	dock?: ReactNode;
+	running?: Running;
 	children?: ReactNode;
 }) {
 	const [front, setFront] = useState<"left" | "right">("left");
@@ -35,7 +38,13 @@ function Frame({
 			brand={<span className="font-semibold text-lead">Showcase</span>}
 			places={[
 				{ key: "home", label: "Home", icon: "House", href: "/", waiting: 5 },
-				{ key: "chat", label: "Chat", icon: "MessageCircle", href: "/chat" },
+				{
+					key: "chat",
+					label: "Chat",
+					icon: "MessageCircle",
+					href: "/chat",
+					running,
+				},
 			]}
 			groups={[
 				{
@@ -178,6 +187,16 @@ function Frame({
 export const Usual = () => <Frame />;
 
 export const InALevel = () => <Frame at="memory" />;
+
+export const RunningElsewhere = () => (
+	<Frame
+		running={{
+			icon: "Smartphone",
+			name: "Phone",
+			title: "Listening on Phone",
+		}}
+	/>
+);
 
 export const WithDock = () => (
 	<Frame
