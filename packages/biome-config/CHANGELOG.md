@@ -1,5 +1,11 @@
 # @slotform/biome-config
 
+## 0.4.0
+
+### Minor Changes
+
+- 15a3916: The shared Biome config refuses `flushSync`.
+
 ## 0.3.0
 
 No changes in this release.
