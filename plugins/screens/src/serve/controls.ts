@@ -69,7 +69,7 @@ export function fixtureControls<W extends ServeWorker>(
 		...worker,
 		async fetch(request: Request, env: never, ctx: never) {
 			const url = new URL(request.url);
-			if (url.pathname.startsWith(`${FIXTURE_PREFIX}/`))
+			if (`${url.pathname}/`.startsWith(`${FIXTURE_PREFIX}/`))
 				return control(request, url, env, ctx);
 			for (const [match, ms] of delays)
 				if (matcher(match).test(url.pathname))

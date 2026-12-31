@@ -474,6 +474,11 @@ export const screens = plugin("screens", {
 					description:
 						"With --watch, a server already running, as its URL: Vite passes the worker's paths to it, and no server is started or seeded",
 				},
+				script: {
+					type: "string" as const,
+					description:
+						"The path of a script that the served page runs before the app, such as a stand-in for what a desktop app gives its page",
+				},
 			},
 			handler: async (ctx, flags) => {
 				await ctx.generate();

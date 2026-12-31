@@ -4,6 +4,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -57,6 +58,7 @@ function buildClient(
 	serve: ServeRun,
 	vite: string,
 	env: NodeJS.ProcessEnv,
+	script: string | null,
 ): void {
 	const built = spawnSync(
 		process.execPath,
@@ -75,6 +77,15 @@ function buildClient(
 		throw new Error(
 			`the web client did not build:\n${(built.stderr || built.stdout).trim()}`,
 		);
+	if (script === null) return;
+	const page = join(serve.client as string, "index.html");
+	writeFileSync(
+		page,
+		readFileSync(page, "utf8").replace(
+			"<head>",
+			() => `<head><script src=${JSON.stringify(script)}></script>`,
+		),
+	);
 }
 
 async function watchClient(
@@ -83,10 +94,15 @@ async function watchClient(
 	port: number,
 	target: string,
 	env: NodeJS.ProcessEnv,
+	script: string | null,
 ): Promise<() => Promise<void>> {
 	const config = join(GENERATED_DIR, `serve-${port}.vite.config.mjs`);
 	const file = join(serve.cwd, config);
 	const listen = { port, strictPort: true, host: "127.0.0.1" };
+	const first =
+		script === null
+			? []
+			: [{ tag: "script", attrs: { src: script }, injectTo: "head-prepend" }];
 	writeFileSync(
 		file,
 		[
@@ -95,7 +111,8 @@ async function watchClient(
 			`const target = ${JSON.stringify(target)};`,
 			`const paths = [...Object.entries(base.server?.proxy ?? {}), [${JSON.stringify(FIXTURE_PREFIX)}, {}]];`,
 			"const proxy = Object.fromEntries(paths.map(([path, entry]) => [path, { ...entry, target }]));",
-			`export default mergeConfig(base, { server: { ...${JSON.stringify(listen)}, proxy } });`,
+			`const first = { name: "slotform:serve-script", transformIndexHtml: () => ${JSON.stringify(first)} };`,
+			`export default mergeConfig(base, { plugins: [first], server: { ...${JSON.stringify(listen)}, proxy } });`,
 			"",
 		].join("\n"),
 	);
@@ -118,6 +135,9 @@ async function watchClient(
 	}
 }
 
+const scriptOf = ({ script }: ServeInputs["flags"]): string | null =>
+	typeof script === "string" ? script : null;
+
 async function startSeeded(
 	run: ServeRun,
 	inputs: ServeInputs,
@@ -126,7 +146,7 @@ async function startSeeded(
 ): Promise<() => Promise<void>> {
 	completedGeneration(run.cwd);
 	const { flags, steps, envs, targets } = inputs;
-	if (build) buildClient(run, build, inputs.env);
+	if (build) buildClient(run, build, inputs.env, scriptOf(flags));
 	for (const env of envs) Object.assign(run.env, env({ url: run.url }));
 	for (const step of steps) {
 		const left = await step.run(run);
@@ -253,6 +273,7 @@ export async function serve(inputs: ServeInputs): Promise<void> {
 					open,
 					server ?? `http://127.0.0.1:${port}`,
 					inputs.env,
+					scriptOf(flags),
 				),
 			);
 		if (!server) await seed(run, rpc);
