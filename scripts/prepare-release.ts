@@ -1,15 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { publicPackages } from "./public-packages.ts";
-
-export const proofOptions = {
-	out: { type: "string" },
-	only: { type: "string" },
-	keep: { type: "boolean", default: false },
-	"no-build": { type: "boolean", default: false },
-	"skip-postgres": { type: "boolean", default: false },
-} as const;
+import {
+	packPackages,
+	publicFilters,
+	publicPackages,
+} from "./public-packages.ts";
 
 const ALLOWED_VERSION_CHANGES = [
 	/^(packages|plugins)\/[^/]+\/(package\.json|CHANGELOG\.md)$/,
@@ -25,7 +21,7 @@ export function version(root: string): string {
 	return only;
 }
 
-export function prepareRelease(root: string, beforeVersion?: () => void) {
+export function prepareRelease(root: string) {
 	const options = { cwd: root, stdio: "inherit" } as const;
 	execFileSync("pnpm", ["install", "--frozen-lockfile"], options);
 	const status = () =>
@@ -40,7 +36,6 @@ export function prepareRelease(root: string, beforeVersion?: () => void) {
 	);
 	if (!pending) return { at: current, pending };
 
-	beforeVersion?.();
 	execFileSync("pnpm", ["changeset", "version"], options);
 	const changed = status()
 		.split("\0")
@@ -64,7 +59,7 @@ export function prepareRelease(root: string, beforeVersion?: () => void) {
 	return { at, pending };
 }
 
-export function proveRelease(root: string, at: string, args: string[]): void {
+export function proveRelease(root: string, at: string, out: string): void {
 	const options = { cwd: root, stdio: "inherit" } as const;
 	const tree = () =>
 		execFileSync("git", ["write-tree"], { cwd: root, encoding: "utf8" });
@@ -72,9 +67,17 @@ export function proveRelease(root: string, at: string, args: string[]): void {
 	console.log(`Proving v${at}`);
 	execFileSync("pnpm", ["turbo", "run", "build"], options);
 	execFileSync("pnpm", ["check"], options);
+	packPackages(root, at, out);
+	console.log("Checking npm publication (dry run)");
 	execFileSync(
-		process.execPath,
-		["scripts/prove.ts", "--candidate", at, ...args],
+		"pnpm",
+		[
+			"-r",
+			...publicFilters(publicPackages(root)),
+			"publish",
+			"--dry-run",
+			"--no-git-checks",
+		],
 		options,
 	);
 	const dirty = execFileSync(
@@ -86,9 +89,5 @@ export function proveRelease(root: string, at: string, args: string[]): void {
 		throw new Error(
 			`the proof changed files: the revision is not what was proven\n${dirty}`,
 		);
-	console.log(
-		args.includes("--skip-postgres")
-			? "Release check passed without PostgreSQL coverage."
-			: "Release check passed.",
-	);
+	console.log(`Release check passed. Tarballs: ${join(out, "tarballs")}`);
 }

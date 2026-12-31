@@ -2,7 +2,7 @@
 
 ## Before release
 
-- **Package verification.** Run the full release rehearsal on a clean revision. Verify a fresh Worker deployment and an upgrade with a remote D1 binding. Local and targeted checks cannot establish those paths.
+- **Deployment verification.** Verify a fresh Worker deployment and an upgrade with a remote D1 binding. Local checks cannot establish those paths.
 - **Interaction under load.** Verify that a failed save cannot overwrite a newer choice, old search results stay out of a new search and repeated attachment requests do not duplicate work. Which failures appear only with a real service?
 - **Device coverage.** Compare generated Expo clients, linked projects and packaged installs. Check touch targets, scrolling, pen input, autofill, keyboard undo, input methods and screen readers on real devices. Where does behavior differ?
 

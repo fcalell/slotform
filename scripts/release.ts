@@ -1,17 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-	copyFileSync,
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prepareRelease, proveRelease } from "./prepare-release.ts";
-import { publicPackages, ROOT } from "./public-packages.ts";
+import { publicPackages, ROOT, tarballName } from "./public-packages.ts";
 
 interface Artifact {
 	name: string;
@@ -33,19 +25,8 @@ type RegistryState =
 const RELEASE_DIR = join(ROOT, ".release");
 const RECORD = join(RELEASE_DIR, "record.json");
 
-let unversion: string | undefined;
-
 function stop(message: string): never {
 	console.error(`\nrelease: ${message}`);
-	if (unversion !== undefined) {
-		const back = unversion;
-		unversion = undefined;
-		spawnSync("git", ["reset", "-q", "--hard", back], { cwd: ROOT });
-		spawnSync("git", ["clean", "-fdq"], { cwd: ROOT });
-		console.error(
-			`release: the version commit is undone; HEAD is ${back} again`,
-		);
-	}
 	process.exit(1);
 }
 
@@ -166,9 +147,8 @@ function publishOrder(names: readonly string[]): string[] {
 function prove(at: string, revision: string): ReleaseRecord {
 	step("Prove");
 	rmSync(RELEASE_DIR, { recursive: true, force: true });
-	const check = join(RELEASE_DIR, "check");
 	try {
-		proveRelease(ROOT, at, ["--out", check]);
+		proveRelease(ROOT, at, RELEASE_DIR);
 	} catch (error) {
 		stop(String(error));
 	}
@@ -177,12 +157,8 @@ function prove(at: string, revision: string): ReleaseRecord {
 			"the proof changed tracked files: the revision is not what was proven",
 		);
 	const tarballs = join(RELEASE_DIR, "tarballs");
-	mkdirSync(tarballs, { recursive: true });
-	const packed = readdirSync(join(check, "tarballs"));
 	const artifacts = publicPackages().map(({ name }) => {
-		const file = `${name.replace("@", "").replace("/", "-")}-${at}.tgz`;
-		if (!packed.includes(file)) stop(`the proof packed no ${file}`);
-		copyFileSync(join(check, "tarballs", file), join(tarballs, file));
+		const file = tarballName(name, at);
 		return { name, file, integrity: integrityOf(join(tarballs, file)) };
 	});
 	const record: ReleaseRecord = { version: at, revision, artifacts };
@@ -250,9 +226,7 @@ if (record !== undefined) {
 	step("Prepare");
 	let at: string;
 	try {
-		const candidate = prepareRelease(ROOT, () => {
-			unversion = head;
-		});
+		const candidate = prepareRelease(ROOT);
 		at = candidate.at;
 		if (candidate.pending)
 			run("git", ["commit", "-m", `chore: release v${at}`]);
@@ -279,7 +253,6 @@ if (record !== undefined) {
 		);
 	}
 	record = prove(at, required("git", ["rev-parse", "HEAD"]));
-	unversion = undefined;
 }
 
 const tag = `v${record.version}`;

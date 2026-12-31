@@ -8,7 +8,7 @@ A plugin publishes typed slots. Other plugins contribute values or derive new on
 
 A plugin owns its implementation libraries. Peers are runtimes or contracts shared with the app. Setup reads manifests before importing plugins and resolves missing required peers in a temporary project. Optional integrations use type-only imports and contribute nothing if the receiving plugin is absent.
 
-A duplicate plugin installation can split a slot from its contributors. A linked checkout can also hide files missing from a tarball. These are different failures, which is why the release check exercises both.
+A duplicate plugin installation can split a slot from its contributors. A linked checkout can also hide files missing from a tarball. The [optional integration checks](../.changeset/README.md#optional-integration-checks) compare linked and packaged installs to catch both failures.
 
 ## Generated and owned files
 

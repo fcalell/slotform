@@ -4,8 +4,12 @@ Run `pnpm changeset` for a user-facing change. Select the affected packages and 
 
 ## Release checks
 
-`pnpm release:check` rehearses a committed revision in a disposable clone. It builds and checks the candidate, then installs its tarballs in example projects. It never publishes.
+From a clean checkout, run `pnpm release:check` to rehearse the release in a disposable clone. It applies pending changesets, builds and checks the workspace, inspects the public tarballs and runs a publish dry run. It never publishes.
 
-The full check needs Chrome or Chromium on `PATH` or in `CHROME_PATH`, and a `SLOTFORM_RELEASE_POSTGRES` URL for a role with `CREATEDB`. A run with `--skip-postgres`, `--only` or `--no-build` is not a full rehearsal.
+**Only the owner runs `pnpm release`.** Sign in with `npm login` and start on a clean, up-to-date `master`. The command commits the version changes, runs the same package checks, publishes the inspected tarballs, verifies them on npm and pushes the commit and tag. Follow the [registry check](../README.md#after-publishing) after publication.
 
-**Only the owner runs `pnpm release`.** It publishes to npm, tags the release and pushes. Follow the [registry check](../README.md#after-publishing) after publication.
+The release command never rolls back a version commit. If publication has started, keep `.release/` and rerun `pnpm release` from the same commit after resolving the error. It checks which tarballs npm already has before publishing any missing ones.
+
+## Optional integration checks
+
+Neither release command runs example apps. To compare packed and linked installs separately, run `node scripts/prove.ts`. The full suite needs Chrome or Chromium on `PATH` or in `CHROME_PATH`, and a `SLOTFORM_RELEASE_POSTGRES` URL for a role with `CREATEDB`. Use `--only static` to check just the static site or `--skip-postgres` to omit the PostgreSQL app.
