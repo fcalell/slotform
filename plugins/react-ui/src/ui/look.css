@@ -55,14 +55,6 @@
 		color-scheme: dark;
 	}
 
-	:root,
-	.light,
-	.dark {
-		--lean: clamp(-1, calc(cos((var(--accent) - 84) * 1deg) / 0.743), 1);
-		--grey-a: calc(-0.1045 * var(--lean));
-		--grey-b: calc(-0.9945 * var(--lean));
-	}
-
 	:root:has([data-look="tv"]) {
 		--tv-rem: calc(100vw / 60);
 		font-size: var(--tv-rem);
@@ -84,25 +76,15 @@
 	:root,
 	.light,
 	.dark {
-		--ground: oklab(
-			0.945 calc(0.003 * var(--grey-a)) calc(0.003 * var(--grey-b))
-		);
-		--page: oklab(
-			0.995 calc(0.001 * var(--grey-a)) calc(0.001 * var(--grey-b))
-		);
-		--surface: oklab(
-			0.96 calc(0.003 * var(--grey-a)) calc(0.003 * var(--grey-b))
-		);
-		--pressed: oklab(
-			0.925 calc(0.004 * var(--grey-a)) calc(0.004 * var(--grey-b))
-		);
-		--ink: oklab(0.22 calc(0.008 * var(--grey-a)) calc(0.008 * var(--grey-b)));
-		--ink-2: oklab(0.42 calc(0.01 * var(--grey-a)) calc(0.01 * var(--grey-b)));
-		--ink-3: oklab(0.505 calc(0.01 * var(--grey-a)) calc(0.01 * var(--grey-b)));
-		--act: oklab(0.24 calc(0.008 * var(--grey-a)) calc(0.008 * var(--grey-b)));
-		--on-act: oklab(
-			0.985 calc(0.002 * var(--grey-a)) calc(0.002 * var(--grey-b))
-		);
+		--ground: oklch(0.945 0 0);
+		--page: oklch(0.995 0 0);
+		--surface: oklch(0.96 0 0);
+		--pressed: oklch(0.925 0 0);
+		--ink: oklch(0.22 0 0);
+		--ink-2: oklch(0.42 0 0);
+		--ink-3: oklch(0.505 0 0);
+		--act: oklch(0.24 0 0);
+		--on-act: oklch(0.985 0 0);
 		--done: oklch(0.52 0.12 155);
 		--done-ink: oklch(0.45 0.1 155);
 		--live: oklch(0.56 0.16 255);
@@ -111,35 +93,22 @@
 		--added: oklch(0.945 0.045 155);
 		--removed: oklch(0.945 0.03 18);
 		--overlay:
-			0 8px 28px oklch(0.2 0.01 264 / 0.16),
-			0 1px 3px oklch(0.2 0.01 264 / 0.12);
-		--bar: oklch(0.59 0.012 var(--accent));
+			0 8px 28px oklch(0.2 0 0 / 0.16), 0 1px 3px oklch(0.2 0 0 / 0.12);
+		--bar: oklch(0.59 0 0);
 		--stone: oklch(0.61 0.18 var(--accent));
 		--stone-ink: oklch(0.465 0.14 var(--accent));
 	}
 
 	.dark {
-		--ground: oklab(
-			0.165 calc(0.005 * var(--grey-a)) calc(0.005 * var(--grey-b))
-		);
-		--page: oklab(
-			0.205 calc(0.006 * var(--grey-a)) calc(0.006 * var(--grey-b))
-		);
-		--surface: oklab(
-			0.25 calc(0.007 * var(--grey-a)) calc(0.007 * var(--grey-b))
-		);
-		--pressed: oklab(
-			0.3 calc(0.008 * var(--grey-a)) calc(0.008 * var(--grey-b))
-		);
-		--ink: oklab(0.955 calc(0.003 * var(--grey-a)) calc(0.003 * var(--grey-b)));
-		--ink-2: oklab(
-			0.78 calc(0.008 * var(--grey-a)) calc(0.008 * var(--grey-b))
-		);
-		--ink-3: oklab(0.68 calc(0.01 * var(--grey-a)) calc(0.01 * var(--grey-b)));
-		--act: oklab(0.94 calc(0.003 * var(--grey-a)) calc(0.003 * var(--grey-b)));
-		--on-act: oklab(
-			0.2 calc(0.006 * var(--grey-a)) calc(0.006 * var(--grey-b))
-		);
+		--ground: oklch(0.165 0 0);
+		--page: oklch(0.205 0 0);
+		--surface: oklch(0.25 0 0);
+		--pressed: oklch(0.3 0 0);
+		--ink: oklch(0.955 0 0);
+		--ink-2: oklch(0.78 0 0);
+		--ink-3: oklch(0.68 0 0);
+		--act: oklch(0.94 0 0);
+		--on-act: oklch(0.2 0 0);
 		--done: oklch(0.76 0.13 155);
 		--done-ink: oklch(0.8 0.12 155);
 		--live: oklch(0.72 0.14 255);
@@ -148,7 +117,7 @@
 		--added: oklch(0.3 0.05 155);
 		--removed: oklch(0.3 0.06 18);
 		--overlay: 0 8px 28px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.08);
-		--bar: oklch(0.585 0.01 var(--accent));
+		--bar: oklch(0.585 0 0);
 		--stone: oklch(0.72 0.16 var(--accent));
 		--stone-ink: oklch(0.8 0.12 var(--accent));
 	}
