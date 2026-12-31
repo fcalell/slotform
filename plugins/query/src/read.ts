@@ -26,6 +26,7 @@ import type {
 import {
 	hashKey,
 	InfiniteQueryObserver,
+	isCancelledError,
 	onlineManager,
 	skipToken,
 } from "@tanstack/react-query";
@@ -242,6 +243,21 @@ type PagesOptionsOf = UseInfiniteQueryOptions<
 /** A read's options as `read()` made them: a query's, which a pages read's are too by key and function. */
 export function queryOptionsOf(read: Query<unknown>): QueryOptionsOf {
 	return read.options as QueryOptionsOf;
+}
+
+/** Asks a read now, whatever the cache holds, and asks it again where the cache dropped it on the way, as it does when the reader's rights change. */
+export async function askNow<T>(
+	client: QueryClient,
+	read: Query<T>,
+): Promise<T> {
+	const options = { ...queryOptionsOf(read), staleTime: 0 };
+	for (;;) {
+		try {
+			return (await client.fetchQuery(options)) as T;
+		} catch (error) {
+			if (!isCancelledError(error) || !error.silent) throw error;
+		}
+	}
 }
 
 /** A pages read's options as `read()` made them, infinite-query options. */

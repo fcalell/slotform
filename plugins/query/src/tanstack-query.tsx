@@ -30,6 +30,7 @@ import {
 } from "@slotform/query/installations";
 import { listenQueries } from "@slotform/query/listen";
 import {
+	askNow,
 	ensurePages,
 	extendWindow,
 	fetchNext,
@@ -356,11 +357,7 @@ function readPort(client: QueryClient, installations: Installations): ReadPort {
 		check: (error) =>
 			installations.of(attemptOf(error)?.to.installation).commands.check(error),
 		outcome,
-		ask: <T,>(read: Query<T>) =>
-			client.fetchQuery({
-				...queryOptionsOf(read),
-				staleTime: 0,
-			}) as Promise<T>,
+		ask: (read) => askNow(client, read),
 		useReads(observed, combine) {
 			return useAnswers(client, observed, combine);
 		},

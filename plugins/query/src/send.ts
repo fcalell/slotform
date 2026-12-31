@@ -34,7 +34,7 @@ import {
 import { countSend, guardReach, heldBy, mayHaveApplied } from "./acts.ts";
 import { type Callers, provesLeft } from "./caller.ts";
 import { createWriteQueue } from "./queue.ts";
-import { isStreamQuery, queryOptionsOf } from "./read.ts";
+import { askNow, isStreamQuery } from "./read.ts";
 
 /** What `api.x.mutation()` carries: the call and whose operation it is. */
 export interface CommandOptions extends Binding {
@@ -223,10 +223,7 @@ export function createCommands(
 				async (one): Promise<ReadAnswer> => ({
 					...SETTLED,
 					status: "success",
-					data: await client.fetchQuery({
-						...queryOptionsOf(one),
-						staleTime: 0,
-					}),
+					data: await askNow(client, one),
 				}),
 			),
 		);
