@@ -322,12 +322,10 @@ function Head({
 				)}
 				{search && (
 					<div
-						className={`relative flex items-center gap-1 text-ink-2 ${title === undefined ? "" : "mt-4"} ${wide ? "@min-[760px]/head:max-w-110" : ""}`}
+						className={`relative -mx-3 flex items-center gap-1 text-ink-2 ${title === undefined ? "" : "mt-4"} ${wide ? "@min-[760px]/head:max-w-110" : ""}`}
 					>
 						<div className="min-w-0 flex-1">{search}</div>
-						{filter && (
-							<span className="-mr-3 @min-[900px]/app:-mr-2">{filter}</span>
-						)}
+						{filter}
 					</div>
 				)}
 				{tools}

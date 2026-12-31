@@ -468,7 +468,7 @@ export function Note({
 	return (
 		<div ref={ref} className="flex gap-3 text-body text-ink-2">
 			<Slot>{leadingOf(icon)}</Slot>
-			<div className="min-w-0 flex-1 text-pretty">
+			<div className="wrap-anywhere min-w-0 flex-1 text-pretty">
 				{title && <p className="font-semibold text-ink">{title}</p>}
 				{children}
 				{acts && (
