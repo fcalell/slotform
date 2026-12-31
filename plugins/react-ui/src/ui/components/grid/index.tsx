@@ -53,7 +53,7 @@ export function GridColumnPicker<Item>({ grid }: { grid: GridState<Item> }) {
 				align="end"
 				sideOffset={4}
 				aria-label="Columns"
-				className="enter z-20 grid w-60 rounded-2xl bg-page px-4.5 py-1.5 shadow-(--overlay)"
+				className="enter z-20 grid max-h-(--available-height) w-60 overflow-y-auto rounded-2xl bg-page px-4.5 py-1.5 shadow-(--overlay)"
 			>
 				<Parent value={panel}>
 					{grid.columns.slice(1).map(({ key, name }) => (

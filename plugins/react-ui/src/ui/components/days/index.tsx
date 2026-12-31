@@ -209,7 +209,7 @@ export function DayPick({
 			opens="end"
 		>
 			{(close) => (
-				<span className="block p-4">
+				<span className="block min-h-0 overflow-y-auto p-4">
 					<Days
 						value={value}
 						today={today}

@@ -214,7 +214,7 @@ export function Writer({
 			<TriggerMenuContent
 				ref={ref}
 				sideOffset={4}
-				className="enter z-30 max-h-80 w-88 max-w-(--available-width) overflow-y-auto rounded-2xl bg-page p-1.5 shadow-(--overlay)"
+				className="enter z-30 max-h-[min(20rem,var(--available-height))] w-88 max-w-(--available-width) overflow-y-auto rounded-2xl bg-page p-1.5 shadow-(--overlay)"
 			>
 				<TriggerMenuList aria-label={names.label}>
 					{({ query }) => {

@@ -39,7 +39,7 @@ export function Drop({
 				aria-label={label}
 				align={opens === "end" ? "end" : "start"}
 				sideOffset={4}
-				className={`enter z-30 overflow-hidden rounded-2xl bg-page shadow-(--overlay) outline-none ${opens === "switcher" ? "w-72" : WIDTHS[opens]}`}
+				className={`enter z-30 flex max-h-(--available-height) flex-col overflow-hidden rounded-2xl bg-page shadow-(--overlay) outline-none ${opens === "switcher" ? "w-72" : WIDTHS[opens]}`}
 			>
 				<Parent value={panel}>{children(close)}</Parent>
 			</PopoverContent>

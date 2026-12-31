@@ -26,9 +26,12 @@ export function Group({
 	title,
 	note,
 	action,
+	lead,
 	children,
 }: {
 	title?: string;
+	/** One or two sentences about the whole group, before its first row. A sentence about one row is the `line` of that row. */
+	lead?: string;
 	/** A few words at the end of the title's line. */
 	note?: string;
 	/** A text button at the end of the title's line. */
@@ -45,6 +48,11 @@ export function Group({
 						<span className="-my-3 flex @min-[900px]/app:-my-2">{action}</span>
 					)}
 				</div>
+			)}
+			{lead && (
+				<p className="mb-1 max-w-[62ch] text-pretty text-ink-2 text-small">
+					{lead}
+				</p>
 			)}
 			{children}
 		</section>
@@ -471,11 +479,6 @@ export function Note({
 			</div>
 		</div>
 	);
-}
-
-/** One sentence under a group. */
-export function Under({ children }: { children: ReactNode }) {
-	return <p className="py-2 text-pretty text-ink-2 text-small">{children}</p>;
 }
 
 /** What a list says in place of its rows. */

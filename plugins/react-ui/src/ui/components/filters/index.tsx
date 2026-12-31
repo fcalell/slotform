@@ -55,7 +55,7 @@ export function Filters({
 				align="end"
 				sideOffset={0}
 				aria-label="Filters"
-				className="enter z-20 grid w-(--anchor-width) max-w-104 gap-4 rounded-2xl bg-page p-4 shadow-(--overlay)"
+				className="enter z-20 grid max-h-(--available-height) w-(--anchor-width) max-w-104 gap-4 overflow-y-auto rounded-2xl bg-page p-4 shadow-(--overlay)"
 			>
 				<Parent value={panel}>
 					<Form>

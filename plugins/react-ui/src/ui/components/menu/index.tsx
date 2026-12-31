@@ -81,7 +81,7 @@ export function Menu({ label, items, opens = "down", edge }: MenuProps) {
 					sideOffset={4}
 					collisionPadding={8}
 					aria-label={label}
-					className="enter z-40 w-72 rounded-2xl bg-page p-1.5 shadow-(--overlay) outline-none"
+					className="enter z-40 max-h-(--available-height) w-72 overflow-y-auto rounded-2xl bg-page p-1.5 shadow-(--overlay) outline-none"
 				>
 					<Parent value={panel}>
 						{items.map((item) => {

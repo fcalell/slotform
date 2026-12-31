@@ -68,7 +68,7 @@ export function Switcher({
 						close();
 					}}
 				>
-					<div className="max-h-80 overflow-y-auto p-1.5">
+					<div className="max-h-80 min-h-0 overflow-y-auto p-1.5">
 						<OptionList
 							label={label}
 							groups={[{ options: rows }]}

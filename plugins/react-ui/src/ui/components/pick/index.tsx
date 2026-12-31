@@ -126,16 +126,16 @@ function Panel({
 			query={text}
 			onPick={pick}
 		>
-			<div ref={ref}>
+			<div ref={ref} className="flex min-h-0 flex-col">
 				{note && (
-					<p className="text-pretty px-4.5 pt-3 pb-1.5 text-ink-2 text-small">
+					<p className="shrink-0 text-pretty px-4.5 pt-3 pb-1.5 text-ink-2 text-small">
 						{note}
 					</p>
 				)}
 				{searches ? (
 					<label
 						htmlFor={searchId}
-						className="flex h-12 items-center gap-3 border-surface border-b-2 px-4.5 @min-[900px]/app:h-11"
+						className="flex h-12 shrink-0 items-center gap-3 border-surface border-b-2 px-4.5 @min-[900px]/app:h-11"
 					>
 						<span className="text-ink-2">
 							<Icon name="Search" />
@@ -153,7 +153,7 @@ function Panel({
 						/>
 					</label>
 				) : null}
-				<div className="max-h-80 overflow-y-auto p-1.5">
+				<div className="max-h-80 min-h-0 overflow-y-auto p-1.5">
 					<OptionList
 						label={label}
 						groups={found}
@@ -167,7 +167,7 @@ function Panel({
 					)}
 				</div>
 				{make && (
-					<div className="border-surface border-t-2 p-1.5">
+					<div className="shrink-0 border-surface border-t-2 p-1.5">
 						<button
 							type="button"
 							onClick={() => {
@@ -499,7 +499,11 @@ function Sources({
 	if (current) return <SourceList list={current} onClose={close} />;
 	return (
 		<Rove.Root vertical>
-			<div role="menu" aria-label={label} className="p-1.5">
+			<div
+				role="menu"
+				aria-label={label}
+				className="min-h-0 overflow-y-auto p-1.5"
+			>
 				{sources.map(({ key, icon, title, line, onAct, list }) => (
 					<Rove.Item
 						key={key}

@@ -17,7 +17,6 @@ import {
 	Note,
 	RadioGroup,
 	Row,
-	Under,
 } from "@slotform/react-ui/components/row";
 import { Stone } from "@slotform/react-ui/components/stone";
 import { Tag } from "@slotform/react-ui/components/tag";
@@ -249,9 +248,8 @@ export const Failed = () => (
 
 export const Nothing = () => (
 	<Sheet>
-		<Group title="Notes">
+		<Group title="Notes" lead="What you write here is read by every agent.">
 			<Empty>No notes yet.</Empty>
-			<Under>What you write here is read by every agent.</Under>
 		</Group>
 		<Note
 			icon="CloudAlert"
