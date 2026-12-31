@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { ServeRun } from "../types.ts";
 
 const READY_MS = 120_000;
-const STOP_MS = 3000;
+const STOP_MS = 20_000;
 
 function listening(port: number): Promise<boolean> {
 	return new Promise((resolve) => {
@@ -64,10 +64,11 @@ export async function startServer(
 				process.kill(-pid, signal);
 			} catch {}
 		};
-		group("SIGTERM");
+		child.kill("SIGTERM");
 		const timer = setTimeout(() => group("SIGKILL"), STOP_MS);
 		await done;
 		clearTimeout(timer);
+		group("SIGTERM");
 	};
 
 	const deadline = Date.now() + READY_MS;
