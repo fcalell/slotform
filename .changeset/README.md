@@ -6,7 +6,7 @@ Run `pnpm changeset` for a user-facing change. Select the affected packages and 
 
 From a clean checkout, run `pnpm release:check` to rehearse the release in a disposable clone. It applies pending changesets, builds and checks the workspace, inspects the public tarballs and runs a publish dry run. It never publishes.
 
-**Only the owner runs `pnpm release`.** Sign in with `npm login` and start on a clean, up-to-date `master`. The command commits the version changes, runs the same package checks, publishes the inspected tarballs, verifies them on npm and pushes the commit and tag. Follow the [registry check](../README.md#after-publishing) after publication.
+**Only the owner runs `pnpm release`.** Sign in with `npm login` and start on a clean, up-to-date `master`. The command commits the version changes, runs the same package checks and publishes the inspected tarballs. Once npm accepts the uploads, it pushes the commit and tag. New versions can take time to appear on npm. Follow the [registry check](../README.md#after-publishing) after publication.
 
 The release command never rolls back a version commit. If publication has started, keep `.release/` and rerun `pnpm release` from the same commit after resolving the error. It checks which tarballs npm already has before publishing any missing ones.
 

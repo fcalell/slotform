@@ -192,6 +192,10 @@ if (output("git", ["branch", "--show-current"]) !== "master")
 	stop("not on master");
 if (required("git", ["status", "--porcelain"]) !== "")
 	stop("the tree is not clean");
+if (required("npm", ["config", "get", "dry-run"]) !== "false")
+	stop(
+		"npm must have dry-run disabled to publish. Use pnpm release:check for a rehearsal.",
+	);
 run("git", ["fetch", "origin", "master", "--tags"]);
 const head = required("git", ["rev-parse", "HEAD"]);
 const upstream = required("git", ["rev-parse", "origin/master"]);
@@ -281,19 +285,6 @@ if (missing.length > 0) {
 		]);
 	}
 }
-
-step("Verify");
-const after = await registryStates(names, record.version);
-const still = [
-	...unresolved(record, after),
-	...names
-		.filter((name) => after.get(name)?.kind !== "present")
-		.map((name) => `${name}: not on the registry after publishing`),
-];
-if (still.length > 0)
-	stop(
-		`${tag} is not complete on the registry; nothing is tagged:\n${still.map((line) => `  ${line}`).join("\n")}`,
-	);
 
 step("Record");
 const local = output("git", [
