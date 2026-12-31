@@ -1,0 +1,61 @@
+{
+	"name": "@slotform/docs",
+	"version": "0.3.0",
+	"description": "Publish Markdown and MDX with navigation and browser search in a static Slotform React app.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/fcalell/slotform.git",
+		"directory": "plugins/docs"
+	},
+	"homepage": "https://github.com/fcalell/slotform/tree/master/plugins/docs#readme",
+	"publishConfig": {
+		"access": "public"
+	},
+	"engines": {
+		"node": ">=24.14.0"
+	},
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"src",
+		"templates",
+		"guide",
+		"README.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"build": "node ../../scripts/build.ts",
+		"prepare": "node ../../scripts/prepare.ts",
+		"check-types": "tsc --noEmit --pretty",
+		"clear": "rm -rf dist node_modules .turbo"
+	},
+	"peerDependencies": {
+		"zod": "^4.6.7"
+	},
+	"dependencies": {
+		"@slotform/cli": "workspace:^",
+		"@slotform/react": "workspace:^",
+		"@slotform/vite": "workspace:^"
+	},
+	"devDependencies": {
+		"@slotform/typescript-config": "workspace:^",
+		"@types/mdx": "2.0.14",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"fumadocs-core": "17.0.8",
+		"fumadocs-mdx": "16.1.7",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.5",
+		"zod": "^4.6.7"
+	}
+}

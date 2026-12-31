@@ -16,6 +16,8 @@ Slotform stages generated files as a set and refuses to use an interrupted gener
 
 A scaffold belongs to the app from creation. Later additions change it only through the scaffold's own amendment. This distinction lets developers edit a route without protecting their work from each regeneration.
 
+Documentation indexing runs in a worker because loading MDX through Vite can change the process environment for the subsequent production build. The generated catalog lists every article independently of the navigation tree. Omitting a link is not a way to withhold a page from publication.
+
 ## Targets
 
 Generation selects the runtime and database driver. Sharing a server contract doesn't imply sharing its lifetime. A Worker checks access on each request. A Node process also owns live connections and must close them when access expires. Revocation is local to the process that observed it, so other processes periodically recheck their sockets.

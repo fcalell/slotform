@@ -1,0 +1,9 @@
+{
+	"extends": "@slotform/typescript-config/node-tsx.json",
+	"compilerOptions": {
+		"strict": true,
+		"declaration": false,
+		"declarationMap": false
+	},
+	"include": ["src", "templates/*.ts"]
+}

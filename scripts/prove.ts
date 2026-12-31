@@ -85,7 +85,7 @@ function callbacks(organization: boolean): string {
 const CONSUMERS: Consumer[] = [
 	{
 		name: "static",
-		plugins: "vite,react,react-ui",
+		plugins: "vite,react,react-ui,docs",
 		build: ["slotform", "build"],
 		boot: { kind: "static" },
 	},

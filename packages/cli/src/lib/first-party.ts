@@ -10,6 +10,7 @@ export const PLUGIN_NAMES = [
 	"vite",
 	"react",
 	"react-ui",
+	"docs",
 	"expo",
 	"screens",
 ] as const;
