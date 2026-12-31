@@ -27,7 +27,7 @@ over standard input for example, which calls operations with `callAs`.
   error.
 - **The process stops when nothing keeps it alive,** in the same order as on `SIGTERM`. A service that reads standard
   input keeps it alive until the input ends.
-- **`http` and `ws` throw when a service reads them.**
+- **`http` throws when a service reads it.**
 
 ## What the bundle can follow
 
@@ -48,12 +48,9 @@ Each file directly in `src/server/services/` default-exports a `defineService(â€
 - **Call `jobContext()` for each unit of work,** not once at boot. It has no user: the service acts as the app, on
   the whole database.
 
-## Sockets and mounted routes
+## Mounted routes
 
-- **`broadcast` reaches everyone in the channel.** Send one person's data with `conn.send`.
-- **A channel without `admit` lets in anyone who is signed in.**
-- **Access you end by deleting a row yourself reaches an open socket within 30 seconds.** Call `ws.retire(â€¦)` to
-  end it at once.
+- For WebSocket channels, add the [WS plugin](../../ws/guide/channels.md) to a listening server.
 - **`http.mount` puts no guard on the route.** Answer `401` when `http.session(request)` is null, and change
   nothing on a `GET`: a link on another site can make one with the person's cookie.
 - **Do not mount under `/rpc` or `/api/auth`.** A mount is matched first and would hide the API.

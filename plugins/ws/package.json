@@ -1,0 +1,112 @@
+{
+	"name": "@slotform/ws",
+	"version": "0.4.0",
+	"description": "Typed WebSocket channels for Slotform, with a Node server adapter, standalone client and optional Query integration.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/fcalell/slotform.git",
+		"directory": "plugins/ws"
+	},
+	"homepage": "https://github.com/fcalell/slotform/tree/master/plugins/ws#readme",
+	"publishConfig": {
+		"access": "public"
+	},
+	"engines": {
+		"node": ">=24.14.0"
+	},
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./protocol": {
+			"types": "./dist/protocol.d.ts",
+			"default": "./dist/protocol.js"
+		},
+		"./server": {
+			"types": "./dist/server.d.ts",
+			"default": "./dist/server.js"
+		},
+		"./client": {
+			"types": "./dist/client.d.ts",
+			"default": "./dist/client.js"
+		},
+		"./live": {
+			"types": "./dist/live.d.ts",
+			"default": "./dist/live.js"
+		},
+		"./screens": {
+			"types": "./dist/screens.d.ts",
+			"default": "./dist/screens.js"
+		},
+		"./serve": {
+			"types": "./dist/serve.d.ts",
+			"default": "./dist/serve.js"
+		}
+	},
+	"files": [
+		"dist",
+		"src",
+		"guide",
+		"README.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"build": "node ../../scripts/build.ts",
+		"prepare": "node ../../scripts/prepare.ts",
+		"check-types": "tsc --noEmit --pretty",
+		"clear": "rm -rf dist node_modules .turbo"
+	},
+	"dependencies": {
+		"@slotform/cli": "workspace:^",
+		"@slotform/api": "workspace:^",
+		"@slotform/node": "workspace:^",
+		"ws": "^8.23.4"
+	},
+	"peerDependencies": {
+		"@slotform/query": "workspace:^",
+		"@slotform/screens": "workspace:^",
+		"@slotform/ui-core": "workspace:^",
+		"@slotform/vite": "workspace:^",
+		"@tanstack/react-query": "^5.108.9",
+		"msw": "^3.0.13",
+		"zod": "^4.6.7"
+	},
+	"peerDependenciesMeta": {
+		"@slotform/query": {
+			"optional": true
+		},
+		"@slotform/screens": {
+			"optional": true
+		},
+		"@slotform/ui-core": {
+			"optional": true
+		},
+		"@slotform/vite": {
+			"optional": true
+		},
+		"@tanstack/react-query": {
+			"optional": true
+		},
+		"msw": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.11",
+		"@slotform/query": "workspace:^",
+		"@slotform/screens": "workspace:^",
+		"@slotform/typescript-config": "workspace:^",
+		"@slotform/ui-core": "workspace:^",
+		"@slotform/vite": "workspace:^",
+		"@tanstack/react-query": "^5.108.9",
+		"@types/node": "^26.6.12",
+		"@types/ws": "^8.18.2",
+		"msw": "^3.0.13",
+		"typescript": "^7.1.2",
+		"zod": "^4.6.7"
+	}
+}

@@ -1,7 +1,13 @@
 import type { RateLimitBinding } from "@slotform/api/procedure";
-import { CLIENT_IP_HEADER } from "../types.ts";
+import { CLIENT_IP_HEADER } from "../wire.ts";
 import { emailKey } from "./email-key.ts";
-import { tooManyRequests } from "./oauth.ts";
+
+export function tooManyRequests(): Response {
+	return new Response(JSON.stringify({ code: "TOO_MANY_REQUESTS" }), {
+		status: 429,
+		headers: { "content-type": "application/json" },
+	});
+}
 
 export type AuthRateLimiter = {
 	ip?: RateLimitBinding;

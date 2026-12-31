@@ -1,58 +1,88 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import type { PluginRuntimeEntry } from "@slotform/api";
 import { api } from "@slotform/api";
 import { RESERVED_SLUGS, slugify } from "@slotform/api/lib/slugify";
 import type { ContributionCtx } from "@slotform/cli";
 import { callback, GENERATED_DIR, plugin, slot, slotsOf } from "@slotform/cli";
 import type { TsExpression, TsImportSpec } from "@slotform/cli/ast";
-import { literalToProps } from "@slotform/cli/ast";
+import { literalToProps, renderTsSourceFile } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import type { cloudflare } from "@slotform/cloudflare";
 import { db } from "@slotform/db";
 import type { expo } from "@slotform/expo";
 import type { react } from "@slotform/react";
 import type { screens } from "@slotform/screens";
+import { z } from "zod";
 import { defaultOrgStatements } from "./access.ts";
-import type { AuthClientOptions, OrganizationAccess } from "./client.ts";
-import { schemaModulesOf, tableNamesOf } from "./schema/sets.ts";
 import {
-	AUTH_PREFIX,
+	SCHEMA,
+	schemaModulesOf,
+	setsOf,
+	tableNamesOf,
+} from "./schema/sets.ts";
+import {
 	type AuthCallbackPayloads,
 	authOptionsSchema,
-	OAUTH_DISCOVERY_PREFIXES,
+	type OrganizationAccess,
 	type ResolvedAuthOptions,
 	resolveSocialProviders,
 } from "./types.ts";
+import { AUTH_PREFIX, OAUTH_DISCOVERY_PREFIXES } from "./wire.ts";
 
 const cloudflareSlots = slotsOf<typeof cloudflare>("cloudflare");
 const reactSlots = slotsOf<typeof react>("react");
 const screensSlots = slotsOf<typeof screens>("screens");
 const expoSlots = slotsOf<typeof expo>("expo");
 
-function phoneModules(): string[] {
-	for (
-		let dir = dirname(
-			fileURLToPath(import.meta.resolve("@better-auth/expo/client")),
-		);
-		dirname(dir) !== dir;
-		dir = dirname(dir)
-	) {
-		const manifest = join(dir, "package.json");
-		if (!existsSync(manifest)) continue;
-		const pkg = JSON.parse(readFileSync(manifest, "utf8")) as {
-			name?: string;
-			peerDependencies?: Record<string, string>;
-		};
-		if (pkg.name !== "@better-auth/expo") continue;
-		return Object.keys(pkg.peerDependencies ?? {}).filter((name) =>
-			name.startsWith("expo-"),
-		);
-	}
-	throw new Error(
-		"auth: @better-auth/expo is not installed beside @slotform/auth.",
+const manifest = z
+	.object({
+		dependencies: z.object({
+			"better-auth": z.string(),
+			"@better-auth/core": z.string(),
+		}),
+		peerDependencies: z.object({
+			"@better-auth/api-key": z.string(),
+			"@better-auth/passkey": z.string(),
+			"@better-auth/expo": z.string(),
+			"@better-auth/cimd": z.string(),
+			"@better-auth/mcp": z.string(),
+			"@better-auth/oauth-provider": z.string(),
+		}),
+	})
+	.parse(
+		JSON.parse(
+			readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+		),
 	);
+
+function phoneModules(): string[] {
+	return z
+		.array(z.string())
+		.parse(
+			JSON.parse(
+				readFileSync(new URL("./phone-modules.json", import.meta.url), "utf8"),
+			),
+		);
+}
+
+function capabilityDependencies(options: ResolvedAuthOptions) {
+	const selected: (keyof typeof manifest.peerDependencies)[] = [];
+	if (options.devices) selected.push("@better-auth/api-key");
+	if (options.passkey) selected.push("@better-auth/passkey");
+	if (options.expo) selected.push("@better-auth/expo");
+	if (options.mcp)
+		selected.push(
+			"@better-auth/mcp",
+			"@better-auth/oauth-provider",
+			"@better-auth/cimd",
+		);
+	if (!selected.length) return undefined;
+	return {
+		...manifest.dependencies,
+		...Object.fromEntries(
+			selected.map((name) => [name, manifest.peerDependencies[name]]),
+		),
+	};
 }
 
 const SOURCE = "auth";
@@ -100,10 +130,19 @@ const reservedSlugs = slot.list<string>({
 	name: "reservedSlugs",
 });
 
-const runtimeOptions = slot.derived({
+const objectExpression = (value: Record<string, unknown>): TsExpression => ({
+	kind: "object",
+	properties: Object.entries(literalToProps(value)).map(([key, value]) => ({
+		key,
+		value,
+	})),
+});
+
+const runtimeParts = slot.derived({
 	source: SOURCE,
-	name: "runtimeOptions",
+	name: "runtimeParts",
 	inputs: {
+		dialect: db.slots.dialect,
 		cors: api.slots.cors,
 		devCors: api.slots.devCorsOrigins,
 		devTargets: api.slots.devTargetOrigins,
@@ -113,7 +152,10 @@ const runtimeOptions = slot.derived({
 	compute: async (
 		inp,
 		ctx: ContributionCtx<ResolvedAuthOptions>,
-	): Promise<Record<string, TsExpression>> => {
+	): Promise<{
+		options: Record<string, TsExpression>;
+		imports: TsImportSpec[];
+	}> => {
 		if (inp.cors.length === 0) {
 			throw new Error(
 				"auth: cannot generate runtime — no trusted origins are available. " +
@@ -124,92 +166,135 @@ const runtimeOptions = slot.derived({
 			);
 		}
 
-		const rawOptions = { ...(ctx.options as Record<string, unknown>) };
-		delete rawOptions.callbacks;
-		rawOptions.rateLimiter = {
-			ip: { binding: ctx.options.rateLimiter.ip.binding },
-			email: { binding: ctx.options.rateLimiter.email.binding },
-			...(ctx.options.mcp
-				? { agent: { binding: ctx.options.rateLimiter.agent.binding } }
-				: {}),
-		};
-		if (!ctx.options.mcp) delete rawOptions.mcp;
-		const resolvedProviders = resolveSocialProviders(
-			ctx.options.socialProviders,
-		);
-		if (Object.keys(resolvedProviders).length > 0) {
-			rawOptions.socialProviders = resolvedProviders;
-		} else {
-			delete rawOptions.socialProviders;
-		}
-		if (!ctx.options.devices) delete rawOptions.devices;
-		if (ctx.options.signUp !== "closed") delete rawOptions.ownerVar;
-		const expoEnabled = Boolean(ctx.options.expo);
-		if (expoEnabled) rawOptions.expo = true;
-		else delete rawOptions.expo;
-		const scheme =
-			typeof ctx.options.expo === "object"
-				? ctx.options.expo.scheme
-				: inp.nativeScheme;
-
+		const {
+			rateLimiter,
+			ownerVar,
+			organization,
+			expo,
+			passkey,
+			emailOtp,
+			magicLink,
+			mcp,
+			devices,
+			socialProviders,
+			...base
+		} = ctx.options;
 		const devOrigins = [...inp.devCors, ...inp.devTargets];
-		const passkey = ctx.options.passkey;
-		if (passkey) {
-			rawOptions.passkey = {
-				rpID: passkey.rpID ?? ctx.app.domain,
-				rpName: passkey.rpName ?? ctx.app.name,
-				origin: passkey.origin ?? inp.cors,
-				...(devOrigins.length > 0 ? { devOrigin: devOrigins } : {}),
-				...(passkey.authenticatorSelection
-					? { authenticatorSelection: passkey.authenticatorSelection }
-					: {}),
-			};
-		} else {
-			delete rawOptions.passkey;
-		}
-
-		if (typeof ctx.options.organization === "object") {
-			rawOptions.organization = organizationAccess(ctx.options.organization);
-		}
-		if (ctx.options.organization) {
-			rawOptions.reservedSlugs = [
-				...new Set([...RESERVED_SLUGS, ...inp.reserved]),
-			].sort();
-		}
-
-		const props = literalToProps(rawOptions);
-
 		const trustedOrigins = [...inp.cors];
-		if (expoEnabled) {
-			if (scheme === null) {
+		if (expo) {
+			const scheme = typeof expo === "object" ? expo.scheme : inp.nativeScheme;
+			if (scheme === null)
 				throw new Error(
 					"auth: `expo: true` trusts the native app's deep-link scheme, and no plugin contributes one. Add `expo()` to slotform.config.ts, or name the phone's scheme: `expo: { scheme }`.",
 				);
-			}
 			trustedOrigins.push(`${scheme}://`, `${scheme}://*`);
 		}
-		props.trustedOrigins = {
-			kind: "array",
-			items: trustedOrigins.map((o) => ({ kind: "string", value: o })),
-		};
-
-		if (devOrigins.length > 0) {
-			props.devTrustedOrigins = {
-				kind: "array",
-				items: devOrigins.map((o) => ({ kind: "string", value: o })),
+		const options = literalToProps({
+			...base,
+			...(base.signUp === "closed" ? { ownerVar } : {}),
+			rateLimiter: {
+				ip: { binding: rateLimiter.ip.binding },
+				email: { binding: rateLimiter.email.binding },
+				...(mcp ? { agent: { binding: rateLimiter.agent.binding } } : {}),
+			},
+			trustedOrigins,
+			...(devOrigins.length ? { devTrustedOrigins: devOrigins } : {}),
+			...(expo ? { sameSite: "none" } : {}),
+			...(organization
+				? {
+						organization: organizationAccess(organization),
+						reservedSlugs: [
+							...new Set([...RESERVED_SLUGS, ...inp.reserved]),
+						].sort(),
+					}
+				: {}),
+		});
+		const imports: TsImportSpec[] = [];
+		function include(
+			key: keyof ResolvedAuthOptions,
+			path: string,
+			name: string,
+			...args: TsExpression[]
+		) {
+			imports.push({ source: `@slotform/auth/runtime/${path}`, named: [name] });
+			const callee: TsExpression = { kind: "identifier", name };
+			options[key] = args.length ? { kind: "call", callee, args } : callee;
+		}
+		if (emailOtp)
+			include(
+				"emailOtp",
+				"email-otp",
+				mcp ? "authEmailOtpOAuth" : "authEmailOtp",
+			);
+		if (magicLink)
+			include(
+				"magicLink",
+				"magic-link",
+				mcp ? "authMagicLinkOAuth" : "authMagicLink",
+			);
+		if (expo) include("expo", "expo", "authExpo");
+		const providers = resolveSocialProviders(socialProviders);
+		if (Object.keys(providers).length)
+			include(
+				"socialProviders",
+				"social",
+				"authSocial",
+				objectExpression(providers),
+			);
+		for (const set of setsOf({ devices, passkey, mcp })) {
+			if (!set.option) continue;
+			const name = `auth${set.option[0]?.toUpperCase()}${set.option.slice(1)}Tables`;
+			imports.push({
+				source: SCHEMA[inp.dialect] + set.module,
+				namespace: name,
+			});
+			const tables: TsExpression = {
+				kind: "object",
+				properties: Object.keys(set.tables).map((key) => ({
+					key,
+					value: {
+						kind: "member",
+						object: { kind: "identifier", name },
+						property: key,
+					},
+				})),
 			};
+			if (set.option === "devices")
+				include("devices", "devices", "authDevices", tables);
+			if (set.option === "mcp") include("mcp", "oauth", "authOAuth", tables);
+			if (set.option === "passkey" && passkey)
+				include(
+					"passkey",
+					"passkey",
+					"authPasskey",
+					tables,
+					objectExpression({
+						rpID: passkey.rpID ?? ctx.app.domain,
+						rpName: passkey.rpName ?? ctx.app.name,
+						origin: passkey.origin ?? inp.cors,
+						...(devOrigins.length ? { devOrigin: devOrigins } : {}),
+						...(passkey.authenticatorSelection
+							? { authenticatorSelection: passkey.authenticatorSelection }
+							: {}),
+					}),
+				);
 		}
-
-		if (expoEnabled) {
-			props.sameSite = { kind: "string", value: "none" };
-		}
-
 		if (await wiresScopes(ctx, ctx.options)) {
-			props.scopes = { kind: "identifier", name: SCOPES_IDENTIFIER };
+			imports.push({
+				source: `../${SCOPES_FILE}`,
+				namespace: SCOPES_IDENTIFIER,
+			});
+			options.scopes = { kind: "identifier", name: SCOPES_IDENTIFIER };
 		}
-
-		return props;
+		return { options, imports };
 	},
+});
+
+const runtimeOptions = slot.derived({
+	source: SOURCE,
+	name: "runtimeOptions",
+	inputs: { runtime: runtimeParts },
+	compute: ({ runtime }) => runtime.options,
 });
 
 const appUrlDevDefault = slot.derived({
@@ -235,7 +320,58 @@ const cookiePrefix = slot.value<string, ResolvedAuthOptions>({
 	seed: (ctx) => ctx.options.cookies?.prefix ?? "better-auth",
 });
 
-export type AuthClientFlags = Required<Omit<AuthClientOptions, "baseURL">>;
+export interface AuthClientFlags {
+	passkey: boolean;
+	emailOtp: boolean;
+	magicLink: boolean;
+	organization: boolean | OrganizationAccess;
+	mcp: boolean;
+}
+
+function browserClient(flags: AuthClientFlags): string {
+	const named = ["configureAuthClient"];
+	const imports: TsImportSpec[] = [{ source: "@slotform/auth/client", named }];
+	const items: TsExpression[] = [];
+	function include(name: string, source?: string, args: TsExpression[] = []) {
+		if (source) imports.push({ source, named: [name] });
+		else named.push(name);
+		items.push({ kind: "call", callee: { kind: "identifier", name }, args });
+	}
+	if (flags.passkey) include("passkeyClient", "@better-auth/passkey/client");
+	if (flags.emailOtp) include("emailOTPClient");
+	if (flags.magicLink) include("magicLinkClient");
+	if (flags.organization)
+		include("organizationPlugin", undefined, [
+			flags.organization === true
+				? { kind: "boolean", value: true }
+				: objectExpression({ ...flags.organization }),
+		]);
+	if (flags.mcp)
+		include("oauthProviderClient", "@better-auth/oauth-provider/client");
+	return renderTsSourceFile({
+		imports,
+		statements: [
+			{
+				kind: "const",
+				name: "createAuthClient",
+				exported: true,
+				value: {
+					kind: "call",
+					callee: { kind: "identifier", name: "configureAuthClient" },
+					args: [{ kind: "arrow", params: [], body: { kind: "array", items } }],
+				},
+			},
+			{
+				kind: "export-type",
+				name: "AuthClient",
+				type: {
+					kind: "reference",
+					name: "ReturnType<typeof createAuthClient>",
+				},
+			},
+		],
+	});
+}
 
 const clientFlags = slot.value<AuthClientFlags | null>({
 	source: SOURCE,
@@ -411,16 +547,14 @@ export const auth = plugin("auth", {
 		api.slots.mcpAuth.contribute(() =>
 			self.options.mcp || self.options.devices ? true : undefined,
 		),
-		self.slots.reservedSlugs.contribute(() =>
-			self.options.mcp || self.options.devices ? "mcp" : undefined,
+		self.slots.reservedSlugs.contribute(async (ctx) =>
+			(await ctx.resolve(api.slots.mcpMount))?.path?.slice(1),
 		),
 
 		api.slots.workerImports.contribute(
-			async (ctx): Promise<TsImportSpec | undefined> =>
-				(await wiresScopes(ctx, self.options))
-					? { source: `../${SCOPES_FILE}`, namespace: SCOPES_IDENTIFIER }
-					: undefined,
+			async (ctx) => (await ctx.resolve(runtimeParts)).imports,
 		),
+		cliSlots.initDeps.contribute(() => capabilityDependencies(self.options)),
 
 		self.slots.reservedSlugs.contribute((ctx) =>
 			ctx.has("react") ? ctx.resolve(reactSlots.topLevelRoutes) : undefined,
@@ -434,6 +568,13 @@ export const auth = plugin("auth", {
 			mcp: self.options.mcp,
 		})),
 
+		cliSlots.artifactFiles.contribute(async (ctx) => {
+			if (!ctx.has("react")) return undefined;
+			const flags = await ctx.resolve(self.slots.clientFlags);
+			return flags
+				? { path: `${GENERATED_DIR}/auth.ts`, content: browserClient(flags) }
+				: undefined;
+		}),
 		api.slots.pluginRuntimes.contribute(
 			async (ctx): Promise<PluginRuntimeEntry> => {
 				const options = await ctx.resolve(self.slots.runtimeOptions);

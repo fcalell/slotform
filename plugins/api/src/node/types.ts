@@ -31,7 +31,7 @@ export interface WorkerPayload {
 	pluginRuntimes: PluginRuntimeEntry[];
 	middlewareChain: MiddlewareCall[];
 	handler: { identifier: string } | null;
-	mcp: { identifier: string; name: string; served: boolean } | null;
+	mcp: { source: string; name: string; path: string | null } | null;
 	queue: { identifier: string } | null;
 	scheduled: { identifier: string } | null;
 	policy: { identifier: string } | null;

@@ -1,36 +1,13 @@
-import { and, eq, gt, inArray, isNull, or, sql } from "@slotform/db/orm";
+import { eq, inArray, sql } from "@slotform/db/orm";
 import type { BetterAuthOptions, DBAdapter } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { soleOwner } from "./ownership.ts";
 import type { AuthStore, GuardedWrite, Store, StoreTables } from "./store.ts";
 
-const DEVICES_MAX = 25;
-
 const OWNER = "owner";
 
 type Where = Parameters<DBAdapter["delete"]>[0]["where"];
-
-function newDevice(
-	{ user, apikey }: StoreTables,
-	userId: string,
-): GuardedWrite {
-	const live = and(
-		eq(apikey.referenceId, userId),
-		or(isNull(apikey.expiresAt), gt(apikey.expiresAt, new Date())),
-	);
-	return {
-		table: apikey,
-		target: null,
-		allowed: sql`(select count(*) from ${apikey} where ${live}) < ${sql.raw(String(DEVICES_MAX))}`,
-		held: { table: user, where: eq(user.id, userId) },
-		refused: () =>
-			new APIError("BAD_REQUEST", {
-				code: "DEVICE_LIMIT",
-				message: `At most ${DEVICES_MAX} devices at once. Revoke one first.`,
-			}),
-	};
-}
 
 const other = sql.raw('"other"');
 
@@ -99,6 +76,7 @@ export function authDatabase(
 	db: object,
 	store: AuthStore,
 	schema: Record<string, unknown>,
+	deviceGuard?: (user: StoreTables["user"], userId: string) => GuardedWrite,
 ): (options: BetterAuthOptions) => DBAdapter {
 	const adapterOn = (on: object) =>
 		drizzleAdapter(on, { provider: store.provider, schema });
@@ -112,8 +90,12 @@ export function authDatabase(
 			...adapter,
 			create(args) {
 				const holder = args.data.referenceId;
-				return args.model === "apikey" && typeof holder === "string"
-					? guarded(newDevice(store.tables, holder), (on) => on.create(args))
+				return deviceGuard &&
+					args.model === "apikey" &&
+					typeof holder === "string"
+					? guarded(deviceGuard(store.tables.user, holder), (on) =>
+							on.create(args),
+						)
 					: adapter.create(args);
 			},
 			update(args) {

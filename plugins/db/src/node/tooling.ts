@@ -58,6 +58,10 @@ export async function databaseTooling(
 		const { postgresTooling } = await import("./postgres/tooling.ts");
 		return postgresTooling(cwd, settings, env);
 	}
-	const { sqliteTooling } = await import("./sqlite-tooling.ts");
-	return sqliteTooling(cwd, settings, env);
+	if (settings.dialect === "d1") {
+		const { d1Tooling } = await import("./d1/tooling.ts");
+		return d1Tooling(cwd, settings, env);
+	}
+	const { fileTooling } = await import("./file/tooling.ts");
+	return fileTooling(cwd, settings, env);
 }

@@ -24,6 +24,7 @@ import {
 	type CodegenServerPayload,
 	type NodeOptionsResolved,
 	nodeOptionsSchema,
+	type ServerEntry,
 	type ServerListen,
 	type ServiceEntry,
 } from "./types.ts";
@@ -36,9 +37,22 @@ const serverListen = slot.value<ServerListen | null, NodeOptionsResolved>({
 	seed: ({ options }) => {
 		if (options.listen === false) return null;
 		const { port, host = null, listeners, bounds } = options;
-		const { body, streamed, frame } = bounds;
-		return { port, host, listeners, body, streamed, frame };
+		const { body, streamed } = bounds;
+		return { port, host, listeners, body, streamed };
 	},
+});
+
+const upgrade = slot.value<ServerEntry | null>({
+	source: SOURCE,
+	name: "upgrade",
+	seed: () => null,
+});
+
+const fixtureServices = slot.list<ServiceEntry>({
+	source: SOURCE,
+	name: "fixtureServices",
+	sortBy: (a, b) => a.name.localeCompare(b.name),
+	uniqueBy: (e) => e.name,
 });
 
 const services = slot.list<ServiceEntry>({
@@ -77,6 +91,7 @@ const bootEntries = slot.list<BootEntry>({
 
 const serverInputs = {
 	listen: serverListen,
+	upgrade,
 	drain: serverDrain,
 	entries: services,
 	consumer: consumerServices,
@@ -117,6 +132,7 @@ function serverPayload(
 	const hasConsumerServices = inp.consumer !== null;
 	const http = inp.listen && {
 		...inp.listen,
+		upgrade: inp.upgrade,
 		origins: inp.origins,
 		workerPaths: hasWorker ? inp.prefixes : [],
 		...web,
@@ -218,12 +234,14 @@ export const node = plugin("node", {
 		{
 			page: "server",
 			trigger:
-				"Running or shipping the Node server, or adding a service, a WebSocket channel, a mounted route or a worker thread",
+				"Running or shipping the Node server, or adding a service, a mounted route or a worker thread",
 		},
 	],
 
 	slots: {
 		serverListen,
+		upgrade,
+		fixtureServices,
 		serverDrain,
 		services,
 		consumerServices,
@@ -302,6 +320,8 @@ export const node = plugin("node", {
 			)
 				return undefined;
 			const entries = await ctx.resolve(self.slots.services);
+			const fixtures = await ctx.resolve(self.slots.fixtureServices);
+			const adapter = await ctx.resolve(self.slots.upgrade);
 			const consumer = await ctx.resolve(self.slots.consumerServices);
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
 			const drain = await ctx.resolve(self.slots.serverDrain);
@@ -338,6 +358,7 @@ export const node = plugin("node", {
 						aggregateServer({
 							http: {
 								...listen,
+								upgrade: adapter,
 								port: serve.port,
 								host: "127.0.0.1",
 								origins: [serve.url],
@@ -352,19 +373,7 @@ export const node = plugin("node", {
 							drain,
 							hasWorker: true,
 							hasConsumerServices: consumer !== null,
-							services: [
-								...entries,
-								{
-									name: "fixture-sockets",
-									imports: [
-										{
-											source: "@slotform/node/serve",
-											named: ["fixtureSockets"],
-										},
-									],
-									expression: { kind: "identifier", name: "fixtureSockets" },
-								},
-							],
+							services: [...entries, ...fixtures],
 							workerFile: `./${worker}`,
 							boot,
 							bundle: false,
@@ -430,13 +439,8 @@ export const node = plugin("node", {
 			if (listen === null) return undefined;
 			const prefixes = await ctx.resolve(api.slots.routePrefixes);
 			const target = `http://localhost:${listen.port}`;
-			return [
-				...prefixes.map((path) => ({ path, target })),
-				{ path: "/ws", target, ws: true },
-			];
+			return prefixes.map((path) => ({ path, target }));
 		}),
-
-		screensSlots.handlerModules.contribute(() => "@slotform/node/screens"),
 
 		cliSlots.devWatchers.contribute(() => ({
 			name: "services",
@@ -448,6 +452,7 @@ export const node = plugin("node", {
 export type {
 	NodeListenerOptions,
 	NodeOptions,
+	ServerEntry,
 	ServerListen,
 	ServiceEntry,
 } from "./types.ts";

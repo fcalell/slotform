@@ -120,8 +120,9 @@ function serveHttp(
 	properties.push(
 		{ key: "maxBody", value: { kind: "number", value: http.body } },
 		{ key: "streamed", value: strings(http.streamed) },
-		{ key: "maxFrame", value: { kind: "number", value: http.frame } },
 	);
+	if (http.upgrade)
+		properties.push({ key: "upgrade", value: http.upgrade.expression });
 	if (http.workerPaths.length > 0) {
 		properties.push({ key: "workerPaths", value: strings(http.workerPaths) });
 	}
@@ -175,6 +176,7 @@ export function aggregateServer(payload: CodegenServerPayload): string {
 	];
 	if (payload.http !== null) {
 		imports.push({ source: SERVER_MODULE, named: ["serveHttp"] });
+		if (payload.http.upgrade) imports.push(...payload.http.upgrade.imports);
 		properties.push({ key: "http", value: serveHttp(payload.http, bundle) });
 	}
 	properties.push({

@@ -31,11 +31,6 @@ const listeningSchema = z
 					.positive()
 					.default(16 * 1024 * 1024),
 				streamed: z.array(z.string().regex(/^\/[^?#]+$/)).default([]),
-				frame: z
-					.number()
-					.int()
-					.positive()
-					.default(1024 * 1024),
 				drain: drainSchema,
 			})
 			.prefault({}),
@@ -63,7 +58,6 @@ const portlessSchema = z.object({
 		.object({
 			body: onPort,
 			streamed: onPort,
-			frame: onPort,
 			drain: drainSchema,
 		})
 		.prefault({}),
@@ -77,8 +71,11 @@ export const nodeOptionsSchema = z.discriminatedUnion("listen", [
 export type NodeOptions = z.input<typeof nodeOptionsSchema>;
 export type NodeOptionsResolved = z.output<typeof nodeOptionsSchema>;
 
-export interface ServiceEntry {
+export interface ServiceEntry extends ServerEntry {
 	name: string;
+}
+
+export interface ServerEntry {
 	imports: TsImportSpec[];
 	expression: TsExpression;
 }
@@ -96,19 +93,19 @@ export interface BootCopy {
 	only?: (path: string) => boolean;
 }
 
-/** Where the server listens, and how much it takes from one request or socket frame. */
+/** Where the server listens, and how much it takes from one request. */
 export interface ServerListen {
 	port: number;
 	host: string | null;
 	listeners: Record<string, NodeListenerOptions>;
 	body: number;
 	streamed: string[];
-	frame: number;
 }
 
 export interface CodegenServerPayload {
 	http:
 		| (ServerListen & {
+				upgrade: ServerEntry | null;
 				origins: string[];
 				workerPaths: string[];
 				staticRoot: string | null;

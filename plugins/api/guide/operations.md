@@ -13,7 +13,6 @@ Each is optional, and `slotform generate` wires it in when it exists under `src/
 | `middleware.context.ts` | Hono middleware that needs them, and raw routes |
 | `policy.ts` | `definePolicy(…)`: rules over every call |
 | `provided.ts` | `defineProvided(…)`: operations that change while the app runs |
-| `mcp.ts` | `defineMcp(…)`: what an MCP client may call |
 | `queue.ts`, `scheduled.ts` | `defineQueue(…)`, `defineScheduled(…)`: Cloudflare queues and crons |
 
 Worker code imports from the subpaths (`@slotform/api/operation`, `/schema`, `/runtime`). The package root is the
@@ -57,12 +56,6 @@ code generator and pulls Node into the worker.
 - **A queue delivers at least once.** Write a job that can run twice, and `ack()` each message as it succeeds: a
   throw sends back every message not yet acknowledged.
 - **A cron that throws is not retried.** The next tick is the retry.
-
-## MCP
-
-- **An MCP call has no cookie.** An operation that forwards `reqHeaders` to Better Auth finds no session there.
-  Use `context.user`, and `inviteMember` to invite.
-- **`worker.mcp` trusts the identity you pass.** The listener in front of it is yours to authenticate.
 
 ## An adapter of your own
 

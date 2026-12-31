@@ -17,14 +17,23 @@ interface PluginDependencies {
 	devDependencies: Record<string, string>;
 }
 
-export async function pluginDependencies(
-	{ graph, packages, root, env }: Project,
-	added: readonly string[],
-): Promise<PluginDependencies> {
-	const [deps, devDependencies] = await Promise.all([
+export async function setupDependencies({
+	graph,
+}: Project): Promise<PluginDependencies> {
+	const [dependencies, devDependencies] = await Promise.all([
 		graph.resolve(cliSlots.initDeps),
 		graph.resolve(cliSlots.initDevDeps),
 	]);
+	return { dependencies, devDependencies };
+}
+
+export async function pluginDependencies(
+	project: Project,
+	added: readonly string[],
+): Promise<PluginDependencies> {
+	const { packages, root, env } = project;
+	const { dependencies: deps, devDependencies } =
+		await setupDependencies(project);
 	const peers = requiredPeers(
 		packages.filter((node) => node.required).map((node) => node.manifest),
 		{
@@ -82,16 +91,6 @@ export function requiredPeers(
 		}
 	}
 	return peers;
-}
-
-export function droppedPeers(
-	manifests: readonly Manifest[],
-	remaining: readonly Manifest[],
-): string[] {
-	const kept = requiredPeers(remaining, {});
-	return Object.keys(requiredPeers(manifests, {})).filter(
-		(name) => !Object.hasOwn(kept, name),
-	);
 }
 
 export function appClosureManifests(

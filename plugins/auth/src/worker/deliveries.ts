@@ -9,8 +9,8 @@ type Delivery<K extends DeliveryCallback> = (
 export type Deliveries = { [K in DeliveryCallback]?: Delivery<K> };
 
 interface DeliveryMethods {
-	emailOtp?: boolean;
-	magicLink?: boolean;
+	emailOtp?: object;
+	magicLink?: object;
 	organization?: unknown;
 }
 
@@ -38,18 +38,12 @@ const REQUIREMENTS: readonly Requirement[] = [
 	},
 ];
 
-function enabled(options: DeliveryMethods, option: keyof DeliveryMethods) {
-	return option === "emailOtp"
-		? options.emailOtp !== false
-		: Boolean(options[option]);
-}
-
 export function missingDeliveries(
 	options: DeliveryMethods,
 	callbacks: Deliveries | undefined,
 ): string[] {
 	return REQUIREMENTS.filter(
-		(r) => enabled(options, r.option) && !callbacks?.[r.callback],
+		(r) => options[r.option] && !callbacks?.[r.callback],
 	).map(
 		(r) =>
 			`auth: \`${r.callback}\` is not implemented, and \`${r.option}\` (${r.methods}) delivers through it. Implement it in the auth callbacks file (\`auth.slots.callbackFile\`, \`src/worker/plugins/auth.ts\` by default), or turn \`${r.option}\` off.`,

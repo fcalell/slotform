@@ -1,5 +1,5 @@
 import { type ExtraControls, FIXTURE_PREFIX } from "@slotform/screens/serve";
-import { AUTH_PREFIX } from "./types.ts";
+import { AUTH_PREFIX } from "./wire.ts";
 import { isSafeCallbackURL } from "./worker/callback-url.ts";
 
 export default async function link(

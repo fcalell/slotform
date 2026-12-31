@@ -30,10 +30,6 @@
 			"types": "./dist/procedure.d.ts",
 			"default": "./dist/procedure.js"
 		},
-		"./mcp": {
-			"types": "./dist/mcp.d.ts",
-			"default": "./dist/mcp.js"
-		},
 		"./operation": {
 			"types": "./dist/operation.d.ts",
 			"default": "./dist/operation.js"
@@ -106,23 +102,19 @@
 	},
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
-		"@modelcontextprotocol/server": "2.6.0",
 		"@orpc/client": "^1.17.4",
 		"@orpc/server": "^1.17.4",
 		"@orpc/standard-server-fetch": "^1.17.4",
-		"slugify": "^1.6.9",
-		"ws": "^8.23.4"
+		"slugify": "^1.6.9"
 	},
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
 		"@types/node": "^26.6.12",
-		"drizzle-orm": "^0.45.4",
 		"hono": "^5.0.5",
 		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"drizzle-orm": "^0.45.4",
 		"hono": "^5.0.5",
 		"zod": "^4.6.7"
 	}

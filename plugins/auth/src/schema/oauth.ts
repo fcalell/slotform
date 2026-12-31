@@ -1,7 +1,7 @@
 import { session, user } from "./index.ts";
+import { oauth as definition } from "./oauth-tables.ts";
 import { relateOauth } from "./relations.ts";
 import { sqliteTables } from "./sqlite.ts";
-import { oauth as definition } from "./tables.ts";
 
 export const {
 	jwks,

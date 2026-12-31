@@ -1,0 +1,234 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	createsFtsTriggers,
+	FTS_REGISTRY,
+	type FtsDefinition,
+	ftsConvergeStatements,
+	ftsDropMigrationSql,
+	ftsDropStatements,
+	ftsMigrationSql,
+	ftsShadowTables,
+} from "../../fts.ts";
+
+import { migrationFiles } from "../layout.ts";
+
+export function assertUnique(defs: FtsDefinition[]): void {
+	const seen = new Set<string>();
+	for (const def of defs) {
+		if (seen.has(def.name)) {
+			throw new Error(`Two full-text indexes are named "${def.name}"`);
+		}
+		seen.add(def.name);
+	}
+}
+
+export function migratedFts(migrationsDir: string): Map<string, string> {
+	const state = new Map<string, string>();
+	for (const file of migrationFiles(migrationsDir)) {
+		const sql = readFileSync(join(migrationsDir, file), "utf-8");
+		for (const [, name, hash] of sql.matchAll(
+			/^-- slotform:fts (\S+) (\S+)$/gm,
+		)) {
+			if (name && hash) state.set(name, hash);
+		}
+		for (const [, name] of sql.matchAll(/^-- slotform:fts-drop (\S+)$/gm)) {
+			if (name) state.delete(name);
+		}
+	}
+	return state;
+}
+
+interface FtsMigration {
+	name: string;
+	sql: string;
+}
+
+export function pendingFtsMigrations(
+	declared: FtsDefinition[],
+	migrated: Map<string, string>,
+): FtsMigration[] {
+	assertUnique(declared);
+	const out: FtsMigration[] = [];
+	for (const def of declared) {
+		const prior = migrated.get(def.name);
+		if (prior === def.hash) continue;
+		out.push({
+			name: `fts_${def.name}`,
+			sql: ftsMigrationSql(def, { replace: prior !== undefined }),
+		});
+	}
+	const names = new Set(declared.map((d) => d.name));
+	for (const name of migrated.keys()) {
+		if (!names.has(name)) {
+			out.push({ name: `fts_drop_${name}`, sql: ftsDropMigrationSql(name) });
+		}
+	}
+	return out;
+}
+
+function rebuildAt(sql: string, table: string): number {
+	const name = table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return sql.search(
+		new RegExp(`DROP TABLE (?:IF EXISTS )?[\`"\\[]?${name}[\`"\\]]?\\s*;`, "i"),
+	);
+}
+
+export function deadFtsTriggers(
+	migrationsDir: string,
+	declared: FtsDefinition[],
+): Array<{ index: string; table: string; migration: string }> {
+	const dead = new Map<string, string>();
+	for (const file of migrationFiles(migrationsDir)) {
+		const sql = readFileSync(join(migrationsDir, file), "utf-8");
+		for (const def of declared) {
+			const at = rebuildAt(sql, def.content);
+			if (at >= 0) {
+				if (createsFtsTriggers(sql.slice(at), def)) {
+					dead.delete(def.name);
+				} else dead.set(def.name, file);
+			} else if (createsFtsTriggers(sql, def)) {
+				dead.delete(def.name);
+			}
+		}
+	}
+	return declared.flatMap((def) => {
+		const migration = dead.get(def.name);
+		return migration
+			? [{ index: def.name, table: def.content, migration }]
+			: [];
+	});
+}
+
+export interface MasterRow {
+	type: string;
+	name: string;
+	tbl_name: string;
+	sql: string | null;
+}
+
+const isFts5 = (row: MasterRow | undefined): boolean =>
+	row?.type === "table" &&
+	/^CREATE VIRTUAL TABLE\b[\s\S]*\bUSING fts5\b/i.test(row.sql ?? "");
+
+export const MASTER_SQL =
+	"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'";
+
+export const REGISTERED_SQL = `SELECT name, hash FROM "${FTS_REGISTRY}"`;
+
+export const holdsRegistry = (rows: MasterRow[]): boolean =>
+	rows.some((r) => r.name === FTS_REGISTRY && r.type === "table");
+
+export interface FtsState {
+	collisions: string[];
+	statements: string[];
+	keepOut: string[];
+}
+
+export function ftsState(
+	rows: MasterRow[],
+	registeredRows: { name: string; hash: string }[],
+	declared: FtsDefinition[],
+): FtsState {
+	assertUnique(declared);
+	const byName = new Map(
+		rows.filter((r) => r.type !== "trigger").map((r) => [r.name, r]),
+	);
+	const triggerRows = new Map(
+		rows.filter((r) => r.type === "trigger").map((r) => [r.name, r]),
+	);
+	const registered = new Map(registeredRows.map((r) => [r.name, r.hash]));
+	const owns = (name: string, def?: FtsDefinition): boolean => {
+		const table = byName.get(name);
+		if (!isFts5(table)) return false;
+		return registered.has(name) || table?.sql === def?.create;
+	};
+
+	const collisions: string[] = [];
+	const statements: string[] = [];
+	const triggers = new Map(
+		rows.flatMap((r) =>
+			r.type === "trigger" && r.sql !== null ? [[r.name, r.sql] as const] : [],
+		),
+	);
+	for (const def of declared) {
+		const owned = owns(def.name, def);
+		const table = byName.get(def.name);
+		const found: string[] = [];
+		if (table && !owned)
+			found.push(
+				`"${def.name}" is an existing ${table.type} this app's full-text index does not own`,
+			);
+		for (const shadow of ftsShadowTables(def.name)) {
+			if (byName.has(shadow) && !owned)
+				found.push(
+					`"${shadow}" exists, and the index "${def.name}" would use that name for its own storage`,
+				);
+		}
+		for (const trigger of def.triggers) {
+			const held = byName.get(trigger.name);
+			if (held)
+				found.push(
+					`"${trigger.name}" is an existing ${held.type} on "${held.tbl_name}" the index "${def.name}" does not own`,
+				);
+			const existing = triggerRows.get(trigger.name);
+			if (existing && (!owned || existing.tbl_name !== def.content))
+				found.push(
+					`"${trigger.name}" is an existing trigger on "${existing.tbl_name}" the index "${def.name}" does not own`,
+				);
+		}
+		collisions.push(...found);
+		if (found.length > 0) continue;
+		statements.push(
+			...ftsConvergeStatements(def, { table: table?.sql ?? null, triggers }),
+		);
+	}
+	const names = new Set(declared.map((d) => d.name));
+	for (const name of registered.keys()) {
+		if (!names.has(name) && owns(name))
+			statements.push(...ftsDropStatements(name));
+	}
+	const indexes = new Set([
+		...rows.filter(isFts5).map((r) => r.name),
+		...names,
+	]);
+	const keepOut = [
+		FTS_REGISTRY,
+		...[...indexes].flatMap((n) => [n, ...ftsShadowTables(n)]),
+	];
+	return { collisions, statements, keepOut };
+}
+
+export function refuseCollisions(file: string, collisions: string[]): void {
+	if (collisions.length === 0) return;
+	throw new Error(
+		[
+			`Full-text indexes collide with what ${file} already holds; nothing was changed:`,
+			...collisions.map((c) => `  - ${c}`),
+			"Rename the index in src/schema, or move the other object out of the way yourself.",
+		].join("\n"),
+	);
+}
+
+export const TRIGGERS_SQL =
+	"SELECT name, sql FROM sqlite_master WHERE type = 'trigger'";
+
+export function verifyFtsTriggers(
+	triggers: { name: string; sql: string }[],
+	declared: FtsDefinition[],
+): void {
+	const held = new Map(triggers.map((r) => [r.name, r.sql]));
+	for (const def of declared) {
+		const missing = def.triggers.filter((t) => held.get(t.name) !== t.sql);
+		if (missing.length > 0)
+			throw new Error(
+				`The full-text index "${def.name}" lacks ${missing.map((t) => t.name).join(", ")} after it was applied`,
+			);
+	}
+}
+
+export const ftsIntegrityChecks = (declared: FtsDefinition[]): string[] =>
+	declared.map(
+		(def) =>
+			`INSERT INTO "${def.name}"("${def.name}", rank) VALUES ('integrity-check', 1)`,
+	);

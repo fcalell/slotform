@@ -25,26 +25,6 @@
 		"./server": {
 			"types": "./dist/server/index.d.ts",
 			"default": "./dist/server/index.js"
-		},
-		"./ws": {
-			"types": "./dist/ws/index.d.ts",
-			"default": "./dist/ws/index.js"
-		},
-		"./client": {
-			"types": "./dist/client/index.d.ts",
-			"default": "./dist/client/index.js"
-		},
-		"./serve": {
-			"types": "./dist/serve.d.ts",
-			"default": "./dist/serve.js"
-		},
-		"./screens": {
-			"types": "./dist/screens.d.ts",
-			"default": "./dist/screens.js"
-		},
-		"./live": {
-			"types": "./dist/live/index.d.ts",
-			"default": "./dist/live/index.js"
 		}
 	},
 	"files": [
@@ -63,52 +43,34 @@
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
-		"@slotform/ui-core": "workspace:^",
-		"@hono/node-server": "^2.1.13",
-		"ws": "^8.23.4"
+		"@hono/node-server": "^2.1.13"
 	},
 	"peerDependencies": {
-		"@slotform/query": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/vite": "workspace:^",
-		"@tanstack/react-query": "^5.108.9",
 		"esbuild": "^0.28.2",
 		"hono": "^5.0.5",
-		"msw": "^3.0.13",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
-		"@slotform/query": {
-			"optional": true
-		},
 		"@slotform/screens": {
 			"optional": true
 		},
 		"@slotform/vite": {
 			"optional": true
 		},
-		"@tanstack/react-query": {
-			"optional": true
-		},
 		"esbuild": {
-			"optional": true
-		},
-		"msw": {
 			"optional": true
 		}
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",
-		"@slotform/query": "workspace:^",
 		"@slotform/screens": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
 		"@slotform/vite": "workspace:^",
-		"@tanstack/react-query": "^5.108.9",
 		"@types/node": "^26.6.12",
-		"@types/ws": "^8.18.2",
 		"esbuild": "^0.28.2",
 		"hono": "^5.0.5",
-		"msw": "^3.0.13",
 		"typescript": "^7.1.2",
 		"zod": "^4.6.7"
 	}

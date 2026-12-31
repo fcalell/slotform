@@ -1,10 +1,7 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { Client } from "pg";
-import {
-	migrationSetProblems,
-	readMigrations,
-} from "../../migrations/history.ts";
+import { readMigrations } from "../../migrations/history.ts";
 import {
 	HISTORY_SCHEMA,
 	PUSHED,
@@ -23,22 +20,18 @@ import {
 import { databaseUrl, onDatabase, targetOf } from "../../postgres/url.ts";
 import type { PostgresSettings } from "../../types.ts";
 import {
-	appendMigrations,
 	migrationFiles,
 	migrationSql,
 	migrationsDir,
-	missingSnapshots,
-	type NewMigration,
 	newestSnapshot,
 	readJournal,
 	readSnapshot,
 } from "../layout.ts";
-import { migrationLockPath, withMigrationLock } from "../lock.ts";
+import { generator, migrationChecks, migrationStatus } from "../migrations.ts";
 import { readSchemaSnapshot } from "../schema.ts";
 import { ident } from "../seed.ts";
 import {
 	type DatabaseTooling,
-	type MigrationCheck,
 	NOTHING_COMMITTED,
 	type ReviewDrops,
 } from "../tooling.ts";
@@ -52,8 +45,6 @@ import {
 	postgresDrops,
 	shapeOf,
 } from "./snapshot.ts";
-
-const CUSTOM_SQL = "-- Custom migration: write its SQL below.\n";
 
 const plural = (n: number, one: string): string =>
 	`${n} ${one}${n === 1 ? "" : "s"}`;
@@ -170,57 +161,6 @@ async function push(
 	});
 }
 
-async function generate(
-	cwd: string,
-	options: PostgresSettings,
-	env: NodeJS.ProcessEnv,
-	review: ReviewDrops,
-	{ custom, name }: { custom: boolean; name?: string },
-): Promise<{ name: string }[]> {
-	return withMigrationLock(migrationLockPath(cwd), async () => {
-		const dir = migrationsDir(cwd, options);
-		const broken = existsSync(dir)
-			? migrationSetProblems(dir, "postgresql")
-			: [];
-		if (broken.length > 0)
-			throw new Error(
-				[
-					`Not generating over an incomplete migration set in ${dir}:`,
-					...broken.map((problem) => `  - ${problem}`),
-				].join("\n"),
-			);
-		const prev = newestSnapshot(dir, POSTGRES);
-		const append = (add: NewMigration<PostgresSnapshot>) =>
-			appendMigrations(dir, [add], POSTGRES).map((file) => ({ name: file }));
-		if (custom)
-			return append({
-				name: name ?? "custom",
-				sql: CUSTOM_SQL,
-				snapshot: { ...prev, id: randomUUID() },
-			});
-		const { snapshot: cur } = readSchemaSnapshot<PostgresSnapshot>(
-			cwd,
-			env,
-			"postgresql",
-		);
-		const statements = await postgresChange(prev, cur);
-		if (statements.length === 0) return [];
-		const dropped = postgresDropLines(postgresDrops(prev, cur));
-		if (dropped.length > 0)
-			await review([
-				`Generate a migration in ${options.migrations} that:`,
-				...dropped.map((line) => `  - ${line}`),
-				"Old code still reads the dropped shape while a rolling deploy runs and after a rollback.",
-				"Generate it only as the contract step, once no running or rollback code reads it.",
-			]);
-		return append({
-			name: "schema",
-			sql: migrationSql(statements),
-			snapshot: cur,
-		});
-	});
-}
-
 interface Scratch {
 	url: string;
 	name: string;
@@ -248,77 +188,6 @@ async function createScratch(url: string, purpose: string): Promise<Scratch> {
 			}),
 	};
 }
-
-const checksOf = (
-	cwd: string,
-	options: PostgresSettings,
-	env: NodeJS.ProcessEnv,
-): readonly MigrationCheck[] => {
-	const dir = migrationsDir(cwd, options);
-	return [
-		{
-			problem: "incomplete migration set",
-			code: "DB_MIGRATION_SET",
-			pass: "The migrations are a complete ordered set.",
-			run() {
-				if (!existsSync(dir)) return null;
-				const problems = [
-					...migrationSetProblems(dir, "postgresql"),
-					...missingSnapshots(dir),
-				];
-				if (problems.length === 0) return null;
-				return [
-					`The migrations in ${options.migrations} are not a complete ordered set:`,
-					...problems.map((problem) => `  - ${problem}`),
-					"Restore the missing files from version control. Never hand-edit the journal.",
-				].join("\n");
-			},
-		},
-		{
-			problem: "drift",
-			code: "DB_DRIFT",
-			pass: "No schema drift.",
-			async run() {
-				const { snapshot } = readSchemaSnapshot<PostgresSnapshot>(
-					cwd,
-					env,
-					"postgresql",
-				);
-				const change = await postgresChange(
-					newestSnapshot(dir, POSTGRES),
-					snapshot,
-				);
-				return change.length === 0
-					? null
-					: "Schema drift: `src/schema` has changes with no committed migration. Run `slotform db generate` and commit the migration.";
-			},
-		},
-		{
-			problem: "migration does not apply",
-			code: "DB_MIGRATION_FAILS",
-			pass: "Every migration applies to an empty database.",
-			async run() {
-				if (migrationFiles(dir).length === 0) return null;
-				const scratch = await createScratch(
-					databaseUrl(options.urlVar, env),
-					"check",
-				);
-				try {
-					await applyPostgresMigrations(scratch.url, dir);
-					return null;
-				} catch (error) {
-					return [
-						`The committed migrations fail to build a database from nothing: ${messageOf(error)}`,
-						"",
-						"Fix the schema and run `slotform db generate` again, or, for a migration not yet applied anywhere, correct the statement in the file.",
-					].join("\n");
-				} finally {
-					await scratch.remove();
-				}
-			},
-		},
-	];
-};
 
 const SCHEMAS = `select n.nspname as schema, count(c.oid) filter (where c.relkind in ('r', 'p')) as tables, count(c.oid) filter (where c.relkind in ('v', 'm')) as views
 from pg_catalog.pg_namespace n left join pg_catalog.pg_class c on c.relnamespace = n.oid
@@ -371,23 +240,53 @@ export function postgresTooling(
 	return {
 		target: () => targetOf(url()),
 		push: async (review) => push(cwd, url(), dir, env, review),
-		generate: (review, options) =>
-			generate(cwd, settings, env, review, options),
+		generate: generator(cwd, settings, POSTGRES, async (prev) => {
+			const { snapshot: cur } = readSchemaSnapshot<PostgresSnapshot>(
+				cwd,
+				env,
+				"postgresql",
+			);
+			const statements = await postgresChange(prev, cur);
+
+			if (statements.length === 0) return { adds: [], dropped: [] };
+			return {
+				dropped: postgresDropLines(postgresDrops(prev, cur)),
+				adds: [
+					{ name: "schema", sql: migrationSql(statements), snapshot: cur },
+				],
+			};
+		}),
 		apply: async () => applyPostgresMigrations(url(), dir),
 		async status() {
-			const { applied, pending, divergence } = await inspectPostgresMigrations(
-				url(),
-				dir,
+			return migrationStatus(
+				targetOf(url()),
+				await inspectPostgresMigrations(url(), dir),
 			);
-			const list = (tags: string[]) =>
-				tags.length === 0 ? "none" : tags.join(", ");
-			return {
-				target: targetOf(url()),
-				lines: [`Applied: ${list(applied)}`, `Pending: ${list(pending)}`],
-				problem: divergence,
-			};
 		},
-		checks: checksOf(cwd, settings, env),
+		checks: migrationChecks(
+			cwd,
+			settings,
+			"postgresql",
+			async () => {
+				const { snapshot } = readSchemaSnapshot<PostgresSnapshot>(
+					cwd,
+					env,
+					"postgresql",
+				);
+				return (
+					(await postgresChange(newestSnapshot(dir, POSTGRES), snapshot))
+						.length > 0
+				);
+			},
+			async (folder) => {
+				const scratch = await createScratch(url(), "check");
+				try {
+					await applyPostgresMigrations(scratch.url, folder);
+				} finally {
+					await scratch.remove();
+				}
+			},
+		),
 		reset: async (review) => reset(url(), review),
 		planSeed: async ({ prune }) =>
 			planSeed(cwd, url(), { prune, fresh: false }),

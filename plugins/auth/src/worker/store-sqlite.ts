@@ -6,11 +6,8 @@ import {
 	type SQL,
 	sql,
 } from "@slotform/db/orm";
-import { apikey } from "../schema/devices.ts";
 import * as identity from "../schema/index.ts";
-import * as oauth from "../schema/oauth.ts";
 import * as organization from "../schema/organization.ts";
-import { passkey } from "../schema/passkey.ts";
 import {
 	type AuthStore,
 	firstOf,
@@ -71,7 +68,7 @@ function conditional(
 /** A SQLite file and D1 run one statement at a time, so a guarded write is a single statement that carries its condition. */
 export const sqliteStore: AuthStore = {
 	provider: "sqlite",
-	tables: { ...identity, ...organization, ...oauth, passkey, apikey },
+	tables: { ...identity, ...organization },
 	async guard(db, write, run) {
 		const result = await run(conditional(db, write));
 		if (write.target === null) return result;

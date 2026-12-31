@@ -1,5 +1,3 @@
-import { expo } from "@better-auth/expo";
-import { passkey } from "@better-auth/passkey";
 import {
 	ORG_RULES_PATH,
 	type RateLimitBinding,
@@ -7,34 +5,25 @@ import {
 } from "@slotform/api/procedure";
 import type { RuntimePlugin } from "@slotform/cli/runtime";
 import type { BetterAuthPlugin } from "better-auth";
-import { type BetterAuthOptions, betterAuth } from "better-auth/minimal";
+import { betterAuth } from "better-auth/minimal";
 import {
 	role as buildAcRole,
 	createAccessControl as createBetterAuthAccessControl,
 } from "better-auth/plugins/access";
-import { emailOTP } from "better-auth/plugins/email-otp";
-import { magicLink } from "better-auth/plugins/magic-link";
 import { organization } from "better-auth/plugins/organization";
 import { defaultOrgRoles } from "../access.ts";
 import type { SessionOf, SessionUser } from "../infer.ts";
-import { tableNamesOf } from "../schema/sets.ts";
 import {
 	type Membership,
 	organization as organizationScope,
 	type Scope,
 } from "../scope.ts";
-import type {
-	AuthCallbackPayloads,
-	AuthUser,
-	OtpType,
-	ResolvedSocialProvider,
-	SocialProviderName,
-} from "../types.ts";
+import type { AuthCallbackPayloads, AuthUser } from "../types.ts";
 import {
 	AUTH_PREFIX,
 	CLIENT_IP_HEADER,
 	OAUTH_DISCOVERY_PREFIXES,
-} from "../types.ts";
+} from "../wire.ts";
 import {
 	type MemberAdapter,
 	membershipLoss,
@@ -44,63 +33,36 @@ import {
 import { callerSession, deliver } from "./caller.ts";
 import { authDatabase } from "./database.ts";
 import { delivery, missingDeliveries } from "./deliveries.ts";
-import { devicePlugins } from "./devices.ts";
-import {
-	appUrlOf,
-	type BakedPasskey,
-	isDevMode,
-	passkeyFor,
-} from "./listener.ts";
-import {
-	createOAuth,
-	type GrantAdapter,
-	type GrantOrganizations,
-	mcpPlugins,
-	type OAuth,
+import type { authDevices } from "./devices.ts";
+import type { authEmailOtp, authEmailOtpOAuth } from "./email-otp.ts";
+import type { authExpo } from "./expo.ts";
+import { appUrlOf, isDevMode } from "./listener.ts";
+import type { authMagicLink, authMagicLinkOAuth } from "./magic-link.ts";
+import type {
+	authOAuth,
+	GrantAdapter,
+	GrantOrganizations,
+	OAuth,
 } from "./oauth.ts";
 import {
 	type AuthOperations,
 	bySlugOperation,
-	deviceOperations,
-	emailOtpOauthOperations,
-	emailOtpOperations,
 	type InvitationApi,
-	magicLinkOauthOperations,
-	magicLinkOperations,
-	OTP_LENGTH,
-	oauthOperations,
 	organizationOperations,
 	orgRulesOperation,
 	type ScopeLookup,
 	sessionOperations,
-	setActiveOauthOperation,
+	type setActiveOauthOperation,
 } from "./operations.ts";
 import { type OwnershipAdapter, refuseStrandedOwnership } from "./ownership.ts";
+import type { authPasskey } from "./passkey.ts";
 import { type AuthRateLimiter, checkRateLimit } from "./rate-limit.ts";
 import { refuseReservedSlug, reservedSlugCheck } from "./reserved-slugs.ts";
 import { type PolicyAdapter, signUpPolicy } from "./sign-up-policy.ts";
+import type { authSocial } from "./social.ts";
 import type { AuthStore } from "./store.ts";
 import { createTenancy, type Tenancy } from "./tenancy.ts";
 
-const DEVICE_DISABLED_PATHS = [
-	"/api-key/create",
-	"/api-key/delete",
-	"/api-key/delete-all-expired-api-keys",
-	"/api-key/get",
-	"/api-key/list",
-	"/api-key/update",
-	"/api-key/verify",
-];
-
-const MCP_DISABLED_PATHS = [
-	"/token",
-	"/oauth2/get-consent",
-	"/oauth2/get-consents",
-	"/oauth2/update-consent",
-	"/oauth2/delete-consent",
-];
-
-export { defaultKeyHasher as hashDeviceKey } from "@better-auth/api-key";
 export type { BetterAuthPlugin } from "better-auth";
 export {
 	APIError,
@@ -113,7 +75,13 @@ export { setSessionCookie } from "better-auth/cookies";
 export { customSession } from "better-auth/plugins/custom-session";
 
 export type { OtpType } from "../types.ts";
-export type { OAuth, VerifiedAgent } from "./oauth.ts";
+export type { CreatedDevice, Device } from "./devices.ts";
+export type {
+	OAuth,
+	OAuthClientPublic,
+	OAuthGrant,
+	VerifiedAgent,
+} from "./oauth.ts";
 export {
 	type AuthOperations,
 	inviteMember,
@@ -124,13 +92,9 @@ export type {
 	AcceptedInvitation,
 	ActiveMember,
 	ActiveOrganization,
-	CreatedDevice,
-	Device,
 	Invitation,
 	InvitationStatus,
 	MemberOrganization,
-	OAuthClientPublic,
-	OAuthGrant,
 	OAuthRedirect,
 	OrganizationMember,
 	RejectedInvitation,
@@ -185,13 +149,13 @@ export interface AuthRuntimeInput {
 		  };
 	signUp?: "open" | "closed";
 	ownerVar?: string;
-	emailOtp?: boolean;
-	magicLink?: boolean;
-	socialProviders?: Partial<Record<SocialProviderName, ResolvedSocialProvider>>;
-	expo?: boolean;
-	mcp?: boolean;
-	devices?: boolean;
-	passkey?: BakedPasskey;
+	emailOtp?: typeof authEmailOtp | typeof authEmailOtpOAuth;
+	magicLink?: typeof authMagicLink | typeof authMagicLinkOAuth;
+	socialProviders?: ReturnType<typeof authSocial>;
+	expo?: typeof authExpo;
+	mcp?: ReturnType<typeof authOAuth>;
+	devices?: ReturnType<typeof authDevices>;
+	passkey?: ReturnType<typeof authPasskey>;
 	rateLimiter?: {
 		ip: { binding: string };
 		email: { binding: string };
@@ -227,17 +191,17 @@ export type DeviceApi = {
 	}) => Promise<{ id: string; key: string; name: string | null }>;
 };
 
-type DevicesApi<TOptions> = TOptions extends { devices: true }
+type DevicesApi<TOptions> = TOptions extends { devices: object | true }
 	? DeviceApi
 	: object;
 
-type OAuthContext<TOptions> = TOptions extends { mcp: true }
+type OAuthContext<TOptions> = TOptions extends {
+	mcp: ReturnType<typeof authOAuth>;
+}
 	? { oauth: OAuth }
 	: object;
 
-export interface AuthInstance<
-	TOptions extends AuthRuntimeInput = AuthRuntimeInput,
-> {
+export interface AuthInstance<TOptions = AuthRuntimeInput> {
 	handler: (request: Request) => Promise<Response>;
 	api: AuthApi & OrganizationApi<TOptions> & DevicesApi<TOptions>;
 	$Infer: {
@@ -306,7 +270,7 @@ function buildAuth(
 	const plugins: BetterAuthPlugin[] = [];
 	let authContext: Promise<{ adapter: GrantAdapter }> | undefined;
 	const mcpSetup = options.mcp
-		? mcpPlugins({
+		? options.mcp.plugins({
 				appUrl: appUrlOf(env, options.appUrlVar),
 				store: read,
 				organizations: grantOrganizations(options),
@@ -329,55 +293,10 @@ function buildAuth(
 			: undefined;
 	if (policy) plugins.push(policy.plugin);
 
-	if (options.emailOtp !== false) {
-		const sendOTP = delivery("sendOTP", options.callbacks, isDevMode(env));
-		const serveCode =
-			isDevMode(env) && typeof env.SLOTFORM_SERVE_CODE === "string"
-				? env.SLOTFORM_SERVE_CODE
-				: undefined;
-		plugins.push(
-			emailOTP({
-				sendVerificationOTP: async ({ email, otp, type }) => {
-					await sendOTP({ email, code: otp, type, env });
-				},
-				...(options.callbacks?.generateOTP || serveCode
-					? {
-							generateOTP: ({
-								email,
-								type,
-							}: {
-								email: string;
-								type: OtpType;
-							}) =>
-								email === env.SLOTFORM_SERVE_EMAIL
-									? serveCode
-									: options.callbacks?.generateOTP?.({ email, type, env }),
-						}
-					: {}),
-				otpLength: OTP_LENGTH,
-				expiresIn: 300,
-				allowedAttempts: 3,
-			}),
-		);
-	}
-
-	if (options.magicLink) {
-		const sendMagicLink = delivery(
-			"sendMagicLink",
-			options.callbacks,
-			isDevMode(env),
-		);
-		plugins.push(
-			magicLink({
-				sendMagicLink: async ({ email, url, token }) => {
-					await sendMagicLink({ email, url, token, env });
-				},
-				expiresIn: 300,
-				disableSignUp: false,
-				storeToken: "hashed",
-			}),
-		);
-	}
+	if (options.emailOtp)
+		plugins.push(options.emailOtp.plugin(env, options.callbacks));
+	if (options.magicLink)
+		plugins.push(options.magicLink.plugin(env, options.callbacks));
 
 	if (options.organization) {
 		const sendInvitation = delivery(
@@ -451,16 +370,16 @@ function buildAuth(
 	}
 
 	if (options.expo) {
-		plugins.push(expo());
+		plugins.push(options.expo());
 	}
 
 	if (options.passkey) {
-		plugins.push(passkey(passkeyFor(options.passkey, env)));
+		plugins.push(options.passkey.plugin(env));
 	}
 
 	if (mcpSetup) plugins.push(...mcpSetup.plugins);
 
-	if (options.devices) plugins.push(...devicePlugins());
+	if (options.devices) plugins.push(...options.devices.plugins());
 
 	const tenancy = options.organization
 		? createTenancy(
@@ -475,43 +394,37 @@ function buildAuth(
 
 	plugins.push(...(options.callbacks?.plugins ?? []));
 
-	const socialProviders: NonNullable<BetterAuthOptions["socialProviders"]> = {};
-	const google = options.socialProviders?.google;
-	if (google) {
-		socialProviders.google = {
-			clientId: env[google.clientIdVar] as string,
-			clientSecret: env[google.clientSecretVar] as string,
-		};
-	}
-	const apple = options.socialProviders?.apple;
-	if (apple) {
-		socialProviders.apple = {
-			clientId: env[apple.clientIdVar] as string,
-			clientSecret: env[apple.clientSecretVar] as string,
-			appBundleIdentifier: apple.appBundleIdentifier,
-		};
-	}
-	const socialProvidersOption =
-		Object.keys(socialProviders).length > 0 ? socialProviders : undefined;
-
 	const devOrigins = isDevMode(env) ? (options.devTrustedOrigins ?? []) : [];
 	const trustedOrigins = trustedOriginsOf(options, env);
 	const sameSite = devOrigins.length > 0 ? "none" : options.sameSite;
 
+	const {
+		organization: organizationTable,
+		member,
+		invitation,
+		...identity
+	} = store.tables;
 	const instance = betterAuth({
 		baseURL: appUrlOf(env, options.appUrlVar),
 		secret: env[options.secretVar] as string,
 		trustedOrigins,
-		socialProviders: socialProvidersOption,
-		database: authDatabase(db, store, {
-			...(db as { _?: { fullSchema?: Record<string, unknown> } })._?.fullSchema,
-			...Object.fromEntries(
-				tableNamesOf(options).map((name) => [
-					name,
-					Reflect.get(store.tables, name),
-				]),
-			),
-		}),
+		socialProviders: options.socialProviders?.(env),
+		database: authDatabase(
+			db,
+			store,
+			{
+				...(db as { _?: { fullSchema?: Record<string, unknown> } })._
+					?.fullSchema,
+				...identity,
+				...(options.organization
+					? { organization: organizationTable, member, invitation }
+					: {}),
+				...options.passkey?.tables,
+				...options.devices?.tables,
+				...options.mcp?.tables,
+			},
+			options.devices?.guard,
+		),
 		advanced: {
 			cookiePrefix: options.cookies?.prefix,
 			crossSubDomainCookies: options.cookies?.domain
@@ -606,14 +519,10 @@ function buildAuth(
 			},
 		},
 		plugins,
-		...(options.mcp || options.devices
-			? {
-					disabledPaths: [
-						...(options.mcp ? MCP_DISABLED_PATHS : []),
-						...(options.devices ? DEVICE_DISABLED_PATHS : []),
-					],
-				}
-			: {}),
+		disabledPaths: [
+			...(options.mcp?.disabledPaths ?? []),
+			...(options.devices?.disabledPaths ?? []),
+		],
 	});
 	authContext = instance.$context as unknown as Promise<{
 		adapter: GrantAdapter;
@@ -684,39 +593,33 @@ type WithOrganization<TOptions, T> = TOptions extends { organization: infer O }
 		? Record<never, never>
 		: T
 	: Record<never, never>;
-type WithEmailOtp<TOptions, T> = TOptions extends { emailOtp: false }
-	? Record<never, never>
-	: T;
-type WithMagicLink<TOptions, T> = TOptions extends { magicLink: true }
-	? T
-	: Record<never, never>;
+type RuntimeAuth<TOptions> = AuthInstance<
+	WithOrganization<TOptions, { organization: true }> &
+		(TOptions extends { devices: object }
+			? { devices: true }
+			: Record<never, never>)
+>;
 
-type WithMcp<TOptions, T> = TOptions extends { mcp: true }
-	? T
-	: Record<never, never>;
-type IfMcp<TOptions, Mcp, Plain> = TOptions extends { mcp: true } ? Mcp : Plain;
-type Swap<Base, Over> = Omit<Base, keyof Over> & Over;
+type CapabilityRoutes<TOptions, K extends string> =
+	TOptions extends Record<K, { operations: (...args: never[]) => infer R }>
+		? R
+		: Record<never, never>;
 
-type SignInRoutes<TOptions> = WithEmailOtp<
-	TOptions,
-	{
-		signIn: IfMcp<
-			TOptions,
-			ReturnType<typeof emailOtpOauthOperations>,
-			ReturnType<typeof emailOtpOperations>
-		>;
-	}
-> &
-	WithMagicLink<
-		TOptions,
-		{
-			signIn: IfMcp<
-				TOptions,
-				ReturnType<typeof magicLinkOauthOperations>,
-				ReturnType<typeof magicLinkOperations>
-			>;
+type SignInRoutes<TOptions> = TOptions extends
+	| { emailOtp: object }
+	| { magicLink: object }
+	? {
+			signIn: CapabilityRoutes<TOptions, "emailOtp"> &
+				CapabilityRoutes<TOptions, "magicLink">;
 		}
-	>;
+	: Record<never, never>;
+
+type IfMcp<TOptions, Mcp, Plain> = TOptions extends {
+	mcp: ReturnType<typeof authOAuth>;
+}
+	? Mcp
+	: Plain;
+type Swap<Base, Over> = Omit<Base, keyof Over> & Over;
 
 type OrganizationOperations<TOptions> = IfMcp<
 	TOptions,
@@ -741,14 +644,8 @@ type OrganizationRoutes<TOptions> = WithOrganization<
 	}
 >;
 
-type DeviceRoutes<TOptions> = TOptions extends { devices: true }
-	? ReturnType<typeof deviceOperations>
-	: Record<never, never>;
-
-type OAuthRoutes<TOptions> = WithMcp<
-	TOptions,
-	ReturnType<typeof oauthOperations>
->;
+type DeviceRoutes<TOptions> = CapabilityRoutes<TOptions, "devices">;
+type OAuthRoutes<TOptions> = CapabilityRoutes<TOptions, "mcp">;
 
 type AuthRoutes<TOptions> = {
 	auth: ReturnType<typeof sessionOperations> &
@@ -765,7 +662,7 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 	"auth",
 	object,
 	{
-		auth: AuthInstance<TOptions>;
+		auth: RuntimeAuth<TOptions>;
 		_rateLimiter?: AuthRateLimiter;
 	} & TenancyContext<TOptions> &
 		OAuthContext<TOptions>,
@@ -785,15 +682,9 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 		routes(operations: unknown) {
 			const ops = operations as AuthOperations;
 
-			const emailOtp = options.mcp
-				? emailOtpOauthOperations
-				: emailOtpOperations;
-			const magicLink = options.mcp
-				? magicLinkOauthOperations
-				: magicLinkOperations;
 			const signIn = {
-				...(options.emailOtp === false ? {} : emailOtp(ops)),
-				...(options.magicLink ? magicLink(ops) : {}),
+				...options.emailOtp?.operations(ops),
+				...options.magicLink?.operations(ops),
 			};
 			const signInRoutes = (
 				Object.keys(signIn).length > 0 ? { signIn } : {}
@@ -805,7 +696,7 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 								? {
 										organization: {
 											...organizationOperations(ops).organization,
-											setActive: setActiveOauthOperation(ops),
+											setActive: options.mcp.setActive(ops),
 										},
 									}
 								: organizationOperations(ops)),
@@ -822,13 +713,11 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 					: {}
 			) as OrganizationRoutes<TOptions>;
 
-			const oauthRoutes = (
-				options.mcp ? oauthOperations(ops) : {}
-			) as OAuthRoutes<TOptions>;
+			const oauthRoutes = (options.mcp?.operations(ops) ??
+				{}) as OAuthRoutes<TOptions>;
 
-			const deviceRoutes = (
-				options.devices ? deviceOperations(ops) : {}
-			) as DeviceRoutes<TOptions>;
+			const deviceRoutes = (options.devices?.operations(ops) ??
+				{}) as DeviceRoutes<TOptions>;
 
 			return {
 				[ORG_RULES_PATH[0]]: {
@@ -866,15 +755,15 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 				instances.set(e, auth);
 			}
 			return {
-				auth: auth as unknown as AuthInstance<TOptions>,
+				auth: auth as unknown as RuntimeAuth<TOptions>,
 				...(options.organization
 					? { tenancy: createTenancy(read, roles, membership) }
 					: {}),
 				...(options.mcp
 					? {
-							oauth: createOAuth({
+							oauth: options.mcp.create({
 								auth: auth as unknown as Parameters<
-									typeof createOAuth
+									typeof options.mcp.create
 								>[0]["auth"],
 								store: read,
 								organizations: grantOrganizations(options),
@@ -891,7 +780,7 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 					...appOrigin(appUrlOf(e, options.appUrlVar)),
 				],
 			} as {
-				auth: AuthInstance<TOptions>;
+				auth: RuntimeAuth<TOptions>;
 				_rateLimiter?: AuthRateLimiter;
 				_trustedOrigins?: readonly string[];
 			} & TenancyContext<TOptions> &
@@ -902,7 +791,7 @@ export function authRuntimeOn<TOptions extends AuthRuntimeInput>(
 			async fetch(request, _env, upstream) {
 				const url = new URL(request.url);
 				const u = upstream as {
-					auth: AuthInstance<TOptions>;
+					auth: RuntimeAuth<TOptions>;
 					_rateLimiter?: AuthRateLimiter;
 					_devMode?: boolean;
 				};

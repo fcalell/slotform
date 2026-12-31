@@ -38,6 +38,10 @@
 			"types": "./dist/orm/sqlite.d.ts",
 			"default": "./dist/orm/sqlite.js"
 		},
+		"./queries": {
+			"types": "./dist/queries.d.ts",
+			"default": "./dist/queries.js"
+		},
 		"./orm/postgres": {
 			"types": "./dist/orm/postgres.d.ts",
 			"default": "./dist/orm/postgres.js"

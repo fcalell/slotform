@@ -21,7 +21,7 @@ What the types and the hover hints do not say. How screens draw them is in
   `notRun(error)?.again()` can repeat it, including with the error from a Check proving nothing applied.
   The queue keeps record identifiers, not the draft. Keep a retryable error only as long as you need the original input.
 - **An app that speaks to several installations of its server names each one.** Give the same `installation` to its
-  `createApi`, its `createWsClient` and its `invalidateForWrites`. One left out reads and refreshes the page's own.
+  `createApi`, its `createLiveClient` and its `invalidateForWrites`. One left out reads and refreshes the page's own.
 - **A stream read keeps the latest whole chunks that fit both 10,000 chunks and 4 MiB.** Strings count as
   UTF-8 bytes and other values as the UTF-8 bytes of their JSON. A chunk larger than the limit leaves no
   history. Read a long transcript from where the app stores it.

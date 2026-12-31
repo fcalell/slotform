@@ -1,9 +1,11 @@
-import { plugin } from "@slotform/cli";
+import { plugin, slotsOf } from "@slotform/cli";
 import type { ProviderSpec } from "@slotform/cli/ast";
 import { cliSlots } from "@slotform/cli/cli-slots";
-import { react } from "@slotform/react";
-import { vite } from "@slotform/vite";
+import type { react } from "@slotform/react";
+import type { vite } from "@slotform/vite";
 
+const reactSlots = slotsOf<typeof react>("react");
+const viteSlots = slotsOf<typeof vite>("vite");
 const STATUS_FILE = "src/app/submission-status.ts";
 
 export const query = plugin("query", {
@@ -24,7 +26,7 @@ export const query = plugin("query", {
 	],
 
 	contributes: [
-		react.slots.providers.contribute(async (ctx): Promise<ProviderSpec> => {
+		reactSlots.providers.contribute(async (ctx): Promise<ProviderSpec> => {
 			const provider = {
 				source: "@slotform/query/tanstack-query",
 				named: ["QueryProvider"],
@@ -56,13 +58,13 @@ export const query = plugin("query", {
 			path: "@slotform/query/lint/no-query-library.grit",
 			includes: ["src/**/*.{ts,tsx}"],
 		})),
-		react.slots.routerContext.contribute(() => ({
+		reactSlots.routerContext.contribute(() => ({
 			source: "@slotform/query/tanstack-query",
 			name: "useRouterContext",
 		})),
-		vite.slots.optimizeExclude.contribute(() => [
+		viteSlots.optimizeExclude.contribute(() => [
 			"@slotform/query/tanstack-query",
 		]),
-		vite.slots.resolveDedupe.contribute(() => ["@tanstack/react-query"]),
+		viteSlots.resolveDedupe.contribute(() => ["@tanstack/react-query"]),
 	],
 });

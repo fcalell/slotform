@@ -4,11 +4,7 @@ import type { AnyTables } from "../schema/typed.ts";
 
 /** Every auth table as code that serves both databases reads it. */
 export type StoreTables = AnyTables<
-	typeof definitions.identity &
-		typeof definitions.organization &
-		typeof definitions.passkey &
-		typeof definitions.devices &
-		typeof definitions.oauth
+	typeof definitions.identity & typeof definitions.organization
 >;
 
 interface Rows extends PromiseLike<unknown[]> {

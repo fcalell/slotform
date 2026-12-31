@@ -9,11 +9,14 @@ import {
 	verifyJwsAccessToken,
 } from "@better-auth/core/oauth2";
 import { mcp } from "@better-auth/mcp";
+import type { oauthProvider } from "@better-auth/oauth-provider";
 import {
 	createResourceServerChallenge,
 	getOAuthProviderState,
 } from "@better-auth/oauth-provider";
+import { refuse } from "@slotform/api/operation";
 import type { RateLimitBinding } from "@slotform/api/procedure";
+import { z } from "@slotform/api/schema";
 import {
 	and,
 	desc,
@@ -31,15 +34,27 @@ import {
 } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import type { user as userTable } from "../schema/index.ts";
+import type { oauth as definition } from "../schema/oauth-tables.ts";
+import type { AnyTables } from "../schema/typed.ts";
 import {
 	type MemberRow,
 	type Membership,
 	organization as organizationScope,
 } from "../scope.ts";
-import { AUTH_PREFIX, CLIENT_IP_HEADER } from "../types.ts";
+import { AUTH_PREFIX, CLIENT_IP_HEADER } from "../wire.ts";
 import { publishAuthorityLoss } from "./authority.ts";
 import { fetchClientMetadataResource } from "./cimd-transport.ts";
-import type { OAuthGrant } from "./outputs.ts";
+import {
+	type AuthOperations,
+	CLIENT,
+	callAuth,
+	interactive,
+	OAUTH_QUERY,
+	setActiveOauthOperation,
+	withOAuthQuery,
+} from "./operations.ts";
+import { OAUTH_REDIRECT } from "./outputs.ts";
+import { tooManyRequests } from "./rate-limit.ts";
 import { firstOf, type Store } from "./store.ts";
 import {
 	createTenancy,
@@ -47,6 +62,29 @@ import {
 	type Tenancy,
 	type TenancyStore,
 } from "./tenancy.ts";
+
+const OAUTH_CLIENT_PUBLIC = z.object({
+	client_id: z.string(),
+	client_name: z.string().optional(),
+	client_uri: z.string().optional(),
+	logo_uri: z.string().optional(),
+	contacts: z.array(z.string()).optional(),
+	tos_uri: z.string().optional(),
+	policy_uri: z.string().optional(),
+});
+
+export type OAuthClientPublic = z.infer<typeof OAUTH_CLIENT_PUBLIC>;
+
+const OAUTH_GRANT = z.object({
+	id: z.string(),
+	name: z.string(),
+	uri: z.string().nullable(),
+	organizationId: z.string().nullable(),
+	scopes: z.array(z.string()),
+	createdAt: z.date(),
+});
+
+export type OAuthGrant = z.infer<typeof OAUTH_GRANT>;
 
 const MCP_RESOURCE_PATH = "/mcp";
 const MCP_LOGIN_PAGE = "/sign-in";
@@ -69,13 +107,6 @@ function scopesOf(stored: unknown): string[] {
 }
 
 const GRANT_CLAIM = "grant_revision";
-
-export function tooManyRequests(): Response {
-	return new Response(JSON.stringify({ code: "TOO_MANY_REQUESTS" }), {
-		status: 429,
-		headers: { "content-type": "application/json" },
-	});
-}
 
 const ORGANIZATION_NOT_RESOLVED = "ORGANIZATION_NOT_RESOLVED";
 
@@ -240,17 +271,13 @@ function unauthorized(message: string): APIError {
 	return new APIError("UNAUTHORIZED", { message });
 }
 
-export function createOAuth(deps: OAuthDeps): OAuth {
+function createOAuth(tables: OAuthTables, deps: OAuthDeps): OAuth {
 	const resource = mcpResource(deps.appUrl);
 	const issuer = mcpIssuer(deps.appUrl);
 	const client = deps.store.db as Store;
 	const { organizations } = deps;
-	const {
-		oauthClient,
-		oauthConsent,
-		user: userTable,
-		member: memberTable,
-	} = deps.store.tables;
+	const { oauthClient, oauthConsent } = tables;
+	const { user: userTable, member: memberTable } = deps.store.tables;
 	let cacheKey = jwksCacheKeys.get(deps.auth);
 	if (!cacheKey) {
 		cacheKey = {};
@@ -525,7 +552,10 @@ function promptWithConsent(existing: unknown): string {
 	return [...kept, "consent"].join(" ");
 }
 
-export function mcpPlugins(deps: McpPluginsDeps): {
+function mcpPlugins(
+	tables: OAuthTables,
+	deps: McpPluginsDeps,
+): {
 	plugins: BetterAuthPlugin[];
 	organizationHooks: {
 		afterRemoveMember: (data: {
@@ -536,7 +566,7 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 		}) => Promise<void>;
 	};
 } {
-	const { oauthConsent } = deps.store.tables;
+	const { oauthConsent } = tables;
 	const client = deps.store.db as Store;
 	const { organizations } = deps;
 	const tenancy =
@@ -757,5 +787,88 @@ export function mcpPlugins(deps: McpPluginsDeps): {
 				});
 			},
 		},
+	};
+}
+
+const MCP_DISABLED_PATHS = [
+	"/token",
+	"/oauth2/get-consent",
+	"/oauth2/get-consents",
+	"/oauth2/update-consent",
+	"/oauth2/delete-consent",
+];
+
+export function oauthOperations(operations: unknown) {
+	const ops = operations as AuthOperations<ReturnType<typeof oauthProvider>>;
+	return {
+		oauth: {
+			client: ops
+				.query({ expose: CLIENT, auth: true })
+				.input(z.object({ clientId: z.string().min(1) }))
+				.output(OAUTH_CLIENT_PUBLIC)
+				.run(({ input, context }) =>
+					callAuth<OAuthClientPublic>(context, (options) =>
+						context.auth.api.getOAuthClientPublic({
+							...options,
+							query: { client_id: input.clientId },
+						}),
+					),
+				),
+			consent: ops
+				.mutation({ expose: CLIENT, auth: true, writes: ["oauthConsent"] })
+				.use(interactive)
+				.input(
+					z.object({
+						accept: z.boolean(),
+						scope: z.string().optional(),
+						oauthQuery: OAUTH_QUERY,
+					}),
+				)
+				.output(OAUTH_REDIRECT)
+				.run(({ input: { oauthQuery, ...input }, context }) =>
+					callAuth(context, (options) =>
+						context.auth.api.oauth2Consent({
+							...options,
+							body: withOAuthQuery(input, oauthQuery),
+						}),
+					),
+				),
+			grants: {
+				list: ops
+					.query({
+						expose: CLIENT,
+						auth: true,
+						reads: ["oauthConsent", "oauthClient"],
+					})
+					.use(interactive)
+					.output(z.array(OAUTH_GRANT))
+					.run(({ context }) => context.oauth.listGrants(context.user.id)),
+				revoke: ops
+					.mutation({
+						expose: CLIENT,
+						auth: true,
+						writes: ["oauthConsent"],
+					})
+					.use(interactive)
+					.input(z.object({ id: z.string().min(1) }))
+					.run(async ({ input, context }) => {
+						if (!(await context.oauth.revokeGrant(input.id, context.user.id))) {
+							throw refuse("No such grant", { reason: "missing" });
+						}
+					}),
+			},
+		},
+	};
+}
+
+type OAuthTables = AnyTables<typeof definition>;
+export function authOAuth(tables: OAuthTables) {
+	return {
+		tables,
+		plugins: (deps: McpPluginsDeps) => mcpPlugins(tables, deps),
+		create: (deps: OAuthDeps) => createOAuth(tables, deps),
+		disabledPaths: MCP_DISABLED_PATHS,
+		operations: oauthOperations,
+		setActive: setActiveOauthOperation,
 	};
 }

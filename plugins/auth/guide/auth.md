@@ -2,6 +2,12 @@
 
 What the types, the hover hints and the errors do not say.
 
+## Selecting methods
+
+- **Configure methods once in `auth({...})`.** With `react()`, import `createAuthClient` and the `AuthClient` type from the generated `.slotform/auth.ts`. Call `createAuthClient()` when the browser needs a client, or pass `{ baseURL }` to reach a different server. The phone client still comes from `@slotform/auth/expo`.
+- **After editing methods by hand, run `slotform inspect`.** Install the missing dependencies it lists at the exact versions shown, including `better-auth` and `@better-auth/core` when listed. Setup selects these for you during `init` and `add`. Remove unused peers and schema re-exports when turning a method off.
+- **Run `slotform generate` after a change.** Keep the schema re-exports for the selected methods and dialect in `src/schema/index.ts`, then use `slotform db` for table changes.
+
 ## Accounts and sign-in
 
 - **`auth.session` always checks the session store.** A cookie can outlive a revoked session. Even an explicit
@@ -51,18 +57,18 @@ What the types, the hover hints and the errors do not say.
 
 ## Device keys
 
-- **Use `hashDeviceKey` from `@slotform/auth/runtime`** to look up a key by its stored hash. This is not a substitute for verifying the key.
+- **Use `hashDeviceKey` from `@slotform/auth/runtime/devices`** to look up a key by its stored hash. This is not a substitute for verifying the key.
 - **A key can do everything its member can** through the app's operations. Give a machine a member of its own
   with a narrow role.
 - **Make one key per machine,** so revoking a lost one ends only it. The machine stores it like a password and
   sends it over HTTPS only.
-- **A key also opens `/mcp`,** so an MCP client that takes a fixed key needs no page and no `mcp: true`. One call
+- **With `mcp()` and `src/worker/mcp.ts`, a key also opens `/mcp`,** so an MCP client that takes a fixed key needs no page and no `mcp: true`. One call
   over MCP spends two lookups.
 - **A key allows 600 lookups a minute.** A busy daemon batches its calls.
 
 ## MCP clients
 
-With `mcp: true` the app builds these pages, and the browser reaches each with a signed query string:
+Use `mcp()` and `src/worker/mcp.ts` for the MCP server. For browser authorization, enable `auth({ mcp: true })`. The app builds these pages, and the browser reaches each with a signed query string:
 
 1. `/sign-in` calls `api.auth.signIn.verifyOtp` or `api.auth.signIn.magicLink`, or signs in with a passkey.
 2. `/connect/organization` calls `api.auth.organization.setActive`. Only a member of several organizations, or of

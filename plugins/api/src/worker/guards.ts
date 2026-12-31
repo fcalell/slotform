@@ -6,6 +6,7 @@ export const RATE_LIMITER_RPC = "RATE_LIMITER_RPC";
 
 export const ORIGINS_VAR = "__slotformOrigins";
 
+/** Check the worker's request limit for the caller's IP address. */
 export async function ipLimited(
 	c: Context,
 	ctx: Record<string, unknown>,

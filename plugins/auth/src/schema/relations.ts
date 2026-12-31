@@ -1,4 +1,7 @@
 import { relations } from "@slotform/db/orm";
+import type { devices as devicesTables } from "./devices-tables.ts";
+import type { oauth as oauthTables } from "./oauth-tables.ts";
+import type { passkey as passkeyTables } from "./passkey-tables.ts";
 import type * as tables from "./tables.ts";
 import type { AnyTables } from "./typed.ts";
 
@@ -69,7 +72,7 @@ export function relateOrganization({
 export function relatePasskey({
 	passkey,
 	user,
-}: AnyTables<typeof tables.passkey> &
+}: AnyTables<typeof passkeyTables> &
 	Pick<AnyTables<typeof tables.identity>, "user">) {
 	const passkeyRelations = relations(passkey, ({ one }) => ({
 		user: one(user, {
@@ -84,7 +87,7 @@ export function relatePasskey({
 export function relateDevices({
 	apikey,
 	user,
-}: AnyTables<typeof tables.devices> &
+}: AnyTables<typeof devicesTables> &
 	Pick<AnyTables<typeof tables.identity>, "user">) {
 	const apikeyRelations = relations(apikey, ({ one }) => ({
 		user: one(user, {
@@ -105,7 +108,7 @@ export function relateOauth({
 	oauthConsent,
 	session,
 	user,
-}: Omit<AnyTables<typeof tables.oauth>, "jwks" | "oauthClientAssertion"> &
+}: Omit<AnyTables<typeof oauthTables>, "jwks" | "oauthClientAssertion"> &
 	Pick<AnyTables<typeof tables.identity>, "session" | "user">) {
 	const oauthClientRelations = relations(oauthClient, ({ one, many }) => ({
 		user: one(user, {

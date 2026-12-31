@@ -1,10 +1,5 @@
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
-import { passkeyClient } from "@better-auth/passkey/client";
-import {
-	emailOTPClient,
-	magicLinkClient,
-	organizationClient,
-} from "better-auth/client/plugins";
+import type { BetterAuthClientPlugin } from "better-auth";
+import { organizationClient } from "better-auth/client/plugins";
 import {
 	type AccessControl,
 	createAccessControl,
@@ -15,20 +10,9 @@ import {
 	createAuthClient as createBetterAuthClient,
 	type ReactAuthClient,
 } from "better-auth/react";
+import type { OrganizationAccess } from "./types.ts";
 
-export interface OrganizationAccess {
-	statements?: Record<string, readonly string[]>;
-	roles?: Record<string, Record<string, readonly string[]>>;
-}
-
-export interface AuthClientOptions {
-	baseURL?: string;
-	passkey?: boolean;
-	emailOtp?: boolean;
-	magicLink?: boolean;
-	organization?: boolean | OrganizationAccess;
-	mcp?: boolean;
-}
+export { emailOTPClient, magicLinkClient } from "better-auth/client/plugins";
 
 type OrganizationClientAccess<A extends OrganizationAccess> = {
 	ac: A["statements"] extends Record<string, readonly string[]>
@@ -39,25 +23,15 @@ type OrganizationClientAccess<A extends OrganizationAccess> = {
 		: undefined;
 };
 
-type ClientPlugins<O extends AuthClientOptions> = [
-	...(O["passkey"] extends true ? [ReturnType<typeof passkeyClient>] : []),
-	...(O["emailOtp"] extends false ? [] : [ReturnType<typeof emailOTPClient>]),
-	...(O["magicLink"] extends true ? [ReturnType<typeof magicLinkClient>] : []),
-	...(O["organization"] extends true
-		? [ReturnType<typeof organizationClient<Record<never, never>>>]
-		: O["organization"] extends infer A extends OrganizationAccess
-			? [ReturnType<typeof organizationClient<OrganizationClientAccess<A>>>]
-			: []),
-	...(O["mcp"] extends true ? [ReturnType<typeof oauthProviderClient>] : []),
-];
+type OrganizationPlugin<A extends true | OrganizationAccess> =
+	A extends OrganizationAccess
+		? ReturnType<typeof organizationClient<OrganizationClientAccess<A>>>
+		: ReturnType<typeof organizationClient<Record<never, never>>>;
 
-type BetterAuthClient<O extends AuthClientOptions> = ReactAuthClient<{
-	baseURL: string | undefined;
-	plugins: ClientPlugins<O>;
-}>;
-
-function organizationPlugin(access: true | OrganizationAccess) {
-	if (access === true) return organizationClient();
+export function organizationPlugin<const A extends true | OrganizationAccess>(
+	access: A,
+): OrganizationPlugin<A> {
+	if (access === true) return organizationClient() as OrganizationPlugin<A>;
 	return organizationClient({
 		...(access.statements
 			? { ac: createAccessControl(access.statements) }
@@ -72,21 +46,14 @@ function organizationPlugin(access: true | OrganizationAccess) {
 					),
 				}
 			: {}),
-	});
+	}) as OrganizationPlugin<A>;
 }
 
-export function createAuthClient<const O extends AuthClientOptions>(
-	options: O,
-): BetterAuthClient<O> {
-	const plugins = [
-		...(options.passkey ? [passkeyClient()] : []),
-		...(options.emailOtp === false ? [] : [emailOTPClient()]),
-		...(options.magicLink ? [magicLinkClient()] : []),
-		...(options.organization ? [organizationPlugin(options.organization)] : []),
-		...(options.mcp ? [oauthProviderClient()] : []),
-	] as ClientPlugins<O>;
-	return createBetterAuthClient({ baseURL: options.baseURL, plugins });
+export function configureAuthClient<const P extends BetterAuthClientPlugin[]>(
+	plugins: () => P,
+): (options?: {
+	baseURL?: string;
+}) => ReactAuthClient<{ baseURL: string | undefined; plugins: P }> {
+	return (options) =>
+		createBetterAuthClient({ baseURL: options?.baseURL, plugins: plugins() });
 }
-
-export type AuthClient<O extends AuthClientOptions = AuthClientOptions> =
-	ReturnType<typeof createAuthClient<O>>;

@@ -112,11 +112,24 @@ const CONSUMERS: Consumer[] = [
 	},
 	{
 		name: "node",
-		plugins: "node,db,auth,api,query,vite,react,react-ui,screens",
+		plugins: "node,ws,db,auth,api,mcp,query,vite,react,react-ui,screens",
 		build: ["slotform", "build"],
 		edits: { [CONFIG]: { "organization: false": "organization: true" } },
 		before: [["slotform", "db", "generate"]],
-		files: { [AUTH_CALLBACKS]: callbacks(true) },
+		files: {
+			[AUTH_CALLBACKS]: callbacks(true),
+			"src/worker/mcp.ts": [
+				'import { defineMcp } from "@slotform/mcp/server";',
+				'export default defineMcp({ instructions: "Read the service status." });',
+				"",
+			].join("\n"),
+			"src/worker/routes/service.ts": [
+				'import { query } from "virtual:slotform-operations";',
+				'import { z } from "@slotform/api/schema";',
+				'export const service = { status: query({ expose: { mcp: true }, summary: "Read the service status." }).output(z.string()).run(() => "ready") };',
+				"",
+			].join("\n"),
+		},
 		boot: { kind: "node", paths: ["/", "/api/auth/get-session"] },
 	},
 	{

@@ -104,6 +104,34 @@
 		"./screens-fixtures": {
 			"types": "./dist/screens-fixtures.d.ts",
 			"default": "./dist/screens-fixtures.js"
+		},
+		"./runtime/devices": {
+			"types": "./dist/worker/devices.d.ts",
+			"default": "./dist/worker/devices.js"
+		},
+		"./runtime/oauth": {
+			"types": "./dist/worker/oauth.d.ts",
+			"default": "./dist/worker/oauth.js"
+		},
+		"./runtime/passkey": {
+			"types": "./dist/worker/passkey.d.ts",
+			"default": "./dist/worker/passkey.js"
+		},
+		"./runtime/expo": {
+			"types": "./dist/worker/expo.d.ts",
+			"default": "./dist/worker/expo.js"
+		},
+		"./runtime/email-otp": {
+			"types": "./dist/worker/email-otp.d.ts",
+			"default": "./dist/worker/email-otp.js"
+		},
+		"./runtime/magic-link": {
+			"types": "./dist/worker/magic-link.d.ts",
+			"default": "./dist/worker/magic-link.js"
+		},
+		"./runtime/social": {
+			"types": "./dist/worker/social.d.ts",
+			"default": "./dist/worker/social.js"
 		}
 	},
 	"files": [
@@ -114,27 +142,26 @@
 		"LICENSE"
 	],
 	"scripts": {
-		"build": "node ../../scripts/build.ts",
+		"build": "node ../../scripts/build.ts && node dist/phone-modules.js",
 		"prepare": "node ../../scripts/prepare.ts",
 		"check-types": "tsc --noEmit --pretty",
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"dependencies": {
-		"@better-auth/api-key": "1.7.31",
-		"@better-auth/cimd": "1.7.31",
 		"@better-auth/core": "1.7.31",
-		"@better-auth/expo": "1.7.31",
-		"@better-auth/mcp": "1.7.31",
-		"@better-auth/oauth-provider": "1.7.31",
-		"@better-auth/passkey": "1.7.31",
 		"@casl/ability": "^7.1.4",
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
 		"@slotform/db": "workspace:^",
-		"better-auth": "1.7.31",
-		"ws": "^8.23.4"
+		"better-auth": "1.7.31"
 	},
 	"peerDependencies": {
+		"@better-auth/api-key": "1.7.31",
+		"@better-auth/cimd": "1.7.31",
+		"@better-auth/expo": "1.7.31",
+		"@better-auth/mcp": "1.7.31",
+		"@better-auth/oauth-provider": "1.7.31",
+		"@better-auth/passkey": "1.7.31",
 		"@react-native-google-signin/google-signin": "^17.0.0",
 		"@slotform/cloudflare": "workspace:^",
 		"@slotform/expo": "workspace:^",
@@ -147,6 +174,24 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
+		"@better-auth/api-key": {
+			"optional": true
+		},
+		"@better-auth/cimd": {
+			"optional": true
+		},
+		"@better-auth/expo": {
+			"optional": true
+		},
+		"@better-auth/mcp": {
+			"optional": true
+		},
+		"@better-auth/oauth-provider": {
+			"optional": true
+		},
+		"@better-auth/passkey": {
+			"optional": true
+		},
 		"@react-native-google-signin/google-signin": {
 			"optional": true
 		},
@@ -173,6 +218,12 @@
 		}
 	},
 	"devDependencies": {
+		"@better-auth/api-key": "1.7.31",
+		"@better-auth/cimd": "1.7.31",
+		"@better-auth/expo": "1.7.31",
+		"@better-auth/mcp": "1.7.31",
+		"@better-auth/oauth-provider": "1.7.31",
+		"@better-auth/passkey": "1.7.31",
 		"@react-native-google-signin/google-signin": "^17.0.0",
 		"@slotform/cloudflare": "workspace:^",
 		"@slotform/expo": "workspace:^",

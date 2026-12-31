@@ -1,7 +1,7 @@
 import type { RuntimePlugin } from "@slotform/cli/runtime";
 import type { AnyD1Database, DrizzleD1Database } from "drizzle-orm/d1";
 import { createClient } from "../d1/client.ts";
-import { readingClient } from "../read-only.ts";
+import { readingClient } from "../sqlite/read.ts";
 
 export default function dbRuntime<
 	TSchema extends Record<string, unknown> = Record<string, unknown>,

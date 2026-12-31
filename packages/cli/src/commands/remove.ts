@@ -15,10 +15,12 @@ import {
 import { type LedgerOutput, planOutputs } from "../lib/outputs.ts";
 import {
 	appClosureManifests,
-	droppedPeers,
+	requiredPeers,
+	setupDependencies,
 } from "../lib/plugin-dependencies.ts";
 import {
 	loadProject,
+	type Project,
 	type ProjectPlugin,
 	requirementDiagnostics,
 	requirementOptions,
@@ -61,38 +63,47 @@ function importedByApp(cwd: string): Set<string> {
 	return found;
 }
 
-export function droppedPackages(
-	cwd: string,
-	removed: readonly ProjectPlugin[],
-	kept: readonly ProjectPlugin[],
-	packagesDir = cwd,
-): string[] {
-	if (removed.length === 0) return [];
-	const keptPackages = new Set(kept.map((p) => p.package));
-	const keptDeps = new Set(
-		kept.flatMap((p) => [
-			...Object.keys(p.cli.dependencies),
-			...Object.keys(p.cli.devDependencies),
-		]),
-	);
-	const packages = removed
+export async function droppedPackages(
+	before: Project,
+	after: Project,
+	packagesDir = before.root,
+): Promise<string[]> {
+	const keptPackages = new Set(after.plugins.map((p) => p.package));
+	const packages = before.plugins
 		.map((p) => p.package)
 		.filter((pkg) => !pkg.startsWith(".") && !keptPackages.has(pkg));
-	const declared = removed.flatMap((p) => [
-		...Object.keys(p.cli.dependencies),
-		...Object.keys(p.cli.devDependencies),
+	const [prior, next] = await Promise.all([
+		setupDependencies(before),
+		setupDependencies(after),
 	]);
-	const used = importedByApp(cwd);
-	const leaving = declared.filter(
-		(name) => !keptDeps.has(name) && !used.has(name),
+	const priorPeers = requiredPeers(
+		before.packages
+			.filter((node) => node.required)
+			.map((node) => node.manifest),
+		{},
 	);
-	const plugins = [...keptPackages, ...packages];
-	const peers = droppedPeers(
-		appClosureManifests(packagesDir, plugins),
-		appClosureManifests(packagesDir, plugins, [...packages, ...leaving]),
+	const kept = new Set([
+		...keptPackages,
+		...Object.keys(next.dependencies),
+		...Object.keys(next.devDependencies),
+	]);
+	const declared = new Set([
+		...Object.keys(prior.dependencies),
+		...Object.keys(prior.devDependencies),
+		...Object.keys(priorPeers),
+	]);
+	const used = importedByApp(before.root);
+	const leaving = [...declared].filter(
+		(name) => !kept.has(name) && !used.has(name),
 	);
-	const candidates = [...new Set([...declared, ...peers])].filter(
-		(name) => !keptDeps.has(name) && !keptPackages.has(name),
+	const remaining = appClosureManifests(
+		packagesDir,
+		[...keptPackages],
+		[...packages, ...leaving],
+	);
+	const peers = requiredPeers(remaining, {});
+	const candidates = [...declared].filter(
+		(name) => !kept.has(name) && !Object.hasOwn(peers, name),
 	);
 	const inUse = candidates.filter((name) => used.has(name));
 	if (inUse.length > 0) {
@@ -184,7 +195,7 @@ export async function remove(
 		}),
 		env,
 	);
-	const drop = droppedPackages(cwd, removed, kept);
+	const drop = await droppedPackages(project, after);
 	const removedNames = new Set(removed.map((p) => p.name));
 	const scaffolds = (await project.graph.entries(cliSlots.initScaffolds))
 		.filter((s) => removedNames.has(s.plugin))

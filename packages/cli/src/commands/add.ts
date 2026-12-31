@@ -93,12 +93,7 @@ async function planAddition(current: Project, pkg: string) {
 				options: answers,
 			})),
 		);
-		const drop = droppedPackages(
-			cwd,
-			selection.displaced,
-			selection.project.plugins,
-			stage.dir,
-		);
+		const drop = await droppedPackages(current, selection.project, stage.dir);
 		const scaffold = await planScaffold(
 			selection.project,
 			selection.added.map((c) => c.plugin.name),

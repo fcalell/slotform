@@ -1,14 +1,16 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { serve, upgradeWebSocket } from "@hono/node-server";
+import {
+	serve,
+	upgradeWebSocket,
+	type WebSocketLike,
+	type WebSocketServerLike,
+} from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { AUTHORITY_LOST_CHANNEL } from "@slotform/api/wire";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { WebSocketServer } from "ws";
-import { z } from "zod";
+import type { WSEvents } from "hono/ws";
 import type { NodeListenerOptions } from "../types.ts";
 import {
 	createAdmission,
@@ -27,13 +29,25 @@ import {
 import { READY_LINE, type ServiceLogger } from "./log.ts";
 import type { ServiceHttp } from "./service.ts";
 import type { NodeWorker } from "./worker.ts";
-import { authorizeUpgrade, hasAuth, mountSession } from "./ws-guard.ts";
 import {
+	authorizeUpgrade,
 	type ConnectionSession,
-	createWsHub,
-	type HubCaller,
-	type WsHub,
-} from "./ws-hub.ts";
+	hasAuth,
+	mountSession,
+	type UpgradeCaller,
+} from "./ws-guard.ts";
+
+/** Attach a WebSocket adapter to each listener after Node checks the upgrade's origin and caller. */
+export type HttpUpgrade = (
+	http: ServiceHttp,
+	log: ServiceLogger,
+) => {
+	path: string;
+	server: WebSocketServerLike;
+	connectionHandlers(caller: UpgradeCaller): WSEvents<WebSocketLike>;
+	start(defer: (name: string, release: Release) => void): void;
+	close(): void;
+};
 
 export interface HttpOptions {
 	port: number;
@@ -42,7 +56,7 @@ export interface HttpOptions {
 	listeners?: Record<string, NodeListenerOptions>;
 	maxBody?: number;
 	streamed?: readonly string[];
-	maxFrame?: number;
+	upgrade?: HttpUpgrade;
 	workerPaths?: string[];
 	/** The built web client's folder: a path from the working directory, or a URL. */
 	staticRoot?: string | URL | null;
@@ -50,7 +64,6 @@ export interface HttpOptions {
 }
 
 export interface HttpServer {
-	readonly ws: WsHub;
 	readonly http: ServiceHttp;
 	open(start: {
 		step<T>(
@@ -74,25 +87,6 @@ interface ListenerBinding {
 	bound: string | null;
 	originVar: string | null;
 }
-
-const authorityLossSchema = z.discriminatedUnion("kind", [
-	z.object({
-		kind: z.literal("session"),
-		sessionId: z.string(),
-		userId: z.string(),
-	}),
-	z.object({
-		kind: z.literal("grant"),
-		grantRevision: z.string(),
-		userId: z.string(),
-	}),
-	z.object({
-		kind: z.literal("membership"),
-		userId: z.string(),
-		organizationId: z.string(),
-	}),
-	z.object({ kind: z.literal("account"), userId: z.string() }),
-]);
 
 type Bindings = Record<string | symbol, unknown> & {
 	listener: ListenerBinding;
@@ -155,18 +149,13 @@ function createHttpServer(
 		clientHeaders = {},
 	} = options;
 	const staticRoot = fromCwd(options.staticRoot);
-	const { hub, connectionHandlers, startSweep } = createWsHub(log);
-	const wss = new WebSocketServer({
-		noServer: true,
-		...(options.maxFrame !== undefined && { maxPayload: options.maxFrame }),
-	});
 	const admission = createAdmission();
 	const bound: string[] = [];
 
 	const app = new Hono<{
 		Bindings: Bindings;
 		Variables: {
-			wsCaller: HubCaller;
+			wsCaller: UpgradeCaller;
 			workerEnv: unknown;
 			listenerOrigin: string | null;
 		};
@@ -265,28 +254,32 @@ function createHttpServer(
 		});
 	};
 
-	app.get(
-		"/ws",
-		async (c, next) => {
-			if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
+	const http: ServiceHttp = { port, mount, session };
+	const upgrade = options.upgrade?.(http, log);
+	if (upgrade) {
+		app.get(
+			upgrade.path,
+			async (c, next) => {
+				if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
+					return next();
+				}
+				const decision = await authorizeUpgrade({
+					worker,
+					env: c.get("workerEnv"),
+					listenerOrigin: c.get("listenerOrigin"),
+					authConfigured: hasAuth(workerPaths),
+					request: c.req.raw,
+				});
+				if (!decision.allow) {
+					log.error(`ws: refused upgrade (${decision.reason})`);
+					return c.text("Forbidden", 403);
+				}
+				c.set("wsCaller", decision.caller);
 				return next();
-			}
-			const decision = await authorizeUpgrade({
-				worker,
-				env: c.get("workerEnv"),
-				listenerOrigin: c.get("listenerOrigin"),
-				authConfigured: hasAuth(workerPaths),
-				request: c.req.raw,
-			});
-			if (!decision.allow) {
-				log.error(`ws: refused upgrade (${decision.reason})`);
-				return c.text("Forbidden", 403);
-			}
-			c.set("wsCaller", decision.caller);
-			return next();
-		},
-		upgradeWebSocket((c) => connectionHandlers(c.get("wsCaller"))),
-	);
+			},
+			upgradeWebSocket((c) => upgrade.connectionHandlers(c.get("wsCaller"))),
+		);
+	}
 
 	app.use("*", async (c, next) => {
 		const handler = matchMount(c.req.path);
@@ -332,11 +325,6 @@ function createHttpServer(
 		app.get("*", serveStatic({ path: `${staticRoot}/index.html` }));
 	}
 
-	const onAuthorityLost = (message: unknown) => {
-		const loss = authorityLossSchema.safeParse(message);
-		if (loss.success) hub.retire(loss.data);
-	};
-
 	let servers: Array<ReturnType<typeof serve>> = [];
 
 	function listen(
@@ -354,7 +342,7 @@ function createHttpServer(
 					},
 					port: listenPort,
 					hostname: listenHost,
-					websocket: { server: wss },
+					websocket: upgrade && { server: upgrade.server },
 				},
 				(info) => {
 					server.off("error", reject);
@@ -386,15 +374,10 @@ function createHttpServer(
 	}
 
 	return {
-		ws: hub,
-		http: { port, mount, session },
+		http,
 		async open({ step, defer }) {
 			defer("listeners", closeListeners);
-			subscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
-			defer("authority channel", () => {
-				unsubscribe(AUTHORITY_LOST_CHANNEL, onAuthorityLost);
-			});
-			defer("socket sweep", startSweep());
+			upgrade?.start(defer);
 			for (const [name, extra] of Object.entries(listeners)) {
 				const at = await step(
 					"bind",
@@ -421,7 +404,7 @@ function createHttpServer(
 					`slotform node: requests still running after ${left} ms; closing them`,
 				);
 			}
-			for (const socket of wss.clients) socket.terminate();
+			upgrade?.close();
 		},
 	};
 }

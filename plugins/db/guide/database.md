@@ -7,6 +7,9 @@ What the types, the command help and the errors do not say. To drop or rename an
 
 - **Import Drizzle from `@slotform/db/orm`** (or `/orm/postgres`), never from `drizzle-orm`, and never move the
   `drizzle-orm` version by hand. Two versions have two sets of types that do not match.
+- **Import `paginate`, `paginateWindow` and `sqlMembers` from `@slotform/db/queries`.** Pass the operation's
+  database handle or its scoped transaction. For a PostgreSQL write, choose members inside the transaction
+  that acts on them so the locks last until commit.
 - **Never edit a migration that any database has applied.** Write another one.
 - **Put `--> statement-breakpoint` between the statements of a migration you write by hand.**
 - **The seed adds and updates rows, and never deletes.** With `export const prune = true`, `slotform db seed`

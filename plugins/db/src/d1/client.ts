@@ -7,7 +7,7 @@ import {
 } from "drizzle-orm/d1";
 import { SQLiteAsyncDialect, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { SQLiteRelationalQuery } from "drizzle-orm/sqlite-core/query-builders/query";
-import { pairClients, querySession, relations } from "../read-only.ts";
+import { pairClients, querySession, relations } from "../sqlite/read.ts";
 
 const cache = new WeakMap<object, WeakMap<object, unknown>>();
 

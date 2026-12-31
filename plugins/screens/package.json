@@ -83,7 +83,8 @@
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"storybook": "^11.1.0",
-		"vitest": "^5.1.2"
+		"vitest": "^5.1.2",
+		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
 		"@slotform/api": {
@@ -126,9 +127,7 @@
 	"dependencies": {
 		"@slotform/cli": "workspace:^",
 		"@slotform/react": "workspace:^",
-		"@slotform/vite": "workspace:^",
-		"@slotform/ui-core": "workspace:^",
-		"ws": "^8.23.4"
+		"@slotform/vite": "workspace:^"
 	},
 	"devDependencies": {
 		"@slotform/api": "workspace:^",
@@ -148,6 +147,7 @@
 		"storybook": "^11.1.0",
 		"typescript": "^7.1.2",
 		"vite": "^8.4.5",
-		"vitest": "^5.1.2"
+		"vitest": "^5.1.2",
+		"zod": "^4.6.7"
 	}
 }

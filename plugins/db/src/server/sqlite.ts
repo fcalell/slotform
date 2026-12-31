@@ -1,13 +1,13 @@
 import { fileURLToPath } from "node:url";
 import type { RuntimePlugin } from "@slotform/cli/runtime";
 import { defineService } from "@slotform/node/server";
-import { readingClient } from "../read-only.ts";
 import {
 	closeClients,
 	createClient,
 	type SqliteDatabase,
 } from "../sqlite/client.ts";
 import { applySqliteMigrations } from "../sqlite/migrate.ts";
+import { readingClient } from "../sqlite/read.ts";
 
 export default function dbRuntime<
 	TSchema extends Record<string, unknown> = Record<string, unknown>,

@@ -2,6 +2,8 @@
 
 What the command help and the errors do not say.
 
+Use `screens({ stories: false })` for a real app only. Setup skips Storybook, Vitest and MSW, and generation writes no stories. The `serve`, `browser`, `shoot` and `drive` commands still work. To turn stories back on, use `screens()` and install the missing development dependencies shown by `slotform inspect`.
+
 ## Files it picks up by name
 
 | File | Default export |

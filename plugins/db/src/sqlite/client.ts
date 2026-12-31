@@ -1,6 +1,6 @@
 import { BetterSQLiteSession } from "drizzle-orm/better-sqlite3/session";
 import { BaseSQLiteDatabase, SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
-import { pairClients, querySession, relations } from "../read-only.ts";
+import { pairClients, querySession, relations } from "../sqlite/read.ts";
 import { SqliteConnection, type SqliteRun } from "./connection.ts";
 
 /** Drizzle over a SQLite file: every call answers at once, without a promise. */

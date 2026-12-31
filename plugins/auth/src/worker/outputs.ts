@@ -1,17 +1,5 @@
 import { z } from "@slotform/api/schema";
 
-export const OAUTH_CLIENT_PUBLIC = z.object({
-	client_id: z.string(),
-	client_name: z.string().optional(),
-	client_uri: z.string().optional(),
-	logo_uri: z.string().optional(),
-	contacts: z.array(z.string()).optional(),
-	tos_uri: z.string().optional(),
-	policy_uri: z.string().optional(),
-});
-
-export type OAuthClientPublic = z.infer<typeof OAUTH_CLIENT_PUBLIC>;
-
 const USER_SUMMARY = z.object({
 	id: z.string(),
 	email: z.string(),
@@ -121,33 +109,3 @@ export interface ActiveOrganization {
 	})[];
 	invitations: Invitation[];
 }
-
-export { DEVICE_KEY_PREFIX } from "@slotform/api/wire";
-
-export const DEVICE_KEY_LENGTH = 48;
-
-export const DEVICE = z.object({
-	id: z.string(),
-	name: z.string(),
-	start: z.string(),
-	createdAt: z.date(),
-	expiresAt: z.date().nullable(),
-	lastUsedAt: z.date().nullable(),
-});
-
-export type Device = z.infer<typeof DEVICE>;
-
-export const CREATED_DEVICE = z.object({ device: DEVICE, key: z.string() });
-
-export type CreatedDevice = z.infer<typeof CREATED_DEVICE>;
-
-export const OAUTH_GRANT = z.object({
-	id: z.string(),
-	name: z.string(),
-	uri: z.string().nullable(),
-	organizationId: z.string().nullable(),
-	scopes: z.array(z.string()),
-	createdAt: z.date(),
-});
-
-export type OAuthGrant = z.infer<typeof OAUTH_GRANT>;

@@ -2,7 +2,10 @@ import type { SlotRef } from "@slotform/cli";
 import { slotsOf } from "@slotform/cli";
 import { SlotformError } from "@slotform/cli/errors";
 import type { cloudflare } from "@slotform/cloudflare";
-import type { DbSettings, ResolvedDbOptions } from "../types.ts";
+import type { D1Settings, DbSettings, ResolvedDbOptions } from "../types.ts";
+import { d1Runtime } from "./d1/runtime.ts";
+import { fileRuntime } from "./file/runtime.ts";
+import { postgresRuntime } from "./postgres/runtime.ts";
 
 const cloudflareSlots = slotsOf<typeof cloudflare>("cloudflare");
 
@@ -36,4 +39,32 @@ export async function dbSettings(
 			`db({ dialect: "${options.dialect}" }) needs the node plugin: \`slotform add node\`.`,
 		);
 	return options;
+}
+
+export function onD1(settings: DbSettings, what: string): D1Settings {
+	if (settings.dialect === "d1") return settings;
+	throw new SlotformError(
+		`${what} applies only to a database on Cloudflare D1.`,
+		"DB_D1_ONLY",
+	);
+}
+
+export function runtimeOf(settings: DbSettings) {
+	switch (settings.dialect) {
+		case "d1":
+			return d1Runtime(settings);
+		case "postgres":
+			return postgresRuntime(settings);
+		case "sqlite":
+			return fileRuntime(settings);
+	}
+}
+
+export function onNode(settings: DbSettings) {
+	const runtime = runtimeOf(settings);
+	if ("service" in runtime) return runtime;
+	throw new SlotformError(
+		"A D1 database runs on cloudflare(), not node().",
+		"DB_TARGET",
+	);
 }

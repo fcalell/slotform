@@ -1,6 +1,6 @@
+import { oauth as definition } from "../oauth-tables.ts";
 import { postgresTables } from "../postgres.ts";
 import { relateOauth } from "../relations.ts";
-import { oauth as definition } from "../tables.ts";
 import { session, user } from "./index.ts";
 
 export const {

@@ -79,17 +79,23 @@
 		"@casl/ability": "^7.1.4",
 		"@slotform/cli": "workspace:^",
 		"@slotform/api": "workspace:^",
-		"@slotform/react": "workspace:^",
-		"@slotform/vite": "workspace:^",
 		"@slotform/ui-core": "workspace:^"
 	},
 	"peerDependencies": {
+		"@slotform/react": "workspace:^",
+		"@slotform/vite": "workspace:^",
 		"@tanstack/react-query": "^5.108.9",
 		"expo-network": "~58.0.6",
 		"react": "^19.3.1",
 		"react-native": "^0.88.0"
 	},
 	"peerDependenciesMeta": {
+		"@slotform/react": {
+			"optional": true
+		},
+		"@slotform/vite": {
+			"optional": true
+		},
 		"@tanstack/react-query": {
 			"optional": true
 		},
@@ -104,7 +110,9 @@
 		}
 	},
 	"devDependencies": {
+		"@slotform/react": "workspace:^",
 		"@slotform/typescript-config": "workspace:^",
+		"@slotform/vite": "workspace:^",
 		"@tanstack/react-query": "^5.108.9",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",

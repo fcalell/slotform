@@ -1,6 +1,14 @@
 import { STILL_AUTHORIZED_PATH } from "@slotform/api/wire";
 import type { NodeWorker } from "./worker.ts";
-import type { ConnectionSession, HubCaller } from "./ws-hub.ts";
+export interface ConnectionSession {
+	user: Record<string, unknown>;
+	session: Record<string, unknown>;
+}
+
+export interface UpgradeCaller {
+	session: ConnectionSession | null;
+	recheck: (() => Promise<ConnectionSession | null>) | null;
+}
 
 const AUTH_PREFIX = "/api/auth";
 
@@ -144,7 +152,7 @@ export async function authorizeUpgrade(options: {
 	authConfigured: boolean;
 	request: Request;
 }): Promise<
-	| { allow: true; caller: HubCaller }
+	| { allow: true; caller: UpgradeCaller }
 	| { allow: false; reason: "origin" | "session" }
 > {
 	const { worker, env, authConfigured, request } = options;

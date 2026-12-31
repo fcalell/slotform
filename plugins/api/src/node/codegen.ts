@@ -68,15 +68,19 @@ export function aggregateWorker(payload: WorkerPayload): string {
 
 	const mount: Array<{ key: string; value: TsExpression }> = [];
 	if (payload.mcp) {
+		imports.push({ source: payload.mcp.source, default: "mcp" });
 		mount.push(
 			{
 				key: "mcp",
-				value: { kind: "identifier", name: payload.mcp.identifier },
+				value: { kind: "identifier", name: "mcp" },
 			},
 			{ key: "name", value: { kind: "string", value: payload.mcp.name } },
 		);
-		if (payload.mcp.served) {
-			mount.push({ key: "served", value: { kind: "boolean", value: true } });
+		if (payload.mcp.path) {
+			mount.push({
+				key: "mcpPath",
+				value: { kind: "string", value: payload.mcp.path },
+			});
 		}
 	}
 	if (payload.queue) {

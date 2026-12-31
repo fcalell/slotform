@@ -8,9 +8,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { MigrationDialect } from "../migrations/history.ts";
-import type { SqliteSnapshot } from "./schema.ts";
 
-interface Chained {
+export interface Chained {
 	id: string;
 	prevId: string;
 }
@@ -73,7 +72,7 @@ export function readJournal(dir: string): JournalEntry[] | null {
 const snapshotPath = (dir: string, tag: string): string =>
 	join(dir, "meta", `${tag.split("_")[0]}_snapshot.json`);
 
-export function readSnapshot<S extends Chained = SqliteSnapshot>(
+export function readSnapshot<S extends Chained>(
 	dir: string,
 	entry: Pick<JournalEntry, "tag">,
 ): S {

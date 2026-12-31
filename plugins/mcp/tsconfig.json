@@ -1,0 +1,9 @@
+{
+	"extends": "@slotform/typescript-config/node-tsx.json",
+	"compilerOptions": {
+		"declaration": false,
+		"declarationMap": false,
+		"lib": ["ESNext", "DOM", "DOM.Iterable"]
+	},
+	"include": ["src"]
+}

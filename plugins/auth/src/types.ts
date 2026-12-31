@@ -1,14 +1,5 @@
 import { z } from "zod";
 
-export const AUTH_PREFIX = "/api/auth";
-
-export const OAUTH_DISCOVERY_PREFIXES = [
-	"/.well-known/oauth-authorization-server",
-	"/.well-known/oauth-protected-resource",
-] as const;
-
-export const CLIENT_IP_HEADER = "cf-connecting-ip";
-
 interface RateLimiterConfig {
 	binding: string;
 	limit: number;
@@ -234,4 +225,9 @@ export interface AuthCallbackPayloads<TEnv = unknown> {
 		env: TEnv;
 	};
 	generateOTP: { email: string; type: OtpType; env: TEnv };
+}
+
+export interface OrganizationAccess {
+	statements?: Record<string, readonly string[]>;
+	roles?: Record<string, Record<string, readonly string[]>>;
 }

@@ -97,21 +97,15 @@ export function createNodeServer(options: NodeServerOptions): NodeServer {
 		return promise;
 	}
 
-	function listening(name: string, part: "http" | "ws"): HttpServer {
-		if (http) return http;
-		throw new Error(
-			`the service "${name}" reads \`${part}\`, and this server opens no port: \`node({ listen: false })\``,
-		);
-	}
-
 	function serviceContext(name: string): ServiceContext {
 		return {
 			log,
-			get ws() {
-				return listening(name, "ws").ws;
-			},
 			get http() {
-				return listening(name, "http").http;
+				if (!http)
+					throw new Error(
+						`the service "${name}" reads \`http\`, and this server opens no port: \`node({ listen: false })\``,
+					);
+				return http.http;
 			},
 			jobContext: worker ? () => worker.jobContext(env) : null,
 			call: worker ? worker.callByName : null,

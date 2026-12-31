@@ -4,7 +4,12 @@ export type {
 	NodeServerOptions,
 } from "./create-node-server.ts";
 export { createNodeServer } from "./create-node-server.ts";
-export type { HttpEntry, HttpOptions, HttpServer } from "./http.ts";
+export type {
+	HttpEntry,
+	HttpOptions,
+	HttpServer,
+	HttpUpgrade,
+} from "./http.ts";
 export { serveHttp } from "./http.ts";
 export type { Release, StartPhase } from "./lifecycle.ts";
 export { NodeStartError } from "./lifecycle.ts";
@@ -19,10 +24,4 @@ export { defineService } from "./service.ts";
 export type { NodeServerBootOptions } from "./start-node-server.ts";
 export { runNodeServer, startNodeServer } from "./start-node-server.ts";
 export type { NodeWorker } from "./worker.ts";
-export type {
-	ChannelConnection,
-	ChannelHandle,
-	ChannelHandlers,
-	ConnectionSession,
-	WsHub,
-} from "./ws-hub.ts";
+export type { ConnectionSession, UpgradeCaller } from "./ws-guard.ts";

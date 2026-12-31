@@ -4,7 +4,7 @@ import type { AdapterCall, Identity } from "@slotform/api/runtime";
 import type { Release } from "./lifecycle.ts";
 import type { ServiceLogger } from "./log.ts";
 import type { NodeWorker } from "./worker.ts";
-import type { ConnectionSession, WsHub } from "./ws-hub.ts";
+import type { ConnectionSession } from "./ws-guard.ts";
 
 export interface ServiceHttp {
 	port: number;
@@ -26,8 +26,6 @@ type ServeMcp = (request: Request, identity: Identity) => Promise<Response>;
 
 export interface ServiceContext {
 	log: ServiceLogger;
-	/** The server's sockets. Reading it throws on a server that opens no port. */
-	ws: WsHub;
 	/** The server's routes. Reading it throws on a server that opens no port. */
 	http: ServiceHttp;
 	jobContext: Register extends { jobContext: infer TContext }

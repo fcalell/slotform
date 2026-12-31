@@ -1,6 +1,6 @@
 # @slotform/node
 
-Serve a Slotform API and web client from one Node.js process. Use this target for long-lived connections and background services, or run the services without opening a port.
+Serve a Slotform API and web client from one Node.js process. Run background services with or without a port. Add [WebSocket channels](../ws/README.md) to a listening server when needed.
 
 ```sh
 pnpm exec slotform add node

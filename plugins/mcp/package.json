@@ -1,0 +1,57 @@
+{
+	"name": "@slotform/mcp",
+	"version": "0.4.0",
+	"description": "Serve Slotform operations to MCP clients over HTTP or an app's own listener.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/fcalell/slotform.git",
+		"directory": "plugins/mcp"
+	},
+	"homepage": "https://github.com/fcalell/slotform/tree/master/plugins/mcp#readme",
+	"publishConfig": {
+		"access": "public"
+	},
+	"engines": {
+		"node": ">=24.14.0"
+	},
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./server": {
+			"types": "./dist/server.d.ts",
+			"default": "./dist/server.js"
+		}
+	},
+	"files": [
+		"dist",
+		"src",
+		"guide",
+		"README.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"build": "node ../../scripts/build.ts",
+		"prepare": "node ../../scripts/prepare.ts",
+		"check-types": "tsc --noEmit --pretty",
+		"clear": "rm -rf dist node_modules .turbo"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/server": "2.6.0",
+		"@slotform/api": "workspace:^",
+		"@slotform/cli": "workspace:^"
+	},
+	"peerDependencies": {
+		"hono": "^5.0.5"
+	},
+	"devDependencies": {
+		"@slotform/typescript-config": "workspace:^",
+		"@types/node": "^26.6.12",
+		"hono": "^5.0.5",
+		"typescript": "^7.1.2"
+	}
+}

@@ -12,7 +12,6 @@ import { SlotformError } from "@slotform/cli/errors";
 import { writeOutput } from "@slotform/cli/outputs";
 import { z } from "zod";
 import { isLocalOrigin } from "./lib/local-origin.ts";
-import { MCP_PATH } from "./mcp-path.ts";
 import { generateRouteBarrel, hasRoutableFiles } from "./node/barrel.ts";
 import {
 	aggregateWorker,
@@ -88,8 +87,6 @@ const SOURCE = "api";
 
 type ParsedOptions = z.output<typeof apiOptionsSchema>;
 
-const MCP_FILE = "src/worker/mcp.ts";
-
 const QUEUE_FILE = "src/worker/queue.ts";
 const SCHEDULED_FILE = "src/worker/scheduled.ts";
 const POLICY_FILE = "src/worker/policy.ts";
@@ -100,7 +97,7 @@ const CONTEXT_MIDDLEWARE_FILE = "src/worker/middleware.context.ts";
 
 const WORKER_ONLY_IMPORTS = new Set([
 	ROUTES_BARREL_IMPORT_SOURCE,
-	...[MCP_FILE, QUEUE_FILE, SCHEDULED_FILE, PROVIDED_FILE].map(importSource),
+	...[QUEUE_FILE, SCHEDULED_FILE, PROVIDED_FILE].map(importSource),
 ]);
 
 const workerImports = slot.list<TsImportSpec>({
@@ -191,27 +188,10 @@ const serverTypesSource = slot.derived({
 			: renderServerTypes(ctx.options.server),
 });
 
-const mcpMount = slot.derived({
+const mcpMount = slot.value<WorkerPayload["mcp"]>({
 	source: SOURCE,
 	name: "mcpMount",
-	inputs: { auth: mcpAuth, handler: routesHandler },
-	compute: async (
-		inp,
-		ctx: ContributionCtx<ParsedOptions>,
-	): Promise<{ identifier: string; name: string; served: boolean } | null> => {
-		if (!(await ctx.fileExists(MCP_FILE))) return null;
-		if (inp.handler === null) {
-			throw new Error(
-				`api: ${MCP_FILE} lists operations of ${ROUTES_DIR}, which has no routable file.`,
-			);
-		}
-		if (inp.auth && ctx.options.prefix === MCP_PATH) {
-			throw new Error(
-				`api: the prefix ${MCP_PATH} is where the MCP endpoint answers; pick another api({ prefix }).`,
-			);
-		}
-		return { identifier: "mcp", name: ctx.app.name, served: inp.auth };
-	},
+	seed: () => null,
 });
 
 function handlerMount<TIdentifier extends string>(
@@ -543,7 +523,7 @@ export const api = plugin("api", {
 		{
 			page: "operations",
 			trigger:
-				"Writing or changing an operation, a raw route, a queue or cron job, or what an MCP client may call",
+				"Writing or changing an operation, a raw route, a queue or cron job",
 		},
 	],
 
@@ -655,9 +635,6 @@ export const api = plugin("api", {
 			};
 		}),
 		self.slots.routePrefixes.contribute(() => self.options.prefix),
-		self.slots.routePrefixes.contribute(async (ctx) =>
-			(await ctx.resolve(self.slots.mcpMount))?.served ? MCP_PATH : undefined,
-		),
 		self.slots.env.contribute(() => self.options.env),
 		self.slots.entities.contribute(() => self.options.entities),
 		self.slots.devCorsOrigins.contribute(async (ctx) =>
@@ -680,14 +657,6 @@ export const api = plugin("api", {
 				namespace: handler.identifier,
 			};
 		}),
-
-		self.slots.workerImports.contribute(
-			async (ctx): Promise<TsImportSpec | undefined> => {
-				const mount = await ctx.resolve(self.slots.mcpMount);
-				if (!mount) return undefined;
-				return { source: importSource(MCP_FILE), default: mount.identifier };
-			},
-		),
 
 		self.slots.workerImports.contribute(
 			async (ctx): Promise<TsImportSpec | undefined> => {

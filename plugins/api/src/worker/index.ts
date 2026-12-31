@@ -22,8 +22,6 @@ import {
 	mergeNamespaces,
 } from "../execute.ts";
 import { isLocalOrigin } from "../lib/local-origin.ts";
-import type { McpServer } from "../mcp.ts";
-import { MCP_PATH } from "../mcp-path.ts";
 import type {
 	Adapter,
 	ExposedDescriptor,
@@ -50,7 +48,7 @@ import { ipLimited, ORIGINS_VAR, refused } from "./guards.ts";
 import { requestLogger } from "./request-log.ts";
 
 export { type Credential, delegated, type Identity } from "../credential.ts";
-export { isForbiddenOrigin, RATE_LIMITER_RPC } from "./guards.ts";
+export { ipLimited, isForbiddenOrigin, RATE_LIMITER_RPC } from "./guards.ts";
 
 /** What a direct call carries beside its input: the caller's context, the identity of the submission it belongs to, and the contract revision it was made against when it was made earlier. */
 export interface DirectCall {
@@ -221,14 +219,36 @@ export interface AppBuilder<
 	): WorkerExport<TPluginRoutes & TRoutes>;
 }
 
+/** Operations available to the MCP adapter on this worker. */
+export type McpExecutor = Pick<
+	Executor,
+	"catalog" | "definition" | "describe" | "discover" | "execute"
+>;
+
+/** The MCP adapter the worker opens once over its operations. */
+export interface McpServer {
+	open(app: { executor: McpExecutor; name: string }): {
+		serve(
+			request: Request,
+			caller: {
+				base: Record<string, unknown>;
+				credential: Credential;
+				session: unknown;
+				env: unknown;
+			},
+		): Promise<Response>;
+		route(c: Context, ctx: Record<string, unknown>): Promise<Response>;
+	};
+}
+
 export type HandlerMount = {
 	queue?: JobQueueHandler;
 	scheduled?: JobScheduledHandler;
 	policy?: OperationPolicy<never>;
 	provided?: ProvidedOperations;
 } & (
-	| { mcp: McpServer; name: string; served?: true }
-	| { mcp?: never; name?: never; served?: never }
+	| { mcp: McpServer; name: string; mcpPath?: string }
+	| { mcp?: never; name?: never; mcpPath?: never }
 );
 
 type JobQueueHandler = (
@@ -659,9 +679,8 @@ function createAppBuilder<
 				return refused("unknown", "No such operation", 404);
 			});
 
-			if (mcp && mount?.served) {
-				app.post(MCP_PATH, (c) => mcp.route(c, c.get("__slotformCtx")));
-				app.all(MCP_PATH, (c) => c.body(null, 405, { Allow: "POST" }));
+			if (mcp && mount?.mcpPath) {
+				app.all(mount.mcpPath, (c) => mcp.route(c, c.get("__slotformCtx")));
 			}
 
 			app.onError((err, c) => {
@@ -743,7 +762,7 @@ function createAppBuilder<
 				mcp: async (request, options) => {
 					if (!mcp) {
 						throw new Error(
-							"mcp: the app serves no MCP; add src/worker/mcp.ts",
+							"mcp: the app serves no MCP; configure mcp() and add src/worker/mcp.ts",
 						);
 					}
 					return mcp.serve(request, {
@@ -753,8 +772,6 @@ function createAppBuilder<
 						}),
 						credential: delegated(options.identity, listenerName(options.env)),
 						session: options.identity.session,
-						clientId: mcp.name,
-						scopes: [],
 						env: options.env,
 					});
 				},

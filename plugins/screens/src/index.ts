@@ -7,6 +7,8 @@ import { GENERATED_DIR, plugin, slot, slotsOf } from "@slotform/cli";
 import { cliSlots, emitArtifact } from "@slotform/cli/cli-slots";
 import { react } from "@slotform/react";
 import { vite } from "@slotform/vite";
+import { z } from "zod";
+import manifest from "../package.json" with { type: "json" };
 import { startBrowser, stopBrowser } from "./node/browser.ts";
 import { findChrome } from "./node/chrome.ts";
 import {
@@ -222,8 +224,21 @@ async function run(
 	}
 }
 
+const options = z.strictObject({
+	stories: z.boolean().default(true),
+});
+
+function requireStories({ stories }: z.output<typeof options>): void {
+	if (!stories)
+		throw new Error(
+			"Storybook is disabled. To use screens dev or test, enable stories in screens() and install the dependencies listed by slotform inspect.",
+		);
+}
+
+/** Serve a real app and preview its routes. Set stories to false to skip story generation and installation of Storybook, Vitest and MSW. */
 export const screens = plugin("screens", {
 	label: "Screens",
+	schema: options,
 
 	requires: ["react"],
 
@@ -234,17 +249,6 @@ export const screens = plugin("screens", {
 				"Drawing, testing or shooting a screen with `slotform screens`, or writing its fixtures, plays or seed",
 		},
 	],
-
-	devDependencies: {
-		"@storybook/addon-vitest": "^11.1.0",
-		"@storybook/react-vite": "^11.1.0",
-		"@vitest/browser": "^5.1.2",
-		msw: "^3.0.13",
-		storybook: "^11.1.0",
-		vitest: "^5.1.2",
-	},
-
-	gitignore: [STORIES_DIR],
 
 	slots: {
 		handlerModules,
@@ -263,47 +267,73 @@ export const screens = plugin("screens", {
 		vitestConfig,
 	},
 
-	contributes: (self) => [
-		self.slots.previewParts.contribute(async (ctx) =>
-			ctx.has("api")
-				? {
-						source: "@slotform/screens/operations",
-						options: {
-							prefixes: await ctx.resolve(apiSlots.routePrefixes),
-							rpcPrefix: await ctx.resolve(apiSlots.rpcPrefix),
-						} satisfies OperationAnswers,
-					}
-				: undefined,
-		),
-		self.slots.previewParts.contribute((ctx) =>
-			ctx.has("query")
-				? { source: "@slotform/screens/reads", options: null }
-				: undefined,
-		),
-		emitArtifact(`${GENERATED_DIR}/${VITE_CONFIG}`, self.slots.viteConfig),
-		emitArtifact(
-			`${GENERATED_DIR}/${STORYBOOK_DIR}/main.ts`,
-			self.slots.storybookMain,
-		),
-		emitArtifact(
-			`${GENERATED_DIR}/${TEST_STORYBOOK_DIR}/main.ts`,
-			self.slots.testMain,
-		),
-		emitArtifact(`${GENERATED_DIR}/${VITEST_CONFIG}`, self.slots.vitestConfig),
+	contributes: (self) => {
+		const setup = cliSlots.initPrompts.contribute(() => ({
+			plugin: SOURCE,
+			ask: async ({ prompt }) =>
+				(await prompt.confirm("Preview and test routes with Storybook?", {
+					default: true,
+				}))
+					? {}
+					: { stories: false },
+		}));
+		if (!self.options.stories) return [setup];
+		const peers = manifest.peerDependencies;
+		return [
+			setup,
+			cliSlots.gitignore.contribute(() => STORIES_DIR),
+			cliSlots.initDevDeps.contribute(() => ({
+				"@storybook/addon-vitest": peers["@storybook/addon-vitest"],
+				"@storybook/react-vite": peers["@storybook/react-vite"],
+				"@vitest/browser": peers["@vitest/browser"],
+				msw: peers.msw,
+				storybook: peers.storybook,
+				vitest: peers.vitest,
+			})),
+			self.slots.previewParts.contribute(async (ctx) =>
+				ctx.has("api")
+					? {
+							source: "@slotform/screens/operations",
+							options: {
+								prefixes: await ctx.resolve(apiSlots.routePrefixes),
+								rpcPrefix: await ctx.resolve(apiSlots.rpcPrefix),
+							} satisfies OperationAnswers,
+						}
+					: undefined,
+			),
+			self.slots.previewParts.contribute((ctx) =>
+				ctx.has("query")
+					? { source: "@slotform/screens/reads", options: null }
+					: undefined,
+			),
+			emitArtifact(`${GENERATED_DIR}/${VITE_CONFIG}`, self.slots.viteConfig),
+			emitArtifact(
+				`${GENERATED_DIR}/${STORYBOOK_DIR}/main.ts`,
+				self.slots.storybookMain,
+			),
+			emitArtifact(
+				`${GENERATED_DIR}/${TEST_STORYBOOK_DIR}/main.ts`,
+				self.slots.testMain,
+			),
+			emitArtifact(
+				`${GENERATED_DIR}/${VITEST_CONFIG}`,
+				self.slots.vitestConfig,
+			),
 
-		cliSlots.artifactFiles.contribute(async (ctx) => {
-			const dir = await ctx.resolve(react.slots.routesDir);
-			if (dir === null) return undefined;
-			return storyOutputs({
-				root: ctx.cwd,
-				routes: join(ctx.cwd, dir),
-				fixtures: join(ctx.cwd, FIXTURES),
-				plays: join(ctx.cwd, PLAYS),
-				previewGlobals: await ctx.resolve(self.slots.previewGlobals),
-				states: await ctx.resolve(self.slots.states),
-			});
-		}),
-	],
+			cliSlots.artifactFiles.contribute(async (ctx) => {
+				const dir = await ctx.resolve(react.slots.routesDir);
+				if (dir === null) return undefined;
+				return storyOutputs({
+					root: ctx.cwd,
+					routes: join(ctx.cwd, dir),
+					fixtures: join(ctx.cwd, FIXTURES),
+					plays: join(ctx.cwd, PLAYS),
+					previewGlobals: await ctx.resolve(self.slots.previewGlobals),
+					states: await ctx.resolve(self.slots.states),
+				});
+			}),
+		];
+	},
 
 	commands: {
 		dev: {
@@ -316,6 +346,7 @@ export const screens = plugin("screens", {
 				},
 			},
 			handler: async (ctx, flags) => {
+				requireStories(ctx.options);
 				await ctx.generate();
 				await run(
 					ctx.cwd,
@@ -550,6 +581,7 @@ export const screens = plugin("screens", {
 				},
 			},
 			handler: async (ctx, flags) => {
+				requireStories(ctx.options);
 				const routesDir = await ctx.resolve(react.slots.routesDir);
 				const globals = await ctx.resolve(previewGlobals);
 				const drawn = await ctx.resolve(states);

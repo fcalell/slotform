@@ -8,6 +8,8 @@ A plugin publishes typed slots. Other plugins contribute values or derive new on
 
 A plugin owns its implementation libraries. Peers are runtimes or contracts shared with the app. Setup reads manifests before importing plugins and resolves missing required peers in a temporary project. Optional integrations use type-only imports and contribute nothing if the receiving plugin is absent.
 
+The configured plugin graph selects the dependencies an integration needs. Removing a feature does not remove a library the application imports itself. Auth has one configuration: generation imports only the selected sign-in and account features.
+
 A duplicate plugin installation can split a slot from its contributors. A linked checkout can also hide files missing from a tarball. The [optional integration checks](../.changeset/README.md#optional-integration-checks) compare linked and packaged installs to catch both failures.
 
 ## Generated and owned files
@@ -20,9 +22,11 @@ Documentation indexing runs in a worker because loading MDX through Vite can cha
 
 ## Targets
 
-Generation selects the runtime and database driver. Sharing a server contract doesn't imply sharing its lifetime. A Worker checks access on each request. A Node process also owns live connections and must close them when access expires. Revocation is local to the process that observed it, so other processes periodically recheck their sockets.
+Generation selects the runtime and database driver. Sharing a server contract doesn't imply sharing its lifetime. A Worker checks access on each request. Node checks origins and credentials at the listener, before passing an upgrade to the WebSocket plugin. The plugin owns the channels and closes connections when access expires. Revocation is local to the process that observed it, so other processes periodically recheck their sockets. Only the live client integrates with Query. Plain subscriptions need no cache or Query provider.
 
 Listening is optional on Node. A process using standard input still gets service startup and orderly shutdown. Features that require a port reject that configuration rather than silently starting a listener.
+
+One database configuration selects a driver. The database plugin owns schema discovery, migration checks and seed policy. A SQLite file and D1 share a SQL dialect, not a transaction model. Each driver owns its connections, read restrictions and how it applies a change.
 
 SQLite has a single file owner and migrates at startup. Slotform connects Drizzle to Node's built-in SQLite to avoid shipping native binaries. A PostgreSQL application role need not alter tables: the server checks migrations at startup but never applies them.
 
@@ -30,7 +34,7 @@ Expo and web clients can use the same API. The native app owns its components an
 
 ## Operations
 
-An operation defines one result. Each adapter sees only its own exposure settings. The typed client, MCP tools, command line and direct server calls use the same executor for validation, policy and outcomes. Transport failures don't get their own business semantics.
+An operation defines one result. Each adapter sees only its own exposure settings. MCP is an optional plugin. Its tools use the same executor as the typed client, command line and direct server calls for validation, policy and outcomes. Transport failures don't get their own business semantics.
 
 Three checks answer different questions:
 
@@ -41,6 +45,8 @@ Three checks answer different questions:
 A query's database handle rejects writes. Other handles are the application's responsibility. Identity comes from checking the credential, not a cached session cookie. Limits such as the last owner of an organization must hold inside the write across processes. A build checks message delivery configuration against the built worker, before a broken sign-in path reaches users.
 
 ## Reads and writes
+
+The API defines cursor and window results, selection review and revision checks without requiring a database. The database plugin implements SQL ordering, pagination and selection against the caller's supplied handle so a scoped transaction keeps its permissions and locks.
 
 Scope travels in the operation input and therefore in the cache key. Neither a route nor a cached answer grants access. A cursor names a row that the server reads again under the caller's filter. A change of session or authority discards that caller's cached answers and queued writes, not those of another installation.
 

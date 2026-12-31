@@ -1,6 +1,6 @@
 import { HttpResponse, http } from "@slotform/screens/msw";
 import { session, user } from "./screens-session.ts";
-import { AUTH_PREFIX } from "./types.ts";
+import { AUTH_PREFIX } from "./wire.ts";
 
 export default [
 	http.get(`*${AUTH_PREFIX}/get-session`, () =>

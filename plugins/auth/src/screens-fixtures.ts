@@ -1,20 +1,16 @@
+import { DEVICE_KEY_PREFIX } from "@slotform/api/wire";
 import type { Fixtures } from "@slotform/screens/fixtures";
 import type { UnionToIntersection } from "better-auth";
 import { session, user } from "./screens-session.ts";
+import { DEVICE_KEY_LENGTH } from "./wire.ts";
+import type { Device, deviceOperations } from "./worker/devices.ts";
+import type { emailOtpOperations } from "./worker/email-otp.ts";
+import type { magicLinkOperations } from "./worker/magic-link.ts";
+import type { OAuthGrant, oauthOperations } from "./worker/oauth.ts";
 import type {
-	deviceOperations,
-	emailOtpOperations,
-	magicLinkOperations,
-	oauthOperations,
 	organizationOperations,
 	sessionOperations,
 } from "./worker/operations.ts";
-import {
-	DEVICE_KEY_LENGTH,
-	DEVICE_KEY_PREFIX,
-	type Device,
-	type OAuthGrant,
-} from "./worker/outputs.ts";
 
 type AtPath<
 	Path extends string,

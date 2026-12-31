@@ -1,5 +1,8 @@
+import { devices } from "./devices-tables.ts";
 import type { Tables } from "./fields.ts";
-import { devices, identity, oauth, organization, passkey } from "./tables.ts";
+import { oauth } from "./oauth-tables.ts";
+import { passkey } from "./passkey-tables.ts";
+import { identity, organization } from "./tables.ts";
 
 interface TableOptions {
 	organization?: unknown;
@@ -24,7 +27,7 @@ const TABLE_SETS: readonly {
 	{ option: "devices", module: "/devices", tables: devices },
 ];
 
-const setsOf = (options: TableOptions) =>
+export const setsOf = (options: TableOptions) =>
 	TABLE_SETS.filter(
 		(set) => set.option === null || Boolean(options[set.option]),
 	);
@@ -33,7 +36,7 @@ const setsOf = (options: TableOptions) =>
 export const tableNamesOf = (options: TableOptions): string[] =>
 	setsOf(options).flatMap((set) => Object.keys(set.tables));
 
-const SCHEMA = {
+export const SCHEMA = {
 	sqlite: "@slotform/auth/schema",
 	postgres: "@slotform/auth/schema/postgres",
 };
