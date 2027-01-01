@@ -34,7 +34,7 @@ export function Table({ head, rows, best }: TableProps) {
 			: "text-left",
 	);
 	return (
-		<div className="sf-frame relative overflow-hidden">
+		<div className="sf-frame @container relative overflow-hidden">
 			<div className="overflow-x-auto">
 				<table className="w-full border-separate border-spacing-0 text-small tabular-nums [&_tr>*]:px-3 [&_tr>*:first-child]:ps-(--inset) [&_tr>*:last-child]:pe-(--inset)">
 					<thead>
@@ -43,9 +43,13 @@ export function Table({ head, rows, best }: TableProps) {
 								<th
 									key={column}
 									scope="col"
-									className={`h-9 whitespace-nowrap bg-page font-normal ${sides[column]} ${column === 0 ? HELD : ""}`}
+									className={`h-9 bg-page py-1.5 font-normal ${sides[column]} ${column === 0 ? HELD : ""}`}
 								>
-									{name}
+									<span
+										className={`inline-block w-max wrap-anywhere ${column === 0 ? "max-w-[min(11rem,35cqi)]" : "max-w-44"}`}
+									>
+										{name}
+									</span>
 								</th>
 							))}
 						</tr>
@@ -63,7 +67,7 @@ export function Table({ head, rows, best }: TableProps) {
 												scope="row"
 												className={`${look} ${HELD} text-left font-semibold ${chosen ? "after:from-surface" : ""}`}
 											>
-												<span className="block w-max max-w-44 whitespace-normal">
+												<span className="block w-max max-w-[min(11rem,35cqi)] wrap-anywhere whitespace-normal">
 													{cell}
 												</span>
 											</th>
@@ -75,7 +79,7 @@ export function Table({ head, rows, best }: TableProps) {
 												<span
 													className={
 														sides[column] === "text-left"
-															? "block w-max max-w-52 @min-[900px]/app:max-w-72 whitespace-normal"
+															? "block w-max max-w-52 @lg:max-w-72 wrap-anywhere whitespace-normal"
 															: "whitespace-nowrap"
 													}
 												>

@@ -65,26 +65,31 @@ export function Setting({
 	const under = wrong ?? hint;
 	const Message = wrong === undefined ? FieldDescription : FieldError;
 	return (
-		<Field
-			invalid={wrong !== undefined}
-			className={`grid gap-x-4 gap-y-1 @min-[900px]/app:grid-cols-[min(9.5rem,30%)_minmax(0,1fr)] ${beside ? "grid-cols-[minmax(0,1fr)_auto] items-center" : "grid-cols-1"}`}
-		>
-			<FieldLabel className="flex min-h-6 min-w-0 items-center gap-2.5 text-body text-ink-2 @min-[900px]/app:min-h-(--control-height) @min-[900px]/app:self-start [&>svg]:size-4.5 [&>svg]:shrink-0">
-				{icon && leadingOf(icon)}
-				<span className="line-clamp-2 text-pretty leading-snug">{label}</span>
-			</FieldLabel>
+		<Field invalid={wrong !== undefined} className="@container/setting min-w-0">
 			<div
-				className={`min-w-0 ${beside ? "flex h-(--control-height) items-center" : ""}`}
+				className={`grid gap-x-4 gap-y-1 @lg/setting:grid-cols-[min(9.5rem,30%)_minmax(0,1fr)] ${beside ? "grid-cols-[minmax(0,1fr)_auto] items-center" : "grid-cols-1"}`}
 			>
-				<Named value={{ label, wrong: wrong !== undefined }}>{children}</Named>
-			</div>
-			{under && (
-				<Message
-					className={`text-pretty text-small @min-[900px]/app:col-start-2 @min-[900px]/app:mb-1.5 ${beside ? "col-span-2 @min-[900px]/app:col-span-1" : ""} ${wrong ? "text-failed-ink" : "text-ink-2"}`}
+				<FieldLabel className="flex min-h-6 min-w-0 items-center gap-2.5 text-body text-ink-2 @lg/setting:min-h-(--control-height) @lg/setting:self-start [&>svg]:size-4.5 [&>svg]:shrink-0">
+					{icon && leadingOf(icon)}
+					<span className="wrap-anywhere text-pretty leading-snug">
+						{label}
+					</span>
+				</FieldLabel>
+				<div
+					className={`min-w-0 ${beside ? "flex h-(--control-height) items-center" : ""}`}
 				>
-					{under}
-				</Message>
-			)}
+					<Named value={{ label, wrong: wrong !== undefined }}>
+						{children}
+					</Named>
+				</div>
+				{under && (
+					<Message
+						className={`wrap-anywhere text-pretty text-small @lg/setting:col-start-2 @lg/setting:mb-1.5 ${beside ? "col-span-2 @lg/setting:col-span-1" : ""} ${wrong ? "text-failed-ink" : "text-ink-2"}`}
+					>
+						{under}
+					</Message>
+				)}
+			</div>
 		</Field>
 	);
 }

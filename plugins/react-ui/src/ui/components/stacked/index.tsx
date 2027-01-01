@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Rove } from "../../lib/rove.ts";
+import { Series } from "../columns/series.tsx";
 
 const FILLS = ["bg-ink", "bg-ink-3", "bg-ink-3/45", "bg-ink-3/20"];
 
@@ -12,14 +11,14 @@ function Legend({
 	parts: readonly { name: string; value: string; fill: string | undefined }[];
 }) {
 	return (
-		<dl className="grid">
+		<dl className="grid grid-cols-1 wrap-anywhere">
 			{parts.map(({ name, value, fill }) => (
 				<div
 					key={name}
 					className="flex items-center gap-3 py-2.5 text-body @min-[900px]/app:py-2"
 				>
 					<dt className="flex min-w-0 flex-1 items-center gap-3 text-ink">
-						<span className="flex w-4.5 justify-center">
+						<span className="flex w-4.5 shrink-0 justify-center">
 							<span className={`size-3 rounded ${fill}`} />
 						</span>
 						{name}
@@ -59,7 +58,7 @@ export function Shares({
 	}));
 	return (
 		<section aria-label={title}>
-			<div className="flex justify-between text-ink-3 text-small">
+			<div className="flex flex-wrap justify-between gap-x-3 wrap-anywhere text-ink-3 text-small">
 				<h2>{title}</h2>
 				{note && <span className="tabular-nums">{note}</span>}
 			</div>
@@ -111,69 +110,39 @@ export function Stacked({
 	columns: readonly StackedColumn[];
 	format: (value: number) => string;
 }) {
-	const last = columns.length - 1;
-	const [chosen, setChosen] = useState<number>();
-	const picked = Math.min(chosen ?? last, last);
 	const highest = Math.max(...columns.map(({ values }) => sum(values))) || 1;
-	const shown = columns[picked];
-	return (
-		<section aria-label={title}>
-			<div className="flex justify-between text-ink-3 text-small">
-				<h2>{title}</h2>
-				{shown && (
-					<span role="status" className="text-ink-2 tabular-nums">
-						{shown.name}{" "}
-						<span className="font-semibold text-ink">
-							{format(sum(shown.values))}
-						</span>
-					</span>
-				)}
-			</div>
-			<div role="toolbar" aria-label={title} className="mt-3 flex">
-				<Rove.Root>
-					{columns.map(({ name, short, values }, index) => (
-						<Rove.Item
-							value={name}
-							preferred={index === picked}
-							key={name}
-							type="button"
-							aria-pressed={index === picked}
-							aria-label={`${name}, ${values.map((value, at) => `${parts[at]} ${format(value)}`).join(", ")}`}
-							onClick={() => setChosen(index)}
-							onPointerEnter={() => setChosen(index)}
-							onFocus={() => setChosen(index)}
-							className="min-w-0 flex-1 rounded-lg"
-						>
-							<span className="flex h-40 flex-col items-center justify-end gap-0.5 border-pressed border-b">
-								{values
-									.map((value, at) => ({ value, at }))
-									.toReversed()
-									.map(({ value, at }) => (
-										<span
-											key={at}
-											className={`w-3/5 max-w-6 transition-opacity first:rounded-t ${FILLS[at]} ${index === picked ? "" : "opacity-60"}`}
-											style={{ height: `${(value / highest) * 92}%` }}
-										/>
-									))}
-							</span>
+	const points = columns.map(({ name, short, values }) => {
+		const legend = parts.map((name, at) => ({
+			name,
+			value: format(values[at] ?? 0),
+			fill: FILLS[at],
+		}));
+		return {
+			name,
+			short,
+			total: format(sum(values)),
+			label: `${name}, ${legend.map((part) => `${part.name} ${part.value}`).join(", ")}`,
+			bar: (selected: boolean) => (
+				<span className="flex w-full h-40 flex-col items-center justify-end gap-0.5 border-pressed border-b">
+					{values
+						.map((value, at) => ({ value, at }))
+						.filter(({ value }) => value > 0)
+						.toReversed()
+						.map(({ value, at }) => (
 							<span
-								className={`block pt-1.5 text-center text-small ${index === picked ? "font-semibold text-ink" : "text-ink-2"}`}
-							>
-								{short}
-							</span>
-						</Rove.Item>
-					))}
-				</Rove.Root>
-			</div>
-			<div className="mt-2">
-				<Legend
-					parts={parts.map((name, at) => ({
-						name,
-						value: format(shown?.values[at] ?? 0),
-						fill: FILLS[at],
-					}))}
-				/>
-			</div>
-		</section>
-	);
+								key={at}
+								className={`w-3/5 max-w-6 transition-opacity first:rounded-t ${FILLS[at]} ${selected ? "" : "opacity-60"}`}
+								style={{ height: `${(value / highest) * 92}%` }}
+							/>
+						))}
+				</span>
+			),
+			details: (
+				<div className="mt-2">
+					<Legend parts={legend} />
+				</div>
+			),
+		};
+	});
+	return <Series title={title} points={points} />;
 }

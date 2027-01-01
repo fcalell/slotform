@@ -8,10 +8,10 @@ export interface Stat {
 /** A few figures side by side. */
 export function Stats({ stats }: { stats: readonly Stat[] }) {
 	return (
-		<dl className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-4">
+		<dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.5rem),1fr))] gap-4 wrap-anywhere">
 			{stats.map(({ name, value, note }) => (
 				<div key={name} className="min-w-0">
-					<dt className="truncate text-ink-3 text-small">{name}</dt>
+					<dt className="text-pretty text-ink-3 text-small">{name}</dt>
 					<dd className="font-semibold text-ink text-lead tabular-nums">
 						{value}
 					</dd>
