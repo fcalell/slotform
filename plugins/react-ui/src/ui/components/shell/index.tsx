@@ -14,9 +14,10 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import type { Destination } from "../../lib/links.ts";
 import { UiLocale } from "../../lib/locale.ts";
 import { Follow, useRoute } from "../../lib/navigate.ts";
-import { InPanes } from "../../lib/panes.ts";
+import { InPanes, Neighbours } from "../../lib/panes.ts";
 import { PortalContainer } from "../../lib/portal.ts";
 import { useChoices } from "../../lib/saved.ts";
 import { ButtonIcon } from "../button/index.tsx";
@@ -89,11 +90,10 @@ export function Gate({ steps, children }: GateProps) {
 }
 
 /** One line of the menu. */
-export interface Place {
+export interface Place extends Destination {
 	key: string;
 	label: string;
 	icon: IconName;
-	href: string;
 	/** How many things wait for the person there. */
 	waiting?: number;
 	/** What runs elsewhere and is opened from this place. */
@@ -143,7 +143,7 @@ function Waiting({ count }: { count: number }) {
 }
 
 function PlaceLine({
-	place: { label, icon, href, waiting = 0, running },
+	place: { label, icon, href, onFollow, waiting = 0, running },
 	current,
 	bare,
 }: {
@@ -152,7 +152,7 @@ function PlaceLine({
 	bare?: boolean;
 }) {
 	return (
-		<Follow>
+		<Follow onFollow={onFollow}>
 			<a
 				href={href}
 				aria-current={current ? "page" : undefined}
@@ -331,6 +331,7 @@ export function Shell({ children, ...navigation }: ShellProps) {
 							holder?.running && {
 								running: holder.running,
 								href: holder.href,
+								onFollow: holder.onFollow,
 								label: holder.label,
 								current: holder.key === at,
 							}
@@ -346,18 +347,23 @@ export function Shell({ children, ...navigation }: ShellProps) {
 }
 
 function Column({
-	narrow,
+	shown,
+	beside,
 	children,
 }: {
-	narrow: boolean;
+	shown: boolean;
+	beside: "responsive" | false;
 	children: ReactNode;
 }) {
+	const visibility = beside === "responsive" ? "@min-[1120px]/app:block" : "";
 	return (
-		<div
-			className={`min-w-0 flex-1 basis-0 overflow-hidden bg-page @min-[900px]/app:rounded-3xl @min-[1120px]/app:block ${narrow ? "" : "hidden"}`}
+		<section
+			className={`min-w-0 flex-1 basis-0 overflow-hidden bg-page @min-[900px]/app:rounded-3xl ${visibility} ${shown ? "" : "hidden"}`}
 		>
-			<InPanes value={true}>{children}</InPanes>
-		</div>
+			<Neighbours value={{ beside, hidden: false }}>
+				<InPanes value={true}>{children}</InPanes>
+			</Neighbours>
+		</section>
 	);
 }
 
@@ -370,13 +376,21 @@ export interface PanesProps {
 	front: "left" | "right";
 }
 
-/** Two panes of one width, or one of them on a small window. */
+/** An equal pair of standalone panes with a narrow-window foreground. */
 export function Panes({ left, right, front }: PanesProps) {
+	const paired = right !== undefined;
 	return (
 		<>
-			<Column narrow={front === "left" || right === undefined}>{left}</Column>
-			{right !== undefined && (
-				<Column narrow={front === "right"}>{right}</Column>
+			<Column
+				shown={front === "left" || !paired}
+				beside={paired ? "responsive" : false}
+			>
+				{left}
+			</Column>
+			{paired && (
+				<Column shown={front === "right"} beside="responsive">
+					{right}
+				</Column>
 			)}
 		</>
 	);

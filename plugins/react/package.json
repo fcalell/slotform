@@ -22,6 +22,14 @@
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
 		},
+		"./navigation": {
+			"types": "./dist/navigation.d.ts",
+			"default": "./dist/navigation.js"
+		},
+		"./trail": {
+			"types": "./dist/trail.d.ts",
+			"default": "./dist/trail.js"
+		},
 		"./codegen": {
 			"types": "./dist/node/router-plugin.d.ts",
 			"default": "./dist/node/router-plugin.js"
@@ -50,10 +58,18 @@
 		"clear": "rm -rf dist node_modules .turbo"
 	},
 	"peerDependencies": {
+		"@tanstack/react-router": "^1.171.0",
 		"@tanstack/router-generator": "^1.169.1",
+		"react": "^19.3.1",
 		"zod": "^4.6.7"
 	},
 	"peerDependenciesMeta": {
+		"@tanstack/react-router": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		},
 		"@tanstack/router-generator": {
 			"optional": true
 		}
@@ -64,8 +80,11 @@
 	},
 	"devDependencies": {
 		"@slotform/typescript-config": "workspace:^",
+		"@tanstack/react-router": "^1.171.0",
 		"@tanstack/router-generator": "^1.169.1",
 		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"react": "19.3.1",
 		"typescript": "^7.1.2",
 		"vite": "^8.4.5",
 		"zod": "^4.6.7"

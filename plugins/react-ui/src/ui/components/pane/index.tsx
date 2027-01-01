@@ -9,7 +9,9 @@ import {
 	useState,
 } from "react";
 import { type Act, useHeld } from "../../lib/act.ts";
+import type { Destination } from "../../lib/links.ts";
 import { UiLocale } from "../../lib/locale.ts";
+import { Neighbours, type PaneTarget } from "../../lib/panes.ts";
 import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -28,7 +30,7 @@ export const PlaceDock = createContext<ReactNode>(undefined);
 
 /** What runs elsewhere and the place that holds it. The shell gives it, and a small window shows it in the bar of every pane but that place. */
 export const PlaceRunning = createContext<
-	| { running: Running; href: string; label: string; current: boolean }
+	| ({ running: Running; label: string; current: boolean } & Destination)
 	| undefined
 >(undefined);
 
@@ -112,7 +114,7 @@ export interface PaneProps {
 	place?: boolean;
 	/** The mark of the app where the way back would stand, for a pane in a `Gate`. */
 	brand?: ReactNode;
-	back?: Back;
+	back?: Back | (Omit<Back, "onBack"> & Destination);
 	/** The ways to look at this place, at the start of the bar. */
 	views?: ReactNode;
 	/** The act that the page is about, such as Save. It stands before Ask. */
@@ -142,41 +144,50 @@ function Exit({
 	icon,
 	label,
 	when = "always",
-	onAct,
+	...target
 }: {
 	icon: MenuItem["icon"];
 	label: string;
 	when?: When;
-	onAct: () => void;
-}) {
+} & PaneTarget) {
 	return (
 		<span
 			className={`-mx-3.25 @min-[900px]/app:-mx-2.25 ${when === "beside" ? "" : "inline-flex"} ${WHEN[when]}`}
 		>
-			<ButtonIcon icon={icon} label={label} onAct={onAct} />
+			<ButtonIcon icon={icon} label={label} {...target} />
 		</span>
 	);
 }
 
-function WayBack({ onBack, to, closes = false }: Back) {
+function WayBack({
+	to,
+	closes = false,
+	...way
+}: NonNullable<PaneProps["back"]>) {
+	const target = "onBack" in way ? { onAct: way.onBack } : way;
 	const { labels } = use(UiLocale);
+	const { beside, leaf } = use(Neighbours);
+	if (!to && leaf === false) return null;
+	if (!to && (leaf || closes) && beside === true)
+		return <Exit icon="X" label={labels.close} {...target} />;
+	const responsive = closes && beside === "responsive";
 	if (!to)
 		return (
 			<>
 				<Exit
 					icon="ArrowLeft"
 					label={labels.back}
-					when={closes ? "single" : "always"}
-					onAct={onBack}
+					when={responsive ? "single" : "always"}
+					{...target}
 				/>
-				{closes && (
-					<Exit icon="X" label={labels.close} when="beside" onAct={onBack} />
+				{responsive && (
+					<Exit icon="X" label={labels.close} when="beside" {...target} />
 				)}
 			</>
 		);
 	return (
 		<Press
-			act={{ label: labels.backTo(to), onAct: onBack }}
+			act={{ label: labels.backTo(to), ...target }}
 			named
 			className="-mx-3 flex h-11 min-w-0 items-center gap-2 rounded-xl px-3 font-semibold transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:-mx-2.25 @min-[900px]/app:h-9 @min-[900px]/app:px-2.25"
 		>
@@ -240,6 +251,7 @@ function AskAction({ ask }: { ask: PaneAsking }) {
 }
 
 function Head({
+	confirming,
 	title,
 	subtitle,
 	tag,
@@ -256,8 +268,17 @@ function Head({
 	filter,
 	tools,
 	wide,
-}: Omit<PaneProps, "children">) {
+}: Omit<PaneProps, "children"> & { confirming?: boolean }) {
 	const { labels } = use(UiLocale);
+	const neighbours = use(Neighbours);
+	const rootExit = neighbours.exit;
+	const close = rootExit && !editing && !confirming && !back && (
+		<Exit
+			icon={neighbours.beside ? "X" : "ArrowLeft"}
+			label={neighbours.beside ? labels.close : labels.back}
+			{...rootExit}
+		/>
+	);
 	const openMenu = use(PlacesMenu);
 	const ask = use(PaneAsk);
 	const mark = use(PaneMark);
@@ -274,6 +295,7 @@ function Head({
 		>
 			<div className={`relative z-1 ${wide ? "w-full" : COLUMN}`}>
 				<div className="relative flex h-15 items-center gap-3 text-ink-2 text-small">
+					{close}
 					{place && openMenu && (
 						<Exit
 							icon="Menu"
@@ -287,6 +309,7 @@ function Head({
 						<RunningLink
 							running={runs.running}
 							href={runs.href}
+							onFollow={runs.onFollow}
 							label={runs.label}
 						/>
 					)}
@@ -381,10 +404,11 @@ export function Pane({
 	const open = !editing && (ask?.open ?? false);
 	const whole = open && (ask?.whole ?? false);
 	const [reviewed, setReviewed] = useState<string | null>();
+	const { hidden } = use(Neighbours);
 	const removing = reviewed !== undefined;
 	if (
 		removing &&
-		(editing || !removal || reviewed !== (removal.revision ?? null))
+		(hidden || editing || !removal || reviewed !== (removal.revision ?? null))
 	)
 		setReviewed(undefined);
 	const pane = useFocusBack(removing ? MORE : open ? ASK : undefined);
@@ -415,6 +439,7 @@ export function Pane({
 		>
 			<Head
 				{...head}
+				confirming={removing || !!link.question}
 				more={
 					removal
 						? [

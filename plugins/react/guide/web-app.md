@@ -14,6 +14,16 @@ What the types and the generated files do not say.
 - **Run `slotform generate` after you add, move or delete a route file** while `slotform dev` is stopped. The types of
   links come from the generated tree.
 
+## Navigation
+
+Use ordinary file routes and links for independent pages. For a workspace, put `Navigation` from `@slotform/react/navigation` inside the router above the pages that share it. Use the generated tree and native outlets. The [workspace](../../react-ui/guide/web.md#workspaces) derives the parent from participating pages. Pass a stable `authority` that changes when the user loses access to the work.
+
+Build a link with `useNavigation().link({ to, params, search })`. Keep both its href and its same-tab handler. The default opens a new visit. Use `{ history: "replace" }` to replace a visit, `{ history: "return" }` for a known parent and `foreground` for an explicit focus request. Use `open(target)`, `replace(target)` or `close(parent)` after an action. Pass the original navigator to asynchronous work. Use `current()` before applying other effects, or `leave(operation, go)` to continue only after success in that visit.
+
+Protect work with `useNavigationGuard`. Use `leaves` to compare the next matches with the scope or view holding the edit, not its visibility. Return true from `confirm` to allow departure. Release abandoned buffers in `discard`, after commit. A save is not undone if another guard refuses. Provide a way to answer even when a descendant covers the editor.
+
+For arbitrary-depth navigation inside a wildcard, use `defineTrail` from `@slotform/react/trail`. Declare places, parameterized families, ordered step fields and allowed relationships. Parse the encoded suffix of the matched route before mounting its scope. Build links with the same definition. A valid path does not authorize the data. Keep preloading read-only. Opt into place resumption only for addresses safe to keep in memory.
+
 ## Static sites
 
 Set `react({ rendering: "static" })` to publish the client directory on a static host with directory indexes.

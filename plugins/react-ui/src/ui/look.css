@@ -44,6 +44,14 @@
 @layer base {
 	:root {
 		--accent: 264;
+		--pane-narrow: calc(72 * var(--spacing));
+		--pane-standard: calc(92 * var(--spacing));
+		--pane-wide: calc(128 * var(--spacing));
+		--pane-tool: calc(96 * var(--spacing));
+		--pane-gap: calc(2 * var(--spacing));
+		--pane-share: 2;
+		--pane-secondary-share: 3;
+		--pane-primary-share: 5;
 		--row-inset: calc(3 * var(--spacing));
 		--message-gap: calc(4 * var(--spacing));
 		--action-gap: calc(2 * var(--spacing));

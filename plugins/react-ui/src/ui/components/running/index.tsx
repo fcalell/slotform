@@ -1,6 +1,7 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
 import { use } from "react";
 import type { Act } from "../../lib/act.ts";
+import type { Destination } from "../../lib/links.ts";
 import { UiLocale } from "../../lib/locale.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { Button } from "../button/index.tsx";
@@ -44,16 +45,17 @@ export function RunningMark({
 export function RunningLink({
 	running,
 	href,
+	onFollow,
 	label,
 }: {
 	running: Running;
-	href: string;
+
 	/** What the link opens, in a word. */
 	label: string;
-}) {
+} & Destination) {
 	const { labels } = use(UiLocale);
 	return (
-		<Follow>
+		<Follow onFollow={onFollow}>
 			<a
 				href={href}
 				aria-label={labels.openRunning(running.title, label)}

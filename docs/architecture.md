@@ -54,6 +54,12 @@ The UI observes reads through a small interface implemented by the query plugin.
 
 One press creates one submission. If a reply is lost, the write may have happened. Hold dependent writes and check the submission where possible. Retry only when there is evidence that nothing ran. If the write committed but fetching its result failed, repeat the read alone.
 
+## Navigation
+
+The web router owns matching and browser history. The [navigation provider](../plugins/react/guide/web-app.md#navigation) owns return targets, guards and the identity of each visit. A return follows history only when the previous entry is known to be the requested parent. A visit ends when the address changes or its authority is replaced. Coming back to the same address does not revive permission for an old operation to redirect.
+
+The router owns the page hierarchy. [React UI](../plugins/react-ui/guide/web.md#workspaces) fits a contiguous set of pages ending at the destination. A page may cover its parent or start a new group without changing the route tree. A wildcard contributes scoped steps to the same layout. Resizing never writes history. The design system owns the proportions, not the application.
+
 ## Interface
 
 The pane owns the gutter. A form or part sets aside the whole box of each frame. In a reading or row flow the text sets the edge instead, so a frame can reach into the gutter without moving the text. An editor keeps the position of the row it replaces. Inside another frame, these continuations use separators rather than borrowing space again. Interaction targets can reach beyond text independently of visible borders.

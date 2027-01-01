@@ -8,13 +8,14 @@ import {
 } from "@ui-sdk/react/menu";
 
 import { type Act, useAct } from "../../lib/act.ts";
+import type { Intent } from "../../lib/links.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { Parent, usePanel } from "../../lib/portal.ts";
 import { Icon } from "../icon/index.tsx";
 import { Slot } from "../row/body.tsx";
 
 /** One thing that a menu offers. */
-export type MenuItem = Keyed<Act | LinkAct> & {
+export type MenuItem = Keyed<Act | (LinkAct & Intent)> & {
 	icon: IconName;
 	/** What it does, in one sentence under its label. */
 	line?: string;
@@ -96,7 +97,7 @@ export function Menu({ label, items, opens = "down", edge }: MenuProps) {
 									render={
 										link ? (
 											(props) => (
-												<Follow>
+												<Follow onFollow={item.onFollow}>
 													<a {...props} href={item.href}>
 														{content}
 													</a>

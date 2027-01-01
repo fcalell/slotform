@@ -1,4 +1,7 @@
 {
-	"extends": "@slotform/typescript-config/node-tsx.json",
+	"extends": "@slotform/typescript-config/web-vite.json",
+	"compilerOptions": {
+		"types": ["node"]
+	},
 	"include": ["src"]
 }

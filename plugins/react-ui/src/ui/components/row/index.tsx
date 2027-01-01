@@ -8,6 +8,7 @@ import {
 import { Radio, RadioGroup as Radios } from "@ui-sdk/react/radio";
 import { type ReactNode, type Ref, use, useId, useState } from "react";
 import { useHeld } from "../../lib/act.ts";
+import type { Intent } from "../../lib/links.ts";
 import { UiLocale } from "../../lib/locale.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { ActionsInline } from "../button/index.tsx";
@@ -75,7 +76,7 @@ export interface Place {
 /** Says which parts of a text a search found, in their order and apart from each other. */
 export type Places = (text: string) => readonly Place[];
 
-export interface RowProps {
+export interface RowProps extends Intent {
 	icon: Leading;
 	title: string;
 	/** A `Tag` after the title, which says where the thing belongs. */
@@ -104,6 +105,7 @@ export interface RowProps {
 
 /** One thing in a list: an icon, a title and one fact. */
 export function Row({
+	onFollow,
 	href,
 	onOpen,
 	current,
@@ -136,7 +138,7 @@ export function Row({
 	const look = `${ROW} ${current || chosen ? "bg-surface" : "hover:bg-surface"}`;
 	if (href !== undefined)
 		return (
-			<Follow>
+			<Follow onFollow={onFollow}>
 				<a
 					href={href}
 					onClick={onOpen}

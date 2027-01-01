@@ -64,7 +64,8 @@ export const reactUi = plugin("react-ui", {
 	guide: [
 		{
 			page: "web",
-			trigger: "Taking screenshots with your own browser driver",
+			trigger:
+				"Building a workspace, following links or taking screenshots with your own browser driver",
 		},
 	],
 

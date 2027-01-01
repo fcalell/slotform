@@ -216,7 +216,7 @@ export const react = plugin("react", {
 	guide: [
 		{
 			page: "web-app",
-			trigger: "Adding a route to the web app, or its dev server and origin",
+			trigger: "Web routes, navigation, guards, dev server and origin",
 		},
 	],
 

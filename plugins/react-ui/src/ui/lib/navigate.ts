@@ -1,98 +1,104 @@
-import { createStore } from "@slotform/ui-core/store";
+import { createActs } from "@slotform/ui-core/react/acts";
 import { renderElement } from "@ui-sdk/react/primitive";
 import {
 	createContext,
-	type MouseEvent,
+	createElement,
+	type ReactNode,
 	use,
 	useSyncExternalStore,
 } from "react";
-import { type Anchor, RouteLink } from "./links.ts";
+import { type Anchor, follow, type Intent, Routing } from "./links.ts";
 import { NOOP } from "./noop.ts";
+import { dismiss, toast } from "./toast.ts";
 
-interface InPlaceRouter {
-	navigate(options: { href: string }): unknown;
-	subscribe(event: "onResolved", listener: () => void): () => void;
-	state: {
-		location: { href: string };
-		resolvedLocation?: { href: string };
+const unheard = () => NOOP;
+const root = () => "/";
+const current = () => location.pathname + location.search + location.hash;
+function subscribe(listener: () => void) {
+	addEventListener("popstate", listener);
+	addEventListener("hashchange", listener);
+	return () => {
+		removeEventListener("popstate", listener);
+		removeEventListener("hashchange", listener);
 	};
 }
 
-let bound: InPlaceRouter | undefined;
-let unbind: (() => void) | undefined;
-const changes = createStore(undefined, {
-	source: (store) => {
-		const hearWindow = () => {
-			if (!bound) store.emit();
-		};
-		addEventListener("popstate", hearWindow);
-		addEventListener("hashchange", hearWindow);
-		return () => {
-			removeEventListener("popstate", hearWindow);
-			removeEventListener("hashchange", hearWindow);
-		};
-	},
-});
-
-export function bindRouter(router: InPlaceRouter): void {
-	bound = router;
-	unbind?.();
-	unbind = router.subscribe("onResolved", changes.emit);
-	changes.emit();
-}
-
-const unheard = () => NOOP;
-
+/** Override the displayed address inside a preview. */
 export const ListedRoute = createContext<string | undefined>(undefined);
 
-function drawn(): string {
-	if (bound) return (bound.state.resolvedLocation ?? bound.state.location).href;
-	return location.pathname + location.search + location.hash;
-}
-
+/** Read the nearest router's resolved address, or the document address outside a router. */
 export function useRoute(): string {
 	const listed = use(ListedRoute);
+	const router = use(Routing);
 	const own = useSyncExternalStore(
-		listed === undefined ? changes.subscribe : unheard,
-		drawn,
-		() => bound?.state.location.href ?? "/",
+		listed === undefined ? (router?.subscribe ?? subscribe) : unheard,
+		router?.read ?? current,
+		router?.read ?? root,
 	);
 	return listed ?? own;
 }
 
+/** Whether an address is a root-relative route. */
 export function isRoute(href: string): boolean {
-	return /^\/(?!\/)/.test(href);
+	return /^\/(?![/\\])/.test(href);
 }
 
-export async function navigate(route: string): Promise<void> {
-	if (bound && isRoute(route)) await bound.navigate({ href: route });
-	else location.assign(route);
+async function visit(href: string): Promise<void> {
+	location.assign(href);
 }
 
-function openBound(event: MouseEvent<HTMLAnchorElement>): void {
-	if (event.defaultPrevented || event.button !== 0) return;
-	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-	const anchor = event.currentTarget;
-	if (anchor.target && anchor.target !== "_self") return;
-	const href = anchor.getAttribute("href");
-	if (!href || !isRoute(href)) return;
-	event.preventDefault();
-	void navigate(href);
+/** Get the nearest router's navigator to pass to an imperative caller. */
+export function useNavigate(): (href: string) => Promise<void> {
+	return use(Routing)?.navigate ?? visit;
 }
 
 /** Wrap one anchor to follow internal routes in place and preload them on intent in a routed app. */
-export function Follow({ children }: { children: Anchor }) {
-	const link = use(RouteLink);
+export function Follow({ children, onFollow }: { children: Anchor } & Intent) {
+	const router = use(Routing);
 	const { href, download, target } = children.props;
 	if (
+		!router ||
 		!href ||
 		!isRoute(href) ||
 		(download !== undefined && download !== false) ||
 		(target && target !== "_self")
 	)
 		return children;
-	if (link) return link(children, href);
-	return bound
-		? renderElement("a", { onClick: openBound }, children)
-		: children;
+	return router.link(children, { href, onFollow });
+}
+
+/** Delegate an embedded view's internal links to its host without installing a router. */
+export function RouteProvider({
+	children,
+	open,
+	href = "/",
+}: {
+	children?: ReactNode;
+	/** Open an internal address through the surrounding host. */
+	open: (href: string) => unknown;
+	/** The address displayed by the embedded view. */
+	href?: string;
+}) {
+	const navigate = async (target: string) => {
+		if (isRoute(target)) await open(target);
+		else location.assign(target);
+	};
+	return createElement(
+		Routing,
+		{
+			value: {
+				navigate,
+				subscribe: unheard,
+				read: () => href,
+				useAct: createActs({ toast, dismiss, open: navigate }).useAct,
+				link: (anchor, { href, onFollow }) =>
+					renderElement(
+						"a",
+						{ onClick: follow(onFollow ?? (() => open(href))) },
+						anchor,
+					),
+			},
+		},
+		children,
+	);
 }

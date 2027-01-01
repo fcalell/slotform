@@ -1,12 +1,13 @@
 import type { IconName, LinkAct } from "@slotform/ui-core/descriptors";
 import type { ReactNode, Ref } from "react";
 import { type Act, useOneAct } from "../../lib/act.ts";
+import type { Intent } from "../../lib/links.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { toast } from "../../lib/toast.ts";
 import { Icon } from "../icon/index.tsx";
 
 /** What a press does: an act that runs, or a link that goes. */
-export type Pressed = Act | LinkAct;
+export type Pressed = Act | (LinkAct & Intent);
 
 export interface PressProps {
 	act: Pressed;
@@ -46,7 +47,7 @@ export function Press({
 	};
 	if ("href" in act && blocked === undefined)
 		return (
-			<Follow>
+			<Follow onFollow={act.onFollow}>
 				<a {...say} href={act.href} className={className}>
 					{children}
 				</a>

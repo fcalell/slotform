@@ -5,7 +5,8 @@ import {
 	type Registered,
 	useActs,
 } from "@slotform/ui-core/react/acts";
-import { navigate } from "./navigate.ts";
+import { use } from "react";
+import { Routing } from "./links.ts";
 import { dismiss, toast } from "./toast.ts";
 
 export type { Act };
@@ -13,10 +14,14 @@ export type { Act };
 const acts = createActs({
 	toast,
 	dismiss,
-	open: navigate,
+	open: (href) => location.assign(href),
 });
 
-export const { useAct } = acts;
+/** Hold a set of keyed acts and follow successful destinations in this router. */
+export function useAct<K = true>(where: "line" | "toast"): Acting<K> {
+	const bound = use(Routing) ?? acts;
+	return bound.useAct<K>(where);
+}
 
 /** Call `change(id, save)` to hold a choice until its save settles, independently by ID for multiple selection. */
 export const useHeldSet = acts.useHeldSet;
