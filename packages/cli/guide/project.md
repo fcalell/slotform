@@ -15,13 +15,17 @@ What the CLI's help and errors do not say.
 - **Update every Slotform package together.** Standalone apps use `pnpm update "@slotform/*"`. In a
   workspace, new Slotform dependencies pin the shared release. Update the pins across members together.
   Linking and installation affect the whole workspace. Run recovery from the root or any member.
-- **Never commit a linked app.** `slotform link <checkout>` rewrites `package.json`, `pnpm-workspace.yaml` and
-  the lockfile until `slotform unlink`. Run `slotform link` again after each build of the checkout: the app has
-  a copy.
-- **Unlink restores the files from before the first link.** Both unlink and recovery reinstall from the
-  frozen lockfile, including for local tarballs. For local directory overrides in `pnpm-workspace.yaml`,
-  pnpm can resolve paths relative to different workspace members, so the CLI lets it resolve them and checks
-  that the lockfile stays identical. If there was no lockfile, the CLI installs without creating one.
+- **Develop against a checkout.** Install dependencies in both workspaces first. Run `slotform link <checkout>`
+  once in the app. It builds the packages the workspace needs and keeps the development installation in
+  `.slotform/link/`. The manifests and release lockfile stay yours. To migrate an older link, use the new
+  checkout's CLI to link again. Resolve conflicting dependency edits before migrating.
+- **Run `slotform dev` as usual.** Development and `slotform screens serve --watch` catch up at startup and
+  share a checkout watcher. A failed compilation keeps the last working installation. Fix the source and
+  save again. Use `slotform inspect` to see the checkout and pending changes. Stop development and run
+  `slotform unlink` before installing, adding or removing dependencies.
+- **Release from the lockfile.** A linked build or deploy runs the locked CLI in a clean installation of the
+  Git working tree, including uncommitted changes but excluding ignored files. Supply environment settings
+  through the process. A missing lockfile or local Slotform dependency blocks release. Development stays linked.
 - **Run `slotform recover` after an interrupted change.** For edits it cannot account for, choose
   `--keep` to retain your edits. Keeping a manifest or workspace
   edit lets pnpm update the lockfile unless you also kept the lockfile itself. A kept lockfile is always

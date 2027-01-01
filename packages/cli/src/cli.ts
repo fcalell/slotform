@@ -174,17 +174,17 @@ const COMMANDS: Record<string, CoreCommand> = {
 	link: {
 		usage: "slotform link <checkout>",
 		summary: "Install Slotform from a checkout",
-		help: "Install every Slotform package of the app from the Slotform checkout at <checkout>,\n  which is built first. Run it again after a rebuild; `slotform unlink` undoes it.",
+		help: "Build from a checkout and follow changes during development. Release builds use the locked installation.",
 		positionals: { min: 1, max: 1 },
 		run: async ({ positionals: [checkout = ""] }) => {
 			const { link } = await import("./commands/link.ts");
-			link(process.cwd(), resolve(checkout), env);
+			await link(process.cwd(), resolve(checkout), env);
 		},
 	},
 	unlink: {
 		usage: "slotform unlink",
-		summary: "Restore the pre-link files and dependencies",
-		help: "Restore the original manifests and workspace settings, then reinstall without\n  changing the saved lockfile or creating one if there was none.",
+		summary: "Restore the original installation",
+		help: "Disconnect development from the checkout and restore the original dependencies.",
 		positionals: { min: 0, max: 0 },
 		run: async () => {
 			const { unlink } = await import("./commands/link.ts");
@@ -271,6 +271,30 @@ async function main(): Promise<void> {
 		usage();
 	}
 
+	const watching =
+		command === "dev" ||
+		(command === "screens" && words[1] === "serve" && argv.includes("--watch"));
+	const release = command === "build" || command === "deploy";
+	const child =
+		watching &&
+		process.send &&
+		env.SLOTFORM_LINK_PARENT === String(process.ppid);
+	if (child)
+		process.once("disconnect", () => process.kill(process.pid, "SIGTERM"));
+	if (!help && (watching || release) && !child) {
+		const { workspaceRoot } = await import("./lib/install.ts");
+		const { installation } = await import("./lib/link-install.ts");
+		const root = workspaceRoot(process.cwd());
+		const info = installation(root);
+		if (info) {
+			if (release) {
+				const { linkedRelease } = await import("./lib/link-release.ts");
+				return linkedRelease(root, argv, env);
+			}
+			const { linkedSession } = await import("./lib/link-session.ts");
+			return linkedSession(root, info, argv, env);
+		}
+	}
 	const core = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
 	if (core) {
 		if (help) {

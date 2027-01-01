@@ -31,8 +31,11 @@ export function linkBackup(root: string): string {
 	return join(root, GENERATED_DIR, "link");
 }
 
+export const recordPath = (root: string) =>
+	join(linkBackup(root), "record.json");
+
 export function assertUnlinked(cwd: string, env: NodeJS.ProcessEnv): void {
-	if (existsSync(linkBackup(installRoot(cwd, env)))) {
+	if (existsSync(recordPath(installRoot(cwd, env)))) {
 		throw new SlotformError(
 			"The app is linked to a Slotform checkout; run `slotform unlink` first.",
 			"APP_LINKED",

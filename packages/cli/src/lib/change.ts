@@ -1,7 +1,10 @@
 import {
 	type Dirent,
 	existsSync,
+	lstatSync,
+	mkdtempSync,
 	readdirSync,
+	renameSync,
 	rmdirSync,
 	rmSync,
 } from "node:fs";
@@ -40,6 +43,9 @@ const journalSchema = z.object({
 	generated: z.string().nullable(),
 	files: z.record(z.string(), entrySchema),
 	dirs: z.array(z.string()),
+	moves: z
+		.array(z.object({ from: z.string(), to: z.string(), ino: z.string() }))
+		.default([]),
 });
 
 type Entry = z.infer<typeof entrySchema>;
@@ -134,6 +140,7 @@ export class Change {
 			generated: null,
 			files: {},
 			dirs: [],
+			moves: [],
 		};
 	}
 
@@ -160,6 +167,22 @@ export class Change {
 
 	private save(): void {
 		saveJournal(this.root, this.journal);
+	}
+
+	stage(kind: "entry" | "install" = "entry"): string {
+		return mkdtempSync(join(changeDir(this.root), `${kind}-`));
+	}
+
+	move(from: string, to: string): void {
+		if (lstatSync(to, { throwIfNoEntry: false }))
+			throw new SlotformError(`Refusing to overwrite ${to}.`, "FILE_CHANGED");
+		this.journal.moves.push({
+			from,
+			to,
+			ino: String(lstatSync(from, { bigint: true }).ino),
+		});
+		this.save();
+		renameSync(from, to);
 	}
 
 	private track(path: string): Entry {
@@ -348,6 +371,21 @@ function restore(
 	env: NodeJS.ProcessEnv,
 	resolution: Resolution,
 ): Restored {
+	while (journal.moves.length) {
+		const move = journal.moves.at(-1);
+		if (!move) break;
+		const { from, to, ino } = move;
+		const source = lstatSync(from, { bigint: true, throwIfNoEntry: false });
+		const target = lstatSync(to, { bigint: true, throwIfNoEntry: false });
+		if (!source && target?.ino.toString() === ino) renameSync(to, from);
+		else if (source?.ino.toString() !== ino || target)
+			return {
+				left: [],
+				reinstall: `Cannot safely restore ${from} from ${to}: the installation changed.`,
+			};
+		journal.moves.pop();
+		saveJournal(root, journal);
+	}
 	const left: string[] = [];
 	const kept: string[] = [];
 	const app = journal.generated ?? root;
