@@ -1,0 +1,73 @@
+@layer components {
+	.form-stack {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: var(--form-gap);
+
+		& > [data-sf-part] + [data-sf-part] {
+			margin-block-start: calc(var(--page-gap) - var(--form-gap));
+		}
+	}
+
+	.row-group
+		> :is([data-group-heading], [data-group-lead]):has(
+			+ :is(.sf-frame, .reading-block, .data-grid)
+		) {
+		padding-block-end: calc(1.5 * var(--spacing));
+	}
+
+	.row-editor {
+		margin-block: calc(2 * var(--spacing));
+	}
+
+	.form-stack > .row-editor,
+	.form-stack > [data-row-host] > .row-editor {
+		margin-block: 0;
+	}
+
+	.page-stack,
+	.loading-stack {
+		gap: var(--page-gap);
+	}
+
+	:is(.page-stack > .loading-stack, .loading-stack > *)
+		> .row-group:has(> [data-loading-row]:first-child),
+	:is(
+		.page-stack > .row-group,
+		.page-stack
+			> :not(.sf-frame, .form-stack, .row-group)
+			> .row-group:only-child
+	):has(
+		> .row-reach:first-child,
+		> [data-row-host]:first-child > .row-reach:first-child
+	) {
+		margin-block-start: calc(-1 * var(--row-padding));
+	}
+
+	:is(.row-stack, .row-group) > .loading-stack {
+		row-gap: normal;
+	}
+}
+
+@utility row-reach {
+	margin-inline: calc(-1 * var(--row-inset));
+	width: calc(100% + 2 * var(--row-inset));
+	min-height: var(--row-height);
+}
+
+@utility action-pair {
+	gap: var(--action-gap);
+
+	& > :not(.contents),
+	& > .contents > * {
+		min-width: max-content;
+		flex: 1 1 calc((100% - var(--action-gap)) / 2);
+		padding-inline: calc(2 * var(--spacing));
+	}
+
+	& > :only-child,
+	& > .contents:only-child > :only-child {
+		flex-grow: 0;
+		margin-inline-start: auto;
+	}
+}

@@ -6,7 +6,7 @@ import { Choices, OptionList, ranked } from "../../lib/options.tsx";
 import { Rove } from "../../lib/rove.ts";
 import { textButton } from "../button/press.tsx";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
-import { Body, ROW, Slot } from "../row/body.tsx";
+import { Body, LINE, ROW, Slot } from "../row/body.tsx";
 import type { RowProps } from "../row/index.tsx";
 
 /** One thing to choose. */
@@ -174,7 +174,7 @@ function Panel({
 								make.onMake(said);
 								onClose();
 							}}
-							className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-body text-ink-2 transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:min-h-9"
+							className="flex min-h-(--control-height) w-full items-center gap-3 rounded-xl px-3 text-left text-body text-ink-2 transition-colors hover:bg-surface hover:text-ink"
 						>
 							<Slot>
 								<Icon name="Plus" />
@@ -460,7 +460,7 @@ export function PickMore({
 			label={picking.label}
 			opens="full"
 			button={(open) => ({
-				className: `-mx-3 flex min-h-11 w-[calc(100%+1.5rem)] items-center gap-3 rounded-xl px-3 text-left text-body text-ink-2 transition-colors hover:bg-surface @min-[900px]/app:min-h-10 ${open ? "bg-surface" : ""}`,
+				className: `${LINE} items-center text-ink-2 hover:bg-surface ${open ? "bg-surface" : ""}`,
 				children: (
 					<>
 						<Slot>

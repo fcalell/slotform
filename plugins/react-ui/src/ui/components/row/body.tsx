@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { leadingOf } from "../icon/index.tsx";
 import type { Places, RowProps } from "./index.tsx";
 export const LINE =
-	"-mx-3 flex w-[calc(100%+1.5rem)] gap-3 rounded-xl px-3 text-left text-body transition-colors";
+	"row-reach flex gap-3 rounded-xl px-(--row-inset) text-left text-body transition-colors";
 
 export const WEIGHTS = {
 	strong: "font-semibold text-ink",
@@ -98,4 +98,4 @@ export function Body({
 	);
 }
 
-export const ROW = `${LINE} min-h-11 items-start py-2.5 @min-[900px]/app:min-h-10 @min-[900px]/app:py-2`;
+export const ROW = `${LINE} items-start py-(--row-padding)`;

@@ -9,7 +9,6 @@ import { Checkbox, CheckboxRow } from "../check/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Menu, type MenuItem } from "../menu/index.tsx";
 import { PickOne } from "../pick/index.tsx";
-import { FRAME, RULE } from "../table/frame.ts";
 import type { GridColumn, GridState } from "./state.ts";
 
 export { type GridColumn, type GridState, useGrid } from "./state.ts";
@@ -189,20 +188,18 @@ export function Grid<Item extends { id: string }>({
 	};
 	if (!first) return null;
 	return (
-		<section aria-label={label} className="@container/grid">
+		<section aria-label={label} className="data-grid @container/grid">
 			<div className="mb-3 @min-[640px]/grid:hidden">
 				<SortPick grid={grid} usual={usual} />
 			</div>
-			<div
-				className={`hidden overflow-x-auto @min-[640px]/grid:block ${FRAME}`}
-			>
+			<div className="sf-frame hidden overflow-x-auto @min-[640px]/grid:block">
 				<table
 					aria-busy={waiting}
-					className="w-full border-separate border-spacing-0 text-small tabular-nums [&_tr:last-child>td:first-child]:rounded-bl-[calc(1rem-1px)] [&_tr:last-child>td:last-child]:rounded-br-[calc(1rem-1px)]"
+					className="w-full border-separate border-spacing-0 text-small tabular-nums [&_tr:last-child>td:first-child]:rounded-bl-(--frame-inner-radius) [&_tr:last-child>td:last-child]:rounded-br-(--frame-inner-radius)"
 				>
 					<thead>
 						<tr className="text-ink-2">
-							<th className="w-10 pl-3 text-left">
+							<th className="w-10 ps-(--inset) text-left">
 								<Checkbox
 									label="Choose every row here"
 									on={every}
@@ -257,17 +254,17 @@ export function Grid<Item extends { id: string }>({
 						{waiting
 							? Array.from({ length: size }, (_, index) => (
 									<tr key={index} className="late">
-										<td className={`h-11 pl-3 ${RULE}`}>
+										<td className="h-11 ps-(--inset) frame-rule">
 											<Blank className="size-4.5" />
 										</td>
 										{shown.map(({ key, end }) => (
-											<td key={key} className={`px-2 ${RULE}`}>
+											<td key={key} className="px-2 frame-rule">
 												<Blank
 													className={`h-3 ${end ? "ml-auto w-14" : index % 2 ? "w-24" : "w-32"}`}
 												/>
 											</td>
 										))}
-										<td className={RULE} />
+										<td className="frame-rule" />
 									</tr>
 								))
 							: rows.map((item) => {
@@ -289,14 +286,14 @@ export function Grid<Item extends { id: string }>({
 											}}
 											className={`cursor-pointer *:transition-colors ${on || current === item.id ? "*:bg-surface" : "hover:*:bg-surface/60"}`}
 										>
-											<td className={`h-11 pl-3 ${RULE}`}>
+											<td className="h-11 ps-(--inset) frame-rule">
 												<Checkbox
 													label={`Choose ${name}`}
 													on={on}
 													onChange={(next, range) => one(item.id, next, range)}
 												/>
 											</td>
-											<td className={`px-2 text-body ${RULE}`}>
+											<td className="px-2 text-body frame-rule">
 												<button
 													type="button"
 													onClick={() => onOpen(item.id)}
@@ -313,12 +310,12 @@ export function Grid<Item extends { id: string }>({
 											{rest.map((column) => (
 												<td
 													key={column.key}
-													className={`max-w-56 truncate px-2 text-ink-2 ${RULE} ${column.end ? "text-right" : ""}`}
+													className={`max-w-56 truncate px-2 text-ink-2 frame-rule ${column.end ? "text-right" : ""}`}
 												>
 													<Cell item={item} column={column} />
 												</td>
 											))}
-											<td className={`pr-3 text-right ${RULE}`}>
+											<td className="pe-(--inset) text-right frame-rule">
 												<Menu
 													label={`Actions for ${name}`}
 													items={actsOf(item)}
@@ -330,7 +327,10 @@ export function Grid<Item extends { id: string }>({
 					</tbody>
 				</table>
 			</div>
-			<ul onKeyDown={walk} className="-mx-3 grid @min-[640px]/grid:hidden">
+			<ul
+				onKeyDown={walk}
+				className="-mx-(--row-inset) grid @min-[640px]/grid:hidden"
+			>
 				{rows.map((item) => {
 					const on = picked.has(item.id);
 					const name = first.value(item);
@@ -339,7 +339,7 @@ export function Grid<Item extends { id: string }>({
 					return (
 						<li
 							key={item.id}
-							className={`flex items-start gap-3 rounded-xl px-3 py-2.5 text-body ${on || current === item.id ? "bg-surface" : ""}`}
+							className={`flex items-start gap-3 rounded-xl px-(--row-inset) py-2.5 text-body ${on || current === item.id ? "bg-surface" : ""}`}
 						>
 							<span className="flex h-6 items-center">
 								<Checkbox

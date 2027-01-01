@@ -34,7 +34,7 @@ export function Checkbox({
 			onMouseDown={(event) => {
 				if (event.shiftKey) event.preventDefault();
 			}}
-			className="reach relative -m-3 inline-flex size-10.5 items-center justify-center rounded-xl align-middle disabled:opacity-35"
+			className="reach relative -m-3 inline-flex size-10.5 items-center justify-center rounded-xl align-middle -outline-offset-2 disabled:opacity-35"
 		>
 			<Tick on={now} some={some} />
 		</SdkCheckbox>

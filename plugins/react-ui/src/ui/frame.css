@@ -1,0 +1,58 @@
+@layer components {
+	.sf-frame,
+	.sf-preview {
+		min-inline-size: 0;
+		border: var(--frame-stroke) solid var(--frame-color);
+		border-radius: var(--radius-2xl);
+	}
+
+	.sf-frame {
+		--inset: var(--card-inset);
+		--flow-margin: calc(-1 * var(--frame-extent));
+	}
+
+	.row-group:has(> * > .sf-frame) {
+		container-type: inline-size;
+	}
+
+	:where(.row-group > :not(.sf-frame, .form-stack, [data-sf-part], .data-grid))
+		> .sf-frame {
+		--flow-margin: clamp(
+			calc(-1 * var(--frame-extent)),
+			100cqi -
+			100% -
+			var(--frame-extent),
+			0px
+		);
+	}
+
+	:where(
+			.frame-flow,
+			.frame-flow > .data-grid,
+			.row-group > :not(.sf-frame, .form-stack, [data-sf-part])
+		)
+		> .sf-frame,
+	.sf-frame.row-editor {
+		--inset: var(--frame-inset);
+		margin-inline: var(--flow-margin);
+
+		.sf-frame & {
+			--inset: 0px;
+			margin-inline: 0;
+			border-inline: none;
+			border-radius: 0;
+		}
+	}
+
+	.sf-frame :is(.row-reach, .row-reach > button):focus-visible {
+		outline-offset: calc(-1 * var(--spacing));
+	}
+
+	.frame-inset {
+		padding-inline: var(--inset);
+	}
+
+	.frame-rule {
+		border-block-start: var(--frame-stroke) solid var(--rule-color);
+	}
+}

@@ -28,7 +28,7 @@ import { Icon } from "../icon/index.tsx";
 import { useSetting } from "../setting/index.tsx";
 
 const CONTROL =
-	"min-h-11 w-full rounded-xl bg-surface px-3 text-body text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink-3 @min-[900px]/app:min-h-9";
+	"min-h-(--control-height) w-full rounded-xl bg-surface px-3 text-body text-ink placeholder:text-ink-3 forced-colors:border";
 const LONG =
 	"field-sizing-content block min-h-18! resize-none py-2.5 @min-[900px]/app:min-h-16! @min-[900px]/app:py-1.5";
 
@@ -135,7 +135,7 @@ export function TextBox({
 	return (
 		<span className="relative block min-w-0">
 			{unit && (
-				<span className="pointer-events-none absolute top-0 left-3 flex h-11 items-center text-body text-ink-2 @min-[900px]/app:h-9">
+				<span className="pointer-events-none absolute top-0 left-3 flex h-(--control-height) items-center text-body text-ink-2">
 					{unit}
 				</span>
 			)}

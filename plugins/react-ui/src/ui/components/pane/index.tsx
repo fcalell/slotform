@@ -53,7 +53,6 @@ export const PaneEnd = createContext<ReactNode>(undefined);
 /** The mark after the title of every pane under it, such as what the thing belongs to. */
 export const PaneMark = createContext<ReactNode>(undefined);
 
-const EDGE = "px-5 @min-[900px]/app:px-7";
 const COLUMN = "mx-auto w-full max-w-194";
 const TITLE =
 	"text-balance font-semibold text-ink text-title tracking-[-0.012em]";
@@ -265,7 +264,7 @@ function Head({
 	);
 	return (
 		<header
-			className={`@container/head relative z-10 shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:bg-linear-to-b after:from-page ${title ? "after:h-6" : "after:h-3"} ${EDGE}`}
+			className={`@container/head relative z-10 shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:bg-linear-to-b after:from-page ${title ? "after:h-6" : "after:h-3"} px-(--page-gutter)`}
 		>
 			<div className={`relative z-1 ${wide ? "w-full" : COLUMN}`}>
 				<div className="relative flex h-15 items-center gap-3 text-ink-2 text-small">
@@ -426,18 +425,16 @@ export function Pane({
 			<div
 				ref={scroller}
 				onScroll={onScroll}
-				className={`min-h-0 flex-1 overflow-y-auto pb-8 ${whole ? "hidden" : ""} ${title ? "pt-6 @min-[900px]/app:pt-8" : search ? "pt-5 @min-[900px]/app:pt-6" : "pt-3.25"} ${EDGE}`}
+				className={`min-h-0 flex-1 overflow-y-auto pb-8 ${whole ? "hidden" : ""} ${title ? "pt-(--page-gap)" : search ? "pt-5 @min-[900px]/app:pt-6" : "pt-3.25"} px-(--page-gutter)`}
 			>
-				<div
-					className={`grid grid-cols-1 gap-6 @min-[900px]/app:gap-8 ${column}`}
-				>
+				<div className={`page-stack frame-flow grid grid-cols-1 ${column}`}>
 					{link.within(children)}
 					{end}
 				</div>
 			</div>
 			{(link.question || under || open) && (
 				<footer
-					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} ${EDGE} ${link.question || open || removing || foot ? "" : WHEN.drawer}`}
+					className={`relative flex shrink-0 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-page ${whole ? "min-h-0 flex-1 pt-6" : open ? "max-h-1/2 pt-3" : "max-h-1/2 pt-3 @min-[900px]/app:max-h-3/5"} px-(--page-gutter) ${link.question || open || removing || foot ? "" : WHEN.drawer}`}
 				>
 					{over}
 					<div
@@ -498,7 +495,7 @@ export function CanvasPane({
 			</div>
 			{ask?.open && (
 				<div
-					className={`absolute inset-x-5 @min-[900px]/app:inset-x-7 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 flex flex-col rounded-2xl shadow-(--overlay) ${alone ? "@min-[900px]/app:right-auto @min-[900px]/app:left-7 @min-[900px]/app:w-[calc(50%-2.125rem)]" : ""} ${ask.whole ? "h-[calc(100%-6rem)]" : "max-h-1/2"}`}
+					className={`absolute inset-x-(--page-gutter) bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 flex flex-col rounded-2xl shadow-(--overlay) ${alone ? "@min-[900px]/app:right-auto @min-[900px]/app:w-[calc(50%-var(--page-gutter)-var(--spacing)*1.5)]" : ""} ${ask.whole ? "h-[calc(100%-6rem)]" : "max-h-1/2"}`}
 				>
 					{ask.panel}
 				</div>

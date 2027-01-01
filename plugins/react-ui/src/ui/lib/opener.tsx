@@ -7,7 +7,7 @@ import { useSetting } from "../components/setting/index.tsx";
 import { Parent, usePanel } from "./portal.ts";
 
 const CONTROL =
-	"min-h-11 w-full rounded-xl bg-surface px-3 text-body text-ink @min-[900px]/app:min-h-9";
+	"min-h-(--control-height) w-full rounded-xl bg-surface px-3 text-body text-ink forced-colors:border";
 
 export type Opens = keyof typeof WIDTHS;
 

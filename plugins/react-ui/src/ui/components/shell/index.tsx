@@ -69,7 +69,7 @@ export function Gate({ steps, children }: GateProps) {
 						<div
 							role="img"
 							aria-label={`Step ${steps.at + 1} of ${steps.of}`}
-							className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 flex h-15 items-center gap-1.5 px-5 @min-[900px]/app:px-7"
+							className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 flex h-15 items-center gap-1.5 px-(--page-gutter)"
 						>
 							{Array.from({ length: steps.of }, (_, step) => (
 								<span

@@ -34,10 +34,10 @@ function Track({
 		>
 			{children}
 			<span
-				className={`flex h-5.5 w-9.5 shrink-0 rounded-full p-0.5 transition-colors ${now ? "bg-act" : "bg-ink-3"}`}
+				className={`flex h-5.5 w-9.5 shrink-0 rounded-full p-0.5 transition-colors forced-colors:outline ${now ? "bg-act" : "bg-ink-3"}`}
 			>
 				<SwitchThumb
-					className={`size-4.5 rounded-full bg-page transition-transform ${now ? "translate-x-4" : ""}`}
+					className={`size-4.5 rounded-full bg-page transition-transform forced-colors:bg-[ButtonText] forced-colors:forced-color-adjust-none ${now ? "translate-x-4" : ""}`}
 				/>
 			</span>
 		</Control>
@@ -47,7 +47,10 @@ function Track({
 /** On or off, at the end of a row or beside a label. */
 export function Switch(props: SwitchProps) {
 	return (
-		<Track {...props} className="reach relative -m-2.5 rounded-xl p-2.5" />
+		<Track
+			{...props}
+			className="reach relative -m-2.5 rounded-xl p-2.5 -outline-offset-2"
+		/>
 	);
 }
 
@@ -66,9 +69,9 @@ export function SwitchRow({
 	/** What a press on the row does, beside the switch. */
 	onOpen?: () => void;
 }) {
-	const at = line ? "items-start py-2.5 @min-[900px]/app:py-2" : "items-center";
+	const at = line ? "items-start py-(--row-padding)" : "items-center";
 	const look =
-		"-mx-3 flex min-h-11 rounded-xl text-body text-ink transition-colors hover:bg-surface @min-[900px]/app:min-h-10";
+		"row-reach flex rounded-xl text-body text-ink transition-colors hover:bg-surface";
 	const said = (
 		<>
 			<Slot>{leadingOf(icon)}</Slot>
@@ -88,11 +91,11 @@ export function SwitchRow({
 				<button
 					type="button"
 					onClick={onOpen}
-					className={`flex min-w-0 flex-1 gap-3 pl-3 text-left ${at}`}
+					className={`flex min-w-0 flex-1 gap-3 pl-(--row-inset) text-left ${at}`}
 				>
 					{said}
 				</button>
-				<span className={`flex pr-3 pl-3 ${at}`}>
+				<span className={`flex px-(--row-inset) ${at}`}>
 					<Switch label={title} on={on} onChange={onChange} />
 				</span>
 			</div>
@@ -101,7 +104,7 @@ export function SwitchRow({
 		<Track
 			on={on}
 			onChange={onChange}
-			className={`w-[calc(100%+1.5rem)] gap-3 px-3 text-left ${look} ${at}`}
+			className={`gap-3 px-(--row-inset) text-left ${look} ${at}`}
 		>
 			{said}
 		</Track>

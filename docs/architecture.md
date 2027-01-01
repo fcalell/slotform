@@ -56,6 +56,10 @@ One press creates one submission. If a reply is lost, the write may have happene
 
 ## Interface
 
+The pane owns the gutter. A form or part sets aside the whole box of each frame. In a reading or row flow the text sets the edge instead, so a frame can reach into the gutter without moving the text. An editor keeps the position of the row it replaces. Inside another frame, these continuations use separators rather than borrowing space again. Interaction targets can reach beyond text independently of visible borders.
+
+The surrounding layout sets the gap between peers, including while loading. Page sections, fields, rows and messages have different rhythms. A change to one is not a change to the others.
+
 The host renders an action descriptor and owns the pending state and failure under its key. Moving an action into an overflow menu must not start a second attempt. An interaction that needs input lives in a component, not inside the action.
 
 A draft belongs to its caller, scope, operation, subject and purpose, not its position on screen. Changing layout must not discard it or rebase it onto newer data. Changing authority is different: work that no longer has permission cannot survive the switch.

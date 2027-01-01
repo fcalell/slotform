@@ -135,12 +135,16 @@ export interface ThreadProps<T> {
 /** The messages of a conversation. Those that are out of view cost nothing to draw. */
 export function Thread<T>({ items, keyOf, children, end }: ThreadProps<T>) {
 	return (
-		<div role="log" aria-label="Messages" className="grid grid-cols-1 gap-4">
+		<div
+			role="log"
+			aria-label="Messages"
+			className="grid grid-cols-1 gap-(--message-gap)"
+		>
 			{items.map((item, index) => (
 				<div
 					key={keyOf(item)}
 					data-message={keyOf(item)}
-					className="-mx-3 px-3 [contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
+					className="-mx-(--frame-extent) px-(--frame-extent) [contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
 				>
 					{children(item, index)}
 				</div>
@@ -285,7 +289,7 @@ export function Reply({
 }) {
 	return (
 		<Note icon={icon} title={answers ? undefined : by}>
-			<div className="grid grid-cols-1 gap-3">
+			<div className="frame-flow grid grid-cols-1 gap-3">
 				{answers && (
 					<p className="-mb-2.5 flex min-w-0 gap-1 text-ink-3 text-small">
 						<span className="truncate">Answers “{answers.text}”</span>

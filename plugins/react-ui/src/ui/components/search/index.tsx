@@ -14,7 +14,7 @@ export function Search({
 }) {
 	const input = useRef<HTMLInputElement>(null);
 	return (
-		<label className="flex h-11 min-w-0 items-center gap-3 rounded-xl bg-surface pr-1 pl-3 focus-within:outline-2 focus-within:outline-ink-3 @min-[900px]/app:h-9">
+		<label className="flex h-(--control-height) min-w-0 items-center gap-3 rounded-xl bg-surface pr-1 pl-3 focus-within:outline-2 focus-within:outline-ink-3 forced-colors:border">
 			<span className="text-ink-2">
 				<Icon name="Search" />
 			</span>

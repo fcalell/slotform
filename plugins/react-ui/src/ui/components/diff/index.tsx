@@ -44,7 +44,7 @@ export const Diff = memo(function Diff({
 	prose?: boolean;
 }) {
 	return (
-		<div className="grid grid-cols-1 gap-6">
+		<div className="reading-block grid grid-cols-1 gap-6">
 			{hunks.map((hunk, index) => {
 				const place = hunkContext(hunk);
 				const first = hunk.lines[0];
@@ -56,14 +56,14 @@ export const Diff = memo(function Diff({
 							</h2>
 						)}
 						<div
-							className={`-mx-3 overflow-hidden rounded-xl ${prose ? "text-body" : "font-mono text-small [word-spacing:0]"}`}
+							className={`-mx-(--frame-inset) overflow-hidden rounded-xl ${prose ? "text-body" : "font-mono text-small [word-spacing:0]"}`}
 						>
 							{hunk.lines.map((line) => {
 								const { sign, look } = KINDS[line.kind];
 								return (
 									<div
 										key={lineKey(line)}
-										className={`flex px-3 ${prose ? "py-1.5" : "py-px"} ${look}`}
+										className={`flex px-(--frame-inset) ${prose ? "py-1.5" : "py-px"} ${look}`}
 									>
 										{!prose && (
 											<span className="w-7.5 shrink-0 select-none text-ink-2 text-xs/5 tabular-nums">

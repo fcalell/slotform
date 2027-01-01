@@ -44,6 +44,41 @@
 @layer base {
 	:root {
 		--accent: 264;
+		--row-inset: calc(3 * var(--spacing));
+		--message-gap: calc(4 * var(--spacing));
+		--action-gap: calc(2 * var(--spacing));
+		--frame-stroke: 1px;
+		--frame-inset: calc(3 * var(--spacing));
+		--frame-extent: calc(var(--frame-inset) + var(--frame-stroke));
+		--frame-inner-radius: calc(var(--radius-2xl) - var(--frame-stroke));
+	}
+
+	:root,
+	.\@container\/app > * {
+		--page-gutter: calc(5 * var(--spacing));
+		--page-gap: calc(6 * var(--spacing));
+		--form-gap: calc(4 * var(--spacing));
+		--card-inset: var(--frame-inset);
+		--row-height: calc(11 * var(--spacing));
+		--control-height: calc(11 * var(--spacing));
+		--row-padding: calc(
+			(var(--row-height) - var(--text-body--line-height)) /
+			2
+		);
+	}
+
+	@container app (width >= 900px) {
+		.\@container\/app > * {
+			--page-gutter: calc(7 * var(--spacing));
+			--page-gap: calc(8 * var(--spacing));
+			--form-gap: calc(2 * var(--spacing));
+			--card-inset: calc(4 * var(--spacing));
+
+			@media (pointer: fine) {
+				--row-height: calc(10 * var(--spacing));
+				--control-height: calc(9 * var(--spacing));
+			}
+		}
 	}
 
 	:root,
@@ -77,6 +112,8 @@
 	.light,
 	.dark {
 		--ground: oklch(0.945 0 0);
+		--frame-color: color-mix(in oklab, var(--ink) 12%, transparent);
+		--rule-color: color-mix(in oklab, var(--ink) 9%, transparent);
 		--page: oklch(0.995 0 0);
 		--surface: oklch(0.96 0 0);
 		--pressed: oklch(0.925 0 0);

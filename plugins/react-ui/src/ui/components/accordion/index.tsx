@@ -5,7 +5,6 @@ import {
 } from "@ui-sdk/react/collapsible";
 import type { ReactNode } from "react";
 import { Icon } from "../icon/index.tsx";
-import { FRAME, RULE } from "../table/frame.ts";
 
 export interface AccordionProps {
 	title: string;
@@ -37,11 +36,11 @@ export function Accordion({
 			onOpenChange={(open) => {
 				if (open) onOpen?.();
 			}}
-			className={`overflow-hidden ${FRAME}`}
+			className="sf-frame overflow-hidden"
 		>
 			{({ open }) => (
 				<>
-					<CollapsibleTrigger className="flex h-12 w-full items-center gap-3 px-3.25 text-left text-body transition-colors hover:bg-surface @min-[900px]/app:h-11">
+					<CollapsibleTrigger className="frame-inset flex h-12 w-full items-center gap-3 text-left text-body transition-colors hover:bg-surface focus-visible:-outline-offset-4 @min-[900px]/app:h-11">
 						<span
 							className={`min-w-0 flex-1 truncate font-semibold ${quiet ? "text-ink-2" : "text-ink"}`}
 						>
@@ -58,7 +57,9 @@ export function Accordion({
 					</CollapsibleTrigger>
 					{open && (
 						<CollapsiblePanel>
-							<div className={`enter px-3.25 py-1.5 ${RULE}`}>{children}</div>
+							<div className="enter row-stack frame-inset frame-rule py-1.5">
+								{children}
+							</div>
 						</CollapsiblePanel>
 					)}
 				</>

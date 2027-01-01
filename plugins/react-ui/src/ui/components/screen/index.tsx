@@ -62,11 +62,11 @@ export function ScreenPage({
 				className="[scrollbar-width:none] -mx-3.5 min-h-0 flex-1 overflow-y-auto px-3.5 pt-9 pb-9"
 			>
 				{aside ? (
-					<div className="-mb-9 columns-2 gap-14 *:mb-9 [&_:is(h2,h3,h4)]:break-after-avoid [&_:is(p,li,a,dl,section[aria-label],section:has(table))]:break-inside-avoid">
+					<div className="frame-flow -mb-9 columns-2 gap-14 *:mb-9 [&_:is(h2,h3,h4)]:break-after-avoid [&_:is(p,li,a,dl,section[aria-label],section:has(table))]:break-inside-avoid">
 						{children}
 					</div>
 				) : (
-					<div className="grid gap-9">{children}</div>
+					<div className="frame-flow grid gap-9">{children}</div>
 				)}
 			</div>
 			<footer className="relative flex h-11 shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-9 before:bg-linear-to-t before:from-page items-center justify-between gap-8 text-ink-3 text-small">

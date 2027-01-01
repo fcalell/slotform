@@ -1,5 +1,4 @@
 import { isValidElement, type ReactNode } from "react";
-import { FRAME, RULE } from "./frame.ts";
 
 export interface TableProps {
 	head: readonly ReactNode[];
@@ -10,7 +9,7 @@ export interface TableProps {
 }
 
 const HELD =
-	"sticky left-0 z-10 pr-3 pl-3 after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-3 after:bg-linear-to-r after:from-page after:to-transparent";
+	"sticky left-0 z-10 after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-3 after:bg-linear-to-r after:from-page after:to-transparent";
 
 const NUMBER = /^[^\p{L}\d]*\d/u;
 
@@ -35,16 +34,16 @@ export function Table({ head, rows, best }: TableProps) {
 			: "text-left",
 	);
 	return (
-		<div className={`relative overflow-hidden ${FRAME}`}>
+		<div className="sf-frame relative overflow-hidden">
 			<div className="overflow-x-auto">
-				<table className="w-full border-separate border-spacing-0 text-small tabular-nums">
+				<table className="w-full border-separate border-spacing-0 text-small tabular-nums [&_tr>*]:px-3 [&_tr>*:first-child]:ps-(--inset) [&_tr>*:last-child]:pe-(--inset)">
 					<thead>
 						<tr className="text-ink-2">
 							{head.map((name, column) => (
 								<th
 									key={column}
 									scope="col"
-									className={`h-9 whitespace-nowrap bg-page px-3 font-normal ${sides[column]} ${column === 0 ? HELD : ""}`}
+									className={`h-9 whitespace-nowrap bg-page font-normal ${sides[column]} ${column === 0 ? HELD : ""}`}
 								>
 									{name}
 								</th>
@@ -54,7 +53,7 @@ export function Table({ head, rows, best }: TableProps) {
 					<tbody className="text-ink">
 						{rows.map((row, index) => {
 							const chosen = index === best;
-							const look = `h-10 py-2.5 align-top ${RULE} ${chosen ? "bg-surface" : "bg-page"}`;
+							const look = `frame-rule h-10 py-2.5 align-top ${chosen ? "bg-surface" : "bg-page"}`;
 							return (
 								<tr key={index}>
 									{row.map((cell, column) =>
@@ -71,7 +70,7 @@ export function Table({ head, rows, best }: TableProps) {
 										) : (
 											<td
 												key={column}
-												className={`${look} px-3 ${sides[column]} ${chosen ? "font-semibold" : ""}`}
+												className={`${look} ${sides[column]} ${chosen ? "font-semibold" : ""}`}
 											>
 												<span
 													className={

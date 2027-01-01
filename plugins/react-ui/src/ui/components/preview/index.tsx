@@ -28,7 +28,7 @@ export function Preview({
 	}, []);
 	const cut = long && !asked;
 	return (
-		<div className="relative overflow-hidden rounded-2xl border border-pressed">
+		<div className="sf-preview relative overflow-hidden border-pressed">
 			<div inert style={{ maxHeight: cut ? SHORT : undefined }}>
 				<div ref={measure} className="grid grid-cols-1 gap-6 px-5 pt-4 pb-5">
 					{children}

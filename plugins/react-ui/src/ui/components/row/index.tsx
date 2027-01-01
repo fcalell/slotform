@@ -21,7 +21,7 @@ export type Weight = keyof typeof WEIGHTS;
 /** What a fact means: it presses, it went well, or it went wrong. */
 export type Tell = keyof typeof TELLS;
 
-/** Rows under one quiet title. Without a title it is the first group of a page. */
+/** Rows and related content under an optional quiet title. */
 export function Group({
 	title,
 	note,
@@ -39,9 +39,12 @@ export function Group({
 	children: ReactNode;
 }) {
 	return (
-		<section className={title ? "" : "-mt-2.5 @min-[900px]/app:-mt-2"}>
+		<section className="row-group frame-flow empty:hidden">
 			{title && (
-				<div className="mb-0.5 flex justify-between text-ink-3 text-small">
+				<div
+					data-group-heading
+					className="mb-0.5 flex justify-between text-ink-3 text-small"
+				>
 					<h2>{title}</h2>
 					{note && <span>{note}</span>}
 					{action && (
@@ -50,7 +53,10 @@ export function Group({
 				</div>
 			)}
 			{lead && (
-				<p className="mb-1 max-w-[62ch] text-pretty text-ink-2 text-small">
+				<p
+					data-group-lead
+					className="mb-1 max-w-[62ch] text-pretty text-ink-2 text-small"
+				>
 					{lead}
 				</p>
 			)}
@@ -177,7 +183,7 @@ export function ControlRow({
 	children?: ReactNode;
 }) {
 	const inside =
-		"flex min-w-0 flex-1 items-center gap-3 self-stretch py-1.5 pl-3 text-left text-body";
+		"flex min-w-0 flex-1 items-center gap-3 self-stretch py-1.5 pl-(--row-inset) text-left text-body";
 	const content = (
 		<>
 			{icon && <Slot>{leadingOf(icon)}</Slot>}
@@ -207,7 +213,7 @@ export function ControlRow({
 	);
 	return (
 		<div
-			className={`-mx-3 flex min-h-11 items-center gap-3 rounded-xl pr-3 transition-colors has-[>[title]:last-child]:gap-1 has-[>[title]:last-child]:pr-0.5 has-[fieldset]:pr-1 @min-[900px]/app:min-h-10 ${onOpen ? "hover:bg-surface" : ""}`}
+			className={`row-reach flex items-center gap-3 rounded-xl pr-(--row-inset) transition-colors has-[>[title]:last-child]:gap-1 has-[>[title]:last-child]:pr-0.5 has-[fieldset]:pr-1 ${onOpen ? "hover:bg-surface" : ""}`}
 		>
 			{onOpen ? (
 				<button
@@ -245,7 +251,7 @@ export function Fold({
 }) {
 	const [controller] = useState(createCollapsibleController);
 	return (
-		<Collapsible defaultOpen={opened} controller={controller}>
+		<Collapsible data-row-host defaultOpen={opened} controller={controller}>
 			{({ open }) => (
 				<>
 					<CollapsibleTrigger className={`${ROW} hover:bg-surface`}>
@@ -349,7 +355,7 @@ type CheckboxProps = {
 	onChange: ((checked: boolean) => unknown) | undefined;
 };
 
-const CHOICE = `${LINE} group/choice py-2.5 hover:bg-surface aria-checked:bg-surface @min-[900px]/app:py-2`;
+const CHOICE = `${LINE} group/choice py-(--row-padding) hover:bg-surface aria-checked:bg-surface`;
 
 function CheckboxChoice({
 	checked,
@@ -406,7 +412,7 @@ export function Choice({
 	if (control.type === "checkbox")
 		return <CheckboxChoice {...control}>{words}</CheckboxChoice>;
 	return (
-		<div className="relative grid grid-cols-1">
+		<div data-row-host className="relative grid grid-cols-1">
 			<Radio
 				value={control.value}
 				className={`${CHOICE} ${control.beside ? "pr-14" : ""}`}
@@ -430,7 +436,7 @@ export function Tick({ on, some }: { on: boolean; some?: boolean }) {
 	return (
 		<span
 			aria-hidden
-			className={`flex size-4.5 shrink-0 items-center justify-center rounded-md transition-colors ${on || some ? "bg-act text-on-act" : "bg-page shadow-[inset_0_0_0_1.5px_var(--ink-3)]"}`}
+			className={`flex size-4.5 shrink-0 items-center justify-center rounded-md transition-colors forced-colors:outline ${on || some ? "bg-act text-on-act" : "bg-page shadow-[inset_0_0_0_1.5px_var(--ink-3)]"}`}
 		>
 			{(on || some) && (
 				<svg

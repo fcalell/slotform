@@ -58,7 +58,7 @@ export function Button({
 			act={act}
 			submits={submits}
 			pressed={pressed}
-			className={`inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition not-aria-disabled:active:scale-[0.98] ${LOOKS[look]} ${SIZES[size]} ${narrow ? "justify-self-start px-4" : "px-3"}`}
+			className={`inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition not-aria-disabled:active:scale-[0.98] forced-colors:border ${LOOKS[look]} ${SIZES[size]} ${narrow ? "justify-self-start px-4" : "px-3"}`}
 		>
 			{act.icon && <Icon name={act.icon} />}
 			{size === "small" ? (
@@ -114,7 +114,11 @@ export function ButtonText({ pressed, first, ...act }: ButtonTextProps) {
 
 /** The buttons under what a page says, such as "Try again" or "Show more", at the right end as the controls of a row are. */
 export function ActionsInline({ children }: { children: ReactNode }) {
-	return <div className="flex flex-wrap justify-end gap-2">{children}</div>;
+	return (
+		<div className="flex flex-wrap justify-end gap-(--action-gap)">
+			{children}
+		</div>
+	);
 }
 
 /** The buttons at the foot of a pane: two of one width, or one on the right, with a status above them. Words too long for a half put each button on its own line. */
@@ -142,9 +146,7 @@ export function Actions({
 					{status}
 				</p>
 			)}
-			<div className="flex flex-wrap gap-2 *:min-w-max *:flex-1 *:basis-[calc(50%-0.25rem)] *:px-2 *:only:ml-[calc(50%+0.25rem)] empty:hidden [&>.contents>*]:min-w-max [&>.contents>*]:flex-1 [&>.contents>*]:basis-[calc(50%-0.25rem)] [&>.contents>*]:px-2">
-				{children}
-			</div>
+			<div className="action-pair flex flex-wrap empty:hidden">{children}</div>
 		</div>
 	);
 }
@@ -158,7 +160,7 @@ export function StatusLine({
 	children?: ReactNode;
 }) {
 	return (
-		<div className="flex min-h-11 items-center gap-3 text-ink-2 text-small @min-[900px]/app:min-h-9">
+		<div className="flex min-h-(--control-height) items-center gap-3 text-ink-2 text-small">
 			<p role="status" className="min-w-0 flex-1 text-pretty">
 				{text}
 			</p>

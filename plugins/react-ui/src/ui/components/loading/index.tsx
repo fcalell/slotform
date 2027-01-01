@@ -14,7 +14,11 @@ function Blank({ className }: { className: string }) {
 /** What stands in place of a page while it loads. It shows after a moment, so a fast answer never flickers. */
 export function Loading({ children }: { children: ReactNode }) {
 	return (
-		<div role="status" aria-label="Loading" className="late grid gap-8">
+		<div
+			role="status"
+			aria-label="Loading"
+			className="late loading-stack grid grid-cols-1"
+		>
 			{children}
 		</div>
 	);
@@ -34,7 +38,8 @@ export function LoadingRows({
 			{WIDTHS.slice(0, rows).map((width, index) => (
 				<div
 					key={index}
-					className="flex h-11 items-center gap-3 @min-[900px]/app:h-10"
+					data-loading-row
+					className="flex h-(--row-height) items-center gap-3"
 				>
 					<Blank className="size-4.5 shrink-0 rounded-full!" />
 					<span className="flex-1">
@@ -61,7 +66,11 @@ export function LoadingText() {
 /** Grey messages, for a conversation that comes. */
 export function LoadingTalk() {
 	return (
-		<Loading>
+		<div
+			role="status"
+			aria-label="Loading"
+			className="late grid grid-cols-1 gap-(--message-gap)"
+		>
 			{["w-1/2", "w-2/3"].map((width) => (
 				<div key={width} className="contents">
 					<Blank className={`ml-auto h-11 rounded-2xl! ${width}`} />
@@ -73,7 +82,7 @@ export function LoadingTalk() {
 					</div>
 				</div>
 			))}
-		</Loading>
+		</div>
 	);
 }
 

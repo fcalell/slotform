@@ -5,9 +5,9 @@ import { Actions, Button, ButtonIcon } from "../button/index.tsx";
 import { TextBox, type TextBoxProps } from "../field/index.tsx";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
 import { Pick, PickOne, turned } from "../pick/index.tsx";
-import { ControlRow, Row, type RowProps } from "../row/index.tsx";
+import { ControlRow, Row, type RowProps, Slot } from "../row/index.tsx";
 import { Segments } from "../segments/index.tsx";
-import { CARD, Form, Setting, useSetting } from "../setting/index.tsx";
+import { Form, Setting, useSetting } from "../setting/index.tsx";
 
 type Written = Pick<
 	TextBoxProps,
@@ -304,7 +304,7 @@ export function EditCard({
 		<section
 			ref={revealCard}
 			aria-labelledby={id}
-			className={`enter -mx-3 my-2 scroll-mt-16 scroll-mb-8 ${CARD} px-3! pt-0!`}
+			className="enter sf-frame frame-inset row-editor scroll-mt-16 scroll-mb-8 pb-(--card-inset)"
 		>
 			<button
 				type="button"
@@ -312,9 +312,7 @@ export function EditCard({
 				onClick={onClose}
 				className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 text-left text-body text-ink focus-visible:-outline-offset-4"
 			>
-				<span className="flex w-4.5 shrink-0 justify-center text-ink-2">
-					{leadingOf(icon)}
-				</span>
+				<Slot>{leadingOf(icon)}</Slot>
 				<span id={id} className="min-w-0 flex-1 truncate font-semibold">
 					{title}
 				</span>
@@ -366,6 +364,7 @@ export function EditRow({
 	return (
 		<div
 			ref={state === "closed" ? focusButton : undefined}
+			data-row-host
 			className="contents"
 		>
 			{state === "open" ? (

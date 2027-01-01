@@ -189,7 +189,7 @@ function blocks(tokens: readonly Token[], parent: string): ReactNode[] {
 						{inline(words, key)}
 					</h2>
 				) : (
-					<h3 key={key} className="mt-1 font-semibold">
+					<h3 key={key} className="mt-1 font-semibold first:mt-0">
 						{inline(words, key)}
 					</h3>
 				);
@@ -210,7 +210,7 @@ function blocks(tokens: readonly Token[], parent: string): ReactNode[] {
 				return (
 					<blockquote
 						key={key}
-						className="grid grid-cols-1 gap-3 border-pressed border-l-3 pl-4 text-ink-2"
+						className="frame-flow grid grid-cols-1 gap-3 border-pressed border-l-3 pl-4 text-ink-2"
 					>
 						{blocks((token as Tokens.Blockquote).tokens, key)}
 					</blockquote>
@@ -282,7 +282,7 @@ export function Prose({
 	return (
 		<AskLinkContext value={askLink}>
 			<CitedContext value={onCite}>
-				<div className="flex flex-col gap-3 text-pretty text-body text-ink">
+				<div className="reading-block frame-flow flex flex-col gap-3 text-pretty text-body text-ink">
 					{blocks(tokens, "")}
 				</div>
 			</CitedContext>
