@@ -1,21 +1,19 @@
 import { Calendar, CalendarDay, CalendarGrid } from "@ui-sdk/react/calendar";
-import { useEffect, useEffectEvent, useState } from "react";
+import { use, useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
+	calendarWords,
 	dayAfter,
-	fullDay,
 	inMonth,
-	longDay,
 	mondayOf,
-	monthOf,
-	numberOf,
 	sameMonth,
 	weeksOf,
 } from "../../lib/days.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Opener } from "../../lib/opener.tsx";
 import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 
-const WEEK = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const WEEK = Array.from({ length: 7 }, (_, i) => i);
 const NONE: ReadonlySet<string> = new Set();
 
 type Picking = {
@@ -42,6 +40,11 @@ export function Days({
 	/** Hears which days are shown, to read what is on them: the first one and how many. */
 	onSee?: (from: string, days: number) => void;
 }) {
+	const { locale, labels } = use(UiLocale);
+	const { weekday, numberOf, longDay, monthOf } = useMemo(
+		() => calendarWords(locale),
+		[locale],
+	);
 	const [open, setOpen] = useState(!folds);
 	const [turned, setTurned] = useState<{
 		from: string | undefined;
@@ -63,8 +66,8 @@ export function Days({
 	return (
 		<Calendar
 			render={<section />}
-			aria-label="Days"
-			locale="en-GB"
+			aria-label={labels.days}
+			locale={locale}
 			weekStartsOn={1}
 			today={today}
 			month={seen.slice(0, 7)}
@@ -105,7 +108,7 @@ export function Days({
 				{(value !== today || seen !== value) && (
 					<span className="mr-3">
 						<ButtonText
-							label="Today"
+							label={labels.today}
 							onAct={() => {
 								setTurned(undefined);
 								onChange(today);
@@ -115,13 +118,13 @@ export function Days({
 				)}
 				<ButtonIcon
 					icon="ChevronLeft"
-					label={open ? "The month before" : "The week before"}
+					label={open ? labels.previousMonth : labels.previousWeek}
 					onAct={() => turn(-1)}
 				/>
 				<span className="-mr-3 @min-[900px]/app:-mr-2">
 					<ButtonIcon
 						icon="ChevronRight"
-						label={open ? "The month after" : "The week after"}
+						label={open ? labels.nextMonth : labels.nextWeek}
 						onAct={() => turn(1)}
 					/>
 				</span>
@@ -129,13 +132,13 @@ export function Days({
 			<CalendarGrid className="-mx-1 mt-1 block text-center">
 				<thead className="block">
 					<tr className="grid grid-cols-7">
-						{WEEK.map((name) => (
+						{WEEK.map((index) => (
 							<th
-								key={name}
+								key={index}
 								scope="col"
 								className="py-1 font-normal text-ink-3 text-small"
 							>
-								{name}
+								{weekday(dayAfter(from, index))}
 							</th>
 						))}
 					</tr>
@@ -143,7 +146,7 @@ export function Days({
 				<tbody className="block">
 					{weeks.map((monday) => (
 						<tr key={monday} className="grid grid-cols-7">
-							{WEEK.map((_, index) => {
+							{WEEK.map((index) => {
 								const day = dayAfter(monday, index);
 								const chosen = day === value;
 								return (
@@ -200,6 +203,8 @@ export function DayPick({
 	none?: { label: string; onNone: () => void };
 	onChange: (day: string) => void;
 }) {
+	const { locale } = use(UiLocale);
+	const { fullDay } = useMemo(() => calendarWords(locale), [locale]);
 	return (
 		<Opener
 			label={label}

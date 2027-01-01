@@ -8,6 +8,7 @@ import {
 	useMemo,
 } from "react";
 import { useCopy } from "../../lib/copy.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { ButtonText } from "../button/index.tsx";
 import { Cited, CitedContext } from "../cite/index.tsx";
@@ -26,15 +27,18 @@ type AskLink = (href: string) => LinkQuestion | undefined;
 
 const AskLinkContext = createContext<AskLink | undefined>(undefined);
 
-function CodeBlock({ name, code }: { name: string; code: string }) {
+function CodeBlock({ name, code }: { name?: string; code: string }) {
+	const { labels } = use(UiLocale);
 	const [copied, copy] = useCopy();
 	return (
 		<figure className="rounded-xl bg-surface">
 			<figcaption className="flex h-11 items-center justify-between pr-4 pl-4 text-ink-2 text-small @min-[900px]/app:h-10">
-				<span className="truncate font-mono [word-spacing:0]">{name}</span>
+				<span className="truncate font-mono [word-spacing:0]">
+					{name || labels.text}
+				</span>
 				<ButtonText
 					icon={copied ? "Check" : "Copy"}
-					label={copied ? "Copied" : "Copy"}
+					label={copied ? labels.copied : labels.copy}
 					onAct={() => copy(code)}
 				/>
 			</figcaption>
@@ -202,7 +206,7 @@ function blocks(tokens: readonly Token[], parent: string): ReactNode[] {
 				return (
 					<CodeBlock
 						key={key}
-						name={(token as Tokens.Code).lang || "Text"}
+						name={(token as Tokens.Code).lang}
 						code={token.text}
 					/>
 				);

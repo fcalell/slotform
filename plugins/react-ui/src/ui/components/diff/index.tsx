@@ -1,6 +1,7 @@
 import type { DiffLine, Hunk } from "@slotform/ui-core/descriptors";
 import { hunkContext, hunkKey, lineKey } from "@slotform/ui-core/line-diff";
-import { memo } from "react";
+import { memo, use } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 
 const KINDS: Record<DiffLine["kind"], { sign: string; look: string }> = {
 	context: { sign: " ", look: "text-ink-2" },
@@ -43,16 +44,20 @@ export const Diff = memo(function Diff({
 	/** The lines are paragraphs, not code. */
 	prose?: boolean;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<div className="reading-block grid grid-cols-1 gap-6">
 			{hunks.map((hunk, index) => {
 				const place = hunkContext(hunk);
 				const first = hunk.lines[0];
+				const line = first && numberOf(first);
+				const heading =
+					place && line !== undefined ? labels.lineAt(place, line) : place;
 				return (
 					<section key={hunkKey(hunk, index)}>
-						{place && (
+						{heading && (
 							<h2 className="wrap-anywhere mb-1.5 text-ink-3 text-small">
-								{place}, line {first && numberOf(first)}
+								{heading}
 							</h2>
 						)}
 						<div

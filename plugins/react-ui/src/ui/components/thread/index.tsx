@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { type ReactNode, use, useCallback, useRef, useState } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Button, ButtonText } from "../button/index.tsx";
 import { FileButton, Pictures, type SentFile } from "../files/index.tsx";
 import { Icon, type Leading } from "../icon/index.tsx";
@@ -11,11 +12,12 @@ const FAR = 160;
 const MOVES = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
 
 function ToLatest({ onClick }: { onClick: () => void }) {
+	const { labels } = use(UiLocale);
 	return (
 		<button
 			type="button"
-			aria-label="Jump to latest"
-			title="Jump to latest"
+			aria-label={labels.jumpToLatest}
+			title={labels.jumpToLatest}
 			onClick={onClick}
 			className="enter absolute bottom-full left-1/2 z-10 -ml-5.5 flex size-11 items-center justify-center rounded-full bg-page text-ink shadow-(--overlay)"
 		>
@@ -134,10 +136,11 @@ export interface ThreadProps<T> {
 
 /** The messages of a conversation. Those that are out of view cost nothing to draw. */
 export function Thread<T>({ items, keyOf, children, end }: ThreadProps<T>) {
+	const { labels } = use(UiLocale);
 	return (
 		<div
 			role="log"
-			aria-label="Messages"
+			aria-label={labels.messages}
 			className="grid grid-cols-1 gap-(--message-gap)"
 		>
 			{items.map((item, index) => (
@@ -190,6 +193,7 @@ export function Said({
 	state,
 	onAgain,
 }: SaidProps) {
+	const { labels } = use(UiLocale);
 	const pictures = files.filter(({ src }) => src !== undefined);
 	const others = files.filter(({ src }) => src === undefined);
 	return (
@@ -198,7 +202,9 @@ export function Said({
 			{others.map((file) => (
 				<FileButton key={file.id} file={file} />
 			))}
-			{about && <p className="px-1 text-ink-3 text-small">About {about}</p>}
+			{about && (
+				<p className="px-1 text-ink-3 text-small">{labels.about(about)}</p>
+			)}
 			{text && (
 				<p
 					className={`whitespace-pre-line rounded-2xl bg-surface px-4 py-2.5 text-body [overflow-wrap:anywhere] ${live ? "text-ink-2" : "text-ink"}`}
@@ -219,11 +225,11 @@ export function Said({
 							state === "failed" ? "font-semibold text-failed-ink" : ""
 						}
 					>
-						{state === "failed" ? "Not sent" : "Not known if this was sent"}
+						{state === "failed" ? labels.notSent : labels.sendUnknown}
 					</span>
 					{onAgain && (
 						<ButtonText
-							label={state === "failed" ? "Try again" : "Write it again"}
+							label={state === "failed" ? labels.tryAgain : labels.writeItAgain}
 							onAct={onAgain}
 						/>
 					)}
@@ -245,6 +251,7 @@ export function Aloud({
 	/** The written answer stands under it, which says more. */
 	beside?: boolean;
 }) {
+	const { labels } = use(UiLocale);
 	const cut = heard !== undefined && heard < text.length;
 	const words = cut ? (
 		<>
@@ -261,13 +268,13 @@ export function Aloud({
 					<span className="mt-0.5 shrink-0">
 						<Icon name="Volume2" size="small" />
 					</span>
-					<span className="sr-only">Said aloud:</span>
+					<span className="sr-only">{labels.saidAloud}</span>
 					<span>{words}</span>
 				</p>
 			) : (
 				<p className="text-ink">{words}</p>
 			)}
-			{cut && <p className="text-ink-3 text-small">Interrupted</p>}
+			{cut && <p className="text-ink-3 text-small">{labels.interrupted}</p>}
 		</div>
 	);
 }
@@ -287,12 +294,13 @@ export function Reply({
 	answers?: { text: string; at: string };
 	children: ReactNode;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<Note icon={icon} title={answers ? undefined : by}>
 			<div className="frame-flow grid grid-cols-1 gap-3">
 				{answers && (
 					<p className="-mb-2.5 flex min-w-0 gap-1 text-ink-3 text-small">
-						<span className="truncate">Answers “{answers.text}”</span>
+						<span className="truncate">{labels.answers(answers.text)}</span>
 						<span className="shrink-0 tabular-nums">{answers.at}</span>
 					</p>
 				)}

@@ -7,6 +7,7 @@ export const PLUGIN_NAMES = [
 	"api",
 	"mcp",
 	"query",
+	"i18n",
 	"node",
 	"ws",
 	"vite",

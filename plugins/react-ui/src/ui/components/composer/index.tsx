@@ -12,6 +12,7 @@ import {
 import {
 	type KeyboardEvent,
 	type ReactNode,
+	use,
 	useCallback,
 	useEffect,
 	useEffectEvent,
@@ -20,12 +21,13 @@ import {
 } from "react";
 import { type Act, useOneAct } from "../../lib/act.ts";
 import { takeFiles } from "../../lib/drop.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { toast } from "../../lib/toast.ts";
 import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { iconButton } from "../button/press.tsx";
 import { type FileItem, FileLine } from "../files/index.tsx";
 import { Icon } from "../icon/index.tsx";
-import { Sound, TALK_WORDS, type TalkState } from "../sound/index.tsx";
+import { Sound, type TalkState } from "../sound/index.tsx";
 
 /** Where the text stood: its selection, how far it was scrolled, and whether it had the focus. */
 export interface TextPlace {
@@ -48,6 +50,7 @@ export function ComposerStrip({
 	onRemove?: () => void;
 	children: ReactNode;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<div className="flex min-h-9 items-center gap-2 pr-1 pl-3 text-ink-2 text-small">
 			{icon && <Icon name={icon} size="small" />}
@@ -58,7 +61,12 @@ export function ComposerStrip({
 				</span>
 			)}
 			{onRemove && (
-				<ButtonIcon icon="X" label="Dismiss" place="strip" onAct={onRemove} />
+				<ButtonIcon
+					icon="X"
+					label={labels.dismiss}
+					place="strip"
+					onAct={onRemove}
+				/>
 			)}
 		</div>
 	);
@@ -170,13 +178,14 @@ function Thumbnail({
 	file: FileItem;
 	onRemove?: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<li className="relative">
 			<img src={src} alt={name} className="size-16 rounded-lg object-cover" />
 			{onRemove && (
 				<button
 					type="button"
-					aria-label={`Remove ${name}`}
+					aria-label={labels.remove(name)}
 					onClick={onRemove}
 					className="absolute -top-1.5 -right-1.5 z-1 reach flex size-6 items-center justify-center rounded-full bg-act text-on-act *:size-3.5!"
 				>
@@ -206,6 +215,7 @@ export function Composer({
 	place,
 	onPlace,
 }: ComposerProps) {
+	const { labels } = use(UiLocale);
 	const field = useRef<HTMLTextAreaElement>(null);
 	const placed = useRef(place);
 	const bind = useCallback((text: HTMLTextAreaElement | null) => {
@@ -232,30 +242,31 @@ export function Composer({
 	useEffect(() => {
 		if (focus) field.current?.focus();
 	}, [focus]);
-	const sender = useOneAct("toast", { label: "Send", onAct: onSend });
+	const sender = useOneAct("toast", { label: labels.send, onAct: onSend });
 	const stopper = useOneAct("toast", {
-		label: "Stop",
+		label: labels.stop,
 		urgent: true,
 		onAct: () => onStop?.(),
 	});
 	const ready = value.trim() !== "" || files.length > 0;
 	const waits = files.some(({ at }) => at !== undefined)
-		? "Wait until the files are uploaded."
+		? labels.waitForFiles
 		: files.some(({ wrong }) => wrong !== undefined)
-			? "Remove the files that did not upload."
+			? labels.removeFailedFiles
 			: undefined;
 	const listens = dictation?.heard !== undefined;
 	const talking = talk?.state;
-	const reason = ready ? (blocked ?? waits) : "Write something first.";
+	const state = listens ? "hearing" : talking;
+	const placeholder = state ? labels.talkState[state] : label;
+	const reason = ready ? (blocked ?? waits) : labels.writeFirst;
 	const send =
 		!listens && (ready || !(working || dictation || talk))
 			? roundAction(reason, () => {
 					if (sender.pending === undefined) sender.press(true);
 				})
 			: undefined;
-	const stop = roundAction(
-		onStop ? undefined : "This cannot be stopped now.",
-		() => stopper.press(true),
+	const stop = roundAction(onStop ? undefined : labels.cannotStop, () =>
+		stopper.press(true),
 	);
 	const pictures = files.filter(
 		({ src, at, wrong }) => src && at === undefined && !wrong,
@@ -285,7 +296,7 @@ export function Composer({
 				{listens ? (
 					<ButtonIcon
 						icon="X"
-						label="Cancel"
+						label={labels.cancel}
 						place="field"
 						onAct={dictation.onCancel}
 					/>
@@ -293,17 +304,15 @@ export function Composer({
 					onAttach && (
 						<FileInputTrigger
 							{...iconButton("Plus", "field")}
-							aria-label="Attach a file"
-							title="Attach a file"
+							aria-label={labels.attachAFile}
+							title={labels.attachAFile}
 						/>
 					)
 				)}
 				<textarea
 					ref={bind}
 					aria-label={label}
-					placeholder={
-						listens ? "Listening" : talking ? TALK_WORDS[talking] : label
-					}
+					placeholder={placeholder}
 					rows={1}
 					readOnly={listens}
 					value={
@@ -330,7 +339,7 @@ export function Composer({
 					<>
 						<Sound state="hearing" />
 						<Round
-							label="Done"
+							label={labels.done}
 							icon={<Icon name="Check" size="large" line="strong" />}
 							onPress={() => {
 								dictation.onKeep();
@@ -343,7 +352,7 @@ export function Composer({
 						{ready ? (
 							<ButtonIcon
 								icon="ArrowUp"
-								label="Send"
+								label={labels.send}
 								place="field"
 								blocked={reason}
 								onAct={onSend}
@@ -354,18 +363,24 @@ export function Composer({
 								{talk.onMute && (
 									<ButtonIcon
 										icon={talk.muted ? "MicOff" : "Mic"}
-										label={talk.muted ? "Unmute" : "Mute"}
+										label={talk.muted ? labels.unmute : labels.mute}
 										place="field"
 										onAct={talk.onMute}
 									/>
 								)}
 							</>
 						)}
-						<Button label="End" primary narrow urgent onAct={talk.onEnd} />
+						<Button
+							label={labels.end}
+							primary
+							narrow
+							urgent
+							onAct={talk.onEnd}
+						/>
 					</>
 				) : send ? (
 					<Round
-						label="Send"
+						label={labels.send}
 						{...send}
 						pending={sender.pending !== undefined}
 						icon={<Icon name="ArrowUp" size="large" line="strong" />}
@@ -375,7 +390,7 @@ export function Composer({
 						{dictation && (
 							<ButtonIcon
 								icon="Mic"
-								label="Dictate"
+								label={labels.dictate}
 								place="field"
 								onAct={dictation.onListen}
 							/>
@@ -383,14 +398,14 @@ export function Composer({
 						{talk && (
 							<ButtonIcon
 								icon="AudioLines"
-								label="Talk"
+								label={labels.talk}
 								place="field"
 								onAct={talk.onStart}
 							/>
 						)}
 						{working && (
 							<Round
-								label="Stop"
+								label={labels.stop}
 								{...stop}
 								pending={stopper.pending !== undefined}
 								icon={

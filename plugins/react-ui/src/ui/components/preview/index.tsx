@@ -1,11 +1,12 @@
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { type ReactNode, use, useCallback, useRef, useState } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Button } from "../button/index.tsx";
 
 const SHORT = 288;
 
 /** A page shown inside another one, to look at and not to use. A long one is cut, with a button that shows the rest. */
 export function Preview({
-	label = "Show the whole page",
+	label: givenLabel,
 	whole = false,
 	children,
 }: {
@@ -15,6 +16,8 @@ export function Preview({
 	whole?: boolean;
 	children: ReactNode;
 }) {
+	const { labels } = use(UiLocale);
+	const label = givenLabel ?? labels.showWholePage;
 	const [asked, setAsked] = useState(whole);
 	const [long, setLong] = useState(false);
 	const watched = useRef<ResizeObserver>(undefined);

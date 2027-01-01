@@ -6,9 +6,10 @@ import {
 	type ReorderDraft,
 } from "@ui-sdk/core";
 import { createParts, usePart, usePrimitive } from "@ui-sdk/react/primitive";
-import { type ReactNode, useRef, useSyncExternalStore } from "react";
+import { type ReactNode, use, useRef, useSyncExternalStore } from "react";
 import { useHeld } from "../../lib/act.ts";
 import { useGlide } from "../../lib/glide.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Icon } from "../icon/index.tsx";
 
 interface Options {
@@ -74,6 +75,7 @@ export function Order({
 	onOrder: (ids: readonly string[], previous: readonly string[]) => unknown;
 	children: (id: string) => ReactNode;
 }) {
+	const { labels } = use(UiLocale);
 	const [now, hold] = useHeld(ids);
 	const list = useRef<HTMLOListElement>(null);
 	const handle = usePrimitive(ordering, {
@@ -103,7 +105,7 @@ export function Order({
 				>
 					<button
 						type="button"
-						aria-label={`Move ${nameOf(id)}, place ${index + 1} of ${rows.length}`}
+						aria-label={labels.move(nameOf(id), index + 1, rows.length)}
 						onPointerDown={(event) => api.pointerdown(event.nativeEvent, id)}
 						onKeyDown={(event) => {
 							const to = STEPS[event.key]?.(index, rows.length - 1);

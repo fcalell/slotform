@@ -9,11 +9,13 @@ import {
 	type FocusEvent,
 	type KeyboardEvent,
 	type ReactNode,
+	use,
 	useCallback,
 	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { ButtonIcon } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -139,6 +141,7 @@ export function Canvas({
 	tools,
 	children,
 }: CanvasProps) {
+	const { labels } = use(UiLocale);
 	const room = useRef<HTMLElement>(null);
 	const drawing = useRef<HTMLDivElement>(null);
 	const moved = useRef(false);
@@ -318,17 +321,17 @@ export function Canvas({
 							<span className="hidden any-pointer-fine:flex">
 								<ButtonIcon
 									icon="Minus"
-									label="Zoom out"
+									label={labels.zoomOut}
 									onAct={() => zoomTo(1 / STEP)}
 								/>
 								<ButtonIcon
 									icon="Plus"
-									label="Zoom in"
+									label={labels.zoomIn}
 									onAct={() => zoomTo(STEP)}
 								/>
 							</span>
 							<Press
-								act={{ label: "Show all", onAct: showAll }}
+								act={{ label: labels.showAll, onAct: showAll }}
 								named
 								className="reach relative inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-ink-2 transition hover:bg-surface hover:text-ink"
 							>

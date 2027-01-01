@@ -1,6 +1,7 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
-import { useMemo } from "react";
+import { use, useMemo } from "react";
 import { useHeld } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { Drop } from "../../lib/opener.tsx";
 import { Choices, OptionList } from "../../lib/options.tsx";
@@ -90,6 +91,7 @@ function Level({
 	at: string;
 	depth: number;
 }) {
+	const { labels } = use(UiLocale);
 	const names = useMemo(
 		() => branches.flatMap(({ href, children }) => (children ? [href] : [])),
 		[branches],
@@ -125,7 +127,9 @@ function Level({
 							{children && (
 								<button
 									type="button"
-									aria-label={`${open ? "Close" : "Open"} ${label}`}
+									aria-label={
+										open ? labels.closeItem(label) : labels.openItem(label)
+									}
 									aria-expanded={open}
 									onClick={() => choose(href, !open)}
 									className="reach relative -mr-1.5 flex size-7 shrink-0 items-center justify-center rounded-lg"

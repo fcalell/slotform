@@ -1,5 +1,6 @@
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, use, useId, useRef, useState } from "react";
 import { useHeld, useOneAct } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Off } from "../../lib/off.tsx";
 import { Actions, Button, ButtonIcon } from "../button/index.tsx";
 import { TextBox, type TextBoxProps } from "../field/index.tsx";
@@ -36,17 +37,18 @@ export function TextSetting({
 
 /** Two fields with a word between them, such as a start and an end. */
 export function Between({
-	word = "to",
+	word,
 	children: [from, to],
 }: {
 	word?: string;
 	children: [ReactNode, ReactNode];
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
 			{from}
 			<span className="flex h-11 items-center text-body text-ink-2 @min-[900px]/app:h-9">
-				{word}
+				{word ?? labels.to}
 			</span>
 			{to}
 		</div>
@@ -128,6 +130,7 @@ export function SelectSettingMulti({
 	/** The new words show while a promise that it returns is open, and goes back if it fails. */
 	onChange: (values: string[]) => unknown;
 }) {
+	const { labels } = use(UiLocale);
 	const [now, hold] = useHeld(values);
 	return (
 		<Setting label={label} hint={hint}>
@@ -141,7 +144,7 @@ export function SelectSettingMulti({
 				}
 				chosen={now}
 				value={now.join(", ") || undefined}
-				empty="None"
+				empty={labels.none}
 				onPick={(one) => {
 					const next = turned(options, now, one);
 					hold(next, () => onChange(next));
@@ -228,6 +231,7 @@ function ListEditor({
 	pending,
 	save,
 }: ListField & ReturnType<typeof useTextList>) {
+	const { labels } = use(UiLocale);
 	const form = useRef<HTMLFormElement>(null);
 	const [text, setText] = useState("");
 	const focus = () =>
@@ -239,7 +243,7 @@ function ListEditor({
 					<Off when={pending}>
 						<ButtonIcon
 							icon="X"
-							label={`Remove ${value}`}
+							label={labels.remove(value)}
 							onAct={() => {
 								focus();
 								save(values.filter((one) => one !== value));
@@ -269,7 +273,7 @@ function ListEditor({
 				/>
 				<span className="contents @min-[900px]/app:[&_button]:h-9!">
 					<Off when={pending || text === ""}>
-						<Button narrow submits label="Add" onAct={() => {}} />
+						<Button narrow submits label={labels.add} onAct={() => {}} />
 					</Off>
 				</span>
 			</form>
@@ -397,7 +401,7 @@ export function EditRow({
 /** The controls of a card that are saved together. */
 export function EditForm({
 	note,
-	no = "Cancel",
+	no: givenNo,
 	off,
 	onNo,
 	onSave,
@@ -413,7 +417,9 @@ export function EditForm({
 	onSave: () => unknown;
 	children: ReactNode;
 }) {
-	const saver = useOneAct("toast", { label: "Save", onAct: onSave });
+	const { labels } = use(UiLocale);
+	const no = givenNo ?? labels.cancel;
+	const saver = useOneAct("toast", { label: labels.save, onAct: onSave });
 	const waits = saver.pending !== undefined;
 	return (
 		<form
@@ -429,7 +435,7 @@ export function EditForm({
 					<Actions>
 						<Button label={no} onAct={onNo} />
 						<Off when={off === true || waits}>
-							<Button submits primary label="Save" onAct={() => {}} />
+							<Button submits primary label={labels.save} onAct={() => {}} />
 						</Off>
 					</Actions>
 				</CardPart>
@@ -495,6 +501,7 @@ export function TextRow({
 	long,
 	...edit
 }: TextEdit & { icon: Leading; title: string }) {
+	const { labels } = use(UiLocale);
 	return (
 		<EditRow
 			icon={icon}
@@ -507,7 +514,7 @@ export function TextRow({
 					<span
 						className={`max-w-50 truncate ${edit.mono && value ? "font-mono [word-spacing:0]" : ""}`}
 					>
-						{value || "None"}
+						{value || labels.none}
 					</span>
 				)
 			}
@@ -547,6 +554,7 @@ export function ListRow({
 		/** What stands under the texts. */
 		children?: ReactNode;
 	}) {
+	const { labels } = use(UiLocale);
 	const list = useTextList({ values, onChange });
 	const now = list.values;
 	return (
@@ -562,7 +570,7 @@ export function ListRow({
 					<CardNote>{note}</CardNote>
 					<ListEditor
 						mono
-						label={`Add to ${title}`}
+						label={labels.addTo(title)}
 						placeholder={placeholder}
 						{...list}
 					/>

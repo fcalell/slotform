@@ -2,7 +2,8 @@ import { trackTime } from "@slotform/ui-core/clock";
 import type { Peaks } from "@slotform/ui-core/descriptors";
 import { columns, seekKey } from "@slotform/ui-core/waveform";
 import { fractionOf } from "@ui-sdk/core/number";
-import { useMemo } from "react";
+import { use, useMemo } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
 
@@ -80,11 +81,12 @@ export function Recording({
 	/** Hears `true` to play and `false` to pause. */
 	onPlay: (plays: boolean) => unknown;
 }) {
+	const { labels } = use(UiLocale);
 	const { at, length, low } = sound;
 	const button = (
 		<Press
 			act={{
-				label: plays ? "Pause" : "Play",
+				label: plays ? labels.pause : labels.play,
 				onAct: () => onPlay(!plays),
 			}}
 			named
@@ -96,7 +98,7 @@ export function Recording({
 	const wave = <Wave label={title} {...sound} />;
 	const time = (
 		<span className="shrink-0 text-ink-2 text-small tabular-nums">
-			{trackTime(at)} of {trackTime(length)}
+			{labels.playback(trackTime(at), trackTime(length))}
 		</span>
 	);
 	return low ? (

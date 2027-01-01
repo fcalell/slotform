@@ -113,6 +113,7 @@
 		"./components/week": "./src/ui/components/week/index.tsx",
 		"./components/writer": "./src/ui/components/writer/index.tsx",
 		"./lib/act": "./src/ui/lib/act.ts",
+		"./lib/locale": "./src/ui/lib/locale.ts",
 		"./lib/look": "./src/ui/lib/look.ts",
 		"./lib/moment": "./src/ui/lib/moment.ts",
 		"./lib/navigate": "./src/ui/lib/navigate.ts",

@@ -6,8 +6,9 @@ import {
 	createCollapsibleController,
 } from "@ui-sdk/react/collapsible";
 import { Radio, RadioGroup as Radios } from "@ui-sdk/react/radio";
-import { type ReactNode, type Ref, useId, useState } from "react";
+import { type ReactNode, type Ref, use, useId, useState } from "react";
 import { useHeld } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { ActionsInline } from "../button/index.tsx";
 import { Icon, type Leading, leadingOf } from "../icon/index.tsx";
@@ -433,6 +434,7 @@ export function Choice({
 
 /** The box of a check, without a control around it. */
 export function Tick({ on, some }: { on: boolean; some?: boolean }) {
+	const { labels } = use(UiLocale);
 	return (
 		<span
 			aria-hidden
@@ -448,7 +450,7 @@ export function Tick({ on, some }: { on: boolean; some?: boolean }) {
 					strokeLinejoin="round"
 					className="size-3.5"
 				>
-					<title>{some ? "Some" : "Chosen"}</title>
+					<title>{some ? labels.some : labels.chosen}</title>
 					<path d={some ? "M5 12h14" : "M20 6 9 17l-5-5"} />
 				</svg>
 			)}

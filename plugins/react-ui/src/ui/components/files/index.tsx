@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { use } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Follow } from "../../lib/navigate.ts";
 import { ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -36,10 +38,12 @@ export function FileLine({
 	file: FileItem;
 	onRemove?: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	const { name, fact, src, at, wrong, onRetry } = file;
 	const retry = wrong && onRetry;
 	const detail =
-		wrong ?? (at === undefined ? fact : `${Math.round(at * 100)}% of ${fact}`);
+		wrong ??
+		(at === undefined ? fact : labels.upload(Math.round(at * 100), fact));
 	return (
 		<div className="flex min-h-11 flex-wrap items-center gap-x-3 px-3 text-body">
 			<span className="relative top-px flex h-6 w-4.5 shrink-0 items-center justify-center text-ink-2">
@@ -65,13 +69,13 @@ export function FileLine({
 				<span className="ml-auto -mr-3 flex items-center gap-3">
 					{retry && (
 						<span className="mr-3">
-							<ButtonText label="Try again" onAct={retry} />
+							<ButtonText label={labels.tryAgain} onAct={retry} />
 						</span>
 					)}
 					{onRemove && (
 						<ButtonIcon
 							icon="X"
-							label={`Remove ${name}`}
+							label={labels.remove(name)}
 							place="line"
 							onAct={onRemove}
 						/>
@@ -122,7 +126,8 @@ function Around({
 	className: string;
 	children: ReactNode;
 }) {
-	const label = named ? `Open ${name}` : undefined;
+	const { labels } = use(UiLocale);
+	const label = named ? labels.openItem(name) : undefined;
 	if (href !== undefined)
 		return (
 			<Follow>

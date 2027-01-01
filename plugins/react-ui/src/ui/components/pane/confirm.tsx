@@ -1,6 +1,7 @@
 import { isComposing } from "@ui-sdk/core";
-import { Children, type ReactNode } from "react";
+import { Children, type ReactNode, use } from "react";
 import type { Act } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Actions, Button } from "../button/index.tsx";
 
 function focusQuestion(box: HTMLFieldSetElement | null) {
@@ -29,6 +30,7 @@ export function Confirm({
 	children?: ReactNode;
 	onKeep: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	const heads = Children.toArray(children).length > 0;
 	return (
 		<fieldset
@@ -49,7 +51,7 @@ export function Confirm({
 			{heads && <p className="text-pretty text-body text-ink">{text}</p>}
 			{children}
 			<Actions question={heads ? undefined : text}>
-				<Button size="large" label="Cancel" onAct={onKeep} />
+				<Button size="large" label={labels.cancel} onAct={onKeep} />
 				<Button size="large" {...act} primary />
 			</Actions>
 		</fieldset>

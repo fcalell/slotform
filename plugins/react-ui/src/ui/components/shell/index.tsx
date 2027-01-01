@@ -14,6 +14,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Follow, useRoute } from "../../lib/navigate.ts";
 import { InPanes } from "../../lib/panes.ts";
 import { PortalContainer } from "../../lib/portal.ts";
@@ -61,6 +62,7 @@ export interface GateProps {
 
 /** What stands before an app: one pane in the middle of the window, or the whole of a small one. */
 export function Gate({ steps, children }: GateProps) {
+	const { labels } = use(UiLocale);
 	return (
 		<Stage>
 			<div className="flex h-full items-center justify-center bg-ground @min-[900px]/app:p-6">
@@ -68,7 +70,7 @@ export function Gate({ steps, children }: GateProps) {
 					{steps && (
 						<div
 							role="img"
-							aria-label={`Step ${steps.at + 1} of ${steps.of}`}
+							aria-label={labels.step(steps.at + 1, steps.of)}
 							className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 flex h-15 items-center gap-1.5 px-(--page-gutter)"
 						>
 							{Array.from({ length: steps.of }, (_, step) => (
@@ -129,12 +131,13 @@ const CURRENT = "bg-page text-ink";
 const HOVERED = "hover:bg-page/60 hover:text-ink";
 
 function Waiting({ count }: { count: number }) {
+	const { labels } = use(UiLocale);
 	if (count === 0) return null;
 	return (
 		<span className="flex items-center gap-1.5 font-semibold text-ink text-small tabular-nums">
 			<Stone />
 			{count}
-			<span className="sr-only">waiting for you</span>
+			<span className="sr-only">{labels.waitingForYou}</span>
 		</span>
 	);
 }
@@ -242,12 +245,13 @@ function Navigation({
 	at,
 	dock,
 }: Omit<ShellProps, "children">) {
+	const { labels } = use(UiLocale);
 	const lines = (all: readonly Place[]) =>
 		all.map((place) => (
 			<PlaceLine key={place.key} place={place} current={place.key === at} />
 		));
 	return (
-		<nav aria-label="Places" className="flex h-full flex-col p-3">
+		<nav aria-label={labels.places} className="flex h-full flex-col p-3">
 			<div className="flex h-11 items-center px-3 text-ink *:h-6 @min-[900px]/app:h-9">
 				{brand}
 			</div>
@@ -269,6 +273,7 @@ function Drawer({
 	onClose,
 	...navigation
 }: Omit<ShellProps, "children"> & { onClose: () => void }) {
+	const { labels } = use(UiLocale);
 	const container = use(PortalContainer);
 	return (
 		<Dialog
@@ -280,12 +285,12 @@ function Drawer({
 		>
 			<DialogBackdrop className="fixed inset-0 z-20 bg-black/40 @min-[900px]/app:hidden" />
 			<DialogContent
-				aria-label="Menu"
+				aria-label={labels.menu}
 				className="enter fixed inset-y-0 left-0 z-20 w-72 rounded-r-3xl bg-ground shadow-2xl outline-none @min-[900px]/app:hidden"
 			>
 				<Navigation {...navigation} />
 				<span className="absolute top-3 right-3">
-					<ButtonIcon icon="X" label="Close" onAct={onClose} />
+					<ButtonIcon icon="X" label={labels.close} onAct={onClose} />
 				</span>
 			</DialogContent>
 		</Dialog>

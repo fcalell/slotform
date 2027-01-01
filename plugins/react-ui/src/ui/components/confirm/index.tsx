@@ -1,3 +1,5 @@
+import { use } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { Working } from "../progress/index.tsx";
@@ -7,8 +9,8 @@ import { ControlRow, Row } from "../row/index.tsx";
 export function Prove({
 	state,
 	by = "here",
-	line = "With the fingerprint or the password of this device.",
-	kept = "Nothing was changed.",
+	line: givenLine,
+	kept: givenKept,
 	onAgain,
 }: {
 	state: "asking" | "failed";
@@ -20,22 +22,25 @@ export function Prove({
 	kept?: string;
 	onAgain: () => unknown;
 }) {
+	const { labels } = use(UiLocale);
+	const line = givenLine ?? labels.proveIdentity;
+	const kept = givenKept ?? labels.unchanged;
 	if (state === "failed")
 		return (
 			<ControlRow
 				icon={<Icon name="TriangleAlert" tone="failed" />}
-				title="Not confirmed"
+				title={labels.notConfirmed}
 				line={kept}
 			>
-				<ButtonText label="Try again" onAct={onAgain} />
+				<ButtonText label={labels.tryAgain} onAct={onAgain} />
 			</ControlRow>
 		);
 	return by === "phone" ? (
-		<Row icon={<Working />} title="Confirm on your phone" line={line} />
+		<Row icon={<Working />} title={labels.confirmOnPhone} line={line} />
 	) : (
 		<Row
 			icon={<Icon name="Fingerprint" tone="live" />}
-			title="Confirm that it is you"
+			title={labels.confirmIdentity}
 			line={line}
 		/>
 	);

@@ -1,5 +1,7 @@
 import { maxOnGrid, stepValue } from "@ui-sdk/core/number";
+import { use } from "react";
 import { useHeld } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { EndButton } from "../button/end.tsx";
 
 /** A number with a button on each side that changes it by one step. */
@@ -26,6 +28,7 @@ export function Stepper({
 	large?: boolean;
 	onChange: (value: number) => unknown;
 }) {
+	const { labels } = use(UiLocale);
 	const [now, hold] = useHeld(value);
 	const range = { min, max, step };
 	const look = large
@@ -42,7 +45,7 @@ export function Stepper({
 		>
 			<EndButton
 				icon="Minus"
-				label={`Lower ${label}`}
+				label={labels.lower(label)}
 				ended={now <= min}
 				onPress={() => move(-1)}
 				className={look}
@@ -55,7 +58,7 @@ export function Stepper({
 			</output>
 			<EndButton
 				icon="Plus"
-				label={`Raise ${label}`}
+				label={labels.raise(label)}
 				ended={now >= maxOnGrid(range)}
 				onPress={() => move(1)}
 				className={look}
@@ -66,7 +69,7 @@ export function Stepper({
 
 /** How far the person is in a task of a few pages. */
 export function StepCount({
-	what = "Step",
+	what,
 	at,
 	of,
 }: {
@@ -75,6 +78,7 @@ export function StepCount({
 	at: number;
 	of: number;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<div className="grid gap-2">
 			<div aria-hidden className="flex gap-1.5">
@@ -85,9 +89,7 @@ export function StepCount({
 					/>
 				))}
 			</div>
-			<p className="text-ink-2 text-small">
-				{what} {at} of {of}
-			</p>
+			<p className="text-ink-2 text-small">{labels.step(at, of, what)}</p>
 		</div>
 	);
 }

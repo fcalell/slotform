@@ -1,4 +1,5 @@
 import { createContext, use } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 
 const BOX =
 	"inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-md bg-surface text-ink-2 text-small tabular-nums";
@@ -16,10 +17,11 @@ export function Cite({
 	number: number;
 	onOpen: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<button
 			type="button"
-			aria-label={`Source ${number}`}
+			aria-label={labels.source(number)}
 			onClick={onOpen}
 			className={`${BOX} relative -top-px ml-1 px-1 transition-colors after:absolute after:-inset-x-1 after:-inset-y-2.5 hover:bg-pressed hover:text-ink`}
 		>

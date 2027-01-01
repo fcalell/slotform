@@ -1,6 +1,7 @@
 import type { IconName } from "@slotform/ui-core/descriptors";
-import { type ReactNode, type Ref, useId, useState } from "react";
+import { type ReactNode, type Ref, use, useId, useState } from "react";
 import { useHeld, useHeldSet } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Drop, Opener, type Opens } from "../../lib/opener.tsx";
 import { Choices, OptionList, ranked } from "../../lib/options.tsx";
 import { Rove } from "../../lib/rove.ts";
@@ -68,7 +69,7 @@ function Panel({
 	chosen,
 	pending,
 	many,
-	find = "Search",
+	find: givenFind,
 	free,
 	make,
 	none,
@@ -81,6 +82,8 @@ function Panel({
 	pending?: ReadonlySet<string>;
 	onClose: () => void;
 }) {
+	const { labels } = use(UiLocale);
+	const find = givenFind ?? labels.search;
 	const [text, setText] = useState("");
 	const searchId = useId();
 	const search = (next: string) => {
@@ -114,8 +117,8 @@ function Panel({
 	const searches = onFree !== undefined || onFind !== undefined || count > FEW;
 	const empty =
 		said && (!onFind || none === undefined)
-			? `No results for “${said}”.`
-			: (none ?? "Nothing here yet.");
+			? labels.noResults(said)
+			: (none ?? labels.nothingHere);
 	return (
 		<Choices.Root
 			rows={rows}
@@ -411,7 +414,7 @@ function ChoicesRow({
 	note,
 	options,
 	values,
-	none = "None",
+	none: givenNone,
 	onPick,
 	pending,
 	...row
@@ -419,6 +422,8 @@ function ChoicesRow({
 	onPick: Picking["onPick"];
 	pending?: ReadonlySet<string>;
 }) {
+	const { labels } = use(UiLocale);
+	const none = givenNone ?? labels.none;
 	const all = options.map(optionOf);
 	const said = all.filter(({ id }) => values.includes(id));
 	return (

@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import { type Act, useHeld } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { Button, ButtonIcon, ButtonText } from "../button/index.tsx";
 import { Press } from "../button/press.tsx";
 import { Icon } from "../icon/index.tsx";
@@ -158,21 +159,24 @@ function Exit({
 }
 
 function WayBack({ onBack, to, closes = false }: Back) {
+	const { labels } = use(UiLocale);
 	if (!to)
 		return (
 			<>
 				<Exit
 					icon="ArrowLeft"
-					label="Back"
+					label={labels.back}
 					when={closes ? "single" : "always"}
 					onAct={onBack}
 				/>
-				{closes && <Exit icon="X" label="Close" when="beside" onAct={onBack} />}
+				{closes && (
+					<Exit icon="X" label={labels.close} when="beside" onAct={onBack} />
+				)}
 			</>
 		);
 	return (
 		<Press
-			act={{ label: `Back to ${to}`, onAct: onBack }}
+			act={{ label: labels.backTo(to), onAct: onBack }}
 			named
 			className="-mx-3 flex h-11 min-w-0 items-center gap-2 rounded-xl px-3 font-semibold transition-colors hover:bg-surface hover:text-ink @min-[900px]/app:-mx-2.25 @min-[900px]/app:h-9 @min-[900px]/app:px-2.25"
 		>
@@ -189,6 +193,7 @@ function Naming({
 	title: string;
 	onRename: (title: string) => unknown;
 }) {
+	const { labels } = use(UiLocale);
 	const [now, hold] = useHeld(title);
 	const [text, setText] = useState<string>();
 	const left = useRef(false);
@@ -196,8 +201,8 @@ function Naming({
 		<h1>
 			<textarea
 				rows={1}
-				aria-label="Name"
-				title="Rename"
+				aria-label={labels.name}
+				title={labels.rename}
 				value={text ?? now}
 				spellCheck={false}
 				onChange={(event) => setText(event.target.value.replace(/\n/g, ""))}
@@ -252,6 +257,7 @@ function Head({
 	tools,
 	wide,
 }: Omit<PaneProps, "children">) {
+	const { labels } = use(UiLocale);
 	const openMenu = use(PlacesMenu);
 	const ask = use(PaneAsk);
 	const mark = use(PaneMark);
@@ -269,7 +275,12 @@ function Head({
 			<div className={`relative z-1 ${wide ? "w-full" : COLUMN}`}>
 				<div className="relative flex h-15 items-center gap-3 text-ink-2 text-small">
 					{place && openMenu && (
-						<Exit icon="Menu" label="Places" when="drawer" onAct={openMenu} />
+						<Exit
+							icon="Menu"
+							label={labels.places}
+							when="drawer"
+							onAct={openMenu}
+						/>
 					)}
 					{back && <WayBack {...back} />}
 					{runs && !(place && runs.current) && (
@@ -284,7 +295,7 @@ function Head({
 					<div className="min-w-0 flex-1" />
 					{editing ? (
 						<>
-							<ButtonText label="Cancel" onAct={editing.onCancel} />
+							<ButtonText label={labels.cancel} onAct={editing.onCancel} />
 							<Button size="row" narrow {...editing.act} primary />
 						</>
 					) : (
@@ -296,7 +307,9 @@ function Head({
 								</span>
 							)}
 							{action}
-							{more.length > 0 && <Menu label="More" items={more} edge />}
+							{more.length > 0 && (
+								<Menu label={labels.more} items={more} edge />
+							)}
 						</>
 					)}
 				</div>

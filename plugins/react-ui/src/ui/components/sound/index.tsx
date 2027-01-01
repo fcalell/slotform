@@ -1,3 +1,5 @@
+import { use } from "react";
+import { UiLocale, uiLabels } from "../../lib/locale.ts";
 /** What happens in a talk: the person is awaited or heard, or the other side thinks, speaks, or works on something while it listens. */
 export type TalkState =
 	| "starting"
@@ -8,15 +10,8 @@ export type TalkState =
 	| "working"
 	| "muted";
 
-export const TALK_WORDS: Record<TalkState, string> = {
-	starting: "Starting",
-	listening: "Listening",
-	hearing: "Listening",
-	thinking: "Thinking",
-	speaking: "Talking",
-	working: "Working",
-	muted: "Muted",
-};
+/** English talk state labels for callers not using a UI locale. */
+export const TALK_WORDS: Record<TalkState, string> = uiLabels.en.talkState;
 
 const BARS = [0.45, 0.9, 0.6, 1, 0.5];
 
@@ -27,11 +22,12 @@ const COLORS: Partial<Record<TalkState, string>> = {
 
 /** Five bars that move while somebody speaks, and rest as dots while nobody does. */
 export function Sound({ state }: { state: TalkState }) {
+	const { labels } = use(UiLocale);
 	const moves = state === "hearing" || state === "speaking";
 	return (
 		<span
 			role="status"
-			aria-label={TALK_WORDS[state]}
+			aria-label={labels.talkState[state]}
 			className="flex h-11 shrink-0 items-center justify-center gap-0.75 px-2"
 		>
 			{BARS.map((height, index) => (

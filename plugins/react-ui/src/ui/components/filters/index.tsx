@@ -1,5 +1,6 @@
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
-import { useState } from "react";
+import { use, useState } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Parent, usePanel } from "../../lib/portal.ts";
 import { Actions, Button } from "../button/index.tsx";
 import { iconButton } from "../button/press.tsx";
@@ -28,6 +29,7 @@ export function Filters({
 	found: string;
 	onClear: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	const [bar, setBar] = useState<HTMLElement | null>(null);
 	const open = bar !== null;
 	const { trigger, ref, container, panel } = usePanel();
@@ -35,7 +37,7 @@ export function Filters({
 		const row = trigger.current?.parentElement?.offsetParent;
 		setBar(next && row instanceof HTMLElement ? row : null);
 	};
-	const label = used > 0 ? `Filters, ${used} in use` : "Filters";
+	const label = used > 0 ? labels.filtersUsed(used) : labels.filters;
 	return (
 		<Popover open={open} onOpenChange={setOpen} container={container}>
 			<span className="relative inline-flex">
@@ -54,7 +56,7 @@ export function Filters({
 				anchor={bar}
 				align="end"
 				sideOffset={0}
-				aria-label="Filters"
+				aria-label={labels.filters}
 				className="enter z-20 grid max-h-(--available-height) w-(--anchor-width) max-w-104 gap-4 overflow-y-auto rounded-2xl bg-page p-4 shadow-(--overlay)"
 			>
 				<Parent value={panel}>
@@ -67,8 +69,8 @@ export function Filters({
 					</Form>
 					<Actions>
 						<Button
-							label="Clear"
-							blocked={used === 0 ? "No filter is in use." : undefined}
+							label={labels.clear}
+							blocked={used === 0 ? labels.noFilters : undefined}
 							onAct={onClear}
 						/>
 						<Button label={found} primary onAct={() => setOpen(false)} />

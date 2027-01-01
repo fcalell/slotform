@@ -1,5 +1,6 @@
 import { isComposing } from "@ui-sdk/core";
-import { type ReactNode, useCallback } from "react";
+import { type ReactNode, use, useCallback } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { ButtonIcon } from "../button/index.tsx";
 import { type Leading, leadingOf } from "../icon/index.tsx";
 import { useLinkQuestion } from "../pane/link-question.tsx";
@@ -36,6 +37,7 @@ export function TalkPanel({
 	composer,
 	children,
 }: TalkPanelProps) {
+	const { labels } = use(UiLocale);
 	const link = useLinkQuestion();
 	const list = useCallback(
 		(box: HTMLDivElement | null) => {
@@ -45,7 +47,7 @@ export function TalkPanel({
 	);
 	return (
 		<section
-			aria-label={`Conversation with ${who}`}
+			aria-label={labels.conversationWith(who)}
 			onKeyDown={(event) => {
 				if (
 					event.key !== "Escape" ||
@@ -66,18 +68,18 @@ export function TalkPanel({
 				</span>
 				<h2 className="min-w-0 flex-1 truncate text-ink-2">
 					<span className="font-semibold text-ink">{who}</span>
-					{role && ` in ${role}`}
+					{role && labels.inRole(role)}
 				</h2>
 				<span className="inset flex">
 					{menu}
 					{children && (
 						<ButtonIcon
 							icon={whole ? "Minimize2" : "Maximize2"}
-							label={whole ? "Make it smaller" : "Fill the pane"}
+							label={whole ? labels.shrink : labels.expand}
 							onAct={() => onWhole(!whole)}
 						/>
 					)}
-					<ButtonIcon icon="X" label="Close" onAct={onClose} />
+					<ButtonIcon icon="X" label={labels.close} onAct={onClose} />
 				</span>
 			</div>
 			{children && (

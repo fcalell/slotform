@@ -3,25 +3,31 @@ const DAY_MS = 86_400_000;
 const startOf = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 const keyOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-const format = (options: Intl.DateTimeFormatOptions) => {
-	const made = new Intl.DateTimeFormat("en-GB", {
-		timeZone: "UTC",
-		...options,
-	});
-	return (day: string) => made.format(startOf(day));
-};
-
-export const numberOf = (day: string): number => Number(day.slice(8));
-export const monthOf = format({ month: "long", year: "numeric" });
-const weekdayOf = format({ weekday: "long" });
-const dateWords = format({ day: "numeric", month: "long" });
-export const longDay = (day: string): string =>
-	`${weekdayOf(day)} ${dateWords(day)}`;
-
-export const fullDay = (day: string, today: string): string =>
-	day.slice(0, 4) === today.slice(0, 4)
-		? longDay(day)
-		: `${longDay(day)} ${day.slice(0, 4)}`;
+export function calendarWords(locale: string) {
+	const format = (options: Intl.DateTimeFormatOptions) => {
+		const words = new Intl.DateTimeFormat(locale, {
+			timeZone: "UTC",
+			calendar: "gregory",
+			...options,
+		});
+		return (day: string) => words.format(startOf(day));
+	};
+	const date = {
+		weekday: "long",
+		day: "numeric",
+		month: "long",
+	} satisfies Intl.DateTimeFormatOptions;
+	const longDay = format(date);
+	const withYear = format({ ...date, year: "numeric" });
+	return {
+		longDay,
+		weekday: format({ weekday: "short" }),
+		numberOf: format({ day: "numeric" }),
+		monthOf: format({ month: "long", year: "numeric" }),
+		fullDay: (day: string, today: string) =>
+			day.slice(0, 4) === today.slice(0, 4) ? longDay(day) : withYear(day),
+	};
+}
 
 export const dayAfter = (day: string, by: number): string =>
 	keyOf(startOf(day) + by * DAY_MS);

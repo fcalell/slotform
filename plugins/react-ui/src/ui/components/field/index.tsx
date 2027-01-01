@@ -15,12 +15,14 @@ import {
 import {
 	type ChangeEvent,
 	type KeyboardEvent,
+	use,
 	useId,
 	useRef,
 	useState,
 } from "react";
 import { useHeld } from "../../lib/act.ts";
 import { takeFiles } from "../../lib/drop.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import { iconButton } from "../button/press.tsx";
 import { ActBox } from "../copy/index.tsx";
 import { type FileItem, FileLine } from "../files/index.tsx";
@@ -169,6 +171,7 @@ export function Password({
 	value: string;
 	onChange: (value: string) => void;
 }) {
+	const { labels } = use(UiLocale);
 	const setting = useSetting();
 	return (
 		<PasswordInput
@@ -177,11 +180,11 @@ export function Password({
 			className="relative block"
 		>
 			{({ visible }) => {
-				const label = visible ? "Hide the password" : "Show the password";
+				const label = visible ? labels.hidePassword : labels.showPassword;
 				return (
 					<>
 						<PasswordInputControl
-							aria-label={setting.label ? undefined : "Password"}
+							aria-label={setting.label ? undefined : labels.password}
 							className={`${CONTROL} pr-11! ${setting.wrong ? "outline-2! outline-failed!" : ""}`}
 						/>
 						<span className="absolute top-0 right-0">
@@ -249,6 +252,7 @@ export function FileField({
 	onFile: (file: PickedFile) => void;
 	onRemove: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	const setting = useSetting();
 	if (file)
 		return (
@@ -274,7 +278,7 @@ export function FileField({
 							<Icon name="Upload" size="large" />
 						</span>
 						<span className="font-semibold text-ink">
-							{over ? "Drop it here" : "Choose a file, or drop it here"}
+							{over ? labels.dropItHere : labels.chooseOrDrop}
 						</span>
 						<span className="text-ink-2 text-small">{limit}</span>
 					</FileInputTrigger>
@@ -296,6 +300,7 @@ export function FileBox({
 	/** The name of the new file shows while a promise that it returns is open, and goes back if it fails. */
 	onFile: (file: PickedFile) => unknown;
 }) {
+	const { labels } = use(UiLocale);
 	const [now, hold] = useHeld(name);
 	const [chooser] = useState(createFileInputController);
 	return (
@@ -310,14 +315,14 @@ export function FileBox({
 			<ActBox
 				act={{
 					icon: "FileUp",
-					label: now ? "Replace" : "Choose file",
+					label: now ? labels.replace : labels.chooseFile,
 					onAct: () => {
 						chooser.open();
 					},
 				}}
 			>
 				<span className={`block truncate ${now ? "" : "text-ink-3"}`}>
-					{now ?? "No file yet"}
+					{now ?? labels.noFile}
 				</span>
 			</ActBox>
 		</FileInput>
@@ -332,6 +337,7 @@ export function Label({
 	text: string;
 	onRemove?: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<span
 			className={`inline-flex h-9 max-w-full items-center rounded-lg bg-surface text-ink text-small @min-[900px]/app:h-7 ${onRemove ? "pl-2.5" : "px-2.5"}`}
@@ -340,7 +346,7 @@ export function Label({
 			{onRemove && (
 				<button
 					type="button"
-					aria-label={`Remove ${text}`}
+					aria-label={labels.remove(text)}
 					onClick={onRemove}
 					className="reach relative flex h-full w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 *:size-3.5! hover:bg-pressed hover:text-ink"
 				>

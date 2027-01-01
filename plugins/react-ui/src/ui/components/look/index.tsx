@@ -1,14 +1,10 @@
 import { Radio, RadioGroup } from "@ui-sdk/react/radio";
 import type { CSSProperties, ReactNode } from "react";
+import { use } from "react";
 import { useHeld } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import type { Mode } from "../../lib/look.ts";
 import { Icon } from "../icon/index.tsx";
-
-const MODES: readonly { value: Mode; label: string }[] = [
-	{ value: "system", label: "System" },
-	{ value: "light", label: "Light" },
-	{ value: "dark", label: "Dark" },
-];
 
 function Options<Value extends string | number>({
 	title,
@@ -97,12 +93,18 @@ export function ModeChoice({
 	/** The new mode shows while a promise that it returns is open, and goes back if it fails. */
 	onChange: (mode: Mode) => unknown;
 }) {
+	const { labels } = use(UiLocale);
+	const modes: readonly { value: Mode; label: string }[] = [
+		{ value: "system", label: labels.system },
+		{ value: "light", label: labels.light },
+		{ value: "dark", label: labels.dark },
+	];
 	return (
 		<Options
 			title={title}
 			columns="grid-cols-3"
 			caption="text-body"
-			options={MODES}
+			options={modes}
 			value={value}
 			onChange={onChange}
 		>

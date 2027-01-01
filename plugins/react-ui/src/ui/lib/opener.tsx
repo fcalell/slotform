@@ -1,9 +1,10 @@
 import { FieldControl, useFieldControl } from "@ui-sdk/react/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, use, useState } from "react";
 import { Icon, type Leading, leadingOf } from "../components/icon/index.tsx";
 import { Slot } from "../components/row/body.tsx";
 import { useSetting } from "../components/setting/index.tsx";
+import { UiLocale } from "./locale.ts";
 import { Parent, usePanel } from "./portal.ts";
 
 const CONTROL =
@@ -52,7 +53,7 @@ export function Opener({
 	icon,
 	value,
 	line,
-	empty = "Choose",
+	empty: givenEmpty,
 	wrong,
 	opens = "full",
 	children,
@@ -66,6 +67,8 @@ export function Opener({
 	opens?: Opens;
 	children: (close: () => void) => ReactNode;
 }) {
+	const { labels } = use(UiLocale);
+	const empty = givenEmpty ?? labels.choose;
 	const field = useFieldControl();
 	const setting = useSetting();
 	const name = label ?? setting.label;

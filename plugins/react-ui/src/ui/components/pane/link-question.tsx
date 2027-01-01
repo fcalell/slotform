@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Confirm } from "./confirm.tsx";
 
 /** What is asked before a link of a text opens. */
@@ -43,6 +44,7 @@ function OpenLink({
 	asked: Asked;
 	onClose: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	useEffect(() => {
 		link.scrollIntoView({ block: "nearest" });
 	}, [link]);
@@ -51,7 +53,7 @@ function OpenLink({
 		<Confirm
 			text={text}
 			act={{
-				label: "Open",
+				label: labels.open,
 				onAct: () => {
 					window.open(
 						href,

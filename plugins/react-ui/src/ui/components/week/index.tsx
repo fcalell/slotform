@@ -5,7 +5,8 @@ import {
 	type SpansDraft,
 } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
-import { type Ref, useMemo } from "react";
+import { type Ref, use, useMemo } from "react";
+import { type UiLabels, UiLocale } from "../../lib/locale.ts";
 import { Follow } from "../../lib/navigate.ts";
 
 const HOUR_PX = 52;
@@ -106,6 +107,7 @@ function landing({ event, start }: Timed) {
 }
 
 interface Schedule {
+	eventTime: UiLabels["eventTime"];
 	days: readonly WeekDay[];
 	spans: Timed[];
 	onMove: ((key: string, day: string, from: number) => void) | undefined;
@@ -113,7 +115,12 @@ interface Schedule {
 
 const schedule = definePrimitive({
 	name: "week-hours",
-	options: { days: "list", spans: "list", onMove: "callback" },
+	options: {
+		eventTime: "callback",
+		days: "list",
+		spans: "list",
+		onMove: "callback",
+	},
 	state: ({
 		spans,
 	}: Schedule): { spans: Timed[]; draft: SpansDraft<Timed> | null } => ({
@@ -128,11 +135,15 @@ const schedule = definePrimitive({
 			step: () => (context.store.get().draft?.id ? 1 : STEP),
 			max: () => ALL,
 			label: (span: Timed) => {
-				const day = context
-					.options()
-					.days.find(({ key }) => key === span.track);
+				const { days, eventTime } = context.options();
+				const day = days.find(({ key }) => key === span.track);
 				const from = landing(span);
-				return `${span.event.title}, ${day?.name ?? span.track}, ${clock(from)} to ${clock(from + span.end - span.start)}`;
+				return eventTime(
+					span.event.title,
+					day?.name ?? span.track,
+					clock(from),
+					clock(from + span.end - span.start),
+				);
 			},
 			set: (next, { id }) => {
 				const { days, spans, onMove } = context.options();
@@ -194,6 +205,7 @@ export function WeekHead({
 	events: readonly WeekEvent[];
 	ref?: Ref<HTMLDivElement>;
 }) {
+	const { labels } = use(UiLocale);
 	const columns = columnsOf(days);
 	const whole = events.filter(
 		(event) => event.whole && days.some(({ key }) => key === event.day),
@@ -214,7 +226,7 @@ export function WeekHead({
 			</div>
 			{whole.length > 0 && (
 				<div className="grid pb-1" style={columns}>
-					<span className="text-ink-3 text-xs leading-6">All day</span>
+					<span className="text-ink-3 text-xs leading-6">{labels.allDay}</span>
 					{days.map(({ key }) => (
 						<span key={key} className="grid content-start gap-0.5 px-0.5">
 							{whole
@@ -255,6 +267,7 @@ export function WeekHours({
 	/** An event was moved: its `key`, the `key` of its new day and its new start in minutes. */
 	onMove?: Schedule["onMove"];
 }) {
+	const { labels } = use(UiLocale);
 	const spans = useMemo(
 		() =>
 			events
@@ -272,6 +285,7 @@ export function WeekHours({
 		<Hours.Root
 			spans={spans}
 			days={days}
+			eventTime={labels.eventTime}
 			onMove={onMove}
 			className="grid"
 			style={columnsOf(days)}
@@ -302,7 +316,7 @@ export function WeekHours({
 							{onNew && (
 								<button
 									type="button"
-									aria-label={`New event on ${name}`}
+									aria-label={labels.newEvent(name)}
 									onClick={({ clientY, currentTarget, detail }) => {
 										const { top } = currentTarget.getBoundingClientRect();
 										const at = ((clientY - top) / HOUR_PX) * 60;

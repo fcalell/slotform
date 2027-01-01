@@ -12,6 +12,7 @@ import {
 } from "@ui-sdk/core";
 import { registerShortcut } from "@ui-sdk/core/shortcuts";
 import {
+	use,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -20,6 +21,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import type { Act } from "../../lib/act.ts";
+import { UiLocale } from "../../lib/locale.ts";
 import {
 	close,
 	type Entry,
@@ -48,6 +50,7 @@ function One({
 	paused: boolean;
 	recover: ReturnType<typeof createFocusRecovery<undefined>>;
 }) {
+	const { labels } = use(UiLocale);
 	const { data, leaving } = entry;
 	const { sentence, subject, act, tone = "done", stays } = data;
 	const { given } = useOffer<Act | LinkAct>(act);
@@ -144,7 +147,7 @@ function One({
 					<Press act={given} beforePress={leave} {...textButton(given)} />
 				</span>
 			)}
-			<ButtonIcon icon="X" label="Dismiss" onAct={leave} />
+			<ButtonIcon icon="X" label={labels.dismiss} onAct={leave} />
 		</li>
 	);
 }
@@ -159,6 +162,7 @@ function newest(box: HTMLUListElement) {
 
 /** What `toast()` says, one at a time and the others counted. One that failed comes first and stays until it is dismissed. */
 export function Notices() {
+	const { labels } = use(UiLocale);
 	const all = useSyncExternalStore(notices.subscribe, notices.get, notices.get);
 	const [open, setOpen] = useState(false);
 	const [blocked, setBlocked] = useState(false);
@@ -238,7 +242,7 @@ export function Notices() {
 	return (
 		<ul
 			ref={bind}
-			aria-label="Notifications"
+			aria-label={labels.notifications}
 			aria-keyshortcuts="F6"
 			onFocus={(event) => {
 				const from = event.relatedTarget;
@@ -256,7 +260,7 @@ export function Notices() {
 				>
 					<ButtonText
 						first
-						label={open ? "Show less" : `${more} more`}
+						label={open ? labels.showLess : labels.moreCount(more)}
 						onAct={() => setOpen(!open)}
 					/>
 				</li>

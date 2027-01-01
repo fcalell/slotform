@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { use, useRef } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { ButtonIcon } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 
@@ -12,6 +13,7 @@ export function Search({
 	value: string;
 	onChange: (value: string) => void;
 }) {
+	const { labels } = use(UiLocale);
 	const input = useRef<HTMLInputElement>(null);
 	return (
 		<label className="flex h-(--control-height) min-w-0 items-center gap-3 rounded-xl bg-surface pr-1 pl-3 focus-within:outline-2 focus-within:outline-ink-3 forced-colors:border">
@@ -31,7 +33,7 @@ export function Search({
 			{value && (
 				<ButtonIcon
 					icon="X"
-					label="Empty the search"
+					label={labels.clearSearch}
 					place="search"
 					onAct={() => {
 						onChange("");

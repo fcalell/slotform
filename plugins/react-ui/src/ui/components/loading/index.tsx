@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { use } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { ButtonText } from "../button/index.tsx";
 import { Icon } from "../icon/index.tsx";
 import { ControlRow, Group } from "../row/index.tsx";
@@ -13,10 +15,11 @@ function Blank({ className }: { className: string }) {
 
 /** What stands in place of a page while it loads. It shows after a moment, so a fast answer never flickers. */
 export function Loading({ children }: { children: ReactNode }) {
+	const { labels } = use(UiLocale);
 	return (
 		<div
 			role="status"
-			aria-label="Loading"
+			aria-label={labels.loading}
 			className="late loading-stack grid grid-cols-1"
 		>
 			{children}
@@ -65,10 +68,11 @@ export function LoadingText() {
 
 /** Grey messages, for a conversation that comes. */
 export function LoadingTalk() {
+	const { labels } = use(UiLocale);
 	return (
 		<div
 			role="status"
-			aria-label="Loading"
+			aria-label={labels.loading}
 			className="late grid grid-cols-1 gap-(--message-gap)"
 		>
 			{["w-1/2", "w-2/3"].map((width) => (
@@ -97,13 +101,14 @@ export function RowFailed({
 	line?: string;
 	onRetry: () => unknown;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<ControlRow
 			icon={<Icon name="TriangleAlert" tone="failed" />}
 			title={title}
 			line={line}
 		>
-			<ButtonText label="Try again" onAct={onRetry} />
+			<ButtonText label={labels.tryAgain} onAct={onRetry} />
 		</ControlRow>
 	);
 }

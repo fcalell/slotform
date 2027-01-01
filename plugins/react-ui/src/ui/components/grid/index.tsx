@@ -1,6 +1,7 @@
 import { isComposing, matchesShortcut } from "@ui-sdk/core";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, use, useRef } from "react";
+import { UiLocale } from "../../lib/locale.ts";
 import { Parent, usePanel } from "../../lib/portal.ts";
 import { EndButton } from "../button/end.tsx";
 import { ButtonIcon, ButtonText, StatusLine } from "../button/index.tsx";
@@ -38,20 +39,21 @@ function Cell<Item>({
 
 /** The columns that a `Grid` shows, behind one button. It stands after the search of a pane. */
 export function GridColumnPicker<Item>({ grid }: { grid: GridState<Item> }) {
+	const { labels } = use(UiLocale);
 	const { trigger, ref, container, panel } = usePanel();
 	return (
 		<Popover container={container}>
 			<PopoverTrigger
 				ref={trigger}
-				aria-label="Columns"
-				title="Columns"
+				aria-label={labels.columns}
+				title={labels.columns}
 				{...iconButton("Columns3")}
 			/>
 			<PopoverContent
 				ref={ref}
 				align="end"
 				sideOffset={4}
-				aria-label="Columns"
+				aria-label={labels.columns}
 				className="enter z-20 grid max-h-(--available-height) w-60 overflow-y-auto rounded-2xl bg-page px-4.5 py-1.5 shadow-(--overlay)"
 			>
 				<Parent value={panel}>
@@ -75,11 +77,12 @@ function SortPick<Item>({
 	grid: GridState<Item>;
 	usual: string;
 }) {
+	const { labels } = use(UiLocale);
 	return (
 		<div className="flex items-center gap-1">
 			<div className="min-w-0 flex-1">
 				<PickOne
-					label="Sort"
+					label={labels.sort}
 					options={[
 						usual,
 						...columns.filter(({ order }) => order).map(({ name }) => name),
@@ -94,7 +97,7 @@ function SortPick<Item>({
 			{sort && (
 				<ButtonIcon
 					icon={sort.down ? "ArrowDown" : "ArrowUp"}
-					label={sort.down ? "Highest first" : "Lowest first"}
+					label={sort.down ? labels.highestFirst : labels.lowestFirst}
 					onAct={() => sortBy({ ...sort, down: !sort.down })}
 				/>
 			)}
@@ -160,6 +163,7 @@ export function Grid<Item extends { id: string }>({
 	onChosen,
 	onOpen,
 }: GridProps<Item>) {
+	const { labels } = use(UiLocale);
 	const { label, sort, sortBy, shown, setPage } = grid;
 	const pressed = useRef<string>(undefined);
 	const [first, ...rest] = shown;
@@ -201,7 +205,7 @@ export function Grid<Item extends { id: string }>({
 						<tr className="text-ink-2">
 							<th className="w-10 ps-(--inset) text-left">
 								<Checkbox
-									label="Choose every row here"
+									label={labels.chooseRows}
 									on={every}
 									some={some}
 									disabled={waiting}
@@ -246,7 +250,7 @@ export function Grid<Item extends { id: string }>({
 								);
 							})}
 							<th className="w-12">
-								<span className="sr-only">Actions</span>
+								<span className="sr-only">{labels.actions}</span>
 							</th>
 						</tr>
 					</thead>
@@ -288,7 +292,7 @@ export function Grid<Item extends { id: string }>({
 										>
 											<td className="h-11 ps-(--inset) frame-rule">
 												<Checkbox
-													label={`Choose ${name}`}
+													label={labels.chooseItem(name)}
 													on={on}
 													onChange={(next, range) => one(item.id, next, range)}
 												/>
@@ -317,7 +321,7 @@ export function Grid<Item extends { id: string }>({
 											))}
 											<td className="pe-(--inset) text-right frame-rule">
 												<Menu
-													label={`Actions for ${name}`}
+													label={labels.actionsFor(name)}
 													items={actsOf(item)}
 												/>
 											</td>
@@ -343,7 +347,7 @@ export function Grid<Item extends { id: string }>({
 						>
 							<span className="flex h-6 items-center">
 								<Checkbox
-									label={`Choose ${name}`}
+									label={labels.chooseItem(name)}
 									on={on}
 									onChange={(next, range) => one(item.id, next, range)}
 								/>
@@ -385,12 +389,12 @@ export function Grid<Item extends { id: string }>({
 			</ul>
 			{total > size && !waiting && (
 				<div className="mt-2">
-					<StatusLine text={`${from + 1} to ${last} of ${total}`}>
+					<StatusLine text={labels.pageRange(from + 1, last, total)}>
 						<span className="flex">
 							{(
 								[
-									["ChevronLeft", "Previous page", page === 0, -1],
-									["ChevronRight", "Next page", last >= total, 1],
+									["ChevronLeft", labels.previousPage, page === 0, -1],
+									["ChevronRight", labels.nextPage, last >= total, 1],
 								] as const
 							).map(([icon, name, ended, by]) => (
 								<EndButton
@@ -422,12 +426,13 @@ export function ChosenLine({
 	onAll: () => void;
 	onNone: () => void;
 }) {
+	const { labels } = use(UiLocale);
 	return (
-		<StatusLine text={`${chosen} of ${total} chosen`}>
+		<StatusLine text={labels.selection(chosen, total)}>
 			{chosen < total && (
-				<ButtonText label={`Choose all ${total}`} onAct={onAll} />
+				<ButtonText label={labels.chooseAll(total)} onAct={onAll} />
 			)}
-			<ButtonText label="Clear" onAct={onNone} />
+			<ButtonText label={labels.clear} onAct={onNone} />
 		</StatusLine>
 	);
 }
