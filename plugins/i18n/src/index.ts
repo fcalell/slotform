@@ -25,10 +25,12 @@ const options = z
 	.object({
 		sourceLocale: locale.default("en"),
 		locales: z.array(locale).readonly().optional(),
+		adopting: z.boolean().default(false),
 	})
-	.transform(({ sourceLocale, locales = [sourceLocale] }) => ({
+	.transform(({ sourceLocale, locales = [sourceLocale], adopting }) => ({
 		sourceLocale,
 		locales: [...locales],
+		adopting,
 	}))
 	.refine(
 		({ sourceLocale, locales }) => locales.includes(sourceLocale),
@@ -47,11 +49,15 @@ function lingui(args: string[]) {
 	});
 }
 
+async function checkSynced() {
+	lingui(["check", "sync", ...EXTRACT_FLAGS, "--verbose"]);
+}
+
 async function checkCatalogs() {
+	await checkSynced();
+	lingui(["check", "missing", "--mode", "catalog", "--verbose"]);
 	const catalogs = await getCatalogs(getConfig({ configPath: CONFIG }));
 	checkDisplayText(new Set(catalogs.flatMap((catalog) => catalog.sourcePaths)));
-	lingui(["check", "sync", ...EXTRACT_FLAGS, "--verbose"]);
-	lingui(["check", "missing", "--mode", "catalog", "--verbose"]);
 }
 
 /** Extract Lingui messages and compile catalogs for each configured runtime. */
@@ -148,21 +154,23 @@ export const i18n = plugin("i18n", {
 				],
 			};
 			if (server) catalogs.push(backend);
+			const { sourceLocale, locales } = self.options;
 			const files = [
 				{
 					path: CONFIG,
-					content: `import { resolve } from "node:path";\nexport default { rootDir: resolve(import.meta.dirname, ".."), ...${JSON.stringify({ ...self.options, catalogs }, null, "\t")} };\n`,
+					content: `import { resolve } from "node:path";\nexport default { rootDir: resolve(import.meta.dirname, ".."), ...${JSON.stringify({ sourceLocale, locales, catalogs }, null, "\t")} };\n`,
 				},
 			];
 			if (!server) return files;
 			const config = makeConfig({
-				...self.options,
+				sourceLocale,
+				locales,
 				rootDir: ctx.cwd,
 				catalogs: [backend],
 			});
 			const [catalog] = await getCatalogs(config);
 			if (!catalog) throw new Error("Missing server catalog.");
-			for (const language of self.options.locales) {
+			for (const language of locales) {
 				const { messages } = await catalog.getTranslations(language, config);
 				const { source, errors } = createCompiledCatalog(language, messages, {
 					namespace: "ts",
@@ -180,7 +188,7 @@ export const i18n = plugin("i18n", {
 		cliSlots.buildSteps.contribute(() => ({
 			name: "translations",
 			phase: "pre",
-			run: checkCatalogs,
+			run: self.options.adopting ? checkSynced : checkCatalogs,
 		})),
 	],
 });

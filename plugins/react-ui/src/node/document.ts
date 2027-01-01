@@ -25,6 +25,8 @@ export interface SealedSource {
 	/** The folder that its imports start from. */
 	folder: string;
 	plugins?: Plugin[];
+	/** Rewrites a TypeScript file before it is bundled, such as the macro pass of a translated app. */
+	compile?: (code: string, path: string) => Promise<string>;
 }
 
 const drawnIcon: Plugin = {
@@ -46,7 +48,7 @@ const drawnIcon: Plugin = {
 	},
 };
 
-const glyphs: Plugin = {
+const glyphs = (compile: SealedSource["compile"]): Plugin => ({
 	name: "slotform:glyphs",
 	setup(build) {
 		build.onResolve({ filter: /^slotform:glyph\// }, ({ path }) => ({
@@ -61,14 +63,16 @@ const glyphs: Plugin = {
 				resolveDir: import.meta.dirname,
 			}),
 		);
-		build.onLoad({ filter: /\.tsx?$/, namespace: "file" }, ({ path }) => {
-			const contents = withGlyphs(readFileSync(path, "utf8"));
-			return contents === undefined
+		build.onLoad({ filter: /\.tsx?$/, namespace: "file" }, async ({ path }) => {
+			const source = readFileSync(path, "utf8");
+			const code = compile ? await compile(source, path) : source;
+			const contents = withGlyphs(code) ?? code;
+			return contents === source
 				? undefined
 				: { contents, loader: path.endsWith("x") ? "tsx" : "ts" };
 		});
 	},
-};
+});
 
 const MONO = ["code", "kbd", "pre", "samp"];
 
@@ -115,6 +119,7 @@ export async function sealedDocument({
 	contents,
 	folder,
 	plugins = [],
+	compile,
 }: SealedSource): Promise<SealedDocument> {
 	const { outputFiles, metafile } = await build({
 		stdin: { contents, resolveDir: folder, loader: "tsx" },
@@ -130,7 +135,7 @@ export async function sealedDocument({
 		target: TARGET,
 		conditions: ["sealed"],
 		define: { "process.env.NODE_ENV": '"production"' },
-		plugins: [drawnIcon, ...plugins, glyphs],
+		plugins: [drawnIcon, ...plugins, glyphs(compile)],
 	});
 	const script = outputFiles[0]?.text ?? "";
 	const adds = Object.values(metafile.outputs).flatMap(({ inputs }) =>

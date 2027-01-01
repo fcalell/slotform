@@ -21,6 +21,10 @@
 		".": {
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
+		},
+		"./node/macros": {
+			"types": "./dist/macros.d.ts",
+			"default": "./dist/macros.js"
 		}
 	},
 	"files": [
@@ -39,6 +43,7 @@
 	"dependencies": {
 		"@lingui/cli": "6.13.0",
 		"@lingui/conf": "6.13.0",
+		"@lingui/native-tools": "0.2.1",
 		"@slotform/cli": "workspace:^",
 		"oxc-parser": "0.159.0"
 	},
