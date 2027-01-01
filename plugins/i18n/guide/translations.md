@@ -5,9 +5,15 @@ Use canonical language tags in `i18n({ sourceLocale: "en", locales: ["en", "it"]
 ## Edit and build
 
 - Run `pnpm exec slotform i18n extract` after changing source messages or locales. Review the diff: extraction removes obsolete messages and refreshes the source language from code. Review translations when the wording of an explicit ID changes. Translate and commit the PO catalogs, not the generated files in `.slotform/`.
-- Run `pnpm exec slotform i18n check` to find missing or stale translations. A production build runs the same checks. Development can use source text while translations are incomplete.
+- Run `pnpm exec slotform i18n check` to find untranslated display text and missing or stale translations. A production build runs the same checks. Development can use source text while translations are incomplete.
 - Each project owns its catalogs. The browser reads `src/locales/{locale}/messages.po` from messages in `src/app/` and `src/shared/`. The server reads `src/server/locales/{locale}/messages.po` from `src/server/`, `src/worker/` and `src/shared/`. Keep server-only messages out of shared modules. Never extract user data, instructions or secrets.
 - In a project with a separate worker TypeScript project, include `.slotform/locales` in `tsconfig.worker.json` before importing server catalogs.
+
+## Hardcoded text
+
+The check reads JavaScript and TypeScript in the catalog source directories. It reports the file, line and column of literal text in JSX children, display props such as labels, placeholders, tooltips and accessible names, and common dialogs and notifications such as `alert`, `toast` and `notify`. It also checks label fields in app option objects. Mark the complete message at its source, including brand names that translators may leave unchanged.
+
+The check follows inline alternatives, concatenation and template literals. It does not trace values through variables or arbitrary function calls. Keep display text separate from protocol values, logs and model instructions. Translate user-facing failures where they are displayed, not where an internal error is thrown.
 
 ## Render
 

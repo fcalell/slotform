@@ -4,11 +4,12 @@ import {
 	createCompiledCatalog,
 	getCatalogs,
 } from "@lingui/cli/api";
-import { makeConfig } from "@lingui/conf";
+import { getConfig, makeConfig } from "@lingui/conf";
 import { GENERATED_DIR, plugin, slotsOf } from "@slotform/cli";
 import { cliSlots } from "@slotform/cli/cli-slots";
 import type { AppPlugin, vite } from "@slotform/vite";
 import { z } from "zod";
+import { checkDisplayText } from "./display-text.ts";
 
 const VERSION = "6.13.0";
 const CONFIG = `${GENERATED_DIR}/lingui.config.mjs`;
@@ -47,6 +48,8 @@ function lingui(args: string[]) {
 }
 
 async function checkCatalogs() {
+	const catalogs = await getCatalogs(getConfig({ configPath: CONFIG }));
+	checkDisplayText(new Set(catalogs.flatMap((catalog) => catalog.sourcePaths)));
 	lingui(["check", "sync", ...EXTRACT_FLAGS, "--verbose"]);
 	lingui(["check", "missing", "--mode", "catalog", "--verbose"]);
 }
@@ -74,7 +77,8 @@ export const i18n = plugin("i18n", {
 			},
 		},
 		check: {
-			description: "Check for stale catalogs and missing translations",
+			description:
+				"Check for untranslated display text, stale catalogs and missing translations",
 			async handler(ctx) {
 				await ctx.generate();
 				await checkCatalogs();

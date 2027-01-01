@@ -39,7 +39,8 @@
 	"dependencies": {
 		"@lingui/cli": "6.13.0",
 		"@lingui/conf": "6.13.0",
-		"@slotform/cli": "workspace:^"
+		"@slotform/cli": "workspace:^",
+		"oxc-parser": "0.159.0"
 	},
 	"peerDependencies": {
 		"@slotform/vite": "workspace:^",

@@ -526,6 +526,9 @@ importers:
       '@slotform/cli':
         specifier: workspace:^
         version: link:../../packages/cli
+      oxc-parser:
+        specifier: 0.159.0
+        version: 0.159.0
     devDependencies:
       '@slotform/typescript-config':
         specifier: workspace:^

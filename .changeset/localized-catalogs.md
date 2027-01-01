@@ -4,4 +4,4 @@
 "@slotform/i18n": patch
 ---
 
-Add the optional i18n plugin to extract and check Lingui translations and compile separate browser and server message catalogs. Localize shared React controls with English defaults, built-in Italian and typed custom labels.
+Add the optional i18n plugin to extract and check Lingui translations and compile separate browser and server message catalogs. Translation checks and builds reject hardcoded display text in participating apps. Localize shared React controls with English defaults, built-in Italian and typed custom labels.
