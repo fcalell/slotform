@@ -234,7 +234,7 @@ function createSession(router: RegisteredRouter) {
 					return {
 						href,
 						onFollow: () => {
-							void follow(href, intent);
+							if (mounted) void transition(href, intent);
 						},
 					};
 				},
