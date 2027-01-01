@@ -10,6 +10,7 @@ import { cliSlots } from "@slotform/cli/cli-slots";
 import type { AppPlugin, vite } from "@slotform/vite";
 import { z } from "zod";
 import { checkDisplayText } from "./display-text.ts";
+import { reachedFrom } from "./reached.ts";
 
 const VERSION = "6.13.0";
 const CONFIG = `${GENERATED_DIR}/lingui.config.mjs`;
@@ -26,11 +27,12 @@ const options = z
 		sourceLocale: locale.default("en"),
 		locales: z.array(locale).readonly().optional(),
 		adopting: z.boolean().default(false),
+		sources: z.array(z.string()).readonly().default([]),
 	})
-	.transform(({ sourceLocale, locales = [sourceLocale], adopting }) => ({
+	.transform(({ sourceLocale, locales = [sourceLocale], ...rest }) => ({
+		...rest,
 		sourceLocale,
 		locales: [...locales],
-		adopting,
 	}))
 	.refine(
 		({ sourceLocale, locales }) => locales.includes(sourceLocale),
@@ -140,18 +142,26 @@ export const i18n = plugin("i18n", {
 			const web = ctx.has("vite");
 			const server = ctx.has("node") || ctx.has("cloudflare") || !web;
 			const catalogs = [];
+			const rooted = (path: string) => `<rootDir>/${path}`;
 			if (web)
 				catalogs.push({
 					path: "<rootDir>/src/locales/{locale}/messages",
-					include: ["<rootDir>/src/app", "<rootDir>/src/shared"],
+					include: [
+						"<rootDir>/src/app",
+						"<rootDir>/src/shared",
+						...reachedFrom(ctx.cwd, "src/app").map(rooted),
+					],
 				});
 			const backend = {
 				path: "<rootDir>/src/server/locales/{locale}/messages",
 				include: [
-					"<rootDir>/src/server",
-					"<rootDir>/src/worker",
-					"<rootDir>/src/shared",
+					"<rootDir>/src",
+					...reachedFrom(ctx.cwd, "src", web ? "src/app" : undefined).map(
+						rooted,
+					),
+					...self.options.sources.map(rooted),
 				],
+				...(web && { exclude: ["<rootDir>/src/app"] }),
 			};
 			if (server) catalogs.push(backend);
 			const { sourceLocale, locales } = self.options;
