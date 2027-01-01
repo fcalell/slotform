@@ -1,6 +1,6 @@
 {
 	"name": "@slotform/docs",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"description": "Publish Markdown and MDX with navigation and browser search in a static Slotform React app.",
 	"license": "MIT",
 	"repository": {

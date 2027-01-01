@@ -1,5 +1,25 @@
 # @slotform/db
 
+## 0.5.0
+
+### Minor Changes
+
+- c24520b: Import `paginate`, `paginateWindow`, `ordersOf`, `sqlMembers` and their SQL options and column types from `@slotform/db/queries`. The API no longer requires Drizzle. Keep importing the cursor codec, result types and generic selection helpers from their existing API paths. Database configuration, migration files and wire formats are unchanged.
+
+### Patch Changes
+
+- Updated dependencies [c24520b]
+- Updated dependencies [94147cb]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+- Updated dependencies [e60124c]
+- Updated dependencies [c24520b]
+  - @slotform/api@0.5.0
+  - @slotform/cli@0.5.0
+  - @slotform/screens@0.5.0
+  - @slotform/node@0.5.0
+  - @slotform/cloudflare@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

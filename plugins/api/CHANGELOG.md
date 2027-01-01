@@ -1,5 +1,20 @@
 # @slotform/api
 
+## 0.5.0
+
+### Minor Changes
+
+- c24520b: Import `paginate`, `paginateWindow`, `ordersOf`, `sqlMembers` and their SQL options and column types from `@slotform/db/queries`. The API no longer requires Drizzle. Keep importing the cursor codec, result types and generic selection helpers from their existing API paths. Database configuration, migration files and wire formats are unchanged.
+- c24520b: MCP is opt-in. Add `mcp()` from `@slotform/mcp` alongside `api()`, and import `defineMcp` from `@slotform/mcp/server` in `src/worker/mcp.ts` instead of `@slotform/api/mcp`. Operation exposure, policy and delegated calls are unchanged. Only the MCP plugin installs the MCP server SDK.
+
+### Patch Changes
+
+- Updated dependencies [94147cb]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+  - @slotform/cli@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

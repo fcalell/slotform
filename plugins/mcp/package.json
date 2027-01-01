@@ -1,6 +1,6 @@
 {
 	"name": "@slotform/mcp",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"description": "Serve Slotform operations to MCP clients over HTTP or an app's own listener.",
 	"license": "MIT",
 	"repository": {

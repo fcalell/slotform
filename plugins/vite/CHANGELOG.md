@@ -1,5 +1,17 @@
 # @slotform/vite
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [c24520b]
+- Updated dependencies [94147cb]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+  - @slotform/api@0.5.0
+  - @slotform/cli@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

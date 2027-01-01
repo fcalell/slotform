@@ -1,6 +1,6 @@
 {
 	"name": "@slotform/db",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"description": "Database plugin for slotform: Drizzle ORM over PostgreSQL, a SQLite file or Cloudflare D1, with schema tooling and migrations.",
 	"license": "MIT",
 	"repository": {

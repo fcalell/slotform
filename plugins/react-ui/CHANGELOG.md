@@ -1,5 +1,22 @@
 # @slotform/react-ui
 
+## 0.5.0
+
+### Patch Changes
+
+- ddc0db2: Greys are neutral. The accent colors only what needs attention, and no longer tints the background, the text or the buttons.
+- 95e37db: Cards, accordions and tables share aligned edges in forms. Editors and reading tables keep their text in line with surrounding content. Loading sections follow the spacing of the content they replace.
+- Updated dependencies [94147cb]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+- Updated dependencies [e60124c]
+- Updated dependencies [c24520b]
+  - @slotform/cli@0.5.0
+  - @slotform/screens@0.5.0
+  - @slotform/vite@0.5.0
+  - @slotform/react@0.5.0
+  - @slotform/ui-core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

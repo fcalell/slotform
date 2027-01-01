@@ -1,5 +1,17 @@
 # @slotform/docs
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [94147cb]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+- Updated dependencies [c24520b]
+  - @slotform/cli@0.5.0
+  - @slotform/vite@0.5.0
+  - @slotform/react@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes
